@@ -29,7 +29,7 @@ struct MobileIdentityHome: View {
     /// A saved NFC copy never makes an empty or still-reading slot available.
     private var readerCard: CardSlot? {
         guard !nfc, case .ready = model.status, let card = model.selectedCard,
-              card.certificate != nil, card.problemText == nil, model.cards.contains(card) else { return nil }
+              card.certificate?.isEPass2003 == false, card.problemText == nil, model.cards.contains(card) else { return nil }
         return card
     }
 

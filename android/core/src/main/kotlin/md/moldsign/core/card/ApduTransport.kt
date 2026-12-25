@@ -16,6 +16,14 @@ interface ApduTransport : java.io.Closeable {
     /** Answer-to-reset of the powered card, when the transport knows it (token recognition, Phase TOK). */
     fun answerToReset(): ByteArray? = null
 
+    /** False for a reader that can only carry short APDUs. */
+    fun supportsExtendedApdus(): Boolean = true
+
+    /** Before token login, require [close] to confirm that the reader removed power. */
+    fun requirePowerOffOnClose() {
+        throw CardError.CardNotResponding("Reader cannot confirm token power-off")
+    }
+
     /**
      * Takes the card's power away and gives it back, so the card forgets what the last session left
      * ([CardRecovery], spec/diagnostics.md §3). False where the transport cannot (NFC has no power switch) or

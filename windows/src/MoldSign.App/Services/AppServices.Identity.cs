@@ -96,11 +96,11 @@ public sealed partial class AppServices
 
     /// <summary>The card is still the one that was read, in the same reader.</summary>
     private bool IsInserted(string reader, byte[] certificate) => State.WalletItems.Any(item =>
-        item.Reader == reader && item.Certificate is { Der.Length: > 0 } found && found.Der.AsSpan().SequenceEqual(certificate));
+        item.Reader == reader && item.Certificate is { Der.Length: > 0, IsEPass2003: false } found && found.Der.AsSpan().SequenceEqual(certificate));
 
     /// <summary>The reader that holds this card now, or null.</summary>
     public string? ReaderHolding(string certificateSha1) => State.WalletItems.FirstOrDefault(item =>
-        item.Certificate is { Der.Length: > 0 } found && string.Equals(found.Sha1, certificateSha1, StringComparison.OrdinalIgnoreCase))?.Reader;
+        item.Certificate is { Der.Length: > 0, IsEPass2003: false } found && string.Equals(found.Sha1, certificateSha1, StringComparison.OrdinalIgnoreCase))?.Reader;
 
     /// <summary>The phone's live card, when it is this one.</summary>
     public PhoneIdentityPreview.Card? PhoneHolding(string certificateSha1) =>

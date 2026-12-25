@@ -518,8 +518,11 @@ eSemnBun</value></data>
   <data name="phone_open_settings" xml:space="preserve"><value>Deschide Setările</value></data>
   <data name="phone_settings_paired" xml:space="preserve"><value>Conectat pe {0}</value></data>
   <data name="Token_ExperimentalTitle" xml:space="preserve"><value>Token-uri USB (experimental)</value></data>
-  <data name="Token_ExperimentalDetail" xml:space="preserve"><value>Recunoaște token-urile Feitian ePass2003 și SafeNet. Semnarea cu ele nu este încă disponibilă.</value></data>
-  <data name="Error_UnsupportedToken" xml:space="preserve"><value>Token USB recunoscut. Semnarea cu token-uri USB nu este încă disponibilă.</value></data>
+  <data name="Token_ExperimentalDetail" xml:space="preserve"><value>Permite semnarea cu un token STISC ePass2003 compatibil. Introdu PIN-ul tokenului la fiecare cerere. Nu îl salvăm. Alte modele pot fi doar recunoscute.</value></data>
+  <data name="Token_EpassPinHint" xml:space="preserve"><value>PIN ePass2003 (4–16 caractere)</value></data>
+  <data name="Token_EpassPinDescription" xml:space="preserve"><value>Introdu PIN-ul tokenului ePass2003. Folosește 4–16 caractere ASCII imprimabile. Un PIN greșit consumă o încercare.</value></data>
+  <data name="Token_EpassPinUnknown" xml:space="preserve"><value>Conexiunea cu tokenul s-a întrerupt. Dacă ai introdus PIN-ul, este posibil să fi consumat o încercare. Verifică tokenul înainte de a încerca din nou.</value></data>
+  <data name="Error_UnsupportedToken" xml:space="preserve"><value>Token USB recunoscut. Această operație nu este disponibilă pentru acest token.</value></data>
   <data name="BridgeName_Blocked" xml:space="preserve"><value>DNS Rebind Protection din router blochează browserele</value></data>
   <data name="BridgeName_Explanation" xml:space="preserve"><value>Site-urile ajung la această aplicație prin adresa localhost.cts.md. Rețeaua aceasta nu răspunde la acest nume: așa procedează un router cu DNS Rebind Protection activă. Site-urile deschise într-un browser nu găsesc cardul până când faci una dintre schimbările de mai jos.</value></data>
   <data name="BridgeName_FixRouter" xml:space="preserve"><value>În setările routerului, găsește DNS Rebind Protection și adaugă localhost.cts.md la excepții.</value></data>

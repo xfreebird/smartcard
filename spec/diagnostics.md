@@ -65,9 +65,8 @@ cannot be created or opened, the Apple and Android apps leave the switch off and
 
 ## 2. Device probe
 
-For people who own a token we do not drive yet (Feitian ePass2003, SafeNet eToken and IDPrime) and want to help:
-one button (Settings → Diagnostics → "Device report…", CLI `esemnbun probe [--out <file>]`) produces a text report
-they can read and send.
+For a USB token or reader, Settings → Diagnostics → "Device report…" or
+`esemnbun probe [--out <file>]` produces a text report the owner can review before sharing.
 
 **Read-only by construction.** Every command passes one function (`DeviceProbe.allows`): `00 A4` SELECT with
 P1 `00` or `04` and P2 `00` or `0C`, `00 B0` READ BINARY, `00 C0` GET RESPONSE, `00 CA` / `80 CA` GET DATA, the
@@ -90,7 +89,12 @@ the device where it can.
    and full.
 4. `# applications`: SELECT by name (`00 A4 04 00 Lc <name> 00`) for the list in `DeviceProbe.applications`
    (PKCS#15, PIV, OpenPGP, GIDS, IDPrime, the GlobalPlatform manager, IAS-ECC, and four owners' prefixes).
-5. `# end`, `commands <n>`, `power-cycle yes|no`.
+5. `# summary` lists the ATR match, token signing status, application statuses and probe result.
+   `atr-match` describes the family table pattern. A masked family match can still be the exact
+   [STISC ePass2003](../docs/epass2003.md) ATR. Only that ATR reports `token-signing experimental`.
+   Other recognized families report `unsupported` and other devices report `not-tested`.
+   The probe never tests login, certificate eligibility or signing.
+6. `# end`, `commands <n>`, `power-cycle yes|no`.
 
 `6Cxx` is answered with the same command and that length, `61xx` with GET RESPONSE (at most 8 in a row).
 

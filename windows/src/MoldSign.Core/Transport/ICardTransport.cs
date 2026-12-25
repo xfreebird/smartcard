@@ -33,4 +33,7 @@ public interface ICardTransport : IDisposable
     void BeginExclusive(bool required) => BeginExclusive();
 
     void EndExclusive() { }
+
+    /// <summary>Drop an authenticated token session before returning control to other PC/SC clients.</summary>
+    void EndExclusive(bool unpower) => EndExclusive();
 }

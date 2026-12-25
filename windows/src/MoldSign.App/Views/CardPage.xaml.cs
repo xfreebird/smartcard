@@ -85,9 +85,10 @@ public sealed partial class CardPage : Page
         // What belongs to a reader: re-reading its card, a PIN saved here, re-inserting the card.
         RereadButton.Visibility = onPhone ? Visibility.Collapsed : Visibility.Visible;
         StatusPill.Visibility = onPhone ? Visibility.Collapsed : Visibility.Visible; // the panel's own line says it
-        ForgetPinButton.Visibility = onPhone ? Visibility.Collapsed : Visibility.Visible;
-        TipsHeader.Visibility = onPhone ? Visibility.Collapsed : Visibility.Visible;
-        TipsText.Visibility = onPhone ? Visibility.Collapsed : Visibility.Visible;
+        var showEidActions = !onPhone && State.Certificate?.IsEPass2003 != true;
+        ForgetPinButton.Visibility = showEidActions ? Visibility.Visible : Visibility.Collapsed;
+        TipsHeader.Visibility = showEidActions ? Visibility.Visible : Visibility.Collapsed;
+        TipsText.Visibility = showEidActions ? Visibility.Visible : Visibility.Collapsed;
         // Said about a card that is shown; without one the panel's own words are enough.
         PhonePinNote.Visibility = phone?.Certificate is not null ? Visibility.Visible : Visibility.Collapsed;
         ReaderLabel.Text = onPhone ? Loc.Get("phone_source_phone") : Loc.Get("CardReader/Text");
@@ -109,7 +110,7 @@ public sealed partial class CardPage : Page
         SerialText.Text = certificate?.SerialNumber ?? "—";
         Sha1Text.Text = certificate?.Sha1 ?? "—";
         ReaderText.Text = phone is not null ? (phone.Phone.Length > 0 ? phone.Phone : "—") : State.SelectedReader ?? "—";
-        ForgetPinButton.IsEnabled = !onPhone && !services.IsDemo && certificate is not null && services.Pins.Contains(certificate.Sha1);
+        ForgetPinButton.IsEnabled = showEidActions && !services.IsDemo && certificate is not null && services.Pins.Contains(certificate.Sha1);
     }
 
     private void OnScrollKeyDown(object sender, KeyRoutedEventArgs e)

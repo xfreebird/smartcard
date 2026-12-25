@@ -6,4 +6,5 @@ data class PinPromptContent(
     val documentNames: List<String>,
     val format: String,
     val attemptsLeft: Int?,
+    val isEPass2003: Boolean = false,
 )

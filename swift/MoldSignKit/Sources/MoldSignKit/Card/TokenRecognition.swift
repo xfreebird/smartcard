@@ -2,8 +2,8 @@ import Foundation
 
 /// USB signing tokens that the vendor suite supports and we recognize by ATR (Phase TOK, experimental).
 ///
-/// Automatic discovery stays recognition-only. With `SigningService.experimentalTokens` on, a recognized
-/// token is refused before any IAS/ECC command. Only the explicit ePass2003 CLI pilot uses its own driver.
+/// Only the exact supported STISC profile can open a signing session. Other recognized
+/// tokens are refused before any IAS/ECC command when the setting is on.
 /// The table mirrors `spec/tokens/token-families.json`, including one field-confirmed ePass2003 ATR.
 public enum TokenFamily: String, CaseIterable, Sendable {
     case ePass2003 = "epass2003"
@@ -70,6 +70,11 @@ public enum TokenRecognizer {
 
 /// The experimental switch's shared rules: apps pass their setting, the CLI its flag or environment variable.
 public enum ExperimentalTokens {
+    /// Conservative limits for this ePass2003 profile, independent of the eID PIN policy.
+    public static func acceptsPIN(_ pin: String) -> Bool {
+        (4...16).contains(pin.utf8.count) && pin.utf8.allSatisfy { (0x20...0x7E).contains($0) }
+    }
+
     public static let argument = "--experimental-tokens"
     public static let environmentVariable = "MSIGN_EXPERIMENTAL_TOKENS"
 
@@ -80,10 +85,11 @@ public enum ExperimentalTokens {
         return flag || environment[environmentVariable] == "1"
     }
 
-    /// When `enabled` and `transport` holds a recognized token: disconnects and throws `UnsupportedTokenError`,
-    /// before any APDU. Otherwise does nothing (the eID path).
+    /// Keep the supported USB profile off eID-only paths, including while opted out.
+    /// The experimental switch extends this protection to the other recognized families.
     public static func refuseRecognizedToken(on transport: CardTransport, enabled: Bool) throws {
-        guard enabled, let family = TokenRecognizer.family(atr: transport.atr) else { return }
+        let atr = transport.atr
+        guard enabled || atr == EPass2003Channel.atr, let family = TokenRecognizer.family(atr: atr) else { return }
         transport.disconnect()
         throw UnsupportedTokenError(family: family)
     }
@@ -96,9 +102,9 @@ public enum ExperimentalTokens {
     }
 }
 
-/// A recognized USB token in a reader. Raised before any APDU reaches it; signing with it is not available yet.
+/// The requested operation is unavailable for a recognized USB token.
 public struct UnsupportedTokenError: Error, LocalizedError, Equatable {
     public let family: TokenFamily
     public init(family: TokenFamily) { self.family = family }
-    public var errorDescription: String? { "\(family.displayName) recognized; signing with USB tokens is not available yet" }
+    public var errorDescription: String? { "\(family.displayName) recognized. This operation is unavailable for this token." }
 }

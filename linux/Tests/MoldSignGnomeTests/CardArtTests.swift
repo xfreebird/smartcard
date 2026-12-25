@@ -1,5 +1,6 @@
 import CAdwaita
 import Foundation
+import MoldSignKit
 import XCTest
 @testable import MoldSignGnome
 
@@ -65,6 +66,18 @@ final class CardArtTests: GnomeTestCase {
         for (opaque, distinct) in results {
             XCTAssertGreaterThan(opaque, 340 * 210 / 2, "The face covers the card area")
             XCTAssertGreaterThan(distinct, 50, "Guilloche, chip, text and status strip are drawn")
+        }
+    }
+
+    func testEPass2003UsesTokenArtworkAndAccessibleName() {
+        let certificate = SigningService.CertificateSummary(der: Data("Test token".utf8), isEPass2003: true)
+        let slot = CardSlot(reader: "Reader", generation: 1, certificate: certificate)
+        for expanded in [true, false] {
+            let content = CardItemContent(card: slot, index: 0, count: 1, busy: false, selected: true, expanded: expanded)
+            XCTAssertTrue(content.label.contains(TokenFamily.ePass2003.displayName))
+            XCTAssertEqual(content.face.tokenName, TokenFamily.ePass2003.displayName)
+            let (opaque, _) = render { CardArt.drawIDCard($0, width: 340, height: 210, face: content.face, font: nil) }
+            XCTAssertGreaterThan(opaque, 340 * 210 / 2)
         }
     }
 

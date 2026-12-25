@@ -579,8 +579,11 @@ eSemnBun</string>
   <string name="computer_scan_other_code">Acesta nu este un cod de conectare eSemnBun.</string>
   <string name="computer_scan_unavailable">Camera nu poate fi folosită acum. Scanează codul cu aplicația Cameră a telefonului.</string>
   <string name="token_experimental_title">Token-uri USB (experimental)</string>
-  <string name="token_experimental_detail">Recunoaște token-urile Feitian ePass2003 și SafeNet. Semnarea cu ele nu este încă disponibilă.</string>
-  <string name="token_recognized_unsupported">%1$s recunoscut. Semnarea cu token-uri USB nu este încă disponibilă.</string>
+  <string name="token_experimental_detail">Permite semnarea cu un token STISC ePass2003 compatibil. Introdu PIN-ul tokenului la fiecare cerere. Nu îl salvăm. Alte modele pot fi doar recunoscute.</string>
+  <string name="token_epass_pin_hint">PIN ePass2003 (4–16 caractere)</string>
+  <string name="token_epass_pin_description">Introdu PIN-ul tokenului ePass2003. Folosește 4–16 caractere ASCII imprimabile. Un PIN greșit consumă o încercare.</string>
+  <string name="token_epass_pin_unknown">Conexiunea cu tokenul s-a întrerupt. Dacă ai introdus PIN-ul, este posibil să fi consumat o încercare. Verifică tokenul înainte de a încerca din nou.</string>
+  <string name="token_recognized_unsupported">%1$s recunoscut. Această operație nu este disponibilă pentru acest token.</string>
   <string name="bridge_name_blocked">DNS Rebind Protection din router blochează browserele</string>
   <string name="bridge_name_explanation">Site-urile ajung la această aplicație prin adresa localhost.cts.md. Rețeaua aceasta nu răspunde la acest nume: așa procedează un router cu DNS Rebind Protection activă. Site-urile deschise într-un browser nu găsesc cardul până când faci una dintre schimbările de mai jos.</string>
   <string name="bridge_name_fix_router">În setările routerului, găsește DNS Rebind Protection și adaugă localhost.cts.md la excepții.</string>

@@ -152,12 +152,13 @@ public sealed partial class AppServices : IAsyncDisposable
             if (_disposed) return;
             SetBusy(false);
             var host = Uri.TryCreate(outcome.Origin, UriKind.Absolute, out var uri) ? uri.Host : "localhost";
-            if (outcome is { Error: null, Remote: false } && !IsDemo) Cards.Remember(outcome.Card.Certificate.Der);
+            if (outcome is { Error: null, Remote: false } && !IsDemo && !outcome.Card.Certificate.IsEPass2003)
+                Cards.Remember(outcome.Card.Certificate.Der);
             if (outcome.Error is { } shown and not CardException { Kind: CardErrorKind.Cancelled }) Diagnostics.ShownError(shown);
             // A PIN mistyped on the phone says nothing about a PIN saved on this computer.
             var action = outcome.Error is null ? Loc.Get("Activity_Signed")
                 : outcome.Remote ? PhoneFailureText(outcome.Error)
-                : outcome.Error is CardException error ? HandleCardError(error, outcome.Card.Reader, outcome.Card.Certificate.Sha1)
+                : outcome.Error is CardException error ? HandleCardError(error, outcome.Card.Reader, outcome.Card.Certificate)
                 : Loc.Get("Error_Generic");
             State.AddActivity(new ActivityItem(host, $"{action} · {outcome.Format}",
                 DateTimeOffset.Now, outcome.Error is null, null));
@@ -414,7 +415,7 @@ public sealed partial class AppServices : IAsyncDisposable
                 // Sample cards start with the same photo visible as an unlocked saved card.
                 if (IsDemo) await OpenDemoDetailsAsync(certificate);
                 // A PIN saved by a version that kept no certificate: from now on Settings names its card.
-                if (!IsDemo && Pins.Contains(certificate.Sha1)) Cards.Remember(certificate.Der);
+                if (!IsDemo && !certificate.IsEPass2003 && Pins.Contains(certificate.Sha1)) Cards.Remember(certificate.Der);
             }
             if (result.Busy) State.SetBusy(true);
         }
@@ -481,11 +482,12 @@ public sealed partial class AppServices : IAsyncDisposable
                         completedInputs.Add(job.Path);
                         Record(Path.GetFileName(signed.OutputFiles.FirstOrDefault() ?? job.Path), IsDemo ? Loc.Get(OutcomeMessages.SignedActivityKey(demo: true)) : $"{Loc.Get(OutcomeMessages.SignedActivityKey(demo: false))} · {SignatureFormats.Label(job.Format)}",
                             true, signed.OutputFiles.FirstOrDefault(), signedOutput: true);
-                    }, failed: (job, error) => failures[job.Path] = DocumentFailureText(error), reason: reason);
+                    }, failed: (job, error) => failures[job.Path] = DocumentFailureText(error), reason: reason,
+                    selectedCertificate: certificate);
                 if (result.Error is { } failure) System.Runtime.ExceptionServices.ExceptionDispatchInfo.Capture(failure).Throw();
             });
             Consent.LastRemainingAttempts = null;
-            if (!IsDemo && outputs.Count > 0) Cards.Remember(certificate.Der);
+            if (!IsDemo && outputs.Count > 0 && !certificate.IsEPass2003) Cards.Remember(certificate.Der);
             return Outcome(failures.Count == 0, failures.Count == 0 ? Loc.Format(OutcomeMessages.BatchSignedKey(IsDemo), outputs.Count) : "", failed: false);
         }
         catch (CardException e) when (e.Kind == CardErrorKind.Cancelled)
@@ -495,7 +497,7 @@ public sealed partial class AppServices : IAsyncDisposable
         catch (CardException e)
         {
             Diagnostics.ShownError(e);
-            return Outcome(false, PdfFailureMessages.Text(e, Loc.Get) ?? HandleCardError(e, reader, certificate.Sha1));
+            return Outcome(false, PdfFailureMessages.Text(e, Loc.Get) ?? HandleCardError(e, reader, certificate));
         }
         catch (DocumentBatchBusyException)
         {
@@ -708,19 +710,22 @@ public sealed partial class AppServices : IAsyncDisposable
         finally { Interlocked.Decrement(ref _activeOperations); }
     }
 
-    private string HandleCardError(CardException e, string reader, string certificateSha1)
+    private string HandleCardError(CardException e, string reader, CertificateSummary certificate)
     {
         switch (e.Kind)
         {
             case CardErrorKind.WrongPin:
                 // Never auto-retry; drop the stored PIN; show the remaining attempts next time.
-                Pins.Delete(certificateSha1);
+                if (!certificate.IsEPass2003) Pins.Delete(certificate.Sha1);
                 Consent.LastRemainingAttempts = e.RemainingAttempts;
                 return e.RemainingAttempts is { } n ? $"{AppState.ErrorText(e.Kind)} {Loc.Format("Pin_Attempts", n)}" : AppState.ErrorText(e.Kind);
             case CardErrorKind.PinBlocked:
-                Pins.Delete(certificateSha1);
+                if (!certificate.IsEPass2003) Pins.Delete(certificate.Sha1);
                 State.MarkProblem(reader, e.Kind);
                 break;
+            case CardErrorKind.CardNotResponding when certificate.IsEPass2003:
+                State.MarkProblem(reader, e.Kind);
+                return Loc.Get("Token_EpassPinUnknown");
             case CardErrorKind.CardStateStuck:
                 State.MarkProblem(reader, e.Kind);
                 break;

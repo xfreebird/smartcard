@@ -213,9 +213,9 @@ private final class SignerSpy: DocumentSigning {
     var failure: Error?
     var readers: [String] = []
     var certificates: [String] = []
-    func sign(_ item: SignItem, pin: String, reader: String, certificateSHA1: String,
+    func sign(_ item: SignItem, pin: String, reader: String, expectedCertificate: SigningService.CertificateSummary,
               progress: @escaping (SigningService.Step) -> Void) throws -> URL {
-        readers.append(reader); certificates.append(certificateSHA1)
+        readers.append(reader); certificates.append(expectedCertificate.sha1Hex)
         if let failure { throw failure }
         return item.url.appendingPathExtension("signed")
     }

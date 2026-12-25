@@ -351,10 +351,10 @@ public sealed class BridgeHost(
             try { remote = RemoteCard?.Invoke(); }
             catch (Exception error) { throw new InvalidDataException(RemoteErrorMessage?.Invoke(error) ?? error.Message, error); }
             IReadOnlyList<CardEntry> available = remote is null ? cards() : [RemoteEntry(remote)];
-            var sha1 = string.IsNullOrWhiteSpace(document.Certificate) ? null :
-                Convert.ToHexString(SHA1.HashData(Convert.FromBase64String(document.Certificate)));
-            var card = sha1 is not null
-                ? available.FirstOrDefault(c => c.Certificate.Sha1.Equals(sha1, StringComparison.OrdinalIgnoreCase))
+            var selected = string.IsNullOrWhiteSpace(document.Certificate) ? null :
+                Convert.FromBase64String(document.Certificate);
+            var card = selected is not null
+                ? available.FirstOrDefault(c => c.Certificate.Der.AsSpan().SequenceEqual(selected))
                 : available.Count == 1 ? available[0] : null;
             if (card is null) throw new InvalidDataException("Select an available signing certificate");
             if (_sessions.Count >= 128) { context.Response.StatusCode = 429; return; }
@@ -443,7 +443,10 @@ public sealed class BridgeHost(
                     ConsentResult Authorize(ConsentRequest request)
                     {
                         token.ThrowIfCancellationRequested();
-                        if (job.Batch is { } batch && _pins.TryGetValue(batch, out var stored) &&
+                        job.Card.Certificate.EnsureSameCard(request.Certificate);
+                        if (request.Certificate.IsEPass2003 && !signing.ExperimentalTokens)
+                            throw new CardException(CardErrorKind.UnsupportedToken, "Experimental USB tokens disabled.");
+                        if (!request.Certificate.IsEPass2003 && job.Batch is { } batch && _pins.TryGetValue(batch, out var stored) &&
                             stored.Origin == job.Origin &&
                             stored.Certificate.Equals(request.Certificate.Sha1, StringComparison.OrdinalIgnoreCase) &&
                             DateTimeOffset.UtcNow - stored.LastUse < TimeSpan.FromMinutes(5))
@@ -476,8 +479,7 @@ public sealed class BridgeHost(
                         if (decision.IsCancelled) throw new OperationCanceledException("Signing cancelled");
                         ConsentResult Approved(ConsentRequest request)
                         {
-                            if (!request.Certificate.Sha1.Equals(job.Card.Certificate.Sha1, StringComparison.OrdinalIgnoreCase))
-                                return ConsentResult.Cancelled;
+                            job.Card.Certificate.EnsureSameCard(request.Certificate);
                             token.ThrowIfCancellationRequested();
                             return decision;
                         }
@@ -496,7 +498,7 @@ public sealed class BridgeHost(
                         var placement = isPdf ? await StampAsync(job, job.Document.Bytes, token) : null;
                         result = new Result(Convert.ToBase64String(Sign(job, Authorize, placement)), null);
                     }
-                    if (!token.IsCancellationRequested && accepted is { IsCancelled: false })
+                    if (!job.Card.Certificate.IsEPass2003 && !token.IsCancellationRequested && accepted is { IsCancelled: false })
                         _pins[job.Id] = new PinSession(job.Origin, job.Card.Certificate.Sha1, accepted, DateTimeOffset.UtcNow);
                     session.Completion.TrySetResult(result);
                 }

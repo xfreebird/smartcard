@@ -7,6 +7,7 @@ import md.moldsign.app.ui.components.CardWalletContent
 import md.moldsign.app.ui.components.EmptyWalletContent
 import md.moldsign.app.ui.components.IdentityCardContent
 import md.moldsign.core.ReaderSlot
+import md.moldsign.core.TokenFamily
 import md.moldsign.core.WalletState
 import java.text.SimpleDateFormat
 import java.util.Locale
@@ -23,9 +24,13 @@ fun WalletState.toCardWalletContent(): CardWalletContent {
             else -> stringResource(R.string.wallet_card_description, cert.commonName,
                 SimpleDateFormat("dd MM yyyy", Locale.ROOT).format(cert.notAfter), index + 1, cards.size)
         }
-        IdentityCardContent(card.readerId, card.readerName, cert?.commonName ?: card.readerName,
+        val token = TokenFamily.EPASS2003.displayName.takeIf { cert?.isEPass2003 == true }
+        val reader = if (token == null || card.readerName.contains("ePass2003", ignoreCase = true)) card.readerName
+            else "$token · ${card.readerName}"
+        IdentityCardContent(card.readerId, reader, cert?.commonName ?: card.readerName,
             surname, given, cert?.let { SimpleDateFormat("dd MM yyyy", Locale.ROOT).format(it.notAfter) }.orEmpty(),
-            cert?.issuerCommonName ?: "MDQSign", cert != null, problem, cardHueShift(cert?.sha1Hex), description)
+            cert?.issuerCommonName ?: "MDQSign", cert != null, problem, cardHueShift(cert?.sha1Hex),
+            if (token != null) "$token. $description" else description)
     }
     val permission = readers.firstOrNull { it.state == ReaderSlot.State.PermissionRequired }
     val empty = readers.firstOrNull { it.state == ReaderSlot.State.Empty }

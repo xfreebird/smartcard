@@ -518,6 +518,9 @@ enum L10n {
         case phone_settings_paired
         case token_experimental_title
         case token_experimental_detail
+        case token_epass_pin_hint
+        case token_epass_pin_description
+        case token_epass_pin_unknown
         case token_recognized_unsupported
         case bridge_name_blocked
         case bridge_name_explanation
@@ -3313,14 +3316,29 @@ enum L10n {
     "ru": "USB-токены (экспериментально)"
   },
   "token_experimental_detail": {
-    "ro": "Recunoaște token-urile Feitian ePass2003 și SafeNet. Semnarea cu ele nu este încă disponibilă.",
-    "en": "Recognizes Feitian ePass2003 and SafeNet tokens. Signing with them is not available yet.",
-    "ru": "Распознаёт токены Feitian ePass2003 и SafeNet. Подписание ими пока недоступно."
+    "ro": "Permite semnarea cu un token STISC ePass2003 compatibil. Introdu PIN-ul tokenului la fiecare cerere. Nu îl salvăm. Alte modele pot fi doar recunoscute.",
+    "en": "Sign with a compatible STISC ePass2003. Enter the token PIN for each request. It won’t be saved. Other models may only be recognized.",
+    "ru": "Подписывайте документы с помощью совместимого токена STISC ePass2003. Вводите PIN-код токена при каждом запросе. Мы его не сохраняем. Другие модели могут только распознаваться."
+  },
+  "token_epass_pin_hint": {
+    "ro": "PIN ePass2003 (4–16 caractere)",
+    "en": "ePass2003 PIN (4–16 characters)",
+    "ru": "PIN-код ePass2003 (4–16 символов)"
+  },
+  "token_epass_pin_description": {
+    "ro": "Introdu PIN-ul tokenului ePass2003. Folosește 4–16 caractere ASCII imprimabile. Un PIN greșit consumă o încercare.",
+    "en": "Enter your ePass2003 PIN using 4–16 printable ASCII characters. An incorrect PIN costs one attempt.",
+    "ru": "Введите PIN-код ePass2003 из 4–16 печатных символов ASCII. Неверный PIN-код расходует одну попытку."
+  },
+  "token_epass_pin_unknown": {
+    "ro": "Conexiunea cu tokenul s-a întrerupt. Dacă ai introdus PIN-ul, este posibil să fi consumat o încercare. Verifică tokenul înainte de a încerca din nou.",
+    "en": "Communication with the token was lost. If you entered a PIN, an attempt may have been used. Check the token before trying again.",
+    "ru": "Связь с токеном прервалась. Если вы ввели PIN-код, попытка могла быть израсходована. Проверьте токен перед повторной попыткой."
   },
   "token_recognized_unsupported": {
-    "ro": "%1$s recunoscut. Semnarea cu token-uri USB nu este încă disponibilă.",
-    "en": "%1$s recognized. Signing with USB tokens is not available yet.",
-    "ru": "Обнаружен %1$s. Подписание USB-токенами пока недоступно."
+    "ro": "%1$s recunoscut. Această operație nu este disponibilă pentru acest token.",
+    "en": "%1$s recognized. This operation is unavailable for this token.",
+    "ru": "Обнаружен %1$s. Эта операция недоступна для данного токена."
   },
   "bridge_name_blocked": {
     "ro": "DNS Rebind Protection din router blochează browserele",

@@ -68,6 +68,14 @@ class SigningBridgeRoutes(
     private val stamps = HashMap<String, StampSession>()
     private fun stamp(id: String, job: SignJob, certificate: CertificateSummary): PdfStampPlacement? {
         val preview = previewPdf ?: return null
+        // A USB token approval never grants or extends a portal session, including stamp previews.
+        if (certificate.isEPass2003) {
+            if (!previewPdfEnabled()) return null
+            return when (val decision = preview(Document("document.pdf", job.data), certificate, job.origin)) {
+                PdfStampDecision.Cancel -> throw CardError.Cancelled()
+                is PdfStampDecision.Proceed -> decision.placement?.copy(documentSHA256 = Sha.sha256(job.data).toHex())
+            }
+        }
         if (!previewPdfEnabled()) { stamps.remove(job.usePinSession ?: id); return null }
         stamps.entries.removeIf { clock() - it.value.created > 300_000 }
         val key = job.usePinSession ?: id
@@ -152,10 +160,21 @@ class SigningBridgeRoutes(
             ?: return BridgeResponse.json(400, """{"error":"missing data"}""")
         val contentType = (body["contentType"] as? String).orEmpty()
         val signFormat = (body["signFormat"] as? String) ?: "XAdES-T"
-        // An empty certificate (the portal sends none for "any card") means: the only connected card.
-        val certificateDer = ((body["certificate"] as? Map<String, Any?>)?.get("certificateBase64") as? String)
-            ?.let { runCatching { Base64.getMimeDecoder().decode(it) }.getOrNull() }
-            ?.takeIf { it.isNotEmpty() }
+        // A missing or empty selection means the only connected card. Never fall back for malformed DER.
+        val certificateDer = when (val model = body["certificate"]) {
+            null, "" -> null
+            is Map<*, *> -> {
+                val encoded = model["certificateBase64"]
+                when {
+                    model.isEmpty() || (model.size == 1 && encoded == "") -> null
+                    encoded !is String -> return BridgeResponse.json(400, """{"error":"invalid certificate"}""")
+                    else -> runCatching { Base64.getDecoder().decode(encoded.filterNot { it.isWhitespace() }) }
+                        .getOrNull()?.takeIf { it.isNotEmpty() }
+                        ?: return BridgeResponse.json(400, """{"error":"invalid certificate"}""")
+                }
+            }
+            else -> return BridgeResponse.json(400, """{"error":"invalid certificate"}""")
+        }
         val job = SignJob(
             origin = request.header("origin"),
             data = raw,
@@ -163,7 +182,7 @@ class SigningBridgeRoutes(
             signFormat = signFormat,
             enveloping = (body["signatureType"] as? String) != "Detached",
             digest = XadesDigest.fromRequested(body["algorithm"] as? String),
-            certificateSha1 = certificateDer?.let { Sha.sha1(it).toHex() },
+            certificateDer = certificateDer,
             usePinSession = queryItems(request.query)["use_pin_session"],
         )
 
@@ -191,7 +210,7 @@ class SigningBridgeRoutes(
         val signFormat: String,
         val enveloping: Boolean,
         val digest: XadesDigest,
-        val certificateSha1: String?,
+        val certificateDer: ByteArray?,
         val usePinSession: String?,
     ) {
         val format: String get() = if (pdf) CardSigningService.FORMAT_PADES_T else signFormat
@@ -203,12 +222,17 @@ class SigningBridgeRoutes(
         var capturedPin: CharArray? = null
         var reused: CharArray? = null
         try {
-            val card = pickCard(job.certificateSha1)
+            val card = pickCard(job.certificateDer)
             val placement = if (job.pdf) stamp(id, job, card.certificate) else null
-            reused = job.usePinSession?.let { reusablePin(it, job.origin, card.certificate.sha1Hex) }
+            // Token PINs never enter the portal's reusable eID PIN sessions.
+            if (!card.certificate.isEPass2003)
+                reused = job.usePinSession?.let { reusablePin(it, job.origin, card.certificate.sha1Hex) }
             val reusable = reused
             val sessionConsent = Consent { request ->
-                if (reusable != null) {
+                card.certificate.requireSameCard(request.certificate)
+                if (card.certificate.isEPass2003) {
+                    consent.obtain(request)
+                } else if (reusable != null) {
                     ConsentResult.Pin(reusable.copyOf())
                 } else {
                     consent.obtain(request).also { if (it is ConsentResult.Pin) capturedPin = it.pin.copyOf() }
@@ -235,7 +259,7 @@ class SigningBridgeRoutes(
             return Outcome("""{"base64File":"${Base64.getEncoder().encodeToString(result.output)}"}""", null)
         } catch (e: Throwable) {
             val message = errorMessage?.invoke(e) ?: describe(e)
-            log("sign failed: ${e.javaClass.simpleName}: ${e.message}")
+            log("sign failed: ${e.javaClass.simpleName}")
             observer.signFinished(job.origin, job.format, e)
             return Outcome("""{"error":${MiniJson.quote(message)}}""", message)
         } finally {
@@ -244,13 +268,13 @@ class SigningBridgeRoutes(
         }
     }
 
-    private fun pickCard(certificateSha1: String?): BridgeCard {
+    private fun pickCard(certificateDer: ByteArray?): BridgeCard {
         val available = cards()
         if (available.isEmpty()) throw CardError.NoCard("No card connected")
-        if (certificateSha1 == null) {
+        if (certificateDer == null) {
             return available.singleOrNull() ?: throw CardError.Format("Several cards are connected: select a certificate")
         }
-        return available.firstOrNull { it.certificate.sha1Hex.equals(certificateSha1, ignoreCase = true) }
+        return available.firstOrNull { it.der.contentEquals(certificateDer) }
             ?: throw CardError.NoCard("The card of the selected certificate is not connected")
     }
 

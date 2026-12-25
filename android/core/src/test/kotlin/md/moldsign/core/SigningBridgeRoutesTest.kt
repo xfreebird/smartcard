@@ -243,6 +243,50 @@ class SigningBridgeRoutesTest {
     }
 
     @Test
+    fun tokenPinAndStampApprovalAreNeverReusedByThePortal() {
+        val token = cert.copy(isEPass2003 = true)
+        val asked = IntArray(1)
+        var previews = 0
+        val r = SigningBridgeRoutes(FakeService(token), { listOf(BridgeCard("token", token)) },
+            askPin(counter = asked), pollTimeoutMs = 10_000,
+            previewPdf = { _, _, _ -> previews++; PdfStampDecision.Proceed(null) }).also { closeables += it }
+        val first = sessionOf(r.handle(request("POST", "/sign/data", body = signBody())))
+        assertEquals(200, r.handle(request("GET", "/sign/data/PKCS11/$first/Any", query = "keep_pin_session=1")).status)
+        val second = sessionOf(r.handle(request("POST", "/sign/data", query = "use_pin_session=$first", body = signBody())))
+        assertEquals(200, r.handle(request("GET", "/sign/data/PKCS11/$second/Any")).status)
+        assertEquals(2, asked[0])
+        assertEquals(2, previews)
+    }
+
+    @Test
+    fun malformedCertificateCannotFallBackToTheOnlyConnectedToken() {
+        val token = cert.copy(isEPass2003 = true)
+        val asked = IntArray(1)
+        val r = routes(askPin(counter = asked), listOf(BridgeCard("token", token)), FakeService(token))
+        for (invalid in listOf(
+            "false", """{"certificateBase64":"!"}""", """{"certificateBase64":7}""",
+            """{"certificateId":"${token.sha1Hex}"}""",
+            """{"certificateId":"${token.sha1Hex}","certificateBase64":""}""",
+        )) {
+            val body = signBody(sha1Cert = null).replace("""{"certificateBase64":""}""", invalid)
+            assertEquals(400, r.handle(request("POST", "/sign/data", body = body)).status)
+        }
+        assertEquals(0, asked[0])
+    }
+
+    @Test
+    fun tokenSwapBeforeConsentFailsEvenWithTheSameSummaryFingerprint() {
+        val token = cert.copy(isEPass2003 = true)
+        for (live in listOf(cert, token.copy(der = TestCertificates.mdTrustCa))) {
+            val asked = IntArray(1)
+            val r = routes(askPin(counter = asked), listOf(BridgeCard("token", token)), FakeService(live))
+            val id = sessionOf(r.handle(request("POST", "/sign/data", body = signBody())))
+            assertEquals(400, r.handle(request("GET", "/sign/data/PKCS11/$id/Any")).status)
+            assertEquals(0, asked[0])
+        }
+    }
+
+    @Test
     fun aPollWithoutKeepEndsThePinSession() {
         val asked = IntArray(1)
         val r = routes(askPin(counter = asked))

@@ -311,6 +311,7 @@ class MainViewModel @JvmOverloads constructor(
     private suspend fun readPreview(expectedId: String?, block: (CertificateSummary?) -> CardPreview): CardPreview {
         check(!container.isDemo && !working.value && !container.busy.value)
         val expected = expectedId?.let { findCertificate(it) ?: throw CardError.NoCard() }
+        if (expected?.isEPass2003 == true) throw TravelDocumentException(TravelDocumentFailure.WRONG_CARD)
         return container.whileBusy { withContext(Dispatchers.IO) { block(expected) } }
     }
 
@@ -349,7 +350,7 @@ class MainViewModel @JvmOverloads constructor(
 
     private fun shareableCard(der: ByteArray): CertificateSummary? =
         currentComputerCard()?.certificate?.takeIf { card ->
-            !_working.value && !container.busy.value && der.contentEquals(card.der) &&
+            !card.isEPass2003 && !_working.value && !container.busy.value && der.contentEquals(card.der) &&
                 card.sha1Hex in savedDetailIds.value && knownCards.value.any { der.contentEquals(it.der) }
         }
 
@@ -367,7 +368,7 @@ class MainViewModel @JvmOverloads constructor(
         try {
             if (container.isDemo || pin.size !in 4..8 || pin.any { it !in '0'..'9' }) return false
             return identityChanges.withLock {
-                val card = findCertificate(id) ?: return@withLock false
+                val card = findCertificate(id)?.takeUnless { it.isEPass2003 } ?: return@withLock false
                 // Explicit setup only stores the PIN. It must never consume an attempt on the card.
                 if (!container.pinVault.save(activity, id, pin, text(R.string.pin_remember), card.commonName))
                     return@withLock false
@@ -392,7 +393,7 @@ class MainViewModel @JvmOverloads constructor(
     }
 
     suspend fun useSavedPin(activity: androidx.fragment.app.FragmentActivity, prompt: md.moldsign.app.application.ConsentBroker.PendingConsent) {
-        val certificate = prompt.request.certificate ?: return
+        val certificate = prompt.request.certificate?.takeUnless { it.isEPass2003 } ?: return
         if (container.isDemo) return
         val pin = runCatching { container.pinVault.load(activity, certificate.sha1Hex, text(R.string.pin_use_saved), certificate.commonName) }.getOrNull()
         if (pin != null) prompt.answer(ConsentResult.Pin(pin))
@@ -400,7 +401,7 @@ class MainViewModel @JvmOverloads constructor(
     suspend fun savePin(activity: androidx.fragment.app.FragmentActivity, pending: md.moldsign.app.application.PinToSave) {
         try {
             identityChanges.withLock {
-                if (_pendingPinSave.value === pending && !container.isDemo &&
+                if (_pendingPinSave.value === pending && !container.isDemo && !pending.certificate.isEPass2003 &&
                     container.pinVault.save(activity, pending.certificate.sha1Hex, pending.pin,
                         text(R.string.pin_remember), pending.certificate.commonName)) {
                     directory.save(pending.certificate)
@@ -631,7 +632,7 @@ class MainViewModel @JvmOverloads constructor(
                     identityChanges.withLock {
                         for (card in cards) {
                             val certificate = card.certificate ?: continue
-                            if (certificate.sha1Hex in pins && knownCards.value.none { it.sha1Hex == certificate.sha1Hex } &&
+                            if (!certificate.isEPass2003 && certificate.sha1Hex in pins && knownCards.value.none { it.sha1Hex == certificate.sha1Hex } &&
                                 certificate.sha1Hex in container.pinVault.accounts.first()) directory.save(certificate)
                         }
                     }
@@ -889,7 +890,7 @@ documents.copy(source, target)
                 if (nfc) md.moldsign.app.nfc.NfcSignDocuments(container.nfc, container.consentBroker, documentData, container.signedFiles,
                     reason = { container.stampPreferences.reason })
                     .execute(items, selectedNfc, { attemptedCertificate = it }, emit)
-                else signDocuments.execute(items, card!!.readerId, certificate!!.sha1Hex, consent, emit)
+                else signDocuments.execute(items, card!!.readerId, certificate!!, consent, emit)
                 successfulCertificate?.let { cert ->
                     container.consentBroker.afterSuccess(cert)?.let { candidate ->
                         _pendingPinSave.value?.pin?.fill('\u0000')
@@ -897,7 +898,7 @@ documents.copy(source, target)
                     }
                 }
             } catch (error: CardError.WrongPin) {
-                attemptedCertificate?.sha1Hex?.let { identityChanges.withLock { deletePin(it) } }
+                attemptedCertificate?.takeUnless { it.isEPass2003 }?.sha1Hex?.let { identityChanges.withLock { deletePin(it) } }
                 throw error
             } finally { container.consentBroker.discardRemembered() }
             if (!container.isDemo && _signedResults.value.size == items.size && _signItems.value.isEmpty()) {
@@ -1094,7 +1095,7 @@ documents.copy(source, target)
                 if (_signItems.value.none { it.error === e }) show(e)
             } catch (e: Exception) {
                 if (signingMethod.value == SigningMethod.NFC) Log.w(TAG, "NFC operation failed: ${e.javaClass.simpleName}")
-                else Log.w(TAG, "operation failed", e)
+                else Log.w(TAG, "operation failed: ${e.javaClass.simpleName}")
                 if (_signItems.value.none { it.error === e }) show(e)
             } finally {
                 _working.value = false

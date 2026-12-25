@@ -41,7 +41,7 @@ import org.robolectric.RobolectricTestRunner
 @RunWith(RobolectricTestRunner::class)
 class MainViewModelTest {
     private val app = ApplicationProvider.getApplicationContext<MoldSignApp>()
-    private val signing = FakeSigningService()
+    private val signing = FakeSigningService.withSigningCertificate()
     private val readers = FakeReaderGateway()
     private val documents = FakeDocumentAccess()
     private lateinit var container: AppContainer

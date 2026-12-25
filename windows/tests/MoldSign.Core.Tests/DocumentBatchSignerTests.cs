@@ -73,6 +73,33 @@ public sealed class DocumentBatchSignerTests
     }
 
     [Fact]
+    public void EPass2003_batch_stops_on_timestamp_failure_even_when_other_documents_can_be_skipped()
+    {
+        var selected = Certificate with { IsEPass2003 = true };
+        var signer = new FakeSigner
+        {
+            BeforeSign = _ => throw new CardException(CardErrorKind.Network, "Test timestamp failure"),
+        };
+        var result = new DocumentBatchSigner(signer).Sign(
+            [new("first.pdf", SignatureFormat.PadesT), new("second.pdf", SignatureFormat.PadesT)],
+            "fixture", selected.Sha1, XadesPackaging.Detached, _ => ConsentResult.Cancelled,
+            failed: (_, _) => Assert.Fail("A token operation must stop the batch"), selectedCertificate: selected);
+        Assert.Equal(CardErrorKind.Network, Assert.IsType<CardException>(result.Error).Kind);
+        Assert.Single(signer.Identities);
+    }
+
+    [Fact]
+    public void EPass2003_batch_rejects_an_eid_with_the_same_certificate_before_consent()
+    {
+        var selected = Certificate with { IsEPass2003 = true };
+        var result = new DocumentBatchSigner(new FakeSigner()).Sign([new("first.pdf", SignatureFormat.PadesT)],
+            "fixture", selected.Sha1, XadesPackaging.Detached,
+            _ => throw new InvalidOperationException("Unexpected PIN prompt"), selectedCertificate: selected);
+        Assert.Equal(CardErrorKind.CardChanged, Assert.IsType<CardException>(result.Error).Kind);
+        Assert.Empty(result.Completed);
+    }
+
+    [Fact]
     public void The_batch_reason_reaches_every_document_and_a_stamp_without_one()
     {
         var signer = new FakeSigner();

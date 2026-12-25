@@ -576,8 +576,11 @@ eSemnBun</string>
   <string name="computer_scan_other_code">This is not an eSemnBun connection code.</string>
   <string name="computer_scan_unavailable">The camera cannot be used right now. Scan the code with your phone\'s Camera app.</string>
   <string name="token_experimental_title">USB tokens (experimental)</string>
-  <string name="token_experimental_detail">Recognizes Feitian ePass2003 and SafeNet tokens. Signing with them is not available yet.</string>
-  <string name="token_recognized_unsupported">%1$s recognized. Signing with USB tokens is not available yet.</string>
+  <string name="token_experimental_detail">Sign with a compatible STISC ePass2003. Enter the token PIN for each request. It won’t be saved. Other models may only be recognized.</string>
+  <string name="token_epass_pin_hint">ePass2003 PIN (4–16 characters)</string>
+  <string name="token_epass_pin_description">Enter your ePass2003 PIN using 4–16 printable ASCII characters. An incorrect PIN costs one attempt.</string>
+  <string name="token_epass_pin_unknown">Communication with the token was lost. If you entered a PIN, an attempt may have been used. Check the token before trying again.</string>
+  <string name="token_recognized_unsupported">%1$s recognized. This operation is unavailable for this token.</string>
   <string name="bridge_name_blocked">The router’s DNS Rebind Protection blocks browsers</string>
   <string name="bridge_name_explanation">Sites reach this app at the address localhost.cts.md. This network does not answer that name, which is what a router with DNS Rebind Protection does. Sites opened in a browser find no card until you make one of the changes below.</string>
   <string name="bridge_name_fix_router">In the router’s settings, find DNS Rebind Protection and add localhost.cts.md to its exceptions.</string>

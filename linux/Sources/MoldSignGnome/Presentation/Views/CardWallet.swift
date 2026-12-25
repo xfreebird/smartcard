@@ -228,7 +228,7 @@ final class CardWallet {
             let isSelected = card.reader == selected
             var content = CardItemContent(card: card, index: index, count: cards.count, busy: busy && isSelected,
                                           selected: isSelected, expanded: true)
-            let id = card.certificate?.sha1Hex
+            let id = card.certificate?.isEPass2003 == true ? nil : card.certificate?.sha1Hex
             content.face.documentExpiry = id.flatMap { controller.identityCards.expiry(for: $0) }
             content.face.reservesDetails = id != nil && isSelected
             content.face.chosen = isSelected && cards.count > 1

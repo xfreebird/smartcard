@@ -80,7 +80,7 @@ final class ReaderSession {
             else { return }
             self.cards[index].certificate = result.certificate
             self.cards[index].problem = result.problem
-            self.cards[index].hasStoredPIN = result.hasStoredPIN
+            self.cards[index].hasStoredPIN = result.certificate?.isEPass2003 != true && result.hasStoredPIN
             self.recomputeStatus()
         }
     }
@@ -121,7 +121,7 @@ final class ReaderSession {
 
     func setStoredPIN(_ stored: Bool, certID: String) {
         for index in cards.indices where cards[index].certificate?.sha1Hex == certID {
-            cards[index].hasStoredPIN = stored
+            cards[index].hasStoredPIN = stored && cards[index].certificate?.isEPass2003 != true
         }
     }
 

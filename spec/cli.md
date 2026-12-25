@@ -48,10 +48,24 @@ Legacy form (kept for scripts): esemnbun <in.pdf> <out.pdf>   ==  esemnbun sign 
 | `--verbose`, `--debug`, `-v` | Report the command, transport, available progress steps and exit status to stderr. No raw protocol traces are printed. |
 | `--silent`, `--quiet`, `-q` | Suppress progress and interactive prompts. Preserve requested output, errors, safety warnings and exit codes. |
 | `--diagnostic-log FILE` | Append the structured [diagnostic report](diagnostics.md) without names, PINs, file paths or raw command payloads. |
-| `--experimental-tokens` | Recognize supported USB token families. `MSIGN_EXPERIMENTAL_TOKENS=1` has the same effect. Standard builds do not sign with tokens. |
-| `--epass2003` | Swift CLI only. With `cert --experimental-tokens --reader NAME`, use the [ePass2003 pilot](../docs/epass2003.md) to read the signing certificate for the confirmed STISC profile. Exclusive access, no PIN or fallback. |
+| `--experimental-tokens` | Recognize USB token families. `MSIGN_EXPERIMENTAL_TOKENS=1` also enables recognition. Token signing requires the explicit flag. |
+| `--epass2003` | Select the [STISC ePass2003 profile](../docs/epass2003.md) on a named reader. Use with `cert`, `sign`, `xades`, `sign-hex` or `cms-for-hash`. See the required flags below. |
 
-Use at most one output mode, including aliases. In silent mode, redirect input using `--pin-stdin`, `--mrz-stdin` or `--password-stdin`. A terminal is rejected for these inputs in silent mode. An existing `MSIGN_PIN` can also supply a PIN. No interactive prompt is attempted when input is missing. Results may still be private, especially the output of `card` and `cert`.
+Use at most one output mode, including aliases. In silent mode, redirect input using `--pin-stdin`, `--mrz-stdin` or `--password-stdin`. A terminal is rejected for these inputs in silent mode. An existing `MSIGN_PIN` can also supply an eID PIN. No interactive prompt is attempted when input is missing. Results may still be private, especially the output of `card` and `cert`.
+
+### Experimental Feitian ePass2003
+
+Use `readers --experimental-tokens` to find the exact reader name. Check the certificate locally before signing. The `cert` command requires no PIN and rejects `--pin-stdin`.
+
+```sh
+esemnbun cert --experimental-tokens --epass2003 --reader "<reader name>"
+esemnbun sign input.pdf signed.pdf --experimental-tokens --epass2003 --reader "<reader name>" \
+  --signing-certificate "<64 hexadecimal digits from cert>"
+```
+
+For **each** token signing command, supply all four options shown with `sign`. The reader and certificate must match before login. Use the hidden prompt or redirect the token PIN through `--pin-stdin`. Silent mode requires redirected input. The CLI ignores `MSIGN_PIN` for this token. A failed login may cost a PIN attempt. Stop if the result is uncertain.
+
+The same options apply to `xades`, `sign-hex` and `cms-for-hash`. Token `sign-hex` accepts a complete DER DigestInfo for SHA-256 or SHA-1. Bare hashes, arbitrary RSA blocks and unknown digest encodings fail before login. For `cms-for-hash` supply the 32-byte SHA-256 content digest as 64 hexadecimal digits. Use explicit `sign` for PDF files. The legacy two-path form is for the eID.
 
 ### Identity details
 
@@ -159,7 +173,7 @@ Use `--json` once with at most one output mode. Reader and PIN options are rejec
 
 ## PIN
 
-Order: `--pin-stdin` → `MSIGN_PIN` environment variable → interactive prompt **without echo**.
+The eID uses `--pin-stdin`, then `MSIGN_PIN`, then an interactive prompt **without echo**. The ePass2003 uses redirected `--pin-stdin` or the hidden prompt.
 The PIN is never accepted as a command-line argument (it would land in shell history and `ps`).
 Never retry automatically after a wrong PIN.
 

@@ -4,6 +4,7 @@ import android.net.Uri
 import kotlinx.coroutines.CancellationException
 import md.moldsign.core.BatchConsent
 import md.moldsign.core.CardError
+import md.moldsign.core.CertificateSummary
 import md.moldsign.core.Consent
 import md.moldsign.core.Document
 import md.moldsign.core.PdfSignatureReason
@@ -69,8 +70,16 @@ class SignDocuments(
         data class Failed(override val item: SignItem, val error: Throwable) : Event
     }
 
+    fun execute(items: List<SignItem>, reader: String, certificate: CertificateSummary,
+                authorize: Consent, emit: (Event) -> Unit) =
+        executeBound(items, reader, certificate.sha1Hex, certificate, authorize, emit)
+
     fun execute(items: List<SignItem>, reader: String, certificateSHA1: String,
-                authorize: Consent, emit: (Event) -> Unit) {
+                authorize: Consent, emit: (Event) -> Unit) =
+        executeBound(items, reader, certificateSHA1, null, authorize, emit)
+
+    private fun executeBound(items: List<SignItem>, reader: String, certificateSHA1: String,
+                             selected: CertificateSummary?, authorize: Consent, emit: (Event) -> Unit) {
         val reason = reason()
         BatchConsent(
             authorize,
@@ -78,7 +87,14 @@ class SignDocuments(
             batchFormat = items.map { it.format.label }.distinct().joinToString(" · "),
             expectedCertificateSha1 = certificateSHA1,
             allowedFormats = items.map { it.format.label }.toSet(),
-        ).use { consent ->
+        ).use { batch ->
+            // Check the selected certificate before every document, even when the batch already has a PIN.
+            val consent = Consent { live ->
+                if (selected == null && live.certificate.isEPass2003)
+                    throw CardError.Protocol("Select a token certificate before signing")
+                selected?.requireSameCard(live.certificate)
+                batch.obtain(live)
+            }
             for (item in items) {
                 emit(Event.Started(item))
                 val saved = try {
@@ -92,7 +108,8 @@ class SignDocuments(
                     throw error
                 } catch (error: Exception) {
                     emit(Event.Failed(item, error))
-                    if (error is CardError.Format || error is CardError.Network || error is IOException) continue
+                    if (selected?.isEPass2003 != true &&
+                        (error is CardError.Format || error is CardError.Network || error is IOException)) continue
                     throw error
                 }
                 // Presentation failures must not be misclassified as signing failures or retried.

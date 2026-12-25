@@ -146,11 +146,7 @@ class UsbReaderMonitor internal constructor(
             endSession(slot, t)
             throw e
         }
-        object : ApduTransport {
-            override val readerName: String get() = session.readerName
-            override fun transmit(apdu: ByteArray): ByteArray = session.transmit(apdu)
-            override fun answerToReset(): ByteArray? = session.answerToReset()
-            override fun powerCycle(): Boolean = session.powerCycle()
+        object : ApduTransport by session {
             override fun close() {
                 try {
                     session.close()

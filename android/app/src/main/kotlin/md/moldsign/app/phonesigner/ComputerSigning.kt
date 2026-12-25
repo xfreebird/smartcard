@@ -102,14 +102,16 @@ class ComputerSigning(
         if (!idle() || isBusy() || consent.pending.value != null) throw PhoneSignerFailure(PhoneSignerFailureCode.Busy)
         val card = card() ?: throw PhoneSignerFailure(PhoneSignerFailureCode.NoCard)
         val certificate = card.certificate
-        val der = certificate.der ?: throw PhoneSignerFailure(PhoneSignerFailureCode.NoCard)
+        if (certificate.isEPass2003 && card.readerId == null) throw PhoneSignerFailure(PhoneSignerFailureCode.NoCard)
+        val der = certificate.der?.copyOf() ?: throw PhoneSignerFailure(PhoneSignerFailureCode.NoCard)
         if (PhoneSignerDigestPolicy.certificateHash(der) != request.certificateSHA256) {
             throw PhoneSignerFailure(PhoneSignerFailureCode.CardChanged)
         }
         val name = request.documents[request.index]
         val key = listOf(computer.id, request.batch, certificate.sha1Hex).joinToString("|")
         return whileBusy {
-            val pin = batchPin(key) ?: ask(request, computer, certificate)
+            val pin = if (certificate.isEPass2003) ask(request, computer, certificate)
+                else batchPin(key) ?: ask(request, computer, certificate)
             try {
                 progress(PhoneSignerStage.WaitingForCard)
                 val signature = try {
@@ -123,12 +125,14 @@ class ComputerSigning(
                     }
                 } catch (error: Throwable) {
                     forgetBatch()
-                    if (error is CardError.WrongPin) wrongPin(certificate.sha1Hex)
+                    if (error is CardError.WrongPin && !certificate.isEPass2003) wrongPin(certificate.sha1Hex)
                     if (error !is CancellationException && error !is CardError.Cancelled) _failures.tryEmit(name to error)
                     throw reported(error)
                 }
-                keep(key, pin)
-                rememberCard(certificate)
+                if (!certificate.isEPass2003) {
+                    keep(key, pin)
+                    rememberCard(certificate)
+                }
                 signed(name, computer.name)
                 signature
             } finally {
@@ -175,7 +179,7 @@ class ComputerSigning(
 
     /** Hands the PIN only to the card with exactly this certificate; asked once, right before VERIFY. */
     private fun bound(certificate: CertificateSummary, der: ByteArray, pin: CharArray) = Consent { live ->
-        if (live.certificate.der?.contentEquals(der) != true) {
+        if (live.certificate.isEPass2003 != certificate.isEPass2003 || live.certificate.der?.contentEquals(der) != true) {
             throw CardError.CardChanged(certificate.sha1Hex, live.certificate.sha1Hex)
         }
         ConsentResult.Pin(pin.copyOf())

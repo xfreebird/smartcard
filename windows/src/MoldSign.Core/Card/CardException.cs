@@ -24,7 +24,7 @@ public enum CardErrorKind
     UnexpectedStatus,
     /// <summary>A well-formed exchange with unusable content (bad lengths, no certificate in EF 0001…).</summary>
     UnexpectedResponse,
-    /// <summary>PIN not 4–8 ASCII characters (rejected before anything is sent to the card).</summary>
+    /// <summary>PIN outside the selected card’s format (rejected before anything is sent to the card).</summary>
     InvalidPinFormat,
     /// <summary>
     /// The card in the reader is not the one the PIN / consent / selection was for (removed and another one
@@ -39,8 +39,7 @@ public enum CardErrorKind
     /// <summary>User dismissed PIN/consent. Silent in the UI.</summary>
     Cancelled,
     /// <summary>
-    /// A USB token recognized by ATR (Phase TOK, only with <see cref="SigningService.ExperimentalTokens"/>): no APDU
-    /// was sent and signing with it is not available yet.
+    /// The USB token, its profile or the requested operation is unsupported or disabled.
     /// </summary>
     UnsupportedToken,
 }

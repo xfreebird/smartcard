@@ -1,6 +1,6 @@
 import Foundation
 import XCTest
-import MoldSignKit
+@testable import MoldSignKit
 @testable import MoldSignGnome
 
 /// AppController flows with fake readers, vault, signer, verifier and bridge. Needs only the GLib main loop.
@@ -434,6 +434,116 @@ final class AppControllerTests: GnomeTestCase {
         XCTAssertTrue(service.experimentalTokens)
         h.controller.setExperimentalTokensEnabled(false)
         XCTAssertFalse(service.experimentalTokens)
+    }
+
+    private func tokenHarness() -> ControllerHarness {
+        let h = make()
+        let cert = SigningService.CertificateSummary(der: Data("Synthetic token identity".utf8), isEPass2003: true)
+        h.cardData.certificates[Fixtures.readers[0]] = cert
+        h.cardData.stored.insert(cert.sha1Hex)
+        h.vault.stored[cert.sha1Hex] = "stale"
+        h.controller.setExperimentalTokensEnabled(true)
+        return h
+    }
+
+    func testEPass2003RequiresManualPINAndStopsBatchOnUnknownResult() throws {
+        let h = tokenHarness()
+        XCTAssertFalse(h.controller.hasStoredPIN)
+        h.controller.saveCurrentPIN()
+        XCTAssertTrue(h.pinRequests.isEmpty)
+        h.signer.failures["contract.pdf"] = CardError.signFailed("ePass2003 PIN outcome unknown.")
+        h.controller.addFiles([try pdf().path, try pdf("second.pdf").path])
+        h.controller.signAll()
+        let prompt = try XCTUnwrap(h.pinRequests.first)
+        XCTAssertTrue(prompt.request.isEPass2003)
+        XCTAssertFalse(prompt.request.canRemember)
+        XCTAssertFalse(prompt.request.accepts("abc"))
+        XCTAssertFalse(prompt.request.accepts("Ș12345"))
+        XCTAssertFalse(prompt.request.accepts(String(repeating: "x", count: 17)))
+        prompt.answer(PinEntry(pin: "Example A#9", remember: true))
+        XCTAssertTrue(h.settle(until: { !h.controller.isSigning }, timeout: 3))
+        XCTAssertEqual(h.controller.lastError?.message, L10n.text(.token_epass_pin_unknown))
+        XCTAssertEqual(h.signer.signed.map(\.file), ["contract.pdf"])
+        XCTAssertEqual(h.signer.signed.map(\.pin), ["Example A#9"])
+        XCTAssertEqual(h.signer.certificates, [try XCTUnwrap(h.controller.certificate)])
+        XCTAssertEqual(h.controller.signItems.count, 2)
+        XCTAssertTrue(h.vault.saves.isEmpty)
+        XCTAssertTrue(h.vault.deleted.isEmpty)
+        XCTAssertTrue(h.confirmations.isEmpty)
+
+        h.signer.failures.removeAll()
+        h.controller.signAll()
+        XCTAssertEqual(h.pinRequests.count, 2)
+        try XCTUnwrap(h.pinRequests.last).answer(PinEntry(pin: "New A#9", remember: true))
+        XCTAssertTrue(h.settle(until: { !h.controller.isSigning }, timeout: 3))
+        XCTAssertEqual(h.signer.signed.map(\.pin), ["Example A#9", "New A#9", "New A#9"])
+        XCTAssertTrue(h.vault.saves.isEmpty)
+        XCTAssertTrue(h.controller.identityCards.index.cards.isEmpty)
+    }
+
+    func testEPass2003BridgeNeedsNativePINAndDoesNotDeleteKeyringItems() throws {
+        let h = tokenHarness()
+        h.controller.setBridgeEnabled(true)
+        var decision: BridgeDecision?
+        var request = BridgeRequest(origin: "https://msign.gov.md", operation: .signPDF, documentName: "request.pdf",
+                                    format: "PAdES", pinIncluded: true)
+        request.certificateSHA1 = h.controller.certificate?.sha1Hex
+        request.isEPass2003 = true
+        request.requiresNativePIN = true
+        h.bridge.authorize?(request) { decision = $0 }
+        try XCTUnwrap(h.consents.first).answer(true, true)
+        let prompt = try XCTUnwrap(h.pinRequests.first)
+        XCTAssertTrue(prompt.request.isEPass2003 && prompt.request.fromBrowser)
+        prompt.answer(PinEntry(pin: "Test#A", remember: true))
+        guard case .allow(let pin, let certificate)? = decision else { return XCTFail("Expected native approval") }
+        XCTAssertEqual(pin, "Test#A")
+        XCTAssertEqual(certificate, h.controller.certificate?.sha1Hex)
+        h.bridge.onSignResult?(request, CardError.wrongPIN(remaining: 2))
+        XCTAssertTrue(h.vault.deleted.isEmpty)
+        decision = nil
+        h.bridge.authorize?(request) { decision = $0 }
+        XCTAssertEqual(h.consents.count, 2, "The same origin needs fresh consent for every token request")
+        try XCTUnwrap(h.consents.last).answer(true, true)
+        XCTAssertEqual(h.pinRequests.count, 2)
+        try XCTUnwrap(h.pinRequests.last).answer(nil)
+        guard case .deny? = decision else { return XCTFail("Cancelled") }
+        decision = nil
+        h.bridge.authorize?(BridgeRequest(origin: request.origin, operation: .signPDF, documentName: "next.pdf",
+                                          format: "PAdES", pinIncluded: true)) { decision = $0 }
+        guard case .deny? = decision else { return XCTFail("Require a locally bound token identity") }
+        let token = try XCTUnwrap(h.controller.certificate)
+        h.cardData.certificates[Fixtures.readers[0]] = Fixtures.certificate()
+        h.controller.rereadCards()
+        let eid = BridgeRequest(origin: request.origin, operation: .signPDF, documentName: "eid.pdf",
+                                format: "PAdES", pinIncluded: true)
+        h.bridge.authorize?(eid) { decision = $0 }
+        XCTAssertEqual(h.consents.count, 3, "Token requests must never grant a trust window for the eID")
+        h.consents.last?.answer(true, true)
+        h.bridge.onSignResult?(eid, nil)
+        h.cardData.certificates[Fixtures.readers[0]] = token
+        h.controller.rereadCards()
+        h.bridge.authorize?(request) { decision = $0 }
+        XCTAssertEqual(h.consents.count, 4, "An eID trust window must never carry over to the token")
+        h.consents.last?.answer(false, false)
+        guard case .deny? = decision else { return XCTFail("Trusted origin still needs consent") }
+        XCTAssertEqual(h.pinRequests.count, 2)
+    }
+
+    func testEPass2003MCPApprovalRequiresAFreshTokenPIN() throws {
+        let h = tokenHarness()
+        var started = false
+        var result: Result<Data, Error>?
+        h.controller.signAgentPDF(Data("%PDF-1.4".utf8), name: "example.pdf", stagingURL: folder.appendingPathComponent("example.pdf"),
+                                  authorized: { true }, willSign: { started = true }, completion: { result = $0 })
+        try XCTUnwrap(h.stamps.first).answer(.proceed(nil))
+        try XCTUnwrap(h.approvals.first).answer(true)
+        let prompt = try XCTUnwrap(h.pinRequests.first)
+        XCTAssertTrue(prompt.request.isEPass2003)
+        XCTAssertFalse(prompt.request.canRemember)
+        prompt.answer(nil)
+        XCTAssertFalse(started)
+        guard case .failure? = result else { return XCTFail("Cancelled PIN must cancel the request") }
+        XCTAssertTrue(h.vault.deleted.isEmpty && h.vault.saves.isEmpty)
     }
 
     func testBrowserRequestNeedsConsentThenAPINAndMarksSigning() {

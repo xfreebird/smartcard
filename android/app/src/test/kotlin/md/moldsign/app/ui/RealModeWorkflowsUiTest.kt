@@ -24,7 +24,7 @@ import java.io.File
  * the PIN sheet, results, verification and file protection.
  */
 class RealModeWorkflowsUiTest : AppUiTest() {
-    private val signing = FakeSigningService()
+    private val signing = FakeSigningService.withSigningCertificate()
     private val readers = FakeReaderGateway()
 
     @Before fun realGraph() {

@@ -144,8 +144,9 @@ struct PhoneDocumentSigner: DocumentSigning {
     let batch: PhoneSignerBatch
     let stage: @Sendable (PhoneSignerStage?) -> Void
 
-    func sign(_ item: SignItem, pin: String, reader: String, certificateSHA1: String,
+    func sign(_ item: SignItem, pin: String, reader: String, expectedCertificate: SigningService.CertificateSummary?,
               progress: @escaping @Sendable (SigningService.Step) -> Void) async throws -> URL {
+        guard expectedCertificate?.der == certificate else { throw CardError.cardChanged }
         let scoped = item.url.startAccessingSecurityScopedResource()
         defer { if scoped { item.url.stopAccessingSecurityScopedResource() } }
         try Task.checkCancellation()

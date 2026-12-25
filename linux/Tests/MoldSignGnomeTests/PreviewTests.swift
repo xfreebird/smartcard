@@ -71,12 +71,12 @@ final class PreviewTests: GnomeTestCase {
         let files = try DemoDocuments()
         let pdf = SignItem(url: files.input), text = SignItem(url: files.text)
         let signer = ScenarioDocumentSigner(.success)   // owns its scratch folder: keep it while reading the output
-        let output = try signer.sign(pdf, pin: "", reader: "R", certificateSHA1: "x") { _ in }
+        let output = try signer.sign(pdf, pin: "", reader: "R", expectedCertificate: Fixtures.certificate()) { _ in }
         XCTAssertTrue(output.lastPathComponent.hasSuffix("-DEMO-NOT-SIGNED.pdf"))
         XCTAssertEqual(try Data(contentsOf: output), try Data(contentsOf: files.result))
-        XCTAssertThrowsError(try ScenarioDocumentSigner(.mixed).sign(pdf, pin: "", reader: "R", certificateSHA1: "x") { _ in })
-        XCTAssertNoThrow(try ScenarioDocumentSigner(.mixed).sign(text, pin: "", reader: "R", certificateSHA1: "x") { _ in })
-        XCTAssertThrowsError(try ScenarioDocumentSigner(.fatal).sign(pdf, pin: "", reader: "R", certificateSHA1: "x") { _ in }) {
+        XCTAssertThrowsError(try ScenarioDocumentSigner(.mixed).sign(pdf, pin: "", reader: "R", expectedCertificate: Fixtures.certificate()) { _ in })
+        XCTAssertNoThrow(try ScenarioDocumentSigner(.mixed).sign(text, pin: "", reader: "R", expectedCertificate: Fixtures.certificate()) { _ in })
+        XCTAssertThrowsError(try ScenarioDocumentSigner(.fatal).sign(pdf, pin: "", reader: "R", expectedCertificate: Fixtures.certificate()) { _ in }) {
             guard case CardError.pinBlocked = $0 else { return XCTFail("Expected a blocked PIN") }
         }
         XCTAssertNil(ScenarioDocumentSigner.selected, "Only a demo session with a run id selects a scenario signer")

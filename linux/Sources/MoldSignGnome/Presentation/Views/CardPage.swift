@@ -23,6 +23,7 @@ final class CardPage {
     private let pinRow: Widget
     private let forget: Widget
     private let setPIN: Widget
+    private let cardTips: Widget
 
     init(controller: AppController) {
         self.controller = controller
@@ -75,7 +76,8 @@ final class CardPage {
         gtk_list_box_append(pinList.opaque, pinRow)
         groupAdd(pinGroup, pinList)
 
-        let content = vbox(spacing: 24, [pinGroup, certGroup, tipsGroup()])
+        cardTips = tipsGroup()
+        let content = vbox(spacing: 24, [pinGroup, certGroup, cardTips])
         gtk_widget_set_margin_top(wallet.root, 12)
         gtk_widget_set_margin_top(content, 6)
         gtk_widget_set_margin_bottom(content, 24)
@@ -116,6 +118,7 @@ final class CardPage {
             return
         }
         gtk_stack_set_visible_child_name(stack, "cards")
+        setVisible(cardTips, c.selectedCard?.certificate?.isEPass2003 != true)
 
         guard let card = c.selectedCard, let cert = card.certificate else {
             setVisible(certGroup, false)
@@ -123,7 +126,7 @@ final class CardPage {
             return
         }
         setVisible(certGroup, true)
-        setVisible(pinGroup, true)
+        setVisible(pinGroup, !cert.isEPass2003)
         adw_preferences_group_set_title(certGroup.cast(), escapeMarkup(localized(.ui_certificate_for_value, cert.holder)))
         let summary = [cert.issuerName, cert.notAfter.map(Format.longDate)].compactMap { $0 }.joined(separator: " · ")
         adw_expander_row_set_subtitle(certificate.cast(), escapeMarkup(summary))

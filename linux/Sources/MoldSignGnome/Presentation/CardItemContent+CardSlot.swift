@@ -1,8 +1,10 @@
 import Foundation
+import MoldSignKit
 
 extension CardItemContent {
     init(card: CardSlot, index: Int, count: Int, busy: Bool, selected: Bool, expanded: Bool) {
         let cert = card.certificate
+        let tokenName = cert?.isEPass2003 == true ? TokenFamily.ePass2003.displayName : nil
         let state: CardArt.Face.State
         if cert != nil { state = busy ? .busy : .ready }
         else if let problem = card.problem { state = .problem(problem) }
@@ -11,12 +13,14 @@ extension CardItemContent {
             validUntil: cert?.notAfter.map(Format.cardDate), issuer: cert?.issuerName,
             state: state, reader: card.reader,
             hueShift: CardArt.hueShift(sha1Hex: cert?.sha1Hex, fallback: card.reader),
-            showsReader: true, reservesDisclosure: false, chosen: selected && expanded)
+            showsReader: true, reservesDisclosure: false, chosen: selected && expanded, tokenName: tokenName)
         self.selected = selected
         self.expanded = expanded
         disclosureLabel = localized(.linux_choose_card_count, String(count))
         disclosureTooltip = expanded ? L10n.text(.ui_close_list) : disclosureLabel
-        let holder = cert?.holder
+        let holder = cert.map { certificate in
+            tokenName.map { certificate.holder + " · " + $0 } ?? certificate.holder
+        }
         if expanded {
             label = holder.map { localized(.linux_sign_with_holder, $0) } ?? localized(.linux_card_in_reader, card.reader)
             tooltip = selected ? L10n.text(.ui_selected_for_signing) : (holder.map { localized(.linux_sign_with_holder, $0) } ?? "")
@@ -25,7 +29,7 @@ extension CardItemContent {
         var parts: [String]
         switch state {
         case .ready, .busy:
-            parts = [localized(.linux_identity_holder, holder ?? "—")]
+            parts = [tokenName == nil ? localized(.linux_identity_holder, holder ?? "—") : holder ?? "—"]
             if let until = cert?.notAfter { parts.append(localized(.linux_valid_until, Format.monthYear(until))) }
             parts.append(state == .busy ? L10n.text(.ui_signing_2) : L10n.text(.ui_ready_to_sign_2))
         case .reading:

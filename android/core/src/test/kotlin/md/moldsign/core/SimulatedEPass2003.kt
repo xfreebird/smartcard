@@ -1,0 +1,209 @@
+package md.moldsign.core
+
+import java.nio.ByteBuffer
+import java.nio.ByteOrder
+import java.security.cert.CertificateFactory
+import java.security.interfaces.RSAPublicKey
+import kotlin.experimental.xor
+
+/**
+ * One presentation of a fictional ePass2003. Check the host's framing independently
+ * of EPass2003Channel and sign only a complete PKCS#1 v1.5 signature block.
+ */
+internal class SimulatedEPass2003 : ApduTransport {
+    override val readerName = "Simulated ePass2003"
+    override fun answerToReset() = "3B9F958131FE9F006646530540081871DF000000000053".decodeHex()
+    override fun requirePowerOffOnClose() {
+        check(pinAttempts == 0)
+        confirmPowerOff = true
+    }
+    override fun close() {
+        check(!closed)
+        closed = true
+        if (confirmPowerOff && failPowerOff) throw CardError.CardNotResponding("Simulated power-off failure")
+    }
+    override fun powerCycle(): Boolean { powerCycles++; return false }
+
+    var calls = 0
+    var powerCycles = 0
+    var failPowerOff = false
+    var closed = false
+    var confirmPowerOff = false
+    var pinAttempts = 0
+    var signatures = 0
+    val readOffsets = mutableListOf<Int>()
+    var losePinResponse = false
+    var pinStatus: Int? = null
+    var tamperMacOn: String? = null
+    var incorrectSignature = false
+
+    private enum class Phase { PROBE, INITIALIZE, AUTHENTICATE, SELECT_DF, READING, CHALLENGE, VERIFIED, SELECTED, DONE }
+    private var phase = Phase.PROBE
+    private lateinit var aes: Aes
+    private lateinit var counter: ByteArray
+    private lateinit var expectedHost: ByteArray
+    private lateinit var selected: ByteArray
+
+    private fun mac(data: ByteArray, iv: ByteArray = Aes.ZERO_IV): ByteArray {
+        val blocks = aes.cbcEncrypt(Iso9797.pad(data), iv)
+        return blocks.copyOfRange(blocks.size - 16, blocks.size - 8)
+    }
+
+    override fun transmit(apdu: ByteArray): ByteArray {
+        calls++
+        check(!closed)
+        if (apdu.copyOf(4).toHex() == "0C820181") pinAttempts++
+        return when (phase) {
+            Phase.PROBE -> {
+                check(apdu.toHex() == "00CA018600")
+                phase = Phase.INITIALIZE
+                "80010181020000820100830200008401019000".decodeHex()
+            }
+            Phase.INITIALIZE -> {
+                check(apdu.size == 13 && apdu.copyOf(5).toHex() == "8050000008")
+                val host = apdu.copyOfRange(5, 13)
+                val card = "1020304050607080".decodeHex()
+                val seed = card.copyOfRange(4, 8) + host.copyOf(4) + card.copyOf(4) + host.copyOfRange(4, 8)
+                aes = Aes(Aes(ByteArray(16) { (it + 1).toByte() }).cbcEncrypt(seed, Aes.ZERO_IV))
+                val command = "8482030010".decodeHex() + mac(card + host)
+                val tag = mac(command)
+                expectedHost = command + tag
+                counter = tag + ByteArray(8)
+                phase = Phase.AUTHENTICATE
+                ByteArray(12) + card + mac(host + card) + "9000".decodeHex()
+            }
+            Phase.AUTHENTICATE -> {
+                check(apdu.contentEquals(expectedHost))
+                phase = Phase.SELECT_DF
+                "9000".decodeHex()
+            }
+            else -> exchange(apdu)
+        }
+    }
+
+    private fun exchange(apdu: ByteArray): ByteArray {
+        check(apdu[0] == 0x0C.toByte())
+        val start = if (apdu[4].toInt() == 0) 7 else 5
+        val length = number(apdu.copyOfRange(4, start))
+        val end = start + length
+        check(length >= 10 && end <= apdu.size && (length > 255) == (start == 7))
+        for (i in counter.indices.reversed()) if (++counter[i] != 0.toByte()) break
+        val header = apdu.copyOf(4)
+        val objects = apdu.copyOfRange(start, end - 10)
+        val tag = mac(Iso9797.pad(header) + objects, counter)
+        check(apdu.copyOfRange(end - 10, end).contentEquals(Der.tlv(0x8e, tag)))
+
+        var offset = 0
+        var data = ByteArray(0)
+        if (objects.firstOrNull() == 0x87.toByte()) {
+            val field = Der.read(objects)
+            check(field.content.first() == 1.toByte())
+            val padded = aes.cbcDecrypt(objects.copyOfRange(field.contentOffset + 1, field.end), Aes.ZERO_IV)
+            data = Iso9797.unpad(padded)
+            check(Iso9797.pad(data).contentEquals(padded))
+            offset = field.end
+        }
+        val le = apdu.copyOfRange(end, apdu.size)
+        val encodedLe = if (le.isEmpty()) le else Der.tlv(0x97, le)
+        check(le.size <= 2 && objects.copyOfRange(offset, objects.size).contentEquals(encodedLe))
+        val (plain, status) = execute(header.toHex(), data, if (le.isEmpty()) null else number(le))
+        val cipher = if (plain.isEmpty()) plain else
+            Der.tlv(0x87, byteArrayOf(1) + aes.cbcEncrypt(Iso9797.pad(plain), Aes.ZERO_IV))
+        val sw = word(status)
+        val reply = cipher + Der.tlv(0x99, sw)
+        val replyTag = mac(reply, counter)
+        if (tamperMacOn == header.toHex()) replyTag[0] = replyTag[0] xor 1
+        return reply + Der.tlv(0x8e, replyTag) + sw
+    }
+
+    private fun execute(header: String, data: ByteArray, le: Int?): Pair<ByteArray, Int> {
+        val empty = ByteArray(0)
+        val result = when {
+            phase == Phase.SELECT_DF && header == "0CA40000" -> {
+                check(data.toHex() == "2003" && le == 0)
+                phase = Phase.READING
+                DF.decodeHex()
+            }
+            phase == Phase.READING && header == "0CA40000" -> {
+                check(data.size == 2 && le == 0)
+                selected = files.getValue(number(data))
+                "6F168002".decodeHex() + word(selected.size) + "820201008302".decodeHex() +
+                    data + "86089096FF96FFFFFFFF".decodeHex()
+            }
+            phase == Phase.READING && header.startsWith("0CB0") -> {
+                val offset = header.takeLast(4).toInt(16)
+                check(data.isEmpty() && le != null && le in 1..0x738 && offset + le <= selected.size)
+                readOffsets += offset
+                selected.copyOfRange(offset, offset + le)
+            }
+            phase == Phase.READING && header == "0C840000" -> {
+                check(confirmPowerOff && data.isEmpty() && le == 8)
+                phase = Phase.CHALLENGE
+                "0011223344556677".decodeHex()
+            }
+            phase == Phase.CHALLENGE && header == "0C820181" -> {
+                check(le == null)
+                phase = Phase.DONE
+                if (losePinResponse) throw CardError.CardNotResponding("Simulated lost reply")
+                pinStatus?.let { return empty to it }
+                if (data.toHex() != "945DE9F70123B826") return empty to 0x63C2
+                phase = Phase.VERIFIED
+                empty
+            }
+            phase == Phase.VERIFIED && header == "0C2241B8" -> {
+                check(data.toHex() == "8001848102A020" && le == null)
+                phase = Phase.SELECTED
+                empty
+            }
+            phase == Phase.SELECTED && header == "0C2A8086" -> {
+                check(le == 0 && data.size == 256)
+                val (start, algorithm) = if (data[204].toInt() == 0) 205 to "3031300D060960864801650304020105000420"
+                    else 221 to "3021300906052B0E03021A05000414"
+                val prefix = byteArrayOf(0, 1) + ByteArray(start - 3) { -1 } + byteArrayOf(0) + algorithm.decodeHex()
+                check(data.copyOf(prefix.size).contentEquals(prefix))
+                phase = Phase.DONE
+                signatures++
+                identity.sign(data.copyOfRange(start, 256)).also { if (incorrectSignature) it[0] = it[0] xor 1 }
+            }
+            else -> error("Unexpected command in $phase")
+        }
+        return result to 0x9000
+    }
+
+    private fun number(bytes: ByteArray) = bytes.fold(0) { n, b -> n * 256 + (b.toInt() and 255) }
+    private fun word(n: Int) = byteArrayOf((n ushr 8).toByte(), n.toByte())
+
+    companion object {
+        const val DF = "6F2882023800830220038410454E544552534146452D4553504B00008502007F86089090FF96FFFFFFFF"
+        private val identity = TestEidCard("Synthetic ePass2003")
+        val certificate get() = identity.certificate.copyOf()
+        val publicKey = CertificateFactory.getInstance("X.509")
+            .generateCertificate(certificate.inputStream()).publicKey as RSAPublicKey
+    }
+
+    /** Synthetic CardFS index and PKCS#11 attributes. No private key material in the files. */
+    val files: MutableMap<Int, ByteArray> = run {
+        fun buffer(size: Int) = ByteBuffer.allocate(size).order(ByteOrder.LITTLE_ENDIAN)
+        fun attr(type: Int, value: ByteArray) = buffer(8).putInt(type).putInt(value.size).array() + value
+        val id = attr(0x102, ByteArray(20) { (it + 1).toByte() })
+        val modulus = publicKey.modulus.toByteArray().takeLast(256).toByteArray()
+        val rsa = attr(0x100, ByteArray(4)) + id + attr(0x120, modulus)
+        val handle = 0x80000100.toInt()
+        val pub = attr(0, "02000000".decodeHex()) + rsa + attr(0x121, "00080000".decodeHex()) +
+            attr(0x122, publicKey.publicExponent.toByteArray()) + attr(handle, "00800000".decodeHex())
+        val priv = attr(0, "03000000".decodeHex()) + rsa + attr(0x108, byteArrayOf(1)) +
+            attr(0x202, byteArrayOf(0)) + attr(handle, "20A00000".decodeHex())
+        val cert = attr(0, "01000000".decodeHex()) + attr(0x11, certificate) + attr(0x80, ByteArray(4)) + id
+        // Make the certificate EF span two READ BINARY commands.
+        val paddedCert = cert + attr(0x80000001.toInt(), ByteArray(2372 - cert.size - 8))
+        val entries = mutableMapOf(0x2480 to pub, 0x24A0 to priv, 0x24C0 to paddedCert)
+        val directory = buffer(1500)
+        for ((fid, name) in listOf(0x2480 to "pubk0001", 0x24A0 to "prvk0001", 0x24C0 to "cert0001")) {
+            val size = entries.getValue(fid).size.toShort()
+            directory.putShort(fid.toShort()).put("pkcs11".toByteArray().copyOf(10))
+                .put(name.toByteArray().copyOf(13)).put(0).putShort(size).putShort(size)
+        }
+        entries[0x6F01] = directory.array()
+        entries
+    }
+}

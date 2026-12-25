@@ -55,6 +55,9 @@ def main():
         assert capability['data']['cardDetails'] == {'requiresPIN': False, 'photoExport': True}
         protected = root / 'existing'
         protected.write_bytes(b'original')
+        token = ['--experimental-tokens', '--epass2003', '--reader', 'test']
+        fingerprint = ['--signing-certificate', 'A0' * 32]
+        signing = [*token, *fingerprint, '--pin-stdin']
         cases = [
             (['card', '--mrz-stdin', '--photo-out', protected], ''),
             (['card', '--mrz-stdin'], 'private-value\n31 02 2000\n01 01 2035\n'),
@@ -72,8 +75,23 @@ def main():
             (['cert', '--epass2003', '--experimental-tokens'], ''),
             (['cert', '--epass2003', '--experimental-tokens', '--reader', 'test', '--pin-stdin'], ''),
             (['cert', '--diagnostic-log', '--epass2003', '--experimental-tokens', '--reader', 'test'], ''),
-            (['sign', unsigned, '--experimental-tokens', '--reader', 'test', '--epass2003'], ''),
-            (['sign-hex', '00', '--experimental-tokens', '--reader', 'test', '--epass2003'], ''),
+            (['sign', unsigned, 'ignored', *token, '--pin-stdin'], ''),
+            (['sign', unsigned, 'ignored', *token, '--pin-stdin', '--signing-certificate', 'bad'], ''),
+            (['sign', protected, 'ignored', *signing], ''),
+            (['sign', unsigned, protected, *signing], ''),
+            (['xades', 'XAdES-BES', unsigned, 'ignored', *token, '--pin-stdin'], ''),
+            (['xades', 'XAdES-T', root, 'ignored', *signing], ''),
+            (['xades', 'XAdES-C', unsigned, 'ignored', '--digest', 'MD5', *signing], ''),
+            (['sign-hex', '00', *token, '--pin-stdin'], ''),
+            (['sign-hex', '00' * 256, *signing], ''),
+            (['sign-hex', '00' * 51, *signing], ''),
+            (['sign-hex', '3031300d060960864801650304020105000420' + '00' * 31, *signing], ''),
+            (['cms-for-hash', 'BB' * 32, *token, '--pin-stdin'], ''),
+            (['cms-for-hash', 'BB' * 31, *signing], ''),
+            (['probe', *token], ''),
+            (['server', *token], ''),
+            (['cert', *token, '--epass2003'], ''),
+            (['cert', *token, '--out', protected], ''),
             (['sign-hex', '00', '--nfc'], ''),
             (['server', '--phone'], ''),
         ]
@@ -83,7 +101,20 @@ def main():
             assert rejected.returncode == 1, (words[0], rejected.returncode, rejected.stderr)
             assert 'private-value' not in rejected.stdout + rejected.stderr
             assert protected.read_bytes() == b'original' and not (root / 'ignored').exists()
-        print(f'CLI input checks passed: {len(cases) + 3}')
+        # Environment defaults must never authorize a token PIN. Each case fails before opening a reader.
+        token_rejections = [
+            ([*token[1:], *fingerprint, '--pin-stdin'], '--experimental-tokens'),
+            ([*token, *fingerprint, '--silent'], '--pin-stdin'),
+            ([*token, *fingerprint], '--pin-stdin'),
+        ]
+        for flags, required in token_rejections:
+            rejected = subprocess.run([str(cli), 'sign', str(unsigned), 'ignored', *flags], cwd=root,
+                                      stdin=subprocess.DEVNULL, text=True, capture_output=True, timeout=5,
+                                      env={'PATH': os.environ['PATH'], 'MSIGN_EXPERIMENTAL_TOKENS': '1',
+                                           'MSIGN_PIN': 'private-value'})
+            assert rejected.returncode == 1 and required in rejected.stderr, (flags, rejected.stderr)
+            assert 'private-value' not in rejected.stdout + rejected.stderr and not (root / 'ignored').exists()
+        print(f'CLI input checks passed: {len(cases) + len(token_rejections) + 3}')
         unsigned_result = check('unsigned', ['verify', '--json', unsigned], 2, 'no_recognized_signature')
         for flag in ('--verbose', '--debug', '-v', '--silent', '--quiet', '-q'):
             verbose = flag in ('--verbose', '--debug', '-v')
@@ -117,7 +148,8 @@ def main():
             try:
                 for words in (['card'], ['card', '--mrz-stdin'], ['encrypt', protected, 'ignored'],
                               ['encrypt', protected, 'ignored', '--password-stdin'],
-                              ['sign', 'missing.pdf'], ['sign', 'missing.pdf', '--pin-stdin']):
+                              ['sign', 'missing.pdf'], ['sign', 'missing.pdf', '--pin-stdin'],
+                              ['sign', unsigned, 'ignored', *signing]):
                     result = run(['--silent', *words], stdin=terminal)
                     assert result.returncode == 1 and not result.stdout and 'debug:' not in result.stderr
                     assert not (root / 'ignored').exists()

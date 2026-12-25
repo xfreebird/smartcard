@@ -275,11 +275,24 @@ public sealed class WinSCardTransport : IResettableCardTransport
         if (required && !_inTransaction) throw Map(unchecked((uint)rv), "SCardBeginTransaction");
     }
 
-    public void EndExclusive()
+    public void EndExclusive() => EndExclusive(unpower: false);
+
+    public void EndExclusive(bool unpower)
     {
-        if (!_inTransaction) return;
-        _inTransaction = false;
-        if (_card != 0) _ = SCardEndTransaction(_card, SCARD_LEAVE_CARD);
+        if (_card == 0) return;
+        if (_inTransaction)
+        {
+            _inTransaction = false;
+            var status = SCardEndTransaction(_card, unpower ? SCARD_UNPOWER_CARD : SCARD_LEAVE_CARD);
+            if (!unpower || status == SCARD_S_SUCCESS) return;
+        }
+        if (unpower)
+        {
+            // Exclusive handles have no transaction. Close them now, before the signer waits for TSA/OCSP.
+            // This also covers a failed EndTransaction without replaying any operation on the token.
+            _ = SCardDisconnect(_card, SCARD_UNPOWER_CARD);
+            _card = 0;
+        }
     }
 
     /// <summary>

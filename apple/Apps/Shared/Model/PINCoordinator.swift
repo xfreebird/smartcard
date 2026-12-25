@@ -8,8 +8,8 @@ final class PINCoordinator {
     private(set) var isObtaining = false
     @ObservationIgnored private let pinDecision = DecisionChannel<(pin: String, remember: Bool)?>()
 
-    func obtain(certID: String?, holder: String, allowRemember: Bool,
-                           documentNames: [String] = [], vault: any PinStoring,
+    func obtain(certID: String?, holder: String, allowRemember: Bool, isEPass2003: Bool = false,
+                documentNames: [String] = [], vault: any PinStoring,
                 attemptsLeft: Int?, present: () -> Void) async -> (pin: String, remember: Bool)? {
         // A browser request may arrive while the manual batch is authorizing. Never replace its continuation.
         guard !isObtaining else { return nil }
@@ -23,21 +23,22 @@ final class PINCoordinator {
                 : L10n.text(.ui_sign_count_documents, documentNames.count)
             reason = [action, documentNames.joined(separator: ", "), holder].joined(separator: " · ")
         }
-        if let certID, vault.hasPIN(certID: certID) {
+        if !isEPass2003, let certID, vault.hasPIN(certID: certID) {
             // Cancelling device-owner authentication cancels this batch instead of opening another prompt.
             guard let stored = try? await vault.load(certID: certID, reason: reason), !Task.isCancelled else { return nil }
             return (stored, false)
         }
         return await pinDecision.request(fallback: nil, present: {
-            request = PinRequest(holder: holder, attemptsLeft: attemptsLeft,
-                                    canRemember: allowRemember, documentNames: documentNames)
+            request = PinRequest(holder: holder, attemptsLeft: attemptsLeft, canRemember: allowRemember,
+                                 documentNames: documentNames, isEPass2003: isEPass2003)
             present()
         }, dismiss: { [weak self] in self?.request = nil })
     }
 
     func submitPIN(_ pin: String, remember: Bool) {
+        guard let pending = request, pending.accepts(pin) else { return }
         request = nil
-        pinDecision.resolve((pin, remember))
+        pinDecision.resolve((pin, remember && pending.canRemember))
     }
 
     func cancelPIN() {

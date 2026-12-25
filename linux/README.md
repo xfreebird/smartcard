@@ -345,14 +345,21 @@ Swift imports the GTK headers directly. The helper layer only fills the gaps the
   queues; UI state lives on the GTK thread. The core serializes card access (one card operation at a time).
 * **Reader monitor (LNX-08).** Polls `PCSCTransport.readerStates()` every second without connecting.
   When a card appears, it reads the certificate without a PIN so the UI can greet the holder.
-* **PIN (LNX-10).** The PIN dialog takes 4–8 digits and shows the remaining attempts. "Ține minte PIN-ul"
+* **USB tokens (experimental).** Enable **USB tokens** in Preferences and choose **Card reader** on the Sign page.
+  A compatible STISC ePass2003 appears by name with a USB key illustration. Review the certificate and enter
+  the token PIN in eSemnBun for each request. The entry accepts 4–16 printable ASCII characters and never
+  uses GNOME Keyring. A local batch prompts once and stops at the first error. A lost connection can still
+  cost an attempt. Check the device before starting a new request. See [the supported profile and limitations](../docs/epass2003.md).
+* **eID PIN (LNX-10).** The PIN dialog takes 4–8 digits and shows the remaining attempts. "Ține minte PIN-ul"
   stores the PIN in the Secret Service, keyed by the certificate SHA-1, and only after the card accepted it.
   A wrong or blocked PIN deletes the stored one, and the PIN is never retried automatically. The Secret
   Service has no per-read user-presence gate, so a stored PIN is always used after a confirmation dialog.
   That dialog is the consent step.
 * **Bridge (LNX-11).** `MoldSignServer` starts with the app when the setting is on (Preferences → Conexiune
   browser). Every request shows the consent dialog (origin host, document, format, holder, "Ai încredere în
-  site 10 minute"), and the PIN dialog follows unless the page sent a PIN. When the vendor suite holds
+  site 10 minute"), and the PIN dialog follows unless the page sent an eID PIN. Websites cannot supply the
+  ePass2003 PIN. For this token each request requires fresh consent, including requests from a trusted site.
+  When the vendor suite holds
   18480/18443, a banner offers "Reîncearcă".
 * **Background (LNX-12).** With the bridge running and "Rulează în fundal" on, closing the window hides it,
   `g_application_hold()` keeps the process (and the bridge) alive, and the app asks the Background portal

@@ -8,6 +8,10 @@ final class GatedCardTransport: CardTransport {
     var readerName: String { base.readerName }
     var atr: Data? { connected ? base.atr : nil }
     init(base: CardTransport, gate: DemoHardwareGate) { self.base = base; self.gate = gate }
+    func prepareForTokenSigning() throws {
+        guard connected else { throw CardError.noCard }
+        try base.prepareForTokenSigning()
+    }
     func transmit(_ apdu: Data) throws -> Data {
         guard connected else { throw CardError.noCard }
         return try base.transmit(apdu)

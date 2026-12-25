@@ -17,7 +17,7 @@ final class ScenarioDocumentSigner: DocumentSigning {
     }
     init(_ scenario: Scenario) { self.scenario = scenario }
 
-    func sign(_ item: SignItem, pin: String, reader: String, certificateSHA1: String,
+    func sign(_ item: SignItem, pin: String, reader: String, expectedCertificate: SigningService.CertificateSummary,
               progress: @escaping (SigningService.Step) -> Void) throws -> URL {
         progress(.signing)
         if item.url.pathExtension == "pdf" {

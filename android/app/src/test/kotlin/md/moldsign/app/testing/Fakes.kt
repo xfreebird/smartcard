@@ -37,6 +37,12 @@ class FakeReaderGateway(initial: List<ReaderSlot> = listOf(ReaderSlot("usb-1", "
 
 /** Signs with fixed bytes and never asks for a PIN unless [askConsent] is set. */
 class FakeSigningService(var certificate: CertificateSummary = testCertificate()) : SigningService {
+    companion object {
+        /** Consent checks compare selected and live DER before asking for a PIN. */
+        private val signingCertificate by lazy { TestEidCard("TEST HOLDER").certificate }
+        fun withSigningCertificate() = FakeSigningService(CertificateSummary.parse(signingCertificate.copyOf()))
+    }
+
     override val readerState = MutableStateFlow<ReaderState>(ReaderState.CardPresent("Test reader"))
     override val progress = MutableStateFlow(SigningStep.Idle)
     var failure: Throwable? = null

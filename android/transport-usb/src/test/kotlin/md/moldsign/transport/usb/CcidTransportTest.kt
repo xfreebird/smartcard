@@ -14,6 +14,8 @@ class CcidTransportTest {
     private fun transport(reader: SimulatedCcidReader, descriptor: Ccid.Descriptor? = SimulatedCcidReader.SHORT_APDU) =
         CcidTransport(reader, null, "miniLector EVO", descriptor, timeoutMs = 100)
 
+    private val extended = Ccid.Descriptor(0, 3, 0x00040040, 271)
+
     private inline fun <reified E : Throwable> expect(block: () -> Unit): E {
         try { block() } catch (error: Throwable) {
             if (error is E) return error
@@ -59,6 +61,74 @@ class CcidTransportTest {
         reader.staleBeforeReply = true
         reader.emptyTransferFirst = true
         assertArrayEquals(big, t.transmit("00B0000000".decodeHex()))
+    }
+
+    @Test fun cardSessionRetainsExtendedApduCapability() {
+        for ((descriptor, supported) in listOf(SimulatedCcidReader.SHORT_APDU to false, extended to true, null to true)) {
+            val t = transport(SimulatedCcidReader(), descriptor)
+            t.session().use { assertEquals(supported, it.supportsExtendedApdus()) }
+        }
+    }
+
+    @Test fun extendedReaderFetchesLongCertificateReplyWithoutResendingCommand() {
+        val reader = SimulatedCcidReader()
+        reader.transferSize = 64
+        val command = "0CB00000".decodeHex() + ByteArray(17)
+        val response = ByteArray(1885) { it.toByte() } + "9000".decodeHex()
+        val replies = response.asList().chunked(240)
+        var index = 0
+        reader.xfrBlock = { level, bytes ->
+            assertEquals(if (index == 0) 0 else 0x10, level)
+            assertArrayEquals(if (index == 0) command else ByteArray(0), bytes)
+            val flag = when (index) { 0 -> 1; replies.lastIndex -> 2; else -> 3 }
+            flag to replies[index++].toByteArray()
+        }
+        assertArrayEquals(response, transport(reader, extended).transmit(command))
+        assertEquals(replies.size, index)
+    }
+
+    @Test fun extendedSignatureCommandAndResponseCanBothBeChained() {
+        val reader = SimulatedCcidReader()
+        val command = "0C2A8086000122".decodeHex() + ByteArray(291) { it.toByte() }
+        val response = ByteArray(293) { (it * 3).toByte() } + "9000".decodeHex()
+        val levels = mutableListOf<Int>()
+        var sent = ByteArray(0)
+        reader.xfrBlock = { level, data ->
+            levels += level
+            sent += data
+            when (level) {
+                1, 3 -> 0x10 to ByteArray(0)
+                2 -> 1 to response.copyOf(150)
+                0x10 -> 2 to response.copyOfRange(150, response.size)
+                else -> error("Unexpected level")
+            }
+        }
+        val t = transport(reader, extended.copy(maxMessageLength = 160))
+        assertArrayEquals(response, t.transmit(command))
+        assertArrayEquals(command, sent)
+        assertEquals(listOf(1, 2, 0x10), levels)
+    }
+
+    @Test fun incompleteOrMisorderedReplyNeverResendsApdu() {
+        for (last in listOf(0 to byteArrayOf(0), 1 to byteArrayOf(0), 2 to ByteArray(0), 0x10 to ByteArray(0))) {
+            val reader = SimulatedCcidReader()
+            val levels = mutableListOf<Int>()
+            reader.xfrBlock = { level, _ ->
+                levels += level
+                if (level == 0) 1 to byteArrayOf(0x90.toByte()) else last
+            }
+            val t = transport(reader, extended)
+            expect<CardError.CardNotResponding> { t.transmit("0C820181".decodeHex()) }
+            assertEquals(listOf(0, 0x10), levels)
+            assertNull(t.atr)
+        }
+    }
+
+    @Test fun unexpectedCommandAcknowledgementStopsBeforeFinalBlock() {
+        val reader = SimulatedCcidReader()
+        reader.xfrBlock = { _, _ -> 0 to "9000".decodeHex() }
+        expect<CardError.CardNotResponding> { transport(reader, extended).transmit(ByteArray(298)) }
+        assertEquals(1, reader.commands.count { it == Ccid.PC_TO_RDR_XFR_BLOCK })
     }
 
     @Test fun tpduReaderNegotiatesT1AndChainsBlocks() {
@@ -178,6 +248,45 @@ class CcidTransportTest {
         val t = transport(reader)
         reader.timeExtensions = 201
         expect<CardError.CardNotResponding> { t.slotStatus() }
+    }
+
+    @Test fun tokenSessionRequiresPowerOffConfirmationFromTheSameSlot() {
+        fun reject(type: Int = Ccid.RDR_TO_PC_SLOT_STATUS, slot: Int = 0, status: Int = Ccid.ICC_PRESENT_INACTIVE,
+                   data: ByteArray = ByteArray(0)) {
+            val reader = SimulatedCcidReader()
+            val t = transport(reader, extended)
+            val session = t.session()
+            session.requirePowerOffOnClose()
+            reader.powerOffReply = { seq -> Ccid.command(type, slot, seq, data, b7 = status) }
+            expect<CardError.CardNotResponding> { session.close() }
+            assertNull(t.atr)
+            assertEquals(2, reader.commands.count { it == Ccid.PC_TO_RDR_ICC_POWER_OFF }) // initial reset + close
+        }
+        reject(type = Ccid.RDR_TO_PC_DATA_BLOCK)
+        reject(slot = 1)
+        reject(status = Ccid.ICC_PRESENT_ACTIVE)
+        reject(status = (Ccid.CMD_FAILED shl 6) or Ccid.ICC_PRESENT_INACTIVE)
+        reject(status = 3)
+        reject(data = byteArrayOf(0))
+        for (present in listOf(true, false)) {
+            val reader = SimulatedCcidReader()
+            val session = transport(reader, extended).session()
+            session.requirePowerOffOnClose()
+            reader.cardPresent = present
+            session.close()
+        }
+    }
+
+    @Test fun tokenPowerOffTimeoutStillFailsAfterAnApduErrorClearedTheAtr() {
+        val reader = SimulatedCcidReader()
+        val t = transport(reader, extended)
+        val session = t.session()
+        session.requirePowerOffOnClose()
+        reader.receiveTimeout = true
+        expect<CardError.CardNotResponding> { session.transmit(byteArrayOf(0)) }
+        assertNull(t.atr)
+        expect<CardError.CardNotResponding> { session.close() }
+        assertEquals(Ccid.PC_TO_RDR_ICC_POWER_OFF, reader.commands.last())
     }
 
     @Test fun closingPowersOffAndReleasesTheInterfaceOnce() {

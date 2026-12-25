@@ -104,6 +104,7 @@ enum CardArt {
         var chosen = false
         var documentExpiry: String?
         var reservesDetails = false
+        var tokenName: String?
     }
 
     // fixed palette (§0.2b)
@@ -172,10 +173,39 @@ enum CardArt {
         cairo_set_line_width(cr, 1)
         cairo_stroke(cr)
 
-        drawHeader(cr, W: W, H: H, font: font)
-        drawPortrait(cr, W: W, H: H)
+        if let name = face.tokenName {
+            drawToken(cr, W: W, H: H, name: name, font: font)
+        } else {
+            drawHeader(cr, W: W, H: H, font: font)
+            drawPortrait(cr, W: W, H: H)
+        }
         drawFields(cr, W: W, H: H, face: face, font: font)
         drawStatus(cr, W: W, H: H, face: face, font: font)
+    }
+
+    /// The reader and status stay in their usual positions. A USB key replaces the eID portrait and headings.
+    private static func drawToken(_ cr: OpaquePointer, W: Double, H: Double, name: String, font: OpaquePointer?) {
+        text(cr, name, x: 0.045 * W, y: 0.06 * H, size: 0.057 * W, weight: PANGO_WEIGHT_BOLD,
+             color: navy, maxWidth: 0.91 * W, font: font)
+        text(cr, L10n.text(.ui_signing_certificate), x: 0.045 * W, y: 0.18 * H, size: 0.032 * W,
+             weight: PANGO_WEIGHT_NORMAL, color: labelGrey, maxWidth: 0.91 * W, font: font)
+        cairo_save(cr)
+        cairo_translate(cr, 0.145 * W, 0.30 * H)
+        cairo_scale(cr, W, W)
+        roundedRect(cr, -0.052, 0, 0.104, 0.094, 0.008)
+        cairo_set_source_rgb(cr, 0.67, 0.71, 0.78)
+        cairo_fill(cr)
+        cairo_set_source_rgb(cr, navy.r, navy.g, navy.b)
+        for x in [-0.032, 0.012] { cairo_rectangle(cr, x, 0.023, 0.020, 0.029) }
+        roundedRect(cr, -0.075, 0.078, 0.15, 0.25, 0.032)
+        cairo_fill(cr)
+        roundedRect(cr, -0.035, 0.113, 0.07, 0.013, 0.006)
+        cairo_set_source_rgb(cr, 0.45, 0.92, 0.84)
+        cairo_fill(cr)
+        cairo_arc(cr, 0, 0.28, 0.017, 0, 2 * .pi)
+        cairo_set_source_rgb(cr, 0.91, 0.92, 0.96)
+        cairo_fill(cr)
+        cairo_restore(cr)
     }
 
     /// "REPUBLICA MOLDOVA / REPUBLIC OF MOLDOVA" · neutral shield · "CARTE DE IDENTITATE / IDENTITY CARD" · chip.

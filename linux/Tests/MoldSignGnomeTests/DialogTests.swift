@@ -61,6 +61,26 @@ final class DialogTests: GnomeTestCase {
         XCTAssertEqual(String(cString: gtk_editable_get_text(entry.opaque)), "", "The PIN is cleared from the field")
     }
 
+    func testEPass2003PINDialogPreservesPunctuationAndRejectsInvalidInputWithoutTruncation() throws {
+        var result: PinEntry?
+        presentPINDialog(parent: window.widget, request: PinRequest(holder: "TEST", purpose: "example.pdf", attemptsLeft: nil,
+                                                                     canRemember: false, vaultProblem: nil, isEPass2003: true)) { result = $0 }
+        let pin = try XCTUnwrap(dialog)
+        XCTAssertTrue(GTKTest.rows(pin.cast(), titled: L10n.text(.ui_remember_pin)).isEmpty)
+        let field = passwordEntry(pin)
+        for value in ["aB#", "aB#9ț", String(repeating: "x", count: 17)] {
+            GTKTest.setText(field, value)
+            XCTAssertEqual(String(cString: gtk_editable_get_text(field.opaque)), value)
+            XCTAssertEqual(adw_alert_dialog_get_response_enabled(pin.cast(), "sign"), 0)
+        }
+        GTKTest.setText(field, "aB#9 mixed")
+        XCTAssertEqual(adw_alert_dialog_get_response_enabled(pin.cast(), "sign"), 1)
+        GTKTest.pump(0.5)
+        GTKTest.respond(pin, "sign")
+        XCTAssertEqual(result?.pin, "aB#9 mixed")
+        XCTAssertEqual(result?.remember, false)
+    }
+
     func testPINDialogCancelAndKeyringProblem() throws {
         var entries: [PinEntry?] = []
         presentPINDialog(parent: window.widget, request: PinRequest(holder: "ION", purpose: "x", attemptsLeft: 3,

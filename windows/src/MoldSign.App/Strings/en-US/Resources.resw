@@ -518,8 +518,11 @@ eSemnBun</value></data>
   <data name="phone_open_settings" xml:space="preserve"><value>Open Settings</value></data>
   <data name="phone_settings_paired" xml:space="preserve"><value>Connected on {0}</value></data>
   <data name="Token_ExperimentalTitle" xml:space="preserve"><value>USB tokens (experimental)</value></data>
-  <data name="Token_ExperimentalDetail" xml:space="preserve"><value>Recognizes Feitian ePass2003 and SafeNet tokens. Signing with them is not available yet.</value></data>
-  <data name="Error_UnsupportedToken" xml:space="preserve"><value>USB token recognized. Signing with USB tokens is not available yet.</value></data>
+  <data name="Token_ExperimentalDetail" xml:space="preserve"><value>Sign with a compatible STISC ePass2003. Enter the token PIN for each request. It won’t be saved. Other models may only be recognized.</value></data>
+  <data name="Token_EpassPinHint" xml:space="preserve"><value>ePass2003 PIN (4–16 characters)</value></data>
+  <data name="Token_EpassPinDescription" xml:space="preserve"><value>Enter your ePass2003 PIN using 4–16 printable ASCII characters. An incorrect PIN costs one attempt.</value></data>
+  <data name="Token_EpassPinUnknown" xml:space="preserve"><value>Communication with the token was lost. If you entered a PIN, an attempt may have been used. Check the token before trying again.</value></data>
+  <data name="Error_UnsupportedToken" xml:space="preserve"><value>USB token recognized. This operation is unavailable for this token.</value></data>
   <data name="BridgeName_Blocked" xml:space="preserve"><value>The router’s DNS Rebind Protection blocks browsers</value></data>
   <data name="BridgeName_Explanation" xml:space="preserve"><value>Sites reach this app at the address localhost.cts.md. This network does not answer that name, which is what a router with DNS Rebind Protection does. Sites opened in a browser find no card until you make one of the changes below.</value></data>
   <data name="BridgeName_FixRouter" xml:space="preserve"><value>In the router’s settings, find DNS Rebind Protection and add localhost.cts.md to its exceptions.</value></data>

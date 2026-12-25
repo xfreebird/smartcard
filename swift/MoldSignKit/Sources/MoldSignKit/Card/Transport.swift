@@ -12,6 +12,8 @@ public protocol CardTransport: AnyObject {
     var atr: Data? { get }
     func transmit(_ apdu: Data) throws -> Data
     func disconnect()
+    /// Require an isolated reader session and clear token login state on disconnect.
+    func prepareForTokenSigning() throws
     /// Takes power from the card and gives it back, as removing and inserting it does (card recovery, X-06).
     /// False when the transport cannot do it (NFC) or the card did not come back. Default: false.
     func powerCycle() -> Bool
@@ -19,6 +21,7 @@ public protocol CardTransport: AnyObject {
 
 extension CardTransport {
     public var atr: Data? { nil }
+    public func prepareForTokenSigning() throws {}
     public func powerCycle() -> Bool { false }
 }
 
@@ -188,7 +191,8 @@ public final class PCSCTransport: CardTransport {
 
     private func endTransaction() {
         guard inTransaction else { return }
-        _ = c_scard_end_transaction(&hCard, 0)
+        // Drop token authentication before another client can acquire this shared reader.
+        _ = c_scard_end_transaction(&hCard, unpowerOnDisconnect ? 2 : 0)
         inTransaction = false
     }
 
@@ -230,7 +234,12 @@ public final class PCSCTransport: CardTransport {
         return Data(recvBuf[0..<Int(recvLen)])
     }
 
-    /// Only set for an exclusive token session, to clear the login on disconnect.
+    public func prepareForTokenSigning() throws {
+        guard hCard != 0, shareMode == 1 || inTransaction else { throw ConnectionError.readerBusy }
+        unpowerOnDisconnect = true
+    }
+
+    /// End a token login even after an interrupted signing operation.
     var unpowerOnDisconnect = false
 
     public func disconnect() {
@@ -315,6 +324,11 @@ public final class TKSmartCardTransport: CardTransport {
     }
 
     public var atr: Data? { card.slot.atr?.bytes }
+
+    public func prepareForTokenSigning() throws {
+        guard sessionOpen else { throw CardError.noCard }
+        card.isSensitive = true
+    }
 
     public func disconnect() {
         guard sessionOpen else { return }

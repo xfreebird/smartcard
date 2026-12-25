@@ -26,7 +26,7 @@ public sealed class DocumentBatchSigner(IDocumentSigner signer)
                                     Action<SigningDocumentJob, SignResult>? completed = null,
                                     CancellationToken cancellationToken = default,
                                     Action<SigningDocumentJob, Exception>? failed = null,
-                                    PdfSignatureReason? reason = null)
+                                    PdfSignatureReason? reason = null, CertificateSummary? selectedCertificate = null)
     {
         var snapshot = jobs.ToArray();
         if (Interlocked.CompareExchange(ref _active, 1, 0) != 0) throw new DocumentBatchBusyException();
@@ -36,21 +36,31 @@ public sealed class DocumentBatchSigner(IDocumentSigner signer)
             if (snapshot.Length == 0) return new DocumentBatchResult([], null);
             using var consent = new BatchConsentSession(certificateSha1, "Tu",
                 snapshot.Select(job => new BatchConsentDocument(job.Path, SignatureFormats.Label(job.Format))).ToArray(), authorize);
+            // Every document must still belong to the selection, including later uses of a batch PIN.
+            ConsentResult Authorize(ConsentRequest request)
+            {
+                selectedCertificate ??= request.Certificate;
+                selectedCertificate.EnsureSameCard(request.Certificate);
+                return consent.Request(request);
+            }
             foreach (var job in snapshot)
             {
                 cancellationToken.ThrowIfCancellationRequested();
                 try
                 {
-                var result = job.Stamp is not null && job.Format == SignatureFormat.PadesT
-                    // A stamp that names no reason of its own takes the batch's, as a signature without a stamp does.
-                    ? signer.SignVisible(job.Path, job.Format, packaging, consent.Request, job.Stamp with { Reason = job.Stamp.Reason ?? reason }, reader: reader, expectedCertificateSha1: certificateSha1)
-                    : signer.Sign(job.Path, job.Format, packaging, consent.Request, reader: reader, expectedCertificateSha1: certificateSha1, reason: reason);
-                results.Add(result);
-                completed?.Invoke(job, result);
+                    var result = job.Stamp is not null && job.Format == SignatureFormat.PadesT
+                        ? signer.SignVisible(job.Path, job.Format, packaging, Authorize,
+                            job.Stamp with { Reason = job.Stamp.Reason ?? reason }, reader: reader,
+                            expectedCertificateSha1: certificateSha1)
+                        : signer.Sign(job.Path, job.Format, packaging, Authorize, reader: reader,
+                            expectedCertificateSha1: certificateSha1, reason: reason);
+                    results.Add(result);
+                    completed?.Invoke(job, result);
                 }
                 catch (Exception error) when (error is IOException || error is FormatException || error is CardException { Kind: CardErrorKind.Format or CardErrorKind.Network })
                 {
-                    if (failed is null) return new DocumentBatchResult(results.AsReadOnly(), error);
+                    if (failed is null || selectedCertificate?.IsEPass2003 == true)
+                        return new DocumentBatchResult(results.AsReadOnly(), error);
                     consent.SkipFailedDocument(job.Path);
                     failed(job, error);
                 }

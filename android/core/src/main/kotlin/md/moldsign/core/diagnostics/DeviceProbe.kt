@@ -77,7 +77,11 @@ object DeviceProbe {
         }
         session.lines += "# summary"
         session.lines += "atr-match $match"
-        session.lines += "token-signing " + (if (token != null) "unsupported" else "not-tested")
+        session.lines += "token-signing " + when {
+            EPass2003Card.matches(atr) -> "experimental"
+            token != null -> "unsupported"
+            else -> "not-tested"
+        }
         session.lines += "applications " + session.applicationStatuses.joinToString(",").ifEmpty { "-" }
         session.lines += "result ${session.result}"
         session.lines += "# end"

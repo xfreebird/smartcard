@@ -51,7 +51,10 @@ sealed class CardError(message: String, cause: Throwable? = null) : Exception(me
         CardError("APDU error %04X%s".format(sw, if (context.isEmpty()) "" else " ($context)"))
 
     /** The card answered something structurally wrong (bad lengths, missing certificate, …). */
-    class Protocol(detail: String) : CardError(detail)
+    open class Protocol(detail: String) : CardError(detail)
+
+    /** No authenticated outcome after sending the token PIN. Never retry or infer remaining attempts. */
+    class TokenPinOutcomeUnknown : Protocol("ePass2003 PIN outcome unknown. Check the token before another attempt.")
 
     companion object {
         /**

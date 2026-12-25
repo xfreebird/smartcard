@@ -18,7 +18,7 @@ final class LiveCardDataProvider: CardDataProviding {
             do {
                 let certificate = try service.readCertificate(reader: reader)
                 result = CardReadResult(certificate: certificate,
-                                        hasStoredPIN: vault.hasPIN(certID: certificate.sha1Hex))
+                                        hasStoredPIN: !certificate.isEPass2003 && vault.hasPIN(certID: certificate.sha1Hex))
             } catch {
                 result = CardReadResult(problem: UserFacingError.describe(error).message)
             }

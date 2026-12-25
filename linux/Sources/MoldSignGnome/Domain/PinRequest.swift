@@ -12,4 +12,10 @@ struct PinRequest {
     let vaultProblem: String?
     var saveOnly = false
     var fromBrowser = false
+    var isEPass2003 = false
+
+    func accepts(_ pin: String) -> Bool {
+        if isEPass2003 { return ExperimentalTokens.acceptsPIN(pin) }
+        return (4...8).contains(pin.count) && pin.allSatisfy { $0.isASCII && $0.isNumber }
+    }
 }

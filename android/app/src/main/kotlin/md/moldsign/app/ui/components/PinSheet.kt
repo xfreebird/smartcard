@@ -53,7 +53,9 @@ fun PinSheet(
     var rememberPin by remember(request) { mutableStateOf(false) }
     val focus = remember { FocusRequester() }
     val field = remember { BringIntoViewRequester() }
-    val valid = pin.length in PIN_MIN..PIN_MAX && !loadingSaved
+    val token = request.isEPass2003
+    val valid = !loadingSaved && if (token) pin.length in 4..16 && pin.all { it.code in 0x20..0x7E }
+        else pin.length in PIN_MIN..PIN_MAX
     val status = LocalStatusColors.current
 
     fun confirm() {
@@ -106,19 +108,34 @@ fun PinSheet(
                             color = MaterialTheme.colorScheme.onSurfaceVariant,
                         )
                         Spacer(Modifier.height(4.dp))
-                        val description = stringResource(R.string.pin_field_description, pin.length)
-                        BasicTextField(
-                            value = pin,
-                            onValueChange = { value -> pin = value.filter { it in '0'..'9' }.take(PIN_MAX) },
-                            visualTransformation = PasswordVisualTransformation(),
-                            keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.NumberPassword, imeAction = ImeAction.Done),
-                            keyboardActions = KeyboardActions(onDone = { confirm() }),
-                            modifier = Modifier.focusRequester(focus).bringIntoViewRequester(field)
-                                .testTag("pin.field").semantics { contentDescription = description },
-                            decorationBox = { PinBoxes(pin.length) },
-                        )
-                        Text(stringResource(R.string.pin_hint), style = MaterialTheme.typography.bodySmall,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant)
+                        val description = if (token) stringResource(R.string.token_epass_pin_hint)
+                            else stringResource(R.string.pin_field_description, pin.length)
+                        val fieldModifier = Modifier.focusRequester(focus).bringIntoViewRequester(field)
+                            .testTag("pin.field").semantics { contentDescription = description }
+                        if (token) {
+                            // Never normalize or truncate a pasted PIN into a different, valid credential.
+                            OutlinedTextField(
+                                value = pin, onValueChange = { pin = it },
+                                singleLine = true,
+                                label = { Text(description) },
+                                visualTransformation = PasswordVisualTransformation(),
+                                keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Password, imeAction = ImeAction.Done),
+                                keyboardActions = KeyboardActions(onDone = { confirm() }),
+                                modifier = fieldModifier,
+                            )
+                        } else {
+                            BasicTextField(
+                                value = pin,
+                                onValueChange = { value -> pin = value.filter { it in '0'..'9' }.take(PIN_MAX) },
+                                visualTransformation = PasswordVisualTransformation(),
+                                keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.NumberPassword, imeAction = ImeAction.Done),
+                                keyboardActions = KeyboardActions(onDone = { confirm() }),
+                                modifier = fieldModifier,
+                                decorationBox = { PinBoxes(pin.length) },
+                            )
+                        }
+                        Text(stringResource(if (token) R.string.token_epass_pin_description else R.string.pin_hint),
+                            style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                         request.attemptsLeft?.let { left ->
                             Row(verticalAlignment = Alignment.CenterVertically) {
                                 val color = if (left <= 2) status.warning else MaterialTheme.colorScheme.onSurfaceVariant

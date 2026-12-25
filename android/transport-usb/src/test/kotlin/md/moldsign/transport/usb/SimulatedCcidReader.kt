@@ -15,6 +15,7 @@ internal class SimulatedCcidReader(
     var t1: FakeT1Card? = null
         private set
     var failParameters = false
+    var powerOffReply: ((seq: Int) -> ByteArray)? = null
     @Volatile var cardPresent = true
     var atr: ByteArray = COSMOX_ATR
     /** bError for the next IccPowerOn/XfrBlock failure, or null for success. */
@@ -30,6 +31,8 @@ internal class SimulatedCcidReader(
     var replyType: Int? = null
     var shortReply = false
     var hugeLength = false
+    /** Optional CCID-level exchange for readers that chain APDUs over multiple XfrBlocks. */
+    var xfrBlock: ((level: Int, data: ByteArray) -> Pair<Int, ByteArray>)? = null
     val commands = mutableListOf<Int>()
     val parameters = mutableListOf<ByteArray>()
     private val pending = ArrayDeque<ByteArray>()
@@ -47,7 +50,8 @@ internal class SimulatedCcidReader(
         val failure = failNext
         queue(when (type) {
             Ccid.PC_TO_RDR_GET_SLOT_STATUS -> reply(0x81, seq, icc, 0, ByteArray(0))
-            Ccid.PC_TO_RDR_ICC_POWER_OFF -> reply(0x81, seq, if (cardPresent) Ccid.ICC_PRESENT_INACTIVE else Ccid.ICC_ABSENT, 0, ByteArray(0))
+            Ccid.PC_TO_RDR_ICC_POWER_OFF -> powerOffReply?.invoke(seq)
+                ?: reply(0x81, seq, if (cardPresent) Ccid.ICC_PRESENT_INACTIVE else Ccid.ICC_ABSENT, 0, ByteArray(0))
             Ccid.PC_TO_RDR_SET_PARAMETERS -> {
                 parameters += data
                 if (failParameters) reply(0x82, seq, 0x40 or icc, Ccid.ERR_HW_ERROR, ByteArray(0))
@@ -61,6 +65,11 @@ internal class SimulatedCcidReader(
             Ccid.PC_TO_RDR_XFR_BLOCK -> when {
                 !cardPresent -> reply(0x80, seq, 0x40 or Ccid.ICC_ABSENT, Ccid.ERR_ICC_MUTE, ByteArray(0))
                 failure != null -> { failNext = null; reply(0x80, seq, 0x40, failure, ByteArray(0)) }
+                xfrBlock != null -> {
+                    val level = (message[8].toInt() and 0xFF) or ((message[9].toInt() and 0xFF) shl 8)
+                    val (chain, answer) = checkNotNull(xfrBlock)(level, data)
+                    Ccid.command(Ccid.RDR_TO_PC_DATA_BLOCK, 0, seq, answer, b9 = chain)
+                }
                 else -> {
                     val answer = t1?.transceive(data, message[7].toInt() and 0xFF) ?: apdu(data)
                     reply(replyType ?: 0x80, seq, 0, 0, if (shortReply) answer.copyOf(1) else answer)

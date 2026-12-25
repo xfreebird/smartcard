@@ -15,6 +15,23 @@ import java.util.concurrent.TimeUnit
 class ConsentBrokerTest {
     private val request = ConsentRequest(null, listOf("fixture.pdf"), "PAdES-T", DemoFixtures.certificates.first())
 
+    @Test fun tokenPinCannotBeRememberedEvenWhenTheCallerRequestsIt() {
+        val broker = ConsentBroker()
+        val executor = Executors.newSingleThreadExecutor()
+        val token = request.certificate.copy(isEPass2003 = true)
+        try {
+            val result = executor.submit<ConsentResult> { broker.obtain(request.copy(certificate = token)) }
+            val prompt = runBlocking { withTimeout(2_000) { broker.pending.filterNotNull().first() } }
+            assertTrue(prompt.request.isEPass2003)
+            val entered = "Synthetic!".toCharArray()
+            prompt.answer(ConsentResult.Pin(entered), rememberPin = true)
+            assertSame(entered, (result.get(2, TimeUnit.SECONDS) as ConsentResult.Pin).pin)
+            entered.fill('\u0000')
+            assertNull(broker.afterSuccess(request.certificate))
+            assertNull(broker.afterSuccess(token))
+        } finally { broker.cancelPending(); broker.discardRemembered(); executor.shutdownNow() }
+    }
+
     @Test fun unknownNfcPinIsSavedOnlyAfterAnIdentifiedSuccess() {
         val broker = ConsentBroker()
         val executor = Executors.newSingleThreadExecutor()
