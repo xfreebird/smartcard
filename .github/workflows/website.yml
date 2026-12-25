@@ -13,7 +13,7 @@ on:
         options: [ubuntu-latest, esemnbun-recovery]
         default: ubuntu-latest
   workflow_run:
-    workflows: [Release, CLI package repositories]
+    workflows: [Release, CLI package repositories, Download statistics]
     types: [completed]
 permissions:
   contents: read
@@ -55,6 +55,21 @@ jobs:
           python3 website/scripts/generate-downloads.py "$RUNNER_TEMP/esemnbun-release.json"
           python3 website/scripts/generate-update-manifests.py --version "$version" --release-data website/src/data/release.json
           python3 scripts/packages/fetch-site-repositories.py "$RUNNER_TEMP/esemnbun-release.json" --destination "$RUNNER_TEMP/esemnbun-packages"
+      # The Download statistics workflow keeps the counts on the stats branch. Until its first run the page shows none.
+      - name: Take the download counts
+        if: github.event_name != 'pull_request'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          counts="$RUNNER_TEMP/esemnbun-downloads.json"
+          if gh api "repos/$GITHUB_REPOSITORY/contents/downloads.json?ref=stats" -H 'Accept: application/vnd.github.raw+json' > "$counts" 2> "$counts.error"; then
+            python3 scripts/download_stats.py site "$counts" website/src/data/download-stats.json
+          elif grep -q 'HTTP 404' "$counts.error"; then
+            echo 'No published download counts yet.'
+          else
+            cat "$counts.error" >&2
+            exit 1
+          fi
       - run: npm ci --ignore-scripts
         working-directory: website
       - run: node --test tests/*.test.mjs

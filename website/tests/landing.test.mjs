@@ -176,7 +176,13 @@ test('home page publishes structured data and platform-specific download actions
   assert.equal(website.publisher.name, 'Nicolae Ghimbovschi');
   const actions = root.findAll(node => node.props.className === 'hero-actions stacked-download-actions');
   assert.equal(actions.length, 2);
-  assert.ok(root.findAll(node => node.props.className === 'download-options-primary').length === 2);
+  // Mac and Windows offer their store and the other options, without a direct installer button.
+  for (const action of actions) {
+    const inside = root.hosts(action.children);
+    assert.equal(inside.filter(node => node.props.className === 'download-options-primary').length, 1);
+    assert.ok(!inside.some(node => String(node.props.className).startsWith('download-button')));
+    assert.ok(inside.some(node => node.type === 'a' && node.props.href === release.platforms.find(item => item.id === 'macos').store.url));
+  }
   const links = root.findAll('a').map(node => node.props.href);
   for (const platform of ['windows', 'macos', 'linux', 'ios', 'ipad', 'android', 'android-tablet']) {
     assert.ok(links.includes('/docs/platforms/' + platform + '/'));
@@ -189,7 +195,7 @@ test('home page publishes structured data and platform-specific download actions
   resetSite();
   const android = render(jsx(Home, {}), {decorate: story({top: 0, bottom: 2900, height: 2900})});
   assert.equal(android.findAll(node => node.props.className === 'hero-actions').length, 2);
-  assert.equal(android.findAll(node => node.props.className === 'download-options-primary').length, 0);
+  assert.equal(android.findAll(node => node.props.className === 'download-control').length, 2);
   assert.ok(android.text().includes(catalog.storeStatus_android.en));
   assert.ok(!JSON.stringify(android.findAll('script').map(node => node.children[0])).includes('<'));
 });
