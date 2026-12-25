@@ -1,9 +1,39 @@
 # Feitian ePass2003 with STISC CardFS
 
-**Status on 25 December 2026.** A native Swift prototype can reproduce the public certificate
-reads and the RSA signature operation from a contributor's Windows session. The simulator signs a
-PDF. We still need a physical check of the PIN method for COS `40 08 18`. Normal builds can read
-the certificate on explicit request and cannot submit a token PIN.
+**Experimental, off by default.** The Swift, Kotlin and C# drivers support the single-container
+STISC CardFS profile described below. They use the system reader or Android USB connection
+directly, without loading a FEITIAN library. Simulators exercise the signing paths. We have
+not confirmed a login or signature with these drivers on a physical token. A failed login
+can consume a PIN attempt. Use a dedicated test unit with a known PIN and recovery process
+for hardware acceptance.
+
+## Using a test token
+
+| Platform | Connection | Where to enable experimental USB tokens |
+|---|---|---|
+| macOS | PC/SC | Settings → Signing |
+| Linux | PC/SC via pcsc-lite | GNOME Preferences → Signing |
+| Windows | WinSCard | Settings → Advanced |
+| iPhone or iPad | CryptoTokenKit with a compatible USB reader | Settings → Signing, then Card reader |
+| Android | USB host, CCID | Settings → Signing, then Card reader |
+
+1. Connect the token. Check that the OS exposes a reader and that the app shows the expected
+   certificate. The app reads public certificate and key metadata without a PIN. An ATR match
+   alone does not establish compatibility. A device may fail to expose a compatible reader,
+   especially on a phone or tablet.
+2. Choose the token on the signing screen, review the document and enter its PIN when asked.
+   The token PIN is separate from saved eID PINs. Only enter it locally. A browser cannot supply
+   it or reuse a previous PIN session. Browser signing requires the app's consent interface.
+3. Stop at the first error. A lost login response leaves the number of remaining attempts
+   unknown. Check the device and its counter with the issuer before trying again.
+4. Verify the resulting PDF or XML independently. When reporting a problem, share the platform,
+   version, stage and error category. Keep certificates, documents, PINs and raw traces private.
+
+The token signs PAdES and XAdES through the existing document writers. A paired computer can
+also ask a phone with a connected USB reader for a signature. Each token session allows one
+login and one signature. A paired computer receives the certificate and may label the
+remote credential as a generic card. The apps stop the batch on a token failure. NFC, eID identity data,
+file decryption and PIN storage remain unavailable for this USB profile.
 
 ## What the evidence establishes
 
@@ -17,14 +47,45 @@ counter pattern in place of the final RSA result. The simulator uses a locally g
 |---|---|
 | Device report | FS USB Token, USB `096E:0807`. The existing ePass2003 mask matches. The single supported ATR is in [the shared table](../spec/tokens/token-families.json). |
 | Session | The public AES profile reproduces both handshake cryptograms. All 45 unmasked protected replies authenticate, including responses after the omitted pair. |
-| CardFS | The Swift implementation reproduced all five public file reads, parsed the directory and three objects and found a byte-for-byte match with the PDF signer. The issuer and root in the PDF match the bundled MDQSign and mdtrustca certificates. |
+| CardFS | The initial Swift implementation reproduced all five public file reads, parsed the directory and three objects and found a byte-for-byte match with the PDF signer. The issuer and root in the PDF match the bundled MDQSign and mdtrustca certificates. |
 | Key and RSA input | Both the protected MSE command and PSO built from the PDF signed attributes match the trace. The 256-byte result equals the PDF signature and verifies with the certificate. |
 | Signed revision | The input is an exact prefix. OpenSSL verified the detached CMS against the bundled root, rejected a one-byte edit and verified the timestamp signature. The SHA-256 timestamp imprint equals the hash of the RSA result. No revocation, TSA chain or portal check was performed. |
-| Complete vendor PDF | The signed revision ends at byte 90,723. Another 128,600 bytes include a DSS and CRL data. The whole-file check correctly reports `signatureValid=true`, `chainTrusted=true`, `contentIntact=false`. Keep [SEC-10](05-offline-validation.md) intact. |
+| Complete vendor PDF | A later revision appends DSS and CRL data. The whole-file check correctly reports `signatureValid=true`, `chainTrusted=true`, `contentIntact=false`. Keep [SEC-10](05-offline-validation.md) intact. |
+
+## Independent evidence for the native driver
+
+An [OpenSC hardware report from 16 December 2026](https://github.com/OpenSC/OpenSC/pull/3835#issuecomment-7776551161)
+matches our entire ATR, including COS bytes `40 08 18`, and USB ID `096E:0807`. On Linux the
+tester reported successful login, an RSA signature verified with OpenSSL and a validated
+PAdES PDF. That token had two containers. Our single-container drivers would reject it during
+discovery. The report gives us a reference for the protocol, with issuer configuration, PIN
+policy and our implementation still to verify on hardware.
+
+The [tested OpenSC revision](https://github.com/OpenSC/OpenSC/blob/c17ac3385925ad8560655be45ae7e2cfef5f38fa/src/libopensc/pkcs15-entersafe-mscp.c#L59)
+sets PIN reference 1. Its [external authentication routine](https://github.com/OpenSC/OpenSC/blob/c17ac3385925ad8560655be45ae7e2cfef5f38fa/src/libopensc/card-epass2003.c#L3177-L3207)
+matches the OpenSC 0.27.1 routine used as the reference for the Swift pilot.
+The [proposed MSCP adapter](https://github.com/OpenSC/OpenSC/pull/3835) is especially useful
+when a token has been renewed. Its
+[container map reader](https://github.com/OpenSC/OpenSC/blob/c17ac3385925ad8560655be45ae7e2cfef5f38fa/src/libopensc/pkcs15-entersafe-mscp.c#L470-L514)
+pairs key handles when more than one identity is present. A future multi-container driver
+should match the selected certificate to its signing key, handle expired certificates and
+reject ambiguous mappings before login. Never assume the first container is current.
+
+Static inspection of the supplied FEITIAN packages gave three additional checks.
+
+- The Windows minidriver INF matches our ATR mask. The Windows provider and universal
+  macOS Castle library use the system smart-card interface.
+- All ten standard PKCS#11 attribute numbers in `EPass2003Objects` match both Linux SDK
+  headers. The SDK's `CKA_REAL_KEY_INDEX` is a different attribute from the CardFS handle.
+  Keep the handle check specific to the observed layout.
+- The Linux and Mac examples read certificate attributes and query PIN counters without
+  calling `C_Login`. Their signing demo delegates authentication to the vendor library and
+  creates and deletes key objects. Do not run it on an issued token. Neither the headers
+  nor the samples document the PIN exchange for this card.
 
 ## Check a token without a PIN
 
-In the Swift CLI on macOS or Linux, use the exact reader name from the first command.
+In the macOS, Linux or Windows CLI, use the exact reader name from the first command.
 Close other programs that have the token open. The second command takes exclusive PC/SC access,
 opens secure messaging, reads public metadata and disconnects with an unpower request.
 It does not issue a PIN challenge, select a signing key or sign. The output contains personal
@@ -35,9 +96,11 @@ esemnbun readers --experimental-tokens
 esemnbun cert --experimental-tokens --epass2003 --reader "<reader name>"
 ```
 
-The regular device probe remains unauthenticated and cannot perform this check. The experimental
-switch on its own still prevents automatic eID commands from reaching recognized tokens.
-The bridge, card list, saved PINs, NFC, raw signing and file decryption have no ePass2003 route.
+The regular device probe remains unauthenticated and cannot perform this certificate check.
+For a dedicated test token, follow the [CLI instructions](../spec/cli.md#experimental-feitian-epass2003)
+for PDF, XAdES, DigestInfo or detached CMS signing. Each command requires the reader and the
+SHA-256 fingerprint from this check. Use the hidden prompt or explicit redirected PIN input.
+The eID environment variable `MSIGN_PIN` is ignored for the token.
 
 ## Protocol for the observed profile
 
@@ -57,38 +120,36 @@ The bridge, card list, saved PINs, NFC, raw signing and file decryption have no 
    and little-endian used and allocated lengths (2 each). Read only the three expected metadata
    files, checking the FCI size and FID each time. Maximum READ BINARY chunk is `0738`. The
    Windows driver also polls unrelated objects and tries a LIST FILES command that fails.
-   The prototype omits these operations.
+   The drivers omit these operations.
 5. Each object starts with CKA_CLASS. Its first eight bytes are the attribute type and length,
    both little-endian 32-bit words. The same framing repeats for subsequent values. Require one
    certificate (`24C0`), public key (`2480`) and signing key metadata (`24A0`) with the same
    nonempty 20-byte CKA_ID, matching RSA-2048 key material, signing capability and the observed
    handles. Never read a private key file. Refuse other layouts and multiple containers.
-6. Require the selected certificate SHA-256, MDQSign chain and validity period. Prepare the PDF
-   before prompting. The capture shows an eight-byte challenge then EXTERNAL AUTHENTICATE at
-   reference `81`. The answer and reply are redacted. The prototype implements the
+6. Require the selected certificate (exact DER in apps, SHA-256 in the CLI), MDQSign chain
+   and validity period before login. The capture shows an eight-byte challenge then EXTERNAL AUTHENTICATE at
+   reference `81`. The answer and reply are redacted. The drivers implement the
    [OpenSC external-key method](https://github.com/OpenSC/OpenSC/blob/0.27.1/src/libopensc/card-epass2003.c#L3124-L3153)
-   for synthetic testing. Its 4–16 printable ASCII restriction is a conservative pilot limit.
-   [OpenSC issue 3834](https://github.com/OpenSC/OpenSC/issues/3834) and
-   [the associated hardware report](https://github.com/OpenSC/OpenSC/pull/3835) describe a
-   similar layout on a different COS. They do not confirm this token's PIN method.
+   with a conservative limit of 4–16 printable ASCII characters for the PIN.
+   The [original OpenSC test](https://github.com/OpenSC/OpenSC/pull/3835) used COS `01 00 11`.
+   The later test on `40 08 18` above reports different vendor and OpenSC PIN limits.
+   Do not infer the issuer's PIN policy from the ATR.
 7. After success, use MSE `22 41 B8` with algorithm `84` and private handle `A020` in tag 81.
-   PSO `2A 80 86` consumes a full 256-byte EMSA-PKCS1-v1_5 block over the SHA-256 DigestInfo.
-   Only the PAdES callback can supply the input. Require an RSA signature that verifies with
-   the selected certificate, end the session, then request the timestamp.
+   PSO `2A 80 86` consumes a full 256-byte EMSA-PKCS1-v1_5 block over a canonical SHA-256
+   DigestInfo or the legacy SHA-1 DigestInfo used for some portal XML requests. Check the
+   signature against the selected certificate before returning it. Close the token session
+   before contacting the timestamp service.
 
-## Remaining acceptance work
+## Hardware acceptance still required
 
-Run `swift test --filter EPass2003` in `swift/MoldSignKit` and exercise the portable backend
-with `scripts/test-portable-macos.sh --filter EPass2003`. Signing in the CLI is compiled only
-for a Debug build with the additional Swift condition `EPASS2003_SIGNING`. This build is for a
-dedicated test token with a known PIN and a known recovery procedure. Keep it out of releases.
+On each platform, start with discovery and confirm the certificate, supported reader, issuer
+and key mapping. On a dedicated unit, confirm the authentication mechanism and PIN policy with
+the issuer. Check the retry counter before and after a single authorized signature. Independently
+verify a fresh PAdES-T with OpenSSL and iText, confirm the timestamp imprint, reject a changed
+document and test portal acceptance. Repeat with XAdES and test mobile USB compatibility and
+session teardown. Test wrong PINs and transport failures only with the simulators.
 
-First validate the no-PIN command on that unit. Confirm the challenge-response method with the
-issuer or an independently verified test token before trying a production token. The lab command
-requires explicit `sign`, both token flags, the reader, and `--signing-certificate` from the prior
-check. It ignores `MSIGN_PIN`. Stop on the first error, including an unknown result after transport
-loss. Never request a PIN or an unmasked PIN exchange from a contributor.
-
-Before enabling signing, verify a fresh PAdES-T with OpenSSL, iText and the portal, reject an
-edited document, and confirm the retry counter has not fallen. XAdES, more token layouts, the
-Kotlin and C# ports and app integration are separate follow-ups.
+The three test suites use [synthetic vectors](../spec/vectors/epass2003.json) and test keys.
+For Swift run `swift test --filter EPass2003` in `swift/MoldSignKit` and
+`scripts/test-portable-macos.sh --filter EPass2003` from the repository root. The Android
+core and Windows portable test suites cover the corresponding Kotlin and C# drivers.

@@ -87,6 +87,9 @@ struct IdentitySession: View {
         #endif
         return model.nfcAvailable
     }
+    private var identityReaders: [CardSlot] {
+        model.cards.filter { $0.certificate?.isEPass2003 != true }
+    }
     private var reader: CardSlot? {
         #if DEBUG && targetEnvironment(simulator)
         // A reader can briefly lose its certificate while the chip session resets the slot.
@@ -96,8 +99,8 @@ struct IdentitySession: View {
         }
         #endif
         guard !useNFC, model.status != .unavailable else { return nil }
-        if let selectedReader { return model.cards.first { $0.reader == selectedReader } }
-        return model.cards.first
+        if let selectedReader { return identityReaders.first { $0.reader == selectedReader } }
+        return identityReaders.first
     }
     private var ready: Bool {
         guard model.canReadCardDetails else { return false }
@@ -184,7 +187,7 @@ struct IdentitySession: View {
         .onAppear {
             guard !started else { return }
             started = true
-            useNFC = nfcAvailable && model.cards.isEmpty
+            useNFC = nfcAvailable && identityReaders.isEmpty
             if !model.identityOffline {
                 preview.refresh(model.mobileIdentityIndex())
                 accounts = preview.accounts
@@ -197,11 +200,11 @@ struct IdentitySession: View {
             case .settings: return
             case .computer:
                 useNFC = nfcAvailable && model.signingMethod == .nfc
-                if !useNFC { selectedReader = model.selectedCard?.reader }
+                if !useNFC { selectedReader = identityReaders.first { $0.reader == model.selectedCard?.reader }?.reader }
                 adding = true
                 return
             case .read(let expected):
-                if let expected, let slot = model.cards.first(where: { $0.certificate?.sha1Hex == expected }) {
+                if let expected, let slot = identityReaders.first(where: { $0.certificate?.sha1Hex == expected }) {
                     selectedReader = slot.reader
                     useNFC = false
                 }
@@ -291,11 +294,11 @@ struct IdentitySession: View {
                     .multilineTextAlignment(.center)
             }
             if !useNFC && progress == nil {
-                if model.cards.count > 1 {
+                if identityReaders.count > 1 {
                     Picker(L10n.text(.mobile_identity_reader), selection: Binding(
                         get: { reader?.id ?? "" }, set: { selectedReader = $0 }
                     )) {
-                        ForEach(model.cards) { card in Text(verbatim: card.reader).tag(card.id) }
+                        ForEach(identityReaders) { card in Text(verbatim: card.reader).tag(card.id) }
                     }.pickerStyle(.menu)
                 }
                 if let reader {
@@ -319,7 +322,7 @@ struct IdentitySession: View {
                 Text(L10n.text(.mobile_identity_busy)).font(.footnote)
             }
         }
-        .onChange(of: model.cards.map(\.id)) { _, ids in
+        .onChange(of: identityReaders.map(\.id)) { _, ids in
             if let selectedReader, !ids.contains(selectedReader) { self.selectedReader = nil }
         }
         MobileIdentityEntry(expectedHolderID: reader?.certificate?.subjectSerialNumber,

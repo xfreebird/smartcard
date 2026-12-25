@@ -29,8 +29,7 @@ enum EPass2003Crypto {
     /// OpenSC's external-key method, reference 1. Only the synthetic vector is independently
     /// reproducible for this step. The PIN exchange in the Windows capture was redacted.
     static func answer(challenge: Data, pin: String) throws -> Data {
-        guard challenge.count == 8, (4...16).contains(pin.utf8.count),
-              pin.utf8.allSatisfy({ (0x20...0x7E).contains($0) }) else {
+        guard challenge.count == 8, ExperimentalTokens.acceptsPIN(pin) else {
             throw CardError.signFailed("Unsupported ePass2003 PIN or challenge format")
         }
         var output = [UInt8](repeating: 0, count: 8)

@@ -57,7 +57,7 @@ internal fun SigningIdentityHome(vm: MainViewModel, nfc: Boolean, idle: Boolean,
     val id = selected?.sha1Hex
     val der = selected?.der
     // The reader may have been swapped since another identity was unlocked.
-    val hasSaved = id != null && id in saved && der != null &&
+    val hasSaved = selected?.isEPass2003 != true && id != null && id in saved && der != null &&
         known.any { it.sha1Hex == id && it.der.contentEquals(der) }
     val document = sample?.document ?: if (id != null && hasSaved && vm.identityPreviewAvailable) unlocked[id] else null
     val portrait = sample?.portrait ?: rememberIdentityPortrait(document)
@@ -66,7 +66,7 @@ internal fun SigningIdentityHome(vm: MainViewModel, nfc: Boolean, idle: Boolean,
     var showing by remember { mutableStateOf(false) }
     var requestedId by remember { mutableStateOf<String?>(null) }
     var publicDetails by remember { mutableStateOf<CertificateSummary?>(null) }
-    val certificateOnly = (cards.waitingForCard && !hasSaved) ||
+    val certificateOnly = selected?.isEPass2003 == true || (cards.waitingForCard && !hasSaved) ||
         (!vm.identityPreviewAvailable && cards.selected.saved != null && sample == null)
     val canOffer = nfc || sample != null || certificateOnly || (vm.identityPreviewAvailable && id != null)
     val enabled = idle && consent == null && pairing == null && stamp == null && !showing

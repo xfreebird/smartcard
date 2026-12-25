@@ -23,7 +23,8 @@ final class MacOfflineTests: XCTestCase {
         var id: String { certificate.sha1Hex }
     }
 
-    private func makeFixture(monitor: MockReaderMonitor = MockReaderMonitor()) throws -> Fixture {
+    private func makeFixture(monitor: MockReaderMonitor = MockReaderMonitor(),
+                             tokenSigner: (any DocumentSigning)? = nil) throws -> Fixture {
         try MacScreenFixture.prepare(demo: false)
         let defaults = AppPreferencesStore.defaults
         for key in ["registeredCardCertificates.v2", "savedPINCardCertificates", "phoneSignerPeers", "macLocalMCP.v1"] {
@@ -32,14 +33,17 @@ final class MacOfflineTests: XCTestCase {
         let root = (0..<4).reduce(URL(fileURLWithPath: #filePath)) { url, _ in url.deletingLastPathComponent() }
             .appendingPathComponent("spec/vectors")
         let der = try Data(contentsOf: root.appendingPathComponent("encryption/test-signing-only.der"))
-        let certificate = SigningService.CertificateSummary(der: der)
+        let certificate = SigningService.CertificateSummary(der: der, isEPass2003: tokenSigner != nil)
         let json = try Data(contentsOf: root.appendingPathComponent("identity-preview.json"))
         let sample = try JSONDecoder().decode(Vector.self, from: json).jpeg
         // No DG11 personal number. The fixture certificate and TD1 are independent.
         let document = try IdentityDocument(dg1: sample.dg1, dg2: sample.dg2, dg11: nil)
         let access = MemoryPinVault(), previews = MemoryPinVault()
+        defaults.set(tokenSigner != nil, forKey: "experimentalTokensEnabled")
+        defer { defaults.removeObject(forKey: "experimentalTokensEnabled") }
         let model = AppModel(service: SigningService(), monitor: monitor, vault: MemoryPinVault(),
-                             documentVault: access, previewVault: previews, activityStore: MemoryActivityStore(),
+                             documentVault: access, previewVault: previews, documentSigner: tokenSigner,
+                             activityStore: MemoryActivityStore(),
                              transportFactory: { _ in throw CardError.noReader })
         guard !model.demoMode, !model.bridgeEnabled, model.phoneSigner.phones.isEmpty else {
             XCTFail("Offline screen tests require an isolated, unpaired Mac with the bridge disabled.")
@@ -68,6 +72,72 @@ final class MacOfflineTests: XCTestCase {
         XCTAssertEqual(result, .unavailable)
         f.model.selectSigningSource(.reader)
         XCTAssertTrue(f.model.canChangeCardPIN(for: f.slot))
+    }
+
+    private actor TokenSigner: DocumentSigning {
+        let failure: CardError?
+        var attempts: [String] = []
+        init(_ failure: CardError? = nil) { self.failure = failure }
+        func sign(_ item: SignItem, pin: String, reader: String, expectedCertificate: SigningService.CertificateSummary?,
+                  progress: @escaping @Sendable (SigningService.Step) -> Void) async throws -> URL {
+            let certificate = try XCTUnwrap(expectedCertificate)
+            XCTAssertTrue(certificate.isEPass2003)
+            attempts.append(certificate.sha1Hex)
+            XCTAssertEqual(pin, "Test!7")
+            XCTAssertEqual(reader, "Fixture reader")
+            if let failure { throw failure }
+            return item.url.deletingPathExtension().appendingPathExtension("signed")
+        }
+    }
+
+    func testTokenBatchUsesOneManualPINWithoutRegisteringIdentityOrSavingPIN() async throws {
+        let signer = TokenSigner()
+        let f = try makeFixture(tokenSigner: signer)
+        let model = f.model
+        model.signItems = ["first.pdf", "second.xml"].map { SignItem(url: URL(fileURLWithPath: "/fixture/" + $0)) }
+        var prompts = 0
+        model.presentAuthUI = { [weak model] in
+            defer { model?.cancelPIN() }
+            prompts += 1
+            XCTAssertEqual(model?.pinRequest?.documentNames, ["first.pdf", "second.xml"])
+            if let request = model?.pinRequest { model?.submitPIN("Test!7", remember: true, for: request) }
+        }
+        await model.signAll()
+        let attempts = await signer.attempts
+        XCTAssertEqual(attempts, [f.id, f.id])
+        XCTAssertEqual(prompts, 1)
+        XCTAssertTrue(model.signItems.isEmpty)
+        XCTAssertTrue(model.knownSigningCertificates.isEmpty)
+        XCTAssertFalse(model.vault.hasPIN(certID: f.id))
+    }
+
+    func testTokenFailureEndsBatchWithoutTouchingTheSavedEIDCredential() async throws {
+        for failure in [CardError.wrongPIN(remaining: 2), .signFailed("ePass2003 PIN outcome unknown"), .cardNotResponding] {
+            let signer = TokenSigner(failure)
+            let f = try makeFixture(tokenSigner: signer)
+            let model = f.model
+            try model.vault.save("1234", certID: f.id)
+            XCTAssertFalse(model.hasStoredPIN)
+            XCTAssertFalse(model.canSaveSigningPIN(for: f.slot))
+            XCTAssertFalse(model.canReadIdentityDocument(for: f.slot))
+            model.signItems = ["first.pdf", "second.xml"].map { SignItem(url: URL(fileURLWithPath: "/fixture/" + $0)) }
+            model.presentAuthUI = { [weak model] in
+                defer { model?.cancelPIN() }
+                XCTAssertEqual(model?.pinRequest?.isEPass2003, true)
+                XCTAssertEqual(model?.pinRequest?.canRemember, false)
+                if let request = model?.pinRequest { model?.submitPIN("Test!7", remember: true, for: request) }
+            }
+            await model.signAll()
+            let attempts = await signer.attempts
+            XCTAssertEqual(attempts, [f.id])
+            XCTAssertNotNil(model.signItems.first?.signingError)
+            XCTAssertNil(model.signItems.last?.signingError)
+            if case .signFailed = failure {
+                XCTAssertEqual(model.lastError?.message, L10n.text(.token_epass_pin_unknown))
+            }
+            let saved = try await model.vault.load(certID: f.id, reason: "Fixture")
+            XCTAssertEqual(saved, "1234")
+        }
     }
 
     func testIdentityIntroductionOffersAllThreeMethodsWhileCameraSetupIsBlocked() async throws {
@@ -140,13 +210,29 @@ final class MacOfflineTests: XCTestCase {
         let atr: Data?
         private(set) var commands = [Data]()
         private(set) var disconnected = false
+        private(set) var prepared = false
 
         init(atr: String) { self.atr = Data(hex: atr) }
+        func prepareForTokenSigning() { prepared = true }
         func transmit(_ apdu: Data) throws -> Data {
             commands.append(apdu)
             return Data([0x6A, 0x82])
         }
         func disconnect() { disconnected = true }
+    }
+
+    func testGatedTransportForwardsTokenPreparationOnlyWhileConnected() throws {
+        let gate = DemoHardwareGate(demo: false)
+        XCTAssertTrue(gate.begin())
+        let base = ProbeToken(atr: "3B00")
+        let wrapper = GatedCardTransport(base: base, gate: gate)
+        XCTAssertEqual(wrapper.atr, base.atr)
+        try wrapper.prepareForTokenSigning()
+        XCTAssertTrue(base.prepared)
+        wrapper.disconnect()
+        XCTAssertFalse(gate.isBusy)
+        XCTAssertThrowsError(try wrapper.prepareForTokenSigning())
+        XCTAssertTrue(base.commands.isEmpty)
     }
 
     func testDiagnosticsRecognizeTokensWithoutEnablingSigningOrLeavingAStaleReport() async throws {
@@ -163,8 +249,11 @@ final class MacOfflineTests: XCTestCase {
         XCTAssertFalse(session.failed)
         XCTAssertFalse(AppDiagnostics.isRecording)
 
-        for (atr, match) in [("3BD518008131FE7D68BF81AA4547", "exact"),
-                             ("3BFF1800008131804380318065B0A1B2C3D412021082900055", "masked")] {
+        for (atr, match, signing) in [
+            ("3BD518008131FE7D68BF81AA4547", "exact", "unsupported"),
+            ("3BFF1800008131804380318065B0A1B2C3D412021082900055", "masked", "unsupported"),
+            ("3B9F958131FE9F006646530540081871DF000000000053", "masked", "experimental")
+        ] {
             let token = ProbeToken(atr: atr)
             model.service.transportFactory = { _ in token }
             await session.read(using: model)
@@ -172,7 +261,7 @@ final class MacOfflineTests: XCTestCase {
             XCTAssertFalse(session.failed)
             let text = try XCTUnwrap(session.report)
             XCTAssertTrue(text.contains("atr-match " + match))
-            XCTAssertTrue(text.contains("token-signing unsupported"))
+            XCTAssertTrue(text.contains("token-signing " + signing))
             XCTAssertFalse(text.uppercased().contains("A1B2C3D4"))
             XCTAssertFalse(text.contains("ABCDEF0123"))
             XCTAssertFalse(token.commands.isEmpty)

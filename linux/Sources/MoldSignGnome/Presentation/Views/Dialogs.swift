@@ -56,10 +56,12 @@ private func presentSigningPrompt(_ dialog: UnsafeMutablePointer<AdwDialog>, par
     gtk_window_set_application(prompt, gtk_window_get_application(root.cast()))
 }
 
-// MARK: - PIN (PinField: 4–8 digits, remaining attempts, optional "remember")
+// MARK: - PIN
 
 func presentPINDialog(parent: Widget, request: PinRequest, completion: @escaping (PinEntry?) -> Void) {
-    let dialog = alert(heading: L10n.text(request.saveOnly ? .linux_cards_set_pin : .ui_qscd_pin), body: request.purpose)
+    let heading = request.isEPass2003 ? TokenFamily.ePass2003.displayName + " · " + L10n.text(.ui_pin)
+        : L10n.text(request.saveOnly ? .linux_cards_set_pin : .ui_qscd_pin)
+    let dialog = alert(heading: heading, body: request.purpose)
     addResponse(dialog, "cancel", L10n.text(.ui_cancel))
     addResponse(dialog, "sign", L10n.text(request.saveOnly ? .browser_bookmark_save : .ui_sign), ADW_RESPONSE_SUGGESTED)
     adw_alert_dialog_set_default_response(dialog.cast(), "sign")
@@ -70,14 +72,14 @@ func presentPINDialog(parent: Widget, request: PinRequest, completion: @escaping
     gtk_widget_set_margin_top(content, 12)
     gtk_widget_set_margin_bottom(content, 12)
     let entry = gtk_password_entry_new()!
-    addClasses(entry, ["pin-entry"])
+    if !request.isEPass2003 { addClasses(entry, ["pin-entry"]) }
     gtk_editable_set_alignment(entry.opaque, 0.5)
-    gtk_editable_set_max_width_chars(entry.opaque, 12)
+    gtk_editable_set_max_width_chars(entry.opaque, request.isEPass2003 ? 20 : 12)
     gtk_widget_set_size_request(entry, 320, 64)
     gtk_widget_set_halign(entry, GTK_ALIGN_CENTER)
     setProperty(entry, "activates-default", bool: true)   // Enter = "Semnează" (when enabled)
-    setProperty(entry, "placeholder-text", string: L10n.text(.ui_48_digits))
-    setAccessibleLabel(entry, L10n.text(.ui_qscd_pin))
+    setProperty(entry, "placeholder-text", string: L10n.text(request.isEPass2003 ? .token_epass_pin_hint : .ui_48_digits))
+    setAccessibleLabel(entry, request.isEPass2003 ? heading : L10n.text(.ui_qscd_pin))
     append(content, entry)
 
     if let left = request.attemptsLeft {
@@ -88,7 +90,9 @@ func presentPINDialog(parent: Widget, request: PinRequest, completion: @escaping
     }
 
     var rememberRow: Widget?
-    if request.canRemember {
+    if request.isEPass2003 {
+        append(content, label(L10n.text(.token_epass_pin_description), classes: ["dim-label", "caption"], xalign: 0.5, wrap: true))
+    } else if request.canRemember {
         let list = boxedList()
         let row = adw_switch_row_new()!
         adw_preferences_row_set_title(row.cast(), L10n.text(.ui_remember_pin))
@@ -101,25 +105,25 @@ func presentPINDialog(parent: Widget, request: PinRequest, completion: @escaping
     }
     adw_alert_dialog_set_extra_child(dialog.cast(), content)
 
-    // Digits only, at most 8; "Semnează" enabled for 4–8 digits.
+    // Keep the token password exact. Reject an unsupported character or length without rewriting it.
     var filtering = false
     onSignal(entry, "changed") {
         guard !filtering else { return }
         let text = String(cString: gtk_editable_get_text(entry.opaque))
-        let digits = String(text.filter(\.isASCII).filter(\.isNumber).prefix(8))
-        if digits != text {
+        let candidate = request.isEPass2003 ? text : String(text.filter(\.isASCII).filter(\.isNumber).prefix(8))
+        if candidate != text {
             filtering = true
-            gtk_editable_set_text(entry.opaque, digits)
+            gtk_editable_set_text(entry.opaque, candidate)
             gtk_editable_set_position(entry.opaque, -1)
             filtering = false
         }
-        adw_alert_dialog_set_response_enabled(dialog.cast(), "sign", (4...8).contains(digits.count) ? 1 : 0)
+        adw_alert_dialog_set_response_enabled(dialog.cast(), "sign", request.accepts(candidate) ? 1 : 0)
     }
 
     onResponse(dialog, ifUnanswered: { completion(nil) }) { response in
         let pin = String(cString: gtk_editable_get_text(entry.opaque))
         gtk_editable_set_text(entry.opaque, "")
-        guard response == "sign", (4...8).contains(pin.count) else { return completion(nil) }
+        guard response == "sign", request.accepts(pin) else { return completion(nil) }
         let remember = rememberRow.map { adw_switch_row_get_active($0.opaque) != 0 } ?? false
         completion(PinEntry(pin: pin, remember: remember))
     }
@@ -156,7 +160,8 @@ func presentConsentDialog(parent: Widget, consent: ConsentRequest, completion: @
         gtk_list_box_append(list.opaque, actionRow(title: L10n.text(.bridge_output_path), subtitle: output,
                                                   icon: "document-save-symbolic", subtitleSelectable: true))
     }
-    let source = request.remoteCard ? L10n.text(.phone_source_phone) : L10n.text(.ui_mdqsign_certificate)
+    let certificate = request.isEPass2003 ? TokenFamily.ePass2003.displayName : L10n.text(.ui_mdqsign_certificate)
+    let source = request.remoteCard ? L10n.text(.phone_source_phone) : certificate
     gtk_list_box_append(list.opaque, actionRow(title: consent.holder, subtitle: source,
                                                icon: "auth-smartcard-symbolic"))
     if consent.usesPagePIN {

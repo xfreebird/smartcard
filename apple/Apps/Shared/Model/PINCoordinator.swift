@@ -8,7 +8,7 @@ final class PINCoordinator {
     private(set) var isObtaining = false
     @ObservationIgnored private let pinDecision = DecisionChannel<(pin: String, remember: Bool)?>()
 
-    func obtain(certID: String?, holder: String, allowRemember: Bool,
+    func obtain(certID: String?, holder: String, allowRemember: Bool, isEPass2003: Bool = false,
                 documentNames: [String] = [], origin: String? = nil,
                 vault: any PinStoring,
                 attemptsLeft: Int?, present: () -> Void) async -> (pin: String, remember: Bool)? {
@@ -24,7 +24,7 @@ final class PINCoordinator {
                 : L10n.text(.ui_sign_count_documents, documentNames.count)
             reason = [action, documentNames.joined(separator: ", "), holder].joined(separator: " · ")
         }
-        if let certID, vault.hasPIN(certID: certID) {
+        if !isEPass2003, let certID, vault.hasPIN(certID: certID) {
             // Cancelling device-owner authentication cancels this batch instead of opening another prompt.
             guard let stored = try? await vault.load(certID: certID, reason: reason), !Task.isCancelled else { return nil }
             return (stored, false)
@@ -32,13 +32,13 @@ final class PINCoordinator {
         return await pinDecision.request(fallback: nil, present: {
             request = PinRequest(holder: holder, attemptsLeft: attemptsLeft,
                                  canRemember: allowRemember,
-                                 documentNames: documentNames, origin: origin)
+                                 documentNames: documentNames, isEPass2003: isEPass2003, origin: origin)
             present()
         }, dismiss: { [weak self] in self?.request = nil })
     }
 
     func submitPIN(_ pin: String, remember: Bool, for prompt: PinRequest) {
-        guard request?.id == prompt.id else { return }
+        guard request?.id == prompt.id, prompt.accepts(pin) else { return }
         request = nil
         pinDecision.resolve((pin, remember && prompt.canRemember))
     }

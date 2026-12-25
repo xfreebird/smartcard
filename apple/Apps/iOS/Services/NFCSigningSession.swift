@@ -317,8 +317,9 @@ struct NFCDocumentSigner: DocumentSigning {
     let identity: NFCSigningIdentity
     let batch: NFCBatch
 
-    func sign(_ item: SignItem, pin: String, reader: String, certificateSHA1: String,
+    func sign(_ item: SignItem, pin: String, reader: String, expectedCertificate: SigningService.CertificateSummary?,
               progress: @escaping @Sendable (SigningService.Step) -> Void) async throws -> URL {
+        guard expectedCertificate?.isEPass2003 != true else { throw CardError.cardChanged }
         guard hardwareGate.begin() else { throw NFCSigningError.unavailable }
         defer { hardwareGate.end() }
         return try await withTaskCancellationHandler {
@@ -357,7 +358,7 @@ struct NFCDocumentSigner: DocumentSigning {
             service.transportFactory = { _ in NFCSharedTransport(transport) }
             let record = diagnostics
             let output = try await CoreDocumentSigner(service: service).sign(
-                item, pin: pin, reader: reader, certificateSHA1: SigningService.CertificateSummary(der: bound).sha1Hex) { step in
+                item, pin: pin, reader: reader, expectedCertificate: SigningService.CertificateSummary(der: bound)) { step in
                 record?.record("step." + step.rawValue)
                 progress(step)
                 // The card is no longer needed for this document once its signature has been obtained.

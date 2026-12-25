@@ -59,6 +59,18 @@ final class TokenRecognitionTests: XCTestCase {
         XCTAssertTrue(token.disconnected)
     }
 
+    func testProbeDistinguishesTheExactProfileFromFamilyRecognitionWithoutLogin() {
+        for (atr, status) in [(EPass2003Channel.atr, "experimental"),
+                              (TokenRecognizer.patterns[0].pattern.atr, "unsupported")] {
+            let token = RecordingTransport(atr: atr)
+            let report = DeviceProbe.run(transport: token)
+            XCTAssertTrue(report.contains("atr-match masked"))
+            XCTAssertTrue(report.contains("token-signing " + status))
+            XCTAssertFalse(token.sent.isEmpty)
+            XCTAssertTrue(token.sent.allSatisfy(DeviceProbe.allows))
+        }
+    }
+
     func testDisabledKeepsTheEIDPath() {
         let token = RecordingTransport(atr: Data(hex: "3B9F958131FE9F006646530500000071DF000000000000"))
         let service = SigningService()
@@ -72,7 +84,7 @@ final class TokenRecognitionTests: XCTestCase {
 
     func testErrorNamesTheToken() {
         XCTAssertEqual(UnsupportedTokenError(family: .idPrime).errorDescription,
-                       "SafeNet IDPrime recognized; signing with USB tokens is not available yet")
+                       "SafeNet IDPrime recognized. This operation is unavailable for this token.")
     }
 
     func testCLIFlagAndEnvironment() {

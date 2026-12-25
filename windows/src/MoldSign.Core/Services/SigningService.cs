@@ -17,15 +17,19 @@ public sealed class SigningService : IDocumentSigner, IDocumentVerifier
     private volatile bool _experimentalTokens;
 
     /// <summary>
-    /// Experimental USB token support (Phase TOK), off by default and switched from the app's settings. On: a reader
-    /// holding a recognized token (<see cref="TokenRecognizer"/>, by ATR) fails with
-    /// <see cref="CardErrorKind.UnsupportedToken"/> before any APDU is sent. Off: exactly the eID-only behavior.
+    /// Opt in to the exact supported USB token profile. Never try a second driver after a failed exchange.
     /// </summary>
     public bool ExperimentalTokens
     {
         get => _experimentalTokens;
         set => _experimentalTokens = value;
     }
+
+    // Synthetic-token tests supply a private test chain without changing the production trust anchors.
+    internal Func<ICardTransport, bool, EPass2003Card>? OpenEPass2003 { get; init; }
+
+    /// <summary>When explicitly selecting ePass2003, never fall back to an eID or a partial reader-name match.</summary>
+    public string? RequiredEPass2003Reader { get; init; }
 
     /// <param name="connect">Opens a fresh transport per operation (e.g. <c>() =&gt; WinSCardTransport.Connect()</c>).</param>
     /// <param name="trust">TSA/OCSP/CRL client; a default <see cref="TrustServices"/> when null.</param>
@@ -65,9 +69,9 @@ public sealed class SigningService : IDocumentSigner, IDocumentVerifier
 
     public IReadOnlyList<Protection.CardEncryptionIdentity> EncryptionIdentities(string? reader = null,
         Protection.CertificateRecipientPolicy policy = Protection.CertificateRecipientPolicy.EncryptionCertificate) =>
-        WithCard(reader, card => Protection.CardFileProtection.Identities(card,policy));
+        WithCard(reader, card => Protection.CardFileProtection.Identities(card.Eid!, policy), eidOnly: true);
     public byte[] DecryptFile(byte[] envelope, Protection.CardEncryptionIdentity identity, string pin, string? reader = null) =>
-        WithCard(reader, card => Protection.CardFileProtection.Decrypt(card,envelope,identity,pin));
+        WithCard(reader, card => Protection.CardFileProtection.Decrypt(card.Eid!, envelope, identity, pin), eidOnly: true);
 
     public ReaderState ReaderState => Volatile.Read(ref _readerState);
 
@@ -82,7 +86,7 @@ public sealed class SigningService : IDocumentSigner, IDocumentVerifier
     /// <summary>PIN-less certificate read (full mutual auth, so it takes the card lock too).</summary>
     /// <param name="reader">Reader to read; null = the connect callback's default.</param>
     public CertificateSummary Certificate(string? reader = null) =>
-        WithCard(reader, card => CertificateSummary.FromDer(ReadCertificate(card, expectedCertificateSha1: null)));
+        WithCard(reader, card => ReadCertificate(card, expectedCertificateSha1: null));
 
     /// <summary>
     /// Tries left on the card's PIN and unblocking code. No PIN is sent and no try is spent.
@@ -93,8 +97,8 @@ public sealed class SigningService : IDocumentSigner, IDocumentVerifier
         WithCard(reader, card =>
         {
             if (!string.IsNullOrEmpty(expectedCertificateSha1)) ReadCertificate(card, expectedCertificateSha1);
-            return card.ReadPinStatus();
-        }, localReaderOnly: true);
+            return card.Eid!.ReadPinStatus();
+        }, eidOnly: true, localReaderOnly: true);
 
     /// <summary>
     /// Changes the holder's PIN on the card (<see cref="CosmoXCardPinExtensions.ChangePin"/>): all three PIN
@@ -106,8 +110,8 @@ public sealed class SigningService : IDocumentSigner, IDocumentVerifier
                                     byte[]? expectedCertificateDer = null)
     {
         CardPinRules.ValidateChange(current, replacement);
-        return WithCard(reader, card => card.ChangePin(current, replacement, expectedCertificateSha1, progress, expectedCertificateDer),
-            localReaderOnly: true);
+        return WithCard(reader, card => card.Eid!.ChangePin(current, replacement, expectedCertificateSha1, progress, expectedCertificateDer),
+            eidOnly: true, localReaderOnly: true);
     }
 
     /// <summary>
@@ -150,7 +154,7 @@ public sealed class SigningService : IDocumentSigner, IDocumentVerifier
         ArgumentNullException.ThrowIfNull(consent);
         return WithCard(reader, card =>
         {
-            var summary = CertificateSummary.FromDer(ReadCertificate(card, expectedCertificateSha1));
+            var summary = ReadCertificate(card, expectedCertificateSha1);
             var signature = SignWithConsent(card, summary, digestInfo, consent, requester, [], format);
             return (signature, summary);
         });
@@ -165,8 +169,8 @@ public sealed class SigningService : IDocumentSigner, IDocumentVerifier
         var snapshot = (byte[])digest.Clone();
         return WithCard(reader, card =>
         {
-            var der = ReadCertificate(card, expectedCertificateSha1: null);
-            var summary = CertificateSummary.FromDer(der);
+            var summary = ReadCertificate(card, expectedCertificateSha1: null);
+            var der = summary.Der;
             return _pades.BuildCms(snapshot, der, digestInfo =>
                 SignWithConsent(card, summary, digestInfo, consent, requester, [], "CMS"));
         });
@@ -184,8 +188,8 @@ public sealed class SigningService : IDocumentSigner, IDocumentVerifier
         var pdf = ReadBoundedDocument(input);
         return WithCard(reader, card =>
         {
-            var der = ReadCertificate(card, expectedCertificateSha1);
-            var summary = CertificateSummary.FromDer(der);
+            var summary = ReadCertificate(card, expectedCertificateSha1);
+            var der = summary.Der;
             var signed = _pades.Sign(pdf, der, digestInfo =>
                 SignWithConsent(card, summary, digestInfo, consent, requester, [Path.GetFileName(input)], "PAdES-T"), placement, reason);
             Report(SigningStep.Writing);
@@ -206,8 +210,8 @@ public sealed class SigningService : IDocumentSigner, IDocumentVerifier
         var snapshot = (byte[])pdf.Clone();
         return WithCard(reader, card =>
         {
-            var der = ReadCertificate(card, expectedCertificateSha1: null);
-            var summary = CertificateSummary.FromDer(der);
+            var summary = ReadCertificate(card, expectedCertificateSha1: null);
+            var der = summary.Der;
             return _pades.Sign(snapshot, der, digestInfo =>
                 SignWithConsent(card, summary, digestInfo, consent, requester, ["PDF document"], "PAdES-T"), placement, reason);
         });
@@ -225,8 +229,8 @@ public sealed class SigningService : IDocumentSigner, IDocumentVerifier
         var label = format switch { XadesFormat.Bes => "XAdES-BES", XadesFormat.T => "XAdES-T", _ => "XAdES-C" };
         return WithCard(reader, card =>
         {
-            var der = ReadCertificate(card, expectedCertificateSha1);
-            var summary = CertificateSummary.FromDer(der);
+            var summary = ReadCertificate(card, expectedCertificateSha1);
+            var der = summary.Der;
             var xml = _xades.Sign(files, format, packaging, der, ChainCertificates.All, digestInfo =>
                 SignWithConsent(card, summary, digestInfo, consent, requester,
                                 files.Select(Path.GetFileName).OfType<string>().ToArray(), label), digestAlgorithm);
@@ -412,7 +416,31 @@ public sealed class SigningService : IDocumentSigner, IDocumentVerifier
 
     // MARK: - Internals
 
-    private T WithCard<T>(string? reader, Func<CosmoXCard, T> operation, bool localReaderOnly = false)
+    private sealed record LocalCard(CosmoXCard? Eid, EPass2003Card? Token);
+
+    private LocalCard OpenCard(ICardTransport transport, byte[]? atr, bool eidOnly,
+                               bool localReaderOnly = false, string? selectedReader = null)
+    {
+        var supported = EPass2003Card.Matches(atr);
+        if (RequiredEPass2003Reader is { } required &&
+            (!supported || !string.Equals(required, transport.ReaderName, StringComparison.Ordinal)))
+            throw new CardException(CardErrorKind.CardChanged, "Expected ePass2003 in the selected reader.");
+
+        var enabled = ExperimentalTokens;
+        if (supported && !eidOnly && enabled)
+            return new LocalCard(null, OpenEPass2003?.Invoke(transport, enabled) ?? new EPass2003Card(transport, enabled));
+
+        if ((supported || ExperimentalTokens || eidOnly) && TokenRecognizer.Family(atr) is { } family)
+            throw new CardException(CardErrorKind.UnsupportedToken, $"{family.DisplayName()} is unavailable for this operation.");
+
+        var eid = new CosmoXCard(transport, _trace);
+        if (localReaderOnly) eid.RequireLocalReader(selectedReader);
+        eid.Authenticate();
+        return new LocalCard(eid, null);
+    }
+
+    private T WithCard<T>(string? reader, Func<LocalCard, T> operation, bool eidOnly = false,
+                           bool localReaderOnly = false)
     {
         lock (s_cardLock)
         {
@@ -438,18 +466,13 @@ public sealed class SigningService : IDocumentSigner, IDocumentVerifier
                 DiagnosticValue Elapsed() => DiagnosticValue.Int((long)System.Diagnostics.Stopwatch.GetElapsedTime(started).TotalMilliseconds);
                 try
                 {
+                    var atr = transport.Atr;
                     if (log.IsEnabled)
                         log.Record("card.session", ("reader", DiagnosticValue.Code(DiagnosticLog.ReaderCode(connected))),
-                            ("atr", DiagnosticValue.Hex(transport.Atr ?? [])));
-                    if (ExperimentalTokens && TokenRecognizer.Family(transport.Atr) is { } token)
-                        throw new CardException(CardErrorKind.UnsupportedToken,
-                            $"{token.DisplayName()} recognized; signing with USB tokens is not available yet");
-                    var card = new CosmoXCard(transport, _trace);
-                    if (localReaderOnly) card.RequireLocalReader(reader);
+                            ("atr", DiagnosticValue.Hex(TokenRecognizer.DiagnosticAtr(atr ?? []))));
                     PublishReaderState(new ReaderState.Busy(connected, SigningStep.Authenticating));
                     Report(SigningStep.Authenticating);
-                    card.Authenticate();
-                    var result = operation(card);
+                    var result = operation(OpenCard(transport, atr, eidOnly || localReaderOnly, localReaderOnly, reader));
                     PublishReaderState(idle);
                     log.Record("card.session.done", ("ms", Elapsed()));
                     return result;
@@ -475,12 +498,12 @@ public sealed class SigningService : IDocumentSigner, IDocumentVerifier
     /// Reads the certificate and applies the identity guard (docs/09 §3.1b) before anything else happens: the
     /// consent UI, the stored-PIN lookup and VERIFY all run only for the expected card.
     /// </summary>
-    private byte[] ReadCertificate(CosmoXCard card, string? expectedCertificateSha1)
+    private CertificateSummary ReadCertificate(LocalCard card, string? expectedCertificateSha1)
     {
         Report(SigningStep.ReadingCertificate);
-        var der = card.ReadCertificate();
+        var der = card.Token?.Certificate ?? card.Eid!.ReadCertificate();
         CosmoXCard.EnsureExpectedCard(der, expectedCertificateSha1);
-        return der;
+        return CertificateSummary.FromDer(der) with { IsEPass2003 = card.Token is not null };
     }
 
     private static Func<string?, ICardTransport> AnyReader(Func<ICardTransport> connect)
@@ -489,10 +512,15 @@ public sealed class SigningService : IDocumentSigner, IDocumentVerifier
         return _ => connect();
     }
 
-    private byte[] SignWithConsent(CosmoXCard card, CertificateSummary summary, byte[] digestInfo,
+    private byte[] SignWithConsent(LocalCard card, CertificateSummary summary, byte[] digestInfo,
                                    ConsentProvider consent, string requester, IReadOnlyList<string> documents,
                                    string format)
     {
+        if (card.Token is not null)
+        {
+            digestInfo = (byte[])digestInfo.Clone();
+            EPass2003Card.ValidateDigestInfo(digestInfo);
+        }
         var answer = consent(new ConsentRequest
         {
             Requester = requester,
@@ -506,10 +534,18 @@ public sealed class SigningService : IDocumentSigner, IDocumentVerifier
         // Never auto-retry a PIN (protects the retry counter): a WrongPin bubbles up to the caller,
         // which deletes the stored PIN and shows the remaining attempts.
         Report(SigningStep.VerifyingPin);
-        card.SelectGenericAdf();
-        card.VerifyPin(answer.Pin!);
+        if (card.Token is { } token)
+        {
+            if (!ExperimentalTokens)
+                throw new CardException(CardErrorKind.UnsupportedToken, "Experimental USB tokens disabled.");
+            Report(SigningStep.Signing);
+            return token.Sign(digestInfo, answer.Pin!, summary.Der);
+        }
+        var eid = card.Eid!;
+        eid.SelectGenericAdf();
+        eid.VerifyPin(answer.Pin!);
         Report(SigningStep.Signing);
-        return card.Sign(digestInfo);
+        return eid.Sign(digestInfo);
     }
 
     private void Report(SigningStep step)

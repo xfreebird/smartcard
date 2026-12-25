@@ -39,6 +39,8 @@ internal static class IdentityCommand
         try
         {
             using var card = host.Cards.ConnectIdentity(options.Reader);
+            if (TokenRecognizer.Family(card.Atr) is not null)
+                throw new UsageException("USB signing tokens do not contain eID travel documents.");
             document = TravelDocumentReader.Read(card, number, birthCode, expiryCode);
         }
         catch (TravelDocumentException e)

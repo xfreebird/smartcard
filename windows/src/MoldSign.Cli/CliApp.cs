@@ -84,11 +84,14 @@ internal static class CliApp
           --silent, --quiet, -q    No prompts or progress. Keep results and errors.
                             Pipe input with --pin-stdin, --mrz-stdin or --password-stdin as needed.
           --pin-stdin       Read the PIN from the first line of stdin ('pin change': current PIN, then the new PIN)
-          --experimental-tokens   Recognize USB tokens (also MSIGN_EXPERIMENTAL_TOKENS=1); they cannot sign yet
+          --experimental-tokens   Recognize supported USB tokens
+          --epass2003       With --experimental-tokens --reader NAME, read the token with cert.
+                            For sign, xades, sign-hex or cms-for-hash also pass --signing-certificate SHA256
+                            from cert. Use the hidden prompt or pipe --pin-stdin. MSIGN_PIN is ignored.
           --diagnostic-log <file> Append what this run did to a file you can send to the developer
                             (no PIN, name, document or file name is written)
 
-        PIN: --pin-stdin, else the MSIGN_PIN variable, else a prompt without echo.
+        eID PIN: --pin-stdin, else the MSIGN_PIN variable, else a prompt without echo.
              'pin change' also takes the new PIN from MSIGN_NEW_PIN, or asks for it twice.
              The PIN is never accepted as an argument.
         Exit codes: 0 ok, 1 usage/unexpected, 2 verify invalid, 3 wrong PIN, 4 PIN blocked,
@@ -148,7 +151,15 @@ internal static class CliApp
         {
             options = CliOptions.Parse(args, mode);
             DebugCommand(options.Command);
-            if (options.Command is "sign" or "xades" or "sign-hex" or "cms-for-hash")
+            if (options.EPass2003)
+            {
+                if (!options.ExperimentalTokens && host.GetEnvironmentVariable("MSIGN_EXPERIMENTAL_TOKENS") != "1")
+                    throw new UsageException("Use --epass2003 with --experimental-tokens.");
+                if (options.Command != "cert" && (options.PinStdin != host.IsInputRedirected() ||
+                    mode == CliMode.Silent && !options.PinStdin))
+                    throw new UsageException("Use the hidden token PIN prompt or pipe --pin-stdin.");
+            }
+            else if (options.Command is "sign" or "xades" or "sign-hex" or "cms-for-hash")
                 PinSource.CheckSilentInput(host, mode, options.PinStdin);
         }
         catch (UsageException e)
@@ -393,13 +404,7 @@ internal static class CliApp
         if (Path.Exists(output) || !Directory.Exists(Path.GetDirectoryName(Path.GetFullPath(output))))
             throw new UsageException("Choose a new output file in an existing directory.");
         if (!File.Exists(input)) throw new UsageException("Choose an existing input file.");
-        ConsentResult Authorize(ConsentRequest request)
-        {
-            if (options.SigningCertificate is { } fingerprint &&
-                !Convert.ToHexString(SHA256.HashData(request.Certificate.Der)).Equals(fingerprint, StringComparison.OrdinalIgnoreCase))
-                throw new CardException(CardErrorKind.CardChanged, "The card does not match the selected signing certificate.");
-            return PinSource.Obtain(host, options, request);
-        }
+        ConsentResult Authorize(ConsentRequest request) => PinSource.Obtain(host, options, request);
         if (pdf)
         {
             var stamp = options.Stamp == null ? null : StampCommand.Parse(options, VerificationCommand.ReadFile(input));
@@ -516,9 +521,21 @@ internal static class CliApp
 
     private static SigningService Service(CliHost host, CliOptions options)
     {
-        var service = new SigningService(() => host.Cards.Connect(options.Reader), host.Trust)
+        var tokens = options.ExperimentalTokens || host.GetEnvironmentVariable("MSIGN_EXPERIMENTAL_TOKENS") == "1";
+        ICardTransport Connect()
         {
-            ExperimentalTokens = options.ExperimentalTokens || host.GetEnvironmentVariable("MSIGN_EXPERIMENTAL_TOKENS") == "1",
+            var transport = host.Cards.Connect(options.Reader);
+            if (tokens && !options.EPass2003 && TokenRecognizer.Family(transport.Atr) == TokenFamily.EPass2003)
+            {
+                transport.Dispose();
+                throw new UsageException("Select the token explicitly with --epass2003 and --reader NAME.");
+            }
+            return transport;
+        }
+        var service = new SigningService(Connect, host.Trust)
+        {
+            ExperimentalTokens = tokens,
+            RequiredEPass2003Reader = options.EPass2003 ? options.Reader : null,
         };
         if (options.Mode == CliMode.Verbose)
             service.Progress += (_, step) => host.Error.WriteLine($"debug: step={step.ToString().ToLowerInvariant()}");

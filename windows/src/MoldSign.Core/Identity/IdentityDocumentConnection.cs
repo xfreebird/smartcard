@@ -26,7 +26,7 @@ internal static class IdentityDocumentConnection
         try
         {
             using var transport = connect(reader);
-            if (experimentalTokens && TokenRecognizer.Family(transport.Atr) is not null) throw Fail(TravelDocumentFailure.WrongCard);
+            if (TokenRecognizer.Family(transport.Atr) is { } family && (experimentalTokens || family == TokenFamily.EPass2003)) throw Fail(TravelDocumentFailure.WrongCard);
             cancellation.ThrowIfCancellationRequested();
             if (transport.ReaderName != reader) throw Fail(TravelDocumentFailure.WrongCard);
 

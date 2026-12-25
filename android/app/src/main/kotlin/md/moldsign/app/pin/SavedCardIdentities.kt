@@ -55,6 +55,8 @@ class SavedCardIdentities(context: Context) {
 
     @Synchronized
     fun save(certificate: CertificateSummary): Boolean {
+        // This directory also offers each identity over NFC. USB-only tokens stay in the live wallet.
+        if (certificate.isEPass2003) return false
         val der = certificate.der ?: return false
         if (cards.value.any { it.sha1Hex == certificate.sha1Hex && der.contentEquals(it.der) }) return true
         val id = certificate.sha1Hex

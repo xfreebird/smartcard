@@ -3,19 +3,24 @@ import UniformTypeIdentifiers
 import MoldSignKit
 
 struct CardTroubleshooting: View {
+    @Environment(AppModel.self) private var model
     let usesReader: Bool
 
     var body: some View {
-        if usesReader {
-            Label(L10n.text(.ui_if_signing_fails_repeatedly_remove_and_reinsert_the_card), systemImage: "arrow.triangle.2.circlepath")
+        if usesReader && model.signingCertificate?.isEPass2003 == true {
+            Label(L10n.text(.token_epass_pin_description), systemImage: "lock.shield")
+        } else {
+            if usesReader {
+                Label(L10n.text(.ui_if_signing_fails_repeatedly_remove_and_reinsert_the_card), systemImage: "arrow.triangle.2.circlepath")
+            }
+            #if os(iOS)
+            if !usesReader {
+                Label(L10n.text(.nfc_one_card), systemImage: "wave.3.right")
+            }
+            #endif
+            Label(L10n.text(.ui_the_pin_is_not_retried_automatically_too_many_incorrect_attempts_block_the_card), systemImage: "lock.shield")
+            Label(L10n.text(.ui_the_pin_can_be_unblocked_at_cev), systemImage: "building.columns")
         }
-        #if os(iOS)
-        if !usesReader {
-            Label(L10n.text(.nfc_one_card), systemImage: "wave.3.right")
-        }
-        #endif
-        Label(L10n.text(.ui_the_pin_is_not_retried_automatically_too_many_incorrect_attempts_block_the_card), systemImage: "lock.shield")
-        Label(L10n.text(.ui_the_pin_can_be_unblocked_at_cev), systemImage: "building.columns")
     }
 }
 
@@ -163,7 +168,8 @@ struct CardScreen: View {
     #if os(iOS)
     @ViewBuilder
     private var expandedDetails: some View {
-        if !model.demoMode && !(forDocument && showsReaderCard && model.waitingForHomeCard) {
+        if !model.demoMode && detailCertificate?.isEPass2003 != true &&
+            !(forDocument && showsReaderCard && model.waitingForHomeCard) {
             Section {
                 Button { presentedSetting = .identity } label: {
                     HStack {
@@ -178,7 +184,14 @@ struct CardScreen: View {
             }
         }
         if let cert = detailCertificate {
-            pinSection(for: cert)
+            if cert.isEPass2003 {
+                Section {
+                    Label(L10n.text(.token_epass_pin_description), systemImage: "key")
+                        .accessibilityIdentifier("card.pin.status")
+                }
+            } else {
+                pinSection(for: cert)
+            }
             Section(L10n.text(.ui_signing_certificate)) {
                 certificateDetails(cert)
                     .listRowInsets(EdgeInsets(top: 6, leading: 16, bottom: 6, trailing: 16))
@@ -229,6 +242,10 @@ struct CardScreen: View {
                             pinRow(symbol: "iphone", status: .phone_pin_on_phone) {
                                 EmptyView()
                             }.accessibilityIdentifier("card.pin.phone")
+                        } else if cert.isEPass2003 {
+                            pinRow(symbol: "key", status: .token_epass_pin_description) {
+                                EmptyView()
+                            }
                         } else if let card = model.selectedCard, card.certificate?.der == cert.der {
                             readerPIN(card, certificate: cert)
                             changePINButton(for: cert)
@@ -271,6 +288,7 @@ struct CardScreen: View {
     }
 
     private func canForget(_ certificate: SigningService.CertificateSummary) -> Bool {
+        guard !certificate.isEPass2003 else { return false }
         let id = certificate.sha1Hex
         return model.knownSigningCertificates.contains { $0.der == certificate.der } ||
             model.hasStoredPIN(certID: id) || model.hasStoredIdentityAccess(certID: id) ||

@@ -52,6 +52,7 @@ public final class MoldSignServer {
     }
 
     /// Public identities available on demand. Listing must never start an RF session.
+    var bridgeSigningService: SigningService = .shared
     public var readerCertificatesEnabled: () -> Bool = { true }
     public var contactlessCertificates: (() -> [SigningService.CertificateSummary])?
     /// Called on the card worker after consent/PIN. The host owns foreground presentation.
@@ -581,7 +582,7 @@ public final class MoldSignServer {
         // nil: the readers are the source. Empty: the phone is chosen but cannot be asked now.
         let remote: [SigningService.CertificateSummary]?
         do { remote = try remoteCard?().map { [$0.certificate] } } catch { remote = [] }
-        let certificates = previewCertificates ?? remote ?? ((contactlessCertificates?() ?? []) + (readerCertificatesEnabled() ? SigningService.shared.listCards().map(\.certificate) : []))
+        let certificates = previewCertificates ?? remote ?? ((contactlessCertificates?() ?? []) + (readerCertificatesEnabled() ? bridgeSigningService.listCards().map(\.certificate) : []))
             .filter { seen.insert($0.sha1Hex).inserted }
         let exposed = unattended.map { service in certificates.filter { $0.der == service.card.der } } ?? certificates
         let models: [[String: Any]] = exposed.enumerated().map { index, entry in
@@ -833,6 +834,7 @@ public final class MoldSignServer {
         var approvedDER: Data?
         /// Only a new host decision sets a deadline. Reused requests retain the original approval.
         var batchDeadline: ContinuousClock.Instant?
+        var isEPass2003 = false
 
         // The legacy card ID routes requests. Match the actual certificate before reusing a PIN.
         func expectedDER(requested: Data?) throws -> Data? {
@@ -850,6 +852,19 @@ public final class MoldSignServer {
             return try service.authorization()
         }
         guard let authorize else { throw Denied() }
+        // Only a previously discovered USB certificate can opt in. Neither a website
+        // PIN, an eID batch session nor MSIGN_PIN can authorize this request.
+        if let target = request.certificateSHA1, readerCertificatesEnabled(),
+           let token = bridgeSigningService.tokenCertificate(for: target) {
+            request.isEPass2003 = true
+            request.requiresNativePIN = true
+            request.batchSession = nil
+            request.certificateHolder = token.holder
+            guard case .allow(let pin?, let selected, nil) = authorize(request),
+                  selected?.lowercased() == token.sha1Hex,
+                  ExperimentalTokens.acceptsPIN(pin) else { throw Denied() }
+            return Authorization(pin: pin, certificateSHA1: token.sha1Hex, approvedDER: token.der, isEPass2003: true)
+        }
         let auth: Authorization
         if !requiresFreshHostPIN, let origin = request.origin, let session,
            let entry = batchLock.withLock({ retainedBatch(session, origin: origin) }), let pin = entry.pin {
@@ -1141,14 +1156,14 @@ public final class MoldSignServer {
             return "nfc:" + target.lowercased()
         }
         guard readerCertificatesEnabled() else { throw CardError.noCard }
-        guard let reader = SigningService.shared.reader(forCertificateSHA1: target) else { throw CardError.noCard }
+        guard let reader = bridgeSigningService.reader(forCertificateSHA1: target) else { throw CardError.noCard }
         return reader
     }
 
     /// Bind public DER before authentication or VERIFY; never fall back to a reader.
     private func withBridgeCard<T>(reader: String?, expectedDER: Data?, _ body: (CosmoXCard) throws -> T) throws -> T {
         guard let reader, reader.hasPrefix("nfc:") else {
-            return try SigningService.shared.withCard(reader: reader, body)
+            return try bridgeSigningService.withCard(reader: reader, body)
         }
         let fingerprint = String(reader.dropFirst(4))
         guard let selected = contactlessCertificates?().first(where: { $0.sha1Hex == fingerprint }),
@@ -1168,11 +1183,28 @@ public final class MoldSignServer {
         }
     }
 
-    private func bridgeSignature(_ card: CosmoXCard, digestInfo: Data, contactless: Bool) throws -> Data {
-        let signature = try card.sign(digestInfo: digestInfo)
-        // Release RF before timestamps/network work, keeping the bridge poll alive.
-        if contactless { card.disconnect() }
-        return signature
+    /// Bind the actual reader to the approved transport. The eID and NFC flows keep
+    /// their existing selection order. A token never falls back to either of them.
+    private func withBridgeSignature(
+        reader: String?, auth: Authorization, expectedDER: Data?,
+        _ body: (Data, (Data) throws -> Data) throws -> SignedOutput
+    ) throws -> SignedOutput {
+        if auth.isEPass2003 {
+            guard let reader, let expectedDER, !auth.contactless else { throw CardError.cardChanged }
+            return try bridgeSigningService.withCredential(reader: reader, route: .ePass2003) { credential in
+                try credential.withSignature(expectedSHA1: auth.certificateSHA1, expectedDER: expectedDER,
+                                             askingPIN: { auth.pin }, body)
+            }
+        }
+        return try withBridgeCard(reader: reader, expectedDER: expectedDER) { card in
+            let cert = try self.unattended?.prepare(card) ?? card.prepareForSigning(
+                pin: auth.pin, expectedCertificateSHA1: auth.certificateSHA1, expectedCertificateDER: expectedDER)
+            return try body(cert) { digestInfo in
+                let signature = try card.sign(digestInfo: digestInfo)
+                if auth.contactless { card.disconnect() }
+                return signature
+            }
+        }
     }
 
     struct SignedOutput {
@@ -1182,6 +1214,11 @@ public final class MoldSignServer {
     }
 
     private func completeLocalSignature(_ output: SignedOutput, auth: Authorization, session: String, request: BridgeRequest) {
+        if auth.isEPass2003 {
+            // No eID enrollment callback or reusable PIN session for a USB token.
+            onSignResult?(request, nil)
+            return
+        }
         let certificate = SigningService.CertificateSummary(der: output.certificateDER)
         let id = certificate.sha1Hex
         let retained = batchLock.withLock {
@@ -1205,12 +1242,8 @@ public final class MoldSignServer {
         try appearance?.validate(document: pdf)
         if let appearance, !StampPDF.canApply(appearance, to: pdf) { throw StampPDF.fail() }
         let expectedDER = try auth.expectedDER(requested: certJSON)
-        let out = try withBridgeCard(reader: reader, expectedDER: expectedDER) { card -> SignedOutput in
-            let cardCert = try self.unattended?.prepare(card) ?? card.prepareForSigning(pin: auth.pin, expectedCertificateSHA1: auth.certificateSHA1,
-                                                      expectedCertificateDER: expectedDER)
-            let signed = try PAdESSigner().signPDF(pdf, certDER: cardCert, appearance: appearance) { di in
-                try self.bridgeSignature(card, digestInfo: di, contactless: reader?.hasPrefix("nfc:") == true)
-            }
+        let out = try withBridgeSignature(reader: reader, auth: auth, expectedDER: expectedDER) { cardCert, sign in
+            let signed = try PAdESSigner().signPDF(pdf, certDER: cardCert, appearance: appearance, signBlock: sign)
             return SignedOutput(data: signed, certificateDER: cardCert)
         }
         return out
@@ -1223,13 +1256,11 @@ public final class MoldSignServer {
                                digest: XAdESSigner.DigestAlgorithm, certJSON: Data?, auth: Authorization,
                                reader: String?) throws -> SignedOutput {
         let expectedDER = try auth.expectedDER(requested: certJSON)
-        return try withBridgeCard(reader: reader, expectedDER: expectedDER) { card -> SignedOutput in
-            let cardCert = try self.unattended?.prepare(card) ?? card.prepareForSigning(pin: auth.pin, expectedCertificateSHA1: auth.certificateSHA1,
-                                                      expectedCertificateDER: expectedDER)
+        return try withBridgeSignature(reader: reader, auth: auth, expectedDER: expectedDER) { cardCert, sign in
             // the portal asks for signatureType "Embedded" (enveloping): a detached signature carries no content
             let xml = try XAdESSigner().sign(documents: documents, format: format, type: type,
                                              digest: digest, certDER: cardCert, chainDER: [ChainCerts.mdQSign],
-                                             signBlock: { bytes in try self.bridgeSignature(card, digestInfo: digest.digestInfo(of: bytes), contactless: reader?.hasPrefix("nfc:") == true) },
+                                             signBlock: { bytes in try sign(digest.digestInfo(of: bytes)) },
                                              tsaBlock: { data in try PAdESSigner.fetchTimestampToken(data: data) },
                                              ocspDerBlock: { issuer, c in try XAdESSigner.fetchOCSPResponse(issuerDER: issuer, certDER: c) })
             return SignedOutput(data: xml, certificateDER: cardCert)

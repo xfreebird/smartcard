@@ -363,14 +363,14 @@ public enum Validator {
     /// Offline chain verification (no SecTrust — it hangs fetching missing intermediates):
     /// issuer DN match + TBS RSA-verify against embedded MDQSign CA and mdtrustca root.
     static func verifiesOfflineChain(leafDER: Data) -> Bool {
-        guard let (leafTBS, leafIss, leafSig) = certBits(leafDER),
-              let (caTBS, caIss, caSig) = certBits(ChainCerts.mdQSign) else { return false }
-        let caSubj = subjectDNData(ChainCerts.mdQSign)
-        let rootSubj = subjectDNData(ChainCerts.mdTrustCA)
-        guard leafIss == caSubj, caIss == rootSubj else { return false }
-        let ok1 = RSAVerifier.verify(certDER: ChainCerts.mdQSign, digest: leafTBS.sha256(), signature: leafSig)
-        let ok2 = RSAVerifier.verify(certDER: ChainCerts.mdTrustCA, digest: caTBS.sha256(), signature: caSig)
-        return ok1 && ok2
+        verifiesIssuer(of: leafDER, issuer: ChainCerts.mdQSign) &&
+            verifiesIssuer(of: ChainCerts.mdQSign, issuer: ChainCerts.mdTrustCA)
+    }
+
+    static func verifiesIssuer(of certificate: Data, issuer: Data) -> Bool {
+        guard let (tbs, name, signature) = certBits(certificate), !name.isEmpty,
+              name == subjectDNData(issuer) else { return false }
+        return RSAVerifier.verify(certDER: issuer, digest: tbs.sha256(), signature: signature)
     }
 
     private static func certBits(_ der: Data) -> (tbs: Data, issuerRaw: Data, sig: Data)? {

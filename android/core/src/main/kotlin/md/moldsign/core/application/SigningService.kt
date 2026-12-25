@@ -3,6 +3,7 @@ package md.moldsign.core
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import md.moldsign.core.phonesigner.PhoneSignerDigestPolicy
 import java.util.concurrent.locks.ReentrantLock
 import kotlin.concurrent.withLock
 
@@ -137,11 +138,13 @@ class CardSigningService(
     private val onCardSignature: () -> Unit = {},
     private val onProgress: (SigningStep) -> Unit = {},
     /**
-     * Experimental USB token recognition (Phase TOK), read on every card session. On: a token recognized by
-     * [TokenRecognizer] fails with [UnsupportedTokenException] before any APDU. Off (default): eID only.
+     * Enable the supported USB token profile on this reader service. Always false for NFC.
      */
     private val experimentalTokens: () -> Boolean = { false },
 ) : SigningService {
+    /** Test fixtures inject a synthetic issuer in this module. App sessions use the bundled trust anchors. */
+    internal var openEPass2003: (ApduTransport) -> EPass2003Card = { EPass2003Card(it) }
+
     private val progressFlow = MutableStateFlow(SigningStep.Idle)
     override val progress: StateFlow<SigningStep> = progressFlow.asStateFlow()
 
@@ -155,12 +158,8 @@ class CardSigningService(
         }
     }
 
-    override fun certificate(reader: String?): CertificateSummary = withCard(reader) { card ->
-        card.selectMF()
-        card.selectGenericADF()
-        step(SigningStep.ReadingCertificate)
-        CertificateSummary.parse(card.readCertificate())
-    }
+    override fun certificate(reader: String?): CertificateSummary =
+        withSigningCard(reader, null) { it.certificate }
 
     override fun signPdf(
         input: Document,
@@ -179,9 +178,9 @@ class CardSigningService(
         signPdfInternal(input, consent, requester, reader, expectedCertificateSha1, placement, reason)
 
     private fun signPdfInternal(input: Document, consent: Consent, requester: String?, reader: String?,
-        expectedCertificateSha1: String?, placement: PdfStampPlacement?, reason: PdfSignatureReason? = null): SignResult = withCard(reader) { card ->
-        val certDer = readCertificate(card, expectedCertificateSha1)
-        val summary = CertificateSummary.parse(certDer)
+        expectedCertificateSha1: String?, placement: PdfStampPlacement?, reason: PdfSignatureReason? = null): SignResult = withSigningCard(reader, expectedCertificateSha1) { card ->
+        val summary = card.certificate
+        val certDer = requireNotNull(summary.der)
         val request = ConsentRequest(requester, listOf(input.name), FORMAT_PADES_T, summary)
         val raw = cardSigner(card, request, consent)
         val signed = if (reason != null) pades.sign(input.bytes, certDer, chainDer, raw, reason, placement)
@@ -200,9 +199,9 @@ class CardSigningService(
         reader: String?,
         expectedCertificateSha1: String?,
         digest: XadesDigest,
-    ): SignResult = withCard(reader) { card ->
-        val certDer = readCertificate(card, expectedCertificateSha1)
-        val summary = CertificateSummary.parse(certDer)
+    ): SignResult = withSigningCard(reader, expectedCertificateSha1) { card ->
+        val summary = card.certificate
+        val certDer = requireNotNull(summary.der)
         val format = "XAdES-${level.name}"
         val request = ConsentRequest(requester, files.map { it.name }, format, summary)
         val signed = xades.sign(files, level, packaging, certDer, chainDer, cardSigner(card, request, consent), digest)
@@ -217,9 +216,9 @@ class CardSigningService(
         requester: String?,
         reader: String?,
         expectedCertificateSha1: String?,
-    ): RawSignature = withCard(reader) { card ->
-        val certDer = readCertificate(card, expectedCertificateSha1)
-        val request = ConsentRequest(requester, listOf(documentName), "PKCS#1", CertificateSummary.parse(certDer))
+    ): RawSignature = withSigningCard(reader, expectedCertificateSha1) { card ->
+        val certDer = requireNotNull(card.certificate.der)
+        val request = ConsentRequest(requester, listOf(documentName), "PKCS#1", card.certificate)
         val sig = cardSigner(card, request, consent).sign(digestInfo)
         step(SigningStep.Done)
         RawSignature(sig, certDer)
@@ -235,6 +234,7 @@ class CardSigningService(
         // Checked before a reader is opened: a PIN the card cannot take is never sent.
         CardPinRules.validateChange(current, new)
         val certificate = selected.certificate ?: throw CardError.NoCard()
+        if (certificate.isEPass2003) throw CardError.NoCard()
         val expected = certificate.der?.copyOf() ?: throw CardError.NoCard()
         if (!selected.isReady || selected.readerId.isBlank() || selected.generation <= 0 || expected.isEmpty()) throw CardError.NoCard()
         withCard(selected.readerId, localReaderOnly = true, generation = selected.generation) { card ->
@@ -250,40 +250,56 @@ class CardSigningService(
 
     // ------------------------------------------------------------------ card session
 
-    private fun <T> withCard(reader: String?, localReaderOnly: Boolean = false, generation: Long? = null,
+    /** Only signing and certificate discovery opt in to token sessions. */
+    private fun <T> withCard(reader: String?, token: ((EPass2003Card, () -> Unit) -> T)? = null,
+                             localReaderOnly: Boolean = false, generation: Long? = null,
                              block: (CosmoXCard) -> T): T = CARD_LOCK.withLock {
         step(SigningStep.Connecting)
         val diagnostics = DiagnosticLog.shared
         val started = System.nanoTime()
         fun elapsed() = DiagnosticValue.int((System.nanoTime() - started) / 1_000_000)
         try {
-            transports.open(reader).use { transport ->
+            val transport = transports.open(reader)
+            var closed = false
+            fun disconnect() {
+                if (closed) return
+                closed = true
+                transport.close()
+            }
+            // Preserve the PIN result if disconnect also fails. A failed early close is never repeated.
+            java.io.Closeable { disconnect() }.use {
                 if (localReaderOnly) {
                     if (transport !is LocalReaderTransport || (reader != null && transport.readerId != reader)) throw CardError.NoReader()
                     if (generation != null && transport.generation != generation) throw CardError.NoCard()
                 }
+                val atr = transport.answerToReset()
                 if (diagnostics.isEnabled) {
                     diagnostics.record("card.session", "reader" to DiagnosticValue.code(DiagnosticLog.readerCode(transport.readerName)),
-                        "atr" to DiagnosticValue.hex(transport.answerToReset() ?: ByteArray(0)))
+                        "atr" to DiagnosticValue.hex(atr ?: ByteArray(0)))
                 }
-                if (experimentalTokens()) TokenRecognizer.family(transport.answerToReset())?.let { throw UnsupportedTokenException(it) }
-                val card = CosmoXCard(transport, log)
-                step(SigningStep.Authenticating)
-                card.authenticate()
-                block(card)
-            }.also { diagnostics.record("card.session.done", "ms" to elapsed()) }
+                val enabled = experimentalTokens()
+                if (EPass2003Card.matches(atr)) {
+                    if (!enabled || token == null || !transport.supportsExtendedApdus())
+                        throw UnsupportedTokenException(TokenFamily.EPASS2003)
+                    step(SigningStep.ReadingCertificate)
+                    openEPass2003(transport).use { token(it, ::disconnect) }
+                } else {
+                    if (enabled) TokenRecognizer.family(atr)?.let { throw UnsupportedTokenException(it) }
+                    val card = CosmoXCard(transport, log)
+                    step(SigningStep.Authenticating)
+                    card.authenticate()
+                    block(card)
+                }
+            }
         } catch (error: Exception) {
             diagnostics.record("card.session.failed", "error" to DiagnosticValue.code(DiagnosticLog.codeFor(error)), "ms" to elapsed())
             throw error
         } finally {
             if (progressFlow.value != SigningStep.Done) step(SigningStep.Idle)
-        }
+        }.also { diagnostics.record("card.session.done", "ms" to elapsed()) }
     }
 
-    /**
-     * Swift `signPDF` order: SELECT MF → ADF → readCertificate (which re-selects MF/ADF/EF) → identity guard.
-     * Runs before the consent / PIN request, so a swapped card fails here and never sees a PIN.
-     */
+    /** Shared by eID signing and the local reader's PIN status check. */
     private fun readCertificate(card: CosmoXCard, expectedSha1: String?): ByteArray {
         card.selectMF()
         card.selectGenericADF()
@@ -291,22 +307,53 @@ class CardSigningService(
         return card.readCertificate().also { CosmoXCard.checkIdentity(it, expectedSha1) }
     }
 
-    /** The PIN is requested lazily, only once the document hash is ready; never retried (R-07). */
-    private fun cardSigner(card: CosmoXCard, request: ConsentRequest, consent: Consent) = RawSigner { digestInfo ->
-        val pin = when (val answer = consent.obtain(request)) {
-            is ConsentResult.Pin -> answer.pin
-            ConsentResult.Cancelled -> throw CardError.Cancelled()
+    /** Both card types supply the same document formats with one authenticated signature. */
+    private class SigningCard(val certificate: CertificateSummary, val selected: Boolean = true, val sign: (ByteArray, CharArray) -> ByteArray)
+
+    private fun <T> withSigningCard(reader: String?, expectedSha1: String?, block: (SigningCard) -> T): T =
+        withCard(reader, token = { token, disconnect ->
+            val der = token.certificate
+            CosmoXCard.checkIdentity(der, expectedSha1)
+            val summary = CertificateSummary.parse(der.copyOf()).copy(isEPass2003 = true)
+            block(SigningCard(summary, !reader.isNullOrBlank() && !expectedSha1.isNullOrBlank()) { digestInfo, pin ->
+                if (!experimentalTokens()) throw UnsupportedTokenException(TokenFamily.EPASS2003)
+                val signature = token.sign(digestInfo, der, pin)
+                // Remove token power before timestamping or any network call, also on exceptional exit.
+                disconnect()
+                step(SigningStep.Signing)
+                signature
+            })
+        }) { card ->
+            val der = readCertificate(card, expectedSha1)
+            block(SigningCard(CertificateSummary.parse(der)) { digestInfo, pin ->
+                card.selectGenericADF()
+                card.verifyPin(pin)
+                step(SigningStep.Signing)
+                card.selectMF()
+                card.selectGenericADF()
+                card.sign(digestInfo)
+            })
         }
-        try {
-            step(SigningStep.VerifyingPin)
-            card.selectGenericADF()
-            card.verifyPin(pin)
-            step(SigningStep.Signing)
-            card.selectMF()
-            card.selectGenericADF()
-            card.sign(digestInfo).also { onCardSignature() }
-        } finally {
-            pin.fill('\u0000')
+
+    /** The PIN is requested lazily, only once the document hash is ready. Never retry a PIN. */
+    private fun cardSigner(card: SigningCard, request: ConsentRequest, consent: Consent): RawSigner {
+        var invoked = false
+        return RawSigner { digestInfo ->
+            if (invoked) throw CardError.Protocol("A signing session can sign only once")
+            invoked = true
+            if (!card.selected) throw CardError.Protocol("Select the USB token and certificate first")
+            if (request.certificate.isEPass2003 && PhoneSignerDigestPolicy.algorithm(digestInfo) == null)
+                throw CardError.Protocol("Unsupported token signature input")
+            val pin = when (val answer = consent.obtain(request)) {
+                is ConsentResult.Pin -> answer.pin
+                ConsentResult.Cancelled -> throw CardError.Cancelled()
+            }
+            try {
+                step(SigningStep.VerifyingPin)
+                card.sign(digestInfo, pin).also { onCardSignature() }
+            } finally {
+                pin.fill('\u0000')
+            }
         }
     }
 
@@ -323,6 +370,11 @@ class CardSigningService(
 
         /** Share the same reader lock with optional, PIN-free document reads. */
         fun <T> withReaderSession(transports: TransportProvider, reader: String, block: (ApduTransport) -> T): T =
-            CARD_LOCK.withLock { transports.open(reader).use(block) }
+            CARD_LOCK.withLock {
+                transports.open(reader).use { transport ->
+                    TokenRecognizer.family(transport.answerToReset())?.let { throw UnsupportedTokenException(it) }
+                    block(transport)
+                }
+            }
     }
 }

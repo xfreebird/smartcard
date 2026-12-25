@@ -3,9 +3,8 @@ namespace MoldSign.Core;
 /// <summary>
 /// USB signing tokens recognized by ATR (Phase TOK, experimental, off by default). Port of the Swift
 /// <c>TokenRecognition.swift</c>; the table mirrors <c>spec/tokens/token-families.json</c>, whose ATRs come from the
-/// token modules of MoldSign Desktop Suite 2.4.12 and are not yet confirmed on a real token. Recognition only: no
-/// token driver exists yet, so a recognized token fails with <see cref="CardErrorKind.UnsupportedToken"/> before
-/// any APDU.
+/// token modules of MoldSign Desktop Suite 2.4.12. The family mask alone never authorizes an operation.
+/// Only the exact supported ePass2003 profile has a signing driver.
 /// </summary>
 public enum TokenFamily
 {
@@ -57,6 +56,9 @@ public sealed class AtrPattern(string atrHex, string maskHex)
 
 public static class TokenRecognizer
 {
+    /// <summary>Validate before enabling the token consent dialog's Sign button. No PIN is retained.</summary>
+    public static bool IsValidEPass2003Pin(string pin) => EPass2003Card.IsValidPin(pin);
+
     private const string Exact14 = "FFFFFFFFFFFFFFFFFFFFFFFFFFFF";
 
     /// <summary>Keep in sync with the spec file (TokenRecognitionTests compares them).</summary>

@@ -9,6 +9,7 @@ import md.moldsign.app.ui.components.IdentityCardContent
 import md.moldsign.core.ReaderSlot
 import md.moldsign.core.CertificateSummary
 import md.moldsign.core.WalletCard
+import md.moldsign.core.TokenFamily
 import md.moldsign.core.WalletState
 import java.text.SimpleDateFormat
 import java.util.Locale
@@ -41,9 +42,12 @@ internal fun cardContent(reader: WalletCard?, cert: CertificateSummary?, index: 
         cert == null -> stringResource(R.string.wallet_reading_description, name, index + 1, count)
         else -> stringResource(R.string.wallet_card_description, cert.commonName, expiry, index + 1, count)
     }
-    return IdentityCardContent(reader?.readerId.orEmpty(), name, cert?.commonName ?: name,
+    val token = TokenFamily.EPASS2003.displayName.takeIf { cert?.isEPass2003 == true }
+    val readerName = if (token == null || name.contains("ePass2003", ignoreCase = true)) name
+        else if (name.isBlank()) token else "$token · $name"
+    return IdentityCardContent(reader?.readerId.orEmpty(), readerName, cert?.commonName ?: name,
         surname, given, expiry, cert?.issuerCommonName ?: "MDQSign", cert != null, problem,
-        cardHueShift(cert?.sha1Hex), description, savedCopy = reader == null)
+        cardHueShift(cert?.sha1Hex), if (token != null) "$token. $description" else description, savedCopy = reader == null)
 }
 
 internal fun cardHueShift(sha1: String?): Float =

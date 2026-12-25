@@ -25,7 +25,7 @@ final class BridgeAuthorizationCoordinator {
     /// A caller-supplied fingerprint alone never establishes which card will sign.
     private func scope(_ request: BridgeRequest, target: SigningService.CertificateSummary?)
         -> (origin: String, fingerprint: String)? {
-        guard case .signData = request.operation, !request.remoteCard,
+        guard case .signData = request.operation, !request.remoteCard, !request.isEPass2003,
               request.inputPaths.isEmpty, request.outputPath == nil,
               let origin = request.origin, BridgeOriginPolicy.vendorDefault.allows(origin: origin),
               let target, !target.der.isEmpty, !target.sha1Hex.isEmpty,
@@ -36,7 +36,12 @@ final class BridgeAuthorizationCoordinator {
     func authorize(_ incoming: BridgeRequest, target: SigningService.CertificateSummary?,
                    vault: any PinStoring, present: () -> Void,
                    obtainPIN: (String, String) async -> String?) async -> BridgeDecision {
-        guard request == nil, !Task.isCancelled else { resetTrust(); return .deny }
+        guard request == nil, !decision.isPending, !Task.isCancelled,
+              incoming.isEPass2003 == (target?.isEPass2003 == true) else { resetTrust(); return .deny }
+        if incoming.isEPass2003 {
+            guard incoming.requiresNativePIN, !incoming.remoteCard, !incoming.contactlessCard,
+                  let target, incoming.certificateSHA1 == target.sha1Hex else { resetTrust(); return .deny }
+        }
         let certID = incoming.certificateSHA1 ?? target?.sha1Hex
         let holder = target?.holder ?? incoming.certificateHolder ?? "—"
         let site = scope(incoming, target: target)

@@ -153,6 +153,7 @@ class UsbReaderMonitor internal constructor(
             override fun transmit(apdu: ByteArray): ByteArray = session.transmit(apdu)
             override fun answerToReset(): ByteArray? = session.answerToReset()
             override fun powerCycle(): Boolean = session.powerCycle()
+            override fun supportsExtendedApdus(): Boolean = session.supportsExtendedApdus()
             override fun close() {
                 try {
                     session.close()

@@ -674,7 +674,8 @@ final class PhoneSignerViewTests: GnomeTestCase {
             PhoneBatch { items, _, completed in
                 for item in items {
                     do {
-                        _ = try producer.signature(for: item, pin: "", reader: "", certificateSHA1: "", progress: { _ in })
+                        _ = try producer.signature(for: item, pin: "", reader: "",
+                                                   expectedCertificate: .init(der: producer.certificate), progress: { _ in })
                         completed(item, .failure(CardError.signFailed("unexpected")), false)
                     } catch {
                         completed(item, .failure(error), false)
@@ -699,7 +700,8 @@ final class PhoneSignerViewTests: GnomeTestCase {
                 started.value = true
                 for _ in 0..<500 where !producer.cancelled() { usleep(10_000) }
                 do {
-                    _ = try producer.signature(for: items[0], pin: "", reader: "", certificateSHA1: "", progress: { _ in })
+                    _ = try producer.signature(for: items[0], pin: "", reader: "",
+                                               expectedCertificate: .init(der: producer.certificate), progress: { _ in })
                     return nil
                 } catch { return error }
             }

@@ -32,6 +32,7 @@ public sealed class ConsentCoordinator(DispatcherQueue ui, IPinVault pins, AppSe
         if (_shutdown.IsCancellationRequested) return ConsentResult.Cancelled;
         using var timeout = CancellationTokenSource.CreateLinkedTokenSource(_shutdown.Token, cancellationToken);
         if (request.Requester != "Tu") timeout.CancelAfter(TimeSpan.FromMinutes(2));
+        if (LastCertificateSha1 != request.Certificate.Sha1) LastRemainingAttempts = null;
         LastCertificateSha1 = request.Certificate.Sha1;
         var dispatch = new ConsentDispatch(action => ui.TryEnqueue(async () => await action()));
         return dispatch.Request(token => RequestOnUiThreadAsync(request, token), timeout.Token);
@@ -41,7 +42,7 @@ public sealed class ConsentCoordinator(DispatcherQueue ui, IPinVault pins, AppSe
     {
         cancellationToken.ThrowIfCancellationRequested();
         var sha1 = request.Certificate.Sha1;
-        if (settings.RememberPin && pins.Contains(sha1))
+        if (!request.Certificate.IsEPass2003 && settings.RememberPin && pins.Contains(sha1))
         {
             // Windows Hello is owned by the main window, so bring it forward (above the browser) for the prompt.
             using var presentation = WindowHelpers.PresentConsent(App.Current.EnsureMainWindow(activate: true),
@@ -60,7 +61,7 @@ public sealed class ConsentCoordinator(DispatcherQueue ui, IPinVault pins, AppSe
         App.Current.HideFlyout(); // the always-on-top flyout must not cover the PIN window
         var (pin, remember) = await ShowPinWindowAsync(request, cancellationToken);
         if (pin is null) return ConsentResult.Cancelled;
-        if (remember)
+        if (remember && !request.Certificate.IsEPass2003)
         {
             // A wrong PIN deletes it again (AppServices), so only a PIN the card accepted stays stored.
             pins.Save(pin, sha1);
@@ -103,7 +104,7 @@ public sealed class ConsentCoordinator(DispatcherQueue ui, IPinVault pins, AppSe
         return result == ContentDialogResult.Primary;
     }
 
-    /// <summary>PIN QSCD window: 4–8 digits, no paste, remember toggle, attempts-left line; centered on the screen.</summary>
+    /// <summary>Fresh manual PIN entry for a token. Only eID cards can opt into the PIN vault.</summary>
     private Task<(string? Pin, bool Remember)> ShowPinWindowAsync(ConsentRequest request, CancellationToken cancellationToken)
     {
         var heading = request.Requester == "Tu"
@@ -112,7 +113,8 @@ public sealed class ConsentCoordinator(DispatcherQueue ui, IPinVault pins, AppSe
         var details = request.Documents.Count > 0
             ? request.Documents.Concat(new[] { request.Format }).ToArray()
             : [];
-        var window = new PinWindow(heading, details, settings.RememberPin, LastRemainingAttempts);
+        var window = new PinWindow(heading, details, settings.RememberPin, LastRemainingAttempts,
+            ePass2003: request.Certificate.IsEPass2003);
         return window.ShowAsync(cancellationToken);
     }
 }

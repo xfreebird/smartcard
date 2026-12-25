@@ -3,7 +3,7 @@ import SwiftUI
 import UIKit
 #endif
 
-/// docs/10 §4.3 PIN sheet: 4–8 digits, remaining attempts, optional "remember".
+/// The eID uses digit boxes. USB tokens need an unmodified password and manual entry.
 struct PinEntryView: View {
     let request: PinRequest
     let onSubmit: (String, Bool) -> Void
@@ -24,7 +24,7 @@ struct PinEntryView: View {
     }
     @FocusState private var focused: Bool
 
-    private var valid: Bool { (4...8).contains(pin.count) && pin.allSatisfy(\.isNumber) }
+    private var valid: Bool { request.accepts(pin) }
 
     var body: some View {
         ScrollView {
@@ -32,12 +32,12 @@ struct PinEntryView: View {
                 if !shortViewport { Image(systemName: "lock.fill").font(.system(size: 28)).foregroundStyle(Theme.brand) }
                 if shortViewport {
                     HStack {
-                        Text(L10n.text(.ui_qscd_pin)).font(.headline)
+                        Text(L10n.text(request.isEPass2003 ? .ui_pin : .ui_qscd_pin)).font(.headline)
                         Text(L10n.text(.ui_for_value, request.holder)).foregroundStyle(.secondary)
                     }.font(.subheadline)
                 } else {
                     VStack(spacing: 4) {
-                        Text(L10n.text(.ui_qscd_pin)).font(.title3.weight(.semibold))
+                        Text(L10n.text(request.isEPass2003 ? .ui_pin : .ui_qscd_pin)).font(.title3.weight(.semibold))
                         Text(L10n.text(.ui_for_value, request.holder)).foregroundStyle(.secondary)
                     }
                 }
@@ -76,35 +76,11 @@ struct PinEntryView: View {
                     }
                     .font(.caption)
                 }
-                ZStack {
-                    // Native secure input remains accessible and tappable; the boxes render its masked value.
-                    SecureField(L10n.text(.ui_), text: $pin)
-                        .focused($focused)
-                        #if os(iOS)
-                        .keyboardType(.numberPad)
-                        #endif
-                        .textFieldStyle(.plain)
-                        .focusEffectDisabled()
-                        .foregroundStyle(.clear)
-                        .tint(.clear)
-                        .frame(maxWidth: 376, minHeight: 48, maxHeight: 48)
-                        .accessibilityLabel(L10n.text(.ui_pin))
-                        .accessibilityIdentifier("pin.input")
-                        .onChange(of: pin) { _, value in pin = String(value.filter(\.isNumber).prefix(8)) }
-                        .onSubmit { submit() }
-                    HStack(spacing: 6) {
-                        ForEach(0..<8, id: \.self) { i in
-                            RoundedRectangle(cornerRadius: 6)
-                                .strokeBorder(i == pin.count && focused ? Theme.brand : .secondary.opacity(0.4), lineWidth: 1.5)
-                                .frame(maxWidth: 40, minHeight: 48, maxHeight: 48)
-                                .overlay { if i < pin.count { Circle().frame(width: 8, height: 8) } }
-                        }
-                    }
-                    .frame(maxWidth: 376)
-                    .allowsHitTesting(false)
+                if request.isEPass2003 {
+                    tokenPIN
+                } else {
+                    cardPIN
                 }
-                .contentShape(Rectangle())
-                .onTapGesture { focused = true }
 
                 if request.canRemember {
                     Toggle(isOn: $remember) {
@@ -143,6 +119,60 @@ struct PinEntryView: View {
         }
         #endif
         .onAppear { focused = true }
+    }
+
+    private var tokenPIN: some View {
+        VStack(spacing: 8) {
+            // Never truncate or filter a pasted password into a different, valid PIN.
+            SecureField(L10n.text(.token_epass_pin_hint), text: $pin)
+                .focused($focused)
+                #if os(iOS)
+                .keyboardType(.asciiCapable)
+                .textInputAutocapitalization(.never)
+                .autocorrectionDisabled()
+                #endif
+                .textFieldStyle(.roundedBorder)
+                .controlSize(.large)
+                .frame(maxWidth: 376)
+                .accessibilityIdentifier("pin.input")
+                .onSubmit { submit() }
+            Text(L10n.text(.token_epass_pin_description))
+                .font(.callout)
+                .foregroundStyle(.secondary)
+                .fixedSize(horizontal: false, vertical: true)
+        }
+    }
+
+    private var cardPIN: some View {
+        ZStack {
+            // Native secure input remains accessible and tappable; the boxes render its masked value.
+            SecureField(L10n.text(.ui_), text: $pin)
+                .focused($focused)
+                #if os(iOS)
+                .keyboardType(.numberPad)
+                #endif
+                .textFieldStyle(.plain)
+                .focusEffectDisabled()
+                .foregroundStyle(.clear)
+                .tint(.clear)
+                .frame(maxWidth: 376, minHeight: 48, maxHeight: 48)
+                .accessibilityLabel(L10n.text(.ui_pin))
+                .accessibilityIdentifier("pin.input")
+                .onChange(of: pin) { _, value in pin = String(value.filter(\.isNumber).prefix(8)) }
+                .onSubmit { submit() }
+            HStack(spacing: 6) {
+                ForEach(0..<8, id: \.self) { i in
+                    RoundedRectangle(cornerRadius: 6)
+                        .strokeBorder(i == pin.count && focused ? Theme.brand : .secondary.opacity(0.4), lineWidth: 1.5)
+                        .frame(maxWidth: 40, minHeight: 48, maxHeight: 48)
+                        .overlay { if i < pin.count { Circle().frame(width: 8, height: 8) } }
+                }
+            }
+            .frame(maxWidth: 376)
+            .allowsHitTesting(false)
+        }
+        .contentShape(Rectangle())
+        .onTapGesture { focused = true }
     }
 
     private var actions: some View {
@@ -250,7 +280,7 @@ struct ConsentView: View {
             #else
             summary
             #endif
-            if consent.canTrust {
+            if consent.canTrust && !consent.request.isEPass2003 {
                 Toggle(L10n.text(.ui_trust_this_site_for_10_minutes), isOn: $trust)
                     .accessibilityIdentifier("consent.trust")
             }
@@ -261,7 +291,7 @@ struct ConsentView: View {
                     .keyboardShortcut(.cancelAction)
                 Spacer()
                 Button {
-                    onAnswer(true, consent.canTrust && trust)
+                    onAnswer(true, consent.canTrust && !consent.request.isEPass2003 && trust)
                 } label: {
                     Label(L10n.text(.ui_sign), systemImage: consent.hasStoredPIN ? "touchid" : "lock")
                 }

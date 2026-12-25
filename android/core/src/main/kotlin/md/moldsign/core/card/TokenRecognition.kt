@@ -3,8 +3,8 @@ package md.moldsign.core
 /**
  * USB signing tokens recognized by ATR (Phase TOK, experimental, off by default). Port of the Swift
  * `TokenRecognition.swift`; the table mirrors `spec/tokens/token-families.json`, whose ATRs come from the token
- * modules of MoldSign Desktop Suite 2.4.12 and are not yet confirmed on a real token. Recognition only: no
- * token driver exists yet, so a recognized token fails with [UnsupportedTokenException] before any APDU.
+ * modules of MoldSign Desktop Suite 2.4.12 with one confirmed ePass2003 profile.
+ * Only [EPass2003Card.matches] enables that driver. Other profiles remain recognition-only.
  */
 enum class TokenFamily(val id: String, val displayName: String) {
     EPASS2003("epass2003", "Feitian ePass2003"),
@@ -61,9 +61,6 @@ object TokenRecognizer {
     }
 }
 
-/**
- * A recognized USB token in the reader; signing with it is not available yet. Not a [CardError] subclass, so
- * the existing exhaustive error handling stays unchanged.
- */
+/** Recognized token with a disabled or unsupported profile, reader or operation. */
 class UnsupportedTokenException(val family: TokenFamily) :
-    Exception("${family.displayName} recognized; signing with USB tokens is not available yet")
+    Exception("${family.displayName} recognized. This operation is unavailable for this token.")

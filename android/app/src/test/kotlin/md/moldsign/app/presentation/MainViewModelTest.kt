@@ -14,7 +14,6 @@ import md.moldsign.app.testing.FakeSigningService
 import md.moldsign.app.testing.awaitMain
 import md.moldsign.app.testing.awaitReadyCard
 import md.moldsign.app.testing.resetStaticAndroidState
-import md.moldsign.app.testing.testCertificate
 import md.moldsign.core.CardError
 import md.moldsign.core.ConsentResult
 import md.moldsign.core.PdfSignatureReason
@@ -43,7 +42,7 @@ import org.robolectric.RobolectricTestRunner
 @RunWith(RobolectricTestRunner::class)
 class MainViewModelTest {
     private val app = ApplicationProvider.getApplicationContext<MoldSignApp>()
-    private val signing = FakeSigningService(testCertificate(der = byteArrayOf(1, 2, 3)))
+    private val signing = FakeSigningService.withSigningCertificate()
     private val readers = FakeReaderGateway()
     private val documents = FakeDocumentAccess()
     private lateinit var container: AppContainer

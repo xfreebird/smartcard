@@ -3,7 +3,7 @@ import Foundation
 @testable import MoldSignKit
 
 /// Single-session card side of the ePass2003 test profile. All challenges, objects
-/// and signature keys are synthetic. Only a complete SHA-256 signature block is accepted.
+/// and signature keys are synthetic. Check both supported DigestInfo encodings independently.
 final class SimulatedEPass2003: CardTransport {
     let readerName = "Simulated ePass2003"
     var atr: Data? = Data(hex: "3B9F958131FE9F006646530540081871DF000000000053")
@@ -13,7 +13,9 @@ final class SimulatedEPass2003: CardTransport {
     private(set) var disconnected = false
     private(set) var powerCycles = 0
     private(set) var readOffsets: [Int] = []
+    var blockedPIN = false
     var losePINResponse = false
+    var tamperPINResponse = false
     var tamperMAC = false
     var incorrectSignature = false
 
@@ -149,6 +151,8 @@ final class SimulatedEPass2003: CardTransport {
         case (.challenge, 0x82) where header == Data(hex: "0C820181") && le == nil:
             phase = .done
             if losePINResponse { throw CardError.cardNotResponding }
+            if blockedPIN { return (Data(), 0x6983) }
+            if tamperPINResponse { tamperMAC = true }
             guard body == Data(hex: "945DE9F70123B826") else { return (Data(), 0x63C2) }
             phase = .verified
             return (Data(), 0x9000)
@@ -156,12 +160,14 @@ final class SimulatedEPass2003: CardTransport {
             phase = .selected
             return (Data(), 0x9000)
         case (.selected, 0x2A) where header == Data(hex: "0C2A8086") && le == 0:
-            let prefix = Data([0, 1]) + Data(repeating: 0xFF, count: 202) + Data([0])
-            let info = Data(body.suffix(51))
-            guard body.count == 256, body.starts(with: prefix),
-                  info.starts(with: Data(hex: "3031300D060960864801650304020105000420")) else {
-                throw Failure.unexpectedCommand
-            }
+            guard body.count == 256, body.starts(with: [0, 1]),
+                  let separator = body.dropFirst(2).firstIndex(of: 0),
+                  separator >= 10, body[2..<separator].allSatisfy({ $0 == 0xFF })
+            else { throw Failure.unexpectedCommand }
+            let info = Data(body.dropFirst(separator + 1))
+            guard (info.count == 51 && info.starts(with: Data(hex: "3031300D060960864801650304020105000420"))) ||
+                  (info.count == 35 && info.starts(with: Data(hex: "3021300906052B0E03021A05000414")))
+            else { throw Failure.unexpectedCommand }
             phase = .done
             signatures += 1
             var signature = TestIdentity.shared.sign(digestInfo: info)

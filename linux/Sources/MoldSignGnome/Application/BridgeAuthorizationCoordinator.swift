@@ -37,7 +37,7 @@ final class BridgeAuthorizationCoordinator {
         pending = (id, completion)
         let certID = card?.certificate?.sha1Hex
         let fingerprint = card?.certificate?.der.sha256().hexString
-        let consent = ConsentRequest(request: request, holder: holder, hasStoredPIN: card?.hasStoredPIN ?? false,
+        let consent = ConsentRequest(request: request, holder: holder, hasStoredPIN: !request.isEPass2003 && card?.hasStoredPIN == true,
                                      localCertificateID: certID)
         let trustDeadline: ContinuousClock.Instant?
         if let origin = consent.trustOrigin, let fingerprint {

@@ -39,7 +39,7 @@ class OfflineValidatorTest {
     }
 
     /** A TSA that returns a well-formed RFC 3161 token whose imprint is [imprintOf] the request. */
-    private class FakeTsa(private val imprintOf: (ByteArray) -> ByteArray = { it }) : TrustServices {
+    internal class FakeTsa(private val imprintOf: (ByteArray) -> ByteArray = { it }) : TrustServices {
         override fun timestamp(messageImprint: ByteArray): ByteArray {
             val tstInfo = Der.seq(
                 Der.integer(1), Der.oid("2A0304".decodeHex()),

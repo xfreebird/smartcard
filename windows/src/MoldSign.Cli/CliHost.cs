@@ -1,3 +1,4 @@
+using System.Security.Cryptography;
 using System.Text;
 using MoldSign.Core;
 
@@ -70,6 +71,10 @@ internal static class PinSource
 
     public static ConsentResult Obtain(CliHost host, CliOptions options, ConsentRequest request)
     {
+        if (request.Certificate.IsEPass2003 != options.EPass2003 ||
+            (options.SigningCertificate is { } fingerprint &&
+             !Convert.ToHexString(SHA256.HashData(request.Certificate.Der)).Equals(fingerprint, StringComparison.OrdinalIgnoreCase)))
+            throw new CardException(CardErrorKind.CardChanged, "The card does not match the selected signing certificate.");
         if (options.PinStdin)
         {
             var line = host.In.ReadLine()?.TrimEnd('\r', '\n');
@@ -77,6 +82,11 @@ internal static class PinSource
             return ConsentResult.WithPin(line);
         }
 
+        if (options.EPass2003)
+        {
+            var tokenPin = host.PromptHidden("ePass2003 PIN: ");
+            return tokenPin is null ? ConsentResult.Cancelled : ConsentResult.WithPin(tokenPin);
+        }
         var fromEnvironment = host.GetEnvironmentVariable(EnvironmentVariable);
         if (!string.IsNullOrEmpty(fromEnvironment)) return ConsentResult.WithPin(fromEnvironment);
 

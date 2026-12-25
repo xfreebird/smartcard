@@ -52,6 +52,16 @@ public sealed record CertificateSummary
     public required string Sha1 { get; init; }
     public required byte[] Der { get; init; }
 
+    /// <summary>Source of this live identity. Never infer the PIN policy from the certificate's issuer.</summary>
+    public bool IsEPass2003 { get; init; }
+
+    /// <summary>Ensure a selected identity still refers to the same certificate and PIN policy.</summary>
+    public void EnsureSameCard(CertificateSummary actual)
+    {
+        if (IsEPass2003 != actual.IsEPass2003 || !CryptographicOperations.FixedTimeEquals(Der, actual.Der))
+            throw new CardException(CardErrorKind.CardChanged, "The selected signing card changed.");
+    }
+
     /// <summary>Issuer common name ("MDQSign CA"), for the card face's Emitent/Issuer field.</summary>
     public string IssuerName { get; init; } = "";
 

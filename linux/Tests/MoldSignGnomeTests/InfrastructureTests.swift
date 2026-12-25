@@ -108,7 +108,7 @@ final class InfrastructureTests: GnomeTestCase {
 
     private struct Producer: SignatureProducing {
         var error: Error?
-        func signature(for item: SignItem, pin: String, reader: String, certificateSHA1: String,
+        func signature(for item: SignItem, pin: String, reader: String, expectedCertificate: SigningService.CertificateSummary,
                        progress: @escaping (SigningService.Step) -> Void) throws -> Data {
             progress(.signing)
             if let error { throw error }
@@ -120,17 +120,17 @@ final class InfrastructureTests: GnomeTestCase {
         let input = try Fixtures.file(in: folder, name: "contract.pdf")
         var steps: [SigningService.Step] = []
         let signer = DocumentSigner(producer: Producer(), fallbackFolder: { self.folder.appendingPathComponent("fallback") })
-        let first = try signer.sign(SignItem(url: input), pin: "1234", reader: "R", certificateSHA1: "aa") { steps.append($0) }
+        let first = try signer.sign(SignItem(url: input), pin: "1234", reader: "R", expectedCertificate: Fixtures.certificate()) { steps.append($0) }
         XCTAssertEqual(first.lastPathComponent, "contract-semnat.pdf")
         XCTAssertEqual(steps, [.signing, .writing])
-        let second = try signer.sign(SignItem(url: input), pin: "1234", reader: "R", certificateSHA1: "aa") { _ in }
+        let second = try signer.sign(SignItem(url: input), pin: "1234", reader: "R", expectedCertificate: Fixtures.certificate()) { _ in }
         XCTAssertNotEqual(second, first)
         XCTAssertEqual(try String(contentsOf: first, encoding: .utf8), "signature for contract.pdf")
         var xml = SignItem(url: input)
         xml.format = .xadesBES
-        XCTAssertEqual(try signer.sign(xml, pin: "1", reader: "R", certificateSHA1: "aa") { _ in }.pathExtension, "xml")
+        XCTAssertEqual(try signer.sign(xml, pin: "1", reader: "R", expectedCertificate: Fixtures.certificate()) { _ in }.pathExtension, "xml")
         XCTAssertThrowsError(try DocumentSigner(producer: Producer(error: CardError.noCard))
-            .sign(SignItem(url: input), pin: "1", reader: "R", certificateSHA1: "aa") { _ in })
+            .sign(SignItem(url: input), pin: "1", reader: "R", expectedCertificate: Fixtures.certificate()) { _ in })
     }
 
     func testDocumentSignerFallsBackWhenTheOriginalsFolderIsNotWritable() throws {
@@ -139,7 +139,7 @@ final class InfrastructureTests: GnomeTestCase {
         let input = folder.appendingPathComponent("not-exposed/note.txt")
         let fallback = folder.appendingPathComponent("Documents/MoldSign")
         let output = try DocumentSigner(producer: Producer(), fallbackFolder: { fallback })
-            .sign(SignItem(url: input), pin: "1", reader: "R", certificateSHA1: "aa") { _ in }
+            .sign(SignItem(url: input), pin: "1", reader: "R", expectedCertificate: Fixtures.certificate()) { _ in }
         XCTAssertEqual(output.deletingLastPathComponent().path, fallback.path)
         XCTAssertEqual(output.pathExtension, "xml")
     }
@@ -151,7 +151,7 @@ final class InfrastructureTests: GnomeTestCase {
         for format in [SignFormat.padesT, .xadesT] {
             var item = SignItem(url: input)
             item.format = format
-            XCTAssertThrowsError(try DocumentSigner(service: service).sign(item, pin: "1", reader: "R", certificateSHA1: "aa") { _ in })
+            XCTAssertThrowsError(try DocumentSigner(service: service).sign(item, pin: "1", reader: "R", expectedCertificate: Fixtures.certificate()) { _ in })
         }
         var result: CardReadResult?
         LiveCardDataProvider(service: service, vault: FakeVault()).read(reader: "R") { result = $0 }

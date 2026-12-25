@@ -608,8 +608,11 @@ eSemnBun</string>
   <string name="computer_scan_other_code">Это не код подключения eSemnBun.</string>
   <string name="computer_scan_unavailable">Камеру сейчас нельзя использовать. Отсканируйте код приложением «Камера».</string>
   <string name="token_experimental_title">USB-токены (экспериментально)</string>
-  <string name="token_experimental_detail">Распознаёт токены Feitian ePass2003 и SafeNet. Подписание ими пока недоступно.</string>
-  <string name="token_recognized_unsupported">Обнаружен %1$s. Подписание USB-токенами пока недоступно.</string>
+  <string name="token_experimental_detail">Подписывайте документы с помощью совместимого токена STISC ePass2003. Вводите PIN-код токена при каждом запросе. Мы его не сохраняем. Другие модели могут только распознаваться.</string>
+  <string name="token_epass_pin_hint">PIN-код ePass2003 (4–16 символов)</string>
+  <string name="token_epass_pin_description">Введите PIN-код ePass2003 из 4–16 печатных символов ASCII. Неверный PIN-код расходует одну попытку.</string>
+  <string name="token_epass_pin_unknown">Связь с токеном прервалась. Если вы ввели PIN-код, попытка могла быть израсходована. Проверьте токен перед повторной попыткой.</string>
+  <string name="token_recognized_unsupported">Обнаружен %1$s. Эта операция недоступна для данного токена.</string>
   <string name="bridge_name_blocked">DNS Rebind Protection в роутере блокирует браузеры</string>
   <string name="bridge_name_explanation">Сайты обращаются к этому приложению по адресу localhost.cts.md. Эта сеть не отвечает на это имя: так поступает роутер с включённой DNS Rebind Protection. Сайты, открытые в браузере, не находят карту, пока вы не сделаете одно из изменений ниже.</string>
   <string name="bridge_name_fix_router">В настройках роутера найдите DNS Rebind Protection и добавьте localhost.cts.md в исключения.</string>

@@ -132,7 +132,7 @@ class AppContainer(
         }
     }
 
-    /** Phase TOK: recognize USB signing tokens (experimental, off by default). Re-reads the inserted cards. */
+    /** Phase TOK: recognize tokens and sign with the supported ePass2003 profile (experimental, off by default). Re-reads the inserted cards. */
     var experimentalTokens: Boolean
         get() = app.getSharedPreferences("settings", 0).getBoolean(EXPERIMENTAL_TOKENS, false)
         set(value) {
@@ -212,7 +212,7 @@ class AppContainer(
 
     private fun readCertificate(card: WalletCard) = scope.launch(Dispatchers.IO) {
         val result = runCatching { certificateSource(card) }
-        result.exceptionOrNull()?.let { Log.w(TAG, "certificate read failed: ${it.javaClass.simpleName}: ${it.message}") }
+        result.exceptionOrNull()?.let { Log.w(TAG, "certificate read failed: ${it.javaClass.simpleName}") }
         // Ignored by WalletState when the card was removed or replaced meanwhile (generation check).
         _wallet.update { w -> result.fold({ w.withCertificate(card, it) }, { w.withProblem(card, it) }) }
     }

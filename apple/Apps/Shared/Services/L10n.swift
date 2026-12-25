@@ -801,6 +801,9 @@ enum L10n {
         case computer_activity_signed
         case token_experimental_title
         case token_experimental_detail
+        case token_epass_pin_hint
+        case token_epass_pin_description
+        case token_epass_pin_unknown
         case token_recognized_unsupported
         case bridge_name_blocked
         case bridge_name_explanation

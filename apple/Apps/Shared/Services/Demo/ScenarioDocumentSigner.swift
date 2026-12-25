@@ -17,7 +17,7 @@ struct ScenarioDocumentSigner: DocumentSigning {
         return scenario
     }
 
-    func sign(_ item: SignItem, pin: String, reader: String, certificateSHA1: String,
+    func sign(_ item: SignItem, pin: String, reader: String, expectedCertificate: SigningService.CertificateSummary?,
               progress: @escaping @Sendable (SigningService.Step) -> Void) async throws -> URL {
         progress(.signing)
         try await Task.sleep(for: .milliseconds(150))

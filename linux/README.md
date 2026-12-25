@@ -430,15 +430,22 @@ Swift imports the GTK headers directly. The helper layer only fills the gaps the
   queues; UI state lives on the GTK thread. The core serializes card access (one card operation at a time).
 * **Reader monitor (LNX-08).** Polls `PCSCTransport.readerStates()` every second without connecting.
   When a card appears, it reads the certificate without a PIN so the UI can greet the holder.
-* **PIN (LNX-10).** The PIN dialog takes 4–8 digits and shows the remaining attempts. "Ține minte PIN-ul"
+* **USB tokens (experimental).** Enable **USB tokens** in Preferences and choose **Card reader** on the Sign page.
+  A compatible STISC ePass2003 appears by name with a USB key illustration. Review the certificate and enter
+  the token PIN in eSemnBun for each request. The entry accepts 4–16 printable ASCII characters and never
+  uses GNOME Keyring. A local batch prompts once and stops at the first error. A lost connection can still
+  cost an attempt. Check the device before starting a new request. See [the supported profile and limitations](../docs/epass2003.md).
+* **eID PIN (LNX-10).** The PIN dialog takes 4–8 digits and shows the remaining attempts. "Ține minte PIN-ul"
   stores the PIN in the Secret Service, keyed by the certificate SHA-1, and only after the card accepted it.
   A wrong or blocked PIN deletes the stored one. The app never retries it automatically.
 * **Bridge (LNX-11).** `MoldSignServer` starts with the app when the setting is on. **Trust this site
-  for 10 minutes** lets that exact origin and card reuse a saved or page-supplied PIN without
+  for 10 minutes** lets that exact origin and eID reuse a saved or page-supplied PIN without
   another consent dialog. An unlocked keyring can therefore allow silent signing. If neither
   source supplies the PIN, GNOME asks for it. A portal can continue a batch only after a successful
   first poll with `keep_pin_session=1` for the same origin and card. A batch lasts at most five
-  minutes and cannot extend a trust window. For a paired phone, the phone handles web
+  minutes and cannot extend a trust window. Each USB token request needs fresh consent and
+  a PIN entered in eSemnBun, even from a trusted site. A page PIN or browser batch cannot
+  authorize a USB token. For a paired phone, the phone handles web
   approval and PIN entry. When the vendor suite holds 18480/18443, a banner offers "Reîncearcă".
 * **Background (LNX-12).** With the bridge running and "Rulează în fundal" on, closing the window hides it,
   `g_application_hold()` keeps the process (and the bridge) alive, and the app asks the Background portal

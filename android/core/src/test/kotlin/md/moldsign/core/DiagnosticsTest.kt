@@ -120,6 +120,7 @@ class DiagnosticsTest {
         for ((atr, match, signing) in listOf(
             Triple("3BD518008131FE7D8073C82110F4", "exact", "unsupported"),
             Triple("3B9F958131FE9F006646530500000071DF000000000000", "masked", "unsupported"),
+            Triple("3B9F958131FE9F006646530540081871DF000000000053", "masked", "experimental"),
             Triple("3B00", "unknown", "not-tested"),
             Triple("", "unavailable", "not-tested"),
         )) {

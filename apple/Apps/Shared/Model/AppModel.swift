@@ -12,8 +12,9 @@ import CryptoTokenKit
 #if os(macOS)
 private extension DocumentCard {
     init?(_ card: CardSlot?) {
-        guard let card, card.problemText == nil, let der = card.certificate?.der, !der.isEmpty else { return nil }
-        self.init(reader: card.reader, generation: card.generation, certificateDER: der)
+        guard let card, card.problemText == nil, let certificate = card.certificate,
+              !certificate.isEPass2003, !certificate.der.isEmpty else { return nil }
+        self.init(reader: card.reader, generation: card.generation, certificateDER: certificate.der)
     }
 }
 #endif
@@ -139,6 +140,8 @@ final class AppModel {
 
     @discardableResult private func rememberCard(_ certificate: SigningService.CertificateSummary,
                                                 restoring: Bool = false) -> Bool {
+        // Only eIDs belong in the persistent identity and NFC picker. A token stays reader-bound.
+        guard !certificate.isEPass2003 else { return false }
         let id = certificate.sha1Hex
         if let existing = knownCertificates[id], existing.der != certificate.der { return false }
         if !demoMode && !fixtureMode {
@@ -246,7 +249,7 @@ final class AppModel {
     /// Explicit choices are shared by Sign, Saved cards and Browser. Never register
     /// a card, unlock a copy or switch the user's chosen transport here.
     @discardableResult func setDefaultSigningCard(_ certificate: SigningService.CertificateSummary) -> Bool {
-        guard canChangeSigningMethod, !batchRunner.isRunning, !stampDecision.isPending,
+        guard !certificate.isEPass2003, canChangeSigningMethod, !batchRunner.isRunning, !stampDecision.isPending,
               let known = knownCertificates[certificate.sha1Hex], known.der == certificate.der else { return false }
         if !demoMode {
             guard !fixtureMode, !identityOffline, savedCardIdentities.setDefaultSigningCard(known.der) else { return false }
@@ -343,7 +346,7 @@ final class AppModel {
 
     /// This is local enrollment for the displayed card. Never send a PIN to the chip here.
     func canSaveMobilePIN(for certificate: SigningService.CertificateSummary) -> Bool {
-        !demoMode && !fixtureMode && !identityOffline && canChangeSigningMethod &&
+        !certificate.isEPass2003 && !demoMode && !fixtureMode && !identityOffline && canChangeSigningMethod &&
         !batchRunner.isRunning && pinRequest == nil && !stampDecision.isPending &&
         knownCertificates[certificate.sha1Hex]?.der == certificate.der &&
         savedCardIdentities.isRegistered(certificate.der) && !hasStoredPIN(certID: certificate.sha1Hex)
@@ -442,7 +445,8 @@ final class AppModel {
             try acceptMobileIdentity(copy, expected: expected)
             return copy
         }
-        guard status != .unavailable, cards.contains(reader), let cert = reader.certificate, reader.problemText == nil
+        guard status != .unavailable, cards.contains(reader), let cert = reader.certificate,
+              !cert.isEPass2003, reader.problemText == nil
         else { throw Failure.wrongCard }
         let service = service
         let worker = Task.detached(priority: .userInitiated) { [name = reader.reader, der = cert.der] in
@@ -477,7 +481,7 @@ final class AppModel {
 
     func selectSigningMethod(_ method: SigningMethod) {
         guard canChangeSigningMethod, method == .reader || nfcAvailable else { return }
-        if method == .nfc, signingMethod == .reader, defaultSigningCertificate == nil, let certificate,
+        if method == .nfc, signingMethod == .reader, defaultSigningCertificate == nil, let certificate, !certificate.isEPass2003,
            let known = knownCertificates[certificate.sha1Hex], known.der == certificate.der {
             nfcChoice.switchFromReader(known)
         }
@@ -557,13 +561,15 @@ final class AppModel {
         }
         let name = request.documents[request.index]
         let key = [computer.id, request.batch, certificate.sha1Hex].joined(separator: "|")
+        let tokenSlot = certificate.isEPass2003 ? selectedCard : nil
         let pin: String
         var remember = false
-        if let batch = computerBatch, batch.key == key, Date().timeIntervalSince(batch.used) < PhoneSigner.batchIdleLimit {
+        if !certificate.isEPass2003, let batch = computerBatch, batch.key == key,
+           Date().timeIntervalSince(batch.used) < PhoneSigner.batchIdleLimit {
             pin = batch.pin
         } else {
             computerBatch = nil
-            let stored = hasStoredPIN(certID: certificate.sha1Hex)
+            let stored = !certificate.isEPass2003 && hasStoredPIN(certID: certificate.sha1Hex)
             let approved = await computerDecision.request(fallback: false, present: {
                 computerSignRequest = ComputerSignRequest(computer: computer.name, documents: request.documents,
                                                           origin: request.origin, holder: certificate.holder,
@@ -571,13 +577,18 @@ final class AppModel {
             }, dismiss: { [weak self] in self?.computerSignRequest = nil })
             guard approved else { throw PhoneSignerFailure(.declined) }
             guard let entry = await obtainPIN(certID: certificate.sha1Hex, holder: certificate.holder,
-                                              allowRemember: true, documentNames: request.documents) else {
+                                              allowRemember: true, isEPass2003: certificate.isEPass2003,
+                                              documentNames: request.documents) else {
                 throw PhoneSignerFailure(.cancelled)
             }
             pin = entry.pin
             remember = entry.remember
         }
         try Task.checkCancellation()
+        if certificate.isEPass2003 {
+            guard signingMethod == .reader, let tokenSlot, tokenSlot == selectedCard,
+                  tokenSlot.certificate == certificate else { throw PhoneSignerFailure(.cardChanged) }
+        }
         signing = true
         defer {
             signing = false
@@ -597,11 +608,12 @@ final class AppModel {
                 let service = service
                 progress(.signing)
                 signature = try await Task.detached {
-                    try service.signDigestInfo(digestInfo, pin: pin, reader: reader, expectedCertificateDER: der)
+                    try service.signDigestInfo(digestInfo, pin: pin, reader: reader, expectedCertificateDER: der,
+                                               expectedEPass2003: certificate.isEPass2003)
                 }.value
             }
-            computerBatch = (key, pin, Date())
-            if remember {
+            if !certificate.isEPass2003 { computerBatch = (key, pin, Date()) }
+            if remember && !certificate.isEPass2003 {
                 // Signing succeeded; a PIN that could not be saved is simply requested next time.
                 if (try? vault.save(pin, certID: certificate.sha1Hex)) != nil { vaultRevision += 1 }
             }
@@ -611,7 +623,7 @@ final class AppModel {
         } catch {
             computerBatch = nil
             if !(error is CancellationError) {
-                handleCardError(error, certID: certificate.sha1Hex)
+                handleCardError(error, certID: certificate.sha1Hex, isEPass2003: certificate.isEPass2003)
                 log(ActivityItem(title: name, subtitle: lastError?.message ?? L10n.text(.ui_), ok: false))
             }
             throw error
@@ -1239,8 +1251,7 @@ final class AppModel {
         }
     }
 
-    /// Experimental USB token recognition (Phase TOK), off by default. Re-reads the inserted cards so a
-    /// token's message changes at once.
+    /// Re-read inserted cards when experimental USB token support changes.
     var experimentalTokens = false {
         didSet {
             guard experimentalTokens != oldValue else { return }
@@ -1722,14 +1733,17 @@ final class AppModel {
         readingCount += 1
         defer { readingCount -= 1 }
         let reader = card.reader
+        let tokensEnabled = experimentalTokens
         let result: Result<SigningService.CertificateSummary, Error>
         do { result = .success(try await certificateReader.readCertificate(reader: reader)) }
         catch { result = .failure(error) }
-        guard let index = cards.firstIndex(where: { $0.reader == reader && $0.generation == card.generation }) else { return }
+        guard tokensEnabled == experimentalTokens,
+              let index = cards.firstIndex(where: { $0.reader == reader && $0.generation == card.generation }) else { return }
         switch result {
         case .success(let summary):
             cards[index].certificate = summary; cards[index].problemText = nil
             followHomeReaderChoice()
+            if summary.isEPass2003 { break }
             // Rediscovery keeps the physical reader usable without restoring a forgotten NFC identity.
             if hasLegacyItem(summary.sha1Hex) { rememberCard(summary) }
             #if os(iOS)
@@ -2005,13 +2019,14 @@ final class AppModel {
                 if context.remote { return (pin: "", remember: false) }
                 return await self.obtainPIN(certID: context.certificate?.sha1Hex,
                                      holder: context.certificate?.holder ?? L10n.text(.nfc_pin_for_card),
-                                     allowRemember: true, documentNames: batch.map { $0.url.lastPathComponent })
+                                     allowRemember: true, isEPass2003: context.certificate?.isEPass2003 == true,
+                                     documentNames: batch.map { $0.url.lastPathComponent })
             },
             sign: { item, context, entry in
                 // The core checks this original certificate before every VERIFY, including after a card swap.
                 try Task.checkCancellation()
                 let output = try await context.signer.sign(item, pin: entry.pin, reader: context.reader,
-                                                     certificateSHA1: context.certificate?.sha1Hex ?? "") { [weak self] step in
+                                                           expectedCertificate: context.certificate) { [weak self] step in
                     Task { @MainActor in self?.currentStep = step }
                 }
                 #if os(macOS) && APP_STORE
@@ -2048,7 +2063,10 @@ final class AppModel {
                 if error is CancellationError { return }
                 // A PIN mistyped on the phone says nothing about a PIN saved on this Mac.
                 if context.remote { self.lastError = Self.describe(error) }
-                else { self.handleCardError(error, certID: context.resolvedCertificate?.sha1Hex) }
+                else {
+                    self.handleCardError(error, certID: context.resolvedCertificate?.sha1Hex,
+                                         isEPass2003: context.resolvedCertificate?.isEPass2003 == true)
+                }
                 #if os(iOS)
                 if context.contactless, case CardError.cardChanged = error {
                     self.lastError = PresentedError(messageText: .localized(.nfc_card_changed),
@@ -2062,8 +2080,8 @@ final class AppModel {
                 if !context.contactless, !context.remote, case CardError.cardChanged = error { self.rereadCards() }
             },
             shouldContinue: { error in
-                // A new NFC authentication must always be initiated by the owner after a failure.
-                guard !context.contactless else { return false }
+                // NFC and ePass2003 require a fresh owner decision after any failure, including a lost reply.
+                guard !context.contactless, context.certificate?.isEPass2003 != true else { return false }
                 if case CardError.signFailed = error { return true }
                 return error is CocoaError || error is TrustServices.NetworkError
             }
@@ -2141,7 +2159,7 @@ final class AppModel {
         // manual decision or Keychain authentication, never another caller's PIN.
         let acquisition = Task {
             await self.obtainPIN(certID: cert.sha1Hex, holder: cert.holder,
-                                 allowRemember: false, documentNames: names)
+                                 allowRemember: false, isEPass2003: cert.isEPass2003, documentNames: names)
         }
         trackPIN { acquisition.cancel() }
         let entry = await acquisition.value
@@ -2156,11 +2174,11 @@ final class AppModel {
             do {
                 output = try await Task.detached {
                     try service.signPDF(document.pdf, pin: entry.pin, reader: card.reader,
-                                        expectedCertificateSHA1: cert.sha1Hex, appearance: stamps[index],
+                                        expectedCertificateSHA1: cert.sha1Hex, expectedCertificate: cert, appearance: stamps[index],
                                         expectedCertificateSHA256: digest)
                 }.value
             } catch {
-                handleCardError(error, certID: cert.sha1Hex)
+                handleCardError(error, certID: cert.sha1Hex, isEPass2003: cert.isEPass2003)
                 throw error
             }
             if index == 0 { rememberCard(cert) }
@@ -2213,7 +2231,7 @@ final class AppModel {
         _ = await batchRunner.run(
             items: batch, context: (), authorize: { _, _ in Optional(()) },
             sign: { item, _, _ in
-                try await signer.sign(item, pin: "", reader: "", certificateSHA1: "") { [weak self] step in
+                try await signer.sign(item, pin: "", reader: "", expectedCertificate: nil) { [weak self] step in
                     Task { @MainActor in self?.currentStep = step }
                 }
             },
@@ -2277,20 +2295,28 @@ final class AppModel {
         return BatchContext(reader: card.reader, certificate: cert, signer: documentSigner)
     }
 
-    private func handleCardError(_ error: Error, certID: String?) {
+    private func handleCardError(_ error: Error, certID: String?, isEPass2003: Bool) {
         if case CardError.wrongPIN(let remaining) = error {
             lastPINCertificateID = certID
             lastAttemptsLeft = remaining
+            if !isEPass2003, let certID { forgetPIN(certID: certID) }
+        }
+        if case CardError.pinBlocked = error {
+            if isEPass2003 {
+                lastAttemptsLeft = 0
+                lastError = PresentedError(messageText: .localized(.ui_pin_blocked), recoveryText: .localized(.ui_))
+                return
+            }
             if let certID { forgetPIN(certID: certID) }
         }
-        if case CardError.pinBlocked = error, let certID { forgetPIN(certID: certID) }
         lastError = Self.describe(error)
     }
 
     // MARK: - PIN
 
-    private func obtainPIN(certID: String?, holder: String, allowRemember: Bool,
+    private func obtainPIN(certID: String?, holder: String, allowRemember: Bool, isEPass2003: Bool,
                            documentNames: [String] = [], origin: String? = nil) async -> (pin: String, remember: Bool)? {
+        guard !isEPass2003 || experimentalTokens else { return nil }
         #if os(macOS)
         guard !readingIdentityDocument else { return nil }
         #else
@@ -2300,7 +2326,7 @@ final class AppModel {
         lastPINCertificateID = certID
         #if os(macOS)
         // A failed deletion must never offer a PIN rejected by the card on a later signing request.
-        if !demoMode, let certID, AppPreferencesStore.defaults.bool(forKey: "pendingPINDeletion." + certID) {
+        if !isEPass2003, !demoMode, let certID, AppPreferencesStore.defaults.bool(forKey: "pendingPINDeletion." + certID) {
             return await pinCoordinator.obtain(certID: nil, holder: holder, allowRemember: false,
                                               documentNames: documentNames, origin: origin,
                                               vault: vault, attemptsLeft: lastAttemptsLeft,
@@ -2308,7 +2334,7 @@ final class AppModel {
         }
         #endif
         return await pinCoordinator.obtain(certID: certID, holder: holder, allowRemember: allowRemember,
-                                           documentNames: documentNames, origin: origin,
+                                           isEPass2003: isEPass2003, documentNames: documentNames, origin: origin,
                                            vault: vault, attemptsLeft: lastAttemptsLeft,
                                            present: { [weak self] in self?.presentAuthUI?() })
     }
@@ -2331,7 +2357,8 @@ final class AppModel {
         #endif
         guard !cardIsOnPhone, case .ready(let reader, _, _) = status, !reader.isEmpty, readers.contains(reader),
               let card = selectedCard, card.reader == reader, cards.contains(card), card.problemText == nil,
-              let certificate = card.certificate, demoMode || !certificate.der.isEmpty else { return nil }
+              let certificate = card.certificate, !certificate.isEPass2003,
+              demoMode || !certificate.der.isEmpty else { return nil }
         return card
     }
 
@@ -2478,7 +2505,7 @@ final class AppModel {
     }
 
     var hasStoredPIN: Bool {
-        signingCertificate.map { hasStoredPIN(certID: $0.sha1Hex) } ?? false
+        signingCertificate.map { !$0.isEPass2003 && hasStoredPIN(certID: $0.sha1Hex) } ?? false
     }
 
     func hasStoredPIN(certID: String) -> Bool {
@@ -2636,8 +2663,13 @@ final class AppModel {
                 // A PIN mistyped on the phone says nothing about a PIN saved on this Mac.
                 guard let error, !request.remoteCard,
                       let certID = request.certificateSHA1 else { return }
+                if request.isEPass2003 {
+                    self.handleCardError(error, certID: certID, isEPass2003: true)
+                    return
+                }
                 switch error {
-                case CardError.wrongPIN, CardError.pinBlocked: self.handleCardError(error, certID: certID)
+                case CardError.wrongPIN, CardError.pinBlocked:
+                    self.handleCardError(error, certID: certID, isEPass2003: false)
                 default: break
                 }
             }
@@ -2771,7 +2803,7 @@ final class AppModel {
         // never borrow a PIN for another card or silently fall back to USB.
         let target: SigningService.CertificateSummary
         if signingMethod == .nfc {
-            guard request.contactlessCard, let selected = browserNFCCertificate,
+            guard request.contactlessCard, !request.isEPass2003, let selected = browserNFCCertificate,
                   request.certificateSHA1 == selected.sha1Hex else { return .deny }
             target = selected
         } else {
@@ -2801,7 +2833,8 @@ final class AppModel {
             present: { [weak self] in self?.presentAuthUI?() },
             obtainPIN: { [weak self] certID, holder in
                 await self?.obtainPIN(certID: certID, holder: holder, allowRemember: false,
-                                      documentNames: request.documentNames, origin: request.origin)?.pin
+                                      isEPass2003: request.isEPass2003, documentNames: request.documentNames,
+                                      origin: request.origin)?.pin
             })
     }
 
@@ -2872,6 +2905,8 @@ final class AppModel {
             return PresentedError(messageText: .localized(.error_pdf_damaged), recoveryText: .localized(.error_pdf_damaged_recovery))
         case CardError.signFailed(PDFSigningFailure.emblem):
             return PresentedError(messageText: .localized(.error_stamp_picture), recoveryText: .localized(.error_stamp_picture_recovery))
+        case CardError.signFailed(let message) where message.hasPrefix("ePass2003 PIN outcome unknown"):
+            return PresentedError(messageText: .localized(.token_epass_pin_unknown), recoveryText: .localized(.ui_))
         case CardError.signFailed(let message) where message.hasPrefix("TSA"):
             return PresentedError(messageText: .localized(.ui_the_timestamp_service_is_not_responding), recoveryText: .localized(.ui_check_the_connection_and_try_again))
         case CardError.signFailed:

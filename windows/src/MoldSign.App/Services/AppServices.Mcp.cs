@@ -119,8 +119,7 @@ public sealed partial class AppServices
                         withdrawn.ThrowIfCancellationRequested();
                         if (_disposed) throw new OperationCanceledException();
                         // Bind every VERIFY, including PIN reuse, to the certificate shown in the review.
-                        if (!CryptographicOperations.FixedTimeEquals(expected, request.Certificate.Der))
-                            throw new CardException(CardErrorKind.CardChanged, "Signing card changed");
+                        certificate.EnsureSameCard(request.Certificate);
                         job.ThrowIfRevoked();
                         var named = request with { Documents = [name] };
                         return batch is null ? Authorize(named) : batch.Request(named);
@@ -131,12 +130,12 @@ public sealed partial class AppServices
                 return null;
             }, CancellationToken.None);
             Consent.LastRemainingAttempts = null;
-            Cards.Remember(expected);
+            if (!certificate.IsEPass2003) Cards.Remember(expected);
             return signed;
         }
         catch (CardException error) when (error.Kind != CardErrorKind.Cancelled)
         {
-            HandleCardError(error, reader, certificate.Sha1);
+            HandleCardError(error, reader, certificate);
             throw;
         }
     }
