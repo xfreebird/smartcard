@@ -27,7 +27,10 @@ public final class SigningService: @unchecked Sendable {
         /// Issuer CN for display ("MDQSign").
         public let issuerName: String
         public let serialDecimal: String
+        /// Compatibility identifier for existing eID PIN accounts and the browser protocol.
+        /// USB signing must additionally match the full certificate or its SHA-256 fingerprint.
         public let sha1Hex: String
+        public var sha256Hex: String { der.sha256().hexString }
         public let notAfter: Date?
         public var isCurrentlyValid: Bool { (try? X509Validity(der).isCurrent) == true }
 

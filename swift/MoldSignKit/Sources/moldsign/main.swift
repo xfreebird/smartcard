@@ -522,7 +522,7 @@ case "cert":
                 commandFailure("NO_CERTIFICATE", "The token has no eligible signing certificate.")
             }
             if let signingCertificate {
-                certificates = eligible.filter { $0.der.sha256().hexString.lowercased() == signingCertificate }
+                certificates = eligible.filter { $0.sha256Hex.lowercased() == signingCertificate }
                 guard certificates.count == 1 else {
                     commandFailure("INVALID_ARGUMENT", "The fingerprint must match exactly one USB token certificate.")
                 }
@@ -549,7 +549,7 @@ case "cert":
             print("Serial:   \(s.serialDecimal)")
             if let notAfter = s.notAfter { print("Valid to: \(ISO8601DateFormatter().string(from: notAfter))") }
             print("SHA-1:    \(s.sha1Hex)")
-            print("SHA-256:  \(s.der.sha256().hexString)")
+            print("SHA-256:  \(s.sha256Hex)")
             if s.isIDPrime || s.isSafeNetClient || s.isCryptoMateClient { print(s.usesSignaturePIN ? "PIN:     Signature PIN" : "PIN:     User PIN") }
         }
         if let destination, let der = certificates.first?.der {
