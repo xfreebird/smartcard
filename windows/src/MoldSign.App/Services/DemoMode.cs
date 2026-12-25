@@ -30,4 +30,20 @@ internal static class DemoMode
         }
     }
     public static string? Scenario => PreviewScenario ?? (_enabled ? "2" : null);
+
+    public static IReadOnlyList<CertificateSummary> SavedFaces
+    {
+        get
+        {
+#if DEBUG
+            if (PreviewScenario is not null && Environment.GetEnvironmentVariable("MSIGN_DEMO_SAVED_CARDS") == "1")
+            {
+                var first = Desktop.Identity.DemoIdentity.Certificate();
+                return [first, Desktop.Identity.DemoIdentity.Certificate("2"),
+                    first with { Sha1 = new string('3', 40), CommonName = "MUNTEANU MARIA", Surname = "MUNTEANU", GivenName = "MARIA" }];
+            }
+#endif
+            return [];
+        }
+    }
 }

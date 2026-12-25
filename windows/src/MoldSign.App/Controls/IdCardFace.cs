@@ -288,7 +288,13 @@ internal sealed class IdCardFace : Grid
         var dotSize = Math.Max(0.022 * w, 7);
         var textX = x + dotSize + 0.015 * w;
         var right = 0.955 * w - item.DisclosureWidth;
-        if (ready && usedForSigning)
+        if (item.Tone == CardStatusTone.Saved)
+        {
+            textX = x + textSize + 0.015 * w;
+            Place(canvas, new FontIcon { Glyph = "\uE72E", FontSize = textSize, Foreground = Solid(textColor) },
+                x, top + textSize * 0.15);
+        }
+        else if (ready && usedForSigning)
         {
             // Check badge: a green disc with a white check mark, in place of the status dot.
             var badge = Math.Max(0.034 * w, 11);

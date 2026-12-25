@@ -71,6 +71,19 @@ public sealed class SavedCards(string folder, IPinVault pins, Func<byte[], byte[
         Read(id, CertificateExtension, MaximumCertificate) is { } der
             && string.Equals(CertificateId(der), id, StringComparison.OrdinalIgnoreCase) ? der : null;
 
+    /// <summary>Public faces for Sign. Never enumerate the PIN vault or open saved details.</summary>
+    public IReadOnlyList<CertificateSummary> RegisteredCertificates()
+    {
+        var result = new List<CertificateSummary>();
+        foreach (var id in Files(CertificateExtension).Order(StringComparer.OrdinalIgnoreCase))
+        {
+            if (Certificate(id) is not { } der) continue;
+            try { result.Add(CertificateSummary.FromDer(der)); }
+            catch (Exception error) when (error is CryptographicException or CardException or FormatException) { }
+        }
+        return result;
+    }
+
     /// <summary>Keeps the public certificate of a card that signed, or whose PIN or details were saved.</summary>
     public bool Remember(byte[] certificateDer) => RememberedId(certificateDer) is not null;
 
