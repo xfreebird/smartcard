@@ -291,7 +291,7 @@
     "name": "eSemnBun-0.2.21.dmg"
    },
    "936268454": {
-    "count": 2,
+    "count": 3,
     "name": "eSemnBun-0.2.21.apk"
    },
    "936268456": {
@@ -347,15 +347,14 @@
   "github": {
    "asOf": "2026-12-25",
    "counts": {
-    "android": 77,
+    "android": 78,
     "linux": 442,
     "macos": 139,
     "windows": 143
    }
   },
   "google": {
-   "asOf": "2026-12-24",
-   "baseline": true,
+   "asOf": "2026-12-25",
    "counts": {
     "android": 217
    }
