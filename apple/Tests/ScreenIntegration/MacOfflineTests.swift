@@ -117,6 +117,7 @@ final class MacOfflineTests: XCTestCase {
     }
 
     func testTokenFaceAndCertificateMenuInCompactAndLargeWallets() throws {
+        XCTAssertNotNil(USBTokenFace.artworkBundle.image(forResource: "EPass2003"))
         let options = try tokenOptions(), monitor = MockReaderMonitor()
         let fixture = try makeFixture(tokenSigner: TokenSigner(), monitor: monitor)
         let model = fixture.model

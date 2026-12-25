@@ -24,6 +24,10 @@ struct USBTokenFace: View {
     let token: USBTokenContent
     let width: CGFloat
 
+    // The screens also run inside an isolated test bundle, outside the application.
+    private final class Artwork {}
+    static let artworkBundle = Bundle(for: Artwork.self)
+
     private var scale: CGFloat { width / 400 }
     private var shape: RoundedRectangle {
         RoundedRectangle(cornerRadius: width * IDCardFace.cornerRatio, style: .continuous)
@@ -41,7 +45,7 @@ struct USBTokenFace: View {
                         .font(.system(size: 26 * scale, weight: .bold, design: .rounded))
                 }
                 Spacer(minLength: 0)
-                Image("EPass2003")
+                Image("EPass2003", bundle: Self.artworkBundle)
                     .resizable().scaledToFit()
                     .frame(width: 148 * scale)
                     .rotationEffect(.degrees(-10))
