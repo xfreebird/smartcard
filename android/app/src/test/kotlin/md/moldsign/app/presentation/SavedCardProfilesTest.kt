@@ -29,6 +29,7 @@ import md.moldsign.app.testing.resetStaticAndroidState
 import md.moldsign.core.CardError
 import md.moldsign.core.CertificateSummary
 import md.moldsign.core.ChainCerts
+import md.moldsign.core.ConsentRequest
 import md.moldsign.core.IdentityDocument
 import md.moldsign.core.ReaderSlot
 import md.moldsign.core.SigningService
@@ -69,6 +70,7 @@ class SavedCardProfilesTest {
         FakeMediaStore.install()
         val readerSigning = object : SigningService by signing {
             override fun certificate(reader: String?) = if (reader == "usb-2") second else first
+            override fun certificates(reader: String?) = listOf(certificate(reader))
         }
         container = AppContainer(app, signingFactory = { readerSigning }, readerFactory = { _, _ -> readers },
             nfcFactory = { NfcSigningController(radio, it, scanTimeoutMs = 1_000) })
@@ -186,6 +188,49 @@ class SavedCardProfilesTest {
         assertNull(container.consentBroker.pending.value)
         assertEquals(first.sha1Hex, vm.defaultCardId.value)
         assertEquals(first.sha1Hex, vm.browserNfc.certificate.value?.sha1Hex)
+    }
+
+    @Test fun tokenChoicesAreAvailableToTheBrowserBeforeLocalSelectionAndResetOnReread() {
+        resetStaticAndroidState()
+        val choices = List(2) {
+            CertificateSummary.parse(TestEidCard("Synthetic renewal").certificate).copy(isEPass2003 = true)
+        }
+        val labels = choices.map { it.tokenDescription() }
+        assertEquals(2, labels.distinct().size)
+        for ((index, choice) in choices.withIndex()) {
+            val prompt = ConsentRequest(null, listOf("sample.pdf"), "PAdES-T", choice).toPinPromptContent()
+            assertTrue(prompt.holder.contains(labels[index]))
+            assertTrue(prompt.isEPass2003)
+        }
+        val readerSigning = object : SigningService by signing {
+            override fun certificates(reader: String?) = choices
+            override fun certificate(reader: String?) = error("Token has multiple credentials")
+        }
+        container = AppContainer(app, signingFactory = { readerSigning }, readerFactory = { _, _ -> readers },
+            nfcFactory = { NfcSigningController(radio, it, scanTimeoutMs = 1_000) })
+        container.start()
+        vm = MainViewModel(app, documents, container)
+        vm.selectSigningMethod(MainViewModel.SigningMethod.Reader)
+        awaitMain { container.wallet.value.selectedCard?.needsCertificateChoice == true }
+        val card = requireNotNull(container.wallet.value.selectedCard)
+        assertTrue(container.wallet.value.readyCards.isEmpty())
+        assertEquals(choices.map { it.sha1Hex }, container.bridgeCards().map { it.certificate.sha1Hex })
+        vm.selectSigningCertificate(card, choices.first())
+        awaitMain { vm.signCards.value.selected.certificate?.sha1Hex == choices.first().sha1Hex }
+        assertNull(container.wallet.value.selectedCard?.certificate)
+        assertFalse(vm.isCurrentPinChangeCard(requireNotNull(vm.signCards.value.selected.reader)))
+        vm.selectCertificate(card, choices.last())
+        awaitMain { container.wallet.value.selectedCard?.certificate?.sha1Hex == choices.last().sha1Hex }
+        assertEquals(choices.first().sha1Hex, vm.signCards.value.selected.certificate?.sha1Hex)
+        assertEquals(2, container.bridgeCards().size)
+        assertTrue(vm.knownCards.value.isEmpty())
+        assertNull(vm.defaultCardId.value)
+        vm.rereadCards()
+        awaitMain { container.wallet.value.selectedCard?.needsCertificateChoice == true }
+        assertNull(container.wallet.value.selectedCard?.certificate)
+        awaitMain { vm.signCards.value.selected.reader?.needsCertificateChoice == true }
+        vm.selectSigningCertificate(card, choices.first())
+        assertNull(vm.signCards.value.selected.certificate)
     }
 
     @Test fun readerAndBrowserFollowAnExactDefaultWhenMultipleCardsArePresent() {

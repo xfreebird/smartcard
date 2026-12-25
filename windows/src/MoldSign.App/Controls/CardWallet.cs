@@ -31,6 +31,11 @@ public sealed partial class CardWallet : UserControl
     private readonly StackPanel _navigation = new() { Orientation = Orientation.Horizontal, Spacing = 2, Margin = new Thickness(0, 4, 0, 4), HorizontalAlignment = HorizontalAlignment.Center };
     private readonly Grid _viewport = new() { HorizontalAlignment = HorizontalAlignment.Stretch,
         Background = new SolidColorBrush(Microsoft.UI.Colors.Transparent) };
+    private readonly DropDownButton _certificatePicker = new()
+    {
+        HorizontalAlignment = HorizontalAlignment.Center,
+        Visibility = Visibility.Collapsed,
+    };
     private readonly Button _previous;
     private readonly Button _next;
     private double _width;
@@ -57,6 +62,8 @@ public sealed partial class CardWallet : UserControl
         _viewport.AddHandler(PointerExitedEvent, new PointerEventHandler((_, _) => { _pointerOverCard = false; UpdateArrows(); }), true);
         panel.Children.Add(_viewport);
         panel.Children.Add(_navigation);
+        AutomationProperties.SetAutomationId(_certificatePicker, "WalletCertificate");
+        panel.Children.Add(_certificatePicker);
         Content = panel;
         _scroller.ViewChanged += (_, e) =>
         {
@@ -108,7 +115,8 @@ public sealed partial class CardWallet : UserControl
     public bool IsExpanded => false;
     public bool IsSelectionCentered => Wallet.CardCount < 2 || Math.Abs(_scroller.HorizontalOffset - TargetOffset) < 1;
     private double TargetOffset => Math.Max(0, Wallet.SelectedIndex) * _pageWidth;
-    public double CollapsedHeight => _width / IdCardFace.AspectRatio + 2 * Pad + (Wallet.CardCount > 1 ? 34 : 0);
+    public double CollapsedHeight => _width / IdCardFace.AspectRatio + 2 * Pad +
+        (Wallet.CardCount > 1 ? 34 : 0) + (Wallet.Certificates.Count > 1 ? 40 : 0);
     public double ExpandedExtraHeight => 0;
     public event EventHandler? ExpandedChanged;
     public event EventHandler? CardActivated;
@@ -218,10 +226,37 @@ public sealed partial class CardWallet : UserControl
             _navigation.Children.Add(button);
         }
         UpdateArrows();
+        UpdateCertificatePicker();
         _rendering = false;
         _alignSelection = true;
         DispatcherQueue.TryEnqueue(AlignSelection);
         ExpandedChanged?.Invoke(this, EventArgs.Empty);
+    }
+
+    private void UpdateCertificatePicker()
+    {
+        _certificatePicker.Flyout?.Hide();
+        _certificatePicker.Flyout = null;
+        _certificatePicker.Visibility = Wallet.Certificates.Count > 1 ? Visibility.Visible : Visibility.Collapsed;
+        if (Wallet.Certificates.Count < 2) return;
+
+        var menu = new MenuFlyout();
+        var title = Wallet.CertificatePrompt;
+        foreach (var choice in Wallet.Certificates)
+        {
+            if (choice.Selected) title = choice.Label;
+            var item = new RadioMenuFlyoutItem { Text = choice.Label, IsChecked = choice.Selected };
+            ToolTipService.SetToolTip(item, $"{choice.Label}\nSHA-256 {choice.Sha256}");
+            item.Click += (_, _) => { if (!Wallet.IsBusy) choice.Select(); };
+            menu.Items.Add(item);
+        }
+        _certificatePicker.IsEnabled = !Wallet.IsBusy;
+        _certificatePicker.Content = new TextBlock
+        {
+            Text = title, TextTrimming = TextTrimming.CharacterEllipsis, MaxWidth = Math.Max(1, _pageWidth - 64),
+        };
+        AutomationProperties.SetName(_certificatePicker, title);
+        _certificatePicker.Flyout = menu;
     }
 
     private void AlignSelection()

@@ -431,7 +431,9 @@ Swift imports the GTK headers directly. The helper layer only fills the gaps the
 * **Reader monitor (LNX-08).** Polls `PCSCTransport.readerStates()` every second without connecting.
   When a card appears, it reads the certificate without a PIN so the UI can greet the holder.
 * **USB tokens (experimental).** Enable **USB tokens** in Preferences and choose **Card reader** on the Sign page.
-  A compatible STISC ePass2003 appears by name with a USB key illustration. Review the certificate and enter
+  A compatible STISC ePass2003 appears by name with a USB key illustration. If it holds several eligible
+  signing certificates, choose one under the token using its expiry and SHA-256 fingerprint. A single eligible
+  certificate is selected automatically. Review the certificate and enter
   the token PIN in eSemnBun for each request. The entry accepts 4–16 printable ASCII characters and never
   uses GNOME Keyring. A local batch prompts once and stops at the first error. A lost connection can still
   cost an attempt. Check the device before starting a new request. See [the supported profile and limitations](../docs/epass2003.md).

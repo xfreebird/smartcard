@@ -587,10 +587,18 @@ public final class MoldSignServer {
         let exposed = unattended.map { service in certificates.filter { $0.der == service.card.der } } ?? certificates
         let models: [[String: Any]] = exposed.enumerated().map { index, entry in
             let cert = entry.der
-            let cn = entry.holder
+            // A renewed certificate can have the same subject as its predecessor.
+            // Display a stable distinction while preserving the portal's exact DER selector.
+            let cn: String
+            if entry.isEPass2003 {
+                let expiry = entry.notAfter.map { ISO8601DateFormatter().string(from: $0).prefix(10) } ?? "—"
+                cn = "\(entry.holder) · \(expiry) · SHA-256 \(cert.sha256().hexString.prefix(16))"
+            } else {
+                cn = entry.holder
+            }
             return [
                 "certificateId": entry.sha1Hex,
-                "label": cn + UUID().uuidString.prefix(4).lowercased(),
+                "label": entry.isEPass2003 ? cn : cn + UUID().uuidString.prefix(4).lowercased(),
                 "providerId": "libbit4xpki.dylib-\(index)",
                 "policy": "1.2.498.3.32.1.1",
                 "certificateName": "\(cn) (null) (1.2.498.3.32.1.1)",
@@ -751,6 +759,9 @@ public final class MoldSignServer {
     private func remoteTarget(_ request: BridgeRequest) throws -> RemoteCard? {
         guard let remote = try remoteCard?() else { return nil }
         // The page names a card it was shown earlier, from a reader: that card is not asked behind the owner's choice.
+        if let requested = request.requestedCertificateDER, requested != remote.certificate.der {
+            throw CardError.cardChanged
+        }
         if let wanted = request.certificateSHA1, wanted.lowercased() != remote.certificate.sha1Hex {
             throw CardError.cardChanged
         }
@@ -855,7 +866,10 @@ public final class MoldSignServer {
         // Only a previously discovered USB certificate can opt in. Neither a website
         // PIN, an eID batch session nor MSIGN_PIN can authorize this request.
         if let target = request.certificateSHA1, readerCertificatesEnabled(),
-           let token = bridgeSigningService.tokenCertificate(for: target) {
+           let entry = try bridgeSigningService.tokenEntry(for: target, requestedDER: request.requestedCertificateDER) {
+            let token = entry.certificate
+            request.tokenReader = entry.reader
+            request.tokenCertificateDER = token.der
             request.isEPass2003 = true
             request.requiresNativePIN = true
             request.batchSession = nil
@@ -919,6 +933,9 @@ public final class MoldSignServer {
         if let service = unattended, !service.accepts(m) {
             return BridgeWireFormat.respondJSON(403, #"{"error":"access denied"}"#, origin: nil)
         }
+        let certDER: Data?
+        do { certDER = try BridgeWireFormat.signingCertificate(json: m) }
+        catch { return BridgeWireFormat.respondJSON(400, #"{"error":"invalid certificate"}"#, origin: responseOrigin) }
         guard let dataB64 = m["data"] as? String, let raw = Data(base64Encoded: dataB64) else {
             return BridgeWireFormat.respondJSON(400, #"{"error":"missing data"}"#, origin: responseOrigin)
         }
@@ -932,7 +949,7 @@ public final class MoldSignServer {
                                                     format: contentType.lowercased() == "pdf" ? "PAdES-T" : signFormat,
                                                     pinIncluded: !((m["pin"] as? String) ?? "").isEmpty,
                                                     algorithm: algorithm, batchSession: usePinSession),
-                                      BridgeWireFormat.certModel(fromJSON: m))
+                                      certDER)
         let sessionId = newSession(origin: origin) { [weak self] id, s in
             guard let self = self else { return }
             var request = request
@@ -961,7 +978,7 @@ public final class MoldSignServer {
                 let auth = try self.authorization(for: &request, session: usePinSession, requestPIN: m["pin"] as? String)
                 let out: SignedOutput
                 if contentType.lowercased() == "pdf" {
-                    out = try self.signPDFData(raw, certJSON: BridgeWireFormat.certModel(fromJSON: m), auth: auth,
+                    out = try self.signPDFData(raw, certJSON: certDER, auth: auth,
                                                reader: try self.reader(for: auth, request), appearance: placement)
                 } else {
                     let format: XAdESSigner.Format
@@ -973,7 +990,7 @@ public final class MoldSignServer {
                     out = try self.signXAdESData([(Self.webXMLName, raw)], format: format,
                                                  type: (m["signatureType"] as? String) != "Detached" ? .enveloping : .detached,
                                                  digest: XAdESSigner.DigestAlgorithm(requested: algorithm),
-                                                 certJSON: BridgeWireFormat.certModel(fromJSON: m), auth: auth,
+                                                 certJSON: certDER, auth: auth,
                                                  reader: try self.reader(for: auth, request))
                 }
                 s.payload = #"{"base64File":""# + out.data.base64EncodedString() + "\"}"
@@ -991,10 +1008,12 @@ public final class MoldSignServer {
 
     private func startSignPDF(body: Data, caller: String?, origin: String, host: String) -> Data {
         var m = BridgeWireFormat.parseJSON(body)
+        let certDER: Data?
+        do { certDER = try BridgeWireFormat.signingCertificate(json: m, xml: m.isEmpty ? body : nil) }
+        catch { return BridgeWireFormat.respondJSON(400, #"{"error":"invalid certificate"}"#, origin: origin) }
         if m.isEmpty, body.contains("originalFile".data(using: .utf8)!) {
             m = ["originalFile": BridgeWireFormat.xmlField(body, "originalFile") ?? "",
-                 "signedFile": BridgeWireFormat.xmlField(body, "signedFile") ?? "",
-                 "certificate": ["certificateBase64": BridgeWireFormat.xmlField(body, "certificateBase64") ?? ""]]
+                 "signedFile": BridgeWireFormat.xmlField(body, "signedFile") ?? ""]
         }
         guard let origPath = m["originalFile"] as? String, !origPath.isEmpty else {
             return BridgeWireFormat.respondJSON(400, #"{"error":"missing originalFile"}"#, origin: origin)
@@ -1002,7 +1021,7 @@ public final class MoldSignServer {
         let output = (m["signedFile"] as? String).flatMap { $0.isEmpty ? nil : $0 }
             ?? (origPath as NSString).deletingPathExtension + "-signed.pdf"
         return startNativeSign(inputs: [origPath], output: output, format: .pdf,
-                               certificate: BridgeWireFormat.certModel(fromJSON: m),
+                               certificate: certDER,
                                json: true, caller: caller, origin: origin, host: host)
     }
 
@@ -1013,7 +1032,9 @@ public final class MoldSignServer {
         guard !files.isEmpty else { return BridgeWireFormat.respondJSON(400, #"{"error":"missing filesToSign"}"#, origin: origin) }
         let signFormat = json["signFormat"] as? String ?? BridgeWireFormat.xmlField(body, "signFormat") ?? "XAdES-T"
         let sigType = (json["type"] as? String ?? BridgeWireFormat.xmlField(body, "type") ?? "Detached").lowercased() == "embedded" ? XAdESSigner.SigType.enveloping : .detached
-        let certB64 = (json["certificate"] as? [String: Any])?["certificateBase64"] as? String ?? BridgeWireFormat.xmlField(body, "certificateBase64")
+        let certDER: Data?
+        do { certDER = try BridgeWireFormat.signingCertificate(json: json, xml: wantsJSON ? nil : body) }
+        catch { return BridgeWireFormat.respondJSON(400, #"{"error":"invalid certificate"}"#, origin: origin) }
         let dest = json["destinationFile"] as? String ?? BridgeWireFormat.xmlField(body, "destinationFile") ?? ""
         let signAlgorithm = json["signAlgorithm"] as? String ?? BridgeWireFormat.xmlField(body, "signAlgorithm")
         let format: XAdESSigner.Format
@@ -1023,10 +1044,9 @@ public final class MoldSignServer {
         case "XAdES-T": format = .t
         default: return BridgeWireFormat.respondJSON(400, #"{"error":"unsupported format"}"#, origin: origin)
         }
-        let cert = certB64.flatMap { $0.isEmpty ? nil : Data(base64Encoded: $0) }
         return startNativeSign(inputs: files, output: dest.isEmpty ? files[0] + ".xades" : dest,
                                format: .xml(format, sigType, .init(requested: signAlgorithm)),
-                               certificate: cert, json: wantsJSON, caller: caller, origin: origin, host: host)
+                               certificate: certDER, json: wantsJSON, caller: caller, origin: origin, host: host)
     }
 
     private enum NativeFormat {
@@ -1133,6 +1153,7 @@ public final class MoldSignServer {
     private func withCertificate(_ request: BridgeRequest, _ certDER: Data?) -> BridgeRequest {
         guard let certDER else { return request }
         var r = request
+        r.requestedCertificateDER = certDER
         r.certificateSHA1 = certDER.sha1().hexString.lowercased()
         r.certificateHolder = Validator.subjectCN(certDER)
         return r
@@ -1156,6 +1177,11 @@ public final class MoldSignServer {
             return "nfc:" + target.lowercased()
         }
         guard readerCertificatesEnabled() else { throw CardError.noCard }
+        if auth.isEPass2003 {
+            guard let reader = request.tokenReader, bridgeSigningService.readersWithCards().contains(reader),
+                  request.tokenCertificateDER == auth.approvedDER else { throw CardError.cardChanged }
+            return reader
+        }
         guard let reader = bridgeSigningService.reader(forCertificateSHA1: target) else { throw CardError.noCard }
         return reader
     }

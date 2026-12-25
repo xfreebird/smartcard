@@ -17557,6 +17557,28 @@
         }
       }
     },
+    "token_choose_certificate": {
+      "localizations": {
+        "ro": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Alege certificatul de semnare"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Choose a signing certificate"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Выберите сертификат для подписи"
+          }
+        }
+      }
+    },
     "token_epass_pin_hint": {
       "localizations": {
         "ro": {

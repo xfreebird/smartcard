@@ -88,6 +88,11 @@ struct SigningCardChoice: View {
                                   caption: signing && model.waitingForHomeCard ? L10n.text(.home_card_saved)
                                      : model.certificate == nil ? nil : model.selectedCard?.reader)
                     }.disabled(!model.canChangeSigningMethod).accessibilityIdentifier("signing.reader.cards")
+                    if let selected = model.selectedCard, selected.tokenCertificates.count > 1,
+                       !signing || !model.waitingForHomeCard {
+                        Divider().padding(.leading, 56)
+                        TokenCertificateMenu(slot: selected).padding(.horizontal, 16).padding(.vertical, 8)
+                    }
                 }
             }
             .background(Theme.surfaceRaised, in: RoundedRectangle(cornerRadius: 22))

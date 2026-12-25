@@ -545,6 +545,7 @@ enum L10n {
         case phone_settings_paired
         case token_experimental_title
         case token_experimental_detail
+        case token_choose_certificate
         case token_epass_pin_hint
         case token_epass_pin_description
         case token_epass_pin_unknown
@@ -3483,6 +3484,11 @@ enum L10n {
     "ro": "Permite semnarea cu un token STISC ePass2003 compatibil. Introdu PIN-ul tokenului la fiecare cerere. Nu îl salvăm. Alte modele pot fi doar recunoscute.",
     "en": "Sign with a compatible STISC ePass2003. Enter the token PIN for each request. It won’t be saved. Other models may only be recognized.",
     "ru": "Подписывайте документы с помощью совместимого токена STISC ePass2003. Вводите PIN-код токена при каждом запросе. Мы его не сохраняем. Другие модели могут только распознаваться."
+  },
+  "token_choose_certificate": {
+    "ro": "Alege certificatul de semnare",
+    "en": "Choose a signing certificate",
+    "ru": "Выберите сертификат для подписи"
   },
   "token_epass_pin_hint": {
     "ro": "PIN ePass2003 (4–16 caractere)",

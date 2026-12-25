@@ -8,7 +8,19 @@ internal static class CardWalletContentMapper
 {
     internal static CardWalletContent From(AppState state) => new(
         state.WalletItems.Select((item, index) => From(item, index + 1, state.CardCount, state.IsBusy)).ToArray(),
-        state.SelectedIndex, state.IsBusy, Loc.Get("Wallet_Previous"), Loc.Get("Wallet_Next"), Loc.Get("Wallet_UsedForSigning"));
+        state.SelectedIndex, state.IsBusy, Loc.Get("Wallet_Previous"), Loc.Get("Wallet_Next"), Loc.Get("Wallet_UsedForSigning"))
+    {
+        CertificatePrompt = Loc.Get("Token_ChooseCertificate"),
+        Certificates = state.SelectedItem?.Card is { Certificates.Count: > 1, Problem: null } card
+            ? card.Certificates.Select(certificate =>
+            {
+                var hash = certificate.Sha256;
+                var label = $"SHA-256 {hash[..16]} · {certificate.NotBefore:yyyy-MM-dd} – {certificate.NotAfter:yyyy-MM-dd} · {certificate.CommonName}";
+                return new CertificateChoice(label, hash, hash == card.Certificate?.Sha256,
+                    () => state.SelectCertificate(card, hash));
+            }).ToArray()
+            : [],
+    };
 
     internal static CardWalletContent ForSign(AppState state, SignCarousel carousel)
     {
@@ -40,23 +52,25 @@ internal static class CardWalletContentMapper
     {
         var active = selected ?? item.IsSelected;
         var certificate = item.Certificate;
+        var needsSelection = item.Card?.NeedsSelection == true;
         var (surname, given) = certificate?.NameParts() ?? ("", "");
         var expiry = certificate is null ? null : CardExpiry.Of(certificate, App.Current.Services?.DocumentExpiryFor(item.Reader, certificate));
         var tone = item.Problem is not null ? CardStatusTone.Error
             : busy && active ? CardStatusTone.Busy
             : certificate is null ? CardStatusTone.Reading : CardStatusTone.Ready;
-        var used = active && count > 1;
+        var used = active && count > 1 && !needsSelection;
         return new IdentityCardContent
         {
             IsCard = item.Kind == WalletItemKind.Card,
             IsErrorPlaceholder = item.Kind == WalletItemKind.MuteCard,
-            Reader = item.Reader, Surname = certificate is null ? null : surname,
+            Reader = item.Reader, Surname = needsSelection ? "ePass2003" : certificate is null ? null : surname,
             GivenNames = certificate is null ? null : given,
             ValidUntil = expiry?.Date,
             Portrait = App.Current.Services?.PortraitFor(item.Reader, certificate),
             Issuer = certificate?.IssuerName, HueOffset = CardArt.HueOffset(certificate?.Sha1),
             Tone = tone, IsSelected = active, UsedForSigning = used,
             StatusText = item.Problem is { } problem ? AppState.ErrorText(problem)
+                : needsSelection ? Loc.Get("Token_ChooseCertificate")
                 : Loc.Get(tone == CardStatusTone.Busy ? "Light_Busy" : tone == CardStatusTone.Reading ? "Light_Reading"
                     : used ? "Wallet_UsedForSigning" : "Wallet_StatusReady"),
             AccessibilityLabel = item.AccessibleName(index, Math.Max(1, count), expiry),

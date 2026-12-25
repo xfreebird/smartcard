@@ -121,7 +121,7 @@ class ComputerSigning(
                     else {
                         progress(PhoneSignerStage.Signing)
                         withContext(Dispatchers.IO) {
-                            reader.signDigestInfo(request.digestInfo, name, bound(certificate, der, pin), computer.name,
+                            reader.signDigestInfo(request.digestInfo, name, bound(certificate, der, pin, card.readerId), computer.name,
                                 card.readerId, certificate.sha1Hex).signature
                         }
                     }
@@ -180,7 +180,12 @@ class ComputerSigning(
     }
 
     /** Hands the PIN only to the card with exactly this certificate; asked once, right before VERIFY. */
-    private fun bound(certificate: CertificateSummary, der: ByteArray, pin: CharArray) = Consent { live ->
+    private fun bound(certificate: CertificateSummary, der: ByteArray, pin: CharArray,
+                      readerId: String? = null) = Consent { live ->
+        if (certificate.isEPass2003) {
+            val selected = card()?.takeIf { it.readerId == readerId && readerId != null } ?: throw CardError.NoCard()
+            certificate.requireSameCard(selected.certificate)
+        }
         if (live.certificate.isEPass2003 != certificate.isEPass2003 || live.certificate.der?.contentEquals(der) != true) {
             throw CardError.CardChanged(certificate.sha1Hex, live.certificate.sha1Hex)
         }

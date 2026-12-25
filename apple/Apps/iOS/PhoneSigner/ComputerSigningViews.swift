@@ -107,9 +107,13 @@ struct ComputerSigningScreen: View {
 
     private var cardRow: some View {
         VStack(alignment: .leading, spacing: 12) {
-            if let certificate = model.signingCertificate {
+            if model.signingMethod == .reader, let slot = model.selectedCard, slot.tokenCertificates.count > 1 {
                 row(icon: "person.crop.circle", caption: L10n.text(.computer_section_card),
-                    title: certificate.holder, padded: false)
+                    title: slot.certificate?.holder ?? slot.reader, padded: false)
+                TokenCertificateMenu(slot: slot)
+            } else if let certificate = model.signingCertificate {
+                row(icon: "person.crop.circle", caption: L10n.text(.computer_section_card),
+                    title: certificate.signingLabel, padded: false)
             } else {
                 row(icon: "person.crop.circle.badge.questionmark", caption: L10n.text(.computer_section_card),
                     title: L10n.text(.computer_card_none), padded: false)

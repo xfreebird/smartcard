@@ -90,7 +90,8 @@ public sealed partial class CardPage : Page
         // What belongs to a reader: re-reading its card, a PIN saved here, re-inserting the card.
         RereadButton.Visibility = onPhone ? Visibility.Collapsed : Visibility.Visible;
         StatusPill.Visibility = onPhone ? Visibility.Collapsed : Visibility.Visible; // the panel's own line says it
-        var showEidActions = !onPhone && State.Certificate?.IsEPass2003 != true;
+        var showEidActions = !onPhone &&
+                             State.SelectedItem?.Card?.Certificates.Any(c => c.IsEPass2003) != true;
         PinActions.Visibility = showEidActions ? Visibility.Visible : Visibility.Collapsed;
         TipsHeader.Visibility = showEidActions ? Visibility.Visible : Visibility.Collapsed;
         TipsText.Visibility = showEidActions ? Visibility.Visible : Visibility.Collapsed;

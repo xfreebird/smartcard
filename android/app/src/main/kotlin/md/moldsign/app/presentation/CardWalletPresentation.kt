@@ -39,15 +39,17 @@ internal fun cardContent(reader: WalletCard?, cert: CertificateSummary?, index: 
     val expiry = cert?.let { SimpleDateFormat("dd MM yyyy", Locale.ROOT).format(it.notAfter) }.orEmpty()
     val description = when {
         problem != null -> stringResource(R.string.wallet_problem_description, name, problem, index + 1, count)
+        reader?.needsCertificateChoice == true -> stringResource(R.string.token_choose_certificate)
         cert == null -> stringResource(R.string.wallet_reading_description, name, index + 1, count)
         else -> stringResource(R.string.wallet_card_description, cert.commonName, expiry, index + 1, count)
     }
-    val token = TokenFamily.EPASS2003.displayName.takeIf { cert?.isEPass2003 == true }
+    val token = TokenFamily.EPASS2003.displayName.takeIf { cert?.isEPass2003 == true || reader?.needsCertificateChoice == true }
     val readerName = if (token == null || name.contains("ePass2003", ignoreCase = true)) name
         else if (name.isBlank()) token else "$token · $name"
     return IdentityCardContent(reader?.readerId.orEmpty(), readerName, cert?.commonName ?: name,
         surname, given, expiry, cert?.issuerCommonName ?: "MDQSign", cert != null, problem,
-        cardHueShift(cert?.sha1Hex), if (token != null) "$token. $description" else description, savedCopy = reader == null)
+        cardHueShift(cert?.sha1Hex), if (token != null) "$token. $description" else description,
+        savedCopy = reader == null, needsCertificateChoice = reader?.needsCertificateChoice == true)
 }
 
 internal fun cardHueShift(sha1: String?): Float =

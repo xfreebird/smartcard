@@ -2,7 +2,9 @@ package md.moldsign.core
 
 import java.nio.ByteBuffer
 import java.nio.ByteOrder
-import java.security.cert.CertificateFactory
+import java.security.KeyPair
+import java.security.KeyPairGenerator
+import java.security.Signature
 import java.security.interfaces.RSAPublicKey
 import kotlin.experimental.xor
 
@@ -10,7 +12,10 @@ import kotlin.experimental.xor
  * One presentation of a fictional ePass2003. Check the host's framing independently
  * of EPass2003Channel and sign only a complete PKCS#1 v1.5 signature block.
  */
-internal class SimulatedEPass2003 : ApduTransport {
+internal class SimulatedEPass2003(
+    private val credentials: List<Credential> = listOf(first),
+    includeMap: Boolean = false,
+) : ApduTransport {
     override val readerName = "Simulated ePass2003"
     override fun answerToReset() = "3B9F958131FE9F006646530540081871DF000000000053".decodeHex()
     override fun requirePowerOffOnClose() {
@@ -31,6 +36,8 @@ internal class SimulatedEPass2003 : ApduTransport {
     var confirmPowerOff = false
     var pinAttempts = 0
     var signatures = 0
+    var selectedHandle: Int? = null
+        private set
     val readOffsets = mutableListOf<Int>()
     var losePinResponse = false
     var pinStatus: Int? = null
@@ -43,6 +50,7 @@ internal class SimulatedEPass2003 : ApduTransport {
     private lateinit var counter: ByteArray
     private lateinit var expectedHost: ByteArray
     private lateinit var selected: ByteArray
+    private lateinit var signer: Credential
 
     private fun mac(data: ByteArray, iv: ByteArray = Aes.ZERO_IV): ByteArray {
         val blocks = aes.cbcEncrypt(Iso9797.pad(data), iv)
@@ -151,7 +159,9 @@ internal class SimulatedEPass2003 : ApduTransport {
                 empty
             }
             phase == Phase.VERIFIED && header == "0C2241B8" -> {
-                check(data.toHex() == "8001848102A020" && le == null)
+                check(data.size == 7 && data.copyOf(5).toHex() == "8001848102" && le == null)
+                selectedHandle = number(data.copyOfRange(5, 7))
+                signer = credentials[credentials.indices.single { privateHandle(it) == selectedHandle }]
                 phase = Phase.SELECTED
                 empty
             }
@@ -163,7 +173,7 @@ internal class SimulatedEPass2003 : ApduTransport {
                 check(data.copyOf(prefix.size).contentEquals(prefix))
                 phase = Phase.DONE
                 signatures++
-                identity.sign(data.copyOfRange(start, 256)).also { if (incorrectSignature) it[0] = it[0] xor 1 }
+                signer.sign(data.copyOfRange(start, 256)).also { if (incorrectSignature) it[0] = it[0] xor 1 }
             }
             else -> error("Unexpected command in $phase")
         }
@@ -172,37 +182,67 @@ internal class SimulatedEPass2003 : ApduTransport {
 
     private fun number(bytes: ByteArray) = bytes.fold(0) { n, b -> n * 256 + (b.toInt() and 255) }
     private fun word(n: Int) = byteArrayOf((n ushr 8).toByte(), n.toByte())
+    private fun privateHandle(index: Int) = 0xA020 + 0x20 * index
+    private fun publicHandle(index: Int) = 0x8000 + 0x20 * index
+
+    class Credential(serial: Int, expired: Boolean = false, reuseKeyOf: Credential? = null) {
+        private val keys: KeyPair = reuseKeyOf?.keys ?: keyPair()
+        val publicKey = keys.public as RSAPublicKey
+        val certificate = TestCertificates.issued(keys, "Synthetic ePass2003", issuerKeys, ISSUER,
+            serial = serial, expired = expired)
+
+        fun sign(info: ByteArray): ByteArray = Signature.getInstance("NONEwithRSA").run {
+            initSign(keys.private)
+            update(info)
+            sign()
+        }
+    }
 
     companion object {
         const val DF = "6F2882023800830220038410454E544552534146452D4553504B00008502007F86089090FF96FFFFFFFF"
-        private val identity = TestEidCard("Synthetic ePass2003")
-        val certificate get() = identity.certificate.copyOf()
-        val publicKey = CertificateFactory.getInstance("X.509")
-            .generateCertificate(certificate.inputStream()).publicKey as RSAPublicKey
+        private const val ISSUER = "Synthetic ePass2003 Issuer"
+        private fun keyPair() = KeyPairGenerator.getInstance("RSA").run { initialize(2048); generateKeyPair() }
+        private val issuerKeys = keyPair()
+        val issuer = TestCertificates.selfSigned(issuerKeys, ISSUER)
+        val first = Credential(1)
+        val second = Credential(2)
+        val expired = Credential(3, expired = true)
+        val certificate get() = first.certificate.copyOf()
+        val publicKey get() = first.publicKey
     }
 
     /** Synthetic CardFS index and PKCS#11 attributes. No private key material in the files. */
     val files: MutableMap<Int, ByteArray> = run {
         fun buffer(size: Int) = ByteBuffer.allocate(size).order(ByteOrder.LITTLE_ENDIAN)
         fun attr(type: Int, value: ByteArray) = buffer(8).putInt(type).putInt(value.size).array() + value
-        val id = attr(0x102, ByteArray(20) { (it + 1).toByte() })
-        val modulus = publicKey.modulus.toByteArray().takeLast(256).toByteArray()
-        val rsa = attr(0x100, ByteArray(4)) + id + attr(0x120, modulus)
-        val handle = 0x80000100.toInt()
-        val pub = attr(0, "02000000".decodeHex()) + rsa + attr(0x121, "00080000".decodeHex()) +
-            attr(0x122, publicKey.publicExponent.toByteArray()) + attr(handle, "00800000".decodeHex())
-        val priv = attr(0, "03000000".decodeHex()) + rsa + attr(0x108, byteArrayOf(1)) +
-            attr(0x202, byteArrayOf(0)) + attr(handle, "20A00000".decodeHex())
-        val cert = attr(0, "01000000".decodeHex()) + attr(0x11, certificate) + attr(0x80, ByteArray(4)) + id
-        // Make the certificate EF span two READ BINARY commands.
-        val paddedCert = cert + attr(0x80000001.toInt(), ByteArray(2372 - cert.size - 8))
-        val entries = mutableMapOf(0x2480 to pub, 0x24A0 to priv, 0x24C0 to paddedCert)
+        fun handle(value: Int) = attr(0x80000100.toInt(), buffer(4).putInt(value).array())
+        val entries = mutableMapOf<Int, ByteArray>()
         val directory = buffer(1500)
-        for ((fid, name) in listOf(0x2480 to "pubk0001", 0x24A0 to "prvk0001", 0x24C0 to "cert0001")) {
-            val size = entries.getValue(fid).size.toShort()
-            directory.putShort(fid.toShort()).put("pkcs11".toByteArray().copyOf(10))
+        fun file(fid: Int, name: String, data: ByteArray, folder: String = "pkcs11") {
+            entries[fid] = data
+            val size = data.size.toShort()
+            directory.putShort(fid.toShort()).put(folder.toByteArray().copyOf(10))
                 .put(name.toByteArray().copyOf(13)).put(0).putShort(size).putShort(size)
         }
+        val map = buffer(1024)
+        for ((i, credential) in credentials.withIndex()) {
+            val suffix = (i + 1).toString().padStart(4, '0')
+            val id = attr(0x102, ByteArray(20) { (20 * i + it + 1).toByte() })
+            val modulus = credential.publicKey.modulus.toByteArray().takeLast(256).toByteArray()
+            val rsa = attr(0x100, ByteArray(4)) + id + attr(0x120, modulus)
+            val pub = attr(0, "02000000".decodeHex()) + rsa + attr(0x121, "00080000".decodeHex()) +
+                attr(0x122, credential.publicKey.publicExponent.toByteArray()) + handle(publicHandle(i))
+            val priv = attr(0, "03000000".decodeHex()) + rsa + attr(0x108, byteArrayOf(1)) +
+                attr(0x202, byteArrayOf(0)) + handle(privateHandle(i))
+            val cert = attr(0, "01000000".decodeHex()) + attr(0x11, credential.certificate) + attr(0x80, ByteArray(4)) + id
+            file(0x2480 + i, "pubk$suffix", pub)
+            file(0x24A0 + i, "prvk$suffix", priv)
+            // Make each certificate EF span two READ BINARY commands.
+            file(0x24C0 + i, "cert$suffix", cert + attr(0x80000001.toInt(), ByteArray(2372 - cert.size - 8)))
+            map.position(32 + i * 24)
+            map.putInt(privateHandle(i)).putInt(publicHandle(i))
+        }
+        if (includeMap) file(0x2420, "containermap", map.array(), "internal")
         entries[0x6F01] = directory.array()
         entries
     }

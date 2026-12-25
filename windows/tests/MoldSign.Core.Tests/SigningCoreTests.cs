@@ -585,7 +585,8 @@ public sealed partial class SigningCoreTests
         internal byte[] Certificate => PrivateCertificate.RawData;
         internal IReadOnlyList<byte[]> Chain { get; }
         internal int SignCalls { get; private set; }
-        internal TestIdentity()
+        internal TestIdentity? Second { get; }
+        internal TestIdentity(bool withSecond = false, bool expired = false)
         {
             using var rootKey = RSA.Create(2048);
             using var issuerKey = RSA.Create(2048);
@@ -596,11 +597,23 @@ public sealed partial class SigningCoreTests
             AddCrl(issuerRequest);
             using var issuerPublic = issuerRequest.Create(root, now.AddDays(-1), now.AddYears(5), [1, 2, 3]);
             using var issuer = issuerPublic.CopyWithPrivateKey(issuerKey);
+            Chain = [issuer.RawData, root.RawData];
+            PrivateCertificate = Issue(issuer, [4, 5, 6], expired);
+            if (withSecond) Second = new TestIdentity(issuer, Chain);
+        }
+        private TestIdentity(X509Certificate2 issuer, IReadOnlyList<byte[]> chain)
+        {
+            Chain = chain;
+            PrivateCertificate = Issue(issuer, [4, 5, 7], expired: false);
+        }
+        private X509Certificate2 Issue(X509Certificate2 issuer, byte[] serial, bool expired)
+        {
+            // Renewals can carry exactly the same holder name despite using different signing keys.
             var request = Request("CN=TEST SIGNER,C=MD", Key, false);
             AddCrl(request);
-            using var leaf = request.Create(issuer, now.AddHours(-1), now.AddYears(1), [4, 5, 6]);
-            PrivateCertificate = leaf.CopyWithPrivateKey(Key);
-            Chain = [issuer.RawData, root.RawData];
+            var now = DateTimeOffset.UtcNow;
+            using var leaf = request.Create(issuer, now.AddHours(-2), expired ? now.AddHours(-1) : now.AddYears(1), serial);
+            return leaf.CopyWithPrivateKey(Key);
         }
         private static CertificateRequest Request(string subject, RSA key, bool ca)
         {
@@ -624,7 +637,7 @@ public sealed partial class SigningCoreTests
             var name = values[0].Children()[0].ObjectIdentifier() == SigningAsn.Sha1Oid ? HashAlgorithmName.SHA1 : HashAlgorithmName.SHA256;
             return Key.SignHash(values[1].Value, name, RSASignaturePadding.Pkcs1);
         }
-        public void Dispose() { PrivateCertificate.Dispose(); Key.Dispose(); }
+        public void Dispose() { Second?.Dispose(); PrivateCertificate.Dispose(); Key.Dispose(); }
     }
 
     internal sealed class FakePki : HttpMessageHandler

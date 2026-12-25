@@ -85,7 +85,8 @@ internal static class CliApp
                             Pipe input with --pin-stdin, --mrz-stdin or --password-stdin as needed.
           --pin-stdin       Read the PIN from the first line of stdin ('pin change': current PIN, then the new PIN)
           --experimental-tokens   Recognize supported USB tokens
-          --epass2003       With --experimental-tokens --reader NAME, read the token with cert.
+          --epass2003       With --experimental-tokens --reader NAME, list token certificates with cert.
+                            Use --signing-certificate SHA256 to display or export one with --out.
                             For sign, xades, sign-hex or cms-for-hash also pass --signing-certificate SHA256
                             from cert. Use the hidden prompt or pipe --pin-stdin. MSIGN_PIN is ignored.
           --diagnostic-log <file> Append what this run did to a file you can send to the developer
@@ -371,20 +372,34 @@ internal static class CliApp
         return ExitCodes.Success;
     }
 
-    private static int Cert(CliHost host, CliOptions options)
+    private static int Cert(CliHost host, CliOptions options) =>
+        ShowCertificates(host, options, Service(host, options).Certificates());
+
+    internal static int ShowCertificates(CliHost host, CliOptions options, IReadOnlyList<CertificateSummary> certificates)
     {
-        var summary = Service(host, options).Certificate();
-        host.Out.WriteLine($"Holder:  {summary.CommonName}");
-        host.Out.WriteLine($"Subject: {summary.Subject}");
-        host.Out.WriteLine($"Issuer:  {summary.Issuer}");
-        host.Out.WriteLine(string.Create(CultureInfo.InvariantCulture,
-            $"Valid:   {summary.NotBefore:yyyy-MM-dd} to {summary.NotAfter:yyyy-MM-dd}"));
-        host.Out.WriteLine($"Serial:  {summary.SerialNumber}");
-        host.Out.WriteLine($"SHA-1:   {summary.Sha1}");
-        host.Out.WriteLine($"SHA-256: {Convert.ToHexString(SHA256.HashData(summary.Der))}");
+        if (options.SigningCertificate is { } fingerprint)
+            certificates = certificates.Where(c => c.Sha256.Equals(fingerprint, StringComparison.OrdinalIgnoreCase)).ToArray();
+        if (certificates.Count == 0 || options.SigningCertificate is not null && certificates.Count != 1)
+            throw new CardException(CardErrorKind.CardChanged, "The signing certificate is unavailable or ambiguous.");
+        if (options.Out is not null && certificates.Count != 1)
+            throw new UsageException("Use --signing-certificate SHA256 to export one certificate.");
+        for (var index = 0; index < certificates.Count; index++)
+        {
+            var summary = certificates[index];
+            if (index != 0) host.Out.WriteLine();
+            if (certificates.Count > 1) host.Out.WriteLine($"Certificate {index + 1} of {certificates.Count}");
+            host.Out.WriteLine($"Holder:  {summary.CommonName}");
+            host.Out.WriteLine($"Subject: {summary.Subject}");
+            host.Out.WriteLine($"Issuer:  {summary.Issuer}");
+            host.Out.WriteLine(string.Create(CultureInfo.InvariantCulture,
+                $"Valid:   {summary.NotBefore:yyyy-MM-dd} to {summary.NotAfter:yyyy-MM-dd}"));
+            host.Out.WriteLine($"Serial:  {summary.SerialNumber}");
+            host.Out.WriteLine($"SHA-1:   {summary.Sha1}");
+            host.Out.WriteLine($"SHA-256: {summary.Sha256}");
+        }
         if (options.Out is { } path)
         {
-            ProtectedFileIO.SaveNew(path, summary.Der);
+            ProtectedFileIO.SaveNew(path, certificates[0].Der);
             host.Out.WriteLine($"Saved:   {path}");
         }
         return ExitCodes.Success;
@@ -408,7 +423,8 @@ internal static class CliApp
         if (pdf)
         {
             var stamp = options.Stamp == null ? null : StampCommand.Parse(options, VerificationCommand.ReadFile(input));
-            Service(host, options).SignPdf(input, output, Authorize, "CLI", placement: stamp, reason: StampCommand.Reason(options.Reason));
+            Service(host, options).SignPdf(input, output, Authorize, "CLI", placement: stamp, reason: StampCommand.Reason(options.Reason),
+                expectedCertificateSha256: options.EPass2003 ? options.SigningCertificate : null);
         }
         else
         {
@@ -420,7 +436,8 @@ internal static class CliApp
                 _ => throw new UsageException("Unknown XAdES format."),
             };
             var packaging = options.Enveloping ? XadesPackaging.Enveloping : XadesPackaging.Detached;
-            Service(host, options).SignXades([input], format, packaging, output, Authorize, "CLI", digestAlgorithm: options.Digest);
+            Service(host, options).SignXades([input], format, packaging, output, Authorize, "CLI", digestAlgorithm: options.Digest,
+                expectedCertificateSha256: options.EPass2003 ? options.SigningCertificate : null);
         }
         host.Out.WriteLine($"Signed: {output}");
         return ExitCodes.Success;
@@ -444,7 +461,8 @@ internal static class CliApp
         var hash = options.Arguments[0];
         if (hash.Length != 64 || !hash.All(Uri.IsHexDigit)) throw new UsageException("Expected a SHA-256 digest in hex.");
         var authorization = new CmsAuthorization(host, options);
-        var cms = Service(host, options).SignCmsForHash(Convert.FromHexString(hash), authorization.Authorize);
+        var cms = Service(host, options).SignCmsForHash(Convert.FromHexString(hash), authorization.Authorize,
+            expectedCertificateSha256: options.EPass2003 ? options.SigningCertificate : null);
         host.Out.WriteLine($"CMS_CERT:{Hex.Encode(authorization.Certificate)}");
         host.Out.WriteLine($"CMS_HEX:{Hex.Encode(cms)}");
         return ExitCodes.Success;
@@ -514,7 +532,8 @@ internal static class CliApp
         if (digestInfo.Length is 0 or > 255) throw new UsageException("DigestInfo must be 1-255 bytes");
 
         var (signature, _) = Service(host, options).SignDigestInfo(
-            digestInfo, request => PinSource.Obtain(host, options, request), requester: "CLI", format: "RAW");
+            digestInfo, request => PinSource.Obtain(host, options, request), requester: "CLI", format: "RAW",
+            expectedCertificateSha256: options.EPass2003 ? options.SigningCertificate : null);
         host.Out.WriteLine(Hex.Encode(signature));
         return ExitCodes.Success;
     }

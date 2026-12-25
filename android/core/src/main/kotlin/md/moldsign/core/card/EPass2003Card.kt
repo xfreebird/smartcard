@@ -4,9 +4,10 @@ import md.moldsign.core.phonesigner.PhoneSignerDigestPolicy
 import java.io.Closeable
 import java.security.GeneralSecurityException
 import java.security.cert.X509Certificate
+import java.util.Date
 
 /**
- * TOK-08. A single authenticated STISC container on a borrowed USB transport. The service owns
+ * TOK-08. One login for a selected STISC certificate on a borrowed USB transport. The service owns
  * the transport and the reader lock. Closing the card erases channel state and never reconnects.
  */
 internal class EPass2003Card private constructor(
@@ -20,10 +21,12 @@ internal class EPass2003Card private constructor(
     internal constructor(transport: ApduTransport, issuerDER: ByteArray) : this(transport, issuerDER, null)
 
     private val channel = EPass2003Channel(transport)
-    private val objects: EPass2003Objects
+    private val identities: List<EPass2003Objects>
     private var consumed = false
 
-    val certificate: ByteArray get() = objects.certificate.copyOf()
+    val certificates: List<ByteArray> get() = identities.map { it.certificate.copyOf() }
+    val certificate: ByteArray get() = identities.singleOrNull()?.certificate?.copyOf()
+        ?: throw CardError.Protocol("Select an ePass2003 certificate")
 
     init {
         try {
@@ -31,10 +34,22 @@ internal class EPass2003Card private constructor(
             if (!df.contentEquals("6F2882023800830220038410454E544552534146452D4553504B00008502007F86089090FF96FFFFFFFF".decodeHex())) {
                 throw CardError.Protocol("Unsupported ePass2003 application")
             }
-            objects = EPass2003Objects.load(readFile(0x6F01, 1500), ::readFile)
+            val candidates = EPass2003Objects.load(readFile(0x6F01, 1500), ::readFile)
             val issuer = EPass2003Objects.parseCertificate(issuerDER)
             if (rootDER != null) verifyIssuer(issuer, EPass2003Objects.parseCertificate(rootDER))
-            verifyIssuer(objects.leaf, issuer)
+            val now = Date()
+            identities = candidates.filter { candidate ->
+                val leaf = candidate.leaf
+                if (leaf.issuerX500Principal != issuer.subjectX500Principal ||
+                    now.before(leaf.notBefore) || now.after(leaf.notAfter)
+                ) return@filter false
+                verifyIssuer(leaf, issuer)
+                true
+            }
+            if (identities.isEmpty()) throw CardError.Protocol("No current MDQSign signing certificate")
+            if (identities.distinctBy { Sha.sha1(it.certificate).toHex() }.size != identities.size) {
+                throw CardError.Protocol("Ambiguous ePass2003 certificate identity")
+            }
         } catch (error: Exception) {
             channel.close()
             throw error
@@ -79,8 +94,13 @@ internal class EPass2003Card private constructor(
         if (consumed) throw CardError.Protocol("ePass2003 session ended")
         consumed = true
         try {
-            if (!objects.certificate.contentEquals(expectedCertificateDER)) {
-                throw CardError.CardChanged(Sha.sha1(expectedCertificateDER).toHex(), Sha.sha1(objects.certificate).toHex())
+            val selected = identities.singleOrNull { it.certificate.contentEquals(expectedCertificateDER) }
+                ?: throw CardError.CardChanged(Sha.sha1(expectedCertificateDER).toHex(), "")
+            // Consent may have taken long enough for the selected credential to expire.
+            try {
+                selected.leaf.checkValidity()
+            } catch (_: GeneralSecurityException) {
+                throw CardError.Protocol("Invalid or expired ePass2003 certificate")
             }
             val info = digestInfo.copyOf()
             val block = signatureBlock(info)
@@ -89,11 +109,11 @@ internal class EPass2003Card private constructor(
             val challenge = channel.send(0x84, 0, 0, le = 8)
             authenticate(EPass2003Crypto.answer(challenge, pin))
 
-            val handle = objects.privateHandle
+            val handle = selected.privateHandle
             val mse = "8001848102".decodeHex() + bytesOf(handle ushr 8, handle)
             if (channel.send(0x22, 0x41, 0xB8, mse).isNotEmpty()) throw CardError.CardNotResponding()
             val signature = channel.send(0x2A, 0x80, 0x86, block, le = 0)
-            if (signature.size != 256 || !PhoneSignerDigestPolicy.verify(signature, info, objects.certificate)) {
+            if (signature.size != 256 || !PhoneSignerDigestPolicy.verify(signature, info, selected.certificate)) {
                 throw CardError.Protocol("ePass2003 signature did not verify")
             }
             return signature

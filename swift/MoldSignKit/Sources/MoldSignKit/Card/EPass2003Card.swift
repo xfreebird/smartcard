@@ -1,16 +1,16 @@
 import Foundation
 
-/// TOK-08. Only the single-container STISC profile. Never route this session through
+/// TOK-08. STISC CardFS signing identities on one reader. Never route this session through
 /// CosmoX authentication, recovery, a PIN vault or the general raw-signing API.
 final class EPass2003Card {
     private let channel: EPass2003Channel
-    private let objects: EPass2003Objects
+    let identities: [EPass2003Objects]
     private let transport: CardTransport
     private let signingEnabled: () -> Bool
     private var consumed = false
-    var certificate: Data { objects.certificate }
 
-    init(transport: CardTransport, signingEnabled: @escaping () -> Bool) throws {
+    init(transport: CardTransport, eligible: (Data) throws -> Bool,
+         signingEnabled: @escaping () -> Bool) throws {
         self.transport = transport
         self.signingEnabled = signingEnabled
         let channel = try EPass2003Channel(transport: transport)
@@ -20,8 +20,15 @@ final class EPass2003Card {
             throw CardError.signFailed("Unsupported ePass2003 application")
         }
         let directory = try Self.readFile(channel, fid: 0x6F01, size: 1500)
-        objects = try EPass2003Objects.load(directory: directory) { fid, size in
+        let all = try EPass2003Objects.loadAll(directory: directory) { fid, size in
             try Self.readFile(channel, fid: fid, size: size)
+        }
+        identities = try all.filter {
+            let current = try X509Validity($0.certificate).isCurrent
+            return try current && eligible($0.certificate)
+        }
+        guard !identities.isEmpty else {
+            throw CardError.signFailed("No current MDQSign signing certificate on this ePass2003")
         }
         self.channel = channel
     }
@@ -48,8 +55,11 @@ final class EPass2003Card {
 
     /// One verified certificate and one signature per secure session. Release the reader
     /// before the caller can contact the timestamp authority, including on failure.
-    func sign(_ info: Data, askingPIN: () throws -> String, progress: ((SigningService.Step) -> Void)? = nil) throws -> Data {
-        guard !consumed else { throw CardError.cardChanged }
+    func sign(_ info: Data, certificate: Data, askingPIN: () throws -> String,
+              progress: ((SigningService.Step) -> Void)? = nil) throws -> Data {
+        guard !consumed, let selected = identities.first(where: { $0.certificate == certificate }) else {
+            throw CardError.cardChanged
+        }
         consumed = true
         defer { transport.disconnect() }
         let block = try Self.signatureBlock(info)
@@ -61,9 +71,10 @@ final class EPass2003Card {
         let challenge = try channel.send(0x84, 0, 0, le: 8)
         // Consent or a USB exchange can outlive the active setting or signing task.
         try checkSigningEnabled()
+        guard try X509Validity(certificate).isCurrent else { throw CardError.cardChanged }
         try authenticate(EPass2003Crypto.answer(challenge: challenge, pin: pin))
         progress?(.signing)
-        let mse = Data(hex: "8001848102") + Self.word(objects.privateHandle)
+        let mse = Data(hex: "8001848102") + Self.word(selected.privateHandle)
         guard try channel.send(0x22, 0x41, 0xB8, data: mse).isEmpty else { throw CardError.cardNotResponding }
         let signature = try channel.send(0x2A, 0x80, 0x86, data: block, le: 0)
         guard signature.count == 256,

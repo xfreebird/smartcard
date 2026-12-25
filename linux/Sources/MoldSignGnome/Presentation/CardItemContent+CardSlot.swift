@@ -4,9 +4,10 @@ import MoldSignKit
 extension CardItemContent {
     init(card: CardSlot, index: Int, count: Int, busy: Bool, selected: Bool, expanded: Bool) {
         let cert = card.certificate
-        let tokenName = cert?.isEPass2003 == true ? TokenFamily.ePass2003.displayName : nil
+        let tokenName = card.isEPass2003 ? TokenFamily.ePass2003.displayName : nil
         let state: CardArt.Face.State
         if cert != nil { state = busy ? .busy : .ready }
+        else if card.needsCertificateChoice { state = .chooseCertificate }
         else if let problem = card.problem { state = .problem(problem) }
         else { state = .reading }
         face = CardArt.Face(surname: cert?.surname, givenNames: cert?.givenNames,
@@ -19,7 +20,12 @@ extension CardItemContent {
         disclosureLabel = localized(.linux_choose_card_count, String(count))
         disclosureTooltip = expanded ? L10n.text(.ui_close_list) : disclosureLabel
         let holder = cert.map { certificate in
-            tokenName.map { certificate.holder + " · " + $0 } ?? certificate.holder
+            tokenName.map { card.certificateLabel(certificate) + " · " + $0 } ?? certificate.holder
+        }
+        if card.needsCertificateChoice {
+            label = [tokenName, card.reader, L10n.text(.token_choose_certificate)].compactMap { $0 }.joined(separator: " · ")
+            tooltip = L10n.text(.token_choose_certificate)
+            return
         }
         if expanded {
             label = holder.map { localized(.linux_sign_with_holder, $0) } ?? localized(.linux_card_in_reader, card.reader)
@@ -32,7 +38,7 @@ extension CardItemContent {
             parts = [tokenName == nil ? localized(.linux_identity_holder, holder ?? "—") : holder ?? "—"]
             if let until = cert?.notAfter { parts.append(localized(.linux_valid_until, Format.monthYear(until))) }
             parts.append(state == .busy ? L10n.text(.ui_signing_2) : L10n.text(.ui_ready_to_sign_2))
-        case .reading:
+        case .reading, .chooseCertificate:
             parts = [localized(.linux_identity_in_reader, card.reader), L10n.text(.ui_reading)]
         case .problem(let problem):
             parts = [localized(.linux_identity_in_reader, card.reader), problem, L10n.text(.ui_remove_and_reinsert_the_card)]

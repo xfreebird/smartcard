@@ -4,43 +4,69 @@ import XCTest
 /// Synthetic Castle objects. Only the certificate and public key cross into
 /// the simulated file system. The private object holds attributes alone.
 struct EPass2003Fixture {
-    var files: [UInt16: Data]
+    var files: [UInt16: Data] = [:]
+    var reverseDirectory = false
 
     init(certificate: Data) throws {
-        let key = try ProtectionASN1.parse(CertFields(certificate).publicKeyBits).require(0x30, count: 2)
-        let modulus = Data(key[0].content.drop(while: { $0 == 0 }))
+        try self.init(certificates: [certificate])
+    }
+
+    init(certificates: [Data], includeMap: Bool = false) throws {
+        precondition((1...2).contains(certificates.count))
+        func word(_ value: UInt32) -> Data { withUnsafeBytes(of: value.littleEndian) { Data($0) } }
         func attribute(_ type: UInt32, _ value: Data) -> Data {
-            var data = withUnsafeBytes(of: type.littleEndian) { Data($0) }
-            withUnsafeBytes(of: UInt32(value.count).littleEndian) { data.append(contentsOf: $0) }
-            data.append(value)
-            return data
+            word(type) + word(UInt32(value.count)) + value
         }
-        let id = attribute(0x102, Data(UInt8(1)...UInt8(20)))
-        let rsa = attribute(0x100, Data(count: 4)) + id + attribute(0x120, modulus)
-        var cert = attribute(0, Data(hex: "01000000"))
-        cert += attribute(0x11, certificate)
-        cert += attribute(0x80, Data(count: 4)) + id
-        var pub = attribute(0, Data(hex: "02000000")) + rsa
-        pub += attribute(0x121, Data(hex: "00080000"))
-        pub += attribute(0x122, key[1].content)
-        pub += attribute(0x80000100, Data(hex: "00800000"))
-        var priv = attribute(0, Data(hex: "03000000")) + rsa
-        priv += attribute(0x108, Data([1])) + attribute(0x202, Data([0]))
-        priv += attribute(0x80000100, Data(hex: "20A00000"))
-        files = [0x2480: pub, 0x24A0: priv, 0x24C0: cert]
+        var map = Data(count: 1024)
+        for (index, der) in certificates.enumerated() {
+            let key = try ProtectionASN1.parse(CertFields(der).publicKeyBits).require(0x30, count: 2)
+            let modulus = Data(key[0].content.drop(while: { $0 == 0 }))
+            let id = attribute(0x102, Data((1...20).map { UInt8($0 + index * 20) }))
+            let rsa = attribute(0x100, word(0)) + id + attribute(0x120, modulus)
+            let publicHandle = word(0x8000 + UInt32(index) * 0x20)
+            let privateHandle = word(0xA020 + UInt32(index) * 0x20)
+            var cert = attribute(0, word(1)) + attribute(0x11, der)
+            cert += attribute(0x80, word(0)) + id
+            var pub = attribute(0, word(2)) + rsa
+            pub += attribute(0x121, word(2048))
+            pub += attribute(0x122, key[1].content)
+            pub += attribute(0x80000100, publicHandle)
+            var priv = attribute(0, word(3)) + rsa
+            priv += attribute(0x108, Data([1])) + attribute(0x202, Data([0]))
+            priv += attribute(0x80000100, privateHandle)
+            files[0x2480 + UInt16(index)] = pub
+            files[0x24A0 + UInt16(index)] = priv
+            files[0x24C0 + UInt16(index)] = cert
+            let cursor = 32 + 24 * index
+            map.replaceSubrange(cursor..<(cursor + 8), with: privateHandle + publicHandle)
+        }
+        if includeMap { files[0x2420] = map }
+    }
+
+    /// A renewed certificate may occupy a different filename from its key.
+    mutating func swapCertificateFiles() {
+        let first = files[0x24C0]
+        files[0x24C0] = files[0x24C1]
+        files[0x24C1] = first
     }
 
     var directory: Data {
-        let names: [(UInt16, String)] = [(0x2480, "pubk0001"), (0x24A0, "prvk0001"), (0x24C0, "cert0001")]
+        var names: [(UInt16, String, String)] = [
+            (0x2480, "pkcs11", "pubk0001"), (0x24A0, "pkcs11", "prvk0001"), (0x24C0, "pkcs11", "cert0001"),
+            (0x2481, "pkcs11", "pubk0002"), (0x24A1, "pkcs11", "prvk0002"), (0x24C1, "pkcs11", "cert0002"),
+            (0x2420, "internal", "containermap"),
+        ]
+        names.removeAll { files[$0.0] == nil }
+        if reverseDirectory { names.reverse() }
         var table = Data(count: 1500)
         for (index, pair) in names.enumerated() {
-            let (fid, name) = pair
+            let (fid, folder, name) = pair
             let size = UInt16(files[fid]?.count ?? 0)
             let start = index * 30
             table[start] = UInt8(truncatingIfNeeded: fid)
             table[start + 1] = UInt8(fid >> 8)
-            table.replaceSubrange((start + 2)..<(start + 8), with: "pkcs11".utf8)
-            table.replaceSubrange((start + 12)..<(start + 20), with: name.utf8)
+            table.replaceSubrange((start + 2)..<(start + 2 + folder.utf8.count), with: folder.utf8)
+            table.replaceSubrange((start + 12)..<(start + 12 + name.utf8.count), with: name.utf8)
             for offset in [26, 28] {
                 table[start + offset] = UInt8(truncatingIfNeeded: size)
                 table[start + offset + 1] = UInt8(size >> 8)
@@ -57,6 +83,10 @@ struct EPass2003Fixture {
 
     func load() throws -> EPass2003Objects {
         try EPass2003Objects.load(directory: directory, read: read)
+    }
+
+    func loadAll() throws -> [EPass2003Objects] {
+        try EPass2003Objects.loadAll(directory: directory, read: read)
     }
 }
 
@@ -80,6 +110,76 @@ final class EPass2003ObjectsTests: XCTestCase {
         XCTAssertEqual(identity.certificate, der)
         XCTAssertEqual(identity.privateHandle, 0xA020)
     }
+
+    func testDuplicateCertificateDoesNotIdentifyAUniqueKey() throws {
+        let der = try certificate()
+        let fixture = try EPass2003Fixture(certificates: [der, der], includeMap: true)
+        XCTAssertThrowsError(try fixture.loadAll())
+    }
+
+    func testSigningUsageAndObjectIDDistinguishCertificatesWithTheSamePublicKey() throws {
+        let recipient = try certificate("test-recipient.der")
+        let signing = try certificate()
+        XCTAssertEqual(try CertFields(recipient).publicKeyBits, try CertFields(signing).publicKeyBits)
+        for includeMap in [false, true] {
+            var fixture = try EPass2003Fixture(certificates: [recipient, signing], includeMap: includeMap)
+            fixture.reverseDirectory = true
+            fixture.swapCertificateFiles()
+            let identities = try fixture.loadAll()
+            XCTAssertEqual(identities.map(\.certificate), [signing])
+            XCTAssertEqual(identities.map(\.privateHandle), [0xA040])
+        }
+    }
+
+    func testRejectsNonzeroPaddingAfterContainerMapTerminator() throws {
+        let fixture = try EPass2003Fixture(
+            certificates: [certificate("test-recipient.der"), certificate()], includeMap: true)
+        XCTAssertEqual(try fixture.load().privateHandle, 0xA040)
+        // Two records end at byte 80. A zero handle pair terminates the map.
+        for offset in [88, 104, 1023] {
+            var altered = fixture
+            altered.files[0x2420]?[offset] = 1
+            XCTAssertThrowsError(try altered.loadAll(), "Unexpected data at map offset \(offset)")
+        }
+    }
+
+    #if canImport(Security)
+    func testKeyPairingIsIndependentOfDirectoryOrderAndFilenameSuffix() throws {
+        let first = TestIdentity.shared.certDER
+        let second = try TestIdentity(commonName: "TEST REÎNNOIT").certDER
+        for includeMap in [false, true] {
+            var fixture = try EPass2003Fixture(certificates: [first, second], includeMap: includeMap)
+            fixture.reverseDirectory = true
+            fixture.swapCertificateFiles()
+            let identities = try fixture.loadAll()
+            XCTAssertEqual(identities.count, 2)
+            XCTAssertEqual(identities.first { $0.certificate == first }?.privateHandle, 0xA020)
+            XCTAssertEqual(identities.first { $0.certificate == second }?.privateHandle, 0xA040)
+            XCTAssertThrowsError(try fixture.load(), "A single-identity read cannot guess the intended key")
+        }
+    }
+
+    func testRejectsDisagreementBetweenMapHandlesAndPublicObjects() throws {
+        let second = try TestIdentity(commonName: "TEST TWO")
+        let fixture = try EPass2003Fixture(certificates: [TestIdentity.shared.certDER, second.certDER], includeMap: true)
+        var crossed = fixture
+        crossed.files[0x2420]?[36] = 0x20 // A020 paired with 8020
+        crossed.files[0x2420]?[60] = 0x00 // A040 paired with 8000
+        XCTAssertThrowsError(try crossed.loadAll())
+
+        var duplicate = fixture
+        duplicate.files[0x2420]?[56] = 0x20 // two A020 records
+        XCTAssertThrowsError(try duplicate.loadAll())
+
+        var missing = fixture
+        missing.files[0x2420]?.replaceSubrange(56..<64, with: Data(count: 8))
+        XCTAssertThrowsError(try missing.loadAll())
+
+        var ambiguous = fixture
+        ambiguous.files[0x24A1] = fixture.files[0x24A0]
+        XCTAssertThrowsError(try ambiguous.loadAll())
+    }
+    #endif
 
     func testRejectsAmbiguousOrUnsafeIndexBeforeReading() throws {
         let table = try EPass2003Fixture(certificate: certificate()).directory

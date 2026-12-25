@@ -25,6 +25,8 @@ final class SharedScreenTests: XCTestCase {
         tagged.isEPass2003 = true
         tagged.requiresNativePIN = true
         tagged.certificateSHA1 = target.sha1Hex
+        tagged.tokenReader = "Synthetic USB"
+        tagged.tokenCertificateDER = target.der
 
         var approvals = 0, prompts = 0
         func authorize(_ request: BridgeRequest) async {

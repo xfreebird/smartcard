@@ -1,7 +1,7 @@
 # Feitian ePass2003 with STISC CardFS
 
-**Experimental, off by default.** The Swift, Kotlin and C# drivers support the single-container
-STISC CardFS profile described below. They use the system reader or Android USB connection
+**Experimental, off by default.** The Swift, Kotlin and C# drivers support one or more signing
+certificates on the STISC CardFS profile described below. They use the system reader or Android USB connection
 directly, without loading a FEITIAN library. Simulators exercise the signing paths. We have
 not confirmed a login or signature with these drivers on a physical token. A failed login
 can consume a PIN attempt. Use a dedicated test unit with a known PIN and recovery process
@@ -21,8 +21,9 @@ for hardware acceptance.
    certificate. The app reads public certificate and key metadata without a PIN. An ATR match
    alone does not establish compatibility. A device may fail to expose a compatible reader,
    especially on a phone or tablet.
-2. Choose the token on the signing screen, review the document and enter its PIN when asked.
-   The token PIN is separate from saved eID PINs. Only enter it locally. A browser cannot supply
+2. Choose the token on the signing screen. If it has a single eligible certificate, the app
+   selects it automatically. When several qualify, choose one by holder, expiry and fingerprint.
+   Review the document and enter the token PIN locally. A browser cannot supply
    it or reuse a previous PIN session. Browser signing requires the app's consent interface.
 3. Stop at the first error. A lost login response leaves the number of remaining attempts
    unknown. Check the device and its counter with the issuer before trying again.
@@ -34,6 +35,20 @@ also ask a phone with a connected USB reader for a signature. Each token session
 login and one signature. A paired computer receives the certificate and may label the
 remote credential as a generic card. The apps stop the batch on a token failure. NFC, eID identity data,
 file decryption and PIN storage remain unavailable for this USB profile.
+
+## Renewals and multiple certificates
+
+| What the token contains | How eSemnBun responds |
+|---|---|
+| An expired certificate and a current eligible one | Only the current certificate is available for signing, even when it appears last. |
+| Two or more eligible certificates | Select one in the app. The desktop CLI lists them with `cert` and signs only with the full SHA-256 fingerprint. A browser can request a specific certificate from the list and the app asks for local approval. |
+| No eligible certificate | Signing is unavailable. Check the issuer, certificate dates and signing permissions. |
+| Missing or conflicting key metadata | Discovery stops before login. No other container is tried. |
+
+A short fingerprint helps tell similar certificates apart on screen. The app compares the full
+certificate again on the live reader. Removing the token clears the local choice. A browser request
+for a stale certificate cannot switch to a renewed certificate on the same device. Choose the
+certificate on the phone before using the phone as a desktop signer.
 
 ## What the evidence establishes
 
@@ -57,9 +72,9 @@ counter pattern in place of the final RSA result. The simulator uses a locally g
 An [OpenSC hardware report from 16 December 2026](https://github.com/OpenSC/OpenSC/pull/3835#issuecomment-7776551161)
 matches our entire ATR, including COS bytes `40 08 18`, and USB ID `096E:0807`. On Linux the
 tester reported successful login, an RSA signature verified with OpenSSL and a validated
-PAdES PDF. That token had two containers. Our single-container drivers would reject it during
-discovery. The report gives us a reference for the protocol, with issuer configuration, PIN
-policy and our implementation still to verify on hardware.
+PAdES PDF. That token had two containers, with one expired certificate and one current
+certificate. Our simulators cover that scenario. The issuer configuration, PIN policy and
+actual file layout still need verification with a physical STISC token.
 
 The [tested OpenSC revision](https://github.com/OpenSC/OpenSC/blob/c17ac3385925ad8560655be45ae7e2cfef5f38fa/src/libopensc/pkcs15-entersafe-mscp.c#L59)
 sets PIN reference 1. Its [external authentication routine](https://github.com/OpenSC/OpenSC/blob/c17ac3385925ad8560655be45ae7e2cfef5f38fa/src/libopensc/card-epass2003.c#L3177-L3207)
@@ -67,9 +82,9 @@ matches the OpenSC 0.27.1 routine used as the reference for the Swift pilot.
 The [proposed MSCP adapter](https://github.com/OpenSC/OpenSC/pull/3835) is especially useful
 when a token has been renewed. Its
 [container map reader](https://github.com/OpenSC/OpenSC/blob/c17ac3385925ad8560655be45ae7e2cfef5f38fa/src/libopensc/pkcs15-entersafe-mscp.c#L470-L514)
-pairs key handles when more than one identity is present. A future multi-container driver
-should match the selected certificate to its signing key, handle expired certificates and
-reject ambiguous mappings before login. Never assume the first container is current.
+pairs key handles when more than one identity is present. Our supported profile requires
+explicit object IDs and direct key handles. Some layouts supported by OpenSC may lack these
+attributes. We leave such layouts unsupported to avoid guessing which key belongs to a certificate.
 
 Static inspection of the supplied FEITIAN packages gave three additional checks.
 
@@ -117,15 +132,19 @@ The eID environment variable `MSIGN_PIN` is ignored for the token.
    Reject bare status, truncation, a failed MAC or disagreement. Never reconnect or retry.
 4. SELECT `2003` directly, checking the DF name `ENTERSAFE-ESPK` and FCI. Read EF `6F01` (1,500
    bytes). Each 30-byte record has a little-endian FID, directory (10), filename (13), access byte
-   and little-endian used and allocated lengths (2 each). Read only the three expected metadata
-   files, checking the FCI size and FID each time. Maximum READ BINARY chunk is `0738`. The
-   Windows driver also polls unrelated objects and tries a LIST FILES command that fails.
-   The drivers omit these operations.
-5. Each object starts with CKA_CLASS. Its first eight bytes are the attribute type and length,
-   both little-endian 32-bit words. The same framing repeats for subsequent values. Require one
-   certificate (`24C0`), public key (`2480`) and signing key metadata (`24A0`) with the same
-   nonempty 20-byte CKA_ID, matching RSA-2048 key material, signing capability and the observed
-   handles. Never read a private key file. Refuse other layouts and multiple containers.
+   and little-endian used and allocated lengths (2 each). Validate the whole directory before
+   reading metadata. Accept up to seven complete sets of `pkcs11` objects with four-digit
+   suffixes. Certificate files use `24C0–24DF`, public keys `2480–249F` and private key
+   metadata `24A0–24BF`. Check FCI size and FID, bound each read to 4,096 bytes total and
+   each READ BINARY chunk to `0738`. Never open a private key file.
+5. Parse the little-endian PKCS#11 attributes beginning with CKA_CLASS. Match certificate,
+   public key and signing key metadata by unique, nonzero CKA_ID (1–64 bytes). Verify the
+   RSA-2048 modulus and exponent against the certificate. File order and numeric suffixes
+   do not select keys. Require unique aligned public and private handles. For multiple
+   containers, cross-check all direct handle pairs against `internal/containermap` (`2420`)
+   when present. After its 32-byte header, each 24-byte record begins with a little-endian
+   private and public handle. Reject duplicate, incomplete or conflicting mappings. Exclude
+   non-signing keys and credentials requiring an additional login.
 6. Require the selected certificate (exact DER in apps, SHA-256 in the CLI), MDQSign chain
    and validity period before login. The capture shows an eight-byte challenge then EXTERNAL AUTHENTICATE at
    reference `81`. The answer and reply are redacted. The drivers implement the
@@ -134,7 +153,8 @@ The eID environment variable `MSIGN_PIN` is ignored for the token.
    The [original OpenSC test](https://github.com/OpenSC/OpenSC/pull/3835) used COS `01 00 11`.
    The later test on `40 08 18` above reports different vendor and OpenSC PIN limits.
    Do not infer the issuer's PIN policy from the ATR.
-7. After success, use MSE `22 41 B8` with algorithm `84` and private handle `A020` in tag 81.
+7. After success, use MSE `22 41 B8` with algorithm `84` and the selected private handle in tag 81.
+   The supported private handles run from `A020` to `A0E0` in steps of `20`.
    PSO `2A 80 86` consumes a full 256-byte EMSA-PKCS1-v1_5 block over a canonical SHA-256
    DigestInfo or the legacy SHA-1 DigestInfo used for some portal XML requests. Check the
    signature against the selected certificate before returning it. Close the token session
@@ -147,7 +167,8 @@ and key mapping. On a dedicated unit, confirm the authentication mechanism and P
 the issuer. Check the retry counter before and after a single authorized signature. Independently
 verify a fresh PAdES-T with OpenSSL and iText, confirm the timestamp imprint, reject a changed
 document and test portal acceptance. Repeat with XAdES and test mobile USB compatibility and
-session teardown. Test wrong PINs and transport failures only with the simulators.
+session teardown. Confirm the renewed certificate and verify signatures from both keys on
+a token with two eligible certificates. Test wrong PINs and transport failures only with the simulators.
 
 The three test suites use [synthetic vectors](../spec/vectors/epass2003.json) and test keys.
 For Swift run `swift test --filter EPass2003` in `swift/MoldSignKit` and

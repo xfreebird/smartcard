@@ -15,7 +15,14 @@ final class BridgeAuthorizationCoordinator {
     }
 
     func cardsChanged(_ cards: [CardSlot]) {
-        if activeCard != nil && !cards.contains(where: { matches($0) }) { cancel() }
+        guard let activeCard else { return }
+        // A browser can select a different certificate from the same USB token
+        // without changing the wallet. An unrelated reader event must preserve it.
+        if activeCard.isEPass2003, let certificate = activeCard.certificate {
+            if !cards.contains(where: { $0.key == activeCard.key && $0.availableCertificates.contains(certificate) }) {
+                cancel()
+            }
+        } else if !cards.contains(where: { matches($0) }) { cancel() }
     }
 
     func cancel() {

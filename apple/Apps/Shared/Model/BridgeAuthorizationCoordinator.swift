@@ -40,10 +40,11 @@ final class BridgeAuthorizationCoordinator {
               incoming.isEPass2003 == (target?.isEPass2003 == true) else { resetTrust(); return .deny }
         if incoming.isEPass2003 {
             guard incoming.requiresNativePIN, !incoming.remoteCard, !incoming.contactlessCard,
-                  let target, incoming.certificateSHA1 == target.sha1Hex else { resetTrust(); return .deny }
+                  let target, incoming.certificateSHA1 == target.sha1Hex,
+                  incoming.tokenCertificateDER == target.der, incoming.tokenReader != nil else { resetTrust(); return .deny }
         }
         let certID = incoming.certificateSHA1 ?? target?.sha1Hex
-        let holder = target?.holder ?? incoming.certificateHolder ?? "—"
+        let holder = target?.signingLabel ?? incoming.certificateHolder ?? "—"
         let site = scope(incoming, target: target)
         let pagePIN = incoming.pinIncluded && !incoming.requiresNativePIN && !incoming.contactlessCard &&
             incoming.inputPaths.isEmpty && incoming.outputPath == nil

@@ -268,7 +268,7 @@ class MainViewModel @JvmOverloads constructor(
         explicitReader = null
         val expected = knownCards.value.firstOrNull { it.sha1Hex == id }?.der ?: return
         if (!expected.contentEquals(wallet.selectedCard?.certificate?.der))
-            wallet.readyCards.firstOrNull { expected.contentEquals(it.certificate?.der) }?.let { container.selectCard(it.readerId) }
+            wallet.readyCards.firstOrNull { it.certificate?.isEPass2003 != true && expected.contentEquals(it.certificate?.der) }?.let { container.selectCard(it.readerId) }
     }
 
     fun setDefaultCard(id: String) {
@@ -296,7 +296,7 @@ class MainViewModel @JvmOverloads constructor(
 
     fun useReaderCardForNfc(id: String) {
         if (working.value || container.busy.value || container.isDemo || !nfcAvailable) return
-        val certificate = container.wallet.value.selectedCard?.certificate?.takeIf { it.sha1Hex == id && it.der != null } ?: return
+        val certificate = container.wallet.value.selectedCard?.certificate?.takeIf { !it.isEPass2003 && it.sha1Hex == id && it.der != null } ?: return
         learned(certificate)
     }
 
@@ -454,7 +454,7 @@ class MainViewModel @JvmOverloads constructor(
     /** The sheet belongs to one insertion. The monitor can be ahead of the wallet while another operation finishes. */
     internal fun isCurrentPinChangeCard(card: WalletCard): Boolean {
         val wallet = container.wallet.value
-        if (signingMethod.value != SigningMethod.Reader || !card.isReady || card.generation <= 0 ||
+        if (signingMethod.value != SigningMethod.Reader || !card.isReady || card.certificate?.isEPass2003 == true || card.generation <= 0 ||
             card.readerId.isBlank() || card.certificate?.sha1Hex.isNullOrBlank() || currentSigningCards().selected.reader != card) return false
         if (!container.isDemo && card.certificate?.der?.isNotEmpty() != true) return false
         val readers = if (container.isDemo) wallet.readers else container.readerMonitor.readers.value
@@ -827,10 +827,28 @@ class MainViewModel @JvmOverloads constructor(
         val selected = container.wallet.value.selectedCard?.takeIf { it.readerId == readerId } ?: return
         explicitReader = readerId to selected.generation
         // Browsing live reader slots must not quietly re-register a forgotten card.
-        selected.certificate?.let { card ->
+        selected.certificate?.takeUnless { it.isEPass2003 }?.let { card ->
             if (knownCards.value.any { it.sha1Hex == card.sha1Hex && it.der.contentEquals(card.der) })
                 applyDefault(card.sha1Hex)
         }
+    }
+
+    /** Sign has a temporary carousel selection, independent of the browser and paired computer. */
+    internal fun selectSigningCertificate(card: WalletCard, certificate: CertificateSummary) {
+        if (_working.value || container.busy.value || container.isDemo || signingMethod.value != SigningMethod.Reader) return
+        if (currentSigningCards().selected.reader != card || card.choices.isEmpty() || certificate.der == null) return
+        val selected = container.wallet.value.select(card.readerId).selectCertificate(card, certificate).selectedCard ?: return
+        if (selected.readerId != card.readerId || selected.generation != card.generation || selected.choices !== card.choices ||
+            !selected.isReady || !certificate.der.contentEquals(selected.certificate?.der)) return
+        signChoice.value = SigningCard(reader = selected)
+    }
+
+    fun selectCertificate(card: WalletCard, certificate: CertificateSummary) {
+        if (_working.value || container.busy.value || container.isDemo || signingMethod.value != SigningMethod.Reader) return
+        container.selectCertificate(card, certificate)
+        val selected = container.wallet.value.selectedCard ?: return
+        if (selected.readerId == card.readerId && selected.generation == card.generation && selected.isReady)
+            explicitReader = card.readerId to card.generation
     }
 
     fun rereadCards() = container.rereadCards()
@@ -969,7 +987,7 @@ documents.copy(source, target)
             _message.value = UiMessage.Text(R.string.home_card_insert)
             return
         }
-        if ((!nfc && (card?.isReady != true || certificate == null)) || status.busy) {
+        if ((!nfc && (card?.isReady != true || certificate == null)) || container.busy.value) {
             _message.value = UiMessage.Status(status)
             return
         }

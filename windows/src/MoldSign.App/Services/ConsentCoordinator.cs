@@ -32,8 +32,11 @@ public sealed class ConsentCoordinator(DispatcherQueue ui, IPinVault pins, AppSe
         if (_shutdown.IsCancellationRequested) return ConsentResult.Cancelled;
         using var timeout = CancellationTokenSource.CreateLinkedTokenSource(_shutdown.Token, cancellationToken);
         if (request.Requester != "Tu") timeout.CancelAfter(TimeSpan.FromMinutes(2));
-        if (LastCertificateSha1 != request.Certificate.Sha1) LastRemainingAttempts = null;
-        LastCertificateSha1 = request.Certificate.Sha1;
+        if (!request.Certificate.IsEPass2003)
+        {
+            if (LastCertificateSha1 != request.Certificate.Sha1) LastRemainingAttempts = null;
+            LastCertificateSha1 = request.Certificate.Sha1;
+        }
         var dispatch = new ConsentDispatch(action => ui.TryEnqueue(async () => await action()));
         return dispatch.Request(token => RequestOnUiThreadAsync(request, token), timeout.Token);
     }
@@ -50,8 +53,8 @@ public sealed class ConsentCoordinator(DispatcherQueue ui, IPinVault pins, AppSe
             if (request.Requester == "Tu" && request.Documents.Count > 1 &&
                 !await ApproveBatchAsync(request, cancellationToken)) return ConsentResult.Cancelled;
             var reason = request.Requester == "Tu"
-                ? Loc.Format("Consent_HelloReason", request.Certificate.CommonName)
-                : Loc.Format("Consent_HelloBrowser", request.Requester, request.Certificate.CommonName,
+                ? Loc.Format("Consent_HelloReason", request.Certificate.SigningLabel)
+                : Loc.Format("Consent_HelloBrowser", request.Requester, request.Certificate.SigningLabel,
                     string.Join(", ", request.Documents), SignatureLabels.Human(request.Format));
             var stored = await pins.LoadAsync(sha1, reason);
             cancellationToken.ThrowIfCancellationRequested();
@@ -84,7 +87,7 @@ public sealed class ConsentCoordinator(DispatcherQueue ui, IPinVault pins, AppSe
             finally { root.Loaded -= OnLoaded; }
         }
         var documents = new StackPanel { Spacing = 12 };
-        documents.Children.Add(new TextBlock { Text = request.Certificate.CommonName, TextWrapping = TextWrapping.Wrap });
+        documents.Children.Add(new TextBlock { Text = request.Certificate.SigningLabel, TextWrapping = TextWrapping.Wrap });
         foreach (var document in request.Documents)
             documents.Children.Add(new TextBlock { Text = document, TextWrapping = TextWrapping.Wrap });
         var dialog = new ContentDialog
@@ -108,12 +111,13 @@ public sealed class ConsentCoordinator(DispatcherQueue ui, IPinVault pins, AppSe
     private Task<(string? Pin, bool Remember)> ShowPinWindowAsync(ConsentRequest request, CancellationToken cancellationToken)
     {
         var heading = request.Requester == "Tu"
-            ? Loc.Format("Pin_For", request.Certificate.CommonName)
-            : $"{Loc.Format("Consent_Title", request.Requester)}\n{request.Certificate.CommonName}";
+            ? Loc.Format("Pin_For", request.Certificate.SigningLabel)
+            : $"{Loc.Format("Consent_Title", request.Requester)}\n{request.Certificate.SigningLabel}";
         var details = request.Documents.Count > 0
             ? request.Documents.Concat(new[] { request.Format }).ToArray()
             : [];
-        var window = new PinWindow(heading, details, settings.RememberPin, LastRemainingAttempts,
+        var attempts = request.Certificate.IsEPass2003 ? request.RemainingAttempts : LastRemainingAttempts;
+        var window = new PinWindow(heading, details, settings.RememberPin, attempts,
             ePass2003: request.Certificate.IsEPass2003);
         return window.ShowAsync(cancellationToken);
     }

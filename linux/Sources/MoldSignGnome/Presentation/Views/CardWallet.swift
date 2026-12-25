@@ -13,6 +13,11 @@ final class CardWallet {
     private let nextButton: Widget
     private let pageDots: Widget
     private let guidance: Widget
+    private let certificateList = boxedList()
+    private let certificateRow = adw_combo_row_new()!
+    private var choiceKey: String?
+    private var choiceDERs = [Data]()
+    private var updatingChoice = false
     private let placeholder: PlaceholderCard
     private let popover: Widget
     private var items = [CardItem]()
@@ -76,7 +81,14 @@ final class CardWallet {
         gtk_widget_set_margin_bottom(pageDots, 2)
         guidance = label(L10n.text(.linux_wallet_insert), classes: ["dim-label"], xalign: 0.5, wrap: true)
         gtk_widget_set_margin_bottom(guidance, 6)
-        root = vbox(spacing: 0, classes: ["wallet"], [stack.widget, pageDots, guidance])
+        adw_preferences_row_set_title(certificateRow.cast(), L10n.text(.ui_signing_certificate))
+        adw_combo_row_set_use_subtitle(certificateRow.cast(), 1)
+        gtk_list_box_append(certificateList.opaque, certificateRow)
+        gtk_widget_set_margin_start(certificateList, 24)
+        gtk_widget_set_margin_end(certificateList, 24)
+        gtk_widget_set_margin_top(certificateList, 6)
+        setVisible(certificateList, false)
+        root = vbox(spacing: 0, classes: ["wallet"], [stack.widget, pageDots, guidance, certificateList])
         gtk_widget_set_margin_bottom(root, 6)
 
         // Context menu: actions live on the wallet (`wallet.*`); the popover is a child of `root`.
@@ -100,6 +112,13 @@ final class CardWallet {
         }
         onSignal(previousButton, "clicked") { [weak self] in self?.selectAdjacent(-1) }
         onSignal(nextButton, "clicked") { [weak self] in self?.selectAdjacent(1) }
+        onSignal(certificateRow, "notify::selected") { [weak self] _ in
+            guard let self, !self.updatingChoice, self.canNavigate, let key = self.choiceKey,
+                  case .reader(let selected) = self.wallet.selected, selected.key == key else { return }
+            let index = Int(adw_combo_row_get_selected(self.certificateRow.cast()))
+            guard index <= self.choiceDERs.count else { return }
+            self.controller.selectCertificate(index == 0 ? nil : self.choiceDERs[index - 1], on: key)
+        }
 
         onSignal(selectAction, "activate") { [weak self] value in
             guard let self, let value, self.canNavigate else { return }
@@ -150,6 +169,8 @@ final class CardWallet {
         rendering = true
         defer { rendering = false }
         let state = wallet
+        if case .reader(let card) = state.selected { renderCertificatePicker(card) }
+        else { renderCertificatePicker(nil) }
         let rebuildNeeded = pages.map(\.key) != state.pages.map(\.key)
         pages = state.pages
         if rebuildNeeded {
@@ -216,6 +237,36 @@ final class CardWallet {
         }
         lastSelected = selected.key
         fadeNeighbours()
+    }
+
+    /// Row zero is a prompt. GTK initially selects the first model entry, which must never authorize a certificate.
+    private func renderCertificatePicker(_ card: CardSlot?) {
+        updatingChoice = true
+        defer { updatingChoice = false }
+        guard let card, !card.certificateChoices.isEmpty else {
+            setVisible(certificateList, false)
+            if choiceKey != nil {
+                choiceKey = nil
+                choiceDERs.removeAll()
+                adw_combo_row_set_model(certificateRow.cast(), nil)
+            }
+            return
+        }
+        let ders = card.certificateChoices.map(\.der)
+        if choiceKey != card.key || choiceDERs != ders {
+            choiceKey = card.key
+            choiceDERs = ders
+            let labels = [L10n.text(.token_choose_certificate)] + card.certificateChoices.map(card.certificateLabel)
+            withCStringArray(labels) { strings in
+                let model = gtk_string_list_new(strings)!
+                adw_combo_row_set_model(certificateRow.cast(), model.opaque)
+                g_object_unref(model.raw)
+            }
+        }
+        let selected = card.certificate.flatMap { ders.firstIndex(of: $0.der) }.map { $0 + 1 } ?? 0
+        adw_combo_row_set_selected(certificateRow.cast(), UInt32(selected))
+        setSensitive(certificateRow, canNavigate)
+        setVisible(certificateList, true)
     }
 
     /// New pages have no snap points until GTK allocates them. An early

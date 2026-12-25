@@ -185,7 +185,7 @@ class AppContainer(
         .stateIn(scope, SharingStarted.Eagerly, AppStatus(StatusLight.Idle, WalletState(), busy = false))
 
     /** PIN-less certificate read of one card. The debug demo mode swaps it for fake cards. */
-    @Volatile private var certificateSource: (WalletCard) -> CertificateSummary = { signingService.certificate(it.readerId) }
+    @Volatile private var certificateSource: (WalletCard) -> List<CertificateSummary> = { signingService.certificates(it.readerId) }
 
     @Volatile private var followMonitor = true
 
@@ -214,7 +214,7 @@ class AppContainer(
         val result = runCatching { certificateSource(card) }
         result.exceptionOrNull()?.let { Log.w(TAG, "certificate read failed: ${it.javaClass.simpleName}") }
         // Ignored by WalletState when the card was removed or replaced meanwhile (generation check).
-        _wallet.update { w -> result.fold({ w.withCertificate(card, it) }, { w.withProblem(card, it) }) }
+        _wallet.update { w -> result.fold({ w.withCertificates(card, it) }, { w.withProblem(card, it) }) }
     }
 
     /** "Recitește cardul": forget what is known about the inserted cards and read them again. */
@@ -226,6 +226,10 @@ class AppContainer(
 
     fun selectCard(readerId: String) {
         _wallet.update { it.select(readerId) }
+    }
+
+    fun selectCertificate(card: WalletCard, certificate: CertificateSummary) {
+        _wallet.update { it.selectCertificate(card, certificate) }
     }
 
     /** Runs a card job with the blue status light on. */
@@ -267,9 +271,11 @@ class AppContainer(
         if (browserNfc.enabled.value) return browserNfc.cards()
         val wallet = _wallet.value
         val selected = wallet.selectedCard?.readerId
-        return wallet.readyCards.sortedByDescending { it.readerId == selected }.mapNotNull { card ->
-            card.certificate?.takeIf { it.der != null }?.let { BridgeCard(card.readerId, it) }
-        }.distinctBy { it.certificate.sha1Hex }
+        return wallet.cards.sortedByDescending { it.readerId == selected }.flatMap { card ->
+            card.certificates.mapNotNull { certificate ->
+                if (certificate.der == null) null else BridgeCard(card.readerId, certificate)
+            }
+        }
     }
 
     /**
@@ -289,7 +295,7 @@ class AppContainer(
         setComputerSigningActive(false)
         readerMonitor.stop()
         followMonitor = false
-        certificateSource = source
+        certificateSource = { listOf(source(it)) }
         _wallet.value = state
     }
 

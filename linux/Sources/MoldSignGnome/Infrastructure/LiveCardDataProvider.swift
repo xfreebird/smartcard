@@ -16,9 +16,10 @@ final class LiveCardDataProvider: CardDataProviding {
         queue.async { [service, vault] in
             let result: CardReadResult
             do {
-                let certificate = try service.readCertificate(reader: reader)
-                result = CardReadResult(certificate: certificate,
-                                        hasStoredPIN: !certificate.isEPass2003 && vault.hasPIN(certID: certificate.sha1Hex))
+                let certificates = try service.readCertificates(reader: reader)
+                let hasPIN = certificates.count == 1 && !certificates[0].isEPass2003
+                    && vault.hasPIN(certID: certificates[0].sha1Hex)
+                result = CardReadResult(certificates: certificates, hasStoredPIN: hasPIN)
             } catch {
                 result = CardReadResult(problem: UserFacingError.describe(error).message)
             }

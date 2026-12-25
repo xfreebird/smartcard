@@ -621,6 +621,8 @@ final class AppControllerTests: GnomeTestCase {
         var request = BridgeRequest(origin: "https://msign.gov.md", operation: .signPDF, documentName: "request.pdf",
                                     format: "PAdES", pinIncluded: true)
         request.certificateSHA1 = h.controller.certificate?.sha1Hex
+        request.tokenCertificateDER = h.controller.certificate?.der
+        request.tokenReader = h.controller.selectedCard?.reader
         request.isEPass2003 = true
         request.requiresNativePIN = true
         h.bridge.authorize?(request) { decision = $0 }
@@ -666,16 +668,109 @@ final class AppControllerTests: GnomeTestCase {
         XCTAssertEqual(h.pinRequests.count, 2)
     }
 
+    func testEPass2003MultipleCertificatesRequireSelectionAndKeepExactDERUntilRemoval() throws {
+        let h = make()
+        let choices = Fixtures.tokenChoices
+        h.cardData.multiple[Fixtures.readers[0]] = choices
+        h.controller.setExperimentalTokensEnabled(true)
+        let card = try XCTUnwrap(h.controller.selectedCard)
+        let file = try pdf()
+        h.controller.addFiles([file.path])
+        XCTAssertEqual(h.controller.status, .chooseCertificate(reader: card.reader))
+        XCTAssertNil(h.controller.certificate)
+        h.controller.signAll()
+        XCTAssertTrue(h.pinRequests.isEmpty)
+        var rejected = false
+        h.controller.signAgentPDF(Data(), name: "agent.pdf", stagingURL: file, authorized: { true },
+                                  willSign: { XCTFail("No certificate selected") }) { result in
+            if case .failure = result { rejected = true }
+        }
+        XCTAssertTrue(rejected)
+        XCTAssertTrue(h.stamps.isEmpty)
+        h.controller.selectCertificate(Data("unlisted".utf8), on: card.key)
+        XCTAssertFalse(h.controller.canSign)
+        h.controller.selectCertificate(choices[1].der, on: card.key)
+        XCTAssertTrue(h.controller.canSign)
+        h.controller.signAll()
+        h.controller.selectCertificate(choices[0].der, on: card.key)
+        let prompt = try XCTUnwrap(h.pinRequests.first)
+        XCTAssertTrue(prompt.request.purpose.contains(choices[1].der.sha256().hexString.prefix(16)))
+        prompt.answer(PinEntry(pin: "Test#A", remember: false))
+        XCTAssertTrue(h.settle(until: { !h.controller.isSigning }, timeout: 3))
+        XCTAssertEqual(h.signer.certificates, [choices[1]])
+        XCTAssertEqual(h.signer.signed.first?.reader, card.reader)
+        XCTAssertEqual(h.controller.certificate, choices[1])
+        h.insert(1, generation: 2)
+        h.controller.selectCertificate(choices[1].der, on: card.key)
+        XCTAssertNil(h.controller.certificate, "Reinsertion invalidates the old picker")
+        h.cardData.multiple[card.reader] = [choices[0]]
+        h.controller.rereadCards()
+        XCTAssertEqual(h.controller.certificate, choices[0])
+    }
+
+    func testEPass2003BrowserBindsReaderAndDERWithoutChangingTheWallet() throws {
+        let h = make()
+        let choices = Fixtures.tokenChoices
+        h.cardData.multiple[Fixtures.readers[0]] = choices
+        h.controller.setExperimentalTokensEnabled(true)
+        let card = try XCTUnwrap(h.controller.selectedCard)
+        h.controller.selectCertificate(choices[0].der, on: card.key)
+        h.controller.setBridgeEnabled(true)
+        var request = BridgeRequest(origin: "https://msign.gov.md", operation: .signPDF, documentName: "request.pdf",
+                                    format: "PAdES", pinIncluded: true)
+        request.isEPass2003 = true
+        request.requiresNativePIN = true
+        request.certificateSHA1 = choices[1].sha1Hex
+        request.tokenCertificateDER = choices[1].der
+        request.tokenReader = Fixtures.readers[1]
+        var decision: BridgeDecision?
+        h.bridge.authorize?(request) { decision = $0 }
+        guard case .deny? = decision else { return XCTFail("Wrong reader") }
+        request.tokenReader = card.reader
+        request.tokenCertificateDER = choices[0].der
+        decision = nil
+        h.bridge.authorize?(request) { decision = $0 }
+        guard case .deny? = decision else { return XCTFail("Wrong certificate") }
+        XCTAssertTrue(h.consents.isEmpty)
+        request.tokenCertificateDER = choices[1].der
+        h.bridge.authorize?(request) { decision = $0 }
+        let consent = try XCTUnwrap(h.consents.first)
+        XCTAssertTrue(consent.request.holder.contains(choices[1].der.sha256().hexString.prefix(16)))
+        consent.answer(.sign)
+        let prompt = try XCTUnwrap(h.pinRequests.first)
+        XCTAssertTrue(prompt.request.purpose.contains(choices[1].der.sha256().hexString.prefix(16)))
+        prompt.answer(PinEntry(pin: "Test#A", remember: false))
+        guard case .allow(_, let sha, nil)? = decision else { return XCTFail("Expected native approval") }
+        XCTAssertEqual(sha, choices[1].sha1Hex)
+        h.bridge.onSignResult?(request, nil)
+        XCTAssertEqual(h.controller.certificate, choices[0])
+        decision = nil
+        h.bridge.authorize?(request) { decision = $0 }
+        try XCTUnwrap(h.consents.last).answer(.sign)
+        h.insert(1, generation: 2)
+        try XCTUnwrap(h.pinRequests.last).answer(PinEntry(pin: "Test#A", remember: false))
+        guard case .deny? = decision else { return XCTFail("Changed insertion invalidates consent") }
+    }
+
     func testEPass2003MCPApprovalRequiresAFreshTokenPIN() throws {
         let h = tokenHarness()
+        let choices = Fixtures.tokenChoices
+        h.cardData.multiple[Fixtures.readers[0]] = choices
+        h.controller.rereadCards()
+        let card = try XCTUnwrap(h.controller.selectedCard)
+        h.controller.selectCertificate(choices[1].der, on: card.key)
         var started = false
         var result: Result<Data, Error>?
         h.controller.signAgentPDF(Data("%PDF-1.4".utf8), name: "example.pdf", stagingURL: folder.appendingPathComponent("example.pdf"),
                                   authorized: { true }, willSign: { started = true }, completion: { result = $0 })
         try XCTUnwrap(h.stamps.first).answer(.proceed(nil))
-        try XCTUnwrap(h.approvals.first).answer(true)
+        let approval = try XCTUnwrap(h.approvals.first)
+        XCTAssertTrue(approval.body.contains(choices[1].der.sha256().hexString))
+        XCTAssertTrue(approval.body.contains(card.certificateLabel(choices[1])))
+        approval.answer(true)
         let prompt = try XCTUnwrap(h.pinRequests.first)
         XCTAssertTrue(prompt.request.isEPass2003)
+        XCTAssertTrue(prompt.request.purpose.contains(choices[1].der.sha256().hexString.prefix(16)))
         XCTAssertFalse(prompt.request.canRemember)
         prompt.answer(nil)
         XCTAssertFalse(started)

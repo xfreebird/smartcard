@@ -10,6 +10,7 @@ final class SimulatedEPass2003: CardTransport {
     private(set) var calls = 0
     private(set) var pinAttempts = 0
     private(set) var signatures = 0
+    private(set) var selectedHandle: UInt16?
     private(set) var disconnected = false
     private(set) var powerCycles = 0
     private(set) var readOffsets: [Int] = []
@@ -25,15 +26,19 @@ final class SimulatedEPass2003: CardTransport {
     private var key = Data(), counter = Data(), expectedHost = Data()
     private var selectedFile = Data()
     private let fixture: EPass2003Fixture
+    private let signers: [UInt16: TestIdentity]
 
-    init() throws {
-        var files = try EPass2003Fixture(certificate: TestIdentity.shared.certDER)
+    init(identities: [TestIdentity] = [.shared], includeMap: Bool = false,
+         configure: (inout EPass2003Fixture) -> Void = { _ in }) throws {
+        var files = try EPass2003Fixture(certificates: identities.map(\.certDER), includeMap: includeMap)
+        signers = Dictionary(uniqueKeysWithValues: zip([UInt16(0xA020), 0xA040], identities))
         // Match the observed 2372-byte EF size so READ BINARY needs a second chunk.
         guard var cert = files.files[0x24C0], cert.count <= 2372 - 8 else { throw Failure.unexpectedCommand }
         let filler = 2372 - 8 - cert.count
         cert += Data([1, 0, 0, 0x80, UInt8(filler & 255), UInt8(filler >> 8), 0, 0])
         cert += Data(count: filler)
         files.files[0x24C0] = cert
+        configure(&files)
         fixture = files
     }
 
@@ -156,7 +161,11 @@ final class SimulatedEPass2003: CardTransport {
             guard body == Data(hex: "945DE9F70123B826") else { return (Data(), 0x63C2) }
             phase = .verified
             return (Data(), 0x9000)
-        case (.verified, 0x22) where header == Data(hex: "0C2241B8") && body == Data(hex: "8001848102A020") && le == nil:
+        case (.verified, 0x22) where header == Data(hex: "0C2241B8") && le == nil:
+            guard body.count == 7, body.starts(with: Data(hex: "8001848102")) else { throw Failure.unexpectedCommand }
+            let handle = UInt16(body[5]) << 8 | UInt16(body[6])
+            guard signers[handle] != nil else { throw Failure.unexpectedCommand }
+            selectedHandle = handle
             phase = .selected
             return (Data(), 0x9000)
         case (.selected, 0x2A) where header == Data(hex: "0C2A8086") && le == 0:
@@ -168,9 +177,10 @@ final class SimulatedEPass2003: CardTransport {
             guard (info.count == 51 && info.starts(with: Data(hex: "3031300D060960864801650304020105000420"))) ||
                   (info.count == 35 && info.starts(with: Data(hex: "3021300906052B0E03021A05000414")))
             else { throw Failure.unexpectedCommand }
+            guard let selectedHandle, let signer = signers[selectedHandle] else { throw Failure.unexpectedCommand }
             phase = .done
             signatures += 1
-            var signature = TestIdentity.shared.sign(digestInfo: info)
+            var signature = signer.sign(digestInfo: info)
             if incorrectSignature { signature[0] ^= 1 }
             return (signature, 0x9000)
         default:

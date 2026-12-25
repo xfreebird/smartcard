@@ -221,7 +221,7 @@ internal sealed record CliOptions
             if (Command != "cert" && (!ExperimentalTokens || SigningCertificate is null))
                 throw new UsageException("ePass2003 signing requires --experimental-tokens and --signing-certificate SHA256.");
         }
-        var acceptsFingerprint = Command is "sign" or "xades" || EPass2003 && Command is ("sign-hex" or "cms-for-hash");
+        var acceptsFingerprint = Command is "sign" or "xades" || EPass2003 && Command is ("cert" or "sign-hex" or "cms-for-hash");
         if (SigningCertificate is not null &&
             (!acceptsFingerprint || SigningCertificate.Length != 64 || !SigningCertificate.All(Uri.IsHexDigit)))
             throw new UsageException("Use --signing-certificate with a full SHA-256 fingerprint for signing.");

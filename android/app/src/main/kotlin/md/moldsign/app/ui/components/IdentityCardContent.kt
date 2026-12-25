@@ -18,4 +18,5 @@ data class IdentityCardContent(
     val portrait: ImageBitmap? = null,
     val documentExpiry: Boolean = false,
     val savedCopy: Boolean = false,
+    val needsCertificateChoice: Boolean = false,
 )

@@ -26,6 +26,10 @@ public struct BridgeRequest: Sendable {
     public internal(set) var contactlessCard = false
     /// Set from a locally discovered certificate. The website cannot opt itself into a token PIN.
     public internal(set) var isEPass2003 = false
+    /// Only set for a local token after resolving the request to one exact live credential.
+    public internal(set) var tokenCertificateDER: Data?
+    public internal(set) var tokenReader: String?
+    var requestedCertificateDER: Data?
     /// Requested digest ("SHA-1" / "SHA-256"); honoured for XAdES (R-11).
     public internal(set) var algorithm: String? = nil
     /// `use_pin_session` of a multi-document portal batch: the first document's session id (MAC-19).

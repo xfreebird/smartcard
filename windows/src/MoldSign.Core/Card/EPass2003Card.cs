@@ -13,7 +13,7 @@ internal sealed class EPass2003Card
     private static readonly byte[] s_atr = Hex.Decode("3B9F958131FE9F006646530540081871DF000000000053");
     private static readonly byte[] s_application = Hex.Decode("6F2882023800830220038410454E544552534146452D4553504B00008502007F86089090FF96FFFFFFFF");
     private readonly ICardTransport _transport;
-    private readonly byte[] _certificate;
+    private readonly IReadOnlyList<EPass2003Objects> _identities;
     private readonly byte[] _issuer;
     private readonly byte[] _root;
     private int _consumed;
@@ -22,7 +22,10 @@ internal sealed class EPass2003Card
     internal static bool IsValidPin(string pin) =>
         pin is { Length: >= 4 and <= 16 } && pin.All(c => c is >= ' ' and <= '~');
 
-    internal byte[] Certificate => (byte[])_certificate.Clone();
+    internal IReadOnlyList<byte[]> Certificates => _identities.Select(identity => identity.Certificate).ToArray();
+
+    internal byte[] Certificate => _identities.Count == 1 ? _identities[0].Certificate :
+        throw new CardException(CardErrorKind.CardChanged, "Select an ePass2003 signing certificate.");
 
     internal EPass2003Card(ICardTransport transport, bool enabled)
         : this(transport, enabled, ChainCertificates.MdqSign, ChainCertificates.MdTrustCa) { }
@@ -35,24 +38,26 @@ internal sealed class EPass2003Card
         _transport = transport;
         _issuer = (byte[])issuer.Clone();
         _root = (byte[])root.Clone();
+        IReadOnlyList<EPass2003Objects> objects;
         transport.BeginExclusive(required: true);
         try
         {
             using var channel = new EPass2003Channel(transport);
-            _certificate = ReadObjects(channel).Certificate;
+            objects = ReadObjects(channel);
         }
         finally { transport.EndExclusive(); }
-        VerifyIdentity();
+        _identities = objects.Where(identity => IsEligible(identity.Certificate)).ToArray();
+        if (_identities.Count == 0) throw InvalidIdentity();
     }
 
     /// <summary>Offline chain and validity check against the pinned MDQSign path. No online revocation claim.</summary>
-    private void VerifyIdentity()
+    private bool IsEligible(byte[] certificate)
     {
         try
         {
             using var root = SigningAsn.Certificate(_root);
             using var issuer = SigningAsn.Certificate(_issuer);
-            using var leaf = SigningAsn.Certificate(_certificate);
+            using var leaf = SigningAsn.Certificate(certificate);
             using var chain = new X509Chain();
             chain.ChainPolicy.TrustMode = X509ChainTrustMode.CustomRootTrust;
             chain.ChainPolicy.CustomTrustStore.Add(root);
@@ -60,17 +65,20 @@ internal sealed class EPass2003Card
             chain.ChainPolicy.DisableCertificateDownloads = true;
             chain.ChainPolicy.RevocationMode = X509RevocationMode.NoCheck;
             var now = DateTime.UtcNow;
-            if (now >= leaf.NotBefore.ToUniversalTime() && now <= leaf.NotAfter.ToUniversalTime() &&
-                !leaf.Extensions.OfType<X509BasicConstraintsExtension>().Any(x => x.CertificateAuthority) &&
-                chain.Build(leaf) && chain.ChainElements.Count == 3 &&
+            if (now < leaf.NotBefore.ToUniversalTime() || now > leaf.NotAfter.ToUniversalTime() ||
+                leaf.Extensions.OfType<X509BasicConstraintsExtension>().Any(x => x.CertificateAuthority))
+                return false;
+            if (chain.Build(leaf) && chain.ChainElements.Count == 3 &&
                 chain.ChainElements[1].Certificate.RawDataMemory.Span.SequenceEqual(_issuer) &&
-                chain.ChainElements[2].Certificate.RawDataMemory.Span.SequenceEqual(_root)) return;
+                chain.ChainElements[2].Certificate.RawDataMemory.Span.SequenceEqual(_root)) return true;
+            // A foreign credential can coexist with ours. A failed check for our own issuer is fatal.
+            if (!leaf.IssuerName.RawData.AsSpan().SequenceEqual(issuer.SubjectName.RawData)) return false;
         }
-        catch (CryptographicException) { /* Invalid identity. Do not expose certificate details. */ }
-        throw new CardException(CardErrorKind.UnexpectedResponse, "Expected a valid MDQSign ePass2003 certificate.");
+        catch (CryptographicException) { /* Do not expose certificate details. */ }
+        throw InvalidIdentity();
     }
 
-    private static EPass2003Objects ReadObjects(EPass2003Channel channel)
+    private static IReadOnlyList<EPass2003Objects> ReadObjects(EPass2003Channel channel)
     {
         var df = channel.Send(0xA4, 0, 0, [0x20, 3], le: 0);
         if (!df.AsSpan().SequenceEqual(s_application))
@@ -95,7 +103,7 @@ internal sealed class EPass2003Card
             }
             return result;
         }
-        return EPass2003Objects.Load(Read(0x6F01, 1500), Read);
+        return EPass2003Objects.LoadAll(Read(0x6F01, 1500), Read);
     }
 
     internal static void ValidateDigestInfo(byte[] digestInfo)
@@ -117,8 +125,10 @@ internal sealed class EPass2003Card
 
     internal byte[] Sign(byte[] digestInfo, string pin, byte[] expectedCertificate)
     {
-        if (Interlocked.Exchange(ref _consumed, 1) != 0 || !_certificate.AsSpan().SequenceEqual(expectedCertificate))
+        if (Interlocked.Exchange(ref _consumed, 1) != 0 || expectedCertificate is not { Length: > 0 and <= 4096 })
             throw Changed();
+        var expected = (byte[])expectedCertificate.Clone();
+        var selected = _identities.SingleOrDefault(identity => identity.Matches(expected)) ?? throw Changed();
         if (!IsValidPin(pin)) throw new CardException(CardErrorKind.InvalidPinFormat, "Invalid ePass2003 PIN format.");
         var info = (byte[])digestInfo.Clone();
         var block = SignatureBlock(info);
@@ -126,14 +136,14 @@ internal sealed class EPass2003Card
         try
         {
             using var channel = new EPass2003Channel(_transport);
-            var live = ReadObjects(channel);
-            if (!_certificate.AsSpan().SequenceEqual(live.Certificate)) throw Changed();
-            VerifyIdentity();
+            // Re-read during this transaction. A matching leaf moved to a different key is a card change.
+            var live = ReadObjects(channel).SingleOrDefault(selected.SameBinding) ?? throw Changed();
+            if (!IsEligible(expected)) throw Changed();
             Authenticate(channel, pin);
             byte[] mse = [0x80, 1, 0x84, 0x81, 2, (byte)(live.PrivateHandle >> 8), (byte)live.PrivateHandle];
             if (channel.Send(0x22, 0x41, 0xB8, mse).Length != 0) throw Invalid();
             var signature = channel.Send(0x2A, 0x80, 0x86, block, le: 0);
-            if (signature.Length != 256 || !PhoneSignerDigestPolicy.Verify(signature, info, _certificate))
+            if (signature.Length != 256 || !PhoneSignerDigestPolicy.Verify(signature, info, expected))
                 throw new CardException(CardErrorKind.UnexpectedResponse, "ePass2003 signature did not verify.");
             return signature;
         }
@@ -160,6 +170,9 @@ internal sealed class EPass2003Card
         }
         finally { CryptographicOperations.ZeroMemory(answer); }
     }
+
+    private static CardException InvalidIdentity() =>
+        new(CardErrorKind.UnexpectedResponse, "Expected a valid MDQSign ePass2003 certificate.");
 
     private static CardException Changed() =>
         new(CardErrorKind.CardChanged, "The selected ePass2003 changed or this signing session has ended.");

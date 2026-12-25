@@ -294,6 +294,43 @@ final class PageTests: GnomeTestCase {
         XCTAssertEqual(h.controller.selectedReaderName, Fixtures.readers[1])
     }
 
+    func testEPass2003WalletRequiresAnExplicitChoiceAndShowsExpiryAndFingerprint() throws {
+        let (h, main) = window(cards: 1)
+        let choices = Fixtures.tokenChoices
+        h.cardData.multiple[Fixtures.readers[0]] = choices
+        h.controller.setExperimentalTokensEnabled(true)
+        GTKTest.pump()
+        let wallet = main.signPage.wallet.root
+        let row = try XCTUnwrap(GTKTest.rows(wallet, titled: L10n.text(.ui_signing_certificate)).first)
+        XCTAssertTrue(gtk_widget_is_visible(row) != 0)
+        XCTAssertEqual(adw_combo_row_get_selected(row.cast()), 0)
+        XCTAssertNil(h.controller.certificate)
+        let card = try XCTUnwrap(h.controller.selectedCard)
+        for cert in choices {
+            let label = card.certificateLabel(cert)
+            XCTAssertTrue(label.contains(Format.cardDate(try XCTUnwrap(cert.notAfter))))
+            XCTAssertTrue(label.contains(cert.der.sha256().hexString.prefix(16)))
+            XCTAssertFalse(label.contains(cert.sha1Hex))
+        }
+        adw_combo_row_set_selected(row.cast(), 2)
+        GTKTest.pump()
+        XCTAssertEqual(h.controller.certificate, choices[1])
+        presentCardSettings(parent: main.window.widget, controller: h.controller)
+        GTKTest.pump(0.5)
+        let details = try XCTUnwrap(GTKTest.visibleDialog(main.window)).cast(GtkWidget.self)
+        let hash = try XCTUnwrap(GTKTest.rows(details, titled: L10n.text(.cert_label_sha_256_fingerprint)).first)
+        XCTAssertTrue(gtk_widget_get_visible(hash) != 0)
+        XCTAssertEqual(String(cString: try XCTUnwrap(adw_action_row_get_subtitle(hash.cast()))), choices[1].der.sha256().hexString)
+        GTKTest.dismissDialogs(main.window)
+        adw_combo_row_set_selected(row.cast(), 1)
+        GTKTest.pump()
+        XCTAssertEqual(h.controller.certificate, choices[0])
+        h.controller.rereadCards()
+        GTKTest.pump()
+        XCTAssertNil(h.controller.certificate)
+        XCTAssertEqual(adw_combo_row_get_selected(row.cast()), 0)
+    }
+
     func testCardDialogShowsTheCertificateAndSavedPIN() throws {
         let (h, main) = window(cards: 2)
         h.vault.stored["cert0"] = "1234"

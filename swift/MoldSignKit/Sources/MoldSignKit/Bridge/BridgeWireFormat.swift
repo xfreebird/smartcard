@@ -90,10 +90,57 @@ enum BridgeWireFormat {
         (try? JSONSerialization.jsonObject(with: body)) as? [String: Any] ?? [:]
     }
 
-    static func certModel(fromJSON m: [String: Any]) -> Data? {
-        guard let c = m["certificate"] as? [String: Any],
-              let b64 = c["certificateBase64"] as? String, !b64.isEmpty else { return nil }
-        return Data(base64Encoded: b64)
+    /// A missing selection permits the ordinary card chooser. A broken selection
+    /// must stop before even looking up a kept session or prompting for a PIN.
+    static func signingCertificate(json: [String: Any], xml: Data? = nil) throws -> Data? {
+        var encoded: [String] = []
+        var ids: [String] = []
+        if let xml {
+            // Accept the same plain leaf elements as the desktop file routes.
+            // A malformed or unsupported selector must not disappear during extraction.
+            let text = String(decoding: xml, as: UTF8.self)
+            func values(_ name: String) throws -> [String] {
+                let fields = xmlFields(xml, name)
+                let openings = try NSRegularExpression(pattern: #"<(?:[\w.-]+:)?\#(name)\b"#)
+                guard openings.numberOfMatches(in: text, range: NSRange(text.startIndex..., in: text)) == fields.count,
+                      fields.count <= 1 else { throw CardError.cardChanged }
+                return fields
+            }
+            encoded = try values("certificateBase64")
+            ids = try values("certificateId")
+        } else {
+            if let flat = json["certificateBase64"] {
+                guard let value = flat as? String, !value.isEmpty else { throw CardError.cardChanged }
+            }
+            var models = [json]
+            if let field = json["certificate"], !(field is NSNull), field as? String != "" {
+                guard let model = field as? [String: Any] else { throw CardError.cardChanged }
+                if !model.isEmpty {
+                    guard let value = model["certificateBase64"] as? String,
+                          !value.isEmpty || model.count == 1 else { throw CardError.cardChanged }
+                    models.append(model)
+                }
+            }
+            for model in models {
+                if let field = model["certificateBase64"] {
+                    guard let value = field as? String else { throw CardError.cardChanged }
+                    encoded.append(value)
+                }
+                if let field = model["certificateId"] {
+                    guard let id = field as? String else { throw CardError.cardChanged }
+                    ids.append(id)
+                }
+            }
+        }
+        if ids.isEmpty && encoded.allSatisfy(\.isEmpty) { return nil }
+        guard let base64 = encoded.first, encoded.allSatisfy({ $0 == base64 }),
+              let der = Data(base64Encoded: base64.filter { !$0.isWhitespace }),
+              try DER.element(der, at: 0).range.upperBound == der.count,
+              ids.allSatisfy({ $0.lowercased() == der.sha1().hexString.lowercased() }) else {
+            throw CardError.cardChanged
+        }
+        _ = try CertFields(der)
+        return der
     }
 
     static func queryItems(_ fullPath: String) -> [String: String] {

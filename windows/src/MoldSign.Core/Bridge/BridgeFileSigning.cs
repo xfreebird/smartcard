@@ -21,10 +21,11 @@ public sealed class BridgeFileSigner(SigningService signing) : IBridgeFileSigner
     {
         if (request.Pdf)
             signing.SignPdf(request.Files.Single(), request.Destination, consent, "MoldSign Desktop Suite",
-                card.Reader, card.Certificate.Sha1, request.Stamp);
+                card.Reader, card.Certificate.Sha1, request.Stamp, expectedCertificateSha256: card.Certificate.Sha256);
         else
             signing.SignXades(request.Files, Format(request), request.Packaging, request.Destination, consent,
-                "MoldSign Desktop Suite", card.Reader, card.Certificate.Sha1, request.Algorithm);
+                "MoldSign Desktop Suite", card.Reader, card.Certificate.Sha1, request.Algorithm,
+                expectedCertificateSha256: card.Certificate.Sha256);
         return request.Destination;
     }
 

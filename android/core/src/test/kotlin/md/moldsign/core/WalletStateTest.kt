@@ -67,6 +67,44 @@ class WalletStateTest {
     }
 
     @Test
+    fun multipleTokenCredentialsNeedAChoiceBoundToTheReaderGenerationAndDer() {
+        val (wallet, reads) = WalletState().reconcile(listOf(card("a", 1), card("b", 2)))
+        val first = CertificateSummary.parse(SimulatedEPass2003.first.certificate).copy(isEPass2003 = true)
+        val second = CertificateSummary.parse(SimulatedEPass2003.second.certificate).copy(isEPass2003 = true)
+        val choices = listOf(first, second)
+        val pending = wallet.withCertificates(reads[0], choices).withCertificates(reads[1], choices)
+        val current = requireNotNull(pending.selectedCard)
+        assertTrue(current.needsCertificateChoice && !current.isReady && !current.isReading)
+        assertEquals(choices, current.certificates)
+        assertTrue(pending.readyCards.isEmpty())
+        assertTrue(pending.selectCertificate(reads[1], second).readyCards.isEmpty())
+        assertNull(pending.selectCertificate(current, first.copy(der = certA.der)).selectedCard?.certificate)
+        assertNull(pending.selectCertificate(current, first.copy(isEPass2003 = false)).selectedCard?.certificate)
+        val selected = pending.selectCertificate(current, second.copy(der = second.der?.copyOf()))
+        assertSame(second, selected.readyCards.single().certificate)
+        assertEquals(choices, selected.selectedCard?.certificates)
+        assertEquals(first, selected.selectCertificate(current, first).selectedCard?.certificate)
+        val reread = selected.forgetCertificates().state
+        assertTrue(reread.cards.all { it.isReading && it.certificates.isEmpty() })
+        val (replacement, fresh) = selected.reconcile(listOf(card("a", 3)))
+        val renewed = replacement.withCertificates(fresh.single(), choices)
+        assertNull(renewed.selectCertificate(current, second).selectedCard?.certificate)
+        assertTrue(renewed.selectedCard!!.needsCertificateChoice)
+    }
+
+    @Test
+    fun anUnusableChoiceListNeverMakesTheReaderReady() {
+        val (wallet, reads) = WalletState().reconcile(listOf(card("a", 1)))
+        val one = certA.copy(isEPass2003 = true)
+        val two = certB.copy(isEPass2003 = true)
+        for (choices in listOf(emptyList(), listOf(one, one), listOf(one, certB), listOf(one, two.copy(der = null)))) {
+            val refused = wallet.withCertificates(reads.single(), choices)
+            assertTrue(refused.selectedCard?.problem is CardError.Protocol)
+            assertTrue(refused.selectedCard!!.certificates.isEmpty())
+        }
+    }
+
+    @Test
     fun rereadForgetsEveryCertificate() {
         val (s1, read) = WalletState().reconcile(listOf(card("a", 1), card("b", 2)))
         val s2 = s1.withCertificate(read[0], certA).withProblem(read[1], CardError.CardStateStuck())
