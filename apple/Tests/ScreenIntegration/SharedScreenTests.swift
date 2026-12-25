@@ -28,8 +28,8 @@ final class SharedScreenTests: XCTestCase {
     #if os(iOS) || APP_STORE
     @MainActor func testCryptoMateIsRecognizedWithoutACredentialOrPINPrompt() async {
         let unsupported = AppModel.describe(UnsupportedTokenError(family: .cryptoMate64))
-        XCTAssertTrue(unsupported.message.contains(TokenFamily.cryptoMate64.displayName))
-        let certificate = SigningService.CertificateSummary(der: Data(), isCryptoMateClient: true)
+        XCTAssertEqual(unsupported.messageText, .formatted(.token_recognized_unsupported, "ACS CryptoMate64"))
+        let certificate = SigningService.CertificateSummary(der: ChainCerts.mdQSign, isCryptoMateClient: true)
         XCTAssertNil(certificate.tokenPIN)
         var slot = CardSlot(reader: "Fixture", generation: 1)
         XCTAssertThrowsError(try slot.setCertificates([certificate]))
