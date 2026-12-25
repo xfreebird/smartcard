@@ -30,7 +30,9 @@
 
   <ItemGroup>
     <FrameworkReference Include="Microsoft.AspNetCore.App" />
+    <Compile Include="../../src/MoldSign.App/Controls/UsbTokenContent.cs" Link="UsbTokenContent.cs" />
     <Compile Include="../../src/MoldSign.App/Presentation/PhoneDetailsOffer.cs" Link="PhoneDetailsOffer.cs" />
+    <Compile Include="../../src/MoldSign.App/Presentation/UsbTokenPresentation.cs" Link="UsbTokenPresentation.cs" />
     <Compile Include="../../src/MoldSign.App/Services/CardPortrait.Png.cs" Link="CardPortrait.Png.cs" Condition="'$(TargetFramework)' == 'net10.0-windows10.0.19041.0'" />
     <Compile Include="../../src/MoldSign.App/Services/BridgeHost.cs" Link="BridgeHost.cs" />
     <Compile Include="../../src/MoldSign.App/Services/ICardDataProvider.cs" Link="ICardDataProvider.cs" />

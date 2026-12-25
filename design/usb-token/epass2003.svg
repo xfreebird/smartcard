@@ -1,0 +1,48 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 600 180" width="600" height="180">
+  <title>Feitian ePass2003 USB</title>
+  <defs>
+    <linearGradient id="shell" x2="0" y2="1">
+      <stop stop-color="#a7c6ed"/><stop offset=".05" stop-color="#44628f"/>
+      <stop offset=".16" stop-color="#223962"/><stop offset=".38" stop-color="#0e1f3e"/>
+      <stop offset=".6" stop-color="#050e20"/><stop offset=".82" stop-color="#101f3c"/>
+      <stop offset=".95" stop-color="#294871"/><stop offset="1" stop-color="#0c1633"/>
+    </linearGradient>
+    <linearGradient id="cap" x2="0" y2="1">
+      <stop stop-color="#aecdf1"/><stop offset=".1" stop-color="#5174a1"/>
+      <stop offset=".42" stop-color="#233c63"/><stop offset=".58" stop-color="#0d1e39"/>
+      <stop offset=".82" stop-color="#20395a"/><stop offset="1" stop-color="#5476a1"/>
+    </linearGradient>
+    <linearGradient id="shine" x2="0" y2="1">
+      <stop stop-color="#e3f1ff" stop-opacity=".52"/><stop offset="1" stop-color="#83b4ee" stop-opacity="0"/>
+    </linearGradient>
+    <linearGradient id="label" x2="0" y2="1">
+      <stop stop-color="#4bce8c"/><stop offset=".45" stop-color="#198159"/>
+      <stop offset="1" stop-color="#025133"/>
+    </linearGradient>
+    <path id="body" fill-rule="evenodd" d="M161 6H353C494 6 593 31 593 90S494 174 353 174H161ZM552 64a10 10 0 0 0-10 10v32a10 10 0 0 0 20 0V74a10 10 0 0 0-10-10Z"/>
+  </defs>
+  <!-- Translucent connector cover and the contacts underneath it. -->
+  <path fill="url(#cap)" stroke="#94b4de" stroke-width="3" d="M161 6H22Q6 6 6 22V158Q6 174 22 174H161Z"/>
+  <path fill="#000717" opacity=".46" d="M160 33H33V147H160Z"/>
+  <g fill="#080f20" opacity=".85" stroke="#43618a" stroke-width="2">
+    <rect x="65" y="48" width="24" height="28" rx="4"/>
+    <rect x="105" y="48" width="24" height="28" rx="4"/>
+    <rect x="65" y="104" width="24" height="28" rx="4"/>
+    <rect x="105" y="104" width="24" height="28" rx="4"/>
+  </g>
+  <path fill="#85b0eb" opacity=".23" d="M12 22Q12 13 24 13H157V77H12Z"/>
+  <path fill="none" stroke="#9ebee4" stroke-width="6" opacity=".63" d="M8 48C62 53 62 127 8 132"/>
+  <path fill="#070f23" d="M143 8H164V172H143Z" opacity=".68"/>
+  <!-- Narrow highlights follow the moulded edges of the case and lanyard opening. -->
+  <use href="#body" fill="url(#shell)" stroke="#8cadd9" stroke-width="3"/>
+  <path fill="none" stroke="#030a18" stroke-width="9" d="M157 7V173"/>
+  <path fill="none" stroke="#5679a6" stroke-width="3" d="M166 10V170"/>
+  <path fill="none" stroke="#030a18" stroke-width="5" d="M269 8C289 38 244 44 244 90S289 142 269 172"/>
+  <path fill="none" stroke="#435d83" stroke-width="3" d="M274 9C294 38 250 44 250 90S294 142 274 171"/>
+  <path fill="url(#shine)" d="M170 14H375C469 14 553 29 572 64C464 38 337 51 170 53Z"/>
+  <path fill="none" stroke="#6793ce" stroke-width="4" opacity=".4" d="M174 158C412 165 494 157 544 133"/>
+  <path fill="none" stroke="#4b6795" stroke-width="5" d="M528 55Q507 90 528 125"/>
+  <ellipse cx="395" cy="91" rx="126" ry="49" fill="#040e20" stroke="#385277" stroke-width="4"/>
+  <ellipse cx="395" cy="91" rx="115" ry="39" fill="url(#label)" stroke="#64c491" stroke-width="2"/>
+  <text x="395" y="104" fill="#f3ffed" font-family="Arial,sans-serif" font-weight="bold" text-anchor="middle" font-size="37">ePass2003</text>
+</svg>

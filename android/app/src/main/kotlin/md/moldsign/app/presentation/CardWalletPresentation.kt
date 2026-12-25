@@ -13,25 +13,31 @@ import java.text.SimpleDateFormat
 import java.util.Locale
 
 @Composable
-fun WalletState.toCardWalletContent(): CardWalletContent {
+fun WalletState.toCardWalletContent(busy: Boolean = false): CardWalletContent {
     val content = cards.mapIndexed { index, card ->
         val cert = card.certificate
         val problem = card.problem?.let { errorText(it) }
         val (surname, given) = cert?.nameParts ?: ("" to "")
+        val token = TokenFamily.EPASS2003.displayName.takeIf { cert?.isEPass2003 == true || card.needsCertificateChoice }
+        val count = if (token != null) card.certificates.size else 0
+        val tokenBusy = token != null && busy && card.readerId == selectedCard?.readerId
+        val expiry = cert?.let { SimpleDateFormat(if (token != null) "dd.MM.yyyy" else "dd MM yyyy", Locale.ROOT).format(it.notAfter) }.orEmpty()
         val description = when {
             problem != null -> stringResource(R.string.wallet_problem_description, card.readerName, problem, index + 1, cards.size)
-            card.needsCertificateChoice -> stringResource(R.string.token_choose_certificate)
+            card.needsCertificateChoice -> "$count ${stringResource(R.string.token_signing_certificates)}. ${stringResource(R.string.token_choose_certificate)}"
             cert == null -> stringResource(R.string.wallet_reading_description, card.readerName, index + 1, cards.size)
-            else -> stringResource(R.string.wallet_card_description, cert.commonName,
-                SimpleDateFormat("dd MM yyyy", Locale.ROOT).format(cert.notAfter), index + 1, cards.size)
+            token != null -> listOf(cert.commonName, cert.issuerCommonName ?: "MDQSign",
+                "${stringResource(R.string.cert_label_valid_until)} $expiry",
+                stringResource(if (tokenBusy) R.string.step_signing else R.string.card_ready_to_sign)).joinToString(". ")
+            else -> stringResource(R.string.wallet_card_description, cert.commonName, expiry, index + 1, cards.size)
         }
-        val token = TokenFamily.EPASS2003.displayName.takeIf { cert?.isEPass2003 == true || card.needsCertificateChoice }
         val reader = if (token == null || card.readerName.contains("ePass2003", ignoreCase = true)) card.readerName
             else "$token · ${card.readerName}"
         IdentityCardContent(card.readerId, reader, cert?.commonName ?: card.readerName,
-            surname, given, cert?.let { SimpleDateFormat("dd MM yyyy", Locale.ROOT).format(it.notAfter) }.orEmpty(),
+            surname, given, expiry,
             cert?.issuerCommonName ?: "MDQSign", cert != null, problem, cardHueShift(cert?.sha1Hex),
-            if (token != null) "$token. $description" else description, needsCertificateChoice = card.needsCertificateChoice)
+            if (token != null) "$reader. $description" else description,
+            tokenCertificateCount = count, tokenBusy = tokenBusy)
     }
     val permission = readers.firstOrNull { it.state == ReaderSlot.State.PermissionRequired }
     val empty = readers.firstOrNull { it.state == ReaderSlot.State.Empty }

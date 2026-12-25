@@ -88,9 +88,10 @@ internal fun SigningIdentityHome(vm: MainViewModel, nfc: Boolean, idle: Boolean,
         // Reserve the reader face footprint while showing the NFC illustration, too.
         val cardHeight = (maxWidth - Tokens.S4 * 2 - 10.dp) / Tokens.IdCardRatio + 10.dp
         val shortWindow = androidx.compose.ui.platform.LocalConfiguration.current.screenHeightDp < 500
-        Spacer(Modifier.height(if (shortWindow) cardHeight else cardHeight.coerceAtLeast(244.dp)))
+        val token = !nfc && (reader?.certificate?.isEPass2003 == true || status.wallet.selectedCard?.needsCertificateChoice == true)
+        Spacer(Modifier.height(if (shortWindow || token) cardHeight else cardHeight.coerceAtLeast(244.dp)))
         if (!nfc) {
-            val wallet = status.wallet.toCardWalletContent()
+            val wallet = status.wallet.toCardWalletContent(status.busy)
             val content = if (expiry == null || reader == null) wallet else wallet.copy(
                 cards = wallet.cards.map { card ->
                     if (card.readerId == reader.readerId) card.copy(portrait = portrait,

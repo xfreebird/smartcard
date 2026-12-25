@@ -95,6 +95,7 @@ cp -a %{moldsign_stage}/. %{buildroot}/
 %{_datadir}/icons/hicolor/scalable/apps/md.moldsign.MoldSign.svg
 %{_datadir}/icons/hicolor/symbolic/apps/md.moldsign.MoldSign-symbolic.svg
 %{_datadir}/moldsign/localhost.p12
+%{_datadir}/moldsign/epass2003.png
 %{_datadir}/moldsign/PDFStamp
 %{_datadir}/moldsign/browser
 

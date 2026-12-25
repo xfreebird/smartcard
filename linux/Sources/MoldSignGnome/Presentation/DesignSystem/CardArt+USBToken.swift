@@ -1,0 +1,160 @@
+import CAdwaita
+import Foundation
+
+extension CardArt {
+    /// One immutable surface per process, loaded lazily on the GTK thread.
+    private static let usbKey: OpaquePointer? = {
+        let prefix = Bundle.main.executableURL?.resolvingSymlinksInPath().deletingLastPathComponent().deletingLastPathComponent()
+        let installed = prefix?.appendingPathComponent("share/moldsign/epass2003.png")
+        var source = URL(fileURLWithPath: #filePath)
+        for _ in 0..<6 { source.deleteLastPathComponent() }
+        let checkout = source.appendingPathComponent("design/usb-token/epass2003.png")
+        for url in [installed, checkout].compactMap({ $0 }) {
+            guard let image = cairo_image_surface_create_from_png(url.path) else { continue }
+            if cairo_surface_status(image) == CAIRO_STATUS_SUCCESS { return image }
+            cairo_surface_destroy(image)
+        }
+        return nil
+    }()
+
+    static var hasUSBTokenIllustration: Bool { usbKey != nil }
+
+    static func drawUSBToken(_ cr: OpaquePointer, width w: Double, height h: Double, face: Face, font: OpaquePointer?) {
+        let inset = w * 0.055, usable = w - 2 * inset
+        let pale = RGB(0xC5DAFF)
+        cairo_save(cr)
+        defer { cairo_restore(cr) }
+        roundedRect(cr, 0, 0, w, h, w * 0.045)
+        cairo_clip(cr)
+
+        let background = cairo_pattern_create_linear(0, h, w, 0)
+        for (position, color) in [(0.0, RGB(0x142751)), (0.55, RGB(0x1A4198)), (1.0, RGB(0x245CD3))] {
+            cairo_pattern_add_color_stop_rgb(background, position, color.r, color.g, color.b)
+        }
+        cairo_set_source(cr, background)
+        cairo_paint(cr)
+        cairo_pattern_destroy(background)
+
+        let rings = cairo_pattern_create_linear(0.48 * w, 0.55 * h, w, 0)
+        cairo_pattern_add_color_stop_rgba(rings, 0, 1, 1, 1, 0)
+        cairo_pattern_add_color_stop_rgba(rings, 1, 1, 1, 1, 0.17)
+        cairo_set_source(cr, rings)
+        cairo_set_line_width(cr, 0.7)
+        for index in 0..<17 {
+            cairo_new_sub_path(cr)
+            cairo_arc(cr, 0.89 * w, 0.13 * h, Double(42 + 9 * index) * w / 400, 0, 2 * .pi)
+        }
+        cairo_stroke(cr)
+        cairo_pattern_destroy(rings)
+        roundedRect(cr, 0.5, 0.5, w - 1, h - 1, 0.045 * w - 0.5)
+        cairo_set_source_rgba(cr, 1, 1, 1, 0.18)
+        cairo_set_line_width(cr, 1)
+        cairo_stroke(cr)
+
+        text(cr, "FEITIAN", x: inset, y: h * 0.107, size: max(10, w * 0.03), weight: PANGO_WEIGHT_SEMIBOLD,
+             color: pale, letterSpacing: 0.005 * w, font: font)
+        text(cr, "ePass2003", x: inset, y: h * 0.178, size: w * 0.066, weight: PANGO_WEIGHT_BOLD,
+             color: .white, maxWidth: w * 0.49, font: font)
+        if let key = usbKey {
+            let width = Double(cairo_image_surface_get_width(key)), height = Double(cairo_image_surface_get_height(key))
+            let scale = 0.37 * w / width
+            cairo_save(cr)
+            cairo_translate(cr, w * 0.753, h * 0.211)
+            cairo_rotate(cr, -.pi / 18)
+            cairo_scale(cr, scale, scale)
+            cairo_set_source_surface(cr, key, -width / 2, -height / 2)
+            cairo_pattern_set_filter(cairo_get_source(cr), CAIRO_FILTER_BEST)
+            cairo_paint(cr)
+            cairo_restore(cr)
+        }
+
+        let middle = h * 0.554
+        if let holder = face.tokenHolder {
+            // Leave space for two lines of a long name, with the issuer directly below.
+            let issuerSize = max(11, w * 0.035)
+            let issuer = L10n.text(.ui_issuer_2)
+            let issuerHeight = measure(cr, issuer, size: issuerSize, weight: PANGO_WEIGHT_NORMAL, font: font).h
+            let natural = measure(cr, holder, size: w * 0.06, weight: PANGO_WEIGHT_SEMIBOLD, font: font).w
+            let nameSize = w * 0.06 * max(0.76, min(1, usable / max(1, natural)))
+            if let name = layout(cr, holder, size: nameSize, weight: PANGO_WEIGHT_SEMIBOLD,
+                                 letterSpacing: 0, maxWidth: usable, font: font) {
+                defer { g_object_unref(name.raw) }
+                pango_layout_set_wrap(name, PANGO_WRAP_WORD_CHAR)
+                pango_layout_set_height(name, -2)
+                var nameHeight: Int32 = 0
+                pango_layout_get_pixel_size(name, nil, &nameHeight)
+                let gap = w * 0.011
+                let y = middle - (Double(nameHeight) + gap + issuerHeight) / 2
+                cairo_set_source_rgb(cr, 1, 1, 1)
+                cairo_move_to(cr, inset, y)
+                pango_cairo_show_layout(cr, name)
+                let issuerY = y + Double(nameHeight) + gap
+                let label = text(cr, issuer, x: inset, y: issuerY, size: issuerSize, weight: PANGO_WEIGHT_NORMAL,
+                                 color: pale, font: font)
+                let valueX = inset + label.w + 0.015 * w
+                text(cr, face.issuer ?? "—", x: valueX, y: issuerY, size: issuerSize, weight: PANGO_WEIGHT_MEDIUM,
+                     color: .white, maxWidth: w - inset - valueX, font: font)
+            }
+        } else {
+            let heading = L10n.text(.token_signing_certificates)
+            let radius = w * 0.034, gap = w * 0.024
+            let room = usable - 2 * radius - gap
+            let desired = w * 0.0525
+            let natural = measure(cr, heading, size: desired, weight: PANGO_WEIGHT_SEMIBOLD, font: font)
+            let size = desired * min(1, room / max(1, natural.w))
+            let bounds = measure(cr, heading, size: size, weight: PANGO_WEIGHT_SEMIBOLD, font: font)
+            text(cr, heading, x: inset, y: middle - bounds.h / 2, size: size, weight: PANGO_WEIGHT_SEMIBOLD,
+                 color: .white, maxWidth: room, font: font)
+            let badgeX = inset + min(bounds.w, room) + gap + radius
+            cairo_set_source_rgba(cr, 1, 1, 1, 0.17)
+            cairo_arc(cr, badgeX, middle, radius, 0, 2 * .pi)
+            cairo_fill(cr)
+            let count = String(face.tokenCertificateCount)
+            let badgeSize = w * 0.0375
+            let digits = measure(cr, count, size: badgeSize, weight: PANGO_WEIGHT_BOLD, font: font)
+            text(cr, count, x: badgeX - digits.w / 2, y: middle - digits.h / 2, size: badgeSize,
+                 weight: PANGO_WEIGHT_BOLD, color: .white, font: font)
+        }
+
+        cairo_set_source_rgba(cr, 1, 1, 1, 0.24)
+        cairo_move_to(cr, inset, 0.77 * h)
+        cairo_line_to(cr, w - inset, 0.77 * h)
+        cairo_stroke(cr)
+        let centerY = h * 0.877
+        let size = max(11, w * 0.035)
+        let dot = w * 0.0115, padding = w * 0.02
+        let start = inset + 2 * dot + padding
+        if face.state == .chooseCertificate {
+            cairo_set_source_rgb(cr, 1, 1, 1)
+            roundedRect(cr, inset, centerY - 4, 5, 7, 1)
+            cairo_rectangle(cr, inset + 1, centerY - 7, 3, 2)
+            cairo_rectangle(cr, inset + 2, centerY + 3, 1, 4)
+            cairo_fill(cr)
+            let line = measure(cr, face.reader, size: size, weight: PANGO_WEIGHT_NORMAL, font: font)
+            text(cr, face.reader, x: start, y: centerY - line.h / 2, size: size, weight: PANGO_WEIGHT_NORMAL,
+                 color: .white, maxWidth: w - inset - start, font: font)
+            return
+        }
+        let busy = face.state == .busy
+        let color = RGB(busy ? 0xFFD16B : 0x65EDBE)
+        cairo_set_source_rgb(cr, color.r, color.g, color.b)
+        cairo_arc(cr, inset + dot, centerY, dot, 0, 2 * .pi)
+        cairo_fill(cr)
+        let status = L10n.text(busy ? .ui_signing : .ui_ready_to_sign)
+        let natural = measure(cr, status, size: size, weight: PANGO_WEIGHT_SEMIBOLD, font: font)
+        var room = w - inset - start
+        if let until = face.validUntil {
+            let full = L10n.text(.ui_valid_until) + " " + until
+            let width = measure(cr, full, size: size, weight: PANGO_WEIGHT_NORMAL, font: font).w
+            let expiry = width + natural.w + padding <= room ? full : until
+            let bounds = measure(cr, expiry, size: size, weight: PANGO_WEIGHT_NORMAL, font: font)
+            text(cr, expiry, x: w - inset - bounds.w, y: centerY - bounds.h / 2, size: size,
+                 weight: PANGO_WEIGHT_NORMAL, color: pale, font: font)
+            room -= bounds.w + padding
+        }
+        let statusSize = size * min(1, room / max(1, natural.w))
+        let line = measure(cr, status, size: statusSize, weight: PANGO_WEIGHT_SEMIBOLD, font: font)
+        text(cr, status, x: start, y: centerY - line.h / 2, size: statusSize, weight: PANGO_WEIGHT_SEMIBOLD,
+             color: .white, maxWidth: room, font: font)
+    }
+}

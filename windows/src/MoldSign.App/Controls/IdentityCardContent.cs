@@ -3,6 +3,7 @@ namespace MoldSign.App.Controls;
 /// <summary>Render-ready identity and placeholder data. No device or certificate objects.</summary>
 public sealed record IdentityCardContent
 {
+    public UsbTokenContent? Token { get; init; }
     public bool IsCard { get; init; }
     public bool IsErrorPlaceholder { get; init; }
     public string? Reader { get; init; }

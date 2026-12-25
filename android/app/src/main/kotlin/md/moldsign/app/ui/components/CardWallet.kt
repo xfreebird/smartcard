@@ -239,7 +239,7 @@ private fun WalletCardItem(
         tween(MOTION_MS),
         label = "ring",
     )
-    val description = if (expanded) {
+    val description = if (expanded && card.tokenCertificateCount == 0) {
         stringResource(R.string.action_sign_with, holderOrReader(card))
     } else {
         card.description
@@ -263,40 +263,45 @@ private fun WalletCardItem(
     ) {
         val w = maxWidth
         val h = w / Tokens.IdCardRatio
-        IdCardFace(
-            card = card,
-            showReader = w >= 330.dp,
-            reserveDisclosure = action != null,
-            usedForSigning = multi && expanded && selected,
-            modifier = Modifier
-                .clearAndSetSemantics {
-                    contentDescription = description
-                    if (expanded) {
-                        role = Role.Button
-                        this.selected = selected
-                        stateDescription = selectionState
-                        onClick(description) { onTap(); true }
-                    } else {
-                        liveRegion = LiveRegionMode.Polite
-                        if (canOpen) onClick(openLabel) { onTap(); true }
-                        customActions = buildList {
-                            if (index < cards.size - 1) add(CustomAccessibilityAction(nextLabel) { onPick(index + 1); true })
-                            if (index > 0) add(CustomAccessibilityAction(previousLabel) { onPick(index - 1); true })
-                            add(CustomAccessibilityAction(rereadLabel) { onReread(); true })
-                        }
-                    }
-                    onLongClick(rereadLabel) { openMenu(); true }
-                }
-                .onKeyEvent { e ->
-                    if (expanded || e.type != KeyEventType.KeyDown) return@onKeyEvent false
-                    when (e.key) {
-                        Key.DirectionRight -> { if (index < cards.size - 1) onPick(index + 1); true }
-                        Key.DirectionLeft -> { if (index > 0) onPick(index - 1); true }
-                        else -> false
+        val interaction = Modifier
+            .clearAndSetSemantics {
+                contentDescription = description
+                if (expanded) {
+                    role = Role.Button
+                    this.selected = selected
+                    stateDescription = selectionState
+                    onClick(description) { onTap(); true }
+                } else {
+                    liveRegion = LiveRegionMode.Polite
+                    if (canOpen) onClick(openLabel) { onTap(); true }
+                    customActions = buildList {
+                        if (index < cards.size - 1) add(CustomAccessibilityAction(nextLabel) { onPick(index + 1); true })
+                        if (index > 0) add(CustomAccessibilityAction(previousLabel) { onPick(index - 1); true })
+                        add(CustomAccessibilityAction(rereadLabel) { onReread(); true })
                     }
                 }
-                .combinedClickable(onClick = onTap, onLongClick = openMenu),
-        )
+                onLongClick(rereadLabel) { openMenu(); true }
+            }
+            .onKeyEvent { e ->
+                if (expanded || e.type != KeyEventType.KeyDown) return@onKeyEvent false
+                when (e.key) {
+                    Key.DirectionRight -> { if (index < cards.size - 1) onPick(index + 1); true }
+                    Key.DirectionLeft -> { if (index > 0) onPick(index - 1); true }
+                    else -> false
+                }
+            }
+            .combinedClickable(onClick = onTap, onLongClick = openMenu)
+        if (card.tokenCertificateCount > 0) {
+            UsbTokenFace(card, interaction)
+        } else {
+            IdCardFace(
+                card = card,
+                showReader = w >= 330.dp,
+                reserveDisclosure = action != null,
+                usedForSigning = multi && expanded && selected,
+                modifier = interaction,
+            )
+        }
         action?.invoke(this)
         if (multi && selected && !expanded) {
             DisclosureButton(

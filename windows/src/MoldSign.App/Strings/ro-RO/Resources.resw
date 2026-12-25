@@ -519,6 +519,7 @@ eSemnBun</value></data>
   <data name="phone_settings_paired" xml:space="preserve"><value>Conectat pe {0}</value></data>
   <data name="Token_ExperimentalTitle" xml:space="preserve"><value>Token-uri USB (experimental)</value></data>
   <data name="Token_ExperimentalDetail" xml:space="preserve"><value>Permite semnarea cu un token STISC ePass2003 compatibil. Introdu PIN-ul tokenului la fiecare cerere. Nu îl salvăm. Alte modele pot fi doar recunoscute.</value></data>
+  <data name="Token_SigningCertificates" xml:space="preserve"><value>Certificate de semnare</value></data>
   <data name="Token_ChooseCertificate" xml:space="preserve"><value>Alege certificatul de semnare</value></data>
   <data name="Token_EpassPinHint" xml:space="preserve"><value>PIN ePass2003 (4–16 caractere)</value></data>
   <data name="Token_EpassPinDescription" xml:space="preserve"><value>Introdu PIN-ul tokenului ePass2003. Folosește 4–16 caractere ASCII imprimabile. Un PIN greșit consumă o încercare.</value></data>
