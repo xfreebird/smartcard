@@ -88,6 +88,80 @@ final class MacOfflineTests: XCTestCase {
         }
     }
 
+    private func checkSelector(_ model: AppModel, size: CardSelector.Size, menu: Bool) {
+        let selector = CardSelector(size: size).environment(\.accessibilityEnabled, true)
+        MacScreenFixture.render(selector, model: model, width: size == .compact ? 300 : 520) { host in
+            let hasMenu = (host.accessibilityChildren() ?? []).contains { child in
+                let element = child as AnyObject
+                return element.accessibilityIdentifier?() == "signing.token.certificate" &&
+                    element.accessibilityRole?() == .menuButton
+            }
+            XCTAssertEqual(hasMenu, menu, "\(size)")
+        }
+    }
+
+    func testTokenFaceAndCertificateMenuInCompactAndLargeWallets() throws {
+        let options = try tokenOptions(), monitor = MockReaderMonitor()
+        let fixture = try makeFixture(tokenSigner: TokenSigner(), monitor: monitor)
+        let model = fixture.model
+        func insert(_ certificates: [SigningService.CertificateSummary], generation: Int) throws -> CardSlot {
+            var slot = CardSlot(reader: fixture.slot.reader, generation: generation)
+            try slot.setCertificates(certificates)
+            model.cards = [slot]
+            monitor.send(.init(slots: [.init(name: slot.reader, state: .card, generation: generation)]))
+            return slot
+        }
+        func checkToken(_ selected: SigningService.CertificateSummary?, menu: Bool) throws {
+            XCTAssertEqual(model.signingCertificate, selected)
+            XCTAssertEqual(model.status.canSign, selected != nil)
+            let slot = try XCTUnwrap(model.selectedCard)
+            XCTAssertTrue(slot.isToken)
+            XCTAssertFalse(model.canReadIdentityDocument(for: slot))
+            for size in [CardSelector.Size.compact, .large] {
+                checkSelector(model, size: size, menu: menu)
+                // An offscreen NSScrollView doesn't expose its SwiftUI document's children.
+                // Host the face directly at the same width to check its VoiceOver element.
+                let width = size.faceWidth(available: size == .compact ? 300 : 520)
+                let face = USBTokenFace(slot: slot, width: width, busy: false).environment(\.accessibilityEnabled, true)
+                MacScreenFixture.render(face, model: model, width: width) { host in
+                    let element = (host.accessibilityChildren() ?? []).first {
+                        ($0 as AnyObject).accessibilityIdentifier?() == "signing.token.face"
+                    }
+                    guard let element, let label = (element as AnyObject).accessibilityLabel?() else {
+                        return XCTFail("Missing accessible token face in \(size) wallet")
+                    }
+                    XCTAssertTrue(label.contains("ePass2003"))
+                    XCTAssertTrue(label.contains(slot.reader))
+                    if let selected {
+                        XCTAssertTrue(label.contains(selected.holder))
+                        XCTAssertTrue(label.contains(selected.signingFingerprint))
+                        XCTAssertTrue(label.contains(selected.signingExpiry))
+                    } else {
+                        XCTAssertTrue(label.contains(L10n.text(.token_choose_certificate)))
+                    }
+                    for other in options where other != selected {
+                        XCTAssertFalse(label.contains(other.signingFingerprint))
+                    }
+                }
+            }
+        }
+        _ = try insert([options[0]], generation: 2)
+        try checkToken(options[0], menu: false)
+        let multiple = try insert(options, generation: 3)
+        try checkToken(nil, menu: true)
+        XCTAssertTrue(model.selectTokenCertificate(options[1], in: multiple))
+        try checkToken(options[1], menu: true)
+
+        // The same synthetic DER on an eID must still use the identity card face.
+        let eid = try insert([SigningService.CertificateSummary(der: options[0].der)], generation: 4)
+        XCTAssertFalse(eid.isToken)
+        XCTAssertTrue(IdentityCardContent(card: eid).accessibilityLabel.contains(options[0].holder))
+        XCTAssertTrue(model.canReadIdentityDocument(for: eid))
+        for size in [CardSelector.Size.compact, .large] {
+            checkSelector(model, size: size, menu: false)
+        }
+    }
+
     func testBrowserChoosesTheExactTokenReaderAndIdentityWithoutChangingLocalSelection() throws {
         let options = try tokenOptions()
         var slot = CardSlot(reader: "Synthetic USB", generation: 1)
@@ -150,10 +224,8 @@ final class MacOfflineTests: XCTestCase {
             }, stillAuthorized: { true }, trackPIN: { _ in }, willSign: { XCTFail() })
             XCTFail("Expected a missing selection")
         } catch AppModel.AgentSigningError.noCard {}
-        MacScreenFixture.render(CardSelector(size: .large), model: model, width: 520)
         XCTAssertTrue(model.selectTokenCertificate(options[1], in: original))
         XCTAssertEqual(model.signingCertificate, options[1])
-        MacScreenFixture.render(CardSelector(size: .compact), model: model, width: 300)
         XCTAssertTrue(model.canSignDocuments)
         model.presentAuthUI = { [weak model] in
             defer { model?.cancelPIN() }

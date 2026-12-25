@@ -10,6 +10,16 @@ struct CardSlot: Identifiable, Equatable {
     var tokenCertificates: [SigningService.CertificateSummary] = []
     var isToken: Bool { !tokenCertificates.isEmpty || certificate?.isEPass2003 == true }
     var needsCertificateChoice: Bool { tokenCertificates.count > 1 && certificate == nil }
+    var tokenAccessibilityLabel: String {
+        var parts = [TokenFamily.ePass2003.displayName, reader]
+        if let certificate {
+            parts += [certificate.signingLabel, certificate.issuerName]
+        } else {
+            parts.append(L10n.text(.token_choose_certificate))
+        }
+        return parts.joined(separator: ", ")
+    }
+
     var problemText: PresentationText?
     var problem: String? { problemText?.text }
     var id: String { reader }
@@ -36,9 +46,12 @@ extension SigningService.CertificateSummary {
         "SHA-256 \(der.sha256().hexString.prefix(16).uppercased())"
     }
 
+    var signingExpiryDate: String {
+        notAfter?.formatted(date: .numeric, time: .omitted) ?? "—"
+    }
+
     var signingExpiry: String {
-        let expiry = notAfter?.formatted(date: .numeric, time: .omitted) ?? "—"
-        return "\(L10n.text(.cert_label_valid_until)) \(expiry)"
+        "\(L10n.text(.cert_label_valid_until)) \(signingExpiryDate)"
     }
 
     var signingLabel: String {

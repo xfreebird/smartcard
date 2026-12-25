@@ -129,28 +129,38 @@ struct TokenCertificateMenu: View {
                 .disabled(!certificate.isCurrentlyValid)
             }
         } label: {
-            HStack(spacing: 10) {
-                Image(systemName: "checkmark.seal")
+            // Expiry is visible on the token. A single line also fits the compact Mac menu.
+            HStack(spacing: 9) {
+                Image(systemName: "checkmark.seal").foregroundStyle(Theme.brand)
                 if let certificate = slot.certificate {
-                    VStack(alignment: .leading, spacing: 2) {
-                        Text(verbatim: certificate.signingFingerprint)
-                            .font(.callout.monospaced()).lineLimit(1).minimumScaleFactor(0.7)
-                        Text(verbatim: certificate.signingExpiry)
-                            .font(.caption).multilineTextAlignment(.leading)
-                    }
-                    .accessibilityElement(children: .ignore)
-                    .accessibilityLabel(certificate.signingLabel)
+                    Text(verbatim: certificate.signingFingerprint)
+                        .font(.body.monospaced()).lineLimit(1).minimumScaleFactor(0.8)
                 } else {
                     Text(L10n.text(.token_choose_certificate)).multilineTextAlignment(.leading)
                 }
                 Spacer(minLength: 0)
-                #if os(iOS)
-                Image(systemName: "chevron.up.chevron.down").font(.caption)
-                #endif
+                Image(systemName: "chevron.up.chevron.down").font(.caption.weight(.medium))
+                    .foregroundStyle(.secondary)
             }
-            .frame(minHeight: 34)
+            .foregroundStyle(.primary)
+            .padding(.horizontal, 12)
+            .padding(.vertical, 8)
+            #if os(macOS)
+            .frame(minHeight: 38)
+            #else
+            .frame(minHeight: 44)
+            #endif
+            .background(.primary.opacity(0.045), in: RoundedRectangle(cornerRadius: Theme.Radius.control))
+            .overlay(RoundedRectangle(cornerRadius: Theme.Radius.control).strokeBorder(.primary.opacity(0.12)))
             .contentShape(Rectangle())
         }
+        #if os(macOS)
+        .menuStyle(.button)
+        .buttonStyle(.plain)
+        .menuIndicator(.hidden)
+        #endif
+        .accessibilityLabel(L10n.text(.token_choose_certificate))
+        .accessibilityValue(slot.certificate?.signingLabel ?? "")
         .disabled(!model.canChangeSigningMethod)
         .accessibilityIdentifier("signing.token.certificate")
     }
@@ -323,7 +333,8 @@ struct CardSelector: View {
                             }
                             .buttonStyle(.plain)
                             .disabled(model.currentStep != nil)
-                            .accessibilityLabel(IdentityCardContent(card: card, documentExpiry: model.identityDocument(for: card)?.expiryDate).accessibilityLabel)
+                            .accessibilityLabel(card.isToken ? card.tokenAccessibilityLabel :
+                                IdentityCardContent(card: card, documentExpiry: model.identityDocument(for: card)?.expiryDate).accessibilityLabel)
                             .accessibilityAddTraits(card.reader == model.selectedCard?.reader ? .isSelected : [])
                         }
                     }
@@ -380,9 +391,13 @@ struct CardSelector: View {
     }
 
     @ViewBuilder private func cardFace(_ card: CardSlot) -> some View {
-        if card.needsCertificateChoice {
-            EmptyCardFace(content: .init(status: .choosingCertificate(reader: card.reader)), compact: size == .compact)
-                .frame(width: cardWidth, height: cardHeight)
+        if card.isToken {
+            let selected = card.reader == model.selectedCard?.reader
+            USBTokenFace(slot: card, width: cardWidth, busy: selected && model.currentStep != nil)
+                .accessibilityAddTraits(selected ? .isSelected : [])
+                .contextMenu {
+                    Button { model.rereadCards() } label: { Label(L10n.text(.ui_read_the_card_again), systemImage: "arrow.clockwise") }
+                }
         } else {
             identityFace(card)
         }

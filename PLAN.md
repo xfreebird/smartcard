@@ -2753,6 +2753,7 @@ Merged into `feature/pdf-stamp-logs-fixes` at the owner's request; the two pull 
 
 - The three drivers enumerate compatible CardFS identities and bind each certificate to a distinct signing key by object ID, RSA material and validated handles. An optional container map is cross-checked for multiple identities. Unsupported or ambiguous layouts stop before login.
 - The five apps select the sole eligible certificate automatically and require a choice when several qualify. Browser requests can choose an exact eligible certificate. The three desktop CLIs list eligible identities without a PIN and use the selected SHA-256 for signing or export.
+- macOS and iOS now show an ePass2003 USB key with its own certificate details. The selector uses one line for the selected SHA-256 prefix. The expiry stays on the token, with a calendar symbol where the full label would crowd the status. Checked the Mac window and menu bar with fictional certificates in English, Romanian and Russian.
 - Synthetic tests cover reordered files, an expired predecessor, two eligible keys, changed selections and invalid maps. See [the supported profile](docs/epass2003.md) and [CLI commands](spec/cli.md#experimental-feitian-epass2003). Physical signing on a renewed token remains open.
 
 ### 2026-12-25 — Landing page: the chip end of the card goes to the top of the phone, and no jump on phones

@@ -773,6 +773,7 @@ enum L10n {
         case computer_activity_signed
         case token_experimental_title
         case token_experimental_detail
+        case token_signing_certificates
         case token_choose_certificate
         case token_epass_pin_hint
         case token_epass_pin_description
