@@ -195,7 +195,7 @@ fun CardWallet(
             modifier = Modifier.padding(vertical = 8.dp),
         ) {
             repeat(cards.size) { index ->
-                val label = stringResource(R.string.action_sign_with, holderOrReader(cards[index]))
+                val label = walletLabel(cards[index])
                 Box(Modifier.size(28.dp).clickable(enabled = selectionEnabled, onClickLabel = label) {
                     onSelect(cards[index].readerId)
                 }.semantics {
@@ -240,7 +240,7 @@ private fun WalletCardItem(
         label = "ring",
     )
     val description = if (expanded && card.tokenBrand == null) {
-        stringResource(R.string.action_sign_with, holderOrReader(card))
+        walletLabel(card)
     } else {
         card.description
     }
@@ -291,7 +291,17 @@ private fun WalletCardItem(
                 }
             }
             .combinedClickable(onClick = onTap, onLongClick = openMenu)
-        if (card.tokenBrand != null) {
+        if (card.usbStatus != null) {
+            PlaceholderCard(interaction) {
+                Column(Modifier.fillMaxSize(), horizontalAlignment = Alignment.CenterHorizontally,
+                    verticalArrangement = Arrangement.spacedBy(Tokens.S2, Alignment.CenterVertically)) {
+                    Icon(Icons.Outlined.Usb, contentDescription = null, tint = MaterialTheme.colorScheme.primary,
+                        modifier = Modifier.size(36.dp))
+                    Text(card.description, style = MaterialTheme.typography.bodyLarge,
+                        textAlign = androidx.compose.ui.text.style.TextAlign.Center)
+                }
+            }
+        } else if (card.tokenBrand != null) {
             UsbTokenFace(card, interaction)
         } else {
             IdCardFace(
@@ -324,8 +334,8 @@ private fun WalletCardItem(
             cards.forEachIndexed { i, other ->
                 if (i == index) return@forEachIndexed
                 DropdownMenuItem(
-                    text = { Text(stringResource(R.string.action_sign_with, holderOrReader(other))) },
-                    leadingIcon = { Icon(Icons.Rounded.Draw, contentDescription = null) },
+                    text = { Text(walletLabel(other)) },
+                    leadingIcon = { Icon(if (other.usbStatus == null) Icons.Rounded.Draw else Icons.Outlined.Usb, contentDescription = null) },
                     onClick = {
                         contextMenu = false
                         onPick(i)
@@ -380,7 +390,9 @@ private fun DisclosureButton(expanded: Boolean, count: Int, diameter: Dp, onTogg
     }
 }
 
-private fun holderOrReader(card: IdentityCardContent): String = card.holder
+@Composable
+private fun walletLabel(card: IdentityCardContent): String = if (card.usbStatus != null) card.description
+    else stringResource(R.string.action_sign_with, card.holder)
 
 /** Gold contact chip, drawn (no bitmap). */
 @Composable
@@ -441,11 +453,11 @@ private fun EmptyWalletCard(empty: EmptyWalletContent, onAllowUsb: (String?) -> 
 
 /** Reader attached, no card: a solid placeholder in the card's shape. */
 @Composable
-private fun PlaceholderCard(content: @Composable ColumnScope.() -> Unit) {
+private fun PlaceholderCard(modifier: Modifier = Modifier, content: @Composable ColumnScope.() -> Unit) {
     val outline = MaterialTheme.colorScheme.outline
     val fill = MaterialTheme.colorScheme.surfaceContainerLow
     Column(
-        Modifier
+        modifier
             .fillMaxWidth()
             .aspectRatio(Tokens.IdCardRatio)
             .drawWithCache {

@@ -21,7 +21,8 @@ public struct BridgeRequest: Sendable {
     public internal(set) var isEPass2003 = false
     public internal(set) var isIDPrime = false
     public internal(set) var isSafeNetClient = false
-    public var isUSBToken: Bool { isEPass2003 || isIDPrime || isSafeNetClient }
+    public internal(set) var isCryptoMateClient = false
+    public var isUSBToken: Bool { isEPass2003 || isIDPrime || isSafeNetClient || isCryptoMateClient }
     public internal(set) var usesSignaturePIN = false
     /// Only set for a local token after resolving the request to one exact live credential.
     public internal(set) var tokenCertificateDER: Data?
@@ -45,7 +46,7 @@ public struct BridgeRequest: Sendable {
                 documentNames: [String] = [], contentBytes: Int? = nil,
                 format: String?, pinIncluded: Bool, algorithm: String? = nil,
                 batchSession: String? = nil, isEPass2003: Bool = false, isIDPrime: Bool = false,
-                isSafeNetClient: Bool = false, usesSignaturePIN: Bool = false) {
+                isSafeNetClient: Bool = false, isCryptoMateClient: Bool = false, usesSignaturePIN: Bool = false) {
         self.origin = origin
         self.operation = operation
         self.documentName = documentName
@@ -58,7 +59,8 @@ public struct BridgeRequest: Sendable {
         self.isEPass2003 = isEPass2003
         self.isIDPrime = isIDPrime
         self.isSafeNetClient = isSafeNetClient
+        self.isCryptoMateClient = isCryptoMateClient
         self.usesSignaturePIN = usesSignaturePIN
-        self.requiresNativePIN = isEPass2003 || isIDPrime || isSafeNetClient
+        self.requiresNativePIN = isUSBToken
     }
 }

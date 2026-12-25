@@ -11,14 +11,41 @@ final class SharedScreenTests: XCTestCase {
         #else
         let client = false
         #endif
+        #if os(macOS) && !APP_STORE
+        let cryptoMate = kind == .cryptoMateClient
+        #else
+        let cryptoMate = false
+        #endif
         return SigningService.CertificateSummary(der: Data(), holder: "Fixture", subjectDN: "CN=Fixture",
                                           issuer: "CN=Test", issuerName: "Test", serialDecimal: "1",
                                           sha1Hex: String(repeating: "a", count: 40), notAfter: nil,
                                           isEPass2003: kind == .ePass2003,
                                           isIDPrime: kind == .safeNetUser || kind == .safeNetSignature,
-                                          isSafeNetClient: client,
+                                          isSafeNetClient: client, isCryptoMateClient: cryptoMate,
                                           usesSignaturePIN: kind == .safeNetSignature)
     }
+
+    #if os(iOS) || APP_STORE
+    @MainActor func testCryptoMateIsRecognizedWithoutACredentialOrPINPrompt() async {
+        let unsupported = AppModel.describe(UnsupportedTokenError(family: .cryptoMate64))
+        XCTAssertTrue(unsupported.message.contains(TokenFamily.cryptoMate64.displayName))
+        let certificate = SigningService.CertificateSummary(der: Data(), isCryptoMateClient: true)
+        XCTAssertNil(certificate.tokenPIN)
+        var slot = CardSlot(reader: "Fixture", generation: 1)
+        XCTAssertThrowsError(try slot.setCertificates([certificate]))
+        let coordinator = BridgeAuthorizationCoordinator()
+        var incoming = BridgeRequest(origin: nil, operation: .signPDF, documentName: "fixture.pdf",
+                                     format: "PAdES-T", pinIncluded: false, isCryptoMateClient: true)
+        incoming.tokenReader = slot.reader
+        incoming.tokenCertificateDER = certificate.der
+        incoming.certificateSHA1 = certificate.sha1Hex
+        let decision = await coordinator.authorize(incoming, target: certificate, vault: MemoryPinVault(), present: {
+            XCTFail("No ACS consent should be requested on this build")
+            coordinator.answer(approved: false, trust: false)
+        }, obtainPIN: { _, _ in XCTFail("Unexpected ACS PIN prompt"); return nil })
+        guard case .deny = decision else { return XCTFail("Unsupported ACS request was allowed") }
+    }
+    #endif
 
     @MainActor func testTokenBrowserRequestAlwaysNeedsFreshConsentAndNativePIN() async throws {
         for kind in USBTokenPIN.allCases {
@@ -36,6 +63,7 @@ final class SharedScreenTests: XCTestCase {
         tagged.isEPass2003 = target.isEPass2003
         tagged.isIDPrime = target.isIDPrime
         tagged.isSafeNetClient = target.isSafeNetClient
+        tagged.isCryptoMateClient = target.isCryptoMateClient
         tagged.usesSignaturePIN = target.usesSignaturePIN
         tagged.requiresNativePIN = true
         tagged.certificateSHA1 = target.sha1Hex

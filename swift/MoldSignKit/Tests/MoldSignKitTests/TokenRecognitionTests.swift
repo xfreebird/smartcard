@@ -66,7 +66,45 @@ final class TokenRecognitionTests: XCTestCase {
         XCTAssertTrue(ExperimentalTokens.acceptsPIN("012X"))
     }
 
-    func testDiagnosticLogMasksOnlyIDPrimeVariableBytes() {
+    func testCryptoMateV2ProbeReadsOnlyTheATRAndMasksVariableBytes() {
+        let atr = Data(hex: "3BBE96000041052000A1B2C3D4E5F600009000")
+        let masked = "3BBE0000004105200000000000000000009000"
+        XCTAssertEqual(TokenRecognizer.family(atr: atr), .cryptoMate64)
+        XCTAssertNil(TokenRecognizer.idPrimeProfile(atr: atr))
+        XCTAssertEqual(TokenRecognizer.diagnosticATR(atr: atr).hexString, masked)
+        let line = DiagnosticLog.line(event: "card.session", fields: [("atr", .hex(atr))])
+        XCTAssertEqual(line, "\"e\":\"card.session\",\"atr\":\"\(masked)\"")
+        var otherVersion = atr
+        otherVersion[7] = 0x10
+        XCTAssertNil(TokenRecognizer.family(atr: otherVersion))
+        let token = RecordingTransport(atr: atr)
+        let report = DeviceProbe.run(transport: token)
+        XCTAssertTrue(report.contains("atr " + masked))
+        XCTAssertTrue(report.contains("family cryptomate64"))
+        XCTAssertTrue(report.contains("atr-match masked\ntoken-signing unsupported\napplications -"))
+        XCTAssertTrue(report.contains("commands 0\npower-cycle no"))
+        XCTAssertFalse(report.contains("A1B2C3"))
+        XCTAssertThrowsError(try CosmoXCard(transport: token).authenticate()) {
+            XCTAssertEqual(($0 as? UnsupportedTokenError)?.family, .cryptoMate64)
+        }
+        XCTAssertEqual(token.cycles, 0)
+        XCTAssertTrue(token.sent.isEmpty)
+        for enabled in [false, true] {
+            let transport = RecordingTransport(atr: atr)
+            XCTAssertThrowsError(try ExperimentalTokens.refuseRecognizedToken(on: transport, enabled: enabled)) {
+                XCTAssertEqual(($0 as? UnsupportedTokenError)?.family, .cryptoMate64)
+            }
+            XCTAssertTrue(transport.disconnected && transport.sent.isEmpty)
+        }
+        XCTAssertEqual(ExperimentalTokens.cardState(atr: atr, enabled: false), "card present")
+        #if os(macOS) || os(Linux)
+        XCTAssertTrue(ExperimentalTokens.cardState(atr: atr, enabled: true).contains("cert --cryptomate-client"))
+        #else
+        XCTAssertTrue(ExperimentalTokens.cardState(atr: atr, enabled: true).contains("not supported yet"))
+        #endif
+    }
+
+    func testDiagnosticMaskPreservesEPassAndUnrecognizedATRs() {
         let serial = "3BFF1800008131804380318065B0A1B2C3D412021082900055"
         let masked = "3BFF0000008131004380318065B00000000012021082900000"
         let exact = "3BFF9600008131FE4380318065B00000000012917882900069"
@@ -171,6 +209,7 @@ private final class RecordingTransport: CardTransport {
     let readerName = "Recording reader"
     let atr: Data?
     private(set) var sent: [Data] = []
+    private(set) var cycles = 0
     private(set) var disconnected = false
 
     init(atr: Data?) { self.atr = atr }
@@ -181,4 +220,5 @@ private final class RecordingTransport: CardTransport {
     }
 
     func disconnect() { disconnected = true }
+    func powerCycle() -> Bool { cycles += 1; return true }
 }

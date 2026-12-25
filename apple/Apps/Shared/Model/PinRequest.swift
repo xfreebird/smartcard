@@ -7,6 +7,9 @@ enum USBTokenPIN: Hashable, CaseIterable {
     #if os(macOS)
     case safeNetClient
     #endif
+    #if os(macOS) && !APP_STORE
+    case cryptoMateClient
+    #endif
 
     var hint: L10n.Key {
         switch self {
@@ -15,6 +18,9 @@ enum USBTokenPIN: Hashable, CaseIterable {
         case .safeNetSignature: return .token_safenet_signature_pin_hint
         #if os(macOS)
         case .safeNetClient: return .token_safenet_client_pin_hint
+        #endif
+        #if os(macOS) && !APP_STORE
+        case .cryptoMateClient: return .token_cryptomate_client_pin_hint
         #endif
         }
     }
@@ -27,6 +33,9 @@ enum USBTokenPIN: Hashable, CaseIterable {
         #if os(macOS)
         case .safeNetClient: return .token_safenet_client_pin_description
         #endif
+        #if os(macOS) && !APP_STORE
+        case .cryptoMateClient: return .token_cryptomate_client_pin_description
+        #endif
         }
     }
 
@@ -36,6 +45,9 @@ enum USBTokenPIN: Hashable, CaseIterable {
         case .safeNetUser, .safeNetSignature: return ExperimentalTokens.acceptsSafeNetPIN(pin)
         #if os(macOS)
         case .safeNetClient: return ExperimentalTokens.acceptsSafeNetClientPIN(pin)
+        #endif
+        #if os(macOS) && !APP_STORE
+        case .cryptoMateClient: return ExperimentalTokens.acceptsCryptoMatePIN(pin)
         #endif
         }
     }

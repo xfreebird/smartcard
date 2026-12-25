@@ -1,6 +1,6 @@
 import SwiftUI
 
-/// Native USB profiles and the optional installed SafeNet client have separate opt-ins.
+/// Each installed client requires separate consent in addition to USB token support.
 struct ExperimentalTokenSettings: View {
     @Environment(AppModel.self) private var model
 
@@ -18,6 +18,14 @@ struct ExperimentalTokenSettings: View {
             Text(L10n.text(.token_safenet_client_detail)).font(.caption).foregroundStyle(.secondary)
         }
         .accessibilityIdentifier("settings.safeNetClient")
+        .disabled(!model.experimentalTokens || !model.canChangeSigningMethod)
+        #endif
+        #if os(macOS) && !APP_STORE
+        Toggle(isOn: $model.cryptoMateClientEnabled) {
+            Text(L10n.text(.token_cryptomate_client_title))
+            Text(L10n.text(.token_cryptomate_client_detail)).font(.caption).foregroundStyle(.secondary)
+        }
+        .accessibilityIdentifier("settings.cryptoMateClient")
         .disabled(!model.experimentalTokens || !model.canChangeSigningMethod)
         #endif
     }

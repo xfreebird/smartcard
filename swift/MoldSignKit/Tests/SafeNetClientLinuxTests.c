@@ -24,12 +24,17 @@ _Static_assert(sizeof(MechanismInfo) == sizeof(CK_MECHANISM_INFO), "mechanism in
 
 #define BASE "SafeNet eToken 5100 [eToken 5110 SC]"
 #define READER BASE " 00 00"
+#define ACS_BASE "ACS CryptoMate64"
+#define ACS_READER ACS_BASE " 00 00"
 static const Byte first[] = {0x30, 1, 1}, second[] = {0x30, 1, 2};
 static struct {
-    const char *name;
+    const char *name, *reader;
+    int32_t client;
+    bool acs, wrongMaker, wrongSlot, blankSerial;
+    Word maxPIN;
     Word slotFlags, flags, getTokenCount, objects, next;
     Word initError, loginError, logoutError, signError, finalError, signingKey;
-    bool loggedIn, secondReader, secondSlot, swapped, wrongModel;
+    bool loggedIn, secondReader, secondSlot, swapped, replacement, wrongModel;
     bool repeatedDER, repeatedID, missingKey, ambiguous, nonRSA, cannotSign;
     unsigned finished, opened, closed, found, emitted, logins, logouts, signatures;
 } sim;
@@ -41,11 +46,14 @@ int32_t c_scard_establish(uint32_t scope, void *ctx) {
 }
 int32_t c_scard_list_readers(void *ctx, char *names, uint32_t *len) {
     assert(*(int64_t *)ctx == 1);
-    const char multiple[] = READER "\0" BASE " 01 00\0";
-    size_t size = sim.secondReader ? sizeof(multiple) : sizeof(READER) + 1;
+    const char *firstName = sim.acs ? ACS_READER : READER;
+    const char *otherName = !sim.secondReader ? "" : sim.acs ? ACS_BASE " 01 00" : BASE " 01 00";
+    size_t n = strlen(firstName)+1;
+    size_t size = n + strlen(otherName)+1 + (sim.secondReader ? 1 : 0);
     assert(*len >= size);
-    if (sim.secondReader) memcpy(names, multiple, size);
-    else memcpy(names, READER "\0", size);
+    memcpy(names, firstName, n);
+    memcpy(names+n, otherName, strlen(otherName)+1);
+    names[size-1] = 0;
     *len = (uint32_t)size;
     return 0;
 }
@@ -68,16 +76,21 @@ static Word slotInfo(Word slot, Slot *value) {
     assert(slot == 5 || slot == 9);
     memset(value->description, ' ', 64);
     memcpy(value->description, sim.name, strlen(sim.name));
+    if (sim.acs && !sim.wrongSlot) memcpy(value->manufacturer, "ACS", 3);
     value->flags = sim.slotFlags;
     return 0;
 }
 static Word tokenInfo(Word slot, Token *token) {
     assert(slot == 5);
-    memcpy(token->manufacturer, "SafeNet, Inc.", 13);
-    memcpy(token->model, sim.wrongModel ? "Other!" : "eToken", 6);
-    token->serial[0] = sim.swapped && sim.getTokenCount ? 'B' : 'A';
+    const char *vendor = sim.acs && !sim.wrongMaker ? "Advanced Card Systems Ltd." : "SafeNet, Inc.";
+    const char *model = sim.wrongModel ? "Other!" : sim.acs ? "ACOS5-64" : "eToken";
+    memcpy(token->manufacturer, vendor, strlen(vendor));
+    memcpy(token->model, model, strlen(model));
+    // A custom token label cannot substitute for any of the three vendor/model fields.
+    memcpy(token->label, ACS_BASE, sizeof(ACS_BASE)-1);
+    if (!sim.blankSerial) token->serial[0] = sim.replacement || (sim.swapped && sim.getTokenCount) ? 'B' : 'A';
     token->flags = sim.flags;
-    token->minPIN = 4; token->maxPIN = 20;
+    token->minPIN = 4; token->maxPIN = sim.maxPIN;
     sim.getTokenCount++;
     return 0;
 }
@@ -189,14 +202,24 @@ static Functions api = {
 
 static void reset(void) {
     memset(&sim, 0, sizeof(sim));
-    sim.name = READER;
+    sim.reader = sim.name = READER;
+    sim.client = SAC_ETOKEN;
+    sim.maxPIN = 20;
     sim.slotFlags = 5;
     sim.flags = 0x40c;
 }
-static void expect(const Byte *der, int result, unsigned logins, unsigned signatures) {
+static void cryptoMate(void) {
+    reset();
+    sim.reader = sim.name = ACS_READER;
+    sim.client = SAC_CRYPTOMATE64;
+    sim.acs = true;
+    sim.maxPIN = 8;
+}
+static void expectBound(sac_binding *binding, const Byte *der, int result, unsigned logins, unsigned signatures) {
     Byte pin[6] = {0}, info[51] = {0}, signature[512] = {0};
     size_t length = sizeof(signature);
-    Operation op = {.reader = READER, .der = der, .derLength = 3, .pin = pin, .pinLength = sizeof(pin),
+    Operation op = {.client = sim.client, .reader = sim.reader, .binding = binding,
+                    .der = der, .derLength = 3, .pin = pin, .pinLength = sizeof(pin),
                     .info = info, .infoLength = sizeof(info), .signature = signature, .signatureLength = &length};
     if (!der) op.emit = emit;
     assert(transact(&api, &op) == result);
@@ -209,7 +232,35 @@ static void expect(const Byte *der, int result, unsigned logins, unsigned signat
     }
 }
 
+static void expect(const Byte *der, int result, unsigned logins, unsigned signatures) {
+    sac_binding binding = {0};
+    if (der) binding.serial[0] = 'A';
+    expectBound(&binding, der, result, logins, signatures);
+}
+
+static void checkContinuity(void (*setup)(void)) {
+    sac_binding binding = {0};
+    setup(); expectBound(&binding, first, SAC_CHANGED, 0, 0);
+    setup(); sim.swapped = true; expectBound(&binding, NULL, SAC_CHANGED, 0, 0);
+    setup(); sim.finalError = 0x30; expectBound(&binding, NULL, SAC_FAILED, 0, 0);
+    assert(!binding.serial[0]);
+    setup(); expectBound(&binding, NULL, SAC_OK, 0, 0);
+    assert(binding.serial[0] == 'A');
+    setup(); expectBound(&binding, NULL, SAC_OK, 0, 0);
+    // Same reader, token profile and exact DER across C_Finalize/C_Initialize.
+    // A replacement must neither overwrite the binding nor receive a PIN.
+    setup(); sim.replacement = true; expectBound(&binding, NULL, SAC_CHANGED, 0, 0);
+    assert(!sim.emitted && binding.serial[0] == 'A');
+    setup(); sim.replacement = true; expectBound(&binding, first, SAC_CHANGED, 0, 0);
+    setup(); expectBound(&binding, first, SAC_OK, 1, 1);
+    c_sac_clear_binding(&binding);
+    for (size_t i = 0; i < sizeof(binding.serial); ++i) assert(!binding.serial[i]);
+    setup(); expectBound(&binding, first, SAC_CHANGED, 0, 0);
+}
+
 int main(void) {
+    checkContinuity(reset);
+    checkContinuity(cryptoMate);
     reset(); expect(NULL, SAC_OK, 0, 0); assert(sim.emitted == 2 && sim.found == 1);
     reset(); expect(first, SAC_OK, 1, 1);
     reset(); sim.name = BASE; expect(second, SAC_OK, 1, 1);
@@ -240,5 +291,41 @@ int main(void) {
     reset(); sim.signError = 0x30; expect(first, SAC_FAILED, 1, 1);
     reset(); sim.logoutError = 0x30; expect(first, SAC_FAILED, 1, 1);
     reset(); sim.finalError = 0x30; expect(first, SAC_FAILED, 1, 1);
+
+    // Both families share signing mechanics, never their hardware or module selection.
+    cryptoMate(); expect(NULL, SAC_OK, 0, 0); assert(sim.emitted == 2);
+    cryptoMate(); expect(second, SAC_OK, 1, 1);
+    cryptoMate(); sim.name = sim.reader = ACS_BASE; expect(first, SAC_OK, 1, 1);
+    cryptoMate(); sim.name = ACS_BASE; expect(second, SAC_OK, 1, 1);
+    cryptoMate(); sim.name = ACS_BASE; sim.secondReader = true; expect(first, SAC_CHANGED, 0, 0);
+    cryptoMate(); sim.name = sim.reader = "ACS CryptoMate EVO"; expect(first, SAC_CHANGED, 0, 0);
+    cryptoMate(); sim.name = sim.reader = "ACS CryptoMate64 extra"; expect(first, SAC_CHANGED, 0, 0);
+    cryptoMate(); sim.name = ACS_BASE " 01 00"; expect(first, SAC_CHANGED, 0, 0);
+    cryptoMate(); sim.wrongSlot = true; expect(first, SAC_CHANGED, 0, 0);
+    cryptoMate(); sim.wrongMaker = true; expect(first, SAC_UNAVAILABLE, 0, 0);
+    cryptoMate(); sim.wrongModel = true; expect(first, SAC_UNAVAILABLE, 0, 0);
+    cryptoMate(); sim.blankSerial = true; expect(first, SAC_UNAVAILABLE, 0, 0);
+    cryptoMate(); sim.swapped = true; expect(first, SAC_CHANGED, 0, 0);
+    cryptoMate(); sim.client = SAC_ETOKEN; expect(first, SAC_UNAVAILABLE, 0, 0);
+    reset(); sim.client = SAC_CRYPTOMATE64; expect(first, SAC_CHANGED, 0, 0);
+    cryptoMate(); sim.flags |= 0x20000; expect(first, SAC_UNAVAILABLE, 0, 0);
+    cryptoMate(); sim.maxPIN = 5; expect(first, SAC_PIN_REJECTED, 0, 0);
+    cryptoMate(); sim.loginError = 0x30; expect(first, SAC_PIN_UNKNOWN, 1, 0);
+    cryptoMate(); sim.ambiguous = true; expect(first, SAC_CHANGED, 1, 0);
+    cryptoMate(); sim.repeatedDER = true; expect(first, SAC_CHANGED, 0, 0);
+#if defined(__APPLE__)
+    const char *path = "/usr/local/lib/libacos5pkcs11.dylib";
+    assert(!clientPath(SAC_CRYPTOMATE64, "/usr/local/lib/libacos5pkcs11.dylib.other"));
+#else
+    const char *path = "/lib/libacospkcs11.so";
+    assert(clientPath(SAC_CRYPTOMATE64, "/usr/lib/libacospkcs11.so.2.1"));
+    assert(!clientPath(SAC_CRYPTOMATE64, "/lib/libacospkcs11.so.other"));
+    assert(!clientPath(SAC_CRYPTOMATE64, "/lib/libacospkcs11.so.other/libacospkcs11.so"));
+    assert(clientPath(SAC_ETOKEN, "/usr/lib64/libeToken.so.10.7.77"));
+#endif
+    assert(clientPath(SAC_CRYPTOMATE64, path));
+    assert(!clientPath(SAC_ETOKEN, path));
+    assert(!clientPath(SAC_CRYPTOMATE64, "/usr/lib64/libeToken.so"));
+    assert(!clientPath(SAC_CRYPTOMATE64, "/tmp/libacospkcs11.so"));
     return 0;
 }

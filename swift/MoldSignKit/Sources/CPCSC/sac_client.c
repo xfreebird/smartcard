@@ -1,7 +1,10 @@
-// Optional SafeNet Authentication Client for the original eToken Java profile.
-// No module is opened until a caller explicitly requests SAC for one PC/SC reader.
-#if defined(__linux__) || defined(SAC_TESTING)
-#ifndef _XOPEN_SOURCE
+// Optional installed PKCS#11 clients. Only an explicitly selected device
+// family can open its own provider, for one particular PC/SC reader.
+#if defined(__APPLE__)
+#include <TargetConditionals.h>
+#endif
+#if defined(__linux__) || (defined(__APPLE__) && TARGET_OS_OSX) || defined(SAC_TESTING)
+#if defined(__linux__) && !defined(_XOPEN_SOURCE)
 #define _XOPEN_SOURCE 700
 #endif
 #include "cpcsc.h"
@@ -14,7 +17,7 @@
 #include <sys/stat.h>
 
 // OASIS PKCS #11 v2.40 Unix ABI through C_Sign. The optional provider must not
-// require SAC headers or a linked SDK. CK_ULONG is native unsigned long, including
+// require vendor headers or a linked SDK. CK_ULONG is native unsigned long, including
 // for all handles, flags, lengths and return values. Tests check offsets against
 // the platform p11-kit header when available.
 typedef unsigned long Word;
@@ -80,16 +83,38 @@ enum {
     maxSlots = 64, maxCertificates = 64, maxDER = 8192, maxID = 256
 };
 
-// The RPM installs aliases for libeToken.so. Resolve to the actual library,
-// then check the file and every directory in the canonical path before loading.
-static bool trustedLibrary(char *resolved) {
-    if (strncmp(resolved, "/usr/lib/", 9) && strncmp(resolved, "/usr/lib64/", 11) &&
-        strncmp(resolved, "/lib/", 5) && strncmp(resolved, "/lib64/", 7)) return false;
-    const char *name = strrchr(resolved, '/') + 1;
-    const char prefix[] = "libeToken.so";
-    if (strncmp(name, prefix, sizeof(prefix)-1)) return false;
-    name += sizeof(prefix)-1;
-    if (*name && (*name != '.' || name[strspn(name, ".0123456789")])) return false;
+// Only vendor installation paths are allowed. Canonicalization accommodates
+// /lib -> /usr/lib and versioned .so files, never an alternate module name.
+static bool clientPath(int32_t client, const char *resolved) {
+#if defined(__APPLE__)
+    return client == SAC_CRYPTOMATE64 && !strcmp(resolved, "/usr/local/lib/libacos5pkcs11.dylib");
+#else
+    const char *name, *base;
+    if (client == SAC_CRYPTOMATE64) {
+        name = strncmp(resolved, "/usr/", 5) ? resolved : resolved+4;
+        base = "/lib/libacospkcs11.so";
+    } else {
+        if (client != SAC_ETOKEN ||
+            (strncmp(resolved, "/usr/lib/", 9) && strncmp(resolved, "/usr/lib64/", 11) &&
+             strncmp(resolved, "/lib/", 5) && strncmp(resolved, "/lib64/", 7))) return false;
+        name = strrchr(resolved, '/') + 1;
+        base = "libeToken.so";
+    }
+    size_t n = strlen(base);
+    if (strncmp(name, base, n)) return false;
+    name += n;
+    while (*name) {
+        if (*name++ != '.') return false;
+        size_t digits = strspn(name, "0123456789");
+        if (!digits) return false;
+        name += digits;
+    }
+    return true;
+#endif
+}
+
+static bool trustedLibrary(int32_t client, char *resolved) {
+    if (!clientPath(client, resolved)) return false;
     struct stat st;
     for (char *p = resolved + 1; *p; p++) {
         if (*p != '/') continue;
@@ -101,15 +126,26 @@ static bool trustedLibrary(char *resolved) {
     return !lstat(resolved, &st) && S_ISREG(st.st_mode) && !st.st_uid && !(st.st_mode & 022);
 }
 
-static void *openClient(void) {
-    static const char *const paths[] = {
+static void *openClient(int32_t client) {
+    // Leave native architecture selection, code signing and hardened runtime
+    // validation to the OS. No bundled, translated or general PKCS#11 fallback.
+    int flags = RTLD_NOW | RTLD_LOCAL;
+#if defined(__APPLE__)
+    if (client != SAC_CRYPTOMATE64 || getenv("DYLD_LIBRARY_PATH") || getenv("DYLD_ROOT_PATH")) return NULL;
+    flags |= RTLD_FIRST;
+    static const char *const paths[] = {"/usr/local/lib/libacos5pkcs11.dylib", NULL};
+#else
+    static const char *const safeNet[] = {
         "/usr/lib64/libeToken.so", "/usr/lib/pkcs11/libeToken.so",
-        "/usr/lib/libeToken.so", "/usr/lib/x86_64-linux-gnu/libeToken.so"
+        "/usr/lib/libeToken.so", "/usr/lib/x86_64-linux-gnu/libeToken.so", NULL
     };
-    for (size_t i = 0; i < sizeof(paths)/sizeof(paths[0]); i++) {
+    static const char *const acs[] = {"/lib/libacospkcs11.so", "/usr/lib/libacospkcs11.so", NULL};
+    const char *const *paths = client == SAC_ETOKEN ? safeNet : acs;
+#endif
+    for (size_t i = 0; paths[i]; i++) {
         char resolved[PATH_MAX];
-        if (realpath(paths[i], resolved) && trustedLibrary(resolved))
-            return dlopen(resolved, RTLD_NOW | RTLD_LOCAL);
+        if (realpath(paths[i], resolved) && trustedLibrary(client, resolved))
+            return dlopen(resolved, flags);
     }
     return NULL;
 }
@@ -123,7 +159,7 @@ static bool fieldEquals(const Byte *field, size_t length, const char *text) {
     return fieldLength(field, length) == strlen(text) && !memcmp(field, text, strlen(text));
 }
 
-// pcsc-lite appends two hexadecimal indices, e.g. " 00 00". Some SAC
+// pcsc-lite appends two hexadecimal indices, e.g. " 00 00". Some client
 // descriptions omit them. Two explicitly different indices must never match.
 static bool hasSuffix(const Byte *name, size_t n) {
     if (n <= 6 || name[n-6] != ' ' || name[n-3] != ' ') return false;
@@ -132,6 +168,15 @@ static bool hasSuffix(const Byte *name, size_t n) {
         if (!name[i] || !strchr("0123456789abcdefABCDEF", name[i])) return false;
     }
     return true;
+}
+
+// ACS also sells T2, Nano and EVO devices. A shared brand or token label
+// does not establish that the reader holds the ACOS5-64 profile.
+static bool cryptoMateReader(const char *reader) {
+    const char base[] = "ACS CryptoMate64";
+    size_t n = strlen(reader);
+    if (hasSuffix((const Byte *)reader, n)) n -= 6;
+    return n == sizeof(base)-1 && !memcmp(reader, base, n);
 }
 
 static bool sameReader(const char *reader, const Slot *slot) {
@@ -145,7 +190,7 @@ static bool sameReader(const char *reader, const Slot *slot) {
 }
 
 // A stripped description must map back to exactly one live PC/SC name as
-// well. A second reader of the same model may be absent from SAC's slot list.
+// well. A second reader of the same model may be absent from the client's slot list.
 static bool uniqueReader(const char *reader, const Slot *slot) {
     char names[4096] = {0};
     uint32_t size = sizeof(names);
@@ -163,7 +208,8 @@ static bool uniqueReader(const char *reader, const Slot *slot) {
     return matches == 1;
 }
 
-static int32_t chooseSlot(Functions *f, const char *reader, Word *slot) {
+static int32_t chooseSlot(Functions *f, int32_t client, const char *reader, Word *slot) {
+    if (client == SAC_CRYPTOMATE64 && !cryptoMateReader(reader)) return SAC_CHANGED;
     // The null query refreshes the vendor's view of hot-plugged slots.
     Word slots[maxSlots], count = 0;
     if (f->C_GetSlotList(1, NULL, &count) || count > maxSlots) return SAC_UNAVAILABLE;
@@ -174,6 +220,7 @@ static int32_t chooseSlot(Functions *f, const char *reader, Word *slot) {
         Slot info = {0};
         if (f->C_GetSlotInfo(slots[i], &info)) return SAC_CHANGED;
         if (sameReader(reader, &info)) {
+            if (client == SAC_CRYPTOMATE64 && !fieldEquals(info.manufacturer, 32, "ACS")) return SAC_CHANGED;
             Word required = slotPresent | hardwareSlot;
             if ((info.flags & required) != required) return SAC_CHANGED;
             if (!fieldEquals(info.description, 64, reader) && !uniqueReader(reader, &info)) return SAC_CHANGED;
@@ -184,14 +231,19 @@ static int32_t chooseSlot(Functions *f, const char *reader, Word *slot) {
     return matches == 1 ? SAC_OK : SAC_CHANGED;
 }
 
-static int32_t checkToken(Functions *f, Word slot, Token *token) {
+static int32_t checkToken(Functions *f, int32_t client, Word slot, Token *token) {
     if (f->C_GetTokenInfo(slot, token)) return SAC_CHANGED;
     const Byte *vendor = token->manufacturer, *model = token->model;
-    if (!(fieldEquals(vendor, 32, "SafeNet, Inc.") || fieldEquals(vendor, 32, "SafeNet") ||
-          fieldEquals(vendor, 32, "Thales") || fieldEquals(vendor, 32, "Gemalto") ||
-          fieldEquals(vendor, 32, "Aladdin Knowledge Systems Ltd.")) ||
-        !(fieldEquals(model, 16, "eToken") || fieldEquals(model, 16, "eToken 5110") ||
-          fieldEquals(model, 16, "eToken 5110 SC")) || !fieldLength(token->serial, 16)) return SAC_UNAVAILABLE;
+    if (!fieldLength(token->serial, 16)) return SAC_UNAVAILABLE;
+    if (client == SAC_CRYPTOMATE64) {
+        if (!fieldEquals(vendor, 32, "Advanced Card Systems Ltd.") ||
+            !fieldEquals(model, 16, "ACOS5-64")) return SAC_UNAVAILABLE;
+    } else if (client != SAC_ETOKEN ||
+               !(fieldEquals(vendor, 32, "SafeNet, Inc.") || fieldEquals(vendor, 32, "SafeNet") ||
+                 fieldEquals(vendor, 32, "Thales") || fieldEquals(vendor, 32, "Gemalto") ||
+                 fieldEquals(vendor, 32, "Aladdin Knowledge Systems Ltd.")) ||
+               !(fieldEquals(model, 16, "eToken") || fieldEquals(model, 16, "eToken 5110") ||
+                 fieldEquals(model, 16, "eToken 5110 SC"))) return SAC_UNAVAILABLE;
     if (token->flags & pinLocked) return SAC_PIN_BLOCKED;
     Word required = loginRequired | userPINInitialized | tokenInitialized;
     Word forbidden = protectedPath | changePIN | finalTry | errorState;
@@ -219,7 +271,9 @@ static bool findObjects(Functions *f, Word session, Attribute *filter, Word fiel
 }
 
 typedef struct {
+    int32_t client;
     const char *reader;
+    sac_binding *binding;
     sac_emit emit;
     void *context;
     const Byte *der, *info;
@@ -293,21 +347,34 @@ static bool sessionState(Functions *f, Word session, Word slot, Word state) {
            status.state == state && status.flags == serialSession;
 }
 
+static void clearBytes(void *buffer, size_t length) {
+    volatile uint8_t *p = buffer;
+    while (length--) *p++ = 0;
+}
+
+void c_sac_clear_binding(sac_binding *binding) {
+    if (binding) clearBytes(binding, sizeof(*binding));
+}
+
 static int32_t useSession(Functions *f, Word session, Word slot, Token *original, Operation *op) {
     if (!sessionState(f, session, slot, publicSession)) return SAC_UNAVAILABLE;
     KeyID selected = {0};
     int32_t result = certificates(f, session, op, &selected);
-    if (result || op->emit) return result;
+    if (result) return result;
     Word current = 0;
     Token live = {0};
-    result = chooseSlot(f, op->reader, &current);
+    result = chooseSlot(f, op->client, op->reader, &current);
     if (result || current != slot) return SAC_CHANGED;
-    result = checkToken(f, slot, &live);
+    result = checkToken(f, op->client, slot, &live);
+    bool changed = memcmp(original->serial, live.serial, sizeof(live.serial)) != 0;
+    Word minPIN = live.minPIN, maxPIN = live.maxPIN;
+    clearBytes(&live, sizeof(live));
     if (result) return result;
-    if (memcmp(original->serial, live.serial, sizeof(live.serial)) ||
-        !sessionState(f, session, slot, publicSession))
+    if (changed || !sessionState(f, session, slot, publicSession))
         return SAC_CHANGED;
-    if (op->pinLength < live.minPIN || op->pinLength > live.maxPIN) return SAC_PIN_REJECTED;
+    if (op->emit) return SAC_OK;
+    if (op->pinLength < 4 || op->pinLength > 64 ||
+        op->pinLength < minPIN || op->pinLength > maxPIN) return SAC_PIN_REJECTED;
 
     // One ordinary user login. A refusal, an existing login and transport loss
     // are all terminal. Never close another application's authenticated session.
@@ -322,6 +389,7 @@ static int32_t useSession(Functions *f, Word session, Word slot, Token *original
 }
 
 static int32_t transact(Functions *f, Operation *op) {
+    if (!op->binding) return SAC_CHANGED;
     if (!f || (f->version.major != 2 && f->version.major != 3) ||
         !f->C_Initialize || !f->C_Finalize || !f->C_GetSlotList || !f->C_GetSlotInfo ||
         !f->C_GetTokenInfo || !f->C_GetMechanismInfo || !f->C_OpenSession ||
@@ -333,8 +401,14 @@ static int32_t transact(Functions *f, Operation *op) {
     if (f->C_Initialize(NULL)) return SAC_UNAVAILABLE;
     Word slot = 0, session = 0;
     Token token = {0};
-    int32_t result = chooseSlot(f, op->reader, &slot);
-    if (!result) result = checkToken(f, slot, &token);
+    int32_t result = chooseSlot(f, op->client, op->reader, &slot);
+    if (!result) result = checkToken(f, op->client, slot, &token);
+    // Blank token serials are rejected by checkToken. The first successful
+    // discovery pins the raw CK_TOKEN_INFO serial across provider restarts,
+    // even if a replacement exposes the same reader, ATR and certificate.
+    bool bound = fieldLength(op->binding->serial, sizeof(op->binding->serial)) != 0;
+    if (!result && (bound ? memcmp(op->binding->serial, token.serial, sizeof(token.serial)) : !op->emit))
+        result = SAC_CHANGED;
     if (!result) {
         if (f->C_OpenSession(slot, serialSession, NULL, NULL, &session) || !session) result = SAC_UNAVAILABLE;
         else {
@@ -343,14 +417,20 @@ static int32_t transact(Functions *f, Operation *op) {
         }
     }
     if (f->C_Finalize(NULL) && !result) result = SAC_FAILED;
+    if (!result && !bound && op->emit)
+        memcpy(op->binding->serial, token.serial, sizeof(token.serial));
+    clearBytes(&token, sizeof(token));
     return result;
 }
 
 static int32_t run(Operation *op) {
     static pthread_mutex_t lock = PTHREAD_MUTEX_INITIALIZER;
-    if (!op->reader || !*op->reader || pthread_mutex_trylock(&lock)) return SAC_UNAVAILABLE;
+    if (!op->reader || !*op->reader ||
+        (op->client != SAC_ETOKEN && op->client != SAC_CRYPTOMATE64) ||
+        (op->client == SAC_CRYPTOMATE64 && !cryptoMateReader(op->reader)) ||
+        pthread_mutex_trylock(&lock)) return SAC_UNAVAILABLE;
     int32_t result = SAC_UNAVAILABLE;
-    void *handle = openClient();
+    void *handle = openClient(op->client);
     if (handle) {
         GetFunctionList get = (GetFunctionList)dlsym(handle, "C_GetFunctionList");
         Functions *f = NULL;
@@ -361,26 +441,25 @@ static int32_t run(Operation *op) {
     return result;
 }
 
-int32_t c_sac_certificates(const char *reader, void *context, sac_emit emit) {
+int32_t c_sac_certificates(int32_t client, const char *reader, sac_binding *binding, void *context, sac_emit emit) {
     if (!emit) return SAC_FAILED;
-    Operation op = {.reader = reader, .context = context, .emit = emit};
+    Operation op = {.client = client, .reader = reader, .binding = binding, .context = context, .emit = emit};
     return run(&op);
 }
 
-int32_t c_sac_sign(const char *reader, const uint8_t *der, size_t der_len,
+int32_t c_sac_sign(int32_t client, const char *reader, sac_binding *binding, const uint8_t *der, size_t der_len,
                    uint8_t *pin, size_t pin_len, const uint8_t *info, size_t info_len,
                    uint8_t *signature, size_t *signature_len) {
     if (!pin) return SAC_FAILED;
     int32_t result = SAC_FAILED;
     if (pin_len && der && der_len && der_len <= maxDER && info && info_len == 51 &&
         signature && signature_len && *signature_len) {
-        Operation op = {.reader = reader, .der = der, .derLength = der_len,
+        Operation op = {.client = client, .reader = reader, .binding = binding, .der = der, .derLength = der_len,
                         .info = info, .infoLength = info_len, .pin = pin, .pinLength = pin_len,
                         .signature = signature, .signatureLength = signature_len};
         result = run(&op);
     }
-    volatile uint8_t *p = pin;
-    while (pin_len--) *p++ = 0;
+    clearBytes(pin, pin_len);
     return result;
 }
 #endif

@@ -10,6 +10,7 @@ import md.moldsign.app.ui.components.UsbTokenBrand
 import md.moldsign.core.CertificateSummary
 import md.moldsign.core.ReaderSlot
 import md.moldsign.core.WalletState
+import md.moldsign.core.UnsupportedTokenException
 import java.text.SimpleDateFormat
 import java.util.Locale
 
@@ -31,7 +32,15 @@ fun WalletState.toCardWalletContent(busy: Boolean = false): CardWalletContent {
         val count = if (token != null) card.certificates.size else 0
         val tokenBusy = token != null && busy && card.readerId == selectedCard?.readerId
         val expiry = cert?.let { SimpleDateFormat(if (token != null) "dd.MM.yyyy" else "dd MM yyyy", Locale.ROOT).format(it.notAfter) }.orEmpty()
+        val usbStatus = when {
+            card.problem is UnsupportedTokenException -> problem
+            token == null && cert == null && readers.any { it.id == card.readerId && it.dedicatedToken } ->
+                problem ?: stringResource(R.string.status_reading)
+            else -> null
+        }
         val description = when {
+            usbStatus != null -> if (usbStatus.contains(card.readerName, ignoreCase = true)) usbStatus
+                else "${card.readerName}. $usbStatus"
             problem != null -> stringResource(R.string.wallet_problem_description, card.readerName, problem, index + 1, cards.size)
             card.needsCertificateChoice -> "$count ${stringResource(R.string.token_signing_certificates)}. ${stringResource(R.string.token_choose_certificate)}"
             cert == null -> stringResource(R.string.wallet_reading_description, card.readerName, index + 1, cards.size)
@@ -49,7 +58,7 @@ fun WalletState.toCardWalletContent(busy: Boolean = false): CardWalletContent {
             surname, given, expiry,
             cert?.issuerCommonName ?: "MDQSign", cert != null, problem, cardHueShift(cert?.sha1Hex),
             if (token != null) "$reader. $description" else description,
-            tokenCertificateCount = count, tokenBusy = tokenBusy, tokenBrand = token)
+            tokenCertificateCount = count, tokenBusy = tokenBusy, tokenBrand = token, usbStatus = usbStatus)
     }
     val permission = readers.firstOrNull { it.state == ReaderSlot.State.PermissionRequired }
     val empty = readers.firstOrNull { it.state == ReaderSlot.State.Empty }

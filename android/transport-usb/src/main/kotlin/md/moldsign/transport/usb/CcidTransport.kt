@@ -10,7 +10,9 @@ import android.util.Log
 import java.io.ByteArrayOutputStream
 import md.moldsign.core.ApduTransport
 import md.moldsign.core.CardError
+import md.moldsign.core.TokenFamily
 import md.moldsign.core.TokenRecognizer
+import md.moldsign.core.UnsupportedTokenException
 
 /**
  * [ApduTransport] over a USB CCID reader using the Android USB host API (AND-02).
@@ -30,6 +32,7 @@ class CcidTransport internal constructor(
     override val readerName: String,
     val descriptor: Ccid.Descriptor?,
     private val timeoutMs: Int,
+    private val cryptoMateReader: Boolean = false,
 ) : ApduTransport {
     private val lock = Any()
     private var seq = 0
@@ -41,6 +44,7 @@ class CcidTransport internal constructor(
     /** T=1 engine of the current card session; only at TPDU level, null otherwise or while the card is off. */
     private var t1: T1? = null
     @Volatile private var t0 = false
+    @Volatile private var atrOnly = false
 
     /** ATR of the last successful power-on, or null when the card is not powered. */
     @Volatile var atr: ByteArray? = null
@@ -74,7 +78,16 @@ class CcidTransport internal constructor(
                 else -> CardError.CardNotResponding("IccPowerOn failed: $r")
             }
         }
-        if (descriptor?.exchangeLevel == Ccid.ExchangeLevel.Tpdu) {
+        if (cryptoMateReader || TokenRecognizer.isCryptoMate64(r.data)) {
+            // The USB ID restricts the transport. It never identifies an applet on its own.
+            // Accept the power-on ATR only. No SetParameters, T=1 negotiation or XfrBlock.
+            if (r.type != Ccid.RDR_TO_PC_DATA_BLOCK || r.slot != SLOT || r.commandStatus != Ccid.CMD_OK ||
+                r.iccStatus != Ccid.ICC_PRESENT_ACTIVE || r.specific != 0 || !TokenRecognizer.isCryptoMate64(r.data)) {
+                powerOff()
+                throw CardError.CardNotResponding("Unsupported CryptoMate64 activation response")
+            }
+            atrOnly = true
+        } else if (descriptor?.exchangeLevel == Ccid.ExchangeLevel.Tpdu) {
             val info = try {
                 Atr.parse(r.data)
             } catch (_: IllegalArgumentException) {
@@ -99,6 +112,7 @@ class CcidTransport internal constructor(
         atr = null
         t1 = null
         t0 = false
+        atrOnly = false
     }
 
     /** CCID 1.1 §6.1.7. 3B 7F has TC1 but no TD1 or TC2. Keep default Fi/Di and WI=10. */
@@ -176,15 +190,19 @@ class CcidTransport internal constructor(
     override fun answerToReset(): ByteArray? = atr
 
     /** IccPowerOff + IccPowerOn (`CardRecovery`, X-06): false when the card did not come back. */
-    override fun powerCycle(): Boolean = try {
-        resetCard()
-        true
-    } catch (_: CardError) {
-        false
+    override fun powerCycle(): Boolean = synchronized(lock) {
+        if (atrOnly || cryptoMateReader) return@synchronized false
+        try {
+            resetCard()
+            true
+        } catch (_: CardError) {
+            false
+        }
     }
 
     override fun transmit(apdu: ByteArray): ByteArray = synchronized(lock) {
         if (atr == null) resetCard()
+        if (atrOnly) throw UnsupportedTokenException(TokenFamily.CRYPTOMATE64)
         t1?.let { engine ->
             val response = try {
                 engine.transmit(apdu)
@@ -205,7 +223,8 @@ class CcidTransport internal constructor(
         response
     }
 
-    override fun supportsExtendedApdus(): Boolean = !t0 && descriptor?.exchangeLevel != Ccid.ExchangeLevel.ShortApdu
+    override fun supportsExtendedApdus(): Boolean =
+        !cryptoMateReader && !atrOnly && !t0 && descriptor?.exchangeLevel != Ccid.ExchangeLevel.ShortApdu
 
     /**
      * One short ISO 7816 T=0 TPDU. Case 1 adds P3=0, case 2 carries Le, case 3 carries Lc and
@@ -387,8 +406,12 @@ class CcidTransport internal constructor(
 
         fun isCcidReader(device: UsbDevice): Boolean = findCcidInterface(device) != null
 
+        internal fun isCryptoMateReader(device: UsbDevice): Boolean =
+            device.vendorId == 0x072F && device.productId == 0x90DB
+
         fun displayName(device: UsbDevice): String =
-            device.productName?.takeIf { it.isNotBlank() } ?: "USB reader %04X:%04X".format(device.vendorId, device.productId)
+            if (isCryptoMateReader(device)) TokenFamily.CRYPTOMATE64.displayName
+            else device.productName?.takeIf { it.isNotBlank() } ?: "USB reader %04X:%04X".format(device.vendorId, device.productId)
 
         private fun hasBulkPair(i: UsbInterface): Boolean {
             val eps = (0 until i.endpointCount).map { i.getEndpoint(it) }
@@ -429,7 +452,8 @@ class CcidTransport internal constructor(
                 connection.close()
                 throw CardError.NoReader("${displayName(device)} needs ${descriptor.exchangeLevel} exchange, not supported")
             }
-            return CcidTransport(UsbCcidLink(connection, iface, bulkIn, bulkOut), intIn, displayName(device), descriptor, timeoutMs)
+            return CcidTransport(UsbCcidLink(connection, iface, bulkIn, bulkOut), intIn, displayName(device), descriptor, timeoutMs,
+                cryptoMateReader = isCryptoMateReader(device))
         }
     }
 }

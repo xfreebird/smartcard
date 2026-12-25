@@ -10,6 +10,7 @@ public sealed class SafeNetCliTests
     private static readonly CertificateSummary s_signature = s_user with { UsesSignaturePin = true, Der = [2] };
     private static readonly string[] s_flags = ["--experimental-tokens", "--safenet", "--reader", Reader];
     private static readonly string[] s_clientFlags = ["--experimental-tokens", "--safenet-client", "--reader", Reader];
+    private static readonly string[] s_acsFlags = ["--experimental-tokens", "--cryptomate-client", "--reader", Reader];
 
     [Fact]
     public void Token_selection_is_exclusive_and_signing_requires_an_explicit_gate_and_fingerprint()
@@ -32,6 +33,12 @@ public sealed class SafeNetCliTests
             Assert.Throws<UsageException>(() => CliOptions.Parse([.. command, .. s_clientFlags]));
             Assert.Throws<UsageException>(() => CliOptions.Parse(
                 [.. command, "--safenet-client", "--reader", Reader, "--signing-certificate", s_user.Sha256]));
+            var acs = CliOptions.Parse([.. command, .. s_acsFlags, "--signing-certificate", s_user.Sha256]);
+            Assert.True(acs.CryptoMateClient && acs.RequiresSha256);
+            Assert.False(acs.SafeNetClient || acs.SafeNet || acs.EPass2003);
+            Assert.Throws<UsageException>(() => CliOptions.Parse([.. command, .. s_acsFlags]));
+            Assert.Throws<UsageException>(() => CliOptions.Parse(
+                [.. command, "--cryptomate-client", "--reader", Reader, "--signing-certificate", s_user.Sha256]));
             Assert.Throws<UsageException>(() => CliOptions.Parse([.. command, .. s_flags]));
             Assert.Throws<UsageException>(() => CliOptions.Parse(
                 [.. command, "--safenet", "--reader", Reader, "--signing-certificate", s_user.Sha256]));
@@ -44,6 +51,11 @@ public sealed class SafeNetCliTests
             ["cert", .. s_clientFlags, "--pin-stdin"], ["card", .. s_clientFlags], ["probe", .. s_clientFlags],
             ["cert", .. s_clientFlags, "--safenet"], ["cert", .. s_flags, "--safenet-client"],
             ["cert", .. s_clientFlags, "--safenet-client"], ["cert", "--epass2003", .. s_clientFlags],
+            ["cert", "--cryptomate-client", "--reader", Reader], ["cert", "--cryptomate-client", "--experimental-tokens"],
+            ["cert", .. s_acsFlags, "--pin-stdin"], ["card", .. s_acsFlags], ["probe", .. s_acsFlags],
+            ["cert", .. s_acsFlags, "--safenet"], ["cert", .. s_acsFlags, "--safenet-client"],
+            ["cert", .. s_acsFlags, "--cryptomate-client"], ["cert", "--epass2003", .. s_acsFlags],
+            ["xades", "XAdES-BES", "file", "file.xml", .. s_acsFlags, "--signing-certificate", s_user.Sha256, "--digest", "SHA-1"],
             ["xades", "XAdES-BES", "file", "file.xml", .. s_clientFlags, "--signing-certificate", s_user.Sha256, "--digest", "SHA-1"],
             ["file.pdf", "out.pdf", .. s_flags, "--signing-certificate", s_user.Sha256],
             ["xades", "XAdES-BES", "file", "file.xml", .. s_flags, "--signing-certificate", s_user.Sha256, "--digest", "SHA-1"],
@@ -60,7 +72,7 @@ public sealed class SafeNetCliTests
         var existing = Path.GetTempFileName();
         try
         {
-            foreach (var flag in new[] { "--epass2003", "--safenet", "--safenet-client" })
+            foreach (var flag in new[] { "--epass2003", "--safenet", "--safenet-client", "--cryptomate-client" })
             {
                 string[] selection = ["--experimental-tokens", flag, "--reader", Reader, "--signing-certificate", s_user.Sha256];
                 Assert.Equal(1, CliApp.Run(["cert", "--out", existing, .. selection], host));
@@ -70,6 +82,7 @@ public sealed class SafeNetCliTests
             var sha1 = "3021300906052B0E03021A05000414" + new string('0', 40);
             Assert.Equal(1, CliApp.Run(["sign-hex", sha1, .. s_flags, "--signing-certificate", s_user.Sha256, "--pin-stdin"], host));
             Assert.Equal(1, CliApp.Run(["sign-hex", sha1, .. s_clientFlags, "--signing-certificate", s_user.Sha256, "--pin-stdin"], host));
+            Assert.Equal(1, CliApp.Run(["sign-hex", sha1, .. s_acsFlags, "--signing-certificate", s_user.Sha256, "--pin-stdin"], host));
             Assert.Equal(0, new FileInfo(existing).Length);
             Assert.Equal("", output.ToString());
         }
@@ -103,29 +116,34 @@ public sealed class SafeNetCliTests
         Assert.Equal("", output.ToString());
     }
 
-    [Fact]
-    public void Installed_client_uses_only_the_selected_user_PIN_and_never_falls_back_to_native_SafeNet()
+    [Theory]
+    [InlineData(false, "SafeNet user PIN: ")]
+    [InlineData(true, "ACS CryptoMate64 PIN: ")]
+    public void Installed_client_uses_only_the_selected_user_PIN_and_never_falls_back_to_another_driver(bool acs, string promptText)
     {
-        var selected = s_user with { IsIDPrime = false, IsSafeNetClient = true };
+        var selected = s_user with { IsIDPrime = false, IsSafeNetClient = !acs, IsCryptoMateClient = acs };
+        var otherClient = selected with { IsSafeNetClient = acs, IsCryptoMateClient = !acs };
+        var flags = acs ? s_acsFlags : s_clientFlags;
         var native = CliOptions.Parse(["sign", "file.pdf", .. s_flags, "--signing-certificate", selected.Sha256]);
-        var client = CliOptions.Parse(["sign", "file.pdf", .. s_clientFlags, "--signing-certificate", selected.Sha256]);
+        var client = CliOptions.Parse(["sign", "file.pdf", .. flags, "--signing-certificate", selected.Sha256]);
         var request = new ConsentRequest { Requester = "CLI", Documents = [], Format = "PAdES-T", Certificate = selected };
         using var output = new StringWriter();
         var prompts = new List<string>();
         var secret = new string('x', 64);
         var host = Host(output, prompt => { prompts.Add(prompt); return secret; });
         Assert.Throws<CardException>(() => PinSource.Obtain(host, native, request));
-        foreach (var other in new[] { s_user, selected with { UsesSignaturePin = true }, selected with { Der = [2] } })
+        foreach (var other in new[] { s_user, otherClient, selected with { UsesSignaturePin = true }, selected with { Der = [2] } })
             Assert.Throws<CardException>(() => PinSource.Obtain(host, client, request with { Certificate = other }));
         Assert.Empty(prompts);
         Assert.Equal(secret, PinSource.Obtain(host, client, request).Pin);
-        Assert.Equal("SafeNet user PIN: ", Assert.Single(prompts));
+        Assert.Equal(promptText, Assert.Single(prompts));
         using var stdin = new StringReader(" " + secret[2..] + " ");
         var piped = Host(output, _ => throw new InvalidOperationException(), stdin);
         Assert.Equal(" " + secret[2..] + " ", PinSource.Obtain(piped, client with { PinStdin = true }, request).Pin);
         Assert.Equal("", output.ToString());
-        var cert = CliOptions.Parse(["cert", .. s_clientFlags]);
+        var cert = CliOptions.Parse(["cert", .. flags]);
         Assert.Throws<CardException>(() => CliApp.ShowCertificates(host, cert, [s_user]));
+        Assert.Throws<CardException>(() => CliApp.ShowCertificates(host, cert, [otherClient]));
         Assert.Equal(0, CliApp.ShowCertificates(host, cert, [selected]));
         Assert.Contains("User PIN", output.ToString());
         Assert.DoesNotContain(secret, output.ToString());
@@ -137,6 +155,7 @@ public sealed class SafeNetCliTests
         var safeNet = TokenRecognizer.Patterns.Where(p => p.Family == TokenFamily.IdPrime)
             .Select(p => p.Pattern.Atr.ToArray()).First(TokenRecognizer.SupportsSigning);
         var java = TokenRecognizer.Patterns.First(p => p.Family == TokenFamily.SafeNetJava).Pattern.Atr.ToArray();
+        var acs = Hex.Decode(CryptoMateClientTests.CryptoMateAtr);
         using var identity = new SigningCoreTests.TestIdentity();
         using var feitian = new SimulatedEPass2003(identity);
         foreach (var (flag, atr, reader) in new (string?, byte[], string)[]
@@ -144,6 +163,9 @@ public sealed class SafeNetCliTests
             ("--safenet", feitian.Atr!, Reader), ("--safenet", java, Reader), ("--epass2003", safeNet, Reader),
             ("--safenet", safeNet, Reader + " 2"), (null, safeNet, Reader), (null, java, Reader),
             ("--safenet-client", safeNet, Reader), ("--safenet-client", feitian.Atr!, Reader),
+            ("--cryptomate-client", java, Reader), ("--cryptomate-client", safeNet, Reader),
+            ("--cryptomate-client", feitian.Atr!, Reader), ("--cryptomate-client", acs, Reader + " 2"),
+            ("--safenet-client", acs, Reader), ("--safenet", acs, Reader), ("--epass2003", acs, Reader), (null, acs, Reader),
         })
         {
             using var transport = new RecordingTransport(atr, reader);

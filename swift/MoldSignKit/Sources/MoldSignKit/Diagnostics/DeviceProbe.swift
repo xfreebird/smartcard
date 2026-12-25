@@ -57,9 +57,14 @@ public enum DeviceProbe {
         session.lines.append("atr " + (atr.map { hex(TokenRecognizer.diagnosticATR(atr: $0)) } ?? "-"))
         let match = atr.flatMap { bytes in TokenRecognizer.patterns.first { $0.pattern.matches(bytes) } }
         session.lines.append("family " + (match?.family.rawValue ?? "-"))
-        session.dataObjects()
-        session.fileSystem()
-        session.applications()
+        // The ACS client owns CryptoMate64 communication. Recognition alone must not
+        // select an applet, start the client, or interrupt an existing reader session.
+        let atrOnly = match?.family == .cryptoMate64
+        if !atrOnly {
+            session.dataObjects()
+            session.fileSystem()
+            session.applications()
+        }
         // Summarize only existing exchanges. A recognized ATR does not prove signing support.
         let confidence = match.map { $0.pattern.mask.allSatisfy { $0 == 0xff } ? "exact" : "masked" }
             ?? (atr?.isEmpty == false ? "unknown" : "unavailable")
@@ -72,7 +77,7 @@ public enum DeviceProbe {
         session.lines.append("result " + session.result)
         session.lines.append("# end")
         session.lines.append("commands \(session.sent)")
-        session.lines.append("power-cycle " + (transport.powerCycle() ? "yes" : "no"))
+        session.lines.append("power-cycle " + (!atrOnly && transport.powerCycle() ? "yes" : "no"))
         DiagnosticLog.shared.record("device.probe", [
             "family": .code(match?.family.rawValue ?? "unknown"), "result": .code(session.result),
             "commands": .int(session.sent)

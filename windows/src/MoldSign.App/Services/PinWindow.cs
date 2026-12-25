@@ -46,7 +46,7 @@ internal sealed partial class PinWindow : Window
         {
             // Do not truncate a longer entry into a different valid PIN. Reject it at submission.
             _box.MaxLength = 0;
-            if (tokenFamily is TokenFamily.EPass2003 or TokenFamily.SafeNetJava)
+            if (tokenFamily is TokenFamily.EPass2003 or TokenFamily.SafeNetJava or TokenFamily.CryptoMate64)
                 _box.InputScope = new InputScope { Names = { new InputScopeName(InputScopeNameValue.Password) } };
             _box.FontSize = 22;
         }
@@ -60,6 +60,7 @@ internal sealed partial class PinWindow : Window
         Microsoft.UI.Xaml.Automation.AutomationProperties.SetAutomationId(_sign, "PinSubmit");
         var title = Loc.Get(tokenFamily switch
         {
+            TokenFamily.CryptoMate64 => "Token_CryptoMateClientPinHint",
             TokenFamily.SafeNetJava => "Token_SafenetClientPinHint",
             TokenFamily.IdPrime when usesSignaturePin => "Token_SafenetSignaturePinHint",
             TokenFamily.IdPrime => "Token_SafenetPinHint",
@@ -126,6 +127,7 @@ internal sealed partial class PinWindow : Window
             {
                 Text = Loc.Get(tokenFamily switch
                 {
+                    TokenFamily.CryptoMate64 => "Token_CryptoMateClientPinDescription",
                     TokenFamily.SafeNetJava => "Token_SafenetClientPinDescription",
                     TokenFamily.IdPrime when usesSignaturePin => "Token_SafenetSignaturePinDescription",
                     TokenFamily.IdPrime => "Token_SafenetPinDescription",
@@ -187,6 +189,7 @@ internal sealed partial class PinWindow : Window
 
     private bool IsValid => _tokenFamily switch
     {
+        TokenFamily.CryptoMate64 => TokenRecognizer.IsValidCryptoMatePin(_box.Password),
         TokenFamily.SafeNetJava => TokenRecognizer.IsValidSafeNetClientPin(_box.Password),
         TokenFamily.IdPrime => TokenRecognizer.IsValidIDPrimePin(_box.Password),
         TokenFamily.EPass2003 => TokenRecognizer.IsValidEPass2003Pin(_box.Password),

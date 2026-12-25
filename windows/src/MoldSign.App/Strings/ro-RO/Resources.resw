@@ -532,6 +532,10 @@ eSemnBun</value></data>
   <data name="Token_SafenetClientDetail" xml:space="preserve"><value>Pentru modelul original eToken 5110, folosește clientul SafeNet deja instalat. Aplicația nu instalează nimic. Tokenurile IDPrime compatibile funcționează direct.</value></data>
   <data name="Token_SafenetClientPinHint" xml:space="preserve"><value>Parola tokenului SafeNet (4–64 caractere)</value></data>
   <data name="Token_SafenetClientPinDescription" xml:space="preserve"><value>Introdu PIN-ul de utilizator SafeNet (Token Password) din 4–64 de caractere ASCII imprimabile. Un PIN greșit consumă o încercare.</value></data>
+  <data name="Token_CryptoMateClientTitle" xml:space="preserve"><value>Folosește clientul ACS pentru CryptoMate64</value></data>
+  <data name="Token_CryptoMateClientDetail" xml:space="preserve"><value>Pentru a semna, ai nevoie de un client ACS compatibil deja instalat. Introdu PIN-ul tokenului pentru fiecare document.</value></data>
+  <data name="Token_CryptoMateClientPinHint" xml:space="preserve"><value>PIN utilizator CryptoMate64</value></data>
+  <data name="Token_CryptoMateClientPinDescription" xml:space="preserve"><value>Introdu PIN-ul de utilizator CryptoMate64 stabilit de emitent. Un PIN greșit consumă o încercare.</value></data>
   <data name="Token_EpassPinUnknown" xml:space="preserve"><value>Conexiunea cu tokenul s-a întrerupt. Dacă ai introdus PIN-ul, este posibil să fi consumat o încercare. Verifică tokenul înainte de a încerca din nou.</value></data>
   <data name="Error_UnsupportedToken" xml:space="preserve"><value>Token USB recunoscut. Această operație nu este disponibilă pentru acest token.</value></data>
   <data name="BridgeName_Blocked" xml:space="preserve"><value>DNS Rebind Protection din router blochează browserele</value></data>

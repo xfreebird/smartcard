@@ -65,12 +65,8 @@ public sealed partial class AppServices : IAsyncDisposable
         Func<string?, ICardTransport> transport = IsDemo
             ? _ => throw new InvalidOperationException("Demo mode never opens a card transport.")
             : dependencies.Transport ?? (reader => WinSCardTransport.Connect(new WinSCardOptions { ReaderName = reader }));
-        if (!Settings.ExperimentalTokensEnabled) Settings.SafeNetClientEnabled = false;
-        Signing = new SigningService(transport)
-        {
-            ExperimentalTokens = !IsDemo && Settings.ExperimentalTokensEnabled,
-            SafeNetClientEnabled = !IsDemo && Settings.SafeNetClientEnabled,
-        };
+        Signing = new SigningService(transport);
+        ApplyTokenSettings();
         FileProtection = dependencies.FileProtection ?? new PasswordFileProcessor();
         _documentSigner = IsDemo ? _demo! : dependencies.Documents ?? Signing;
 #if DEBUG
@@ -364,23 +360,46 @@ public sealed partial class AppServices : IAsyncDisposable
     /// <summary>Wallet click / arrow keys: the card the next signature uses.</summary>
     public void SelectCard(string reader) => State.Select(reader);
 
-    /// <summary>Turning USB support off also revokes the installed client's separate opt-in.</summary>
+    /// <summary>Disabling USB support revokes both installed clients' opt-ins, including at startup.</summary>
+    private void ApplyTokenSettings()
+    {
+        if (!Settings.ExperimentalTokensEnabled)
+        {
+            Settings.SafeNetClientEnabled = false;
+            Settings.CryptoMateClientEnabled = false;
+        }
+        Signing.ExperimentalTokens = !IsDemo && Settings.ExperimentalTokensEnabled;
+        Signing.SafeNetClientEnabled = Signing.ExperimentalTokens && Settings.SafeNetClientEnabled;
+        Signing.CryptoMateClientEnabled = Signing.ExperimentalTokens && Settings.CryptoMateClientEnabled;
+    }
+
+    private void SaveTokenSettings()
+    {
+        ApplyTokenSettings();
+        Settings.Save();
+        // Discard every previous selection and outstanding read before offering certificates again.
+        RereadCards();
+    }
+
     public void SetExperimentalTokens(bool on)
     {
         if (IsDemo || Settings.ExperimentalTokensEnabled == on) return;
         Settings.ExperimentalTokensEnabled = on;
-        if (!on) Signing.SafeNetClientEnabled = Settings.SafeNetClientEnabled = false;
-        Signing.ExperimentalTokens = on;
-        Settings.Save();
-        RereadCards();
+        SaveTokenSettings();
     }
 
     public void SetSafeNetClient(bool on)
     {
         if (IsDemo || !Settings.ExperimentalTokensEnabled || Settings.SafeNetClientEnabled == on) return;
-        Signing.SafeNetClientEnabled = Settings.SafeNetClientEnabled = on;
-        Settings.Save();
-        RereadCards();
+        Settings.SafeNetClientEnabled = on;
+        SaveTokenSettings();
+    }
+
+    public void SetCryptoMateClient(bool on)
+    {
+        if (IsDemo || !Settings.ExperimentalTokensEnabled || Settings.CryptoMateClientEnabled == on) return;
+        Settings.CryptoMateClientEnabled = on;
+        SaveTokenSettings();
     }
 
     /// <summary>"Recitește cardul": one card (its context menu) or every card (toolbar button).</summary>

@@ -77,7 +77,7 @@ the device where it can.
 
 **Plan**, in this order:
 
-1. `atr`, and `family` from `spec/tokens/token-families.json`. For a recognized IDPrime ATR the probe and structured log clear all variable bits in the matching pattern, including possible chip serial bytes. Recognition uses the original in memory.
+1. `atr`, and `family` from `spec/tokens/token-families.json`. For a recognized IDPrime or CryptoMate64 ATR the probe and structured log clear all variable bits in the matching pattern, including possible chip serial bytes. Recognition uses the original in memory. On a [CryptoMate64](../docs/cryptomate64.md) match the probe goes straight to the summary, with no APDUs, client calls or power cycle. It reports `atr-match masked`, `token-signing unsupported`, `applications -`, `result complete`, `commands 0` and `power-cycle no`.
 2. `# data objects`: GET DATA `00CA0186`, `80CA0186`, `00CA9F7F`, `80CA9F7F`, `00CA0066`, `00CADF30` (Le `00`).
 3. `# files`: SELECT `3F00`; SELECT `2F00` and read it; SELECT `3F00`, `5015`, `5031` (object directory) and read
    it; SELECT `3F00`, `5015`, `5032` (token information) and read it; then each path the object directory names
@@ -92,7 +92,7 @@ the device where it can.
 5. `# summary` lists the ATR match, token signing status, application statuses and probe result.
    `atr-match` describes the family table pattern. A masked family match can still be the exact
    [STISC ePass2003](../docs/epass2003.md) ATR. That ATR and the eligible native [SafeNet IDPrime](../docs/safenet.md) profiles report `token-signing experimental`.
-   Other recognized profiles report `unsupported`, including the original eToken Java profile.
+   Other recognized profiles report `unsupported`, including the original eToken Java profile and CryptoMate64.
    This field describes native drivers only. The probe never loads an installed client.
    Other devices report `not-tested`.
    The probe never tests login, certificate eligibility or signing.

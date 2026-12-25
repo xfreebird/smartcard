@@ -4,7 +4,7 @@ namespace MoldSign.Core;
 public sealed record BatchConsentDocument(string Path, string Format);
 
 /// <summary>
-/// One consent for a frozen, ordered batch, or one per document for a dedicated signature PIN or SafeNet Client.
+/// One consent for a frozen, ordered batch, or one per document for a dedicated signature PIN or installed client.
 /// The PIN is held only until disposal/failure/cancellation; every signature still performs its card identity guard.
 /// String-based core PIN APIs prevent a guarantee that managed memory is physically zeroed.
 /// </summary>
@@ -56,7 +56,7 @@ public sealed class BatchConsentSession : IDisposable
             }
             try
             {
-                if (request.Certificate.UsesSignaturePin || request.Certificate.IsSafeNetClient)
+                if (request.Certificate.UsesSignaturePin || request.Certificate.UsesInstalledClient)
                 {
                     // This PIN authorizes only this document. Never retain it.
                     var decision = _authorize!(request);

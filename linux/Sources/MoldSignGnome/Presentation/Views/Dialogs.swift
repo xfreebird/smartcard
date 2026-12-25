@@ -65,6 +65,7 @@ func presentPINDialog(parent: Widget, request: PinRequest, completion: @escaping
     case .safeNetUser: token = (.idPrime, .token_safenet_pin_hint, .token_safenet_pin_description)
     case .safeNetSignature: token = (.idPrime, .token_safenet_signature_pin_hint, .token_safenet_signature_pin_description)
     case .safeNetClient: token = (.safeNetJava, .token_safenet_client_pin_hint, .token_safenet_client_pin_description)
+    case .cryptoMateClient: token = (.cryptoMate64, .token_cryptomate_client_pin_hint, .token_cryptomate_client_pin_description)
     case nil: token = nil
     }
     let heading = token.map { $0.family.displayName + " · " + L10n.text(.ui_pin) }
@@ -159,8 +160,12 @@ func presentConsentDialog(parent: Widget, consent: ConsentRequest, completion: @
     gtk_list_box_append(list.opaque, actionRow(title: request.documentName ?? L10n.text(.linux_data_to_sign),
                                                subtitle: signatureLabels(request.format ?? L10n.text(.ui_qualified_electronic_signature)),
                                                icon: "x-office-document-symbolic"))
-    let family: TokenFamily = request.isSafeNetClient ? .safeNetJava : (request.isIDPrime ? .idPrime : .ePass2003)
-    let certificate = request.isUSBToken ? family.displayName : L10n.text(.ui_mdqsign_certificate)
+    let certificate: String
+    if request.isCryptoMateClient { certificate = TokenFamily.cryptoMate64.displayName }
+    else if request.isSafeNetClient { certificate = TokenFamily.safeNetJava.displayName }
+    else if request.isIDPrime { certificate = TokenFamily.idPrime.displayName }
+    else if request.isEPass2003 { certificate = TokenFamily.ePass2003.displayName }
+    else { certificate = L10n.text(.ui_mdqsign_certificate) }
     gtk_list_box_append(list.opaque, actionRow(title: consent.holder, subtitle: certificate,
                                                icon: "auth-smartcard-symbolic"))
     if request.pinIncluded && !request.requiresNativePIN && !request.isUSBToken {
@@ -351,12 +356,6 @@ func presentPreferences(parent: Widget, controller: AppController) {
             presentPhoneSettings(parent: parent, controller: controller)
         })
     }
-    let tokens = adw_switch_row_new()!
-    adw_preferences_row_set_title(tokens.cast(), L10n.text(.token_experimental_title))
-    adw_action_row_set_subtitle(tokens.cast(), L10n.text(.token_experimental_detail))
-    let safeNetClient = adw_switch_row_new()!
-    adw_preferences_row_set_title(safeNetClient.cast(), L10n.text(.token_safenet_client_title))
-    adw_action_row_set_subtitle(safeNetClient.cast(), L10n.text(.token_safenet_client_detail))
     adw_preferences_page_add(page.cast(), cardsGroup.cast())
 
     let stampSettings = StampSettings(parent: parent, controller: controller) { text in
@@ -452,9 +451,18 @@ func presentPreferences(parent: Widget, controller: AppController) {
     let diagnostics = diagnosticsGroup(parent: parent, controller: controller) { text in
         adw_preferences_dialog_add_toast(dialog.cast(), adw_toast_new(escapeMarkup(text)))
     }
-    groupAdd(diagnostics.group, tokens)
-    groupAdd(diagnostics.group, safeNetClient)
-    setVisible(safeNetClient, controller.offersSafeNetClient)
+    func tokenSwitch(_ title: L10n.Key, _ detail: L10n.Key) -> Widget {
+        let row = adw_switch_row_new()!
+        adw_preferences_row_set_title(row.cast(), L10n.text(title))
+        adw_action_row_set_subtitle(row.cast(), L10n.text(detail))
+        groupAdd(diagnostics.group, row)
+        return row
+    }
+    let tokens = tokenSwitch(.token_experimental_title, .token_experimental_detail)
+    let safeNetClient = tokenSwitch(.token_safenet_client_title, .token_safenet_client_detail)
+    let cryptoMateClient = tokenSwitch(.token_cryptomate_client_title, .token_cryptomate_client_detail)
+    let tokenClients = [safeNetClient, cryptoMateClient]
+    for row in tokenClients { setVisible(row, controller.offersTokenClients) }
     adw_preferences_page_add(page.cast(), diagnostics.group.cast())
 
     let about = preferencesGroup(title: nil)
@@ -475,7 +483,8 @@ func presentPreferences(parent: Widget, controller: AppController) {
         adw_switch_row_set_active(stamps.opaque, controller.settings.browserStampsEnabled ? 1 : 0)
         adw_switch_row_set_active(tokens.opaque, controller.settings.experimentalTokensEnabled ? 1 : 0)
         adw_switch_row_set_active(safeNetClient.opaque, controller.settings.safeNetClientEnabled ? 1 : 0)
-        setSensitive(safeNetClient, controller.offersSafeNetClient && controller.settings.experimentalTokensEnabled)
+        adw_switch_row_set_active(cryptoMateClient.opaque, controller.settings.cryptoMateClientEnabled ? 1 : 0)
+        for row in tokenClients { setSensitive(row, controller.offersTokenClients && controller.settings.experimentalTokensEnabled) }
         adw_switch_row_set_active(bridgeRow.opaque, controller.settings.bridgeEnabled ? 1 : 0)
         adw_switch_row_set_active(legacy.opaque, controller.settings.legacyDesktopClientEnabled ? 1 : 0)
         let nameBlocked = controller.bridgeState == .running && controller.bridgeNameBlocked
@@ -508,6 +517,10 @@ func presentPreferences(parent: Widget, controller: AppController) {
     onSignal(safeNetClient, "notify::active") { _ in
         guard !updating else { return }
         controller.setSafeNetClientEnabled(adw_switch_row_get_active(safeNetClient.opaque) != 0)
+    }
+    onSignal(cryptoMateClient, "notify::active") { _ in
+        guard !updating else { return }
+        controller.setCryptoMateClientEnabled(adw_switch_row_get_active(cryptoMateClient.opaque) != 0)
     }
     onSignal(bridgeRow, "notify::active") { _ in
         guard !updating else { return }

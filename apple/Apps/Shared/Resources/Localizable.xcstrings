@@ -17227,6 +17227,94 @@
         }
       }
     },
+    "token_cryptomate_client_title": {
+      "localizations": {
+        "ro": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Folosește clientul ACS pentru CryptoMate64"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Use the ACS client for CryptoMate64"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Использовать клиент ACS для CryptoMate64"
+          }
+        }
+      }
+    },
+    "token_cryptomate_client_detail": {
+      "localizations": {
+        "ro": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Pentru a semna, ai nevoie de un client ACS compatibil deja instalat. Introdu PIN-ul tokenului pentru fiecare document."
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Signing requires a compatible ACS client already installed on this computer. Enter your token PIN for each document."
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Для подписи на компьютере должен быть установлен совместимый клиент ACS. Вводите PIN-код токена для каждого документа."
+          }
+        }
+      }
+    },
+    "token_cryptomate_client_pin_hint": {
+      "localizations": {
+        "ro": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "PIN utilizator CryptoMate64"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "CryptoMate64 user PIN"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "PIN-код пользователя CryptoMate64"
+          }
+        }
+      }
+    },
+    "token_cryptomate_client_pin_description": {
+      "localizations": {
+        "ro": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Introdu PIN-ul de utilizator CryptoMate64 stabilit de emitent. Un PIN greșit consumă o încercare."
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Enter the CryptoMate64 user PIN specified by your issuer. An incorrect PIN costs one attempt."
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Введите PIN-код пользователя CryptoMate64, указанный вашим поставщиком сертификата. Неверный PIN-код расходует одну попытку."
+          }
+        }
+      }
+    },
     "token_epass_pin_unknown": {
       "localizations": {
         "ro": {

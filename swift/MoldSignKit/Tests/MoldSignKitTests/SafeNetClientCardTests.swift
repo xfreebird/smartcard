@@ -12,6 +12,7 @@ final class SafeNetClientCardTests: XCTestCase {
         let transport = SimulatedIDPrime(certificates: [])
         let der, info, validSignature: Data
         var visible: [Data]
+        var tokenBinding: Int? = 1
         var enabled = true
         var eligible = true
         var failLogin = false
@@ -30,8 +31,8 @@ final class SafeNetClientCardTests: XCTestCase {
             transport.atr = Data(hex: "3BD5180081313A7D8073C8211030")
         }
 
-        func open() throws -> SafeNetClientCard {
-            try SafeNetClientCard(transport: transport, eligible: { _ in self.eligible },
+        func open(_ family: TokenFamily = .safeNetJava) throws -> SafeNetClientCard {
+            try SafeNetClientCard(transport: transport, family: family, eligible: { _ in self.eligible },
                                   signingEnabled: { self.enabled }, provider: self, currentATR: { reader in
                 XCTAssertEqual(reader, self.transport.readerName)
                 XCTAssertTrue(self.transport.disconnected)
@@ -56,6 +57,138 @@ final class SafeNetClientCardTests: XCTestCase {
             if failLogin { throw Failure.lost }
             return corrupt ? Data(count: validSignature.count) : validSignature
         }
+    }
+
+    private let acs = Data(hex: "3BBE96000041052000A1B2C3D4E5F600009000")
+
+    func testCryptoMateDiscoveryAndSigningRequireExactClientAndIssuer() throws {
+        let fake = try Installation()
+        XCTAssertThrowsError(try fake.open(.cryptoMate64))
+        fake.transport.atr = acs
+        XCTAssertThrowsError(try fake.open(.safeNetJava))
+        XCTAssertEqual(fake.scans, 0)
+        let reader = fake.transport.readerName
+        func configured(issuers: [Data]) -> SigningService {
+            let service = SigningService(tokenIssuers: issuers, clientFamily: .cryptoMate64,
+                                         provider: fake, currentATR: { _ in fake.transport.atr })
+            service.experimentalTokens = true
+            service.cryptoMateClientEnabled = true
+            service.readersWithCards = { [reader] }
+            service.transportFactory = { _ in fake.transport }
+            return service
+        }
+        XCTAssertThrowsError(try configured(issuers: []).readCertificate(reader: reader))
+        let service = configured(issuers: [fake.der])
+        let summary = try service.readCertificate(reader: reader)
+        XCTAssertTrue(summary.isUSBToken && summary.isCryptoMateClient)
+        XCTAssertFalse(summary.isSafeNetClient || summary.isIDPrime || summary.usesSignaturePIN)
+        XCTAssertEqual(summary.der, fake.der)
+        XCTAssertEqual(try service.tokenEntry(for: summary.sha1Hex, requestedDER: fake.der)?.certificate, summary)
+        XCTAssertThrowsError(try service.tokenEntry(for: summary.sha1Hex, requestedDER: fake.der + Data([0])))
+        let route = try SigningService.Route(expected: summary)
+        let signature = try service.withCredential(reader: reader, route: route) { credential in
+            try credential.withSignature(expectedDER: summary.der, expectedTokenBinding: summary.tokenBinding, askingPIN: { signaturePIN in
+                XCTAssertFalse(signaturePIN)
+                return Installation.password
+            }) { _, sign in try sign(fake.info) }
+        }
+        XCTAssertEqual(signature, fake.validSignature)
+        XCTAssertThrowsError(try service.withCredential(reader: reader, route: route) { credential in
+            try credential.withSignature(expectedDER: summary.der, expectedTokenBinding: summary.tokenBinding, askingPIN: { _ in
+                service.cryptoMateClientEnabled = false
+                return Installation.password
+            }) { _, sign in try sign(fake.info) }
+        })
+        XCTAssertFalse(service.cryptoMateClientEnabled)
+        XCTAssertThrowsError(try service.tokenEntry(for: summary.sha1Hex, requestedDER: fake.der))
+        XCTAssertEqual(fake.submissions, 1)
+        XCTAssertEqual(fake.transport.calls, 0)
+    }
+
+    func testReplacedClientWithIdenticalReaderATRAndCertificateCannotReceivePIN() throws {
+        for family in [TokenFamily.cryptoMate64, .safeNetJava] {
+            let fake = try Installation()
+            if family == .cryptoMate64 { fake.transport.atr = acs }
+            let reader = fake.transport.readerName
+            let service = SigningService(tokenIssuers: [fake.der], clientFamily: family,
+                                         provider: fake, currentATR: { _ in fake.transport.atr })
+            service.experimentalTokens = true
+            service.safeNetClientEnabled = true
+            service.cryptoMateClientEnabled = true
+            service.transportFactory = { _ in fake.transport }
+            let original = try service.readCertificate(reader: reader)
+            fake.tokenBinding = 2
+            let replacement = try service.readCertificate(reader: reader)
+            XCTAssertEqual(original.der, replacement.der)
+            XCTAssertNotEqual(original.tokenBinding, replacement.tokenBinding)
+            func changed(_ error: Error) {
+                guard case CardError.cardChanged = error else { return XCTFail("Wrong failure for swapped client") }
+            }
+            XCTAssertThrowsError(try service.signPDF(Data(), askingPIN: {
+                XCTFail("A replacement reached consent")
+                return ""
+            }, reader: reader, expectedCertificate: original)) { changed($0) }
+            XCTAssertThrowsError(try service.signXAdES(files: [], format: .bes, pin: Installation.password,
+                                                      reader: reader, expectedCertificate: original)) { changed($0) }
+            // The CLI asks from a live credential. A swap inside the PIN prompt must also fail.
+            let credential = SigningCredential.installedClient(try fake.open(family))
+            XCTAssertThrowsError(try credential.withSignature(expectedSHA256: fake.der.sha256().hexString,
+                                                               expectedTokenBinding: credential.tokenBinding,
+                                                               expectedSignaturePIN: nil, askingPIN: { _ in
+                fake.tokenBinding = 3
+                return Installation.password
+            }) { _, sign in try sign(fake.info) }) { changed($0) }
+            XCTAssertEqual(fake.tokenBinding, 3)
+            XCTAssertEqual(fake.submissions, 0)
+            XCTAssertEqual(fake.transport.calls, 0)
+        }
+    }
+
+    func testPKCS11DiscoveryRequiresBinding() throws {
+        let fake = try Installation()
+        fake.tokenBinding = nil
+        #if os(macOS)
+        XCTAssertNoThrow(try fake.open(.safeNetJava)) // CryptoTokenKit
+        #else
+        XCTAssertThrowsError(try fake.open(.safeNetJava))
+        #endif
+        fake.transport.atr = acs
+        XCTAssertThrowsError(try fake.open(.cryptoMate64))
+        XCTAssertEqual(fake.submissions, 0)
+    }
+
+    func testCryptoMateRechecksEvenMaskedATRBytesAndNeverRetries() throws {
+        let fake = try Installation()
+        fake.transport.atr = acs
+        var replacement = acs
+        replacement[10] ^= 1
+        XCTAssertEqual(TokenRecognizer.family(atr: replacement), .cryptoMate64)
+        XCTAssertThrowsError(try fake.open(.cryptoMate64).sign(fake.info, certificate: fake.der) {
+            fake.transport.atr = replacement
+            return Installation.password
+        })
+        XCTAssertEqual(fake.submissions, 0)
+        for good in [" aB~", String(repeating: "!", count: 64)] {
+            XCTAssertTrue(ExperimentalTokens.acceptsCryptoMatePIN(good))
+        }
+        for bad in ["", "abc", "abc\n", "abc\0", "abcdă", String(repeating: "a", count: 65)] {
+            XCTAssertFalse(ExperimentalTokens.acceptsCryptoMatePIN(bad))
+            XCTAssertThrowsError(try fake.open(.cryptoMate64).sign(fake.info, certificate: fake.der) { bad })
+        }
+        let sha1 = XAdESSigner.DigestAlgorithm.sha1.digestInfo(of: Data())
+        XCTAssertThrowsError(try fake.open(.cryptoMate64).sign(sha1, certificate: fake.der) { XCTFail(); return "" })
+        XCTAssertEqual(fake.submissions, 0)
+        for lost in [false, true] {
+            fake.failLogin = lost
+            fake.corrupt = !lost
+            let card = try fake.open(.cryptoMate64)
+            XCTAssertThrowsError(try card.sign(fake.info, certificate: fake.der) { Installation.password }) { error in
+                if lost { XCTAssertTrue(error.localizedDescription.contains("CryptoMate64 PIN outcome unknown")) }
+            }
+            XCTAssertThrowsError(try card.sign(fake.info, certificate: fake.der) { XCTFail(); return "" })
+        }
+        XCTAssertEqual(fake.submissions, 2)
+        XCTAssertEqual(fake.transport.calls, 0)
     }
 
     func testClientTakesOverOnlyTheChosenReaderAndVerifiesOneSignature() throws {

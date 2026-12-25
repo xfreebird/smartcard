@@ -532,6 +532,10 @@ eSemnBun</value></data>
   <data name="Token_SafenetClientDetail" xml:space="preserve"><value>Use the installed SafeNet client for the original eToken 5110. This setting installs nothing. Compatible IDPrime tokens still work directly.</value></data>
   <data name="Token_SafenetClientPinHint" xml:space="preserve"><value>SafeNet Token Password (4–64 characters)</value></data>
   <data name="Token_SafenetClientPinDescription" xml:space="preserve"><value>Enter your SafeNet user PIN (Token Password) using 4–64 printable ASCII characters. An incorrect PIN costs one attempt.</value></data>
+  <data name="Token_CryptoMateClientTitle" xml:space="preserve"><value>Use the ACS client for CryptoMate64</value></data>
+  <data name="Token_CryptoMateClientDetail" xml:space="preserve"><value>Signing requires a compatible ACS client already installed on this computer. Enter your token PIN for each document.</value></data>
+  <data name="Token_CryptoMateClientPinHint" xml:space="preserve"><value>CryptoMate64 user PIN</value></data>
+  <data name="Token_CryptoMateClientPinDescription" xml:space="preserve"><value>Enter the CryptoMate64 user PIN specified by your issuer. An incorrect PIN costs one attempt.</value></data>
   <data name="Token_EpassPinUnknown" xml:space="preserve"><value>Communication with the token was lost. If you entered a PIN, an attempt may have been used. Check the token before trying again.</value></data>
   <data name="Error_UnsupportedToken" xml:space="preserve"><value>USB token recognized. This operation is unavailable for this token.</value></data>
   <data name="BridgeName_Blocked" xml:space="preserve"><value>The router’s DNS Rebind Protection blocks browsers</value></data>

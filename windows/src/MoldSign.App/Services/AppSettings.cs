@@ -16,6 +16,8 @@ public sealed class AppSettings : DesktopPreferences
     public bool ExperimentalTokensEnabled { get; set; }
     /// <summary>Explicit additional opt-in to the installed SafeNet Authentication Client.</summary>
     public bool SafeNetClientEnabled { get; set; }
+    /// <summary>Separate opt-in to the installed ACS client for CryptoMate64 tokens.</summary>
+    public bool CryptoMateClientEnabled { get; set; }
     internal static string PreferencesPath
     {
         get

@@ -235,6 +235,8 @@
             <TextBlock x:Name="ExperimentalTokensDescription" Style="{StaticResource MsCaptionTextStyle}" TextWrapping="Wrap" />
             <ToggleSwitch x:Name="SafeNetClientToggle" AutomationProperties.AutomationId="SettingsSafeNetClient" Toggled="OnSafeNetClientToggled" />
             <TextBlock x:Name="SafeNetClientDescription" Style="{StaticResource MsCaptionTextStyle}" TextWrapping="Wrap" />
+            <ToggleSwitch x:Name="CryptoMateClientToggle" AutomationProperties.AutomationId="SettingsCryptoMateClient" Toggled="OnCryptoMateClientToggled" />
+            <TextBlock x:Name="CryptoMateClientDescription" Style="{StaticResource MsCaptionTextStyle}" TextWrapping="Wrap" />
               </StackPanel>
 <StackPanel x:Name="AboutContent" MaxWidth="720"
                 HorizontalAlignment="Stretch" Spacing="16" Visibility="Collapsed">

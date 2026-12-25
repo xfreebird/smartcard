@@ -45,7 +45,9 @@ public sealed class ConsentCoordinator(DispatcherQueue ui, IPinVault pins, AppSe
     {
         cancellationToken.ThrowIfCancellationRequested();
         bool Disabled() => request.Certificate.IsUsbToken &&
-            (!settings.ExperimentalTokensEnabled || request.Certificate.IsSafeNetClient && !settings.SafeNetClientEnabled);
+            (!settings.ExperimentalTokensEnabled ||
+             request.Certificate.IsSafeNetClient && !settings.SafeNetClientEnabled ||
+             request.Certificate.IsCryptoMateClient && !settings.CryptoMateClientEnabled);
         if (Disabled()) return ConsentResult.Cancelled;
         var sha1 = request.Certificate.Sha1;
         if (!request.Certificate.IsUsbToken && settings.RememberPin && pins.Contains(sha1))
@@ -121,7 +123,8 @@ public sealed class ConsentCoordinator(DispatcherQueue ui, IPinVault pins, AppSe
             : [];
         var attempts = request.Certificate.IsUsbToken ? request.RemainingAttempts : LastRemainingAttempts;
         var window = new PinWindow(heading, details, settings.RememberPin, attempts,
-            tokenFamily: request.Certificate.IsSafeNetClient ? TokenFamily.SafeNetJava
+            tokenFamily: request.Certificate.IsCryptoMateClient ? TokenFamily.CryptoMate64
+                : request.Certificate.IsSafeNetClient ? TokenFamily.SafeNetJava
                 : request.Certificate.IsIDPrime ? TokenFamily.IdPrime
                 : request.Certificate.IsEPass2003 ? TokenFamily.EPass2003 : null,
             usesSignaturePin: request.Certificate.UsesSignaturePin);

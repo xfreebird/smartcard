@@ -14,7 +14,8 @@ struct USBTokenContent {
 
     let brand: String
     let title: String
-    let artwork: String
+    /// An unavailable product image uses the neutral USB connector symbol.
+    let artwork: String?
     let reader: String
     let certificatesLabel: String
     let count: Int
@@ -49,12 +50,19 @@ struct USBTokenFace: View {
                         .lineLimit(1).minimumScaleFactor(0.78)
                 }
                 Spacer(minLength: 0)
-                Image(token.artwork, bundle: Self.artworkBundle)
-                    .resizable().scaledToFit()
-                    .frame(width: 148 * scale)
-                    .rotationEffect(.degrees(-10))
-                    .shadow(color: .black.opacity(0.32), radius: 4 * scale, y: 4 * scale)
-                    .padding(.trailing, 4 * scale)
+                if let artwork = token.artwork {
+                    Image(artwork, bundle: Self.artworkBundle)
+                        .resizable().scaledToFit()
+                        .frame(width: 148 * scale)
+                        .rotationEffect(.degrees(-10))
+                        .shadow(color: .black.opacity(0.32), radius: 4 * scale, y: 4 * scale)
+                        .padding(.trailing, 4 * scale)
+                } else {
+                    Image(systemName: "cable.connector")
+                        .font(.system(size: 40 * scale, weight: .medium))
+                        .frame(width: 60 * scale, height: 60 * scale)
+                        .background(.white.opacity(0.13), in: Circle())
+                }
             }
             .frame(height: 60 * scale)
             VStack(alignment: .leading, spacing: 5 * scale) {

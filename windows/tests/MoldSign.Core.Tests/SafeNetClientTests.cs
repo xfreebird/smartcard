@@ -24,40 +24,7 @@ public sealed class SafeNetClientTests
         }
     }
 
-    internal sealed class Provider(TestIdentity identity) : ISafeNetClientProvider
-    {
-        internal int LoginCount { get; private set; }
-        internal int Reads { get; private set; }
-        internal Action? CheckReleased { get; init; }
-        internal CardErrorKind? Fault { get; init; }
-        internal bool BadSignature { get; init; }
-        internal IReadOnlyList<byte[]> Available { get; set; } = identity.Second is { } second
-            ? [identity.Certificate, second.Certificate] : [identity.Certificate];
-
-        public IReadOnlyList<byte[]> Certificates(string reader)
-        {
-            Assert.Equal(Reader, reader);
-            CheckReleased?.Invoke();
-            Reads++;
-            return Available;
-        }
-
-        public byte[] Sign(byte[] digestInfo, byte[] certificate, string pin, string reader)
-        {
-            Assert.Equal(Reader, reader);
-            CheckReleased?.Invoke();
-            Assert.Equal(Pin, pin);
-            LoginCount++;
-            if (Fault is { } kind)
-                throw new CardException(kind, kind == CardErrorKind.CardNotResponding
-                    ? "SafeNet PIN outcome unknown" : "Fictional provider error");
-            var signer = identity.Certificate.AsSpan().SequenceEqual(certificate) ? identity : identity.Second!;
-            Assert.Equal(signer.Certificate, certificate);
-            var signature = signer.Sign(digestInfo);
-            if (BadSignature) signature[^1] ^= 1;
-            return signature;
-        }
-    }
+    internal sealed class Provider(TestIdentity identity) : InstalledClientProviderFixture(identity, Reader, Pin, "SafeNet");
 
     internal static SigningService Service(TestIdentity identity, FakePki pki, ISafeNetClientProvider provider,
         Func<string?, ICardTransport>? connect = null) =>
@@ -76,6 +43,7 @@ public sealed class SafeNetClientTests
         foreach (var (experimental, client, reader, atr) in new[]
         {
             (false, true, Reader, JavaAtr), (true, false, Reader, JavaAtr), (true, true, Reader + " 2", JavaAtr),
+            (true, true, Reader, CryptoMateClientTests.CryptoMateAtr),
             (true, true, Reader, "3B7F96000080318065B0846160FB120FFD829000"),
             (true, true, Reader, "3B9F958131FE9F006646530540081871DF000000000053"),
         })
@@ -109,7 +77,7 @@ public sealed class SafeNetClientTests
         Assert.All(choices, c =>
         {
             Assert.True(c.IsUsbToken && c.IsSafeNetClient);
-            Assert.False(c.IsIDPrime || c.IsEPass2003 || c.UsesSignaturePin);
+            Assert.False(c.IsIDPrime || c.IsEPass2003 || c.IsCryptoMateClient || c.UsesSignaturePin);
         });
         Assert.Throws<CardException>(() => service.Certificate(Reader));
         Assert.Equal(0, provider.LoginCount);

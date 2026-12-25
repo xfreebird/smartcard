@@ -16,6 +16,7 @@ public sealed class SigningService : IDocumentSigner, IDocumentVerifier
     private ReaderState _readerState = new ReaderState.NoReader();
     private volatile bool _experimentalTokens;
     private volatile bool _safeNetClientEnabled;
+    private volatile bool _cryptoMateClientEnabled;
 
     // Keys using the same PIN share its warning. IDPrime can have a separate signature PIN.
     // A delayed completion from an old insertion can only update its old object.
@@ -76,10 +77,25 @@ public sealed class SigningService : IDocumentSigner, IDocumentVerifier
         set => _safeNetClientEnabled = value;
     }
 
+    /// <summary>Separately opt in to the installed provider for ACS CryptoMate64 v2 devices.</summary>
+    public bool CryptoMateClientEnabled
+    {
+        get => _cryptoMateClientEnabled;
+        set => _cryptoMateClientEnabled = value;
+    }
+
+    private bool ClientEnabled(TokenFamily family) => family switch
+    {
+        TokenFamily.SafeNetJava => SafeNetClientEnabled,
+        TokenFamily.CryptoMate64 => CryptoMateClientEnabled,
+        _ => false,
+    };
+
     // Synthetic-token tests supply a private test chain without changing the production trust anchors.
     internal Func<ICardTransport, bool, EPass2003Card>? OpenEPass2003 { get; init; }
     internal Func<ICardTransport, bool, IDPrimeCard>? OpenIDPrime { get; init; }
     internal (ISafeNetClientProvider Provider, UsbTokenTrust Trust)? SyntheticSafeNetClient { get; init; }
+    internal (ISafeNetClientProvider Provider, UsbTokenTrust Trust)? SyntheticCryptoMateClient { get; init; }
 
     /// <summary>When explicitly selecting ePass2003, never fall back to an eID or a partial reader-name match.</summary>
     public string? RequiredEPass2003Reader { get; init; }
@@ -87,6 +103,8 @@ public sealed class SigningService : IDocumentSigner, IDocumentVerifier
     public string? RequiredIDPrimeReader { get; init; }
     /// <summary>Allow the optional client only for a matching original SafeNet eToken in this reader.</summary>
     public string? RequiredSafeNetClientReader { get; init; }
+    /// <summary>Allow the ACS client only for a matching CryptoMate64 in this reader.</summary>
+    public string? RequiredCryptoMateClientReader { get; init; }
 
     /// <param name="connect">Opens a fresh transport per operation (e.g. <c>() =&gt; WinSCardTransport.Connect()</c>).</param>
     /// <param name="trust">TSA/OCSP/CRL client; a default <see cref="TrustServices"/> when null.</param>
@@ -275,12 +293,12 @@ public sealed class SigningService : IDocumentSigner, IDocumentVerifier
         {
             var summary = ReadCertificate(card, expectedCertificateSha1, expectedCertificateSha256);
             var der = summary.Der;
-            if ((summary.UsesSignaturePin || summary.IsSafeNetClient) && files.Count != 1)
-                throw new CardException(CardErrorKind.Format, "This SafeNet token requires separate approval for each document.");
-            if ((summary.IsIDPrime || summary.IsSafeNetClient) && digestAlgorithm is not null &&
+            if ((summary.UsesSignaturePin || summary.UsesInstalledClient) && files.Count != 1)
+                throw new CardException(CardErrorKind.Format, "This token requires separate approval for each document.");
+            if ((summary.IsIDPrime || summary.UsesInstalledClient) && digestAlgorithm is not null &&
                 !digestAlgorithm.Equals("SHA-256", StringComparison.OrdinalIgnoreCase) &&
                 !digestAlgorithm.Equals("SHA256", StringComparison.OrdinalIgnoreCase))
-                throw new CardException(CardErrorKind.Format, "SafeNet signing requires SHA-256.");
+                throw new CardException(CardErrorKind.Format, "This token requires SHA-256.");
             var xml = _xades.Sign(files, format, packaging, der, ChainCertificates.All, digestInfo =>
                 SignWithConsent(card, summary, digestInfo, consent, requester,
                                 files.Select(Path.GetFileName).OfType<string>().ToArray(), label), digestAlgorithm);
@@ -493,18 +511,22 @@ public sealed class SigningService : IDocumentSigner, IDocumentVerifier
         if (RequiredSafeNetClientReader is { } clientReader &&
             (family != TokenFamily.SafeNetJava || !string.Equals(clientReader, transport.ReaderName, StringComparison.Ordinal)))
             throw new CardException(CardErrorKind.CardChanged, "Expected SafeNet eToken in the selected reader.");
+        if (RequiredCryptoMateClientReader is { } acsReader &&
+            (family != TokenFamily.CryptoMate64 || !string.Equals(acsReader, transport.ReaderName, StringComparison.Ordinal)))
+            throw new CardException(CardErrorKind.CardChanged, "Expected ACS CryptoMate64 in the selected reader.");
 
         var enabled = ExperimentalTokens;
-        if (family == TokenFamily.SafeNetJava && enabled && SafeNetClientEnabled && !eidOnly)
+        if (family is { } clientFamily && enabled && !eidOnly && ClientEnabled(clientFamily))
         {
             var reader = transport.ReaderName;
             var original = (byte[])atr!.Clone();
             var insertion = InsertionFor(reader);
             // The installed client owns its own connection. Never hold PC/SC across a provider call.
             releaseReader();
-            var (provider, trust) = SyntheticSafeNetClient ??
-                (new SafeNetClientProvider(), new UsbTokenTrust(ChainCertificates.MdqSign, ChainCertificates.MdTrustCa));
-            return new LocalCard(null, new SafeNetClientToken(reader, original, _connect, provider, trust), insertion);
+            var synthetic = clientFamily == TokenFamily.CryptoMate64 ? SyntheticCryptoMateClient : SyntheticSafeNetClient;
+            var (provider, trust) = synthetic ??
+                (new SafeNetClientProvider(clientFamily), new UsbTokenTrust(ChainCertificates.MdqSign, ChainCertificates.MdTrustCa));
+            return new LocalCard(null, new InstalledClientToken(clientFamily, reader, original, _connect, provider, trust), insertion);
         }
         if ((epass || idPrime) && !eidOnly && enabled)
         {
@@ -565,7 +587,9 @@ public sealed class SigningService : IDocumentSigner, IDocumentVerifier
                     // PC/SC also accepts substrings. A wallet selection must never drift to a similar reader name.
                     if (reader is not null && TokenRecognizer.Family(atr) is not null && !string.Equals(reader, connected, StringComparison.Ordinal))
                         throw new CardException(CardErrorKind.CardChanged, "The selected token reader changed.");
-                    var result = operation(OpenCard(transport, atr, eidOnly, ReleaseReader));
+                    var card = OpenCard(transport, atr, eidOnly, ReleaseReader);
+                    using var credential = card.Token as IDisposable;
+                    var result = operation(card);
                     PublishReaderState(idle);
                     log.Record("card.session.done", ("ms", Elapsed()));
                     return result;
@@ -615,6 +639,7 @@ public sealed class SigningService : IDocumentSigner, IDocumentVerifier
             IsEPass2003 = token.Family == TokenFamily.EPass2003,
             IsIDPrime = token.Family == TokenFamily.IdPrime,
             IsSafeNetClient = token.Family == TokenFamily.SafeNetJava,
+            IsCryptoMateClient = token.Family == TokenFamily.CryptoMate64,
             UsesSignaturePin = token.UsesSignaturePin(der),
         }).ToArray();
     }
@@ -632,7 +657,7 @@ public sealed class SigningService : IDocumentSigner, IDocumentVerifier
         if (card.Token is not null)
         {
             digestInfo = (byte[])digestInfo.Clone();
-            UsbTokenTrust.ValidateDigestInfo(digestInfo, sha256Only: summary.IsIDPrime || summary.IsSafeNetClient);
+            UsbTokenTrust.ValidateDigestInfo(digestInfo, sha256Only: summary.IsIDPrime || summary.UsesInstalledClient);
         }
         // Keep the DER used for signing separate from the copy given to the consent code.
         var presented = card.Token is null ? summary : summary with { Der = (byte[])summary.Der.Clone() };
@@ -656,7 +681,7 @@ public sealed class SigningService : IDocumentSigner, IDocumentVerifier
         {
             void EnsureEnabled()
             {
-                if (!ExperimentalTokens || (summary.IsSafeNetClient && !SafeNetClientEnabled))
+                if (!ExperimentalTokens || (summary.UsesInstalledClient && !ClientEnabled(token.Family)))
                     throw new CardException(CardErrorKind.UnsupportedToken, "Experimental USB tokens disabled.");
             }
             EnsureEnabled();

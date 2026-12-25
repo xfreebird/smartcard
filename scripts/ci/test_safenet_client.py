@@ -1,4 +1,4 @@
-"""Run the Unix SafeNet adapter against an in-memory PKCS#11 table, without a device or vendor SDK."""
+"""Run the Unix SafeNet and ACS adapters against an in-memory PKCS#11 table, without a device or vendor SDK."""
 from pathlib import Path
 import subprocess
 import sys
@@ -8,7 +8,7 @@ import unittest
 
 class SafeNetClientTest(unittest.TestCase):
     @unittest.skipUnless(sys.platform in ("darwin", "linux"), "Unix PKCS#11 ABI")
-    def test_linux_provider(self):
+    def test_unix_providers(self):
         kit = Path(__file__).resolve().parents[2] / "swift/MoldSignKit"
         with tempfile.TemporaryDirectory() as folder:
             executable = Path(folder) / "sac-test"

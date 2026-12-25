@@ -90,6 +90,35 @@ public sealed class UsbTokenPresentationTests
     }
 
     [Fact]
+    public void CryptoMate_uses_a_neutral_USB_glyph_and_drops_its_selection_when_the_client_changes()
+    {
+        var wallet = new CardWallet();
+        var first = s_first with { IsEPass2003 = false, IsCryptoMateClient = true };
+        var second = s_renewal with { IsEPass2003 = false, IsCryptoMateClient = true };
+        var card = Assert.Single(wallet.Apply([new("USB", SlotState.Card, 1)]));
+        Assert.True(wallet.CompleteRead(card, [first, second]));
+        var pending = UsbTokenPresentation.Face(wallet.Selected, key => key);
+        Assert.NotNull(pending);
+        Assert.Equal(("ACS", "CryptoMate64"), (pending.Brand, pending.Product));
+        Assert.Null(pending.ImagePath);
+        Assert.Equal(2, pending.CertificateCount);
+        Assert.Null(pending.Holder);
+        Assert.True(wallet.SelectCertificate(card, second.Sha256));
+        var chosen = UsbTokenPresentation.Face(wallet.Selected, key => key);
+        Assert.NotNull(chosen);
+        Assert.Equal(pending.Product, chosen.Product);
+        Assert.Null(chosen.ImagePath);
+        Assert.Equal(second.IssuerName, chosen.Issuer);
+        Assert.False(wallet.Selected!.Certificate!.UsesSignaturePin);
+        var fresh = Assert.Single(wallet.Reread());
+        Assert.Null(UsbTokenPresentation.Face(wallet.Selected, key => key));
+        Assert.False(wallet.CompleteRead(card, first));
+        Assert.True(wallet.CompleteRead(fresh, first with { IsCryptoMateClient = false, IsSafeNetClient = true }));
+        Assert.False(wallet.SelectCertificate(card, first.Sha256));
+        Assert.Equal("SafeNet eToken", UsbTokenPresentation.Face(wallet.Selected, key => key)!.Product);
+    }
+
+    [Fact]
     public void Compact_selector_uses_only_the_fingerprint_while_menu_entries_keep_the_full_holder_and_expiry()
     {
         foreach (var certificate in new[] { s_first, s_renewal })

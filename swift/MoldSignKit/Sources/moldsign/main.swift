@@ -210,15 +210,17 @@ SigningService.shared.experimentalTokens = experimentalTokens
 // The environment switch alone may enable discovery and certificate reads, never a token login.
 let tokenSelectors: [String: TokenFamily] = [
     "--epass2003": .ePass2003, "--safenet": .idPrime, "--safenet-client": .safeNetJava,
+    "--cryptomate-client": .cryptoMate64,
 ]
 var usbToken: USBTokenSelection?
 if let i = args.firstIndex(where: { tokenSelectors[$0] != nil }) {
     let selector = args.remove(at: i)
     guard let family = tokenSelectors[selector], !args.contains(where: { tokenSelectors[$0] != nil }) else {
-        commandFailure("INVALID_ARGUMENT", "Choose exactly one of --epass2003, --safenet or --safenet-client.")
+        commandFailure("INVALID_ARGUMENT", "Choose exactly one of --epass2003, --safenet, --safenet-client or --cryptomate-client.")
     }
     let optInCount = rawArguments.filter { $0 == ExperimentalTokens.argument }.count
-    guard experimentalTokens, optInCount <= 1, family != .safeNetJava || optInCount == 1,
+    let usesClient = family == .safeNetJava || family == .cryptoMate64
+    guard experimentalTokens, optInCount <= 1, !usesClient || optInCount == 1,
           let readerName, !readerName.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty, args.count >= 2 else {
         commandFailure("INVALID_ARGUMENT", "Use \(selector) with --experimental-tokens and --reader NAME.")
     }
@@ -235,6 +237,7 @@ if let i = args.firstIndex(where: { tokenSelectors[$0] != nil }) {
     default: commandFailure("INVALID_ARGUMENT", "Use \(selector) with cert (no PIN), sign, xades, sign-hex or cms-for-hash.")
     }
     SigningService.shared.safeNetClientEnabled = family == .safeNetJava
+    SigningService.shared.cryptoMateClientEnabled = family == .cryptoMate64
     usbToken = USBTokenSelection(reader: readerName, family: family)
 }
 
@@ -246,7 +249,12 @@ struct USBTokenSelection {
 
     /// Never take a token PIN from MSIGN_PIN, which can hold the eID PIN.
     private func prompt(usesSignaturePIN: Bool) throws -> String {
-        let label = family == .ePass2003 ? "ePass2003 PIN" : (usesSignaturePIN ? "SafeNet signature PIN" : "SafeNet user PIN")
+        let label = switch family {
+        case .ePass2003: "ePass2003 PIN"
+        case .cryptoMate64: "CryptoMate64 user PIN"
+        case .safeNetJava: "SafeNet user PIN"
+        case .idPrime: usesSignaturePIN ? "SafeNet signature PIN" : "SafeNet user PIN"
+        }
         FileHandle.standardError.write(Data("Experimental signing with \(label). A failed login can cost a PIN attempt.\n".utf8))
         if pinFromStdin {
             guard let line = readLine(strippingNewline: true), !line.isEmpty else { throw NoPINProvided() }
@@ -358,13 +366,14 @@ func usage(_ status: Int32 = 1) -> Never {
              --experimental-tokens             recognize USB tokens
              --epass2003 | --safenet           choose Feitian ePass2003 or SafeNet IDPrime
              --safenet-client                  installed SafeNet client for eToken Java only
+             --cryptomate-client               installed ACS client for CryptoMate64 only
                                                Use one selector with --experimental-tokens and --reader NAME.
                                                cert lists eligible certificates without a PIN. Select one
                                                with --signing-certificate SHA256 to export when several exist.
                                                The selector is required for sign, xades, sign-hex and cms-for-hash.
                                                Use redirected --pin-stdin or the hidden prompt. MSIGN_PIN is ignored.
                                                sign-hex requires SHA-256 DigestInfo. ePass2003 also accepts SHA-1.
-                                               SafeNet requires SHA-256 for XAdES. Check the PIN type with cert.
+                                               SafeNet and CryptoMate64 require SHA-256 for XAdES. Check the PIN type with cert.
     """)
     outputMode.finish(status)
 }
@@ -541,7 +550,7 @@ case "cert":
             if let notAfter = s.notAfter { print("Valid to: \(ISO8601DateFormatter().string(from: notAfter))") }
             print("SHA-1:    \(s.sha1Hex)")
             print("SHA-256:  \(s.der.sha256().hexString)")
-            if s.isIDPrime || s.isSafeNetClient { print(s.usesSignaturePIN ? "PIN:     Signature PIN" : "PIN:     User PIN") }
+            if s.isIDPrime || s.isSafeNetClient || s.isCryptoMateClient { print(s.usesSignaturePIN ? "PIN:     Signature PIN" : "PIN:     User PIN") }
         }
         if let destination, let der = certificates.first?.der {
             try ProtectedFileIO.saveNew(der, to: URL(fileURLWithPath: destination))
@@ -665,7 +674,7 @@ case "xades":
           else { usage() }
     let digest = XAdESSigner.DigestAlgorithm(requested: flags.last)
     if let usbToken, usbToken.family != .ePass2003 && digest != .sha256 {
-        commandFailure("INVALID_ARGUMENT", "SafeNet requires SHA-256.")
+        commandFailure("INVALID_ARGUMENT", "\(usbToken.family.displayName) requires SHA-256.")
     }
     guard !FileManager.default.fileExists(atPath: outPath) else { fail(FileProtectionError.outputExists) }
     guard FileManager.default.fileExists(atPath: inPath) else {

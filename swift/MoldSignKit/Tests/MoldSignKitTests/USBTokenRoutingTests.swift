@@ -17,6 +17,7 @@ final class USBTokenRoutingTests: XCTestCase {
 
     private let safeNet = Data(hex: "3B7F18000080318065B085000000120FFE829000")
     private let java = Data(hex: "3BD5180081313A7D8073C8211030")
+    private let acs = Data(hex: "3BBE96000041052000A1B2C3D4E5F600009000")
 
     func testRejectedSelectionsNeverStartTheOtherDriver() throws {
         XCTAssertEqual(TokenRecognizer.idPrimeProfile(atr: safeNet), .md940)
@@ -103,6 +104,54 @@ final class USBTokenRoutingTests: XCTestCase {
         XCTAssertThrowsError(try service.signXAdES(files: [], format: .bes, digest: .sha1, pin: "", expectedCertificate: client))
         let files = ["one", "two"].map { URL(fileURLWithPath: $0) }
         XCTAssertThrowsError(try service.signXAdES(files: files, format: .bes, pin: "", expectedCertificate: client))
+    }
+
+    func testInstalledClientsRequireSeparateAuthorizationAndAReaderMatch() throws {
+        let service = SigningService()
+        XCTAssertFalse(service.cryptoMateClientEnabled)
+        for (experimental, client) in [(false, false), (true, false), (false, true), (true, true)] {
+            service.experimentalTokens = experimental
+            service.cryptoMateClientEnabled = client
+            service.safeNetClientEnabled = !client
+            let reader = Reader(experimental && client ? java : acs)
+            service.transportFactory = { _ in reader }
+            XCTAssertThrowsError(try service.readCertificates(reader: reader.readerName)) {
+                XCTAssertEqual(($0 as? UnsupportedTokenError)?.family, experimental && client ? .safeNetJava : .cryptoMate64)
+            }
+            XCTAssertTrue(reader.disconnected)
+        }
+        #if os(macOS) || os(Linux)
+        XCTAssertTrue(service.cryptoMateClientEnabled)
+        #else
+        XCTAssertFalse(service.cryptoMateClientEnabled)
+        #endif
+        service.safeNetClientEnabled = true
+        let der = try Data(contentsOf: VectorTests.repoRoot.appendingPathComponent("spec/vectors/encryption/test-signing-only.der"))
+        let cryptoMate = SigningService.CertificateSummary(der: der, isCryptoMateClient: true)
+        let safeNetClient = SigningService.CertificateSummary(der: der, isSafeNetClient: true)
+        XCTAssertTrue(cryptoMate.isUSBToken && cryptoMate.isCryptoMateClient)
+        XCTAssertFalse(cryptoMate.isIDPrime || cryptoMate.isSafeNetClient || cryptoMate.isEPass2003 || cryptoMate.usesSignaturePIN)
+        for (atr, expected) in [(java, cryptoMate), (safeNet, cryptoMate), (EPass2003Channel.atr, cryptoMate), (acs, safeNetClient)] {
+            let reader = Reader(atr)
+            service.transportFactory = { _ in reader }
+            XCTAssertThrowsError(try service.signPDF(Data(), askingPIN: {
+                XCTFail("Token family changed")
+                return ""
+            }, reader: reader.readerName, expectedCertificate: expected))
+            XCTAssertTrue(reader.disconnected)
+        }
+        let reader = Reader(acs)
+        service.transportFactory = { _ in reader }
+        XCTAssertThrowsError(try service.withCard(reader: reader.readerName) { _ in XCTFail("ACS entered eID flow") })
+        XCTAssertThrowsError(try service.readCertificates(reader: "A different reader"))
+        service.transportFactory = { _ in XCTFail("Unexpected connection"); throw CardError.cardChanged }
+        let conflict = SigningService.CertificateSummary(der: der, isSafeNetClient: true, isCryptoMateClient: true)
+        XCTAssertThrowsError(try service.signPDF(Data(), pin: "", expectedCertificate: conflict))
+        let wrongRole = SigningService.CertificateSummary(der: der, isCryptoMateClient: true, usesSignaturePIN: true)
+        XCTAssertThrowsError(try service.signPDF(Data(), pin: "", expectedCertificate: wrongRole))
+        XCTAssertThrowsError(try service.signXAdES(files: [], format: .bes, digest: .sha1, pin: "", expectedCertificate: cryptoMate))
+        let files = ["one", "two"].map { URL(fileURLWithPath: $0) }
+        XCTAssertThrowsError(try service.signXAdES(files: files, format: .bes, pin: "", expectedCertificate: cryptoMate))
     }
 
     func testIncompatibleDigestOrAmbiguousFamilyFailsWithoutOpeningAReader() throws {

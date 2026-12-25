@@ -41,9 +41,10 @@ public sealed class BatchConsentSessionTests
     }
 
     [Theory]
-    [InlineData(false)]
-    [InlineData(true)]
-    public void Dedicated_IDPrime_and_installed_client_pins_are_requested_fresh_for_each_document(bool installedClient)
+    [InlineData(TokenFamily.IdPrime)]
+    [InlineData(TokenFamily.SafeNetJava)]
+    [InlineData(TokenFamily.CryptoMate64)]
+    public void Dedicated_IDPrime_and_installed_client_pins_are_requested_fresh_for_each_document(TokenFamily family)
     {
         var requests = new List<string>();
         using var batch = Session(request =>
@@ -53,7 +54,8 @@ public sealed class BatchConsentSessionTests
         });
         var selected = Certificate with
         {
-            IsIDPrime = !installedClient, UsesSignaturePin = !installedClient, IsSafeNetClient = installedClient,
+            IsIDPrime = family == TokenFamily.IdPrime, UsesSignaturePin = family == TokenFamily.IdPrime,
+            IsSafeNetClient = family == TokenFamily.SafeNetJava, IsCryptoMateClient = family == TokenFamily.CryptoMate64,
         };
         Assert.Equal(IDPrimeTests.SignaturePin, batch.Request(Request("a.pdf") with { Certificate = selected }).Pin);
         Assert.True(batch.Request(Request("b.pdf") with { Certificate = selected }).IsCancelled);

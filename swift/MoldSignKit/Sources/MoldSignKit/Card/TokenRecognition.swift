@@ -3,12 +3,24 @@ import Foundation
 /// USB signing tokens that the vendor suite supports and we recognize by ATR (Phase TOK, experimental).
 ///
 /// Native drivers support the STISC ePass2003 and compatible IDPrime profiles. On desktop,
-/// the installed SafeNet client requires separate authorization for the Java profile.
+/// the installed SafeNet and ACS clients each require separate authorization.
 /// The table mirrors `spec/tokens/token-families.json`, including one field-confirmed ePass2003 ATR.
 public enum TokenFamily: String, CaseIterable, Sendable {
     case ePass2003 = "epass2003"
     case safeNetJava = "safenet-etoken-java"
     case idPrime = "idprime"
+    case cryptoMate64 = "cryptomate64"
+
+    var usesInstalledClient: Bool { self == .safeNetJava || self == .cryptoMate64 }
+
+    func acceptsPIN(_ pin: String) -> Bool {
+        switch self {
+        case .ePass2003: return ExperimentalTokens.acceptsPIN(pin)
+        case .idPrime: return ExperimentalTokens.acceptsSafeNetPIN(pin)
+        case .safeNetJava: return ExperimentalTokens.acceptsSafeNetClientPIN(pin)
+        case .cryptoMate64: return ExperimentalTokens.acceptsCryptoMatePIN(pin)
+        }
+    }
 
     /// Product name for the UI (not translated).
     public var displayName: String {
@@ -16,6 +28,7 @@ public enum TokenFamily: String, CaseIterable, Sendable {
         case .ePass2003: return "Feitian ePass2003"
         case .safeNetJava: return "SafeNet eToken"
         case .idPrime: return "SafeNet IDPrime"
+        case .cryptoMate64: return "ACS CryptoMate64"
         }
     }
 }
@@ -74,7 +87,10 @@ public enum TokenRecognizer {
                               mask: "FFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFF")),
         (.idPrime, ATRPattern(atr: "3BFF0000008131004380318065B00000000012021082900000",
                               mask: "FFFF00FFFFFFFF00FFFFFFFFFFFF00000000FFFFFFFFFFFF00")),
-    ] + idPrimeProfiles.map { (.idPrime, $0.1) }
+    ] + idPrimeProfiles.map { (.idPrime, $0.1) } + [
+        (.cryptoMate64, ATRPattern(atr: "3BBE9600004105200000000000000000009000",
+                                   mask: "FFFF00FFFFFFFFFFFF000000000000FFFFFFFF")),
+    ]
 
     /// The token family for this ATR, or nil (an eID card, another card, or no ATR).
     public static func family(atr: Data?) -> TokenFamily? {
@@ -82,9 +98,10 @@ public enum TokenRecognizer {
         return patterns.first { $0.pattern.matches(atr) }?.family
     }
 
-    /// The IDPrime ATR can include a chip serial. Preserve other families' diagnostic bytes, including ePass COS.
+    /// IDPrime and CryptoMate ATRs can include device identifiers. Preserve ePass COS bytes.
     public static func diagnosticATR(atr: Data) -> Data {
-        guard let match = patterns.first(where: { $0.family == .idPrime && $0.pattern.matches(atr) }) else { return atr }
+        guard let match = patterns.first(where: { $0.pattern.matches(atr) }),
+              match.family == .idPrime || match.family == .cryptoMate64 else { return atr }
         return Data(zip(atr, match.pattern.mask).map { $0.0 & $0.1 })
     }
 }
@@ -103,6 +120,14 @@ public enum ExperimentalTokens {
 
     /// The optional desktop client accepts a SafeNet user PIN (Token Password).
     public static func acceptsSafeNetClientPIN(_ pin: String) -> Bool {
+        acceptsClientPIN(pin)
+    }
+
+    public static func acceptsCryptoMatePIN(_ pin: String) -> Bool {
+        acceptsClientPIN(pin)
+    }
+
+    private static func acceptsClientPIN(_ pin: String) -> Bool {
         (4...64).contains(pin.utf8.count) && pin.utf8.allSatisfy { (0x20...0x7E).contains($0) }
     }
 
@@ -121,7 +146,7 @@ public enum ExperimentalTokens {
     public static func refuseRecognizedToken(on transport: CardTransport, enabled: Bool) throws {
         let atr = transport.atr
         guard let family = TokenRecognizer.family(atr: atr),
-              enabled || family == .safeNetJava || atr == EPass2003Channel.atr || TokenRecognizer.idPrimeProfile(atr: atr) != nil else { return }
+              enabled || family.usesInstalledClient || atr == EPass2003Channel.atr || TokenRecognizer.idPrimeProfile(atr: atr) != nil else { return }
         transport.disconnect()
         throw UnsupportedTokenError(family: family)
     }
@@ -134,6 +159,7 @@ public enum ExperimentalTokens {
         }
         #if os(macOS) || os(Linux)
         if family == .safeNetJava { return "card present — USB token SafeNet eToken, try cert --safenet-client" }
+        if family == .cryptoMate64 { return "card present — USB token ACS CryptoMate64, try cert --cryptomate-client" }
         #endif
         if atr == EPass2003Channel.atr { return "card present — USB token Feitian ePass2003, try cert --epass2003" }
         return "card present — USB token \(family.displayName), not supported yet"

@@ -12,7 +12,7 @@ from pathlib import Path
 import subprocess
 import tempfile
 
-TOKEN_SELECTORS = ('--epass2003', '--safenet', '--safenet-client')
+TOKEN_SELECTORS = ('--epass2003', '--safenet', '--safenet-client', '--cryptomate-client')
 
 
 def check_usb_tokens(cli, root, unsigned, protected):
@@ -70,7 +70,7 @@ def check_usb_tokens(cli, root, unsigned, protected):
             if other != selector:
                 cases.append(['cert', *token, other])
                 cases.append(['sign', unsigned, 'ignored', *signing, other])
-        if selector in ('--safenet', '--safenet-client'):
+        if selector in ('--safenet', '--safenet-client', '--cryptomate-client'):
             sha1 = '3021300906052b0e03021a05000414' + '00' * 20
             reject(['sign-hex', sha1, *signing], 'SHA-256')
             reject(['xades', 'XAdES-BES', unsigned, 'ignored', '--digest', 'SHA-1', *signing], 'SHA-256')
@@ -80,7 +80,7 @@ def check_usb_tokens(cli, root, unsigned, protected):
         selected = reject(['cert', *token, '--out', protected, '--signing-certificate', 'a0B1' * 16],
                           'destination already exists')
         assert not selected.stdout
-        if selector == '--safenet-client':
+        if selector in ('--safenet-client', '--cryptomate-client'):
             # Provider discovery also requires an explicit opt-in on this invocation.
             reject(['cert', *token[1:]], '--experimental-tokens', {'MSIGN_EXPERIMENTAL_TOKENS': '1'})
         # Environment defaults may enable discovery but must never authorize a token login.

@@ -857,12 +857,12 @@ PDF and a batch by approving on the phone and holding the card to it. The PIN is
 The vendor suite is a generic PKCS#11 host: it loads Feitian ePass2003 (`libcastle`), SafeNet eToken/IDPrime
 (`libeToken`) and bit4id (`libbit4xpki`) modules on macOS, ACS ACOS5 on Windows, any user-added module, and the
 Windows certificate store (MSCSP). STISC issues ePass2003 (1–2 year certificates) and ACOS5T2 (5-year, RSA-4096)
-tokens. Released signing supports the CosmoX eID. The experimental [ePass2003](docs/epass2003.md) and [SafeNet](docs/safenet.md) drivers await hardware acceptance. Evidence and approach: `docs/reports/additional-signing-devices-2026-11-27.md`.
+tokens. Released signing supports the CosmoX eID. The experimental [ePass2003](docs/epass2003.md), [SafeNet](docs/safenet.md) and [CryptoMate64](docs/cryptomate64.md) implementations await hardware acceptance. Evidence and approach: `docs/reports/additional-signing-devices-2026-11-27.md`.
 Route (D-22): our own user-space token drivers over the transports we already have, on all five platforms, behind an
-experimental switch that is off by default. The original Java eToken 5110 has a separate desktop opt-in for an already installed SafeNet Authentication Client.
+experimental switch that is off by default. The original Java eToken 5110 and ACS CryptoMate64 have independent desktop settings for compatible installed clients.
 
 - [x] TOK-01 (P1) Experimental switch, off by default: macOS and iOS (Settings → Signing), Android (Settings → Signing), Windows (Settings → Advanced), GNOME (Preferences → Signing), and both CLIs (`--experimental-tokens` or `MSIGN_EXPERIMENTAL_TOKENS=1`). The exact STISC profile stays out of eID signing even while the switch is off.
-- [x] TOK-02 (P1) Token recognition by ATR before any APDU: `spec/tokens/token-families.json` (ePass2003, SafeNet eToken Java, SafeNet IDPrime; the ATR tables inside the vendor's own token modules), Swift/Kotlin/C# recognizers with spec and vector tests. Discovery distinguishes the exact new COS ePass2003, supported IDPrime profiles and the optional desktop Java token path. IDPrime variable ATR bytes are masked in diagnostics.
+- [x] TOK-02 (P1) Token recognition by ATR before any APDU: `spec/tokens/token-families.json` (ePass2003, SafeNet eToken Java, SafeNet IDPrime; the ATR tables inside the vendor's own token modules), Swift/Kotlin/C# recognizers with spec and vector tests. Discovery distinguishes the exact new COS ePass2003, supported IDPrime profiles and the optional desktop Java token path. CryptoMate64 uses the public ACOS5-64 v2 pattern. IDPrime and CryptoMate64 variable ATR bytes are masked in diagnostics.
 - [x] TOK-03 (P1) Route discovery and signing through the selected eID or token in all three cores. Check the certificate and reader profile before sending a PIN.
 - [ ] TOK-04 (P1) Algorithm-agile CMS/XAdES/validator: RSA-2048–4096 and ECDSA P-256/P-384 (SignerInfo algorithm from the key, DER ECDSA signatures, EC verification)
 - [ ] TOK-05 (P1) Issuer-agnostic trust: bundled public CA set (vendor `trusted.jks` contents), AKI/SKI chain building with AIA fallback, CRL/OCSP URLs from the certificate for XAdES-C, generalized `Validator` (today MDQSign → mdtrustca is hard-coded)
@@ -871,7 +871,7 @@ experimental switch that is off by default. The original Java eToken 5110 has a 
 - [~] TOK-08 (P1) Swift, Kotlin and C# USB drivers and simulators for single and multiple CardFS containers. Desktop CLIs can check certificates without a PIN and sign with a pinned SHA-256. PAdES, XAdES and digest signing await hardware acceptance.
 - [~] TOK-09 (P2) [SafeNet eToken](docs/safenet.md) on five platforms via native IDPrime 930, 930 Plus and 940 drivers. The original Java 5110 can use the installed client on desktops with a separate opt-in. Confirm applet, PIN role, provider and portal behavior on physical devices.
 - [~] TOK-10 (P2) Reader and certificate selection, manual token PIN, browser consent and certificate routing on all five platforms. See [ePass2003](docs/epass2003.md) and [SafeNet](docs/safenet.md). Confirm issuer PIN rules and real portal signing.
-- [ ] TOK-11 (P3) ACOS5-64 v3 (CryptoMate T2): the vendor module has no ATR table, so recognition and the driver need a token first
+- [~] TOK-11 (P3) [CryptoMate64](docs/cryptomate64.md) v2 recognition and PIN-free diagnostics on five platforms, with an optional installed ACS client on compatible desktops. Test the issuer configuration and provider binding on hardware. The separate ACOS5-64 v3 (CryptoMate Nano / T2) still needs its own profile.
 - [ ] TOK-12 (P3) Earlier eID generations (bit4xpki `nxpias`, `oberthur` drivers): confirm whether any carry signing certificates
 
 ### Cross-cutting security (P0: must ship before any public build)
@@ -909,7 +909,7 @@ experimental switch that is off by default. The original Java eToken 5110 has a 
 | D-16 | A computer without a reader signs through a **paired phone at digest level**: one DigestInfo goes to the phone, which approves, takes the PIN, talks to the card and returns the signature. The link is Bluetooth LE with its own encryption (spec/phone-signer.md); the carrier is replaceable | Owner decision 2026-12-09. The PIN and the card conversation stay on the phone; the proven NFC paths are reused unchanged; Bluetooth works when laptop and phone are on different networks, which ruled out the local network as the only link |
 | D-20 | Huawei AppGallery keeps a separate Android build and listing. From 0.2.21, restore embedded eID sign-in and signing alongside the phone browser. Disclose the certificate data a website can receive for either operation. | Owner revision 2026-12-24, supersedes the external-only decision of 2026-12-16 |
 | D-21 | With browser controls restored in 0.2.21, AppGallery keeps browser data across launches. Users can clear it in the app. Earlier external-only builds cleared old WebView data on startup. | Revised with D-20 on 2026-12-24 |
-| D-22 | USB tokens use native drivers over PC/SC, CryptoTokenKit and Android USB CCID. Experimental support is off by default. Only the original Java eToken 5110 has a separate opt-in for an installed desktop client. | Owner decisions on 2026-11-27 and 2026-12-25. Use the existing transports on all five platforms. No bundled vendor libraries, automatic client fallback or client access during an eID session. |
+| D-22 | USB tokens use native drivers over PC/SC, CryptoTokenKit and Android USB CCID. Experimental support is off by default. The original Java eToken 5110 and ACS CryptoMate64 can each use a compatible installed desktop client with separate opt-ins. | Owner decisions on 2026-11-27 and 2026-12-25. Use the existing transports on all five platforms. No bundled vendor libraries, automatic client fallback or client access during an eID session. |
 
 ### Open (recommendation first)
 
@@ -2784,3 +2784,12 @@ Merged into `feature/pdf-stamp-logs-fixes` at the owner's request; the two pull 
 - The PR #36 SVG picker test exposed a receiver cleanup race. A cancelled view model could wait for a child job past the end of the activity. Its screen-off receiver remained registered until the child finished, when the old application could already have been reset.
 - The owner now closes the session synchronously from `onCleared`. This removes the receiver, invalidates late preview results and clears cached documents. Tests that create view models directly use the same lifecycle.
 - The new regression kept a child alive across teardown. It found a remaining receiver on the old implementation and none after the fix. The original picker test passed twice. The complete offline Android check with the accompanying USB work passed 811 tests, with two optional skips.
+
+### 2026-12-25 — ACS CryptoMate64 (TOK-02, TOK-10, TOK-11)
+
+- Added ACOS5-64 v2 recognition with masked diagnostics and no direct card commands on a match. The protected eID paths reject this token even when the experimental switch is off. Nano and EVO have different identifiers.
+- Added a separate desktop opt-in for a compatible installed ACS client. The CLIs require `--cryptomate-client`, the experimental flag and an exact reader. Signing also requires the selected certificate fingerprint and fresh PIN. The existing issuer and signature checks still apply.
+- The [acceptance checklist](docs/cryptomate64.md) covers the vendor module, reader and slot association, PIN policy and outstanding physical tests. Mobile and sandboxed Mac builds only recognize the token.
+- Added a pre-login serial check across PKCS#11 sessions. The selected device must still match after consent even if another token presents identical public certificate bytes on the same reader. The comparison stays in memory. Synthetic swap cases cover both installed clients.
+- The Windows phone bridge tests now await the app completion notification independently of the HTTP result. The two callbacks can be observed in either order.
+- Offline validation passed 1,146 portable .NET tests, 164 USB argument checks on each desktop CLI implementation, 68 synthetic Unix PKCS#11 calls, 84 focused Apple Swift core tests and 315 Apple package tests. Fedora built the GNOME app and passed 81 GTK checks and 28 focused Swift tests. The Android app built and passed 811 tests with two opt-in skips.

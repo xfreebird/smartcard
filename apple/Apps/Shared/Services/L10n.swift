@@ -786,6 +786,10 @@ enum L10n {
         case token_safenet_client_detail
         case token_safenet_client_pin_hint
         case token_safenet_client_pin_description
+        case token_cryptomate_client_title
+        case token_cryptomate_client_detail
+        case token_cryptomate_client_pin_hint
+        case token_cryptomate_client_pin_description
         case token_epass_pin_unknown
         case token_recognized_unsupported
         case bridge_name_blocked

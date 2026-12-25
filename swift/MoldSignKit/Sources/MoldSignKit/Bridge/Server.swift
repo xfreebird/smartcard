@@ -770,6 +770,7 @@ public final class MoldSignServer {
         var contactless: Bool = false
         var approvedDER: Data?
         var tokenFamily: TokenFamily?
+        var tokenBinding: Int?
         var usesSignaturePIN = false
 
         // The legacy card ID routes requests. Match the actual certificate before reusing a PIN.
@@ -795,27 +796,19 @@ public final class MoldSignServer {
             request.isEPass2003 = token.isEPass2003
             request.isIDPrime = token.isIDPrime
             request.isSafeNetClient = token.isSafeNetClient
+            request.isCryptoMateClient = token.isCryptoMateClient
             request.usesSignaturePIN = token.usesSignaturePIN
             request.requiresNativePIN = true
             request.certificateHolder = token.holder
-            if family != .ePass2003, let xadesAlgorithm, !["SHA-256", "SHA256"].contains(xadesAlgorithm.uppercased()) {
-                throw CardError.signFailed("SafeNet requires SHA-256")
-            }
-            if (token.usesSignaturePIN || token.isSafeNetClient) && request.documentCount > 1 {
-                throw CardError.signFailed("SafeNet requires a fresh PIN for each document")
-            }
-            let acceptsPIN: (String) -> Bool
-            switch family {
-            case .ePass2003: acceptsPIN = ExperimentalTokens.acceptsPIN
-            case .idPrime: acceptsPIN = ExperimentalTokens.acceptsSafeNetPIN
-            case .safeNetJava: acceptsPIN = ExperimentalTokens.acceptsSafeNetClientPIN
-            }
+            let sha256 = xadesAlgorithm.map { ["SHA-256", "SHA256"].contains($0.uppercased()) } ?? true
+            try token.checkTokenSignature(sha256: sha256, documentCount: request.documentCount)
             guard let authorize,
                   case .allow(let pin?, let selected) = authorize(request),
-                  selected?.lowercased() == token.sha1Hex, acceptsPIN(pin)
+                  selected?.lowercased() == token.sha1Hex, family.acceptsPIN(pin)
             else { throw Denied() }
             return Authorization(pin: pin, certificateSHA1: token.sha1Hex, approvedDER: token.der,
-                                 tokenFamily: family, usesSignaturePIN: token.usesSignaturePIN)
+                                 tokenFamily: family, tokenBinding: token.tokenBinding,
+                                 usesSignaturePIN: token.usesSignaturePIN)
         }
         let reused = session.flatMap { reusablePIN(session: $0, origin: request.origin) }
         let auth = try reused ?? authorizedPIN(request, requestPIN: requestPIN)
@@ -1219,6 +1212,7 @@ public final class MoldSignServer {
             guard let reader, let expectedDER, !auth.contactless else { throw CardError.cardChanged }
             return try bridgeSigningService.withCredential(reader: reader, route: .token(family)) { credential in
                 try credential.withSignature(expectedSHA1: auth.certificateSHA1, expectedDER: expectedDER,
+                                             expectedTokenBinding: auth.tokenBinding,
                                              expectedSignaturePIN: auth.usesSignaturePIN, askingPIN: { _ in auth.pin }, body)
             }
         }

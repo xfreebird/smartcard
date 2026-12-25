@@ -59,7 +59,9 @@ public sealed record CertificateSummary
     public bool IsEPass2003 { get; init; }
     public bool IsIDPrime { get; init; }
     public bool IsSafeNetClient { get; init; }
-    public bool IsUsbToken => IsEPass2003 || IsIDPrime || IsSafeNetClient;
+    public bool IsCryptoMateClient { get; init; }
+    public bool UsesInstalledClient => IsSafeNetClient || IsCryptoMateClient;
+    public bool IsUsbToken => IsEPass2003 || IsIDPrime || UsesInstalledClient;
     /// <summary>An IDPrime 940 can require a separate digital signature PIN.</summary>
     public bool UsesSignaturePin { get; init; }
 
@@ -72,6 +74,7 @@ public sealed record CertificateSummary
     public void EnsureSameCard(CertificateSummary actual)
     {
         if (IsEPass2003 != actual.IsEPass2003 || IsIDPrime != actual.IsIDPrime || IsSafeNetClient != actual.IsSafeNetClient ||
+            IsCryptoMateClient != actual.IsCryptoMateClient ||
             UsesSignaturePin != actual.UsesSignaturePin || !CryptographicOperations.FixedTimeEquals(Der, actual.Der))
             throw new CardException(CardErrorKind.CardChanged, "The selected signing card changed.");
     }

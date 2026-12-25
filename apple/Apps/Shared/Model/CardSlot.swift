@@ -13,6 +13,7 @@ struct CardSlot: Identifiable, Equatable {
         guard let summary = certificate ?? tokenCertificates.first else { return false }
         return summary.isIDPrime || summary.isSafeNetClient
     }
+    var isCryptoMate: Bool { (certificate ?? tokenCertificates.first)?.isCryptoMateClient == true }
     var needsCertificateChoice: Bool { tokenCertificates.count > 1 && certificate == nil }
     var problemText: PresentationText?
     var problem: String? { problemText?.text }
@@ -21,10 +22,11 @@ struct CardSlot: Identifiable, Equatable {
     mutating func setCertificates(_ values: [SigningService.CertificateSummary]) throws {
         // One insertion can have several keys and PIN references, but only one card family.
         guard let first = values.first, values.count == 1 || first.isUSBToken,
-              [first.isIDPrime, first.isEPass2003, first.isSafeNetClient].filter({ $0 }).count <= 1,
+              [first.isIDPrime, first.isEPass2003, first.isSafeNetClient, first.isCryptoMateClient].filter({ $0 }).count <= 1,
               !first.isUSBToken || first.tokenPIN != nil,
               values.allSatisfy({ $0.isIDPrime == first.isIDPrime && $0.isEPass2003 == first.isEPass2003 &&
-                  $0.isSafeNetClient == first.isSafeNetClient && (!$0.usesSignaturePIN || $0.isIDPrime) }),
+                  $0.isSafeNetClient == first.isSafeNetClient && $0.isCryptoMateClient == first.isCryptoMateClient &&
+                  (!$0.usesSignaturePIN || $0.isIDPrime) }),
               Set(values.map(\.der)).count == values.count else { throw CardError.cardNotResponding }
         tokenCertificates = first.isUSBToken ? values : []
         certificate = values.count == 1 ? first : nil
@@ -44,14 +46,18 @@ struct CardSlot: Identifiable, Equatable {
 extension BridgeRequest {
     func matchesToken(_ certificate: SigningService.CertificateSummary) -> Bool {
         isUSBToken && isEPass2003 == certificate.isEPass2003 && isIDPrime == certificate.isIDPrime &&
-            isSafeNetClient == certificate.isSafeNetClient && usesSignaturePIN == certificate.usesSignaturePIN
+            isSafeNetClient == certificate.isSafeNetClient && isCryptoMateClient == certificate.isCryptoMateClient &&
+            usesSignaturePIN == certificate.usesSignaturePIN
     }
 }
 
 extension SigningService.CertificateSummary {
-    var requiresPINPerSignature: Bool { usesSignaturePIN || isSafeNetClient }
+    var requiresPINPerSignature: Bool { usesSignaturePIN || isSafeNetClient || isCryptoMateClient }
 
     var tokenPIN: USBTokenPIN? {
+        #if os(macOS) && !APP_STORE
+        if isCryptoMateClient { return .cryptoMateClient }
+        #endif
         #if os(macOS)
         if isSafeNetClient { return .safeNetClient }
         #endif

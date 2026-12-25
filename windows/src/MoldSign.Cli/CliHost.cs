@@ -82,6 +82,7 @@ internal static class PinSource
         if (options.IsUsbToken)
         {
             var prompt = options.EPass2003 ? "ePass2003 PIN: "
+                : options.CryptoMateClient ? "ACS CryptoMate64 PIN: "
                 : request.Certificate.UsesSignaturePin ? "SafeNet signature PIN: " : "SafeNet user PIN: ";
             var tokenPin = host.PromptHidden(prompt);
             return tokenPin is null ? ConsentResult.Cancelled : ConsentResult.WithPin(tokenPin);

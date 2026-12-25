@@ -183,10 +183,12 @@ enum Fixtures {
     static func certificate(_ holder: String = "POPESCU ION", sha1: String = "aa11",
                             notAfter: Date? = Date(timeIntervalSince1970: 1_900_000_000),
                             isEPass2003: Bool = false, isIDPrime: Bool = false, isSafeNetClient: Bool = false,
-                            usesSignaturePIN: Bool = false) -> SigningService.CertificateSummary {
-        .init(der: Data((isEPass2003 || isIDPrime || isSafeNetClient ? sha1 : holder).utf8), holder: holder, subjectDN: "CN=\(holder)",
+                            isCryptoMateClient: Bool = false, usesSignaturePIN: Bool = false) -> SigningService.CertificateSummary {
+        let token = isEPass2003 || isIDPrime || isSafeNetClient || isCryptoMateClient
+        return .init(der: Data((token ? sha1 : holder).utf8), holder: holder, subjectDN: "CN=\(holder)",
               issuer: "CN=MDQSign", issuerName: "MDQSign", serialDecimal: "123456", sha1Hex: sha1, notAfter: notAfter,
-              isEPass2003: isEPass2003, isIDPrime: isIDPrime, isSafeNetClient: isSafeNetClient, usesSignaturePIN: usesSignaturePIN)
+              isEPass2003: isEPass2003, isIDPrime: isIDPrime, isSafeNetClient: isSafeNetClient,
+              isCryptoMateClient: isCryptoMateClient, usesSignaturePIN: usesSignaturePIN)
     }
 
     /// Same name and end date, so a person must be able to distinguish these by their fingerprints.
@@ -194,6 +196,7 @@ enum Fixtures {
     static let safeNetChoices = [certificate(sha1: String(repeating: "a", count: 40), isIDPrime: true),
                                  certificate(sha1: String(repeating: "b", count: 40), isIDPrime: true, usesSignaturePIN: true)]
     static let safeNetClientChoices = ["c", "d"].map { certificate(sha1: String(repeating: $0, count: 40), isSafeNetClient: true) }
+    static let cryptoMateChoices = ["e", "f"].map { certificate(sha1: String(repeating: $0, count: 40), isCryptoMateClient: true) }
 
     static let readers = ["Reader A 00 00", "Reader B 01 00", "Reader C 02 00"]
 
