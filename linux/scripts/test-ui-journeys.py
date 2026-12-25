@@ -20,6 +20,20 @@ from ui_protection_journey import protection_workflow
 def workflow(scenario, app, root, process, title):
     def click(key):
         invoke(wait(lambda: reveal_named(app, title(key)), key, process))
+    if scenario == "wallet":
+        sign = title("ui_sign_value_documents").replace("%1$s", "2").replace("%@", "2").replace("%s", "2")
+        def can_sign():
+            action = visible_named(app, sign)
+            return action is not None and action.getState().contains(pyatspi.STATE_SENSITIVE)
+        wait(can_sign, "connected card can sign", process)
+        click("ui_next_card")
+        wait(lambda: visible_named(app, title("linux_wallet_insert")), "saved card needs the reader", process)
+        assert not can_sign()
+        click("ui_previous_card")
+        wait(can_sign, "return to inserted card", process)
+        assert not visible_named(app, title("linux_wallet_insert"))
+        assert visible_named(app, "Contract.pdf") and visible_named(app, "Declaration.txt")
+        return "browse saved card, disable signing, restore inserted card and queued documents"
     if scenario == "protection-roundtrip":
         return protection_workflow(app, root, process, title)
     if scenario == "history-clear":
@@ -104,7 +118,7 @@ def run(binary, output, selected=None):
         "pin": ("sign", title("ui_qscd_pin")),
         "pin-error": ("sign", title("ui_qscd_pin")),
     }
-    workflow_cases = ["sign-success", "sign-mixed", "sign-fatal", "remove-input", "change-format", "cancel-stamp"]
+    workflow_cases = ["sign-success", "sign-mixed", "sign-fatal", "remove-input", "change-format", "cancel-stamp", "wallet"]
     scenarios.update({name: ("sign", "Contract.pdf") for name in workflow_cases})
     workflow_cases.append("history-clear")
     scenarios["history-clear"] = ("activity", "Contract-result.pdf")
@@ -131,6 +145,8 @@ def run(binary, output, selected=None):
                        GDK_DEBUG="no-portals",
                        MSIGN_DEMO_WORK_DIR=folder, MSIGN_DEMO_RUN_ID=token,
                        MSIGN_DEMO_READY_FILE=str(root / "ready.json"))
+            if scenario == "wallet":
+                env.update(MSIGN_DEMO_CARDS="wallet", MSIGN_DEMO_SELECTED="1")
             env.pop("MSIGN_UI_TEST_SCENARIO", None)
             env.pop("MSIGN_CAPTURE_DIALOG", None)
             if scenario == "protection-roundtrip":

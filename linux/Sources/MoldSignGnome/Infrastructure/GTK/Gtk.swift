@@ -172,6 +172,15 @@ func onClickPressed(_ gesture: GPointer, _ handler: @escaping (_ x: Double, _ y:
     return connectRaw(gesture, "pressed", unsafeBitCast(thunk, to: GCallback.self), retained(handler))
 }
 
+/// AdwCarousel reports a settled page for both native swipe and programmatic navigation.
+@discardableResult
+func onCarouselPageChanged(_ carousel: GPointer, _ handler: @escaping (Int) -> Void) -> gulong {
+    let thunk: @convention(c) (gpointer?, guint, gpointer?) -> Void = { _, index, data in
+        unbox(data, as: ((Int) -> Void).self)(Int(index))
+    }
+    return connectRaw(carousel, "page-changed", unsafeBitCast(thunk, to: GCallback.self), retained(handler))
+}
+
 /// GtkGestureDrag coordinates: absolute start, then offsets from the starting pointer.
 @discardableResult
 func onDragCoordinates(_ gesture: GPointer, _ signal: String, _ handler: @escaping (Double, Double) -> Void) -> gulong {

@@ -128,7 +128,7 @@ final class AppController {
     private let vault: any PINStoring
     private let previewVault: (any PINStoring)?
     private(set) lazy var identityCards = IdentityCards(pins: vault, previews: previewVault, queue: vaultQueue,
-        changed: { [weak self] in self?.changed() },
+        changed: { [weak self] in self?.directoryChanged() },
         storageError: { [weak self] in self?.toast?(L10n.text(.linux_cards_error)) })
     private let readers: ReaderSession
     private let batchSigner: any BatchSigning
@@ -348,7 +348,42 @@ final class AppController {
     func rereadCards() { readers.rereadCards() }
     func rereadCard(reader: String) { readers.rereadCard(reader: reader) }
     func retryCard() { readers.retryCard() }
-    func selectCard(_ reader: String) { readers.selectCard(reader) }
+    private var preview: (account: String, explicit: Bool)?
+    private var lastReaderAccount: String?
+    private var manualInsertions: Set<String>?
+
+    var signingWallet: SigningWallet {
+        SigningWallet(readers: cards, active: selectedCard, directory: identityCards.index, preview: preview?.account)
+    }
+
+    func selectSigningPage(_ page: SigningWallet.Page) {
+        guard !isSigning, !bridgeSigning, !identityCards.busy, !usesPhone,
+              signingWallet.pages.contains(page) else { return }
+        switch page {
+        case .reader(let slot):
+            selectCard(slot.reader)
+        case .saved(let id):
+            preview = (id, true)
+            changed()
+        }
+    }
+
+    func selectCard(_ reader: String) {
+        guard !isSigning, cards.contains(where: { $0.reader == reader }) else { return }
+        if preview != nil {
+            preview = nil
+            changed()
+        }
+        manualInsertions = Set(cards.map(\.key))
+        readers.selectCard(reader)
+    }
+
+    private func directoryChanged() {
+        if let id = preview?.account, !identityCards.index.cards.contains(where: { $0.id == id }) {
+            preview = nil
+        }
+        changed()
+    }
 
     /// The panel retains a certificate while reconnecting. Only the link that
     /// actually announced this card can display or request its details.
@@ -361,9 +396,31 @@ final class AppController {
 
     private func cardsChanged() {
         authorization.cardsChanged(cards)
+        // A different reader can immediately become active after a removal.
+        // Keep the displayed registered account until it returns or the user
+        // deliberately picks another card, even across out-of-order reads.
+        if preview == nil, let previous = lastReaderAccount,
+           !cards.contains(where: { $0.certificate?.sha1Hex.lowercased() == previous }),
+           identityCards.index.cards.contains(where: { $0.id == previous }) {
+            preview = (previous, false)
+        }
+        lastReaderAccount = certificate?.sha1Hex.lowercased()
+        // An earlier preferred reader can finish discovery after the chosen
+        // card. It must not take over the user's pick for this insertion.
+        if let manualInsertions, manualInsertions != Set(cards.map(\.key)) { self.manualInsertions = nil }
         if !isDemo {
             identityCards.observe(cards: cards, phone: identitySession) { [weak self] reader in
-                self?.selectCard(reader)
+                guard let self, self.preview == nil, self.manualInsertions == nil else { return }
+                self.readers.selectCard(reader)
+            }
+        }
+        if let target = preview, let slot = cards.first(where: { $0.certificate?.sha1Hex.lowercased() == target.account }) {
+            if target.explicit {
+                selectCard(slot.reader)
+            } else {
+                // A normal reinsertion still honours the saved default.
+                preview = nil
+                readers.selectCard(slot.reader)
             }
         }
         changed()
@@ -467,7 +524,7 @@ final class AppController {
 
     var canSign: Bool {
         guard !signItems.isEmpty, !isSigning, !bridgeSigning, !identityCards.busy else { return false }
-        return usesPhone ? phonePanel.canSign : status.canSign
+        return usesPhone ? phonePanel.canSign : preview == nil && status.canSign
     }
 
     /// Signs every queued file with one PIN entry. Wrong PIN: stop, drop the stored PIN, never retry (MAC-05).
@@ -620,7 +677,10 @@ final class AppController {
     }
 
     /// The name on the visible signature of the card that signs next: the reader's, or the phone's.
-    var signingHolder: String { (usesPhone ? phonePanel.certificate : certificate)?.holder ?? "" }
+    var signingHolder: String {
+        if usesPhone { return phonePanel.certificate?.holder ?? "" }
+        return preview == nil ? certificate?.holder ?? "" : ""
+    }
 
     /// The choice between reader and phone is offered. The demo has no phone (it never uses Bluetooth).
     var offersPhone: Bool {
@@ -632,7 +692,11 @@ final class AppController {
 
     /// Footer of the Sign page: the reader's light, or the phone's while it holds the card.
     var signStatusLight: StatusLight {
-        usesPhone ? StatusLight.from(phone: phonePanel, stage: phone.stage, busy: isSigning) : statusLight
+        if usesPhone { return StatusLight.from(phone: phonePanel, stage: phone.stage, busy: isSigning) }
+        if case .saved(let id) = signingWallet.selected {
+            return StatusLight(light: .idle, text: L10n.text(.linux_wallet_saved) + " · " + id.suffix(8).uppercased())
+        }
+        return statusLight
     }
 
     /// "Card reader" or "Phone" on the Sign page; remembered for the next start.

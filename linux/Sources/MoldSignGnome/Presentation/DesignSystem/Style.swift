@@ -78,7 +78,7 @@ enum Style {
         min-width: 0;
         border-radius: 15px;   /* 0.045 W */
         background: none;
-        /* must fit the 8 px under the card: the revealer around each card clips */
+        /* Keep the shadow within the 8 px available before the carousel clips. */
         box-shadow: 0 1px 2px alpha(black, 0.2), 0 3px 6px alpha(black, 0.14);
         transition: box-shadow 200ms ease-out;
     }
@@ -91,7 +91,7 @@ enum Style {
        "✓ Folosit pentru semnare" (docs/10 §0.2b, UX-10) */
     .wallet-card.chosen { outline: 2px solid @accent_color; outline-offset: 2px; }
 
-    /* Disclosure inside the card: round, 85 % white + hairline, fixed dark chevron like the face */
+    /* Carousel arrows stay legible over the neighbouring card faces. */
     button.card-disclosure {
         min-width: 0;
         min-height: 0;

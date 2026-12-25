@@ -5,8 +5,8 @@ import MoldSignKit
 extension DemoMode {
     /// Match the existing fictional certificate order, independent of delayed reader callbacks.
     var identities: [IdentityCards.Preview] {
-        snapshot.slots.enumerated().compactMap { index, slot in
-            guard let cert = certificates[slot.name], let jpeg = Self.avatar(index),
+        Self.readers.enumerated().compactMap { index, reader in
+            guard let cert = certificates[reader], let jpeg = Self.avatar(index),
                   let document = try? IdentityDocument.demo(holder: cert.holder, index: index, jpeg: jpeg)
             else { return nil }
             return IdentityCards.Preview(document: document, certificate: cert)
