@@ -18,6 +18,38 @@ public sealed class UsbTokenPresentationTests
         NotAfter = s_first.NotAfter.AddYears(1),
     };
 
+    [Fact]
+    public void Sign_menu_binds_to_the_shown_live_token_never_a_preview_or_a_stale_snapshot()
+    {
+        var wallet = new CardWallet();
+        var slots = wallet.Apply([new("EID", SlotState.Card, 1), new("USB", SlotState.Card, 1)]);
+        Assert.True(wallet.CompleteRead(slots[0], DemoIdentity.Certificate("2") with { Der = [9] }));
+        Assert.True(wallet.CompleteRead(slots[1], [s_first, s_renewal]));
+        SignCarousel Pages(CertificateSummary? choice = null) =>
+            SignCarousel.Create(wallet.Cards, [s_first], wallet.Selected!.Reader, choice);
+
+        Assert.Null(Pages().CertificateMenuSlot(wallet.Selected));          // global eID: nothing borrowed from the token
+        Assert.True(wallet.Select("USB"));
+        var pending = Pages();
+        var token = pending.CertificateMenuSlot(wallet.Selected);
+        Assert.Same(wallet.Selected, token);
+        Assert.False(pending.Selected!.CanSignWith(wallet.Selected));       // nothing chosen yet
+        Assert.Null(Pages(s_first).CertificateMenuSlot(wallet.Selected));   // saved face of the same holder: preview only
+
+        Assert.True(wallet.SelectCertificate(token!, s_renewal.Sha256));
+        Assert.Null(pending.CertificateMenuSlot(wallet.Selected));          // old snapshot lost its menu
+        var chosen = Pages();
+        Assert.True(chosen.Selected!.CanSignWith(wallet.Selected));
+        Assert.Equal(s_renewal.Der, chosen.Selected.Certificate!.Der);
+        Assert.Null(Pages(s_first).Selected!.Connected);                    // why the handler clears Choice
+
+        Assert.True(wallet.MarkProblem("USB", CardErrorKind.UnexpectedResponse));
+        Assert.Null(Pages().CertificateMenuSlot(wallet.Selected));
+        wallet.Reread("USB");
+        Assert.Null(chosen.CertificateMenuSlot(wallet.Selected));
+        Assert.False(wallet.SelectCertificate(token!, s_first.Sha256));
+    }
+
     [Theory]
     [InlineData("en-US")]
     [InlineData("ro-RO")]

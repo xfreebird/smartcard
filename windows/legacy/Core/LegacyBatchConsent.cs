@@ -13,11 +13,13 @@ public sealed class LegacyBatchConsent : IDisposable
     private readonly LegacyCertificate _selected;
     private Func<LegacyCertificate, IReadOnlyList<LegacyBatchItem>, string?>? _approve;
     private string? _pin;
+    private readonly LegacyPinVault? _vault;
+    private Guid? _batchEpoch;
     private int _next;
     private bool _asking;
 
     public LegacyBatchConsent(LegacyCertificate selected, IReadOnlyList<LegacyBatchItem> items,
-        Func<LegacyCertificate, IReadOnlyList<LegacyBatchItem>, string?> approve)
+        Func<LegacyCertificate, IReadOnlyList<LegacyBatchItem>, string?> approve, LegacyPinVault? vault = null)
     {
         ArgumentNullException.ThrowIfNull(selected);
         ArgumentNullException.ThrowIfNull(items);
@@ -29,6 +31,7 @@ public sealed class LegacyBatchConsent : IDisposable
         if (snapshot.Any(item => item.InputSha256 is { } hash && (hash.Length != 64 || !hash.All(Uri.IsHexDigit))))
             throw new ArgumentException("Each document fingerprint must be a full SHA-256 digest.", nameof(items));
         _selected = selected;
+        _vault = selected.Family == null && snapshot.Length > 1 ? vault : null;
         Items = Array.AsReadOnly(snapshot.Select(item => item with { Options = item.Options.Freeze() }).ToArray());
         _approve = approve;
     }
@@ -50,7 +53,15 @@ public sealed class LegacyBatchConsent : IDisposable
                 End();
                 throw new CardException(CardErrorKind.CardChanged, "The selected signing identity changed.");
             }
-            if (_pin is { } cached) { Advance(); return cached; }
+            if (_pin is { } cached)
+            {
+                // Each document holds a fresh reader connection. A CLI PIN change can
+                // run in the gap between documents, even while this batch is open.
+                if (_vault != null && (_batchEpoch == null || _vault.BatchEpoch(current, create: false) != _batchEpoch))
+                { End(); return null; }
+                Advance();
+                return cached;
+            }
             approve = _approve;
             _asking = true;
         }
@@ -63,6 +74,12 @@ public sealed class LegacyBatchConsent : IDisposable
             var remaining = Items.Skip(index);
             var single = current.UsesSignaturePin || current.Family is TokenFamily.SafeNetJava or TokenFamily.CryptoMate64 ||
                 remaining.Any(item => item.InputSha256 is null);
+            if (!single && _vault != null && index + 1 < Items.Count)
+            {
+                _batchEpoch = _vault.BatchEpoch(current, create: true);
+                // Without a shared revocation marker, ask only for this document.
+                if (_batchEpoch == null) single = true;
+            }
             var answer = approve(current, Array.AsReadOnly(single ? new[] { Items[index] } : remaining.ToArray()));
             lock (_gate)
             {

@@ -231,7 +231,9 @@ test('published compatibility files have a separate localized card and one Windo
     assert.ok(!content.includes('Microsoft Store') && !content.includes('Scoop'));
     const modern = root.byId('windows');
     const modernLinks = root.hosts(modern.children).filter(node => node.type === 'a').map(node => node.props.href);
-    assert.ok(modernLinks.some(url => url.includes('apps.microsoft.com')));
+    const storeUrl = releaseData.platforms.find(item => item.id === 'windows').store.url;
+    assert.strictEqual(new URL(storeUrl).origin, 'https://apps.microsoft.com');
+    assert.ok(modernLinks.includes(storeUrl));
     assert.ok(platformAssetsForTest('windows').every(asset => modernLinks.includes(asset.url)));
     assert.ok(!modernLinks.some(url => assets.some(asset => asset.url === url)));
     root.unmount();

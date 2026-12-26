@@ -137,6 +137,12 @@ class DownloadsTests(TempCase):
         self.assertEqual(result.code, 0, result.stderr)
         self.assertEqual(json.loads(out.read_text())['assets'][0]['platform'], 'windows-legacy')
 
+    def test_compatibility_assets_must_match_their_own_release_tag(self):
+        for name in ('eSemnBun-Windows7-0.2.24-x64.msi', 'eSemnBun-Windows7-0.2.24.zip',
+                     'eSemnBun-Windows7-8-8.1-0.2.24-x86.msi'):
+            with self.subTest(name=name):
+                self.assertIn('Unexpected release asset host or tag', self.refused(published('v0.2.25', [name])))
+
     def test_each_windows_edition_is_carried_forward_independently(self):
         modern = ['eSemnBun-1.4.0-x64.msi', 'esemnbun-cli-1.4.0-windows-x64.zip']
         legacy = ['eSemnBun-Windows7-1.4.0-x86.msi', 'eSemnBun-Windows7-1.4.0-x64.msi', 'eSemnBun-Windows7-1.4.0.zip']

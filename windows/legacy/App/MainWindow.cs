@@ -68,13 +68,18 @@ internal sealed class MainWindow : Window
         : this(service, () => readers().Select(r => new ReaderStatus(r.Name, r.CardPresent)).ToArray(),
             preview: true) { }
 
-    private MainWindow(LegacySigningService service, Func<IReadOnlyList<ReaderStatus>> readers, bool preview)
+    internal MainWindow(LegacySigningService service, Func<IReadOnlyList<ReaderStatus>> readers,
+        AppPreferences preferences, DocumentHistory history)
+        : this(service, readers, preview: true, preferences, history) { }
+
+    private MainWindow(LegacySigningService service, Func<IReadOnlyList<ReaderStatus>> readers, bool preview,
+        AppPreferences? previewPreferences = null, DocumentHistory? previewHistory = null)
     {
         _service = service;
         _readers = readers;
         _preview = preview;
-        _preferences = preview ? new AppPreferences() : AppPreferences.Load();
-        _history = preview ? DocumentHistory.InMemory() : new DocumentHistory();
+        _preferences = preview ? previewPreferences ?? new AppPreferences() : AppPreferences.Load();
+        _history = preview ? previewHistory ?? DocumentHistory.InMemory() : new DocumentHistory();
         if (!preview)
         {
             _service.PinVault ??= new LegacyPinVault();

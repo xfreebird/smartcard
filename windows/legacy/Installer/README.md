@@ -110,6 +110,8 @@ python3 windows/legacy/Installer/collect.py --input .local/msi-out \
 
 Collection verifies the two transfer digests and writes `eSemnBun-Windows7-0.2.24-x86.msi`, `eSemnBun-Windows7-0.2.24-x64.msi`, `eSemnBun-Windows7-0.2.24.zip` and `SHA256SUMS`. The compatibility projects have their own version in [Directory.Build.props](../Directory.Build.props), allowing these packages to upgrade the earlier local 0.2.22 packages. The modern Windows version remains unchanged. Digests detect accidental corruption. They do not establish a publisher identity. No code signing or upload occurs.
 
+For a future public release, use a tag that matches the compatibility package version. For example, publish the 0.2.24 MSI and ZIP files only under `v0.2.24`. The downloads generator requires each filename's version to match its own release tag. It carries forward older modern Windows packages from their original release and keeps compatibility packages out of the modern update feed.
+
 ## Check on an isolated desktop
 
 Run `python3 -B windows/legacy/Installer/test_installer.py` on the host for the offline staging, rejection and collection checks. These synthetic fixtures exercise the scripts only.

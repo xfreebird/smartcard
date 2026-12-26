@@ -122,12 +122,20 @@ public sealed partial class SignPage : Page
             Services.SelectCard(card.Reader); // the exact previewed certificate arrived
             return;
         }
-        ReaderCards.Wallet = Presentation.CardWalletContentMapper.ForSign(State, _carousel);
+        ReaderCards.Wallet = Presentation.CardWalletContentMapper.ForSign(State, _carousel, OnCertificateChosen);
         InsertHint.Text = Loc.Get("HomeCardInsert");
         InsertHint.Visibility = ShowingSaved ? Visibility.Visible : Visibility.Collapsed;
         ReaderStatus.Visibility = ShowingSaved ? Visibility.Collapsed : Visibility.Visible;
         ShowCardDetailsAction();
         UpdateSignButton();
+    }
+
+    private void OnCertificateChosen(WalletCard slot, CertificateSummary certificate)
+    {
+        if (UsePhone || State.IsBusy || !ReferenceEquals(_carousel.CertificateMenuSlot(State.SelectedCard), slot)) return;
+        _carousel = _carousel with { Choice = null }; // follow the token, not the certificate it showed before
+        State.SelectCertificate(slot, certificate.Sha256);
+        RefreshReaderCards();
     }
 
     private void OnPageSelected(object? sender, int index)

@@ -269,7 +269,10 @@ final class IDPrimeTests: XCTestCase {
         }
         let report = try XCTUnwrap(Validator.validatePDF(signed).first)
         XCTAssertTrue(report.signatureValid && report.contentIntact)
-        XCTAssertEqual(report.level, "PAdES-B-T")
+        XCTAssertTrue(report.hasUnverifiedTimestamp)
+        XCTAssertEqual(report.level, "PAdES-B-B")
+        XCTAssertNil(report.timestampTime)
+        XCTAssertNil(report.cmsTimestampTime)
         XCTAssertEqual(token.pinAttempts, 1)
         XCTAssertEqual(token.signatures, 1)
         XCTAssertEqual(token.continuations, 2)

@@ -49,6 +49,8 @@ Saving is optional for eID, ePass2003 and IDPrime **user** PINs. Dedicated signa
 - **Without a device or enrollment**, explicitly select the account-only option in the approval window to unlock through DPAPI, or enter the PIN manually. Account-only use adds no fingerprint check to the signed-in Windows session. A failed fingerprint match, disabled policy, remote session or service error cannot trigger an account-only fallback.
 - **Authorize PIN reuse for this source for 10 minutes** is an independent, optional in-memory choice. It applies to one certificate and role within local signing, one web origin or one MCP client. Reuse leaves the original expiry unchanged. Document approval is still required. Refreshing reader discovery, changing signing source, locking or disconnecting the Windows session, forgetting the PIN or quitting clears the corresponding authorization. A failed or uncertain PIN command invalidates the saved value.
 
+Changing an eID PIN through the current desktop or compatibility CLI revokes its saved PIN, ten-minute authorization and cached local/MCP batch PIN in the same Windows account. A storage failure stops the change before any PIN command. Older copies and changes made through other software do not share that coordination.
+
 ### Read an eID portrait and document details
 
 On **Sign → Card reader**, select the connected Moldovan eID and open **Certificate details**. Enter its printed document number, date of birth and **document expiry date**, then press **Read card**. The certificate expiry date is a separate value. Opening the window, choosing a photo or entering text never starts a chip read.

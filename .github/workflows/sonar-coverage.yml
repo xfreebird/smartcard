@@ -367,10 +367,11 @@ jobs:
             }
             $smoke = (Resolve-Path "windows/legacy/FrameworkSmoke/bin/$arch/Debug/net461/MoldSign.Legacy.FrameworkSmoke.exe").Path
             $cli = (Resolve-Path "windows/legacy/Cli/bin/$arch/Debug/net461/esemnbun.exe").Path
-            # These modes use synthetic inputs only. --desktop and --browser require
-            # interactive journeys and are not silently counted as measured UI coverage.
+            # The app journey injects synthetic readers/settings and drives WPF handlers.
+            # --desktop and --browser remain separate manual acceptance journeys.
             Measure-Coverage "framework-$arch" ('"' + $smoke + '"') @('MoldSign.Legacy.Core.dll', 'MoldSign.Legacy.FrameworkSmoke.exe') @('windows/legacy/Core') 'Framework smoke checks passed.'
             Measure-Coverage "preview-$arch" ('"' + $smoke + '" --preview') @('MoldSign.Legacy.FrameworkSmoke.exe') @('windows/legacy/App/Preview') 'PDF preview rendered'
+            Measure-Coverage "app-ui-$arch" ('"' + $smoke + '" --app-ui') @('MoldSign.Legacy.FrameworkSmoke.exe') @('windows/legacy/App/Pages') 'APP_UI PASS SIGN CAROUSEL OPTIONS CANCEL VERIFY DOCUMENTS BROWSER SETTINGS'
             Measure-Coverage "cli-$arch" ('"' + $cli + '" help') @('esemnbun.exe') @('windows/legacy/Cli')
           }
           & $collector merge @inputs -f xml -o $report

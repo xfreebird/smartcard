@@ -6,7 +6,10 @@ namespace MoldSign.Core;
 
 public sealed partial class LegacySigningService
 {
-    /// <summary>Optional desktop PIN store. CLI and phone signing leave this unset.</summary>
+    /// <summary>
+    /// Optional desktop PIN store. CLI and phone signing leave this unset. A CLI PIN change attaches one that
+    /// can only revoke.
+    /// </summary>
     public LegacyPinVault? PinVault { get; set; }
 
     private byte[] ConfirmPinSignature(LegacyCertificate certificate, string pin, byte[] digestInfo, byte[] signature)

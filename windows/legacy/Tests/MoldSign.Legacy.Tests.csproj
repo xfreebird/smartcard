@@ -29,5 +29,7 @@
     <Compile Include="$(Fixtures)/IdentityDocumentTests.cs;$(Fixtures)/IdentityDocumentIntegrityTests.cs" />
     <Compile Include="$(Fixtures)/IdentityPreviewVectorTests.cs;$(Fixtures)/PortraitPageTests.cs" />
     <Compile Include="$(Fixtures)/IdentityEntryTests.cs" />
+    <!-- The preview request frame is portable; test the production helper itself. -->
+    <Compile Include="../App/Preview/PdfPreviewFrame.cs" Link="App/Preview/PdfPreviewFrame.cs" />
   </ItemGroup>
 </Project>

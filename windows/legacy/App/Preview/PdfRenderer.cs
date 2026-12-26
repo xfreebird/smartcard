@@ -12,8 +12,7 @@ namespace MoldSign.Legacy;
 internal static class PdfRenderer
 {
     private const string Worker = "--pdf-preview-worker";
-    private const int MaxBytes = 64 * 1024 * 1024;
-    private const int MaxPages = 100_000;
+    private const int MaxPages = PdfPreviewFrame.MaxPages;
     // CLR 4 and the native library can start slowly on older 32-bit systems.
     // Keep one finite deadline; never restart a failed renderer automatically.
     private const int TimeoutMs = 45_000;
@@ -26,14 +25,14 @@ internal static class PdfRenderer
         try
         {
             SetErrorMode(0x0001 | 0x0002); // No critical-error or crash dialogs.
-            using var input = new BinaryReader(Console.OpenStandardInput());
-            int index = input.ReadInt32();
-            int size = input.ReadInt32();
-            CheckInput(index, size);
-            // The parent assigns the job before writing this header.
+            // Raw bytes only: no text reader and no console encoding change. The whole
+            // header (tag, version, bounds) is validated before any payload is read.
+            using var input = Console.OpenStandardInput();
+            PdfPreviewFrame.ReadHeader(input, out int index, out int size);
+            // The parent assigns the job before writing the frame. Only a text preamble
+            // emitted by Process.Start itself can arrive earlier, and it is not a header.
             if (!IsProcessInJob(GetCurrentProcess(), IntPtr.Zero, out bool inJob) || !inJob) return true;
-            var bytes = input.ReadBytes(size);
-            if (bytes.Length != size) return true;
+            var bytes = PdfPreviewFrame.ReadPayload(input, size);
             using var output = new BinaryWriter(Console.OpenStandardOutput());
             Pdfium.Render(bytes, index, output);
             output.Flush();
@@ -48,7 +47,7 @@ internal static class PdfRenderer
         if (!Monitor.TryEnter(Gate, TimeoutMs)) throw Unavailable();
         try
         {
-            CheckInput(pageIndex, pdf.Length);
+            PdfPreviewFrame.Check(pageIndex, pdf.Length);
             var executable = Assembly.GetExecutingAssembly().Location;
             if (!Path.IsPathRooted(executable) || executable.StartsWith(@"\\", StringComparison.Ordinal))
                 throw Unavailable();
@@ -114,11 +113,9 @@ internal static class PdfRenderer
 
     private static (byte[] Pixels, int Count, double Width, double Height) Exchange(Process worker, byte[] pdf, int index)
     {
-        var request = new BinaryWriter(worker.StandardInput.BaseStream);
-        request.Write(index);
-        request.Write(pdf.Length);
-        request.Write(pdf);
-        request.Flush();
+        // Binary frame on the raw pipe. Process.Start may already have put a text
+        // preamble there (console input code page 65001); the worker accepts exactly one.
+        PdfPreviewFrame.Write(worker.StandardInput.BaseStream, index, pdf);
         using var response = new BinaryReader(worker.StandardOutput.BaseStream);
         int count = response.ReadInt32();
         CheckPage(index, count);
@@ -128,11 +125,6 @@ internal static class PdfRenderer
         var pixels = response.ReadBytes(size);
         if (pixels.Length != size) throw Unavailable();
         return (pixels, count, width, height);
-    }
-
-    private static void CheckInput(int index, int size)
-    {
-        if (index < 0 || index >= MaxPages || size <= 0 || size > MaxBytes) throw Unavailable();
     }
 
     internal static void CheckPage(int index, int count)

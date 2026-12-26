@@ -12,20 +12,32 @@ internal interface ICliPinService
 internal sealed class CliPinService : ICliPinService
 {
     private readonly LegacySigningService _service;
+    private readonly Func<LegacyPinVault>? _vault;
     internal CliPinService(CliHost host)
     {
         // The shared PIN service reads and binds the live public certificate on
         // this one exclusive handle before authenticating. No discovery connection,
-        // USB provider, desktop vault or process recognition flag is involved.
+        // USB provider, saved PIN or process recognition flag is involved.
         _service = host.ServiceFactory?.Invoke() ?? new LegacySigningService(reader => host.Cards.Connect(reader),
             host.Trust ?? new TrustServices(), ChainCertificates.MdqSign, ChainCertificates.MdTrustCa)
         { PinConnect = host.Cards.ConnectIdentity };
+        // Only FromConsole opts into real storage. Offline hosts use a synthetic store or none.
+        _vault = host.PinVaultFactory;
     }
 
     public CardPinStatus Status(string reader) => _service.PinStatus(reader);
 
-    public CardPinStatus? Change(string current, string replacement, string reader) =>
-        _service.ChangePin(current, replacement, reader);
+    public CardPinStatus? Change(string current, string replacement, string reader)
+    {
+        if (_vault == null || _service.PinVault != null) return _service.ChangePin(current, replacement, reader);
+        // Opened for a change only, never for status. The shared flow revokes the desktop's saved PIN and
+        // ten-minute trust just before VERIFY and stops there if it cannot. This vault cannot release or
+        // store a PIN, and neither the current nor the new one is ever staged in it.
+        using var vault = _vault();
+        _service.PinVault = vault;
+        try { return _service.ChangePin(current, replacement, reader); }
+        finally { _service.PinVault = null; }
+    }
 }
 
 internal static class PinCommand
@@ -53,6 +65,11 @@ internal static class PinCommand
             host.Out.WriteLine("PIN changed.");
             if (status != null) ShowStatus(host, status, includePuk: false);
             return ExitCodes.Success;
+        }
+        catch (SavedPinRemovalException)
+        {
+            host.Error.WriteLine("error: Could not revoke the desktop PIN. No PIN command was sent.");
+            return ExitCodes.UsageOrUnexpected;
         }
         finally { current = replacement = null; }
     }

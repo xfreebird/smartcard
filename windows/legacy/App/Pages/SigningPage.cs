@@ -950,7 +950,8 @@ internal sealed class SigningPage : StackPanel, IDisposable
                 new LegacyBatchConsent(selected, itemsToSign,
                     (cert, items) => Dispatcher.Invoke(() => _cancelled || _disposed ? null :
                         ApprovalWindow.Request(_owner, cert, items, folder,
-                            vault: _preview ? null : _service.PinVault, cancellation: stop.Token, trustScope: "local:sign")));
+                            vault: _preview ? null : _service.PinVault, cancellation: stop.Token, trustScope: "local:sign")),
+                    _preview ? null : _service.PinVault);
             _batch = batch;
             if (!_cancelled && !_disposed && prepared.Count > 0) Directory.CreateDirectory(folder);
             for (var index = 0; index < itemsToSign.Count && batch?.IsEnded != true && !_cancelled && !_disposed; index++)

@@ -1,0 +1,121 @@
+{
+  "checkedAt": "2026-12-26",
+  "scope": "Official references establish product interfaces and vendor requirements, not eSemnBun hardware acceptance.",
+  "sources": {
+    "pocket": {
+      "label": "bit4id miniLector POCKET",
+      "url": "https://www.bit4id.com/en/devices/smart-card-reader-minilector-pocket/",
+      "kind": "manufacturer"
+    },
+    "bit4id-support": {
+      "label": "bit4id support",
+      "url": "https://support.bit4id.com/",
+      "kind": "driver"
+    },
+    "evo": {
+      "label": "bit4id miniLector EVO",
+      "url": "https://www.bit4id.com/en/devices/smart-card-reader-minilector-evo/",
+      "kind": "manufacturer"
+    },
+    "acr39u": {
+      "label": "ACS ACR39U",
+      "url": "https://www.acs.com.hk/en/products/302/acr39u-smart-card-reader/downloads",
+      "kind": "manufacturer"
+    },
+    "acr39u-drivers": {
+      "label": "ACS ACR39U drivers",
+      "url": "https://www.acs.com.hk/en/driver/302/acr39u-smart-card-reader/",
+      "kind": "driver"
+    },
+    "acr39u-shop": {
+      "label": "ACS official store",
+      "url": "https://store.acs.com.hk/products/302/acr39u-smart-card-reader/smart-card-readers/",
+      "kind": "purchase"
+    },
+    "stisc": {
+      "label": "STISC device downloads",
+      "url": "https://semnatura.md/productsdownloads",
+      "kind": "issuer"
+    },
+    "stisc-offices": {
+      "label": "STISC service locations",
+      "url": "https://semnatura.md/offices",
+      "kind": "purchase"
+    },
+    "epass": {
+      "label": "FEITIAN ePass2003",
+      "url": "https://www.ftsafe.com/download/webdownload/Brochures_Download/Flyer_ePass2003_2026.pdf",
+      "kind": "manufacturer"
+    },
+    "safenet": {
+      "label": "Thales eToken 5110 profiles",
+      "url": "https://cpl.thalesgroup.com/access-management/authenticators/pki-usb-authentication/etoken-5110-usb-token",
+      "kind": "manufacturer"
+    },
+    "sac": {
+      "label": "SafeNet Authentication Client",
+      "url": "https://cpl.thalesgroup.com/access-management/security-applications/authentication-client-token-management",
+      "kind": "middleware"
+    },
+    "cryptomate": {
+      "label": "ACS CryptoMate64",
+      "url": "https://www.acs.com.hk/en/products/18/cryptomate64-usb-cryptographic-tokn/",
+      "kind": "manufacturer"
+    },
+    "acs-client": {
+      "label": "ACS CryptoMate64 Client Kit",
+      "url": "https://www.acs.com.hk/en/products/274/cryptomate64-client-kit/",
+      "kind": "middleware"
+    },
+    "apple-usbc": {
+      "label": "Apple USB-C to USB Adapter",
+      "url": "https://www.apple.com/shop/product/mw5l3am/a/usb-c-to-usb-adapter",
+      "kind": "purchase"
+    },
+    "apple-lightning": {
+      "label": "Apple Lightning to USB 3 Camera Adapter",
+      "url": "https://www.apple.com/shop/product/mx5j3am/a/lightning-to-usb-3-camera-adapter",
+      "kind": "purchase"
+    },
+    "apple-power": {
+      "label": "Apple USB accessories and power",
+      "url": "https://support.apple.com/en-us/111811",
+      "kind": "platform"
+    },
+    "apple-direction": {
+      "label": "Apple USB-C to Lightning Adapter",
+      "url": "https://support.apple.com/en-au/109044",
+      "kind": "platform"
+    },
+    "apple-ccid": {
+      "label": "Apple smart-card integration",
+      "url": "https://support.apple.com/guide/deployment/intro-to-smart-card-integration-depd0b888248/web",
+      "kind": "platform"
+    },
+    "windows-usb": {
+      "label": "Microsoft USB driver support",
+      "url": "https://learn.microsoft.com/en-us/windows-hardware/drivers/usbcon/usb-faq--introductory-level",
+      "kind": "platform"
+    },
+    "windows-runtime": {
+      "label": "Microsoft .NET Framework on older Windows",
+      "url": "https://learn.microsoft.com/en-us/dotnet/framework/install/on-windows-and-server",
+      "kind": "platform"
+    },
+    "windows-ble": {
+      "label": "Microsoft Bluetooth version support",
+      "url": "https://learn.microsoft.com/en-us/windows-hardware/drivers/bluetooth/bluetooth-support-in-previous-windows-versions",
+      "kind": "platform"
+    },
+    "windows-loader": {
+      "label": "Microsoft Windows 7 loader update",
+      "url": "https://learn.microsoft.com/en-us/windows/win32/api/libloaderapi/nf-libloaderapi-loadlibraryexw",
+      "kind": "platform"
+    },
+    "windows-update": {
+      "label": "Microsoft Windows 8.1 update prerequisite",
+      "url": "https://learn.microsoft.com/en-us/dotnet/framework/install/troubleshoot-blocked-installations-and-uninstallations",
+      "kind": "platform"
+    }
+  }
+}

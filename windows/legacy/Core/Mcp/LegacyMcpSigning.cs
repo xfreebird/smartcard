@@ -55,7 +55,7 @@ public sealed class LegacyMcpSigning
         Func<LegacyCertificate, IReadOnlyList<LegacyBatchItem>, string?> consent)
     {
         Begin();
-        using var batch = new LegacyBatchConsent(selected, _items, consent);
+        using var batch = new LegacyBatchConsent(selected, _items, consent, _signing.PinVault);
         var started = false;
         try
         {

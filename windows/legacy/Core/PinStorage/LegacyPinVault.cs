@@ -18,6 +18,7 @@ public sealed class LegacyPinVault : IDisposable
     private const int Magic = 0x314E4950; // PIN1, little endian
     private const int MaximumCiphertext = 64 * 1024;
     private const string Extension = ".pin";
+    private const int MarkerLength = 32; // 16-byte lease generation + 16-byte batch generation
     private readonly object _gate = new();
     private readonly string? _folder;
     private readonly Func<byte[], byte[], byte[]> _protect, _unprotect;
@@ -31,11 +32,14 @@ public sealed class LegacyPinVault : IDisposable
     private long _generation;
     private bool _disposed;
 
-    private sealed class Pending(byte[] certificate, byte[] pin, bool remember, string? scope, bool trust) : IDisposable
+    private sealed class Pending(byte[] certificate, byte[] pin, bool remember, string? scope, bool trust,
+        byte[]? marker) : IDisposable
     {
         internal readonly byte[] Certificate = certificate, Pin = pin;
         internal readonly bool Remember = remember, GrantTrust = trust;
         internal readonly string? Scope = scope;
+        // A mutation needs a complete snapshot. Empty means no storage action, null means storage failed.
+        internal readonly byte[]? Marker = marker;
         public void Dispose() { Array.Clear(Certificate, 0, Certificate.Length); Array.Clear(Pin, 0, Pin.Length); }
     }
 
@@ -47,14 +51,25 @@ public sealed class LegacyPinVault : IDisposable
         public void Dispose() { Array.Clear(Certificate, 0, Certificate.Length); Array.Clear(Ciphertext, 0, Ciphertext.Length); }
     }
 
-    private sealed class Trust(byte[] certificate, byte[] pin, long expires) : IDisposable
+    private sealed class Trust(byte[] certificate, byte[] pin, long expires, byte[] marker) : IDisposable
     {
         internal readonly byte[] Certificate = certificate, Pin = pin;
         internal readonly long Expires = expires;
+        // The account's public marker when the lease was issued or last carried over. Never a secret.
+        internal byte[] Marker = marker;
         public void Dispose() { Array.Clear(Certificate, 0, Certificate.Length); Array.Clear(Pin, 0, Pin.Length); }
     }
 
     public LegacyPinVault() : this(DefaultFolder(), Seal, Open, LegacyPinFileAccess.Secure) { }
+
+    /// <summary>
+    /// For a host that only revokes, such as the CLI before a PIN change. It can delete a record and replace the
+    /// public marker, but both protector paths refuse, so it can never release or store a PIN.
+    /// </summary>
+    internal static LegacyPinVault RevocationOnly() => new(DefaultFolder(), Refuse, Refuse, LegacyPinFileAccess.Secure);
+
+    private static byte[] Refuse(byte[] bytes, byte[] purpose) =>
+        throw new NotSupportedException("This host never handles a saved PIN.");
 
     // Only the offline tests inject a protector and file policy. The production constructor has no plaintext fallback.
     internal LegacyPinVault(string? folder, Func<byte[], byte[], byte[]> protect,
@@ -134,11 +149,7 @@ public sealed class LegacyPinVault : IDisposable
         {
             if (!Available) return null;
             if (_invalidated.Contains(Account(certificate))) return null;
-            var key = TrustKey(certificate, trustScope!);
-            if (!_trust.TryGetValue(key, out var trust)) return null;
-            if (_clock() >= trust.Expires || !certificate.MatchesDer(trust.Certificate))
-            { trust.Dispose(); _trust.Remove(key); return null; }
-            return Encoding.ASCII.GetString(trust.Pin);
+            return Lease(certificate, trustScope!) is { } trust ? Encoding.ASCII.GetString(trust.Pin) : null;
         }
     }
 
@@ -147,10 +158,8 @@ public sealed class LegacyPinVault : IDisposable
         if (!IsEligible(certificate) || !ValidScope(trustScope)) return false;
         lock (_gate)
         {
-            var key = TrustKey(certificate, trustScope!);
             PurgeExpired();
-            return Available && !_invalidated.Contains(Account(certificate)) && _trust.TryGetValue(key, out var trust) &&
-                certificate.MatchesDer(trust.Certificate);
+            return Available && !_invalidated.Contains(Account(certificate)) && Lease(certificate, trustScope!) != null;
         }
     }
 
@@ -204,10 +213,11 @@ public sealed class LegacyPinVault : IDisposable
             var bytes = Encoding.ASCII.GetBytes(pin);
             if (_trust.Values.Any(entry => entry.Certificate.SequenceEqual(certificate.CopyDer()) && !entry.Pin.SequenceEqual(bytes)))
                 RemoveTrust(account);
-            var alreadyTrusted = ValidScope(trustScope) && _trust.TryGetValue(TrustKey(certificate, trustScope!), out var existing) &&
-                _clock() < existing.Expires && certificate.MatchesDer(existing.Certificate);
+            var alreadyTrusted = ValidScope(trustScope) && Lease(certificate, trustScope!) != null;
+            // The marker seen here must still be the one on disk when a verified signature confirms this choice.
             _pending.Add(account, new Pending(certificate.CopyDer(), bytes, remember,
-                ValidScope(trustScope) ? trustScope : null, trustForTenMinutes && ValidScope(trustScope) && !alreadyTrusted));
+                ValidScope(trustScope) ? trustScope : null, trustForTenMinutes && ValidScope(trustScope) && !alreadyTrusted,
+                StageMarker(account, remember || trustForTenMinutes)));
             return true;
         }
     }
@@ -237,7 +247,7 @@ public sealed class LegacyPinVault : IDisposable
 
     private static string TrustKey(LegacyCertificate certificate, string scope) => scope + "\0" + Account(certificate);
 
-    private void Grant(LegacyCertificate certificate, byte[] pin, string scope)
+    private void Grant(LegacyCertificate certificate, byte[] pin, string scope, byte[] marker)
     {
         PurgeExpired();
         var key = TrustKey(certificate, scope);
@@ -247,7 +257,7 @@ public sealed class LegacyPinVault : IDisposable
             var first = _trust.OrderBy(pair => pair.Value.Expires).First();
             first.Value.Dispose(); _trust.Remove(first.Key);
         }
-        _trust[key] = new Trust(certificate.CopyDer(), pin, checked(_clock() + TrustDuration));
+        _trust[key] = new Trust(certificate.CopyDer(), pin, checked(_clock() + TrustDuration), marker);
         _expiry ??= new Timer(_ => { lock (_gate) if (!_disposed) PurgeExpired(); }, null,
             TimeSpan.FromSeconds(5), TimeSpan.FromSeconds(5));
     }
@@ -263,6 +273,32 @@ public sealed class LegacyPinVault : IDisposable
     {
         foreach (var key in _trust.Keys.Where(key => key.EndsWith("\0" + account, StringComparison.Ordinal)).ToArray())
         { _trust[key].Dispose(); _trust.Remove(key); }
+    }
+
+    /// <summary>
+    /// A lease is usable only until it expires or any instance replaces the account's marker: another window,
+    /// another process, or the CLI before a PIN change. Using it never extends it, and a marker that is missing
+    /// or cannot be read ends it.
+    /// </summary>
+    private Trust? Lease(LegacyCertificate certificate, string scope)
+    {
+        var key = TrustKey(certificate, scope);
+        if (!_trust.TryGetValue(key, out var trust)) return null;
+        if (_clock() < trust.Expires && certificate.MatchesDer(trust.Certificate) &&
+            Same(Marker(Account(certificate)), trust.Marker)) return trust;
+        trust.Dispose(); _trust.Remove(key);
+        return null;
+    }
+
+    /// <summary>Leases that were current when this instance replaced the marker continue with their original expiry.</summary>
+    private void Restamp(string account, byte[]? previous, byte[]? next)
+    {
+        foreach (var key in _trust.Keys.Where(key => key.EndsWith("\0" + account, StringComparison.Ordinal)).ToArray())
+        {
+            var trust = _trust[key];
+            if (previous != null && next != null && trust.Marker.SequenceEqual(previous)) trust.Marker = next;
+            else { trust.Dispose(); _trust.Remove(key); }
+        }
     }
 
     public void ClearPending(LegacyCertificate certificate)
@@ -285,11 +321,11 @@ public sealed class LegacyPinVault : IDisposable
             {
                 if (!certificate.MatchesDer(pending.Certificate) ||
                     !PinEquals(pending.Pin, pin)) return false;
-                saved = pending.Remember ? Write(account, pending.Certificate, pending.Pin, certificate.Family)
-                    : ForgetAccount(account);
+                var grant = pending.GrantTrust && pending.Scope != null;
+                saved = Commit(account, pending, certificate.Family, out var marker);
                 if (saved) _invalidated.Remove(account); else _invalidated.Add(account);
-                if (saved && pending.GrantTrust && pending.Scope != null)
-                    Grant(certificate, (byte[])pending.Pin.Clone(), pending.Scope);
+                if (saved && grant && marker != null)
+                    Grant(certificate, (byte[])pending.Pin.Clone(), pending.Scope!, marker);
             }
             finally { ClearPendingAccount(account); }
         }
@@ -308,7 +344,7 @@ public sealed class LegacyPinVault : IDisposable
             _generation++;
             RemoveTrust(account);
             ClearPendingAccount(account);
-            if (pinMayHaveBeenSent) { _invalidated.Add(account); ForgetAccount(account); }
+            if (pinMayHaveBeenSent) { _invalidated.Add(account); Revoke(account); }
         }
         if (pinMayHaveBeenSent) Notify();
     }
@@ -318,8 +354,9 @@ public sealed class LegacyPinVault : IDisposable
     public bool Forget(string account)
     {
         if (account is not { Length: 64 } || !account.All(Uri.IsHexDigit)) return false;
+        account = account.ToUpperInvariant();
         bool forgotten;
-        lock (_gate) { _generation++; RemoveTrust(account); ClearPendingAccount(account); _invalidated.Add(account); forgotten = ForgetAccount(account); }
+        lock (_gate) { _generation++; RemoveTrust(account); ClearPendingAccount(account); _invalidated.Add(account); forgotten = Revoke(account); }
         if (forgotten) Notify();
         return forgotten;
     }
@@ -466,19 +503,173 @@ public sealed class LegacyPinVault : IDisposable
         finally { foreach (var bytes in new[] { der, ciphertext }) if (bytes != null) Array.Clear(bytes, 0, bytes.Length); }
     }
 
-    private bool ForgetAccount(string account)
+    /// <summary>
+    /// Revoke both generations before deleting the record and before sending a PIN. Never read the
+    /// credential in the CLI. An in-flight save or batch always has a marker, even before the first save.
+    /// </summary>
+    private bool Revoke(string account)
     {
         try
         {
             if (PathFor(account) is not { } path) return false;
-            if (!Directory.Exists(_folder)) return true;
+            if (!Exists(_folder!))
+            {
+                // A missing drive or share also reports "path not found". That is unavailable storage, not absence.
+                var root = Path.GetPathRoot(_folder!);
+                return !string.IsNullOrEmpty(root) && Directory.Exists(root);
+            }
             _secure(_folder!, true);
             if (IsLink(_folder!)) return false;
+            if (!Exists(path) && !HasMarker(account)) return true;
+            using var file = LockMarker(account, create: true);
+            Rotate(file, null);
             File.Delete(path);
             return true;
         }
         catch (Exception error) when (Unavailable(error)) { return false; }
     }
+
+    // Hold the same exclusive handle from the compare until after publication or deletion. A failed
+    // lock is a storage failure: never wait, retry, or remove a newer instance's replacement record.
+    private bool Commit(string account, Pending pending, TokenFamily? family, out byte[]? marker)
+    {
+        marker = null;
+        try
+        {
+            if (pending.Marker == null || PathFor(account) is not { } path) return false;
+            if (pending.Marker.Length == 0) return true;
+            using var file = LockMarker(account, create: false);
+            var generation = ReadMarker(file);
+            var previous = Snapshot(account, generation);
+            if (!Same(previous, pending.Marker)) { RemoveTrust(account); return false; }
+            var next = Rotate(file, generation);
+            if (pending.Remember)
+            {
+                if (!Write(account, pending.Certificate, pending.Pin, family)) return false;
+            }
+            else File.Delete(path);
+            marker = Snapshot(account, next);
+            Restamp(account, previous, marker);
+            return true;
+        }
+        catch (Exception error) when (Unavailable(error)) { return false; }
+    }
+
+    private byte[]? StageMarker(string account, bool storing)
+    {
+        try
+        {
+            if (PathFor(account) is not { } path) return null;
+            // No artifacts for a manual, one-off approval with no previous credential or lease.
+            if (!storing && (!Exists(_folder!) || !IsLink(_folder!) && !Exists(path) && !HasMarker(account)))
+                return Array.Empty<byte>();
+            using var file = LockMarker(account, create: true);
+            return Snapshot(account, ReadMarker(file));
+        }
+        catch (Exception error) when (Unavailable(error)) { return null; }
+    }
+
+    private byte[]? Marker(string account)
+    {
+        try
+        {
+            using var file = LockMarker(account, create: false);
+            return Snapshot(account, ReadMarker(file));
+        }
+        catch (Exception error) when (Unavailable(error)) { return null; }
+    }
+
+    // A removed or replaced ciphertext also ends the lease. This digest stays in memory.
+    private byte[] Snapshot(string account, byte[] generation)
+    {
+        var path = PathFor(account) ?? throw new IOException();
+        if (!Exists(path)) return generation;
+        _secure(path, false);
+        if (IsLink(path)) throw new IOException();
+        using var record = new FileStream(path, FileMode.Open, FileAccess.Read, FileShare.Read);
+        if (record.Length is 0 or > MaximumCiphertext) throw new IOException();
+        using var sha = SHA256.Create();
+        return generation.Concat(sha.ComputeHash(record)).ToArray();
+    }
+
+    // A confirmed save updates leases but must not invalidate its own authorized document batch.
+    // A revocation replaces both generations, including when no PIN was ever saved.
+    internal Guid? BatchEpoch(LegacyCertificate certificate, bool create)
+    {
+        if (certificate.Family != null) return null;
+        lock (_gate)
+        {
+            if (!Available) return null;
+            try
+            {
+                using var file = LockMarker(Account(certificate), create);
+                return new Guid(ReadMarker(file).Skip(16).ToArray());
+            }
+            catch (Exception error) when (Unavailable(error)) { return null; }
+        }
+    }
+
+    private string MarkerFolder => Path.Combine(_folder!, "Revisions");
+
+    private bool HasMarker(string account)
+    {
+        if (!Exists(MarkerFolder)) return false;
+        if (IsLink(MarkerFolder)) throw new IOException();
+        return Exists(Path.Combine(MarkerFolder, account + ".rev"));
+    }
+
+    private FileStream LockMarker(string account, bool create)
+    {
+        if (!create && !Exists(_folder!)) throw new IOException();
+        _secure(_folder!, true);
+        if (IsLink(_folder!) || !create && !Exists(MarkerFolder)) throw new IOException();
+        _secure(MarkerFolder, true);
+        if (IsLink(MarkerFolder)) throw new IOException();
+        var path = Path.Combine(MarkerFolder, account + ".rev");
+        if (create && !Exists(path)) LegacyPinFileAccess.WriteNew(path, RandomMarker(), _secure);
+        else _secure(path, false);
+        if (IsLink(path)) throw new IOException();
+        return new FileStream(path, FileMode.Open, FileAccess.ReadWrite, FileShare.None);
+    }
+
+    private static byte[] ReadMarker(FileStream file)
+    {
+        var value = new byte[MarkerLength];
+        if (file.Length != MarkerLength || file.Read(value, 0, MarkerLength) != MarkerLength)
+            throw new IOException();
+        return value;
+    }
+
+    private static byte[] RandomMarker()
+    {
+        var value = new byte[MarkerLength];
+        using var random = RandomNumberGenerator.Create();
+        random.GetBytes(value);
+        return value;
+    }
+
+    private static byte[] Rotate(FileStream file, byte[]? preserveBatch)
+    {
+        var next = RandomMarker();
+        if (preserveBatch != null) Array.Copy(preserveBatch, 16, next, 16, 16);
+        file.Position = 0;
+        file.Write(next, 0, MarkerLength);
+        file.SetLength(MarkerLength);
+        file.Flush(flushToDisk: true);
+        return next;
+    }
+
+    // Directory.Exists and File.Exists also answer false when access is denied. Only "not found" proves absence;
+    // every other error reaches the caller.
+    private static bool Exists(string path)
+    {
+        try { File.GetAttributes(path); return true; }
+        catch (FileNotFoundException) { return false; }
+        catch (DirectoryNotFoundException) { return false; }
+    }
+
+    private static bool Same(byte[]? left, byte[]? right) =>
+        left == null ? right == null : right != null && left.SequenceEqual(right);
 
     private string? PathFor(string account) => Available && account is { Length: 64 } && account.All(Uri.IsHexDigit)
         ? Path.Combine(_folder!, account.ToUpperInvariant() + Extension) : null;

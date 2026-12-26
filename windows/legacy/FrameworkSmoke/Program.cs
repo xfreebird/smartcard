@@ -16,12 +16,13 @@ internal static partial class Program
         if (PdfRenderer.TryRunWorker(Environment.GetCommandLineArgs())) return Environment.ExitCode;
         if (args.Length == 1 && args[0] == "--preview") return CheckPreview();
         if (args.Length == 1 && args[0] == "--browser") return CheckBrowser();
+        if (args.Length == 1 && args[0] == "--app-ui") return CheckAppUi();
         if (args.Length == 1 && args[0] == "--bluetooth-no-vendor") return CheckBluetoothWithoutVendor();
         var desktop = args is ["--desktop"];
         if (!desktop && args.Length != 0 && !(args.Length == 2 && args[0] == "--out" &&
             args[1].EndsWith(".pdf", StringComparison.OrdinalIgnoreCase)))
         {
-            Console.Error.WriteLine("Usage: MoldSign.Legacy.FrameworkSmoke [--out new-file.pdf | --desktop | --preview | --browser | --bluetooth-no-vendor]");
+            Console.Error.WriteLine("Usage: MoldSign.Legacy.FrameworkSmoke [--out new-file.pdf | --desktop | --preview | --browser | --app-ui | --bluetooth-no-vendor]");
             return 2;
         }
         var stage = "eID";

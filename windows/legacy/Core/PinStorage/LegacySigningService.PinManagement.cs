@@ -50,7 +50,7 @@ public sealed partial class LegacySigningService
                 cancellation.ThrowIfCancellationRequested();
                 // Removing the old credential before VERIFY also covers a process exit or an
                 // unanswered CHANGE. Only an explicitly approved signature may save a new PIN.
-                if (vault is { Available: true } && !vault.Forget(live))
+                if (vault != null && (!vault.Available || !vault.Forget(live)))
                     throw new SavedPinRemovalException();
                 cancellation.ThrowIfCancellationRequested();
             }

@@ -18,6 +18,10 @@ public sealed record SignCarousel(IReadOnlyList<SignCard> Cards, int Index, Cert
 {
     public SignCard? Selected => Index >= 0 ? Cards[Index] : null;
 
+    /// <summary>The live slot whose certificates Sign may offer: never a saved face, a failed slot or a replaced snapshot.</summary>
+    public WalletCard? CertificateMenuSlot(WalletCard? current) =>
+        Selected?.Connected is { Problem: null, Certificates.Count: > 1 } slot && ReferenceEquals(slot, current) ? slot : null;
+
     public static SignCarousel Create(IEnumerable<WalletCard> connected, IEnumerable<CertificateSummary> saved,
                                       string? selectedReader, CertificateSummary? choice)
     {

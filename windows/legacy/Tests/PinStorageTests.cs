@@ -57,6 +57,37 @@ public sealed class PinStorageTests
 
     private static string Folder(TestFiles files) => Path.Combine(files.DirectoryPath, "Pins");
 
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public void Batch_reuse_survives_own_confirmation_but_not_an_intervening_PIN_revocation(bool remember)
+    {
+        using var identity = new TestIdentity();
+        using var files = new TestFiles();
+        using var cipher = new Cipher();
+        using var app = new LegacyPinVault(Folder(files), cipher.Seal, cipher.Open);
+        using var cli = new LegacyPinVault(Folder(files), cipher.Seal, cipher.Open);
+        var cert = Eid(identity);
+        var items = Enumerable.Range(0, 3).Select(i =>
+            new LegacyBatchItem(i + ".pdf", new(), new string('A', 64))).ToArray();
+        var requests = 0;
+        using var batch = new LegacyBatchConsent(cert, items, (live, shown) =>
+        {
+            requests++;
+            Assert.Equal(3, shown.Count);
+            Assert.True(app.Stage(live, SyntheticPin, remember));
+            return SyntheticPin;
+        }, app);
+        Assert.Equal(SyntheticPin, batch.Request(0, cert));
+        Assert.True(app.Confirm(cert, SyntheticPin));
+        Assert.Equal(SyntheticPin, batch.Request(1, cert));
+        Assert.True(cli.Forget(cert));
+        Assert.Null(batch.Request(2, cert));
+        Assert.True(batch.IsEnded);
+        Assert.Equal(1, requests);
+        Assert.Equal(0, cipher.Opens);
+    }
+
     [Fact]
     public async Task Saving_is_pending_until_proven_and_metadata_never_decrypts_the_PIN()
     {
@@ -217,6 +248,126 @@ public sealed class PinStorageTests
         Assert.True(vault.Forget(LegacyPinVault.Account(cert)));
         Assert.Empty(vault.SavedPins());
         Assert.False(vault.IsTrusted(cert, Scope));
+    }
+
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public void A_lease_ends_when_another_instance_forgets_or_replaces_the_credential(bool remember)
+    {
+        using var identity = new TestIdentity();
+        using var files = new TestFiles();
+        using var cipher = new Cipher();
+        long now = 0;
+        using var desktop = new LegacyPinVault(Folder(files), cipher.Seal, cipher.Open, monotonicTicks: () => now);
+        using var other = new LegacyPinVault(Folder(files), cipher.Seal, cipher.Open);
+        var cert = Eid(identity);
+        void Grant()
+        {
+            Assert.True(desktop.Stage(cert, SyntheticPin, remember, Scope, true));
+            Assert.True(desktop.Confirm(cert, SyntheticPin));
+        }
+        Grant();
+        Assert.Equal(remember, desktop.HasRecord(cert));
+        now = TimeSpan.FromMinutes(9).Ticks;
+        Grant(); // The same PIN again: the lease survives the rewritten record without a new ten minutes.
+        Assert.Equal(SyntheticPin, desktop.TryGet(cert, Scope));
+        now = TimeSpan.FromMinutes(10).Ticks;
+        Assert.False(desktop.IsTrusted(cert, Scope));
+        Grant();
+        Assert.True(desktop.IsTrusted(cert, Scope));
+        Assert.True(other.Forget(cert));
+        Assert.False(desktop.IsTrusted(cert, Scope));
+        Assert.Null(desktop.TryGet(cert, Scope));
+        Assert.False(desktop.HasRecord(cert));
+        Grant();
+        Assert.True(other.Stage(cert, "1111", true));
+        Assert.True(other.Confirm(cert, "1111"));
+        Assert.Null(desktop.TryGet(cert, Scope));
+        Assert.Equal(0, cipher.Opens);
+    }
+
+    [Theory]
+    [InlineData("remove")]
+    [InlineData("replace")]
+    [InlineData("generation")]
+    public void A_deleted_or_modified_record_or_generation_ends_lease_use_without_decrypting(string operation)
+    {
+        using var identity = new TestIdentity();
+        using var files = new TestFiles();
+        using var cipher = new Cipher();
+        var folder = Folder(files);
+        using var app = new LegacyPinVault(folder, cipher.Seal, cipher.Open);
+        var cert = Eid(identity);
+        var saved = operation != "generation";
+        Assert.True(app.Stage(cert, SyntheticPin, saved, Scope, true));
+        Assert.True(app.Confirm(cert, SyntheticPin));
+        Assert.True(app.IsTrusted(cert, Scope));
+        var path = saved ? Assert.Single(Directory.GetFiles(folder, "*.pin"))
+            : Assert.Single(Directory.GetFiles(Path.Combine(folder, "Revisions"), "*.rev"));
+        if (operation == "replace")
+        {
+            var record = File.ReadAllBytes(path);
+            record[^1] ^= 1;
+            File.WriteAllBytes(path, record);
+        }
+        else File.Delete(path);
+        Assert.Null(app.TryGet(cert, Scope));
+        Assert.False(app.IsTrusted(cert, Scope));
+        Assert.Equal(0, cipher.Opens);
+    }
+
+    [Theory]
+    [InlineData(true, false)]
+    [InlineData(false, true)]
+    public void A_first_ever_staged_choice_cannot_be_confirmed_after_another_instance_forgets(bool remember, bool trust)
+    {
+        using var identity = new TestIdentity();
+        using var files = new TestFiles();
+        using var cipher = new Cipher();
+        byte[] Never(byte[] data, byte[] purpose) => throw new InvalidOperationException("Revocation never handles a PIN.");
+        using var desktop = new LegacyPinVault(Folder(files), cipher.Seal, cipher.Open);
+        using var cli = new LegacyPinVault(Folder(files), Never, Never);
+        var cert = Eid(identity);
+        var failures = 0;
+        desktop.SaveFailed += () => failures++;
+
+        Assert.True(desktop.Stage(cert, SyntheticPin, remember, Scope, trust));
+        // No record yet, but the choice is already bound to a marker.
+        Assert.False(desktop.HasRecord(cert));
+        Assert.Single(Directory.GetFiles(Path.Combine(Folder(files), "Revisions")));
+
+        Assert.True(cli.Forget(cert));
+        Assert.False(desktop.Confirm(cert, SyntheticPin));
+        Assert.Equal(1, failures);
+        Assert.False(desktop.HasRecord(cert));
+        Assert.False(desktop.IsTrusted(cert, Scope));
+        Assert.Empty(desktop.SavedPins());
+
+        // A new explicit choice after the revocation can be confirmed.
+        Assert.True(desktop.Stage(cert, SyntheticPin, remember, Scope, trust));
+        Assert.True(desktop.Confirm(cert, SyntheticPin));
+        Assert.Equal(remember, desktop.HasSaved(cert));
+        Assert.Equal(trust, desktop.IsTrusted(cert, Scope));
+        Assert.Equal(0, cipher.Opens);
+    }
+
+    [Fact]
+    public void Revocation_treats_only_provably_absent_storage_as_nothing_to_revoke()
+    {
+        using var identity = new TestIdentity();
+        using var files = new TestFiles();
+        var cert = Eid(identity);
+        byte[] Never(byte[] data, byte[] purpose) => throw new InvalidOperationException("Revocation never handles a PIN.");
+        using var absent = new LegacyPinVault(Folder(files), Never, Never);
+        Assert.True(absent.Forget(cert));
+        Assert.False(Directory.Exists(Folder(files))); // Nothing is written when nothing can be revoked.
+        // A file occupying the folder path is not an absent folder. Directory.Exists alone would miss it.
+        var unreachable = Path.Combine(files.DirectoryPath, "Blocker");
+        File.WriteAllBytes(unreachable, Array.Empty<byte>());
+        Assert.False(Directory.Exists(unreachable));
+        using var blocked = new LegacyPinVault(unreachable, Never, Never);
+        Assert.False(blocked.Forget(cert));
     }
 }
 

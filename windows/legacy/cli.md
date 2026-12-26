@@ -60,6 +60,8 @@ For `pin change`, the current PIN must contain exactly eight printable ASCII cha
 
 With redirected `--pin-stdin`, supply the current and new PIN on the first two lines. Otherwise the CLI checks `MSIGN_PIN` and `MSIGN_NEW_PIN`; missing values require terminal prompts without echo, with the new PIN entered twice. Silent mode needs the two redirected lines or both environment variables. Neither PIN is accepted as an argument or loaded from the desktop vault.
 
+The Windows compatibility CLI revokes the selected card’s saved desktop PIN and cached authorization before its first PIN command. It never decrypts or saves a PIN for this operation. Unavailable storage stops the change. Current desktop and CLI builds under the same Windows account share this revocation; close older copies before changing a PIN. Changes made by unrelated software are outside that coordination.
+
 The command reuses the shared card implementation: signature, encryption, then main PIN, stopping at the first non-success without automatic retry. Exit 3 means a wrong current PIN before a change; exit 4 means blocked with no PIN changed. Exit 7 means a partial change or an unknown outcome. Its fixed error text names completed PIN roles and states when a step's outcome is unknown, without printing either PIN or a raw exception. An explicit repeat with the same current and new values can finish a partial change according to the shared protocol; the CLI never runs that repeat automatically.
 
 ## Stamps, XML and offline verification

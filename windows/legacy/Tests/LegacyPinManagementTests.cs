@@ -139,6 +139,63 @@ public sealed class LegacyPinManagementTests
         Assert.Equal(1, card.Disposals);
     }
 
+    private sealed class OneReader : MoldSign.Cli.ICardAccess
+    {
+        public IReadOnlyList<SmartCardReaderInfo> ListReaders(bool withoutConnecting = false) => [new(Reader, true)];
+        public ICardTransport Connect(string? readerName) => throw new InvalidOperationException("Unexpected physical connection.");
+        public ICardTransport ConnectIdentity(string? readerName) => Connect(readerName);
+    }
+
+    [Theory]
+    [InlineData("usable")]
+    [InlineData("denied")]
+    [InlineData("unavailable")]
+    public void Cli_change_revokes_the_desktop_credential_before_verify_and_status_opens_no_vault(string storage)
+    {
+        var reachable = storage == "usable";
+        var selected = new LegacyCertificate(Reader, EidAtr, Der, null);
+        using var files = new TestFiles();
+        var folder = Path.Combine(files.DirectoryPath, "Pins");
+        using var desktop = new LegacyPinVault(folder, (plain, _) => SHA256.HashData(plain),
+            (_, _) => throw new InvalidOperationException("Never unlock a saved PIN."));
+        Assert.True(desktop.Stage(selected, Current, true, "local:sign", true));
+        Assert.True(desktop.Confirm(selected, Current));
+        var vaults = 0;
+        byte[] Never(byte[] data, byte[] purpose) => throw new InvalidOperationException("The CLI never handles a saved PIN.");
+        Action<string, bool>? secure = null;
+        if (!reachable) secure = (_, _) => throw new UnauthorizedAccessException();
+        var output = new StringWriter();
+        MoldSign.Cli.CliHost Host(LocalCard card, string input) => new()
+        {
+            In = new StringReader(input), Out = output, Error = output, Cards = new OneReader(),
+            GetEnvironmentVariable = _ => null, IsInputRedirected = () => true,
+            PromptHidden = _ => throw new InvalidOperationException("Unexpected prompt."),
+            ServiceFactory = () => Service(card),
+            PinVaultFactory = () =>
+            {
+                vaults++;
+                return new LegacyPinVault(storage == "unavailable" ? null : folder, Never, Never, secure);
+            }
+        };
+        Assert.Equal(0, MoldSign.Cli.CliApp.Run(["pin", "status"], Host(new LocalCard(), "")));
+        Assert.Equal(0, vaults);
+        Assert.True(desktop.IsTrusted(selected, "local:sign"));
+        var changed = new LocalCard();
+        var exit = MoldSign.Cli.CliApp.Run(["pin", "change", "--pin-stdin"],
+            Host(changed, Current + "\n" + Replacement + "\n"));
+        Assert.Equal(1, vaults);
+        Assert.Equal(reachable ? 0 : 1, exit);
+        if (!reachable) Assert.Contains("No PIN command was sent.", output.ToString());
+        // Storage that cannot be revoked stops the one attempt before any PIN reaches the card.
+        Assert.Equal(reachable, changed.Card.VerifyAttempts + changed.Card.ChangeAttempts != 0);
+        Assert.Equal(1, changed.Authentications);
+        Assert.Equal(1, changed.Disposals);
+        Assert.Equal(!reachable, desktop.HasRecord(selected));
+        Assert.Equal(!reachable, desktop.IsTrusted(selected, "local:sign"));
+        Assert.DoesNotContain(Current, output.ToString());
+        Assert.DoesNotContain(Replacement, output.ToString());
+    }
+
     [Fact]
     public void Successful_change_uses_shared_vector_order_and_cannot_reuse_any_saved_PIN()
     {

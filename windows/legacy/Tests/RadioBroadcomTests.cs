@@ -20,7 +20,7 @@ public sealed class RadioBroadcomTests
         internal uint SubscriptionStatus, WriteStatus;
         internal int Writes, Deregistrations;
         internal readonly List<byte[]> Configurations = new();
-        internal readonly ManualResetEventSlim Writing = new();
+        internal readonly TaskCompletionSource Writing = new(TaskCreationOptions.RunContinuationsAsynchronously);
 
         public uint Register(ulong address, BroadcomGattNative.ConnectCallback connected, BroadcomGattNative.CompleteCallback complete,
             BroadcomGattNative.RequestCallback request, IntPtr context, out IntPtr registration)
@@ -75,7 +75,7 @@ public sealed class RadioBroadcomTests
             Assert.Equal(RadioBroadcomTests.Service, service); Assert.Equal(RadioBroadcomTests.Write, characteristic);
             Assert.InRange(BroadcomOperation.Copy(value, 20).Length, 1, 20);
             Writes++;
-            if (HoldWrites) { Held = operation; Writing.Set(); } else Completed!(operation, WriteStatus, IntPtr.Zero);
+            if (HoldWrites) { Held = operation; Writing.TrySetResult(); } else Completed!(operation, WriteStatus, IntPtr.Zero);
             return 0;
         }
         internal void Notification(byte[] bytes, int operation = 3, Guid? service = null)
@@ -209,8 +209,10 @@ public sealed class RadioBroadcomTests
         using var stop = new CancellationTokenSource();
         using var service = new BroadcomGattService(api, Address, stop.Token);
         service.Subscribe(_ => { });
-        var writing = Task.Run(() => service.Write([42]));
-        Assert.True(api.Writing.Wait(2000)); Assert.False(writing.IsCompleted);
+        // service.Write blocks until ATT completion, so it gets a dedicated thread instead of a shared
+        // thread-pool worker, and the test awaits the fake's signal rather than blocking its own worker.
+        var writing = Task.Factory.StartNew(() => service.Write([42]), CancellationToken.None, TaskCreationOptions.LongRunning, TaskScheduler.Default);
+        await api.Writing.Task.WaitAsync(TimeSpan.FromMilliseconds(2000)); Assert.False(writing.IsCompleted);
         stop.Cancel();
         await Assert.ThrowsAnyAsync<OperationCanceledException>(async () => await writing);
         api.Completed!(api.Held, 0, IntPtr.Zero); // Late completion retires its old buffer.

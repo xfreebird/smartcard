@@ -12,26 +12,31 @@ internal static class CardWalletContentMapper
     {
         CertificatePrompt = Loc.Get("Token_ChooseCertificate"),
         Certificates = state.SelectedItem?.Card is { Certificates.Count: > 1, Problem: null } card
-            ? card.Certificates.Select(certificate =>
-            {
-                var hash = certificate.Sha256;
-                return new CertificateChoice(UsbTokenPresentation.MenuLabel(certificate),
-                    UsbTokenPresentation.Fingerprint(hash), hash, hash == card.Certificate?.Sha256,
-                    () => state.SelectCertificate(card, hash));
-            }).ToArray()
+            ? Choices(card, c => state.SelectCertificate(card, c.Sha256))
             : [],
     };
 
-    internal static CardWalletContent ForSign(AppState state, SignCarousel carousel)
+    internal static CardWalletContent ForSign(AppState state, SignCarousel carousel,
+        Action<MoldSign.Core.WalletCard, MoldSign.Core.CertificateSummary> choose)
     {
-        if (carousel.Cards.Count == 0) return From(state); // Keep the reader's empty/error instructions.
+        if (carousel.Cards.Count == 0) return From(state) with { Certificates = [] }; // Keep only the empty/error instructions.
         var count = carousel.Cards.Count;
         var items = carousel.Cards.Select((page, i) => page.Connected is { } slot
             ? From(state.WalletItems.First(item => item.Card == slot), i + 1, count, state.IsBusy, i == carousel.Index)
             : Saved(page.Certificate!, i + 1, count, i == carousel.Index)).ToArray();
+        var menuSlot = carousel.CertificateMenuSlot(state.SelectedCard);
         return new(items, carousel.Index, state.IsBusy, Loc.Get("Wallet_Previous"), Loc.Get("Wallet_Next"),
-            items[carousel.Index].StatusText);
+            items[carousel.Index].StatusText)
+        {
+            CertificatePrompt = Loc.Get("Token_ChooseCertificate"),
+            Certificates = menuSlot is null ? [] : Choices(menuSlot, certificate => choose(menuSlot, certificate)),
+        };
     }
+
+    private static CertificateChoice[] Choices(MoldSign.Core.WalletCard card, Action<MoldSign.Core.CertificateSummary> select) =>
+        card.Certificates.Select(certificate => new CertificateChoice(UsbTokenPresentation.MenuLabel(certificate),
+            UsbTokenPresentation.Fingerprint(certificate.Sha256), certificate.Sha256,
+            certificate.Sha256 == card.Certificate?.Sha256, () => select(certificate))).ToArray();
 
     private static IdentityCardContent Saved(MoldSign.Core.CertificateSummary certificate, int index, int count, bool selected)
     {

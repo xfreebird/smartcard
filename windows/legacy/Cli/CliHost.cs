@@ -37,7 +37,7 @@ internal sealed class WinSCardAccess : ICardAccess
     }
 }
 
-/// <summary>Injectable process environment. No desktop profile, phone or PIN vault is loaded.</summary>
+/// <summary>Injectable process environment. No desktop profile, phone or saved PIN is loaded.</summary>
 internal sealed class CliHost
 {
     public required TextReader In { get; init; }
@@ -50,6 +50,8 @@ internal sealed class CliHost
     public TrustServices? Trust { get; init; }
     internal Func<LegacySigningService>? ServiceFactory { get; init; }
     internal Func<ICliPinService>? PinServiceFactory { get; init; }
+    // The storage "pin change" revokes before VERIFY. Offline hosts inject a synthetic folder, or nothing at all.
+    internal Func<LegacyPinVault>? PinVaultFactory { get; init; }
 
     public static CliHost FromConsole() => new()
     {
@@ -57,7 +59,8 @@ internal sealed class CliHost
         GetEnvironmentVariable = Environment.GetEnvironmentVariable,
         IsInputRedirected = () => Console.IsInputRedirected,
         PromptHidden = prompt => ReadHidden(prompt, Console.Error, () => Console.ReadKey(true)),
-        Cards = new WinSCardAccess()
+        Cards = new WinSCardAccess(),
+        PinVaultFactory = CliCompatibility.Windows ? LegacyPinVault.RevocationOnly : null
     };
 
     internal static string? ReadHidden(string prompt, TextWriter error, Func<ConsoleKeyInfo> readKey)
