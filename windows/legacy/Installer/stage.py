@@ -116,7 +116,8 @@ def check_managed(data, arch):
 def files(folder):
     if folder.resolve() != folder or not folder.is_dir():
         raise ValueError("A payload folder is missing or linked.")
-    entries = sorted(folder.iterdir())
+    # Case-sensitive name order on every host. WindowsPath comparison case-folds.
+    entries = sorted(folder.iterdir(), key=lambda p: p.name)
     if (any(p.is_symlink() for p in entries) or
             len({p.name.lower() for p in entries}) != len(entries)):
         raise ValueError("Refusing a link or case collision in the payload.")

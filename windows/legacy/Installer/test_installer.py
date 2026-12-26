@@ -9,7 +9,7 @@ import tempfile
 import unittest
 import xml.etree.ElementTree as ET
 import zipfile
-from pathlib import Path
+from pathlib import Path, PureWindowsPath
 from unittest.mock import patch
 
 import collect
@@ -140,6 +140,40 @@ class InstallerTests(unittest.TestCase):
         (self.root / (names[0] + ".sha256")).write_text("0" * 64)
         with self.assertRaises(ValueError):
             collect.package(self.root / names[0], self.kit)
+
+
+class WindowsEntry(PureWindowsPath):
+    """A directory entry with the real case-folding WindowsPath comparison, on any host."""
+
+    def is_symlink(self):
+        return False
+
+
+class WindowsFolder:
+    """Duck-typed payload folder. No file system access."""
+
+    def __init__(self, *names):
+        self.entries = [WindowsEntry("C:/payload/x86/app/licenses", name) for name in names]
+
+    def resolve(self):
+        return self
+
+    def is_dir(self):
+        return True
+
+    def iterdir(self):
+        return iter(self.entries)
+
+
+class NoticeOrderTests(unittest.TestCase):
+    """The pinned notice manifest was recorded in case-sensitive file name order."""
+
+    def test_windows_paths_keep_case_sensitive_name_order(self):
+        # Listed in neither order, so the result depends on the sort alone.
+        folder = WindowsFolder("zlib.txt", "abseil.txt", "LICENSE")
+        # Bare Windows path comparison case-folds. That order breaks the pinned digest.
+        self.assertEqual(["abseil.txt", "LICENSE", "zlib.txt"], [p.name for p in sorted(folder.iterdir())])
+        self.assertEqual(["LICENSE", "abseil.txt", "zlib.txt"], [p.name for p in stage.files(folder)])
 
 
 if __name__ == "__main__":
