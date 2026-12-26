@@ -19,6 +19,7 @@ public static class BridgeTls
         : File.Exists(IdentityPath) ? IdentityPath
         : BundledPath;
 
+#if !LEGACY
     // Schannel cannot serve TLS with an ephemeral PKCS#12 private key on Windows, and macOS has no ephemeral key
     // storage (the portable bridge tests run there); Linux keeps the key in memory only.
     internal static X509KeyStorageFlags KeyStorageFor(bool windows, bool macOS) => (windows, macOS) switch
@@ -43,4 +44,5 @@ public static class BridgeTls
         }
         return certificates;
     }
+#endif
 }

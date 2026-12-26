@@ -1,4 +1,4 @@
-import React from 'react';
+import React, {useMemo} from 'react';
 import Layout from '@theme/Layout';
 import Link from '@docusaurus/Link';
 import useDocusaurusContext from '@docusaurus/useDocusaurusContext';
@@ -9,12 +9,11 @@ import downloadStats from '../data/download-stats.json';
 import DownloadStats from '../components/DownloadStats';
 import PackageDownloads from '../components/PackageDownloads';
 import {StoreBadge} from '../components/MobileStores';
-import {isCLI, platformAssets} from '../components/downloadAssets.mjs';
+import {downloadPlatforms, isCLI, platformAssets} from '../components/downloadAssets.mjs';
 import useDownloadNavigation from '../components/useDownloadNavigation';
 
-const platforms = release.platforms.filter(platform => platform.id !== 'linux-cli');
-
-export default function DownloadsPage() {
+export default function DownloadsPage({releaseData = release}) {
+ const platforms = useMemo(() => downloadPlatforms(releaseData), [releaseData]);
  const t = useText();
  const {i18n: {currentLocale}} = useDocusaurusContext();
  const {navRef, selectedPlatform, selectCard, navigate} = useDownloadNavigation(platforms);
@@ -22,7 +21,8 @@ export default function DownloadsPage() {
  const installerInfo = asset => {
   if (isCLI(asset)) return {
    label: text({en: `CLI tools · ${asset.format}`, ro: `Instrumente CLI · ${asset.format}`, ru: `Инструменты CLI · ${asset.format}`}),
-   description: text({en: 'Sign in the terminal with a card reader.', ro: 'Semnează în terminal cu un cititor de carduri.', ru: 'Подписывайте в терминале с помощью считывателя карт.'}),
+   description: asset.platform === 'linux-cli' ? t(asset.format === 'DEB' ? 'linuxMinimumDeb' : asset.format === 'RPM' ? 'linuxMinimumCliRpm' : 'linuxMinimumCliArchive')
+    : text({en: 'Sign in the terminal with a card reader.', ro: 'Semnează în terminal cu un cititor de carduri.', ru: 'Подписывайте в терминале с помощью считывателя карт.'}),
   };
   if (asset.platform === 'macos' && asset.format === 'DMG') return {
    label: text({en: 'Desktop app · DMG', ro: 'Aplicație desktop · DMG', ru: 'Настольное приложение · DMG'}),
@@ -32,13 +32,26 @@ export default function DownloadsPage() {
    label: text({en: 'Desktop app installer · MSI', ro: 'Program de instalare desktop · MSI', ru: 'Установщик настольного приложения · MSI'}),
    description: text({en: 'Run the installer to install the Windows desktop app.', ro: 'Rulează programul de instalare pentru a instala aplicația desktop Windows.', ru: 'Запустите установщик для установки настольного приложения Windows.'}),
   };
-  if (asset.platform === 'linux') return {label: text({en: `Desktop app · ${asset.format}`, ro: `Aplicație desktop · ${asset.format}`, ru: `Настольное приложение · ${asset.format}`})};
+  if (asset.platform === 'windows-legacy') return asset.format === 'ZIP' ? {
+   label: text({en: 'Both MSI installers · ZIP', ro: 'Ambele instalatoare MSI · ZIP', ru: 'Оба MSI-установщика · ZIP'}),
+   description: text({en: 'Extract the archive, then install one MSI for your Windows and middleware architecture.', ro: 'Extrage arhiva, apoi instalează un singur MSI pentru arhitectura Windows și a middleware-ului.', ru: 'Распакуйте архив и установите один MSI для архитектуры Windows и промежуточного ПО.'}),
+  } : {
+   label: text({en: 'Windows 7 / 8 / 8.1 installer · MSI', ro: 'Instalator Windows 7 / 8 / 8.1 · MSI', ru: 'Установщик для Windows 7 / 8 / 8.1 · MSI'}),
+   description: text({en: 'For Windows 7 SP1, Windows 8 and Windows 8.1 Update only.', ro: 'Doar pentru Windows 7 SP1, Windows 8 și Windows 8.1 Update.', ru: 'Только для Windows 7 SP1, Windows 8 и Windows 8.1 Update.'}),
+  };
+  if (asset.platform === 'linux') {
+   const minimum = {FLATPAK: 'linuxMinimumFlatpak', DEB: 'linuxMinimumDeb', RPM: 'linuxMinimumAppRpm'}[asset.format];
+   return {
+    label: text({en: `Desktop app · ${asset.format}`, ro: `Aplicație desktop · ${asset.format}`, ru: `Настольное приложение · ${asset.format}`}),
+    description: minimum ? t(minimum) : undefined,
+   };
+  }
   return {label: t('downloadFormat').replace('{format}', asset.format)};
  };
  return <Layout title={t('downloadsTitle')} description={t('downloadsDescription')}>
   <main className="downloads-page">
    <header className="downloads-header">
-    <span className="downloads-eyebrow">eSemnBun <span aria-hidden="true">/</span> {release.version}</span>
+    <span className="downloads-eyebrow">eSemnBun <span aria-hidden="true">/</span> {releaseData.version}</span>
     <h1>{t('downloadsTitle')}</h1><p>{t('downloadsDescription')}</p>
    </header>
    <DownloadStats stats={downloadStats} platforms={platforms}/>
@@ -61,7 +74,7 @@ export default function DownloadsPage() {
       </div>}
      </div>
      <div className="download-installers">
-      {platformAssets(release.assets, platform.id).map((asset, index, assets) => {const info=installerInfo(asset);return <React.Fragment key={asset.name}>
+      {platformAssets(releaseData.assets, platform.id).map((asset, index, assets) => {const info=installerInfo(asset);return <React.Fragment key={asset.name}>
        {platform.id !== 'android' && (index === 0 || isCLI(asset) !== isCLI(assets[index - 1])) && <h3 className="download-group-label">{isCLI(asset)
         ? text({en: 'Command-line tools', ro: 'Instrumente în linia de comandă', ru: 'Инструменты командной строки'})
         : text({en: 'Standalone app', ro: 'Aplicație independentă', ru: 'Отдельное приложение'})}</h3>}
@@ -77,6 +90,7 @@ export default function DownloadsPage() {
      </div>
      <PackageDownloads platform={platform.id}/>
      <div className="download-card-footer">
+      {platform.id === 'linux' && <p>{t('linuxMinimumScope')}</p>}
       {platform.installerNote && <p>{text(platform.installerNote)}</p>}
       {platform.noteKey && <p>{t(platform.noteKey)}</p>}
       <Link className="download-setup-link" to={platform.guide}>{t('setupGuide')} <span aria-hidden="true">↗</span></Link>

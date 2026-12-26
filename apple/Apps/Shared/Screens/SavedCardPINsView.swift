@@ -80,7 +80,7 @@ struct SavedCardPINsView: View {
 
     var body: some View {
         let cards = model.registeredCards
-        let certificates = model.knownSigningCertificates + model.cards.compactMap(\.certificate)
+        let certificates = model.knownSigningCertificates + model.cards.filter { !$0.isToken }.compactMap(\.certificate)
         List {
             if !cards.isEmpty {
                 Section {
@@ -176,7 +176,7 @@ struct RegisteredMobileCardView: View {
         List {
             if let card = record {
                 let id = card.id
-                let certificate = (model.knownSigningCertificates + model.cards.compactMap(\.certificate))
+                let certificate = (model.knownSigningCertificates + model.cards.filter { !$0.isToken }.compactMap(\.certificate))
                     .first { $0.sha1Hex == id }
                 Section {
                     SavedCardHeading(name: certificate?.holder ?? preview.holder(for: card) ?? L10n.text(.ui_identity_card),

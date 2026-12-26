@@ -5,6 +5,20 @@ import MoldSignKit
 @testable import MoldSignGnome
 
 final class CardDataProviderTests: GnomeTestCase {
+    func testEPass2003DelayedSingleCertificateCannotOverrideANewerChoice() {
+        let source = DeferredCardData()
+        let session = ReaderSession(service: SigningService(), vault: UnusedVault(), monitor: UnusedMonitor(),
+                                    transportFactory: nil, cardData: source)
+        session.apply(Fixtures.snapshot(cards: 1))
+        session.rereadCards()
+        let choices = Fixtures.tokenChoices
+        source.completions[1](CardReadResult(certificates: choices))
+        source.completions[0](CardReadResult(certificate: choices[0]))
+        XCTAssertNil(session.selectedCard?.certificate)
+        XCTAssertEqual(session.selectedCard?.certificateChoices, choices)
+        XCTAssertFalse(session.status.canSign)
+    }
+
     func testLateReadCannotOverwriteAReplacementCard() {
         let source = DeferredCardData()
         let session = ReaderSession(service: SigningService(), vault: UnusedVault(), monitor: UnusedMonitor(),

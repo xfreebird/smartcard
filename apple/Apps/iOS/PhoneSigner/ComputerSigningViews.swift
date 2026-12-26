@@ -107,22 +107,28 @@ struct ComputerSigningScreen: View {
 
     private var cardRow: some View {
         VStack(alignment: .leading, spacing: 12) {
-            if let certificate = model.signingCertificate {
+            if model.signingMethod == .reader, let slot = model.selectedCard, slot.tokenCertificates.count > 1 {
                 row(icon: "person.crop.circle", caption: L10n.text(.computer_section_card),
-                    title: certificate.holder, padded: false)
+                    title: slot.certificate?.holder ?? slot.reader, padded: false)
+                TokenCertificateMenu(slot: slot)
+            } else if let certificate = model.signingCertificate {
+                row(icon: "person.crop.circle", caption: L10n.text(.computer_section_card),
+                    title: certificate.signingLabel, padded: false)
             } else {
                 row(icon: "person.crop.circle.badge.questionmark", caption: L10n.text(.computer_section_card),
                     title: L10n.text(.computer_card_none), padded: false)
                 Text(L10n.text(model.signingMethod == .nfc ? .computer_card_none_hint : .ui_insert_the_card))
                     .font(.footnote).foregroundStyle(.secondary)
             }
-            Button { readingCard = true } label: {
-                Label(L10n.text(.computer_card_read), systemImage: "person.text.rectangle")
-                    .frame(maxWidth: .infinity, minHeight: 32)
+            if model.signingMethod != .reader || model.selectedCard?.isToken != true {
+                Button { readingCard = true } label: {
+                    Label(L10n.text(.computer_card_read), systemImage: "person.text.rectangle")
+                        .frame(maxWidth: .infinity, minHeight: 32)
+                }
+                .nativeButtonStyle(.prominent).tint(Theme.brand)
+                .disabled(!model.canReadCardDetails || model.demoMode)
+                .accessibilityIdentifier("computer.readCard")
             }
-            .nativeButtonStyle(.prominent).tint(Theme.brand)
-            .disabled(!model.canReadCardDetails || model.demoMode)
-            .accessibilityIdentifier("computer.readCard")
         }.padding(16)
     }
 

@@ -31,6 +31,12 @@ public sealed partial class CardWallet : UserControl
     private readonly StackPanel _navigation = new() { Orientation = Orientation.Horizontal, Spacing = 2, Margin = new Thickness(0, 4, 0, 4), HorizontalAlignment = HorizontalAlignment.Center };
     private readonly Grid _viewport = new() { HorizontalAlignment = HorizontalAlignment.Stretch,
         Background = new SolidColorBrush(Microsoft.UI.Colors.Transparent) };
+    private readonly Button _certificatePicker = new()
+    {
+        HorizontalAlignment = HorizontalAlignment.Center, HorizontalContentAlignment = HorizontalAlignment.Stretch,
+        Height = 38, Margin = new Thickness(0, 6, 0, 0), Padding = new Thickness(12, 0, 12, 0),
+        CornerRadius = new CornerRadius(9), Visibility = Visibility.Collapsed,
+    };
     private readonly Button _previous;
     private readonly Button _next;
     private double _width;
@@ -57,6 +63,8 @@ public sealed partial class CardWallet : UserControl
         _viewport.AddHandler(PointerExitedEvent, new PointerEventHandler((_, _) => { _pointerOverCard = false; UpdateArrows(); }), true);
         panel.Children.Add(_viewport);
         panel.Children.Add(_navigation);
+        AutomationProperties.SetAutomationId(_certificatePicker, "WalletCertificate");
+        panel.Children.Add(_certificatePicker);
         Content = panel;
         _scroller.ViewChanged += (_, e) =>
         {
@@ -108,7 +116,8 @@ public sealed partial class CardWallet : UserControl
     public bool IsExpanded => false;
     public bool IsSelectionCentered => Wallet.CardCount < 2 || Math.Abs(_scroller.HorizontalOffset - TargetOffset) < 1;
     private double TargetOffset => Math.Max(0, Wallet.SelectedIndex) * _pageWidth;
-    public double CollapsedHeight => _width / IdCardFace.AspectRatio + 2 * Pad + (Wallet.CardCount > 1 ? 34 : 0);
+    public double CollapsedHeight => _width / IdCardFace.AspectRatio + 2 * Pad +
+        (Wallet.CardCount > 1 ? 34 : 0) + (Wallet.Certificates.Count > 1 ? 48 : 0);
     public double ExpandedExtraHeight => 0;
     public event EventHandler? ExpandedChanged;
     public event EventHandler? CardActivated;
@@ -121,7 +130,9 @@ public sealed partial class CardWallet : UserControl
         // Only Sign reveals the neighbouring pages. Equal end insets keep even the first and last centered.
         var peek = ShowNeighbours && Wallet.CardCount > 1;
         var gutter = Wallet.CardCount > 1 ? Math.Min(peek ? 104 : 88, Math.Max(0, outer - 120)) : 8;
-        var width = Math.Max(1, Math.Floor(Math.Min(IsCompact ? 288 : 360, outer - gutter) - 2 * Pad));
+        var largeToken = (!IsCompact || outer >= 420) && Wallet.Items.Any(item => item.IsSelected && item.Token is not null);
+        var maximum = largeToken ? 408 : IsCompact ? 288 : 360;
+        var width = Math.Max(1, Math.Floor(Math.Min(maximum, outer - gutter) - 2 * Pad));
         var page = peek ? Math.Min(outer, width + 2 * Pad + 6) : outer;
         var inset = (outer - page) / 2;
         _cards.Padding = new Thickness(inset, 0, inset, 0);
@@ -173,10 +184,11 @@ public sealed partial class CardWallet : UserControl
                 Background = new SolidColorBrush(Microsoft.UI.Colors.Transparent),
                 HorizontalContentAlignment = HorizontalAlignment.Center,
                 VerticalContentAlignment = VerticalAlignment.Center,
-                Content = new IdCardFace(item, _width),
+                Content = item.Token is { } token ? new UsbTokenFace(item, token, _width) : new IdCardFace(item, _width),
             };
             AutomationProperties.SetAutomationId(button, $"WalletCard{items.IndexOf(item) + 1}");
-            AutomationProperties.SetItemStatus(button, item.IsSelected ? Wallet.SelectedLabel : "");
+            AutomationProperties.SetItemStatus(button, item.Token is not null ? item.StatusText : item.IsSelected ? Wallet.SelectedLabel : "");
+            if (item.Token is not null) ToolTipService.SetToolTip(button, item.Reader);
             AutomationProperties.SetName(button, item.AccessibilityLabel);
             button.Click += (_, _) =>
             {
@@ -218,10 +230,69 @@ public sealed partial class CardWallet : UserControl
             _navigation.Children.Add(button);
         }
         UpdateArrows();
+        UpdateCertificatePicker();
         _rendering = false;
         _alignSelection = true;
         DispatcherQueue.TryEnqueue(AlignSelection);
         ExpandedChanged?.Invoke(this, EventArgs.Empty);
+    }
+
+    private void UpdateCertificatePicker()
+    {
+        _certificatePicker.Flyout?.Hide();
+        _certificatePicker.Flyout = null;
+        _certificatePicker.Visibility = Wallet.Certificates.Count > 1 ? Visibility.Visible : Visibility.Collapsed;
+        if (Wallet.Certificates.Count < 2) return;
+
+        var menu = new MenuFlyout();
+        var selected = Wallet.Certificates.SingleOrDefault(choice => choice.Selected);
+        foreach (var choice in Wallet.Certificates)
+        {
+            var item = new RadioMenuFlyoutItem { Text = choice.Label, IsChecked = choice.Selected };
+            AutomationProperties.SetAutomationId(item, $"WalletCertificate{menu.Items.Count + 1}");
+            ToolTipService.SetToolTip(item, $"{choice.Label}\nSHA-256 {choice.Sha256}");
+            item.Click += (_, _) => { if (!Wallet.IsBusy) choice.Select(); };
+            menu.Items.Add(item);
+        }
+        _certificatePicker.IsEnabled = !Wallet.IsBusy;
+        _certificatePicker.Width = _width;
+        _certificatePicker.Content = PickerContent(selected?.Fingerprint ?? Wallet.CertificatePrompt, selected is not null);
+        AutomationProperties.SetName(_certificatePicker, selected?.Label ?? Wallet.CertificatePrompt);
+        ToolTipService.SetToolTip(_certificatePicker, selected is null ? Wallet.CertificatePrompt : $"SHA-256 {selected.Sha256}");
+        _certificatePicker.Flyout = menu;
+    }
+
+    private static Grid PickerContent(string title, bool selected)
+    {
+        var row = new Grid { ColumnSpacing = 9, VerticalAlignment = VerticalAlignment.Center };
+        row.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
+        row.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
+        row.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
+        var accent = ControlTheme.Brush("SystemControlHighlightAccentBrush");
+        row.Children.Add(new Border
+        {
+            Width = 16, Height = 16, VerticalAlignment = VerticalAlignment.Center, CornerRadius = new CornerRadius(8),
+            BorderBrush = accent, BorderThickness = new Thickness(1.5),
+            Child = new FontIcon { Glyph = "\uE73E", FontSize = 10, Foreground = accent },
+        });
+        // A scaled single line keeps every fingerprint digit visible beside both chevrons.
+        var caption = new TextBlock { Text = title, TextWrapping = TextWrapping.NoWrap, FontSize = 14 };
+        if (selected) caption.FontFamily = new FontFamily("Consolas");
+        var fitted = new Viewbox
+        {
+            Child = caption, Stretch = Stretch.Uniform, StretchDirection = StretchDirection.DownOnly,
+            HorizontalAlignment = HorizontalAlignment.Left,
+        };
+        Grid.SetColumn(fitted, 1);
+        row.Children.Add(fitted);
+        var arrows = new StackPanel
+        {
+            VerticalAlignment = VerticalAlignment.Center, Opacity = 0.7,
+            Children = { new FontIcon { Glyph = "\uE70E", FontSize = 9 }, new FontIcon { Glyph = "\uE70D", FontSize = 9 } },
+        };
+        Grid.SetColumn(arrows, 2);
+        row.Children.Add(arrows);
+        return row;
     }
 
     private void AlignSelection()

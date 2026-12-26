@@ -16,6 +16,9 @@ final class ReaderSession {
     var showOnCardInsertion: (() -> Bool)?
     private var lastSnapshot = ReaderSnapshot()
     private var hasReceivedSnapshot = false
+    private var pendingReads = [String: UUID]()
+    private(set) var tokenSettingsRevision = 0
+    private var tokenReloadPending = false
     private let service: SigningService
     private let cardData: any CardDataProviding
     private let monitor: any CardMonitoring
@@ -41,6 +44,25 @@ final class ReaderSession {
     func refreshSnapshot() { apply(lastSnapshot) }
     private func changed() { onChange?() }
 
+    /// A setting change invalidates every previous picker and in-flight read.
+    /// Wait for a busy signing worker to release its card before rediscovery.
+    func tokenSettingsChanged() {
+        tokenSettingsRevision += 1
+        pendingReads.removeAll()
+        tokenReloadPending = true
+        reloadTokensIfNeeded()
+    }
+
+    func reloadTokensIfNeeded() {
+        guard tokenReloadPending, !isSigning else { return }
+        tokenReloadPending = false
+        rereadCards()
+    }
+
+    private func freshSlot(reader: String, generation: Int) -> CardSlot {
+        CardSlot(reader: reader, generation: generation, tokenSettingsRevision: tokenSettingsRevision)
+    }
+
     // MARK: - Reader state (LNX-08)
 
     func apply(_ snapshot: ReaderSnapshot) {
@@ -53,7 +75,7 @@ final class ReaderSession {
                 next.append(known)
             } else {
                 // new card, or the same reader got a card again (removed + reinserted / swapped): forget the old one
-                let fresh = CardSlot(reader: slot.name, generation: slot.generation)
+                let fresh = freshSlot(reader: slot.name, generation: slot.generation)
                 next.append(fresh)
                 toRead.append(fresh)
             }
@@ -74,13 +96,25 @@ final class ReaderSession {
 
     /// PIN-less certificate read so the UI can greet the holder (MAC-02 equivalent). Ignored if the card changed meanwhile.
     func readCertificate(of card: CardSlot) {
+        let id = UUID()
+        pendingReads[card.reader] = id
         cardData.read(reader: card.reader) { [weak self] result in
-            guard let self,
-                  let index = self.cards.firstIndex(where: { $0.reader == card.reader && $0.generation == card.generation })
-            else { return }
+            guard let self, self.pendingReads[card.reader] == id else { return }
+            self.pendingReads[card.reader] = nil
+            guard let index = self.cards.firstIndex(where: { $0.key == card.key }) else { return }
+            let disabled = result.certificates.first {
+                ($0.isSafeNetClient && !self.service.safeNetClientEnabled)
+                    || ($0.isCryptoMateClient && !self.service.cryptoMateClientEnabled)
+            }
+            if let family = disabled?.tokenFamily {
+                self.cards[index].problem = UserFacingError.describe(UnsupportedTokenError(family: family)).message
+                self.recomputeStatus()
+                return
+            }
             self.cards[index].certificate = result.certificate
+            self.cards[index].certificateChoices = result.certificates.count > 1 ? result.certificates : []
             self.cards[index].problem = result.problem
-            self.cards[index].hasStoredPIN = result.hasStoredPIN
+            self.cards[index].hasStoredPIN = result.certificate?.isUSBToken == false && result.hasStoredPIN
             self.recomputeStatus()
         }
     }
@@ -89,9 +123,7 @@ final class ReaderSession {
     func rereadCards() {
         guard !isSigning else { return }
         for index in cards.indices {
-            cards[index].certificate = nil
-            cards[index].hasStoredPIN = false
-            cards[index].problem = nil
+            cards[index] = freshSlot(reader: cards[index].reader, generation: cards[index].generation)
         }
         recomputeStatus()
         for card in cards { readCertificate(of: card) }
@@ -100,9 +132,7 @@ final class ReaderSession {
     /// "Recitește cardul" on one card of the wallet (its context menu).
     func rereadCard(reader: String) {
         guard !isSigning, let index = cards.firstIndex(where: { $0.reader == reader }) else { return }
-        cards[index].certificate = nil
-        cards[index].hasStoredPIN = false
-        cards[index].problem = nil
+        cards[index] = freshSlot(reader: reader, generation: cards[index].generation)
         recomputeStatus()
         readCertificate(of: cards[index])
     }
@@ -121,9 +151,19 @@ final class ReaderSession {
         recomputeStatus()
     }
 
+    func selectCertificate(_ der: Data?, on key: String) {
+        guard !isSigning, key == selectedCard?.key, let index = cards.firstIndex(where: { $0.key == key }),
+              !cards[index].certificateChoices.isEmpty, der != cards[index].certificate?.der else { return }
+        let choice = cards[index].certificateChoices.first { $0.der == der }
+        guard der == nil || choice != nil else { return }
+        cards[index].certificate = choice
+        onSelection?()
+        recomputeStatus()
+    }
+
     func setStoredPIN(_ stored: Bool, certID: String) {
         for index in cards.indices where cards[index].certificate?.sha1Hex == certID {
-            cards[index].hasStoredPIN = stored
+            cards[index].hasStoredPIN = stored && cards[index].certificate?.isUSBToken != true
         }
     }
 
@@ -144,6 +184,8 @@ final class ReaderSession {
         }
         if let cert = card.certificate {
             status = .ready(reader: card.reader, holder: cert.holder, validUntil: cert.notAfter)
+        } else if card.needsCertificateChoice {
+            status = .chooseCertificate(reader: card.reader)
         } else if let problem = card.problem {
             status = .error(message: problem, recovery: L10n.text(.ui_remove_and_re_insert_the_card))
         } else {

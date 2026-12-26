@@ -51,7 +51,7 @@ func showSavedCards(parent: Widget, controller: AppController) {
             append(body, placeholder)
         }
         for card in directory.index.cards {
-            let slot = controller.cards.first { $0.certificate?.sha1Hex == card.id }
+            let slot = controller.cards.first { $0.certificate?.sha1Hex == card.id && $0.certificate?.isUSBToken == false }
             let live = selection?.certificate.sha1Hex == card.id && (controller.usesPhone || slot == nil) ? selection : nil
             let phone = live != nil
             let preview = directory.preview(card.id)

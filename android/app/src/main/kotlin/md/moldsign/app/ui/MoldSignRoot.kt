@@ -411,11 +411,11 @@ fun MoldSignRoot(vm: MainViewModel = viewModel(), demoPage: String? = null, demo
             var loadingSaved by remember { mutableStateOf(false) }
             PinSheet(
                 request = p.request.toPinPromptContent(stringResource(R.string.nfc_another_card)),
-                rememberAvailable = vm.pinVaultAvailable && p.request.requester == null,
+                rememberAvailable = !p.request.isUsbToken && vm.pinVaultAvailable && p.request.requester == null,
                 onConfirm = { pin, remember -> p.answer(ConsentResult.Pin(pin), remember) },
                 onDismiss = { p.answer(ConsentResult.Cancelled) },
                 loadingSaved = loadingSaved,
-                onUseSaved = if (p.request.certificate?.sha1Hex in savedPinIds) ({
+                onUseSaved = if (!p.request.isUsbToken && p.request.certificate?.sha1Hex in savedPinIds) ({
                     pinScope.launch {
                         loadingSaved = true
                         try { (context.hostActivity() as? androidx.fragment.app.FragmentActivity)?.let { vm.useSavedPin(it, p) } }

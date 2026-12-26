@@ -296,29 +296,98 @@ jobs:
   windows:
     needs: select
     if: needs.select.outputs.windows == 'true'
-    runs-on: windows-latest
+    runs-on: windows-2022
     timeout-minutes: 40
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with: { persist-credentials: false }
       - uses: actions/setup-dotnet@0f4a354dd5547a28c70b7853dbd95d5b67886e73 # v6.1.0
         with: { global-json-file: windows/global.json }
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with: { python-version: '3.12' }
       - name: Install pinned coverage collector
         run: dotnet tool install dotnet-coverage --version 18.12.0 --tool-path "$env:RUNNER_TEMP/sonar-tools" --allow-roll-forward
-      - name: Measure C# test coverage
+      - name: Stage pinned legacy preview dependencies
+        run: python windows/legacy/fetch-pdfium.py
+      - name: Measure modern and legacy C# coverage
+        timeout-minutes: 25
         run: |
+          $ErrorActionPreference = 'Stop'
           $collector = "$env:RUNNER_TEMP/sonar-tools/dotnet-coverage.exe"
           $report = "$env:RUNNER_TEMP/coverage/windows.xml"
+          $parts = "$env:RUNNER_TEMP/windows-coverage-parts"
           New-Item -ItemType Directory (Split-Path $report) -Force | Out-Null
-          & $collector collect 'dotnet test windows/MoldSign.Portable.slnf' -f xml -o $report
-          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
-          $data = [xml](Get-Content -Raw $report)
-          foreach ($module in 'MoldSign.Core.dll', 'MoldSign.Desktop.dll', 'esemnbun.dll') {
-            if (-not $data.SelectSingleNode("//module[@name='$module']//range[@covered='yes']")) {
-              throw "C# coverage report contains no executed code for $module."
+          New-Item -ItemType Directory $parts -Force | Out-Null
+          $settings = Join-Path $parts 'managed.config'
+          @'
+          <Configuration><CodeCoverage>
+            <EnableDynamicManagedInstrumentation>True</EnableDynamicManagedInstrumentation>
+            <EnableStaticManagedInstrumentation>False</EnableStaticManagedInstrumentation>
+            <UseVerifiableInstrumentation>True</UseVerifiableInstrumentation>
+            <EnableDynamicNativeInstrumentation>False</EnableDynamicNativeInstrumentation>
+            <EnableStaticNativeInstrumentation>False</EnableStaticNativeInstrumentation>
+          </CodeCoverage></Configuration>
+          '@ | Set-Content -Encoding utf8 $settings
+          $inputs = [Collections.Generic.List[string]]::new()
+          function Require-CoveredRoot([xml] $Data, [string] $SourceRoot) {
+            $prefix = (Join-Path $env:GITHUB_WORKSPACE $SourceRoot).Replace('/', '\').TrimEnd('\') + '\'
+            foreach ($module in $Data.SelectNodes('//module')) {
+              foreach ($source in $module.SelectNodes('.//source_file')) {
+                if (-not $source.path.Replace('/', '\').StartsWith($prefix, [StringComparison]::OrdinalIgnoreCase)) { continue }
+                $id = $source.GetAttribute('id')
+                if ($id -notmatch '^\d+$') { throw 'Invalid coverage source id.' }
+                if ($module.SelectSingleNode(".//range[@source_id='$id' and (@covered='yes' or @covered='partial')]")) { return }
+              }
             }
+            throw "C# coverage report contains no executed source under $SourceRoot."
           }
+          function Measure-Coverage([string] $Name, [string] $Command, [string[]] $Modules, [string[]] $Roots, [string] $Marker = '') {
+            $part = Join-Path $parts ($Name + '.xml')
+            $log = Join-Path $parts ($Name + '.log')
+            & $collector collect $Command --settings $settings -f xml -o $part 2>&1 | Tee-Object -FilePath $log
+            if ($LASTEXITCODE -ne 0) { throw "Coverage collection failed: $Name." }
+            if ($Marker -and -not (Select-String -LiteralPath $log -SimpleMatch $Marker -Quiet)) {
+              throw "Synthetic coverage run did not complete: $Name."
+            }
+            $data = [xml](Get-Content -Raw $part)
+            foreach ($module in $Modules) {
+              if (-not $data.SelectSingleNode("//module[@name='$module']//range[@covered='yes']")) {
+                throw "C# coverage report contains no executed code for $Name / $module."
+              }
+            }
+            foreach ($sourceRoot in $Roots) { Require-CoveredRoot $data $sourceRoot }
+            $inputs.Add($part)
+          }
+          Measure-Coverage modern 'dotnet test windows/MoldSign.Portable.slnf' @('MoldSign.Core.dll', 'MoldSign.Desktop.dll', 'esemnbun.dll') @('windows/src')
+          Measure-Coverage legacy-net10 'dotnet test windows/legacy/Tests -c Debug -f net10.0' @('MoldSign.Legacy.Core.dll', 'esemnbun.dll') @('windows/legacy/Core', 'windows/legacy/Cli')
+          foreach ($arch in 'x86', 'x64') {
+            foreach ($project in 'FrameworkSmoke', 'Cli') {
+              dotnet build "windows/legacy/$project" -c Debug -f net461 "-p:Platform=$arch" "-p:PlatformTarget=$arch"
+              if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+            }
+            $smoke = (Resolve-Path "windows/legacy/FrameworkSmoke/bin/$arch/Debug/net461/MoldSign.Legacy.FrameworkSmoke.exe").Path
+            $cli = (Resolve-Path "windows/legacy/Cli/bin/$arch/Debug/net461/esemnbun.exe").Path
+            # The app journey injects synthetic readers/settings and drives WPF handlers.
+            # --desktop and --browser remain separate manual acceptance journeys.
+            Measure-Coverage "framework-$arch" ('"' + $smoke + '"') @('MoldSign.Legacy.Core.dll', 'MoldSign.Legacy.FrameworkSmoke.exe') @('windows/legacy/Core') 'Framework smoke checks passed.'
+            Measure-Coverage "preview-$arch" ('"' + $smoke + '" --preview') @('MoldSign.Legacy.FrameworkSmoke.exe') @('windows/legacy/App/Preview') 'PDF preview rendered'
+            Measure-Coverage "app-ui-$arch" ('"' + $smoke + '" --app-ui') @('MoldSign.Legacy.FrameworkSmoke.exe') @('windows/legacy/App/Pages') 'APP_UI PASS SIGN CAROUSEL OPTIONS CANCEL VERIFY DOCUMENTS BROWSER SETTINGS'
+            Measure-Coverage "app-ui-documents-$arch" ('"' + $smoke + '" --app-ui-documents') @('MoldSign.Legacy.FrameworkSmoke.exe') @('windows/legacy/App') 'APP_UI_DOCUMENTS PASS PASSWORD RECIPIENT OUTPUT_GUARDS IDENTITY PHOTO CANCEL'
+            Measure-Coverage "app-ui-services-$arch" ('"' + $smoke + '" --app-ui-services') @('MoldSign.Legacy.FrameworkSmoke.exe') @('windows/legacy/App') 'APP_UI_SERVICES PASS PHONE MCP_SETTINGS MCP_REVIEW'
+            Measure-Coverage "app-ui-security-$arch" ('"' + $smoke + '" --app-ui-security') @('MoldSign.Legacy.FrameworkSmoke.exe') @('windows/legacy/App') 'APP_UI_SECURITY PASS APPROVAL TRUST SAVED DETAILS CHANGE_CANCEL STATUS_REFUSAL'
+            Measure-Coverage "cli-$arch" ('"' + $cli + '" help') @('esemnbun.exe') @('windows/legacy/Cli')
+          }
+          & $collector merge @inputs -f xml -o $report
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
           $env:GITHUB_WORKSPACE | Set-Content -Encoding utf8 "$env:RUNNER_TEMP/coverage/windows-source-root.txt"
+      - name: Windows coverage collection evidence
+        if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: windows-coverage-evidence-${{ github.sha }}
+          path: ${{ runner.temp }}/windows-coverage-parts/
+          if-no-files-found: warn
+          retention-days: 7
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: sonar-windows
@@ -461,8 +530,11 @@ jobs:
             "/d:sonar.coverage.jacoco.xmlReportPaths=$reports/android-core.xml,$reports/android-transport.xml,$reports/android-app.xml" \
             "/d:sonar.javascript.lcov.reportPaths=$reports/website.lcov" \
             "/d:sonar.cs.vscoveragexml.reportsPaths=$reports/windows-rebased.xml"
-      - name: Build portable .NET projects for static analysis
-        run: dotnet build windows/MoldSign.Portable.slnf --no-incremental -p:SonarIncludeNativeSources=true
+      - name: Build shipped .NET projects for static analysis
+        run: |
+          dotnet build windows/MoldSign.Portable.slnf --no-incremental -p:SonarIncludeNativeSources=true
+          dotnet build windows/legacy/App -f net461 --no-incremental -p:Platform=x64 -p:PlatformTarget=x64
+          dotnet build windows/legacy/Cli -f net461 --no-incremental -p:Platform=x64 -p:PlatformTarget=x64
       - name: Submit reports and check quality gate
         env:
           SONAR_TOKEN: ${{ secrets.SONAR_TOKEN }}

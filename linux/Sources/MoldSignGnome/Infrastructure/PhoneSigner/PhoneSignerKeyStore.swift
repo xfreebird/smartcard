@@ -119,7 +119,7 @@ struct PhoneSignatureProducer: SignatureProducing {
     let cancelled: @Sendable () -> Bool
     let stage: @Sendable (PhoneSignerStage?) -> Void
 
-    func signature(for item: SignItem, pin: String, reader: String, certificateSHA1: String,
+    func signature(for item: SignItem, pin: String, reader: String, expectedCertificate: SigningService.CertificateSummary,
                    progress: @escaping (SigningService.Step) -> Void) throws -> Data {
         let remote: (Data) throws -> Data = { digestInfo in
             if cancelled() { throw CancellationError() }

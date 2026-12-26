@@ -54,7 +54,7 @@ final class UnattendedBridge {
     func accepts(_ fields: [String: Any]) -> Bool {
         let allowed: Set<String> = ["data", "contentType", "signatureType", "signFormat", "algorithm", "certificate"]
         guard fields.keys.allSatisfy(allowed.contains) else { return false }
-        return fields["certificate"] == nil || BridgeWireFormat.certModel(fromJSON: fields) == card.der
+        return fields["certificate"] == nil || (try? BridgeWireFormat.signingCertificate(json: fields)) == card.der
     }
 
     func authorization() throws -> MoldSignServer.Authorization {

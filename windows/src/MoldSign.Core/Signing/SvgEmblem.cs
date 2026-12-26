@@ -43,9 +43,10 @@ internal static class SvgEmblem
     internal static Form Convert(ReadOnlySpan<byte> svg)
     {
         if (svg.Length > MaximumInput) throw Failure();
-        try { s_strictUtf8.GetCharCount(svg); }
+        var bytes = svg.ToArray();
+        try { s_strictUtf8.GetCharCount(bytes); }
         catch (DecoderFallbackException) { throw Failure(); }
-        var root = Xml.Parse(svg.ToArray());
+        var root = Xml.Parse(bytes);
         if (root.Name != "svg") throw Failure();
         var box = Numbers(root.Attributes.GetValueOrDefault("viewBox", ""));
         if (box.Count != 4)
@@ -183,8 +184,11 @@ internal static class SvgEmblem
                     Position = exponent;
                 }
             }
-            return double.Parse(Encoding.ASCII.GetString(Bytes, start, Position - start),
-                NumberStyles.AllowLeadingSign | NumberStyles.AllowDecimalPoint | NumberStyles.AllowExponent, CultureInfo.InvariantCulture);
+            // Older CLR parsers report overflow as a parse failure. Refuse it as an unsupported drawing.
+            if (!double.TryParse(Encoding.ASCII.GetString(Bytes, start, Position - start),
+                    NumberStyles.AllowLeadingSign | NumberStyles.AllowDecimalPoint | NumberStyles.AllowExponent,
+                    CultureInfo.InvariantCulture, out var number)) throw Failure();
+            return number;
         }
 
         /// <summary>One arc flag: a single 0 or 1, which may touch the next number.</summary>

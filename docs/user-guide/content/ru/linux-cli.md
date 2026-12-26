@@ -10,6 +10,10 @@ import GuideScreenshot from '@site/src/components/GuideScreenshot';
 
 ## 1. Установите и проверьте доступные возможности
 
+Готовый CLI x86-64 версии 0.2.21 требует Ubuntu 24.04+ или Debian 13+ для DEB и Fedora 39+ для RPM. Архиву TAR.GZ нужны glibc 2.38+, libstdc++ с GLIBCXX 3.4.30+, OpenSSL 3, zlib и pcsc-lite (`libpcsclite.so.1`). Это не сборка для Alpine/musl. У пакета из Arch-репозитория проекта свой минимум: glibc 2.39+.
+
+Это минимумы зависимостей, проверенные в опубликованных файлах 0.2.21, а не тестовая матрица всех версий дистрибутивов. Сборка из исходников может иметь другие требования.
+
 Выберите пакет CLI на [странице загрузок](/downloads/). В примере используется APT.
 
 Сначала подключите подписанный репозиторий. В Ubuntu установите `pcscd` и `libccid`. В Fedora установите `pcsc-lite` и `pcsc-lite-ccid`, используйте `dnf`. Включите `pcscd.socket`.

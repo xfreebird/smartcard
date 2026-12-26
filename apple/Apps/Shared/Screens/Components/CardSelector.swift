@@ -107,6 +107,65 @@ struct CardDetailsLabel: View {
 }
 #endif
 
+/// Keep physical readers as the carousel pages. Only a deliberate tap chooses a token identity.
+struct TokenCertificateMenu: View {
+    @Environment(AppModel.self) private var model
+    let slot: CardSlot
+
+    var body: some View {
+        Menu {
+            ForEach(slot.tokenCertificates, id: \.der) { certificate in
+                // Native menus can truncate a long name. Put the identifying bytes first.
+                let title = "\(certificate.signingFingerprint) · \(certificate.signingExpiry) · \(certificate.holder)"
+                Button {
+                    model.selectTokenCertificate(certificate, in: slot)
+                } label: {
+                    if slot.certificate == certificate {
+                        Label(title, systemImage: "checkmark")
+                    } else {
+                        Text(verbatim: title)
+                    }
+                }
+                .disabled(!certificate.isCurrentlyValid)
+            }
+        } label: {
+            // Expiry is visible on the token. A single line also fits the compact Mac menu.
+            HStack(spacing: 9) {
+                Image(systemName: "checkmark.seal").foregroundStyle(Theme.brand)
+                if let certificate = slot.certificate {
+                    Text(verbatim: certificate.signingFingerprint)
+                        .font(.body.monospaced()).lineLimit(1).minimumScaleFactor(0.8)
+                } else {
+                    Text(L10n.text(.token_choose_certificate)).multilineTextAlignment(.leading)
+                }
+                Spacer(minLength: 0)
+                Image(systemName: "chevron.up.chevron.down").font(.caption.weight(.medium))
+                    .foregroundStyle(.secondary)
+            }
+            .foregroundStyle(.primary)
+            .padding(.horizontal, 12)
+            .padding(.vertical, 8)
+            #if os(macOS)
+            .frame(minHeight: 38)
+            #else
+            .frame(minHeight: 44)
+            #endif
+            .background(.primary.opacity(0.045), in: RoundedRectangle(cornerRadius: Theme.Radius.control))
+            .overlay(RoundedRectangle(cornerRadius: Theme.Radius.control).strokeBorder(.primary.opacity(0.12)))
+            .contentShape(Rectangle())
+        }
+        #if os(macOS)
+        .menuStyle(.button)
+        .buttonStyle(.plain)
+        .menuIndicator(.hidden)
+        #endif
+        .accessibilityLabel(L10n.text(.token_choose_certificate))
+        .accessibilityValue(slot.certificate?.signingLabel ?? "")
+        .disabled(!model.canChangeSigningMethod)
+        .accessibilityIdentifier("signing.token.certificate")
+    }
+}
+
 /// Horizontally paged identity cards. Selection follows the visible page; dots and VoiceOver
 /// provide the same selection without gestures. All geometry is derived from the card width.
 struct CardSelector: View {
@@ -279,12 +338,21 @@ struct CardSelector: View {
                             }
                             .buttonStyle(.plain)
                             .disabled(model.currentStep != nil)
-                            .accessibilityLabel(IdentityCardContent(card: card, documentExpiry: model.identityDocument(for: card)?.expiryDate).accessibilityLabel)
+                            .accessibilityLabel(card.isToken ? USBTokenContent(slot: card).accessibilityLabel :
+                                IdentityCardContent(card: card, documentExpiry: model.identityDocument(for: card)?.expiryDate).accessibilityLabel)
                             .accessibilityAddTraits(card.reader == model.selectedCard?.reader ? .isSelected : [])
                         }
                     }
                     .padding(.vertical, 2)
                 }
+                #endif
+            }
+            if let selected = model.selectedCard, selected.tokenCertificates.count > 1,
+               !home || !model.waitingForHomeCard {
+                #if os(iOS)
+                if model.signingMethod == .reader { TokenCertificateMenu(slot: selected) }
+                #else
+                TokenCertificateMenu(slot: selected).frame(maxWidth: cardWidth)
                 #endif
             }
         }
@@ -340,7 +408,8 @@ struct CardSelector: View {
                           label: { id in
                 guard let page = pages.first(where: { $0.id == id }) else { return "" }
                 switch page {
-                case .inserted(let slot): return slot.certificate?.holder ?? slot.reader
+                case .inserted(let slot):
+                    return slot.isToken ? USBTokenContent(slot: slot).accessibilityLabel : IdentityCardContent(card: slot).accessibilityLabel
                 case .saved(let cert): return cert.holder + ", " + L10n.text(.home_card_saved)
                 }
             }, select: { id in
@@ -395,8 +464,21 @@ struct CardSelector: View {
             #endif
     }
 
-    private func cardFace(_ card: CardSlot, width: CGFloat? = nil) -> some View {
+    @ViewBuilder private func cardFace(_ card: CardSlot, width: CGFloat? = nil) -> some View {
         let cardWidth = width ?? self.cardWidth
+        if card.isToken {
+            let selected = card.reader == model.selectedCard?.reader
+            USBTokenFace(token: .init(slot: card, busy: selected && model.currentStep != nil), width: cardWidth)
+                .accessibilityAddTraits(selected ? .isSelected : [])
+                .contextMenu {
+                    Button { model.rereadCards() } label: { Label(L10n.text(.ui_read_the_card_again), systemImage: "arrow.clockwise") }
+                }
+        } else {
+            identityFace(card, cardWidth: cardWidth)
+        }
+    }
+
+    private func identityFace(_ card: CardSlot, cardWidth: CGFloat) -> some View {
         let cardHeight = cardWidth / IDCardFace.ratio
         #if os(macOS)
         let wraps = size == .compact

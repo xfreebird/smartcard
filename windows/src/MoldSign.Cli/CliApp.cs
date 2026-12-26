@@ -84,11 +84,22 @@ internal static class CliApp
           --silent, --quiet, -q    No prompts or progress. Keep results and errors.
                             Pipe input with --pin-stdin, --mrz-stdin or --password-stdin as needed.
           --pin-stdin       Read the PIN from the first line of stdin ('pin change': current PIN, then the new PIN)
-          --experimental-tokens   Recognize USB tokens (also MSIGN_EXPERIMENTAL_TOKENS=1); they cannot sign yet
+          --experimental-tokens   Recognize supported USB tokens
+          --epass2003       Select Feitian ePass2003.
+          --safenet         Select a supported SafeNet IDPrime token (SHA-256 only).
+          --safenet-client  Use the installed SafeNet Authentication Client for supported eToken
+                            devices (SHA-256 only).
+          --cryptomate-client  Use the installed ACS client for CryptoMate64 v2 (SHA-256 only).
+                            Both clients require explicit --experimental-tokens even for cert.
+                            Choose one token flag with --experimental-tokens --reader NAME (exact).
+                            List token certificates with cert.
+                            Use --signing-certificate SHA256 to display or export one with --out.
+                            For sign, xades, sign-hex or cms-for-hash also pass --signing-certificate SHA256
+                            from cert. Use the hidden prompt or pipe --pin-stdin. MSIGN_PIN is ignored.
           --diagnostic-log <file> Append what this run did to a file you can send to the developer
                             (no PIN, name, document or file name is written)
 
-        PIN: --pin-stdin, else the MSIGN_PIN variable, else a prompt without echo.
+        eID PIN: --pin-stdin, else the MSIGN_PIN variable, else a prompt without echo.
              'pin change' also takes the new PIN from MSIGN_NEW_PIN, or asks for it twice.
              The PIN is never accepted as an argument.
         Exit codes: 0 ok, 1 usage/unexpected, 2 verify invalid, 3 wrong PIN, 4 PIN blocked,
@@ -148,7 +159,15 @@ internal static class CliApp
         {
             options = CliOptions.Parse(args, mode);
             DebugCommand(options.Command);
-            if (options.Command is "sign" or "xades" or "sign-hex" or "cms-for-hash")
+            if (options.IsUsbToken)
+            {
+                if (!options.ExperimentalTokens && host.GetEnvironmentVariable("MSIGN_EXPERIMENTAL_TOKENS") != "1")
+                    throw new UsageException("Use --epass2003 or --safenet with --experimental-tokens.");
+                if (options.Command != "cert" && (options.PinStdin != host.IsInputRedirected() ||
+                    mode == CliMode.Silent && !options.PinStdin))
+                    throw new UsageException("Use the hidden token PIN prompt or pipe --pin-stdin.");
+            }
+            else if (options.Command is "sign" or "xades" or "sign-hex" or "cms-for-hash")
                 PinSource.CheckSilentInput(host, mode, options.PinStdin);
         }
         catch (UsageException e)
@@ -362,18 +381,45 @@ internal static class CliApp
 
     private static int Cert(CliHost host, CliOptions options)
     {
-        var summary = Service(host, options).Certificate();
-        host.Out.WriteLine($"Holder:  {summary.CommonName}");
-        host.Out.WriteLine($"Subject: {summary.Subject}");
-        host.Out.WriteLine($"Issuer:  {summary.Issuer}");
-        host.Out.WriteLine(string.Create(CultureInfo.InvariantCulture,
-            $"Valid:   {summary.NotBefore:yyyy-MM-dd} to {summary.NotAfter:yyyy-MM-dd}"));
-        host.Out.WriteLine($"Serial:  {summary.SerialNumber}");
-        host.Out.WriteLine($"SHA-1:   {summary.Sha1}");
-        host.Out.WriteLine($"SHA-256: {Convert.ToHexString(SHA256.HashData(summary.Der))}");
+        if (options.IsUsbToken && options.Out is { } destination)
+        {
+            // Reject an unusable export before opening a reader. SaveNew still creates the file exclusively.
+            if (Path.Exists(destination)) throw new UsageException("The destination already exists.");
+            if (string.IsNullOrWhiteSpace(destination) || !Directory.Exists(Path.GetDirectoryName(Path.GetFullPath(destination))))
+                throw new UsageException("Choose a new output file in an existing directory.");
+        }
+        return ShowCertificates(host, options, Service(host, options).Certificates());
+    }
+
+    internal static int ShowCertificates(CliHost host, CliOptions options, IReadOnlyList<CertificateSummary> certificates)
+    {
+        if (certificates.Any(certificate => !options.MatchesFamily(certificate)))
+            throw new CardException(CardErrorKind.CardChanged, "The token does not match the selected family.");
+        if (options.SigningCertificate is { } fingerprint)
+            certificates = certificates.Where(c => c.Sha256.Equals(fingerprint, StringComparison.OrdinalIgnoreCase)).ToArray();
+        if (certificates.Count == 0 || options.SigningCertificate is not null && certificates.Count != 1)
+            throw new CardException(CardErrorKind.CardChanged, "The signing certificate is unavailable or ambiguous.");
+        if (options.Out is not null && certificates.Count != 1)
+            throw new UsageException("Use --signing-certificate SHA256 to export one certificate.");
+        for (var index = 0; index < certificates.Count; index++)
+        {
+            var summary = certificates[index];
+            if (index != 0) host.Out.WriteLine();
+            if (certificates.Count > 1) host.Out.WriteLine($"Certificate {index + 1} of {certificates.Count}");
+            host.Out.WriteLine($"Holder:  {summary.CommonName}");
+            host.Out.WriteLine($"Subject: {summary.Subject}");
+            host.Out.WriteLine($"Issuer:  {summary.Issuer}");
+            host.Out.WriteLine(string.Create(CultureInfo.InvariantCulture,
+                $"Valid:   {summary.NotBefore:yyyy-MM-dd} to {summary.NotAfter:yyyy-MM-dd}"));
+            host.Out.WriteLine($"Serial:  {summary.SerialNumber}");
+            host.Out.WriteLine($"SHA-1:   {summary.Sha1}");
+            host.Out.WriteLine($"SHA-256: {summary.Sha256}");
+            if (summary.IsIDPrime || summary.UsesInstalledClient)
+                host.Out.WriteLine(summary.UsesSignaturePin ? "PIN:     Signature PIN" : "PIN:     User PIN");
+        }
         if (options.Out is { } path)
         {
-            ProtectedFileIO.SaveNew(path, summary.Der);
+            ProtectedFileIO.SaveNew(path, certificates[0].Der);
             host.Out.WriteLine($"Saved:   {path}");
         }
         return ExitCodes.Success;
@@ -393,17 +439,20 @@ internal static class CliApp
         if (Path.Exists(output) || !Directory.Exists(Path.GetDirectoryName(Path.GetFullPath(output))))
             throw new UsageException("Choose a new output file in an existing directory.");
         if (!File.Exists(input)) throw new UsageException("Choose an existing input file.");
-        ConsentResult Authorize(ConsentRequest request)
-        {
-            if (options.SigningCertificate is { } fingerprint &&
-                !Convert.ToHexString(SHA256.HashData(request.Certificate.Der)).Equals(fingerprint, StringComparison.OrdinalIgnoreCase))
-                throw new CardException(CardErrorKind.CardChanged, "The card does not match the selected signing certificate.");
-            return PinSource.Obtain(host, options, request);
-        }
+        ConsentResult Authorize(ConsentRequest request) => PinSource.Obtain(host, options, request);
         if (pdf)
         {
+            if (options.IsUsbToken && options.Stamp is null)
+            {
+                // Match PdfStructure's header window without imposing the visible stamp's page constraints.
+                using var file = File.OpenRead(input);
+                Span<byte> header = stackalloc byte[1024];
+                var count = file.ReadAtLeast(header, header.Length, throwOnEndOfStream: false);
+                if (header[..count].IndexOf("%PDF-"u8) < 0) throw new UsageException("Choose a PDF to sign.");
+            }
             var stamp = options.Stamp == null ? null : StampCommand.Parse(options, VerificationCommand.ReadFile(input));
-            Service(host, options).SignPdf(input, output, Authorize, "CLI", placement: stamp, reason: StampCommand.Reason(options.Reason));
+            Service(host, options).SignPdf(input, output, Authorize, "CLI", placement: stamp, reason: StampCommand.Reason(options.Reason),
+                expectedCertificateSha256: options.IsUsbToken ? options.SigningCertificate : null);
         }
         else
         {
@@ -415,7 +464,8 @@ internal static class CliApp
                 _ => throw new UsageException("Unknown XAdES format."),
             };
             var packaging = options.Enveloping ? XadesPackaging.Enveloping : XadesPackaging.Detached;
-            Service(host, options).SignXades([input], format, packaging, output, Authorize, "CLI", digestAlgorithm: options.Digest);
+            Service(host, options).SignXades([input], format, packaging, output, Authorize, "CLI", digestAlgorithm: options.Digest,
+                expectedCertificateSha256: options.IsUsbToken ? options.SigningCertificate : null);
         }
         host.Out.WriteLine($"Signed: {output}");
         return ExitCodes.Success;
@@ -439,7 +489,8 @@ internal static class CliApp
         var hash = options.Arguments[0];
         if (hash.Length != 64 || !hash.All(Uri.IsHexDigit)) throw new UsageException("Expected a SHA-256 digest in hex.");
         var authorization = new CmsAuthorization(host, options);
-        var cms = Service(host, options).SignCmsForHash(Convert.FromHexString(hash), authorization.Authorize);
+        var cms = Service(host, options).SignCmsForHash(Convert.FromHexString(hash), authorization.Authorize,
+            expectedCertificateSha256: options.IsUsbToken ? options.SigningCertificate : null);
         host.Out.WriteLine($"CMS_CERT:{Hex.Encode(authorization.Certificate)}");
         host.Out.WriteLine($"CMS_HEX:{Hex.Encode(cms)}");
         return ExitCodes.Success;
@@ -508,17 +559,37 @@ internal static class CliApp
         }
         if (digestInfo.Length is 0 or > 255) throw new UsageException("DigestInfo must be 1-255 bytes");
 
+        if (options.IsUsbToken) TokenRecognizer.ValidateSigningDigestInfo(digestInfo, sha256Only: options.RequiresSha256);
         var (signature, _) = Service(host, options).SignDigestInfo(
-            digestInfo, request => PinSource.Obtain(host, options, request), requester: "CLI", format: "RAW");
+            digestInfo, request => PinSource.Obtain(host, options, request), requester: "CLI", format: "RAW",
+            expectedCertificateSha256: options.IsUsbToken ? options.SigningCertificate : null);
         host.Out.WriteLine(Hex.Encode(signature));
         return ExitCodes.Success;
     }
 
     private static SigningService Service(CliHost host, CliOptions options)
     {
-        var service = new SigningService(() => host.Cards.Connect(options.Reader), host.Trust)
+        var tokens = options.ExperimentalTokens || host.GetEnvironmentVariable("MSIGN_EXPERIMENTAL_TOKENS") == "1";
+        ICardTransport Connect()
         {
-            ExperimentalTokens = options.ExperimentalTokens || host.GetEnvironmentVariable("MSIGN_EXPERIMENTAL_TOKENS") == "1",
+            var transport = host.Cards.Connect(options.Reader);
+            if (tokens && !options.IsUsbToken && (TokenRecognizer.SupportsSigning(transport.Atr) ||
+                TokenRecognizer.Family(transport.Atr) is TokenFamily.SafeNetJava or TokenFamily.CryptoMate64))
+            {
+                transport.Dispose();
+                throw new UsageException("Select --epass2003, --safenet, --safenet-client or --cryptomate-client explicitly with --reader NAME.");
+            }
+            return transport;
+        }
+        var service = new SigningService(Connect, host.Trust)
+        {
+            ExperimentalTokens = tokens,
+            RequiredEPass2003Reader = options.EPass2003 ? options.Reader : null,
+            RequiredIDPrimeReader = options.SafeNet ? options.Reader : null,
+            SafeNetClientEnabled = options.SafeNetClient,
+            RequiredSafeNetClientReader = options.SafeNetClient ? options.Reader : null,
+            CryptoMateClientEnabled = options.CryptoMateClient,
+            RequiredCryptoMateClientReader = options.CryptoMateClient ? options.Reader : null,
         };
         if (options.Mode == CliMode.Verbose)
             service.Progress += (_, step) => host.Error.WriteLine($"debug: step={step.ToString().ToLowerInvariant()}");

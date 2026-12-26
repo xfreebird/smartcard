@@ -545,6 +545,24 @@ enum L10n {
         case phone_settings_paired
         case token_experimental_title
         case token_experimental_detail
+        case token_signing_certificates
+        case token_choose_certificate
+        case token_epass_pin_hint
+        case token_epass_pin_description
+        case token_safenet_pin_hint
+        case token_safenet_pin_description
+        case token_safenet_signature_pin_hint
+        case token_safenet_signature_pin_description
+        case token_safenet_signature_pin_single
+        case token_safenet_client_title
+        case token_safenet_client_detail
+        case token_safenet_client_pin_hint
+        case token_safenet_client_pin_description
+        case token_cryptomate_client_title
+        case token_cryptomate_client_detail
+        case token_cryptomate_client_pin_hint
+        case token_cryptomate_client_pin_description
+        case token_epass_pin_unknown
         case token_recognized_unsupported
         case bridge_name_blocked
         case bridge_name_explanation
@@ -3477,14 +3495,104 @@ enum L10n {
     "ru": "USB-токены (экспериментально)"
   },
   "token_experimental_detail": {
-    "ro": "Recunoaște token-urile Feitian ePass2003 și SafeNet. Semnarea cu ele nu este încă disponibilă.",
-    "en": "Recognizes Feitian ePass2003 and SafeNet tokens. Signing with them is not available yet.",
-    "ru": "Распознаёт токены Feitian ePass2003 и SafeNet. Подписание ими пока недоступно."
+    "ro": "Semnează cu un token STISC ePass2003 sau SafeNet eToken cu profil IDPrime compatibil. Introdu PIN-ul la fiecare cerere. Nu îl salvăm. Alte modele pot fi doar recunoscute.",
+    "en": "Sign with a compatible STISC ePass2003 or SafeNet eToken with IDPrime. Enter the PIN for each request. It won’t be saved. Other models may only be recognized.",
+    "ru": "Подписывайте документы с помощью совместимого токена STISC ePass2003 или SafeNet eToken с IDPrime. Вводите PIN-код при каждом запросе. Мы его не сохраняем. Другие модели могут только распознаваться."
+  },
+  "token_signing_certificates": {
+    "ro": "Certificate de semnare",
+    "en": "Signing certificates",
+    "ru": "Сертификаты для подписи"
+  },
+  "token_choose_certificate": {
+    "ro": "Alege certificatul de semnare",
+    "en": "Choose a signing certificate",
+    "ru": "Выберите сертификат для подписи"
+  },
+  "token_epass_pin_hint": {
+    "ro": "PIN ePass2003 (4–16 caractere)",
+    "en": "ePass2003 PIN (4–16 characters)",
+    "ru": "PIN-код ePass2003 (4–16 символов)"
+  },
+  "token_epass_pin_description": {
+    "ro": "Introdu PIN-ul tokenului ePass2003. Folosește 4–16 caractere ASCII imprimabile. Un PIN greșit consumă o încercare.",
+    "en": "Enter your ePass2003 PIN using 4–16 printable ASCII characters. An incorrect PIN costs one attempt.",
+    "ru": "Введите PIN-код ePass2003 из 4–16 печатных символов ASCII. Неверный PIN-код расходует одну попытку."
+  },
+  "token_safenet_pin_hint": {
+    "ro": "PIN utilizator SafeNet (4–16 cifre)",
+    "en": "SafeNet user PIN (4–16 digits)",
+    "ru": "PIN-код пользователя SafeNet (4–16 цифр)"
+  },
+  "token_safenet_pin_description": {
+    "ro": "Introdu PIN-ul de utilizator al tokenului SafeNet. Folosește 4–16 cifre. Un PIN greșit consumă o încercare.",
+    "en": "Enter your SafeNet user PIN using 4–16 digits. An incorrect PIN costs one attempt.",
+    "ru": "Введите PIN-код пользователя SafeNet из 4–16 цифр. Неверный PIN-код расходует одну попытку."
+  },
+  "token_safenet_signature_pin_hint": {
+    "ro": "PIN de semnare SafeNet (4–16 cifre)",
+    "en": "SafeNet signature PIN (4–16 digits)",
+    "ru": "PIN-код подписи SafeNet (4–16 цифр)"
+  },
+  "token_safenet_signature_pin_description": {
+    "ro": "Acest certificat folosește un PIN separat pentru semnare. Introdu cele 4–16 cifre ale PIN-ului de semnare SafeNet. Un PIN greșit consumă o încercare.",
+    "en": "This certificate uses a separate PIN for signing. Enter your 4–16 digit SafeNet signature PIN. An incorrect PIN costs one attempt.",
+    "ru": "Для этого сертификата нужен отдельный PIN-код подписи. Введите PIN-код подписи SafeNet из 4–16 цифр. Неверный PIN-код расходует одну попытку."
+  },
+  "token_safenet_signature_pin_single": {
+    "ro": "Această cheie necesită PIN-ul pentru fiecare document. Semnează câte un document pe rând.",
+    "en": "This key requires a fresh PIN for each document. Sign one document at a time.",
+    "ru": "Для каждого документа нужно заново вводить PIN-код. Подписывайте документы по одному."
+  },
+  "token_safenet_client_title": {
+    "ro": "Folosește SafeNet Authentication Client",
+    "en": "Use SafeNet Authentication Client",
+    "ru": "Использовать SafeNet Authentication Client"
+  },
+  "token_safenet_client_detail": {
+    "ro": "Pentru modelul original eToken 5110, folosește clientul SafeNet deja instalat. Aplicația nu instalează nimic. Tokenurile IDPrime compatibile funcționează direct.",
+    "en": "Use the installed SafeNet client for the original eToken 5110. This setting installs nothing. Compatible IDPrime tokens still work directly.",
+    "ru": "Для оригинального eToken 5110 используется уже установленный клиент SafeNet. Эта настройка ничего не устанавливает. Совместимые токены IDPrime работают напрямую."
+  },
+  "token_safenet_client_pin_hint": {
+    "ro": "Parola tokenului SafeNet (4–64 caractere)",
+    "en": "SafeNet Token Password (4–64 characters)",
+    "ru": "Пароль токена SafeNet (4–64 символа)"
+  },
+  "token_safenet_client_pin_description": {
+    "ro": "Introdu PIN-ul de utilizator SafeNet (Token Password) din 4–64 de caractere ASCII imprimabile. Un PIN greșit consumă o încercare.",
+    "en": "Enter your SafeNet user PIN (Token Password) using 4–64 printable ASCII characters. An incorrect PIN costs one attempt.",
+    "ru": "Введите PIN-код пользователя SafeNet (пароль токена) из 4–64 печатных символов ASCII. Неверный PIN-код расходует одну попытку."
+  },
+  "token_cryptomate_client_title": {
+    "ro": "Folosește clientul ACS pentru CryptoMate64",
+    "en": "Use the ACS client for CryptoMate64",
+    "ru": "Использовать клиент ACS для CryptoMate64"
+  },
+  "token_cryptomate_client_detail": {
+    "ro": "Pentru a semna, ai nevoie de un client ACS compatibil deja instalat. Introdu PIN-ul tokenului pentru fiecare document.",
+    "en": "Signing requires a compatible ACS client already installed on this computer. Enter your token PIN for each document.",
+    "ru": "Для подписи на компьютере должен быть установлен совместимый клиент ACS. Вводите PIN-код токена для каждого документа."
+  },
+  "token_cryptomate_client_pin_hint": {
+    "ro": "PIN utilizator CryptoMate64",
+    "en": "CryptoMate64 user PIN",
+    "ru": "PIN-код пользователя CryptoMate64"
+  },
+  "token_cryptomate_client_pin_description": {
+    "ro": "Introdu PIN-ul de utilizator CryptoMate64 stabilit de emitent. Un PIN greșit consumă o încercare.",
+    "en": "Enter the CryptoMate64 user PIN specified by your issuer. An incorrect PIN costs one attempt.",
+    "ru": "Введите PIN-код пользователя CryptoMate64, указанный вашим поставщиком сертификата. Неверный PIN-код расходует одну попытку."
+  },
+  "token_epass_pin_unknown": {
+    "ro": "Conexiunea cu tokenul s-a întrerupt. Dacă ai introdus PIN-ul, este posibil să fi consumat o încercare. Verifică tokenul înainte de a încerca din nou.",
+    "en": "Communication with the token was lost. If you entered a PIN, an attempt may have been used. Check the token before trying again.",
+    "ru": "Связь с токеном прервалась. Если вы ввели PIN-код, попытка могла быть израсходована. Проверьте токен перед повторной попыткой."
   },
   "token_recognized_unsupported": {
-    "ro": "%1$s recunoscut. Semnarea cu token-uri USB nu este încă disponibilă.",
-    "en": "%1$s recognized. Signing with USB tokens is not available yet.",
-    "ru": "Обнаружен %1$s. Подписание USB-токенами пока недоступно."
+    "ro": "%1$s recunoscut. Această operație nu este disponibilă pentru acest token.",
+    "en": "%1$s recognized. This operation is unavailable for this token.",
+    "ru": "Обнаружен %1$s. Эта операция недоступна для данного токена."
   },
   "bridge_name_blocked": {
     "ro": "DNS Rebind Protection din router blochează browserele",

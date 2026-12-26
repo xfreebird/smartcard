@@ -30,6 +30,7 @@ fun errorText(context: Context, e: Throwable): String = when (e) {
     is md.moldsign.app.nfc.NfcUnsupportedCard -> context.appString(R.string.nfc_unsupported)
     is CardError.NoReader -> context.appString(R.string.error_no_reader)
     is CardError.NoCard -> context.appString(R.string.error_no_card)
+    is CardError.TokenPinOutcomeUnknown -> context.appString(R.string.token_epass_pin_unknown)
     is CardError.WrongPin -> context.appString(R.string.error_wrong_pin, e.remaining)
     is CardError.PinBlocked -> context.appString(R.string.error_pin_blocked)
     is CardError.CardChanged -> context.appString(R.string.error_card_changed)
@@ -85,6 +86,7 @@ fun statusLabel(context: Context, status: AppStatus): String {
         StatusLight.Reader -> context.appString(
             when {
                 wallet.waitingForPermission() -> R.string.light_permission
+                wallet.selectedCard?.needsCertificateChoice == true -> R.string.token_choose_certificate
                 wallet.selectedCard?.isReading == true -> R.string.light_reading
                 else -> R.string.light_reader
             },

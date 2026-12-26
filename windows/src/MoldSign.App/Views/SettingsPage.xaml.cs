@@ -117,8 +117,8 @@ public sealed partial class SettingsPage : Page
         // WinUI's built-in state text follows the OS resources, which may differ from the app language.
         foreach (var toggle in new[] { DemoModeToggle, StartAtLoginToggle, ShowWindowAtLaunchToggle, ToastsToggle,
             OpenOnInsertionToggle, OpenOnReaderInsertionToggle, RememberPinToggle,
-            BridgeToggle, LegacyClientToggle, ExperimentalTokensToggle,
-            DiagnosticLogToggle })
+            BridgeToggle, LegacyClientToggle, ExperimentalTokensToggle, SafeNetClientToggle,
+            CryptoMateClientToggle, DiagnosticLogToggle })
         {
             toggle.OnContent = Loc.Get("toggle_on");
             toggle.OffContent = Loc.Get("toggle_off");
@@ -145,6 +145,11 @@ public sealed partial class SettingsPage : Page
         ExperimentalTokensDescription.Text = Loc.Get("Token_ExperimentalDetail");
         ExperimentalTokensToggle.IsOn = settings.ExperimentalTokensEnabled && !App.Current.Services.IsDemo;
         ExperimentalTokensToggle.IsEnabled = !App.Current.Services.IsDemo;
+        SafeNetClientToggle.Header = Loc.Get("Token_SafenetClientTitle");
+        SafeNetClientDescription.Text = Loc.Get("Token_SafenetClientDetail");
+        CryptoMateClientToggle.Header = Loc.Get("Token_CryptoMateClientTitle");
+        CryptoMateClientDescription.Text = Loc.Get("Token_CryptoMateClientDetail");
+        UpdateTokenClientToggles();
         LegacyClientToggle.Header = Loc.Get("Legacy_ClientTitle");
         LegacyClientDescription.Text = Loc.Get("Legacy_ClientDescription");
         LegacyClientToggle.IsOn = settings.LegacyDesktopClientEnabled && !StartupRegistration.IsPackaged;
@@ -216,6 +221,29 @@ public sealed partial class SettingsPage : Page
     {
         if (_loadingPreferences) return;
         App.Current.Services.SetExperimentalTokens(ExperimentalTokensToggle.IsOn);
+        UpdateTokenClientToggles();
+    }
+
+    private void UpdateTokenClientToggles()
+    {
+        var settings = App.Current.Services.Settings;
+        var enabled = ExperimentalTokensToggle.IsOn;
+        SafeNetClientToggle.IsEnabled = enabled;
+        CryptoMateClientToggle.IsEnabled = enabled;
+        SafeNetClientToggle.IsOn = enabled && settings.SafeNetClientEnabled;
+        CryptoMateClientToggle.IsOn = enabled && settings.CryptoMateClientEnabled;
+    }
+
+    private void OnSafeNetClientToggled(object sender, RoutedEventArgs e)
+    {
+        if (_loadingPreferences || !ExperimentalTokensToggle.IsOn) return;
+        App.Current.Services.SetSafeNetClient(SafeNetClientToggle.IsOn);
+    }
+
+    private void OnCryptoMateClientToggled(object sender, RoutedEventArgs e)
+    {
+        if (_loadingPreferences || !ExperimentalTokensToggle.IsOn) return;
+        App.Current.Services.SetCryptoMateClient(CryptoMateClientToggle.IsOn);
     }
 
     private void OnLegacyClientToggled(object sender, RoutedEventArgs e)

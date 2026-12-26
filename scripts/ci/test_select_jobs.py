@@ -30,6 +30,7 @@ class SelectionTests(unittest.TestCase):
     def test_native_and_shared_changes(self):
         self.assertEqual(chosen('android/app/ui.kt'), {'android', 'localization'})
         self.assertEqual(chosen('windows/src/Job.cs'), {'windows', 'localization'})
+        self.assertEqual(chosen('windows/legacy/package.ps1'), {'windows', 'localization'})
         self.assertEqual(chosen('swift/MoldSignKit/Package.swift'), {'swift', 'macos', 'ios', 'linux'})
         self.assertTrue(all(select(['spec/mcp.md']).values()))
         self.assertTrue(all(select(['localization/catalog.json']).values()))
@@ -59,6 +60,7 @@ class SelectionTests(unittest.TestCase):
                      '.github/dependabot.yml'):
             self.assertEqual(chosen(path), set(), path)
         self.assertEqual(chosen('scripts/ci/robolectric-cache.sh'), {'android'})
+        self.assertEqual(chosen('scripts/package-macos-preview.sh'), {'macos'})
         self.assertEqual(chosen('scripts/ci/apt-install.sh'), {'linux'})
         for path in ('scripts/ci/test-apple-ui.sh', 'scripts/ci/check-xctest-result.py'):
             self.assertEqual(chosen(path), {'macos', 'ios'}, path)
@@ -66,6 +68,13 @@ class SelectionTests(unittest.TestCase):
     def test_unknown_and_ci_changes_fail_open(self):
         for path in ['new-build-system.toml', 'scripts/ci/new-tool.py', '.github/workflows/ci.yml']:
             self.assertTrue(all(select([path]).values()), path)
+
+    def test_preview_rebuilds_all_desktops_and_preserves_other_jobs(self):
+        change = changed_paths({'before': 'old', 'after': 'new'}, lambda *a, **k: b'android/app/build.gradle\0')
+        def enabled(preview):
+            return {k for k, v in selection(change, desktop_preview=preview).items() if v}
+        self.assertEqual(enabled(False), {'android', 'localization'})
+        self.assertEqual(enabled(True), {'android', 'localization', 'macos', 'linux', 'windows'})
 
     def test_union(self):
         self.assertEqual(chosen('linux/a.swift', 'windows/b.cs'), {'linux', 'windows', 'localization'})
@@ -129,6 +138,8 @@ jobs:
     timeout-minutes: 65
   android:
     timeout-minutes: 60
+  windows-legacy:
+    timeout-minutes: 40
 """
 
 
@@ -155,6 +166,10 @@ class WorkflowChangeTests(unittest.TestCase):
             self.assertIsNone(workflow_jobs('old', 'new', self.shows(WORKFLOW, after)))
         def missing(*args, **kwargs): raise subprocess.CalledProcessError(128, 'git')
         self.assertIsNone(workflow_jobs('old', 'new', missing))
+
+    def test_legacy_job_change_keeps_windows_routing(self):
+        after = WORKFLOW.replace('timeout-minutes: 40', 'timeout-minutes: 45')
+        self.assertEqual(workflow_jobs('old', 'new', self.shows(WORKFLOW, after)), {'windows'})
 
     def test_selection_combines_the_workflow_jobs_with_other_paths(self):
         after = WORKFLOW.replace('timeout-minutes: 60', 'timeout-minutes: 61')

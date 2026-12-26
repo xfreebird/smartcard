@@ -16,6 +16,10 @@ Instalează, conectează cititorul și alege cardul.
 
 ## Instalează și descoperă funcțiile disponibile
 
+Pentru versiunea 0.2.21, CLI-ul x86-64 precompilat necesită Ubuntu 24.04+ sau Debian 13+ pentru DEB și Fedora 39+ pentru RPM. Arhiva TAR.GZ necesită glibc 2.38+, libstdc++ cu GLIBCXX 3.4.30+, OpenSSL 3, zlib și pcsc-lite (`libpcsclite.so.1`). Nu este pentru Alpine/musl. Pachetul din depozitul Arch al proiectului are un minim propriu: glibc 2.39+.
+
+Acestea sunt cerințele minime ale dependențelor, verificate în fișierele publicate 0.2.21, nu o listă de teste pentru fiecare versiune de distribuție. Compilarea din surse poate avea alte cerințe.
+
 Alege pachetul CLI din [Descărcări](/downloads/). Exemplul folosește APT.
 
 Adaugă mai întâi depozitul semnat. Pe Ubuntu instalează `pcscd` și `libccid`. Pe Fedora instalează `pcsc-lite` și `pcsc-lite-ccid` și folosește `dnf`. Activează `pcscd.socket`.

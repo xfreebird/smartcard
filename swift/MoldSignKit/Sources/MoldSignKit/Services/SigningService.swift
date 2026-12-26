@@ -13,14 +13,36 @@ public final class SigningService: @unchecked Sendable {
 
     public struct CertificateSummary: Equatable, Sendable {
         public let der: Data
+        public let isEPass2003: Bool
+        public let isIDPrime: Bool
+        public let isSafeNetClient: Bool
+        public let isCryptoMateClient: Bool
+        /// Used only to compare desktop selections across sessions. Never included in bridge responses.
+        private(set) var tokenBinding: Int?
+        public var isUSBToken: Bool { isEPass2003 || isIDPrime || isSafeNetClient || isCryptoMateClient }
+        public let usesSignaturePIN: Bool
         public let holder: String
         public let subjectDN: String
         public let issuer: String
         /// Issuer CN for display ("MDQSign").
         public let issuerName: String
         public let serialDecimal: String
+        /// Compatibility identifier for existing eID PIN accounts and the browser protocol.
+        /// USB signing must additionally match the full certificate or its SHA-256 fingerprint.
         public let sha1Hex: String
+        public var sha256Hex: String { der.sha256().hexString }
         public let notAfter: Date?
+        public var isCurrentlyValid: Bool { (try? X509Validity(der).isCurrent) == true }
+
+        /// Check the operation before a host prompts, including requests from the browser.
+        func checkTokenSignature(sha256: Bool, documentCount: Int = 1) throws {
+            guard isIDPrime || isSafeNetClient || isCryptoMateClient else { return }
+            let name = isCryptoMateClient ? TokenFamily.cryptoMate64.displayName : "SafeNet"
+            guard sha256 else { throw CardError.signFailed("\(name) requires SHA-256") }
+            if documentCount > 1 && (usesSignaturePIN || isSafeNetClient || isCryptoMateClient) {
+                throw CardError.signFailed("\(name) requires a fresh PIN for each document")
+            }
+        }
         /// For the ID-card face: the subject's SN / GN, else `holder` split at the first space
         /// (Moldovan CNs are "Surname Given").
         public let surname: String
@@ -59,7 +81,13 @@ public final class SigningService: @unchecked Sendable {
             return value
         }
 
-        public init(der: Data) {
+        public init(der: Data, isEPass2003: Bool = false, isIDPrime: Bool = false,
+                    isSafeNetClient: Bool = false, isCryptoMateClient: Bool = false, usesSignaturePIN: Bool = false) {
+            self.isEPass2003 = isEPass2003
+            self.isIDPrime = isIDPrime
+            self.isSafeNetClient = isSafeNetClient
+            self.isCryptoMateClient = isCryptoMateClient
+            self.usesSignaturePIN = usesSignaturePIN
             self.der = der
             holder = Validator.subjectCN(der) ?? "—"
             let subjectDER = try? XAdESSigner.nameDER(der, subject: true)
@@ -77,10 +105,22 @@ public final class SigningService: @unchecked Sendable {
             notAfter = Self.notAfter(der)
         }
 
+        init(der: Data, clientFamily: TokenFamily, tokenBinding: Int?) {
+            self.init(der: der, isSafeNetClient: clientFamily == .safeNetJava, isCryptoMateClient: clientFamily == .cryptoMate64)
+            self.tokenBinding = tokenBinding
+        }
+
         /// Explicit values (SwiftUI previews, debug demo cards, tests).
         public init(der: Data, holder: String, subjectDN: String, issuer: String, issuerName: String,
                     serialDecimal: String, sha1Hex: String, notAfter: Date?,
-                    surname: String? = nil, givenNames: String? = nil) {
+                    surname: String? = nil, givenNames: String? = nil, isEPass2003: Bool = false,
+                    isIDPrime: Bool = false, isSafeNetClient: Bool = false,
+                    isCryptoMateClient: Bool = false, usesSignaturePIN: Bool = false) {
+            self.isEPass2003 = isEPass2003
+            self.isIDPrime = isIDPrime
+            self.isSafeNetClient = isSafeNetClient
+            self.isCryptoMateClient = isCryptoMateClient
+            self.usesSignaturePIN = usesSignaturePIN
             self.der = der
             self.holder = holder
             self.subjectDN = subjectDN
@@ -124,17 +164,66 @@ public final class SigningService: @unchecked Sendable {
     private let cacheLock = NSLock()
     private let optionsLock = NSLock()
     private var tokensEnabled = false
+    private var clientEnabled = false
+    private var cryptoMateEnabled = false
 
-    /// Experimental USB token support (Phase TOK), off by default and switched from the apps' settings.
-    /// On: a reader holding a recognized token (`TokenRecognizer`, by ATR) fails with `UnsupportedTokenError`
-    /// before any APDU is sent, instead of the eID error. Off: exactly the eID-only behavior.
+    /// The apps apply their native USB preference (on by default). The bare service and CLI require opt-in.
+    /// Only discovery and signing accept the supported STISC USB tokens. Other recognized
+    /// profiles never enter the eID authentication path while the switch is enabled.
     public var experimentalTokens: Bool {
         get { optionsLock.lock(); defer { optionsLock.unlock() }; return tokensEnabled }
         set { optionsLock.lock(); tokensEnabled = newValue; optionsLock.unlock() }
     }
-    private var certificateByReader: [String: CertificateSummary] = [:]
 
-    public init() {}
+    /// Separate consent to use the installed SafeNet client for eToken Java on desktops.
+    /// This cannot enable token access by itself or select a provider for a native driver.
+    public var safeNetClientEnabled: Bool {
+        get { optionsLock.withLock { clientEnabled } }
+        set {
+            #if os(macOS) || os(Linux)
+            optionsLock.withLock { clientEnabled = newValue }
+            #endif
+        }
+    }
+
+    /// Independent permission to use the installed ACS client on desktops.
+    public var cryptoMateClientEnabled: Bool {
+        get { optionsLock.withLock { cryptoMateEnabled } }
+        set {
+            #if os(macOS) || os(Linux)
+            optionsLock.withLock { cryptoMateEnabled = newValue }
+            #endif
+        }
+    }
+
+    private func tokenEnabled(_ family: TokenFamily) -> Bool {
+        optionsLock.withLock {
+            guard tokensEnabled else { return false }
+            switch family {
+            case .safeNetJava: return clientEnabled
+            case .cryptoMate64: return cryptoMateEnabled
+            case .ePass2003, .idPrime: return true
+            }
+        }
+    }
+    private var certificatesByReader: [String: [CertificateSummary]] = [:]
+
+    private let tokenIssuers: [Data]?
+    public init() { tokenIssuers = nil }
+
+    /// Fixture issuers are internal. The shared service always uses the pinned MDQSign chain.
+    init(tokenIssuers: [Data]) { self.tokenIssuers = tokenIssuers }
+
+    #if os(macOS) || os(Linux)
+    /// Keep synthetic client sessions off PC/SC and bind the fixture to its intended family.
+    private var clientFixture: (family: TokenFamily, provider: SafeNetClientProvider, currentATR: (String) -> Data?)?
+
+    convenience init(tokenIssuers: [Data], clientFamily: TokenFamily, provider: SafeNetClientProvider,
+                     currentATR: @escaping (String) -> Data?) {
+        self.init(tokenIssuers: tokenIssuers)
+        clientFixture = (clientFamily, provider, currentATR)
+    }
+    #endif
 
     /// Runs `body` with a freshly authenticated card (secure channel up), serialized with every other card call.
     public func withCard<T>(reader: String? = nil, progress: ((Step) -> Void)? = nil,
@@ -144,24 +233,76 @@ public final class SigningService: @unchecked Sendable {
 
     private func withCard<T>(reader: String?, progress: ((Step) -> Void)? = nil, requireLocalReader: Bool,
                              _ body: (CosmoXCard) throws -> T) throws -> T {
+        try withCredential(reader: reader, route: .eid, progress: progress, requireLocalReader: requireLocalReader) { credential in
+            guard case .eid(let card) = credential else { throw CardError.cardChanged }
+            return try body(card)
+        }
+    }
+
+    /// Only discovery uses automatic routing. Signing always binds the expected family.
+    enum Route: Equatable {
+        case automatic, eid, token(TokenFamily)
+
+        init(ePass2003: Bool, idPrime: Bool, safeNetClient: Bool = false, cryptoMateClient: Bool = false) throws {
+            guard [ePass2003, idPrime, safeNetClient, cryptoMateClient].filter({ $0 }).count <= 1 else { throw CardError.cardChanged }
+            if ePass2003 { self = .token(.ePass2003) }
+            else if idPrime { self = .token(.idPrime) }
+            else if safeNetClient { self = .token(.safeNetJava) }
+            else if cryptoMateClient { self = .token(.cryptoMate64) }
+            else { self = .eid }
+        }
+
+        init(expected: CertificateSummary?) throws {
+            try self.init(ePass2003: expected?.isEPass2003 == true, idPrime: expected?.isIDPrime == true,
+                          safeNetClient: expected?.isSafeNetClient == true,
+                          cryptoMateClient: expected?.isCryptoMateClient == true)
+            if expected?.usesSignaturePIN == true && self != .token(.idPrime) { throw CardError.cardChanged }
+        }
+    }
+
+    private static func supportedToken(atr: Data?) -> TokenFamily? {
+        if atr == EPass2003Channel.atr { return .ePass2003 }
+        if IDPrimeCard.matches(atr) { return .idPrime }
+        if let family = TokenRecognizer.family(atr: atr), family.usesInstalledClient { return family }
+        return nil
+    }
+
+    func withCredential<T>(reader: String?, route: Route = .automatic, progress: ((Step) -> Void)? = nil,
+                           requireLocalReader: Bool = false, _ body: (SigningCredential) throws -> T) throws -> T {
         cardLock.lock()
         defer { cardLock.unlock() }
         progress?(.connecting)
         let log = DiagnosticLog.shared
         let started = Date()
+        let enabled = experimentalTokens
         do {
             let transport = try transportFactory(reader)
+            defer { transport.disconnect() }
+            let atr = transport.atr
             if log.isEnabled {
                 log.record("card.session", ["reader": .code(DiagnosticLog.readerCode(transport.readerName)),
-                                            "atr": .hex(transport.atr ?? Data())])
+                                            "atr": .hex(atr.map(TokenRecognizer.diagnosticATR) ?? Data())])
             }
-            try ExperimentalTokens.refuseRecognizedToken(on: transport, enabled: experimentalTokens)
-            let card = CosmoXCard(transport: transport)
-            defer { card.disconnect() }
-            if requireLocalReader { try card.requireLocalReader(named: reader) }
-            progress?(.authenticating)
-            try card.authenticate()
-            let result = try body(card)
+            let result: T
+            if let family = Self.supportedToken(atr: atr) {
+                guard enabled, tokenEnabled(family), route != .eid else { throw UnsupportedTokenError(family: family) }
+                guard route == .automatic || route == .token(family) else { throw CardError.cardChanged }
+                if family.usesInstalledClient, let reader, !reader.utf8.elementsEqual(transport.readerName.utf8) {
+                    throw CardError.cardChanged
+                }
+                progress?(.authenticating)
+                result = try body(trustedToken(family, on: transport))
+            } else {
+                if case .token = route { throw CardError.cardChanged }
+                if enabled, let family = TokenRecognizer.family(atr: atr) {
+                    throw UnsupportedTokenError(family: family)
+                }
+                let card = CosmoXCard(transport: transport)
+                if requireLocalReader { try card.requireLocalReader(named: reader) }
+                progress?(.authenticating)
+                try card.authenticate()
+                result = try body(.eid(card))
+            }
             log.record("card.session.done", ["ms": .int(Int(Date().timeIntervalSince(started) * 1000))])
             return result
         } catch {
@@ -170,6 +311,89 @@ public final class SigningService: @unchecked Sendable {
             throw error
         }
     }
+
+    private func trustedToken(_ family: TokenFamily, on transport: CardTransport) throws -> SigningCredential {
+        func eligible(_ der: Data) throws -> Bool {
+            if let issuers = tokenIssuers {
+                return issuers.contains { Validator.verifiesIssuer(of: der, issuer: $0) }
+            }
+            let fields = try CertFields(der)
+            guard fields.issuerDER == (try CertFields(ChainCerts.mdQSign)).subjectDER else { return false }
+            guard Validator.verifiesOfflineChain(leafDER: der) else { throw CardError.cardChanged }
+            return true
+        }
+        let enabled = { self.tokenEnabled(family) }
+        switch family {
+        case .ePass2003:
+            return .ePass2003(try EPass2003Card(transport: transport, eligible: eligible, signingEnabled: enabled))
+        case .idPrime:
+            return .idPrime(try IDPrimeCard(transport: transport, eligible: eligible, signingEnabled: enabled))
+        case .safeNetJava, .cryptoMate64:
+            #if os(macOS) || os(Linux)
+            if let clientFixture, clientFixture.family != family { throw CardError.cardChanged }
+            return .installedClient(try SafeNetClientCard(transport: transport, family: family,
+                eligible: eligible, signingEnabled: enabled, provider: clientFixture?.provider,
+                currentATR: clientFixture?.currentATR ?? PCSCTransport.atr(reader:)))
+            #else
+            throw UnsupportedTokenError(family: family)
+            #endif
+        }
+    }
+
+    #if os(macOS) || os(Linux)
+    /// Native drivers reserve the exact reader. Installed clients take over after ATR identification.
+    private func withUSBToken<T>(reader: String, family: TokenFamily,
+                                 _ body: (SigningCredential) throws -> T) throws -> T {
+        guard tokenEnabled(family), !reader.isEmpty else { throw UnsupportedTokenError(family: family) }
+        cardLock.lock()
+        defer { cardLock.unlock() }
+        let transport = try PCSCTransport(readerName: reader, exclusive: !family.usesInstalledClient)
+        defer { transport.disconnect() }
+        guard Self.supportedToken(atr: transport.atr) == family else { throw CardError.cardChanged }
+        transport.unpowerOnDisconnect = !family.usesInstalledClient
+        return try body(trustedToken(family, on: transport))
+    }
+
+    public func usbTokenCertificates(reader: String, family: TokenFamily) throws -> [CertificateSummary] {
+        try withUSBToken(reader: reader, family: family) { try $0.certificates() }
+    }
+
+    /// The live certificate selects the PIN prompt. A true value means the dedicated signature PIN.
+    public func withUSBTokenSignature<T>(reader: String, family: TokenFamily, expectedSHA256: String,
+                                         askingPIN: (Bool) throws -> String,
+                                         _ body: (Data, (Data) throws -> Data) throws -> T) throws -> T {
+        try withUSBToken(reader: reader, family: family) { token in
+            try token.withSignature(expectedSHA256: expectedSHA256, expectedTokenBinding: token.tokenBinding,
+                                    expectedSignaturePIN: nil,
+                                    askingPIN: askingPIN, body)
+        }
+    }
+
+    public func ePass2003Certificate(reader: String) throws -> Data {
+        let certificates = try ePass2003Certificates(reader: reader)
+        guard certificates.count == 1 else { throw CardError.cardChanged }
+        return certificates[0]
+    }
+
+    public func ePass2003Certificates(reader: String) throws -> [Data] {
+        try usbTokenCertificates(reader: reader, family: .ePass2003).map(\.der)
+    }
+
+    public func withEPass2003Signature<T>(reader: String, expectedSHA256: String,
+                                          askingPIN: () throws -> String,
+                                          _ body: (Data, (Data) throws -> Data) throws -> T) throws -> T {
+        try withUSBTokenSignature(reader: reader, family: .ePass2003, expectedSHA256: expectedSHA256,
+                                  askingPIN: { _ in try askingPIN() }, body)
+    }
+
+    public func signEPass2003PDF(_ pdf: Data, reader: String, expectedSHA256: String,
+                                 appearance: PDFStampPlacement?, reason: PDFSignatureReason,
+                                 askingPIN: () throws -> String) throws -> Data {
+        try withEPass2003Signature(reader: reader, expectedSHA256: expectedSHA256, askingPIN: askingPIN) { cert, sign in
+            try PAdESSigner().signPDF(pdf, certDER: cert, appearance: appearance, reason: reason, signBlock: sign)
+        }
+    }
+    #endif
 
     /// The read-only report about the device in `reader` (spec/diagnostics.md §2), serialized with every
     /// other card call. No authentication and no PIN: only what `DeviceProbe.allows` knows is sent.
@@ -313,51 +537,75 @@ public final class SigningService: @unchecked Sendable {
         func disconnect() {} // The service owns the connection.
     }
 
-    /// Certificate without a PIN (reader monitor greets the holder by name).
+    /// A single-certificate caller must never pick the first container implicitly.
     public func readCertificate(reader: String? = nil) throws -> CertificateSummary {
-        let summary = try withCard(reader: reader) { card in
-            try card.selectMF()
-            try card.selectGenericADF()
-            return CertificateSummary(der: try card.readCertificate())
-        }
-        if let reader { remember(summary, in: reader) }
-        return summary
+        let summaries = try readCertificates(reader: reader)
+        guard summaries.count == 1 else { throw CardError.cardChanged }
+        return summaries[0]
     }
 
-    /// Every inserted card with its certificate (PIN-less reads; unreadable cards are skipped).
+    /// Enumerate all eligible identities in one reader session without logging in.
+    public func readCertificates(reader: String? = nil) throws -> [CertificateSummary] {
+        do {
+            return try withCredential(reader: reader) { credential in
+                let summaries = try credential.certificates()
+                if let reader { cacheLock.withLock { certificatesByReader[reader] = summaries } }
+                return summaries
+            }
+        } catch {
+            if let reader { cacheLock.withLock { certificatesByReader[reader] = nil } }
+            throw error
+        }
+    }
+
     public func listCards() -> [CardEntry] {
         let readers = readersWithCards()
-        let entries = readers.compactMap { reader in
-            (try? readCertificate(reader: reader)).map { CardEntry(reader: reader, certificate: $0) }
+        let entries = readers.flatMap { reader in
+            ((try? readCertificates(reader: reader)) ?? []).map { CardEntry(reader: reader, certificate: $0) }
         }
-        cacheLock.lock()
-        certificateByReader = certificateByReader.filter { readers.contains($0.key) }
-        cacheLock.unlock()
+        cacheLock.withLock { certificatesByReader = certificatesByReader.filter { readers.contains($0.key) } }
         return entries
     }
 
-    /// Reader holding the card with this certificate: cache first, then a fresh scan (cards move between readers).
+    /// Reader holding the requested certificate. A legacy fingerprint must identify
+    /// exactly one entry. Rescan on a cache miss because cards move between readers.
     public func reader(forCertificateSHA1 sha1: String) -> String? {
-        func cached() -> String? {
-            cacheLock.lock(); defer { cacheLock.unlock() }
-            return certificateByReader.first { $0.value.sha1Hex == sha1.lowercased() }?.key
-        }
-        if let reader = cached(), readersWithCards().contains(reader) { return reader }
-        return listCards().first { $0.certificate.sha1Hex == sha1.lowercased() }?.reader
+        let id = sha1.lowercased()
+        let cached = cachedCards(for: id)
+        if cached.count == 1, readersWithCards().contains(cached[0].reader) { return cached[0].reader }
+        let matches = listCards().filter { $0.certificate.sha1Hex == id }
+        return matches.count == 1 ? matches[0].reader : nil
     }
 
-    private func remember(_ summary: CertificateSummary, in reader: String) {
-        cacheLock.lock(); certificateByReader[reader] = summary; cacheLock.unlock()
+    private func cachedCards(for id: String) -> [CardEntry] {
+        cacheLock.withLock {
+            certificatesByReader.flatMap { reader, certificates in
+                certificates.filter { $0.sha1Hex == id }.map { CardEntry(reader: reader, certificate: $0) }
+            }
+        }
+    }
+
+    /// A website cannot introduce an identity or redirect a PIN to another reader.
+    func tokenEntry(for fingerprint: String, requestedDER: Data?) throws -> CardEntry? {
+        let candidates = cachedCards(for: fingerprint.lowercased())
+        guard candidates.contains(where: { $0.certificate.isUSBToken }) else { return nil }
+        guard candidates.count == 1, let entry = candidates.first,
+              case .token(let family) = try Route(expected: entry.certificate), tokenEnabled(family),
+              entry.certificate.der == requestedDER, entry.certificate.isCurrentlyValid,
+              readersWithCards().contains(entry.reader) else { throw CardError.cardChanged }
+        return entry
     }
 
     /// PAdES-T, same card sequence as `CosmoXCard.signPDF` (the CLI-proven path).
     /// `expectedCertificateSHA1`: the card the PIN belongs to; a different card fails with `.cardChanged`
     /// before VERIFY.
     public func signPDF(_ pdf: Data, pin: String, reader: String? = nil, expectedCertificateSHA1: String? = nil,
-                        appearance: PDFStampPlacement? = nil, expectedCertificateSHA256: String? = nil,
+                        expectedCertificate: CertificateSummary? = nil, appearance: PDFStampPlacement? = nil,
+                        expectedCertificateSHA256: String? = nil,
                         reason: PDFSignatureReason = .standard, progress: ((Step) -> Void)? = nil) throws -> Data {
         try signPDF(pdf, askingPIN: { pin }, reader: reader, expectedCertificateSHA1: expectedCertificateSHA1,
-                    appearance: appearance, expectedCertificateSHA256: expectedCertificateSHA256, reason: reason,
+                    expectedCertificate: expectedCertificate, appearance: appearance,
+                    expectedCertificateSHA256: expectedCertificateSHA256, reason: reason,
                     progress: progress)
     }
 
@@ -366,31 +614,22 @@ public final class SigningService: @unchecked Sendable {
     /// card, a card that refuses or a file that cannot be signed never costs a typed PIN. When it throws, no
     /// VERIFY is sent. The card authenticates once and the PIN goes to it once.
     public func signPDF(_ pdf: Data, askingPIN: () throws -> String, reader: String? = nil,
-                        expectedCertificateSHA1: String? = nil, appearance: PDFStampPlacement? = nil,
-                        expectedCertificateSHA256: String? = nil, reason: PDFSignatureReason = .standard,
-                        progress: ((Step) -> Void)? = nil) throws -> Data {
-        try withCard(reader: reader, progress: progress) { card in
-            try card.selectMF()
-            try card.selectGenericADF()
-            progress?(.readingCertificate)
-            let cert = try card.readCertificate()
-            if let expected = expectedCertificateSHA1, cert.sha1().hexString.lowercased() != expected.lowercased() {
-                throw CardError.cardChanged
-            }
-            if let expected = expectedCertificateSHA256, cert.sha256().hexString.lowercased() != expected.lowercased() {
-                throw CardError.cardChanged
-            }
-            let signed = try PAdESSigner().signPDF(pdf, certDER: cert, appearance: appearance, reason: reason) { digestInfo in
-                let pin = try askingPIN()
-                try card.selectGenericADF()
-                progress?(.verifyingPIN)
-                try card.verifyPIN(pin)
-                try card.selectMF()
-                try card.selectGenericADF()
-                progress?(.signing)
-                let signature = try card.sign(digestInfo: digestInfo)
-                progress?(.timestamping)
-                return signature
+                        expectedCertificateSHA1: String? = nil, expectedCertificate: CertificateSummary? = nil,
+                        appearance: PDFStampPlacement? = nil, expectedCertificateSHA256: String? = nil,
+                        reason: PDFSignatureReason = .standard, progress: ((Step) -> Void)? = nil) throws -> Data {
+        let route = try Route(expected: expectedCertificate)
+        return try withCredential(reader: reader, route: route, progress: progress) { credential in
+            let signed = try credential.withSignature(expectedSHA1: expectedCertificateSHA1,
+                                                       expectedSHA256: expectedCertificateSHA256,
+                                                       expectedDER: expectedCertificate?.der,
+                                                       expectedTokenBinding: expectedCertificate?.tokenBinding,
+                                                       expectedSignaturePIN: expectedCertificate?.usesSignaturePIN ?? false,
+                                                       askingPIN: { _ in try askingPIN() }, progress: progress) { cert, sign in
+                try PAdESSigner().signPDF(pdf, certDER: cert, appearance: appearance, reason: reason) { info in
+                    let signature = try sign(info)
+                    progress?(.timestamping)
+                    return signature
+                }
             }
             progress?(.done)
             return signed
@@ -401,21 +640,25 @@ public final class SigningService: @unchecked Sendable {
     public func signXAdES(files: [URL], format: XAdESSigner.Format, type: XAdESSigner.SigType = .detached,
                           digest: XAdESSigner.DigestAlgorithm = .sha256,
                           pin: String, reader: String? = nil, expectedCertificateSHA1: String? = nil,
+                          expectedCertificate: CertificateSummary? = nil,
                           progress: ((Step) -> Void)? = nil) throws -> Data {
-        try withCard(reader: reader, progress: progress) { card in
-            progress?(.readingCertificate)
-            let cert = try card.prepareForSigning(pin: pin, expectedCertificateSHA1: expectedCertificateSHA1)
-            try card.selectMF()
-            try card.selectGenericADF()
-            progress?(.signing)
-            let xml = try XAdESSigner().sign(
-                files: files, format: format, type: type, digest: digest, certDER: cert, chainDER: [ChainCerts.mdQSign],
-                signBlock: { bytes in try card.sign(digestInfo: digest.digestInfo(of: bytes)) },
-                tsaBlock: { data in
-                    progress?(.timestamping)
-                    return try PAdESSigner.fetchTimestampToken(data: data)
-                },
-                ocspDerBlock: { issuer, c in try XAdESSigner.fetchOCSPResponse(issuerDER: issuer, certDER: c) })
+        let route = try Route(expected: expectedCertificate)
+        try expectedCertificate?.checkTokenSignature(sha256: digest == .sha256, documentCount: files.count)
+        return try withCredential(reader: reader, route: route, progress: progress) { credential in
+            let xml = try credential.withSignature(expectedSHA1: expectedCertificateSHA1,
+                                                    expectedDER: expectedCertificate?.der,
+                                                    expectedTokenBinding: expectedCertificate?.tokenBinding,
+                                                    expectedSignaturePIN: expectedCertificate?.usesSignaturePIN ?? false,
+                                                    askingPIN: { _ in pin }, progress: progress) { cert, sign in
+                try XAdESSigner().sign(
+                    files: files, format: format, type: type, digest: digest, certDER: cert, chainDER: [ChainCerts.mdQSign],
+                    signBlock: { bytes in try sign(digest.digestInfo(of: bytes)) },
+                    tsaBlock: { data in
+                        progress?(.timestamping)
+                        return try PAdESSigner.fetchTimestampToken(data: data)
+                    },
+                    ocspDerBlock: { issuer, c in try XAdESSigner.fetchOCSPResponse(issuerDER: issuer, certDER: c) })
+            }
             progress?(.done)
             return xml
         }
@@ -469,24 +712,40 @@ public final class SigningService: @unchecked Sendable {
 struct X509Validity {
     let notBefore: Date?
     let notAfter: Date?
+    var isCurrent: Bool {
+        guard let notBefore, let notAfter else { return false }
+        let now = Date()
+        return notBefore <= now && now <= notAfter
+    }
 
     init(_ cert: Data) throws {
-        var (h, _) = try DER.header(cert, at: 0)
-        var pos = h
-        (h, _) = try DER.header(cert, at: pos)
-        pos += h
-        func skip() throws { let (hh, len) = try DER.header(cert, at: pos); pos += hh + len }
-        if cert[pos] == 0xA0 { try skip() }   // version
-        try skip()                             // serial
-        try skip()                             // signature
-        try skip()                             // issuer
-        let (vh, _) = try DER.header(cert, at: pos)
-        pos += vh                              // into Validity
+        let der = Data(cert)
+        let outer = try DER.element(der, at: 0)
+        let tbs = try DER.element(der, at: outer.content.lowerBound)
+        guard outer.tag == 0x30, tbs.tag == 0x30, tbs.range.upperBound <= outer.content.upperBound else {
+            throw CardError.signFailed("Invalid certificate validity")
+        }
+        var pos = tbs.content.lowerBound
+        func take(_ tag: UInt8, through upper: Int) throws -> Range<Int> {
+            let field = try DER.element(der, at: pos)
+            guard field.tag == tag, field.range.upperBound <= upper else {
+                throw CardError.signFailed("Invalid certificate validity")
+            }
+            pos = field.range.upperBound
+            return field.content
+        }
+        let end = tbs.content.upperBound
+        if pos < end, der[pos] == 0xA0 { _ = try take(0xA0, through: end) }
+        _ = try take(0x02, through: end)
+        _ = try take(0x30, through: end)
+        _ = try take(0x30, through: end)
+        let validity = try take(0x30, through: end)
+        pos = validity.lowerBound
         func time() throws -> Date? {
-            let tag = cert[pos]
-            let (th, len) = try DER.header(cert, at: pos)
-            let text = String(decoding: cert.subdata(in: (pos + th)..<(pos + th + len)), as: UTF8.self)
-            pos += th + len
+            guard pos < validity.upperBound, der[pos] == 0x17 || der[pos] == 0x18 else { return nil }
+            let tag = der[pos]
+            let bytes = try take(tag, through: validity.upperBound)
+            let text = String(decoding: der[bytes], as: UTF8.self)
             let f = DateFormatter()
             f.locale = Locale(identifier: "en_US_POSIX")
             f.timeZone = TimeZone(identifier: "UTC")
@@ -495,5 +754,6 @@ struct X509Validity {
         }
         notBefore = try time()
         notAfter = try time()
+        guard pos == validity.upperBound else { throw CardError.signFailed("Invalid certificate validity") }
     }
 }

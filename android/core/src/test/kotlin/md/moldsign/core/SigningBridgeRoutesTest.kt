@@ -6,6 +6,7 @@ import org.junit.After
 import org.junit.Assert.assertArrayEquals
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
 import java.security.cert.X509Certificate
@@ -84,6 +85,10 @@ class SigningBridgeRoutesTest {
     private fun signBody(data: ByteArray = pdf, contentType: String = "pdf", sha1Cert: ByteArray? = cert.der) =
         """{"data":"${Base64.getEncoder().encodeToString(data)}","contentType":"$contentType","signFormat":"PAdES-T",""" +
             """"signatureType":"Embedded","algorithm":"SHA256","certificate":{"certificateBase64":"${sha1Cert?.let { Base64.getEncoder().encodeToString(it) }.orEmpty()}"},"pin":""}"""
+
+    private fun pdfBodyWithSelectors(vararg selectors: String?): String =
+        (listOf("\"data\":\"${Base64.getEncoder().encodeToString(pdf)}\"", "\"contentType\":\"pdf\"") +
+            selectors.filterNotNull()).joinToString(prefix = "{", postfix = "}")
 
     private fun BridgeResponse.header(name: String) = headers.firstOrNull { it.first.equals(name, ignoreCase = true) }?.second
 
@@ -261,6 +266,160 @@ class SigningBridgeRoutesTest {
     }
 
     @Test
+    fun renewedCredentialsOnOneTokenAreDistinctAndRequireAnExactUniqueSelection() {
+        val choices = listOf(SimulatedEPass2003.first, SimulatedEPass2003.second).map {
+            BridgeCard("token", CertificateSummary.parse(it.certificate).copy(isEPass2003 = true))
+        }
+        val selected = choices.last()
+        val asked = IntArray(1)
+        val accepting = FakeService(selected.certificate)
+        val r = routes(askPin(counter = asked), choices, accepting)
+        val listed = MiniJson.parse(r.handle(request("GET", "/certificates")).text()).list("certificateModel")
+        assertEquals(2, listed.map { it.str("label") }.distinct().size)
+        assertEquals(choices.map { it.certificate.sha1Hex }, listed.map { it.str("certificateId") })
+        fun sign(bridge: SigningBridgeRoutes, der: ByteArray?): Int {
+            val id = sessionOf(bridge.handle(request("POST", "/sign/data", body = signBody(sha1Cert = der))))
+            return bridge.handle(request("GET", "/sign/data/PKCS11/$id/Any")).status
+        }
+        assertEquals(400, sign(r, null))
+        assertEquals(400, sign(r, cert.der))
+        val duplicate = routes(askPin(counter = asked),
+            choices + BridgeCard("other-reader", selected.certificate), accepting)
+        assertEquals(400, sign(duplicate, selected.der))
+        assertEquals(0, asked[0])
+        assertEquals(200, sign(r, selected.der))
+        assertEquals(1, asked[0])
+    }
+
+    @Test
+    fun flatCertificateSelectsOnlyTheMatchingCredentialAndMustAgreeWithTheModel() {
+        val cards = listOf(SimulatedEPass2003.first, SimulatedEPass2003.second).map {
+            BridgeCard("token", CertificateSummary.parse(it.certificate).copy(isEPass2003 = true))
+        }
+        val selected = cards.last()
+        val asked = IntArray(1)
+        val r = routes(askPin(counter = asked), cards, FakeService(selected.certificate))
+        fun encoded(der: ByteArray) = MiniJson.quote(Base64.getEncoder().encodeToString(der))
+        val target = encoded(selected.der)
+        val other = encoded(cards.first().der)
+        fun submit(flat: String, nested: String? = null, id: String? = null): BridgeResponse {
+            val body = pdfBodyWithSelectors(
+                "\"certificateBase64\":$flat",
+                nested?.let { "\"certificate\":{\"certificateBase64\":$it}" },
+                id?.let { "\"certificateId\":${MiniJson.quote(it)}" },
+            )
+            return r.handle(request("POST", "/sign/data", body = body))
+        }
+        fun rejected(response: BridgeResponse) {
+            assertEquals(400, response.status)
+            assertNull(response.header("sessionId"))
+        }
+        for (bad in listOf("7", "null", "{}", MiniJson.quote(""), MiniJson.quote("  "), MiniJson.quote("!"),
+            encoded(byteArrayOf(1, 2, 3)), encoded(selected.der + byteArrayOf(0)))) {
+            rejected(submit(bad))
+            rejected(submit(bad, target))
+        }
+        rejected(submit(target, other))
+        rejected(submit(other, target))
+        rejected(submit(target, MiniJson.quote("")))
+        rejected(submit(target, id = cards.first().certificate.sha1Hex))
+        assertEquals(0, asked[0])
+        for (created in listOf(submit(target), submit(target, target, selected.certificate.sha1Hex))) {
+            assertEquals(201, created.status)
+            assertEquals(200, r.handle(request("GET", "/sign/data/PKCS11/${sessionOf(created)}/Any")).status)
+        }
+        assertEquals(2, asked[0])
+    }
+
+    @Test
+    fun certificateIdMustMatchTheProvidedDerBeforeCreatingASession() {
+        val cards = listOf(SimulatedEPass2003.first, SimulatedEPass2003.second).map {
+            BridgeCard("token", CertificateSummary.parse(it.certificate).copy(isEPass2003 = true))
+        }
+        val target = cards.last()
+        val asked = IntArray(1)
+        val r = routes(askPin(counter = asked), cards, FakeService(target.certificate))
+        fun submit(nested: String?, topLevel: String? = null, der: ByteArray? = target.der): BridgeResponse {
+            var body = signBody(sha1Cert = der)
+            if (nested != null) body = body.replace(
+                "\"certificateBase64\":", "\"certificateId\":$nested,\"certificateBase64\":")
+            if (topLevel != null) body = "{\"certificateId\":$topLevel," + body.drop(1)
+            return r.handle(request("POST", "/sign/data", body = body))
+        }
+        fun rejected(response: BridgeResponse) {
+            assertEquals(400, response.status)
+            assertNull(response.header("sessionId"))
+        }
+        val correct = MiniJson.quote(target.certificate.sha1Hex.uppercase())
+        val lowercase = MiniJson.quote(target.certificate.sha1Hex.lowercase())
+        val conflicting = MiniJson.quote(cards.first().certificate.sha1Hex)
+        for (invalid in listOf("7", "null", MiniJson.quote(""), MiniJson.quote("   "), conflicting)) {
+            rejected(submit(invalid))
+            rejected(submit(correct, invalid))
+        }
+        rejected(submit(conflicting, correct))
+        rejected(submit(null, correct, der = null))
+        assertEquals(0, asked[0])
+        for ((nested, topLevel) in listOf(lowercase to null, null to correct, correct to lowercase)) {
+            val created = submit(nested, topLevel)
+            assertEquals(201, created.status)
+            assertEquals(200, r.handle(request("GET", "/sign/data/PKCS11/${sessionOf(created)}/Any")).status)
+        }
+        assertEquals(3, asked[0])
+    }
+
+    @Test
+    fun tokenPinAndStampApprovalAreNeverReusedByThePortal() {
+        checkTokenConsent(cert.copy(isEPass2003 = true))
+        checkTokenConsent(cert.copy(isIDPrime = true))
+        checkTokenConsent(cert.copy(isIDPrime = true, usesSignaturePin = true))
+    }
+
+    private fun checkTokenConsent(token: CertificateSummary) {
+        val asked = IntArray(1)
+        var previews = 0
+        val r = SigningBridgeRoutes(FakeService(token), { listOf(BridgeCard("token", token)) },
+            askPin(counter = asked), pollTimeoutMs = 10_000,
+            previewPdf = { _, _, _ -> previews++; PdfStampDecision.Proceed(null) }).also { closeables += it }
+        val first = sessionOf(r.handle(request("POST", "/sign/data", body = signBody())))
+        assertEquals(200, r.handle(request("GET", "/sign/data/PKCS11/$first/Any", query = "keep_pin_session=1")).status)
+        val second = sessionOf(r.handle(request("POST", "/sign/data", query = "use_pin_session=$first", body = signBody())))
+        assertEquals(200, r.handle(request("GET", "/sign/data/PKCS11/$second/Any")).status)
+        assertEquals(2, asked[0])
+        assertEquals(2, previews)
+    }
+
+    @Test
+    fun malformedCertificateCannotFallBackToTheOnlyConnectedToken() {
+        val token = cert.copy(isEPass2003 = true)
+        val asked = IntArray(1)
+        val r = routes(askPin(counter = asked), listOf(BridgeCard("token", token)), FakeService(token))
+        for (invalid in listOf(
+            "false", """{"certificateBase64":"!"}""", """{"certificateBase64":7}""",
+            """{"certificateId":"${token.sha1Hex}"}""",
+            """{"certificateId":"${token.sha1Hex}","certificateBase64":""}""",
+        )) {
+            val body = signBody(sha1Cert = null).replace("""{"certificateBase64":""}""", invalid)
+            assertEquals(400, r.handle(request("POST", "/sign/data", body = body)).status)
+        }
+        assertEquals(0, asked[0])
+    }
+
+    @Test
+    fun tokenSwapBeforeConsentFailsEvenWithTheSameSummaryFingerprint() {
+        val token = cert.copy(isEPass2003 = true)
+        val signature = cert.copy(isIDPrime = true, usesSignaturePin = true)
+        for ((selected, live) in listOf(token to cert, token to token.copy(der = TestCertificates.mdTrustCa),
+            signature to token, signature to signature.copy(usesSignaturePin = false))) {
+            val asked = IntArray(1)
+            val r = routes(askPin(counter = asked), listOf(BridgeCard("token", selected)), FakeService(live))
+            val id = sessionOf(r.handle(request("POST", "/sign/data", body = signBody())))
+            assertEquals(400, r.handle(request("GET", "/sign/data/PKCS11/$id/Any")).status)
+            assertEquals(0, asked[0])
+        }
+    }
+
+    @Test
     fun aPollWithoutKeepEndsThePinSession() {
         val asked = IntArray(1)
         val r = routes(askPin(counter = asked))
@@ -276,9 +435,11 @@ class SigningBridgeRoutesTest {
     @Test
     fun noCertificateMeansTheOnlyConnectedCard() {
         val r = routes(askPin())
-        val id = sessionOf(r.handle(request("POST", "/sign/data", body = signBody(sha1Cert = null))))
-
-        assertEquals(200, r.handle(request("GET", "/sign/data/PKCS11/$id/Any")).status)
+        for (model in listOf(null, "null", "\"\"", "{}", """{"certificateBase64":""}""")) {
+            val body = pdfBodyWithSelectors(model?.let { "\"certificate\":$it" })
+            val id = sessionOf(r.handle(request("POST", "/sign/data", body = body)))
+            assertEquals(200, r.handle(request("GET", "/sign/data/PKCS11/$id/Any")).status)
+        }
 
         val two = routes(askPin(), cards = listOf(card, BridgeCard("reader-2", CertificateSummary.parse(TestCertificates.mdTrustCa))))
         val ambiguous = sessionOf(two.handle(request("POST", "/sign/data", body = signBody(sha1Cert = null))))

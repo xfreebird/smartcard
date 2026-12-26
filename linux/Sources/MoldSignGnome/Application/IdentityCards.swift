@@ -278,7 +278,7 @@ final class IdentityCards {
     }
 
     func savePIN(_ pin: String, for cert: Certificate, completion: @escaping (Bool) -> Void) {
-        guard begin() else { return completion(false) }
+        guard !cert.isUSBToken, begin() else { return completion(false) }
         let pins = self.pins
         queue.async { [weak self] in
             let saved = (try? pins.save(pin, certID: cert.sha1Hex, holder: cert.holder)) != nil

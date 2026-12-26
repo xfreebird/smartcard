@@ -17,6 +17,10 @@ internal data class SigningCard(
     }
 
     fun matches(other: SigningCard): Boolean {
+        // A USB credential belongs to its exact slot and insertion, even if a second
+        // reader presents the same certificate. It cannot become a saved eID page.
+        if (reader?.choices?.isNotEmpty() == true || certificate?.isUsbToken == true ||
+            other.reader?.choices?.isNotEmpty() == true || other.certificate?.isUsbToken == true) return key == other.key
         val der = certificate?.der
         if (der != null) return der.contentEquals(other.certificate?.der)
         // A still-reading slot and a demo card have no DER. Never match by name or reader ID alone.
@@ -47,9 +51,17 @@ internal fun signingCards(
     // "Another card" is the first NFC page and the safe starting point with no chosen profile.
     if (nfc && !demo) pages.add(SigningCard())
     if (!nfc || demo) {
-        for (reader in wallet.cards) {
+        for (slot in wallet.cards) {
+            // A local choice lasts only for this particular discovery result. A reread
+            // creates a fresh choices list even when the card was not unplugged.
+            val reader = choice?.reader?.takeIf {
+                it.readerId == slot.readerId && it.generation == slot.generation &&
+                    slot.choices.isNotEmpty() && it.choices === slot.choices &&
+                    it.certificate != null && slot.choices.any { candidate -> candidate === it.certificate }
+            } ?: slot
             val der = reader.certificate?.der?.takeIf { reader.isReady }
-            val saved = der?.let { known.firstOrNull { der.contentEquals(it.der) } }
+            val saved = der?.takeUnless { reader.certificate?.isUsbToken == true }
+                ?.let { known.firstOrNull { der.contentEquals(it.der) } }
             val card = SigningCard(reader, saved)
             val duplicate = if (der != null) pages.indexOfFirst { it.matches(card) } else -1
             if (duplicate < 0) pages.add(card)

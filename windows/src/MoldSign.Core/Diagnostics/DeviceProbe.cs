@@ -3,8 +3,8 @@ using System.Globalization;
 namespace MoldSign.Core;
 
 /// <summary>
-/// A report about the device in the reader for people who help us support more devices: the Feitian ePass2003
-/// and SafeNet tokens the vendor suite supports and we do not drive yet (spec/diagnostics.md §2). Port of the
+/// A report about the device in the reader for people who help us support more devices. For ACS CryptoMate64,
+/// report only the masked ATR and family without sending commands or cycling power. Port of the
 /// Swift <c>DeviceProbe</c>; <c>spec/diagnostics/vectors.json</c> holds what both must write.
 /// <para>
 /// The probe is read-only by construction. Every command passes <see cref="Allows"/>, which knows SELECT,
@@ -79,15 +79,18 @@ public static class DeviceProbe
             session.Lines.Add("eSemnBun device probe " + Version.ToString(CultureInfo.InvariantCulture));
             session.Lines.Add("atr " + (atr is null ? "-" : Hex.Encode(TokenRecognizer.DiagnosticAtr(atr))));
             session.Lines.Add("family " + (family?.Id() ?? "-"));
-            session.ReadDataObjects();
-            session.ReadFileSystem();
-            session.SelectApplications();
+            if (family != TokenFamily.CryptoMate64)
+            {
+                session.ReadDataObjects();
+                session.ReadFileSystem();
+                session.SelectApplications();
+            }
             session.Summarize(atr, family);
         }
         finally { transport.EndExclusive(); }
         session.Lines.Add("# end");
         session.Lines.Add("commands " + session.Sent.ToString(CultureInfo.InvariantCulture));
-        session.Lines.Add("power-cycle " + (transport.PowerCycle() ? "yes" : "no"));
+        session.Lines.Add("power-cycle " + (family != TokenFamily.CryptoMate64 && transport.PowerCycle() ? "yes" : "no"));
         DiagnosticLog.Shared.Record("device.probe", ("family", DiagnosticValue.Code(family?.Id() ?? "unknown")),
             ("result", DiagnosticValue.Code(session.Result)), ("commands", DiagnosticValue.Int(session.Sent)));
         return string.Join("\n", session.Lines) + "\n";
@@ -116,7 +119,7 @@ public static class DeviceProbe
             }
             Lines.Add("# summary");
             Lines.Add("atr-match " + match);
-            Lines.Add("token-signing " + (family is null ? "not-tested" : "unsupported"));
+            Lines.Add("token-signing " + (TokenRecognizer.SupportsSigning(atr) ? "experimental" : family is null ? "not-tested" : "unsupported"));
             Lines.Add("applications " + (_applications.Count == 0 ? "-" : string.Join(",", _applications)));
             Lines.Add("result " + Result);
         }

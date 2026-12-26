@@ -37,8 +37,15 @@ public class TokenRecognitionTests
         foreach (var vector in vectors)
         {
             var expected = vector.GetProperty("family").ValueKind == JsonValueKind.Null ? null : vector.GetProperty("family").GetString();
-            var actual = TokenRecognizer.Family(Hex.Decode(vector.GetProperty("atr").GetString()!))?.Id();
+            var atr = Hex.Decode(vector.GetProperty("atr").GetString()!);
+            var actual = TokenRecognizer.Family(atr)?.Id();
             Assert.Equal(expected, actual);
+            if (expected == "idprime")
+            {
+                var profile = vector.TryGetProperty("profile", out var value) ? value.GetString() : null;
+                Assert.Equal(profile, TokenRecognizer.IDPrimeProfileFor(atr)?.ToString(), ignoreCase: true);
+                Assert.Equal(profile is not null, TokenRecognizer.SupportsSigning(atr));
+            }
         }
         Assert.Null(TokenRecognizer.Family(null));
     }
@@ -109,16 +116,32 @@ public class TokenRecognitionTests
     }
 
     [Fact]
-    public void Derived_preferences_survive_a_save()
+    public void Native_usb_defaults_on_without_granting_either_installed_client()
     {
         var path = Path.Combine(Path.GetTempPath(), $"esemnbun-prefs-{Guid.NewGuid():N}.json");
         try
         {
             var store = new DesktopPreferenceStore(path);
-            store.Save(new AppLikePreferences { ExperimentalTokensEnabled = true });
-
-            Assert.True(store.Load<AppLikePreferences>().ExperimentalTokensEnabled);
-            Assert.NotNull(store.Load<DesktopPreferences>());
+            var fresh = store.Load<AppLikePreferences>();
+            Assert.True(fresh.ExperimentalTokensEnabled);
+            Assert.False(fresh.SafeNetClientEnabled);
+            Assert.False(fresh.CryptoMateClientEnabled);
+            File.WriteAllText(path, """{"SafeNetClientEnabled":true,"CryptoMateClientEnabled":true}""");
+            var older = store.Load<AppLikePreferences>();
+            Assert.True(older.ExperimentalTokensEnabled);
+            Assert.False(older.SafeNetClientEnabled);
+            Assert.False(older.CryptoMateClientEnabled);
+            older.ExperimentalTokensEnabled = false;
+            store.Save(older);
+            Assert.False(store.Load<AppLikePreferences>().ExperimentalTokensEnabled);
+            Assert.False(store.Load<DesktopPreferences>().ExperimentalTokensEnabled);
+            older.ExperimentalTokensEnabled = true;
+            older.SafeNetClientEnabled = true;
+            store.Save(older);
+            var enabled = store.Load<AppLikePreferences>();
+            Assert.True(enabled.ExperimentalTokensEnabled);
+            Assert.True(enabled.SafeNetClientEnabled);
+            Assert.False(enabled.CryptoMateClientEnabled);
         }
         finally
         {
@@ -126,10 +149,7 @@ public class TokenRecognitionTests
         }
     }
 
-    private sealed class AppLikePreferences : DesktopPreferences
-    {
-        public bool ExperimentalTokensEnabled { get; set; }
-    }
+    private sealed class AppLikePreferences : DesktopPreferences { }
 
     /// <summary>No <see cref="ICardTransport.Atr"/> member: the interface default (no ATR known).</summary>
     private sealed class PlainTransport : ICardTransport

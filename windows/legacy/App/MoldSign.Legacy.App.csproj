@@ -1,0 +1,41 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <OutputType>WinExe</OutputType>
+    <TargetFramework>net461</TargetFramework>
+    <Platforms>x86;x64</Platforms>
+    <PlatformTarget>$(Platform)</PlatformTarget>
+    <PlatformTarget Condition="'$(Platform)' == 'AnyCPU' or '$(Platform)' == ''">x86</PlatformTarget>
+    <LegacyPdfium>$(MoldSignRepoRoot)/.local/pdfium/$(PlatformTarget)</LegacyPdfium>
+    <AssemblyName>eSemnBun</AssemblyName>
+    <RootNamespace>MoldSign.Legacy</RootNamespace>
+    <ApplicationIcon>../../src/MoldSign.App/Assets/AppIcon.ico</ApplicationIcon>
+    <ApplicationManifest>app.manifest</ApplicationManifest>
+    <AutoGenerateBindingRedirects>true</AutoGenerateBindingRedirects>
+    <IsPackable>false</IsPackable>
+  </PropertyGroup>
+  <ItemGroup>
+    <Reference Include="System.Drawing" />
+    <Reference Include="System.Windows.Forms" />
+    <Reference Include="WindowsBase" />
+    <Reference Include="PresentationCore" />
+    <Reference Include="PresentationFramework" />
+    <Reference Include="System.Xaml" />
+    <Reference Include="System.Xml.Linq" />
+    <ProjectReference Include="../Core/MoldSign.Legacy.Core.csproj" />
+  </ItemGroup>
+  <Target Name="ValidateDesktopArchitecture" BeforeTargets="PrepareForBuild">
+    <Error Condition="'$(PlatformTarget)' != 'x86' and '$(PlatformTarget)' != 'x64'"
+           Text="Build the Windows legacy app with -p:Platform=x86 or -p:Platform=x64." />
+  </Target>
+  <ItemGroup>
+    <EmbeddedResource Include="../../src/MoldSign.App/Strings/ro-RO/Resources.resw" LogicalName="Strings.ro-RO.resw" />
+    <EmbeddedResource Include="../../src/MoldSign.App/Strings/en-US/Resources.resw" LogicalName="Strings.en-US.resw" />
+    <EmbeddedResource Include="../../src/MoldSign.App/Strings/ru-RU/Resources.resw" LogicalName="Strings.ru-RU.resw" />
+    <EmbeddedResource Include="$(MoldSignRepoRoot)/spec/browser/icons/*.png" LogicalName="BrowserIcons.%(Filename)%(Extension)" />
+    <EmbeddedResource Include="../../src/MoldSign.App/Assets/EPass2003.png;../../src/MoldSign.App/Assets/SafeNet.png" LogicalName="CardArt.%(Filename)%(Extension)" />
+  </ItemGroup>
+  <ItemGroup Condition="Exists('$(LegacyPdfium)/native/pdfium.dll') and Exists('$(LegacyPdfium)/licenses/LICENSE') and Exists('$(LegacyPdfium)/licenses/pdfium.txt')">
+    <Content Include="$(LegacyPdfium)/native/pdfium.dll" Link="native/pdfium.dll" CopyToOutputDirectory="PreserveNewest" />
+    <Content Include="$(LegacyPdfium)/licenses/*" Link="licenses/%(Filename)%(Extension)" CopyToOutputDirectory="PreserveNewest" />
+  </ItemGroup>
+</Project>

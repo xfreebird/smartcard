@@ -1,6 +1,7 @@
 package md.moldsign.app.ui
 
 import androidx.lifecycle.ViewModelProvider
+import androidx.lifecycle.ViewModelStore
 import md.moldsign.app.MainActivity
 import md.moldsign.app.R
 import md.moldsign.app.application.AppContainer
@@ -12,6 +13,7 @@ import md.moldsign.app.testing.FakeMediaStore
 import md.moldsign.app.testing.FakeReaderGateway
 import md.moldsign.app.testing.FakeSigningService
 import md.moldsign.app.testing.awaitMain
+import md.moldsign.app.testing.mainViewModel
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotNull
@@ -142,11 +144,12 @@ class DemoIsolationTest : AppUiTest() {
         val signing = FakeSigningService()
         val readers = FakeReaderGateway()
         val container = AppContainer(app, signingFactory = { signing }, readerFactory = { _, _ -> readers })
+        val models = ViewModelStore()
         container.start()
         try {
             md.moldsign.app.testing.awaitReadyCard(container)
             val documents = FakeDocumentAccess()
-            val vm = MainViewModel(app, documents = documents, container = container)
+            val vm = models.mainViewModel(app, documents, container)
             vm.selectSigningMethod(MainViewModel.SigningMethod.Reader)
             vm.addForSigning(listOf(documents.add("contract.pdf"), documents.add("note.txt", "note".toByteArray())))
             awaitMain { vm.signItems.value.size == 2 }
@@ -164,7 +167,10 @@ class DemoIsolationTest : AppUiTest() {
             val visible = (vm.signedResults.value.map { it.first } + container.activity.entries.value.flatMap { listOf(it.title, it.subtitle) })
             visible.forEach { text -> demoNotices.forEach { assertFalse("'$text' contains '$it'", text.contains(it)) } }
             assertFalse(container.isDemo)
-        } finally { container.stop() }
+        } finally {
+            models.clear()
+            container.stop()
+        }
     }
 
     @Test fun screenshotFixturesNeverReplaceThePersistedHistory() {

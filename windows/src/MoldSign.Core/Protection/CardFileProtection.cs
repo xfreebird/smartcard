@@ -36,11 +36,11 @@ internal sealed record DirectoryNode(byte Tag,byte[] Content,List<DirectoryNode>
             if(length>end-position) throw new CryptographicException("Truncated card metadata.");
             var start=position;var boundary=position+(int)length;List<DirectoryNode> children=[];
             if((tag&32)!=0) {while(position<boundary) children.Add(Read(boundary,depth+1));} else position=boundary;
-            return new(tag,input[start..boundary],children);
+            return new(tag,input.AsSpan(start,boundary-start).ToArray(),children);
         }
         List<DirectoryNode> result=[];
         while(position<input.Length) {
-            if(input[position]==0) {if(input[position..].Any(b=>b!=0)) throw new CryptographicException("Invalid directory padding.");break;}
+            if(input[position]==0) {if(input.AsSpan(position).ContainsAnyExcept((byte)0)) throw new CryptographicException("Invalid directory padding.");break;}
             result.Add(Read(input.Length,0));if(result.Count>128) throw new CryptographicException("Too many card objects.");
         }
         return result;

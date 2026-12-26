@@ -166,7 +166,11 @@ public sealed class PhoneSignerComputer
             var session = SessionFor(card) ?? throw new OperationCanceledException();
             var bytes = await session.RequestPreviewAsync(card.Certificate.Der, cancelled);
             if (ReferenceEquals(SessionFor(card), session)) return bytes;
+#if NETFRAMEWORK
+            CryptographicOperations.ZeroMemory(bytes);
+#else
             System.Security.Cryptography.CryptographicOperations.ZeroMemory(bytes);
+#endif
             throw new OperationCanceledException();
         }, cancellation);
 

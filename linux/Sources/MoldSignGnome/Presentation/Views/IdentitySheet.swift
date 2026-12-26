@@ -38,9 +38,13 @@ final class IdentitySheet {
     }
 
     private var current: Bool { !closed && !invalidated && generation == directory.lockGeneration }
+    private var identityReaders: [CardSlot] {
+        controller.cards.filter { !$0.isUSBToken }
+    }
     private var slot: CardSlot? {
-        if let id = requestedID { return controller.cards.first { $0.certificate?.sha1Hex == id } }
-        return controller.cards.first { $0.key == slotKey } ?? controller.selectedCard
+        let available = identityReaders
+        if let id = requestedID { return available.first { $0.certificate?.sha1Hex == id } }
+        return available.first { $0.key == slotKey } ?? available.first { $0.key == controller.selectedCard?.key } ?? available.first
     }
     private var certificate: IdentityCards.Certificate? {
         let cert = phone ? (controller.identitySession == nil ? nil : controller.phone.certificate) : slot?.certificate
@@ -216,7 +220,7 @@ final class IdentitySheet {
     }
 
     private func renderForm() {
-        let available = controller.cards.compactMap { $0.certificate == nil ? nil : $0 }
+        let available = identityReaders.filter { $0.certificate != nil }
         let selection = phone ? PhoneCardSelection(controller) : nil
         let connected = selection != nil
         let busy = controller.isSigning || controller.bridgeSigning || directory.busy || controller.phone.stage != nil
@@ -287,8 +291,9 @@ final class IdentitySheet {
         if available.isEmpty && form.allSatisfy(\.isEmpty) {
             let info = adw_status_page_new()!
             adw_status_page_set_icon_name(info.opaque, "avatar-default-symbolic")
-            adw_status_page_set_title(info.opaque, escapeMarkup(controller.status.title))
-            adw_status_page_set_description(info.opaque, escapeMarkup(controller.status.subtitle))
+            let token = controller.selectedCard?.isUSBToken == true
+            adw_status_page_set_title(info.opaque, escapeMarkup(token ? L10n.text(.ui_insert_the_card) : controller.status.title))
+            adw_status_page_set_description(info.opaque, escapeMarkup(token ? L10n.text(.linux_cards_hint) : controller.status.subtitle))
             append(body, info)
             return
         }

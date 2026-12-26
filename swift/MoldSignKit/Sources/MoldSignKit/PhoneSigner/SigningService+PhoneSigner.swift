@@ -8,22 +8,20 @@ extension SigningService {
     /// before VERIFY, the PIN is sent once, and the result is checked against that certificate before it
     /// is returned. Same card order as the browser-bridge signature (docs/09 §3.1b).
     public func signDigestInfo(_ digestInfo: Data, pin: String, reader: String? = nil, expectedCertificateDER: Data,
+                               expectedEPass2003: Bool = false, expectedIDPrime: Bool = false,
+                               expectedSignaturePIN: Bool = false,
                                progress: ((Step) -> Void)? = nil) throws -> Data {
-        guard PhoneSignerDigestPolicy.algorithm(of: digestInfo) != nil else {
+        guard let algorithm = PhoneSignerDigestPolicy.algorithm(of: digestInfo),
+              !expectedIDPrime || algorithm == .sha256 else {
             throw PhoneSignerFailure(.invalidRequest)
         }
-        return try withCard(reader: reader, progress: progress) { card in
-            try card.selectMF()
-            try card.selectGenericADF()
-            progress?(.readingCertificate)
-            guard try card.readCertificate() == expectedCertificateDER else { throw CardError.cardChanged }
-            try card.selectGenericADF()
-            progress?(.verifyingPIN)
-            try card.verifyPIN(pin)
-            try card.selectMF()
-            try card.selectGenericADF()
-            progress?(.signing)
-            let signature = try card.sign(digestInfo: digestInfo)
+        let route = try Route(ePass2003: expectedEPass2003, idPrime: expectedIDPrime)
+        return try withCredential(reader: reader, route: route, progress: progress) { credential in
+            let signature = try credential.withSignature(expectedDER: expectedCertificateDER,
+                                                          expectedSignaturePIN: expectedSignaturePIN,
+                                                          askingPIN: { _ in pin }, progress: progress) { _, sign in
+                try sign(digestInfo)
+            }
             guard PhoneSignerDigestPolicy.verify(signature: signature, digestInfo: digestInfo,
                                                  certificateDER: expectedCertificateDER) else {
                 throw CardError.signFailed("The card returned a signature that does not verify")

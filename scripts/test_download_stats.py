@@ -65,6 +65,9 @@ class GitHubTests(unittest.TestCase):
         expected = {'eSemnBun-0.2.21.apk': 'android', 'eSemnBun-0.2.21.dmg': 'macos',
                     'esemnbun-0.2.21-macos-universal.tar.gz': 'macos', 'eSemnBun-0.2.21-x64.msi': 'windows',
                     'esemnbun-cli-0.2.21-windows-x64.zip': 'windows', 'esemnbun-cli.0.2.21.nupkg': 'windows',
+                    'eSemnBun-Windows7-0.2.24-x86.msi': 'windows', 'eSemnBun-Windows7-0.2.24-x64.msi': 'windows',
+                    'eSemnBun-Windows7-0.2.24.zip': 'windows',
+                    'eSemnBun-Windows7-8-8.1-0.2.24.zip': 'windows',
                     'eSemnBun-0.2.21.msix': 'windows', 'esemnbun_0.2.21-1_amd64.deb': 'linux',
                     'esemnbun-cli-0.2.21-1.x86_64.rpm': 'linux', 'eSemnBun-0.2.21.flatpak': 'linux',
                     'esemnbun-0.2.21-linux-x86_64.tar.gz': 'linux', 'SHA256SUMS.txt': None,
@@ -72,6 +75,23 @@ class GitHubTests(unittest.TestCase):
                     'esemnbun-package-definitions.zip': None}
         for name, platform in expected.items():
             self.assertEqual(stats.platform_of(name), platform, name)
+
+    def test_both_windows_editions_and_architectures_share_one_historic_event_total(self):
+        state = {}
+        first = stats.github([release((1, 'eSemnBun-0.2.21-x64.msi', 10),
+                                     (2, 'eSemnBun-Windows7-0.2.24-x86.msi', 2),
+                                     (3, 'eSemnBun-Windows7-0.2.24-x64.msi', 3),
+                                     (4, 'eSemnBun-Windows7-0.2.24.zip', 5))], state)
+        # The ZIP is one download event, regardless of the two installers inside it.
+        self.assertEqual(first, {'android': 0, 'macos': 0, 'windows': 20, 'linux': 0})
+        self.assertNotIn('windows-legacy', first)
+        # Removed/replaced release files retain their counts; an unchanged file is never added twice.
+        second = stats.github([release((1, 'eSemnBun-0.2.21-x64.msi', 9),
+                                      (4, 'eSemnBun-Windows7-0.2.24.zip', 6),
+                                      (5, 'eSemnBun-Windows7-8-8.1-0.2.25-x86.msi', 1))], state)
+        self.assertEqual(second['windows'], 22)
+        self.assertEqual(len(state['assets']), 5)
+        self.assertIsNone(stats.platform_of('eSemnBun-Windows7-not-an-installer.zip'))
 
     def test_a_deleted_file_keeps_its_last_count_and_no_count_goes_down(self):
         state = {}

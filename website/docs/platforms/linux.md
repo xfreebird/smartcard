@@ -23,6 +23,19 @@ Choose what you want to do. Each task has its own short illustrated guide.
 
 To sign, use your eID and its signing PIN. A saved photo is optional. Verification works without the card.
 
-Install the desktop package for your distribution and architecture from [Downloads](/downloads/), then open eSemnBun from your application launcher. DEB/RPM/Flatpak desktop downloads open a graphical app; the package-manager CLI feeds and terminal archives install command-line tools. See the [Linux CLI guide](./linux-cli.md) for terminal commands. Ubuntu 24.04/Fedora are supported desktop targets; check the chosen package’s requirements. Use a compatible USB reader or a [paired phone](./linux/signing.md) with NFC. The private signing key remains on the card.
+Install the x86-64 desktop package for your distribution from [Downloads](/downloads/), then open eSemnBun from your application launcher. DEB/RPM/Flatpak desktop downloads open a graphical app; the package-manager CLI feeds and terminal archives install command-line tools. See the [Linux CLI guide](./linux-cli.md) for terminal commands. Use a compatible USB reader or a [paired phone](./linux/signing.md) with NFC. The private signing key remains on the card.
 
 The host needs a running PC/SC service and CCID driver. Ubuntu: `sudo apt install pcscd libccid`. Fedora: `sudo dnf install pcsc-lite pcsc-lite-ccid`. Enable socket activation with `sudo systemctl enable --now pcscd.socket`. Run the desktop app in your graphical session; SSH reader-access policy can differ.
+
+**Minimum requirements for the 0.2.21 x86-64 downloads**
+
+| Edition | Minimum system or runtime |
+| --- | --- |
+| Native desktop DEB | Ubuntu 24.04+ / Debian 13+; GTK 4.14+, libadwaita 1.5+ and WebKitGTK 6.0 |
+| Native desktop RPM | Fedora 40+ |
+| CLI DEB / RPM | Ubuntu 24.04+ / Debian 13+ (DEB); Fedora 39+ (RPM) |
+| CLI TAR.GZ | glibc 2.38+, libstdc++ with GLIBCXX 3.4.30+, OpenSSL 3, zlib and pcsc-lite (`libpcsclite.so.1`); not Alpine/musl |
+| Project’s Arch CLI package feed | glibc 2.39+ |
+| Flatpak desktop | Flatpak and the GNOME 51 runtime, plus PC/SC on the host. A minimum host distribution version has not been verified. |
+
+All published Linux downloads are x86-64 only. These are package and library requirements checked in the published 0.2.21 downloads, not a test matrix for every distribution version. Source builds can have different requirements.

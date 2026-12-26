@@ -12,7 +12,9 @@ import md.moldsign.core.ConsentResult
 import md.moldsign.core.CertificateSummary
 
 data class PinRequest(val requester: String?, val documentNames: List<String>, val format: String,
-    val certificate: CertificateSummary?, val attemptsLeft: Int? = null)
+    val certificate: CertificateSummary?, val attemptsLeft: Int? = null) {
+    val isUsbToken: Boolean get() = certificate?.isUsbToken == true
+}
 class PinToSave(val certificate: CertificateSummary, val pin: CharArray)
 
 /**
@@ -36,7 +38,7 @@ class ConsentBroker {
                     value.pin !== (delivered as? ConsentResult.Pin)?.pin) value.pin.fill('\u0000')
             } else {
                 submitted = value
-                if (rememberPin && value is ConsentResult.Pin) remember(value.pin, request.certificate)
+                if (rememberPin && !request.isUsbToken && value is ConsentResult.Pin) remember(value.pin, request.certificate)
                 result.complete(value)
             }
         }
@@ -63,7 +65,7 @@ class ConsentBroker {
     @Synchronized fun discardRemembered() { rememberedPin?.fill('\u0000'); rememberedPin = null; rememberedIdentity = null }
     @Synchronized fun afterSuccess(certificate: CertificateSummary): PinToSave? {
         val pin = rememberedPin ?: return null
-        if (rememberedIdentity != null && rememberedIdentity != certificate.sha1Hex) { discardRemembered(); return null }
+        if (certificate.isUsbToken || rememberedIdentity != null && rememberedIdentity != certificate.sha1Hex) { discardRemembered(); return null }
         rememberedPin = null; rememberedIdentity = null
         return PinToSave(certificate, pin)
     }

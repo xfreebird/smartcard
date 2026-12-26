@@ -174,6 +174,26 @@
       }
     },
     {
+      "id": "windows-legacy",
+      "icon": "windows",
+      "name": {
+        "en": "Windows 7 / 8 / 8.1",
+        "ro": "Windows 7 / 8 / 8.1",
+        "ru": "Windows 7 / 8 / 8.1"
+      },
+      "requirements": {
+        "en": "Windows 7 SP1 / 8 / 8.1 Update only · x86 / x64",
+        "ro": "Doar Windows 7 SP1 / 8 / 8.1 Update · x86 / x64",
+        "ru": "Только Windows 7 SP1 / 8 / 8.1 Update · x86 / x64"
+      },
+      "guide": "/docs/platforms/windows",
+      "installerNote": {
+        "en": "Requires .NET Framework 4.6.1. Windows 7 SP1 also needs KB2533623 or a superseding update; Windows 8.1 needs Update (KB2919355 or later). Framework 4.8 is recommended on Windows 7 and 8.1; Windows 8 supports up to 4.6.1. Choose x86 for 32-bit Windows or 32-bit middleware, and x64 for 64-bit Windows with 64-bit middleware. Install drivers and the runtime separately. Windows RT, ARM and Windows 10 or later are excluded.",
+        "ro": "Necesită .NET Framework 4.6.1. Windows 7 SP1 necesită și KB2533623 sau o actualizare care îl înlocuiește; Windows 8.1 necesită Update (KB2919355 sau mai nou). Framework 4.8 este recomandat pe Windows 7 și 8.1; Windows 8 acceptă cel mult 4.6.1. Alege x86 pentru Windows pe 32 de biți sau middleware pe 32 de biți, și x64 pentru Windows pe 64 de biți cu middleware pe 64 de biți. Instalează separat driverele și mediul de execuție. Windows RT, ARM și Windows 10 sau mai nou sunt excluse.",
+        "ru": "Требуется .NET Framework 4.6.1. Для Windows 7 SP1 также нужен KB2533623 или заменяющее его обновление; для Windows 8.1 — Update (KB2919355 или новее). Для Windows 7 и 8.1 рекомендуется Framework 4.8; Windows 8 поддерживает версии не выше 4.6.1. Выберите x86 для 32-разрядной Windows или 32-разрядного промежуточного ПО, и x64 для 64-разрядной Windows с 64-разрядным ПО. Драйверы и среда выполнения устанавливаются отдельно. Windows RT, ARM и Windows 10 или новее исключены."
+      }
+    },
+    {
       "id": "ios",
       "icon": "ios",
       "name": {

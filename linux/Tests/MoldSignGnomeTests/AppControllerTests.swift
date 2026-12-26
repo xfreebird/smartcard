@@ -555,16 +555,505 @@ final class AppControllerTests: GnomeTestCase {
         XCTAssertEqual(h.bridge.starts, 2)
     }
 
-    func testExperimentalTokensFollowTheSetting() {
+    func testExperimentalTokensFollowTheSetting() throws {
         let service = SigningService()
         let h = make(service: service)
-        XCTAssertFalse(h.controller.settings.experimentalTokensEnabled)
-        XCTAssertFalse(service.experimentalTokens, "off by default")
-        h.controller.setExperimentalTokensEnabled(true)
         XCTAssertTrue(h.controller.settings.experimentalTokensEnabled)
         XCTAssertTrue(service.experimentalTokens)
+        XCTAssertFalse(service.safeNetClientEnabled)
+        XCTAssertFalse(service.cryptoMateClientEnabled)
+        for json in ["{}", #"{"safeNetClientEnabled":true,"cryptoMateClientEnabled":true}"#] {
+            let settings = try JSONDecoder().decode(AppSettings.self, from: Data(json.utf8))
+            XCTAssertTrue(settings.experimentalTokensEnabled)
+            XCTAssertFalse(settings.safeNetClientEnabled)
+            XCTAssertFalse(settings.cryptoMateClientEnabled)
+        }
         h.controller.setExperimentalTokensEnabled(false)
         XCTAssertFalse(service.experimentalTokens)
+        let saved = try JSONEncoder().encode(h.settings.value)
+        XCTAssertFalse(try JSONDecoder().decode(AppSettings.self, from: saved).experimentalTokensEnabled)
+        h.controller.setExperimentalTokensEnabled(true)
+        XCTAssertTrue(service.experimentalTokens)
+    }
+
+    func testSafeNetClientRequiresBothOptInsAndInvalidatesPriorPicker() throws {
+        let service = SigningService()
+        let h = make(service: service)
+        h.controller.setExperimentalTokensEnabled(false)
+        let choices = Fixtures.safeNetClientChoices
+        h.cardData.multiple[Fixtures.readers[0]] = choices
+        XCTAssertFalse(try JSONDecoder().decode(AppSettings.self, from: Data("{}".utf8)).safeNetClientEnabled)
+        XCTAssertFalse(service.safeNetClientEnabled)
+        h.controller.setSafeNetClientEnabled(true)
+        XCTAssertFalse(service.safeNetClientEnabled)
+        h.controller.setExperimentalTokensEnabled(true)
+        XCTAssertTrue(h.controller.selectedCard?.availableCertificates.isEmpty == true)
+        h.controller.setSafeNetClientEnabled(true)
+        XCTAssertTrue(service.safeNetClientEnabled)
+        XCTAssertTrue(try JSONDecoder().decode(AppSettings.self, from: JSONEncoder().encode(h.settings.value)).safeNetClientEnabled)
+        let slot = try XCTUnwrap(h.controller.selectedCard)
+        XCTAssertEqual(slot.tokenFamily, .safeNetJava)
+        h.controller.selectCertificate(choices[1].der, on: slot.key)
+        XCTAssertEqual(h.controller.certificate, choices[1])
+        h.controller.setExperimentalTokensEnabled(false)
+        XCTAssertFalse(service.safeNetClientEnabled)
+        XCTAssertFalse(h.controller.settings.safeNetClientEnabled)
+        XCTAssertNil(h.controller.certificate)
+        h.controller.setExperimentalTokensEnabled(true)
+        XCTAssertFalse(service.safeNetClientEnabled)
+        h.controller.setSafeNetClientEnabled(true)
+        h.controller.selectCertificate(choices[1].der, on: slot.key)
+        XCTAssertNil(h.controller.certificate, "Previous selection is invalid after changing token settings")
+    }
+
+    func testCryptoMateClientNeedsIndependentOptInAndRevocationInvalidatesThePicker() throws {
+        let h = make()
+        let service = h.controller.service
+        h.controller.setExperimentalTokensEnabled(false)
+        let choices = Fixtures.cryptoMateChoices
+        h.cardData.multiple[Fixtures.readers[0]] = choices
+        for json in ["{}", #"{"cryptoMateClientEnabled":true}"#,
+                     #"{"experimentalTokensEnabled":true,"safeNetClientEnabled":true}"#] {
+            XCTAssertFalse(try JSONDecoder().decode(AppSettings.self, from: Data(json.utf8)).cryptoMateClientEnabled)
+        }
+        h.controller.setCryptoMateClientEnabled(true)
+        XCTAssertFalse(service.cryptoMateClientEnabled)
+        h.controller.setExperimentalTokensEnabled(true)
+        h.controller.setSafeNetClientEnabled(true)
+        XCTAssertFalse(service.cryptoMateClientEnabled)
+        XCTAssertTrue(h.controller.selectedCard?.availableCertificates.isEmpty == true)
+        XCTAssertTrue(h.controller.selectedCard?.problem?.contains(TokenFamily.cryptoMate64.displayName) == true)
+        h.controller.setSafeNetClientEnabled(false)
+        h.controller.setCryptoMateClientEnabled(true)
+        XCTAssertTrue(service.cryptoMateClientEnabled)
+        XCTAssertFalse(service.safeNetClientEnabled)
+        let restored = try JSONDecoder().decode(AppSettings.self, from: JSONEncoder().encode(h.settings.value))
+        XCTAssertTrue(restored.cryptoMateClientEnabled)
+        XCTAssertFalse(restored.safeNetClientEnabled)
+        let card = try XCTUnwrap(h.controller.selectedCard)
+        XCTAssertEqual(card.tokenFamily, .cryptoMate64)
+        h.controller.selectCertificate(choices[1].der, on: card.key)
+        XCTAssertEqual(h.controller.certificate, choices[1])
+        h.controller.setCryptoMateClientEnabled(false)
+        XCTAssertNil(h.controller.certificate)
+        h.controller.setCryptoMateClientEnabled(true)
+        h.controller.selectCertificate(choices[1].der, on: card.key)
+        XCTAssertNil(h.controller.certificate, "The old picker may not select a credential after revocation")
+        h.controller.setExperimentalTokensEnabled(false)
+        XCTAssertFalse(h.controller.settings.cryptoMateClientEnabled)
+        h.controller.setExperimentalTokensEnabled(true)
+        XCTAssertFalse(service.cryptoMateClientEnabled)
+    }
+
+    func testSafeNetClientRevocationDuringPINPromptCannotBeUndoneByReenabling() throws {
+        try checkRevokedPrompt(tokenHarness(Fixtures.safeNetClientChoices[0]), type: .safeNetClient)
+    }
+
+    func testCryptoMateClientRevocationDuringPINPromptCannotBeUndoneByReenabling() throws {
+        try checkRevokedPrompt(tokenHarness(Fixtures.cryptoMateChoices[0]), type: .cryptoMateClient)
+    }
+
+    private func checkRevokedPrompt(_ h: ControllerHarness, type: PinRequest.TokenPIN) throws {
+        h.controller.addFiles([try pdf().path])
+        h.controller.signAll()
+        let prompt = try XCTUnwrap(h.pinRequests.first)
+        XCTAssertEqual(prompt.request.tokenPIN, type)
+        let toggle = type == .cryptoMateClient ? h.controller.setCryptoMateClientEnabled : h.controller.setSafeNetClientEnabled
+        toggle(false)
+        toggle(true)
+        prompt.answer(PinEntry(pin: "example A#1", remember: true))
+        XCTAssertFalse(h.controller.isSigning)
+        XCTAssertTrue(h.signer.signed.isEmpty)
+        XCTAssertTrue(h.vault.saves.isEmpty && h.vault.deleted.isEmpty)
+    }
+
+    func testSafeNetClientPINRejectionShowsNoInventedAttemptCountOrRetry() throws {
+        try checkClientFailure(tokenHarness(Fixtures.safeNetClientChoices[0]), "SafeNet PIN rejected", .ui_incorrect_pin)
+    }
+
+    func testCryptoMatePINRejectionShowsNoInventedAttemptCountOrRetry() throws {
+        try checkClientFailure(tokenHarness(Fixtures.cryptoMateChoices[0]), "CryptoMate64 PIN rejected", .ui_incorrect_pin)
+    }
+
+    func testCryptoMateUnknownPINOutcomeStopsWithoutRetry() throws {
+        try checkClientFailure(tokenHarness(Fixtures.cryptoMateChoices[0]), "CryptoMate64 PIN outcome unknown.", .token_epass_pin_unknown)
+    }
+
+    private func checkClientFailure(_ h: ControllerHarness, _ failure: String, _ message: L10n.Key) throws {
+        h.signer.failures["contract.pdf"] = CardError.signFailed(failure)
+        h.controller.addFiles([try pdf().path])
+        h.controller.signAll()
+        try XCTUnwrap(h.pinRequests.first).answer(PinEntry(pin: "sample C#9", remember: true))
+        XCTAssertTrue(h.settle(until: { !h.controller.isSigning }, timeout: 3))
+        XCTAssertEqual(h.signer.signed.count, 1)
+        XCTAssertEqual(h.pinRequests.count, 1)
+        XCTAssertEqual(h.controller.lastError?.message, L10n.text(message))
+        XCTAssertEqual(h.controller.lastError?.recovery, "")
+        XCTAssertNil(h.controller.lastAttemptsLeft)
+        XCTAssertTrue(h.vault.saves.isEmpty && h.vault.deleted.isEmpty)
+    }
+
+    private func tokenHarness(_ cert: SigningService.CertificateSummary = Fixtures.certificate(sha1: "token", isEPass2003: true)) -> ControllerHarness {
+        let h = make()
+        h.cardData.certificates[Fixtures.readers[0]] = cert
+        h.cardData.stored.insert(cert.sha1Hex)
+        h.vault.stored[cert.sha1Hex] = "stale"
+        h.controller.rereadCards()
+        if cert.isSafeNetClient { h.controller.setSafeNetClientEnabled(true) }
+        if cert.isCryptoMateClient { h.controller.setCryptoMateClientEnabled(true) }
+        return h
+    }
+
+    func testEPass2003RequiresManualPINAndStopsBatchOnUnknownResult() throws {
+        try checkTokenBatch(tokenHarness(), type: .ePass2003, error: "ePass2003 PIN outcome unknown.",
+                            firstPIN: "Example A#9", secondPIN: "New A#9")
+    }
+
+    func testSafeNetUserPINStopsBatchOnUnknownResultAndNeverUsesVault() throws {
+        try checkTokenBatch(tokenHarness(Fixtures.safeNetChoices[0]), type: .safeNetUser, error: "SafeNet PIN outcome unknown.",
+                            firstPIN: "012345678910", secondPIN: "543210")
+    }
+
+    private func checkTokenBatch(_ h: ControllerHarness, type: PinRequest.TokenPIN, error: String,
+                                 firstPIN: String, secondPIN: String) throws {
+        XCTAssertFalse(h.controller.hasStoredPIN)
+        XCTAssertNil(h.controller.pinChangeTarget)
+        XCTAssertNil(h.controller.signingWallet.selected?.account)
+        h.controller.saveCurrentPIN()
+        XCTAssertTrue(h.pinRequests.isEmpty)
+        h.signer.failures["contract.pdf"] = CardError.signFailed(error)
+        h.controller.addFiles([try pdf().path, try pdf("second.pdf").path])
+        h.controller.signAll()
+        let prompt = try XCTUnwrap(h.pinRequests.first)
+        XCTAssertEqual(prompt.request.tokenPIN, type)
+        XCTAssertFalse(prompt.request.canRemember)
+        XCTAssertFalse(prompt.request.accepts("abc"))
+        XCTAssertFalse(prompt.request.accepts("Ș12345"))
+        XCTAssertFalse(prompt.request.accepts(String(repeating: "x", count: 17)))
+        prompt.answer(PinEntry(pin: firstPIN, remember: true))
+        XCTAssertTrue(h.settle(until: { !h.controller.isSigning }, timeout: 3))
+        XCTAssertEqual(h.controller.lastError?.message, L10n.text(.token_epass_pin_unknown))
+        XCTAssertEqual(h.signer.signed.map(\.file), ["contract.pdf"])
+        XCTAssertEqual(h.signer.signed.map(\.pin), [firstPIN])
+        XCTAssertEqual(h.signer.certificates, [try XCTUnwrap(h.controller.certificate)])
+        XCTAssertEqual(h.controller.signItems.count, 2)
+        XCTAssertTrue(h.vault.saves.isEmpty)
+        XCTAssertTrue(h.vault.deleted.isEmpty)
+        XCTAssertTrue(h.confirmations.isEmpty)
+
+        h.signer.failures.removeAll()
+        h.controller.signAll()
+        XCTAssertEqual(h.pinRequests.count, 2)
+        try XCTUnwrap(h.pinRequests.last).answer(PinEntry(pin: secondPIN, remember: true))
+        XCTAssertTrue(h.settle(until: { !h.controller.isSigning }, timeout: 3))
+        XCTAssertEqual(h.signer.signed.map(\.pin), [firstPIN, secondPIN, secondPIN])
+        XCTAssertTrue(h.vault.saves.isEmpty)
+        XCTAssertTrue(h.controller.identityCards.index.cards.isEmpty)
+    }
+
+    func testEPass2003BridgeNeedsNativePINAndDoesNotDeleteKeyringItems() throws {
+        try checkTokenBridge(tokenHarness(), type: .ePass2003, input: "Test#A")
+    }
+
+    func testSafeNetBridgeAlwaysRequiresConsentAndNativePIN() throws {
+        try checkTokenBridge(tokenHarness(Fixtures.safeNetChoices[1]), type: .safeNetSignature, input: "0123456789")
+    }
+
+    func testSafeNetClientBridgeAlwaysRequiresConsentAndNativePIN() throws {
+        try checkTokenBridge(tokenHarness(Fixtures.safeNetClientChoices[1]), type: .safeNetClient, input: "sample A#9")
+    }
+
+    func testCryptoMateClientBridgeAlwaysRequiresConsentAndNativePIN() throws {
+        try checkTokenBridge(tokenHarness(Fixtures.cryptoMateChoices[1]), type: .cryptoMateClient, input: "sample B#9")
+    }
+
+    func testCryptoMateBridgeRefusesBatchesAndInvalidatesConsentOnRevocation() throws {
+        let cert = Fixtures.cryptoMateChoices[0]
+        let h = tokenHarness(cert)
+        h.controller.setBridgeEnabled(true)
+        func request(_ names: [String]) -> BridgeRequest {
+            var request = BridgeRequest(origin: "https://msign.gov.md", operation: .signFile, documentName: names.first,
+                                        documentNames: names, format: "XAdES-T", pinIncluded: true, isCryptoMateClient: true)
+            request.certificateSHA1 = cert.sha1Hex
+            request.tokenCertificateDER = cert.der
+            request.tokenReader = h.controller.selectedCard?.reader
+            return request
+        }
+        var decision: BridgeDecision?
+        h.bridge.authorize?(request(["first.pdf", "second.pdf"])) { decision = $0 }
+        guard case .deny? = decision else { return XCTFail("A batch requires more than one PIN") }
+        XCTAssertTrue(h.consents.isEmpty)
+        decision = nil
+        h.bridge.authorize?(request(["first.pdf"])) { decision = $0 }
+        let consent = try XCTUnwrap(h.consents.first)
+        h.controller.setCryptoMateClientEnabled(false)
+        h.controller.setCryptoMateClientEnabled(true)
+        consent.answer(.sign)
+        guard case .deny? = decision else { return XCTFail("Stale grant") }
+        XCTAssertTrue(h.pinRequests.isEmpty)
+    }
+
+    private func checkTokenBridge(_ h: ControllerHarness, type: PinRequest.TokenPIN, input: String) throws {
+        h.controller.setBridgeEnabled(true)
+        var decision: BridgeDecision?
+        var request = BridgeRequest(origin: "https://msign.gov.md", operation: .signPDF, documentName: "request.pdf",
+                                    format: "PAdES", pinIncluded: true)
+        request.certificateSHA1 = h.controller.certificate?.sha1Hex
+        request.tokenCertificateDER = h.controller.certificate?.der
+        request.tokenReader = h.controller.selectedCard?.reader
+        let token = try XCTUnwrap(h.controller.certificate)
+        request.isEPass2003 = token.isEPass2003
+        request.isIDPrime = token.isIDPrime
+        request.isSafeNetClient = token.isSafeNetClient
+        request.isCryptoMateClient = token.isCryptoMateClient
+        request.usesSignaturePIN = token.usesSignaturePIN
+        request.requiresNativePIN = true
+        h.bridge.authorize?(request) { decision = $0 }
+        let consent = try XCTUnwrap(h.consents.first)
+        XCTAssertNil(consent.request.trustOrigin)
+        XCTAssertFalse(consent.request.usesPagePIN)
+        XCTAssertFalse(consent.request.hasStoredPIN)
+        consent.answer(.signAndTrust)
+        let prompt = try XCTUnwrap(h.pinRequests.first)
+        XCTAssertEqual(prompt.request.tokenPIN, type)
+        XCTAssertTrue(prompt.request.fromBrowser)
+        prompt.answer(PinEntry(pin: input, remember: true))
+        guard case .allow(let pin, let certificate, nil)? = decision else { return XCTFail("Expected native approval") }
+        XCTAssertEqual(pin, input)
+        XCTAssertEqual(certificate, h.controller.certificate?.sha1Hex)
+        h.bridge.onSignResult?(request, CardError.wrongPIN(remaining: 2))
+        XCTAssertTrue(h.vault.deleted.isEmpty)
+        decision = nil
+        h.bridge.authorize?(request) { decision = $0 }
+        XCTAssertEqual(h.consents.count, 2, "The same origin needs fresh consent for every token request")
+        try XCTUnwrap(h.consents.last).answer(.signAndTrust)
+        XCTAssertEqual(h.pinRequests.count, 2)
+        try XCTUnwrap(h.pinRequests.last).answer(nil)
+        guard case .deny? = decision else { return XCTFail("Cancelled") }
+        decision = nil
+        h.bridge.authorize?(BridgeRequest(origin: request.origin, operation: .signPDF, documentName: "next.pdf",
+                                          format: "PAdES", pinIncluded: true)) { decision = $0 }
+        guard case .deny? = decision else { return XCTFail("Require a locally bound token identity") }
+        h.cardData.certificates[Fixtures.readers[0]] = Fixtures.certificate()
+        h.controller.rereadCards()
+        let eid = BridgeRequest(origin: request.origin, operation: .signPDF, documentName: "eid.pdf",
+                                format: "PAdES", pinIncluded: true)
+        h.bridge.authorize?(eid) { decision = $0 }
+        XCTAssertEqual(h.consents.count, 3, "Token requests must never grant a trust window for the eID")
+        h.consents.last?.answer(.signAndTrust)
+        h.bridge.onSignResult?(eid, nil)
+        h.cardData.certificates[Fixtures.readers[0]] = token
+        h.controller.rereadCards()
+        h.bridge.authorize?(request) { decision = $0 }
+        XCTAssertEqual(h.consents.count, 4, "An eID trust window must never carry over to the token")
+        h.consents.last?.answer(.deny)
+        guard case .deny? = decision else { return XCTFail("Trusted origin still needs consent") }
+        XCTAssertEqual(h.pinRequests.count, 2)
+    }
+
+    func testEPass2003MultipleCertificatesRequireSelectionAndKeepExactDERUntilRemoval() throws {
+        let h = make()
+        let choices = Fixtures.tokenChoices
+        h.cardData.multiple[Fixtures.readers[0]] = choices
+        h.controller.rereadCards()
+        let card = try XCTUnwrap(h.controller.selectedCard)
+        let file = try pdf()
+        h.controller.addFiles([file.path])
+        XCTAssertEqual(h.controller.status, .chooseCertificate(reader: card.reader))
+        XCTAssertNil(h.controller.certificate)
+        h.controller.signAll()
+        XCTAssertTrue(h.pinRequests.isEmpty)
+        var rejected = false
+        h.controller.signAgentPDF(Data(), name: "agent.pdf", stagingURL: file, authorized: { true },
+                                  willSign: { XCTFail("No certificate selected") }) { result in
+            if case .failure = result { rejected = true }
+        }
+        XCTAssertTrue(rejected)
+        XCTAssertTrue(h.stamps.isEmpty)
+        h.controller.selectCertificate(Data("unlisted".utf8), on: card.key)
+        XCTAssertFalse(h.controller.canSign)
+        h.controller.selectCertificate(choices[1].der, on: card.key)
+        XCTAssertTrue(h.controller.canSign)
+        h.controller.signAll()
+        h.controller.selectCertificate(choices[0].der, on: card.key)
+        let prompt = try XCTUnwrap(h.pinRequests.first)
+        XCTAssertTrue(prompt.request.purpose.contains(choices[1].der.sha256().hexString.prefix(16)))
+        prompt.answer(PinEntry(pin: "Test#A", remember: false))
+        XCTAssertTrue(h.settle(until: { !h.controller.isSigning }, timeout: 3))
+        XCTAssertEqual(h.signer.certificates, [choices[1]])
+        XCTAssertEqual(h.signer.signed.first?.reader, card.reader)
+        XCTAssertEqual(h.controller.certificate, choices[1])
+        h.insert(1, generation: 2)
+        h.controller.selectCertificate(choices[1].der, on: card.key)
+        XCTAssertNil(h.controller.certificate, "Reinsertion invalidates the old picker")
+        h.cardData.multiple[card.reader] = [choices[0]]
+        h.controller.rereadCards()
+        XCTAssertEqual(h.controller.certificate, choices[0])
+    }
+
+    func testEPass2003BrowserBindsReaderAndDERWithoutChangingTheWallet() throws {
+        try checkTokenBrowserBinding(choices: Fixtures.tokenChoices, input: "Test#A")
+    }
+
+    func testSafeNetBrowserBindsReaderFamilyKeyAndPINTypeWithoutChangingTheWallet() throws {
+        try checkTokenBrowserBinding(choices: Fixtures.safeNetChoices, input: "012345")
+    }
+
+    func testSafeNetClientBrowserCannotUseNativeDriverConsent() throws {
+        try checkTokenBrowserBinding(choices: Fixtures.safeNetClientChoices, input: "sample B#9")
+    }
+
+    func testCryptoMateBrowserCannotUseSafeNetClientConsent() throws {
+        try checkTokenBrowserBinding(choices: Fixtures.cryptoMateChoices, input: "sample C#9")
+    }
+
+    private func checkTokenBrowserBinding(choices: [SigningService.CertificateSummary], input: String) throws {
+        let h = make()
+        h.cardData.multiple[Fixtures.readers[0]] = choices
+        h.controller.rereadCards()
+        if choices[1].isSafeNetClient || choices[1].isCryptoMateClient { h.controller.setSafeNetClientEnabled(true) }
+        if choices[1].isCryptoMateClient { h.controller.setCryptoMateClientEnabled(true) }
+        let card = try XCTUnwrap(h.controller.selectedCard)
+        h.controller.selectCertificate(choices[0].der, on: card.key)
+        h.controller.setBridgeEnabled(true)
+        var request = BridgeRequest(origin: "https://msign.gov.md", operation: .signPDF, documentName: "request.pdf",
+                                    format: "PAdES", pinIncluded: true)
+        request.isEPass2003 = choices[1].isEPass2003
+        request.isIDPrime = choices[1].isIDPrime
+        request.isSafeNetClient = choices[1].isSafeNetClient
+        request.isCryptoMateClient = choices[1].isCryptoMateClient
+        request.usesSignaturePIN = choices[1].usesSignaturePIN
+        request.requiresNativePIN = true
+        request.certificateSHA1 = choices[1].sha1Hex
+        request.tokenCertificateDER = choices[1].der
+        request.tokenReader = Fixtures.readers[1]
+        var decision: BridgeDecision?
+        h.bridge.authorize?(request) { decision = $0 }
+        guard case .deny? = decision else { return XCTFail("Wrong reader") }
+        request.tokenReader = card.reader
+        request.tokenCertificateDER = choices[0].der
+        decision = nil
+        h.bridge.authorize?(request) { decision = $0 }
+        guard case .deny? = decision else { return XCTFail("Wrong certificate") }
+        request.tokenCertificateDER = choices[1].der
+        var wrongFamily = request
+        wrongFamily.isCryptoMateClient = false
+        wrongFamily.isSafeNetClient = choices[1].isCryptoMateClient
+        wrongFamily.isEPass2003 = choices[1].isIDPrime
+        wrongFamily.isIDPrime = !choices[1].isIDPrime && !choices[1].isCryptoMateClient
+        decision = nil
+        h.bridge.authorize?(wrongFamily) { decision = $0 }
+        guard case .deny? = decision else { return XCTFail("Wrong token family") }
+        var wrongPIN = request
+        wrongPIN.usesSignaturePIN.toggle()
+        decision = nil
+        h.bridge.authorize?(wrongPIN) { decision = $0 }
+        guard case .deny? = decision else { return XCTFail("Wrong PIN type") }
+        XCTAssertTrue(h.consents.isEmpty)
+        h.bridge.authorize?(request) { decision = $0 }
+        let consent = try XCTUnwrap(h.consents.first)
+        XCTAssertTrue(consent.request.holder.contains(choices[1].der.sha256().hexString.prefix(16)))
+        consent.answer(.sign)
+        let prompt = try XCTUnwrap(h.pinRequests.first)
+        XCTAssertTrue(prompt.request.purpose.contains(choices[1].der.sha256().hexString.prefix(16)))
+        XCTAssertEqual(prompt.request.tokenPIN, PinRequest.TokenPIN(choices[1]))
+        prompt.answer(PinEntry(pin: input, remember: false))
+        guard case .allow(_, let sha, nil)? = decision else { return XCTFail("Expected native approval") }
+        XCTAssertEqual(sha, choices[1].sha1Hex)
+        h.bridge.onSignResult?(request, nil)
+        XCTAssertEqual(h.controller.certificate, choices[0])
+        decision = nil
+        h.bridge.authorize?(request) { decision = $0 }
+        try XCTUnwrap(h.consents.last).answer(.sign)
+        h.insert(1, generation: 2)
+        try XCTUnwrap(h.pinRequests.last).answer(PinEntry(pin: input, remember: false))
+        guard case .deny? = decision else { return XCTFail("Changed insertion invalidates consent") }
+    }
+
+    func testSafeNetSignaturePINDisallowsLocalAndAgentBatchesBeforeAnyPINRequest() throws {
+        try checkSingleDocumentOnly(Fixtures.safeNetChoices[1], type: .safeNetSignature)
+    }
+
+    func testSafeNetClientAllowsOnlyOneDocumentPerPIN() throws {
+        try checkSingleDocumentOnly(Fixtures.safeNetClientChoices[1], type: .safeNetClient)
+    }
+
+    func testCryptoMateClientAllowsOnlyOneDocumentPerPIN() throws {
+        try checkSingleDocumentOnly(Fixtures.cryptoMateChoices[1], type: .cryptoMateClient)
+    }
+
+    private func checkSingleDocumentOnly(_ cert: SigningService.CertificateSummary, type: PinRequest.TokenPIN) throws {
+        let h = tokenHarness(cert)
+        h.controller.addFiles([try pdf().path, try pdf("second.pdf").path])
+        XCTAssertTrue(h.controller.needsSingleDocument)
+        XCTAssertFalse(h.controller.canSign)
+        h.controller.signAll()
+        XCTAssertFalse(h.controller.isSigning)
+        var rejected = false
+        h.controller.askAgentBatch = { _, _, _, _, _ in XCTFail("No batch review for this key"); return {} }
+        h.controller.signAgentBatch(agentPDFs(), folder: folder, client: "Editor", authorized: { true },
+                                    willSign: { XCTFail("No batch signing for this key") }, mayStart: { true },
+                                    save: { _, _ in XCTFail("Unexpected output") }) { rejected = $0 != nil }
+        XCTAssertTrue(rejected)
+        XCTAssertEqual(h.toasts.last, L10n.text(.token_safenet_signature_pin_single))
+        XCTAssertTrue(h.pinRequests.isEmpty)
+        XCTAssertTrue(h.signer.signed.isEmpty)
+
+        h.controller.remove(try XCTUnwrap(h.controller.signItems.last).id)
+        XCTAssertTrue(h.controller.canSign)
+        h.controller.signAll()
+        let prompt = try XCTUnwrap(h.pinRequests.first)
+        XCTAssertEqual(prompt.request.tokenPIN, type)
+        prompt.answer(PinEntry(pin: "0123", remember: true))
+        XCTAssertTrue(h.settle(until: { !h.controller.isSigning }, timeout: 3))
+        XCTAssertEqual(h.signer.certificates, [cert])
+        h.controller.addFiles([try pdf("next.pdf").path])
+        h.controller.signAll()
+        XCTAssertEqual(h.pinRequests.count, 2)
+        try XCTUnwrap(h.pinRequests.last).answer(nil)
+        XCTAssertTrue(h.vault.saves.isEmpty && h.vault.deleted.isEmpty)
+        XCTAssertTrue(h.controller.identityCards.index.cards.isEmpty)
+    }
+
+    func testEPass2003MCPApprovalRequiresAFreshTokenPIN() throws {
+        try checkMCPPIN(choices: Fixtures.tokenChoices, type: .ePass2003)
+    }
+
+    func testSafeNetMCPApprovalRequiresAFreshSignaturePIN() throws {
+        try checkMCPPIN(choices: Fixtures.safeNetChoices, type: .safeNetSignature)
+    }
+
+    func testSafeNetClientMCPApprovalRequiresAFreshTokenPIN() throws {
+        try checkMCPPIN(choices: Fixtures.safeNetClientChoices, type: .safeNetClient)
+    }
+
+    func testCryptoMateClientMCPApprovalRequiresAFreshTokenPIN() throws {
+        try checkMCPPIN(choices: Fixtures.cryptoMateChoices, type: .cryptoMateClient)
+    }
+
+    private func checkMCPPIN(choices: [SigningService.CertificateSummary], type: PinRequest.TokenPIN) throws {
+        let h = tokenHarness(choices[1])
+        h.cardData.multiple[Fixtures.readers[0]] = choices
+        h.controller.rereadCards()
+        let card = try XCTUnwrap(h.controller.selectedCard)
+        h.controller.selectCertificate(choices[1].der, on: card.key)
+        var started = false
+        var result: Result<Data, Error>?
+        h.controller.signAgentPDF(Data("%PDF-1.4".utf8), name: "example.pdf", stagingURL: folder.appendingPathComponent("example.pdf"),
+                                  authorized: { true }, willSign: { started = true }, completion: { result = $0 })
+        try XCTUnwrap(h.stamps.first).answer(.proceed(nil))
+        let approval = try XCTUnwrap(h.approvals.first)
+        XCTAssertTrue(approval.body.contains(choices[1].der.sha256().hexString))
+        XCTAssertTrue(approval.body.contains(card.certificateLabel(choices[1])))
+        approval.answer(true)
+        let prompt = try XCTUnwrap(h.pinRequests.first)
+        XCTAssertEqual(prompt.request.tokenPIN, type)
+        XCTAssertTrue(prompt.request.purpose.contains(choices[1].der.sha256().hexString.prefix(16)))
+        XCTAssertFalse(prompt.request.canRemember)
+        prompt.answer(nil)
+        XCTAssertFalse(started)
+        guard case .failure? = result else { return XCTFail("Cancelled PIN must cancel the request") }
+        XCTAssertTrue(h.vault.deleted.isEmpty && h.vault.saves.isEmpty)
     }
 
     func testBrowserRequestNeedsConsentThenAPINAndMarksSigning() {

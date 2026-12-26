@@ -17,6 +17,7 @@ import androidx.test.core.app.ApplicationProvider
 import md.moldsign.app.MoldSignApp
 import md.moldsign.app.R
 import md.moldsign.app.application.VerifyOutcome
+import md.moldsign.app.presentation.toCardWalletContent
 import md.moldsign.app.testing.resetStaticAndroidState
 import md.moldsign.app.testing.testCertificate
 import md.moldsign.app.ui.components.EmptyWalletContent
@@ -34,7 +35,11 @@ import md.moldsign.app.ui.screens.VerdictBadge
 import md.moldsign.app.ui.theme.MoldSignTheme
 import md.moldsign.app.ui.theme.StatusTone
 import md.moldsign.core.CardError
+import md.moldsign.core.ReaderSlot
+import md.moldsign.core.TokenFamily
+import md.moldsign.core.UnsupportedTokenException
 import md.moldsign.core.ValidationReport
+import md.moldsign.core.WalletState
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Before
@@ -110,6 +115,24 @@ class ComponentsUiTest {
                 EmptyWalletContent.Error("miniLector"))) CardWallet(CardWalletContent(emptyList(), null, empty), {}, {}, {})
         }
         assertTrue(shows(app.getString(R.string.usb_permission_title)))
+    }
+
+    @Test fun cryptoMate64ShowsOnlyTheUsbStatusWhileReadingAndAfterRecognition() {
+        val model = TokenFamily.CRYPTOMATE64
+        val slot = ReaderSlot("usb", model.displayName, ReaderSlot.State.Card, 1, dedicatedToken = true)
+        val (pending, reads) = WalletState().reconcile(listOf(slot))
+        val recognized = pending.withProblem(reads.single(), UnsupportedTokenException(model))
+        assertTrue(recognized.readyCards.isEmpty())
+        show {
+            for (state in listOf(pending, recognized)) {
+                val view = state.toCardWalletContent()
+                val card = view.cards.single()
+                assertTrue(card.usbStatus != null && !card.hasIdentity && card.tokenBrand == null)
+                assertTrue(card.description.contains(model.displayName))
+                CardWallet(view, {}, {}, {})
+            }
+        }
+        assertTrue(shows(app.getString(R.string.token_recognized_unsupported, model.displayName)))
     }
 
     @Test fun statusChipsAndCardDetails() {

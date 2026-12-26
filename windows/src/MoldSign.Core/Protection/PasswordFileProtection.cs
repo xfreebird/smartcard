@@ -29,7 +29,8 @@ public static class PasswordFileProtection
         if (envelope.Length < 112 || (envelope.Length - 96) % 16 != 0) return Legacy(envelope,password);
         var bits = SupportedKeyBits.FirstOrDefault(b => CryptographicOperations.FixedTimeEquals(Marker(b), envelope.AsSpan(32, 64)));
         if (bits == 0) return Legacy(envelope,password);
-        return Crypt(envelope[96..], password, envelope[..16], envelope[16..32], bits, false);
+        return Crypt(envelope.AsSpan(96).ToArray(), password, envelope.AsSpan(0, 16).ToArray(),
+            envelope.AsSpan(16, 16).ToArray(), bits, false);
     }
     private static byte[] Legacy(byte[] envelope, ReadOnlySpan<char> password) {
         if(envelope.Length<2 || envelope[0]!=0x30) throw new ArgumentException("Unsupported or damaged encrypted file.");
@@ -55,14 +56,14 @@ public static class PasswordFileProtection
         for (var i = 0; i < password.Length; i++) { p[i*2] = (byte)(password[i] >> 8); p[i*2+1] = (byte)password[i]; }
         var expanded = p.Length == 0 ? 0 : 64 * ((p.Length + 63) / 64);
         var material = new byte[128 + expanded];
-        Array.Fill(material, (byte)1, 0, 64);
+        material.AsSpan(0, 64).Fill(1);
         for (var i = 0; i < 64; i++) material[64+i] = salt[i % 16];
         for (var i = 0; i < expanded; i++) material[128+i] = p[i % p.Length];
         var a = SHA256.HashData(material);
         try
         {
             for (var i = 1; i < 65537; i++) { var next = SHA256.HashData(a); CryptographicOperations.ZeroMemory(a); a = next; }
-            return a[..length];
+            return a.AsSpan(0, length).ToArray();
         }
         finally { CryptographicOperations.ZeroMemory(a); CryptographicOperations.ZeroMemory(p); CryptographicOperations.ZeroMemory(material); }
     }

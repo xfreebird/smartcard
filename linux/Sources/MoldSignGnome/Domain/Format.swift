@@ -28,6 +28,10 @@ enum Format {
         return f.string(from: date)
     }
 
+    static func tokenDate(_ date: Date) -> String {
+        cardDate(date).replacingOccurrences(of: " ", with: ".")
+    }
+
     /// "acum 2 min", "10:12", "24.10.2026".
     static func relative(_ date: Date, now: Date = Date()) -> String {
         let seconds = now.timeIntervalSince(date)

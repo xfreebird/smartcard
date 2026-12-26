@@ -1,0 +1,136 @@
+/* Devices page: six product photos first, then a compact compatibility block and phone adapters.
+   The palette, eyebrow and link focus ring come from custom.css. */
+.guide{min-width:0}
+.guide.guide li{margin-top:0}
+
+/* Heading */
+.intro{max-width:760px;padding:22px 0 34px}
+.intro :global(.devices-eyebrow){margin:0 0 14px}
+.intro h1{margin:0 0 14px;font-size:clamp(36px,4.5vw,60px);line-height:1.08;letter-spacing:-.055em}
+.intro p:last-child{margin:0;color:var(--site-muted);font-size:18px;line-height:1.6}
+
+/* Status labels */
+.badge{display:inline-block;max-width:100%;padding:3px 9px;border:1px solid var(--site-border);border-radius:7px;background:var(--site-hover);color:var(--site-secondary);font-size:12px;font-weight:600;line-height:1.5;letter-spacing:0}
+.tested{border-color:transparent;background:var(--site-success-bg);color:var(--site-success)}
+.experimental{border-color:transparent;background:color-mix(in srgb,var(--ifm-color-primary) 12%,var(--site-surface));color:var(--ifm-color-primary)}
+.flag{background:var(--site-surface);color:var(--ifm-font-color-base)}
+.preview{border-color:color-mix(in srgb,var(--ifm-color-primary) 45%,var(--site-border));background:var(--site-surface);color:var(--ifm-color-primary)}
+
+/* Illustrated cards, shared by products and adapters */
+.grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:20px}
+.card{display:flex;flex-direction:column;min-width:0;padding:14px 14px 16px;border:1px solid var(--site-border);border-radius:24px;background:var(--site-surface);scroll-margin-top:96px}
+.featured{border-color:color-mix(in srgb,var(--site-success) 55%,var(--site-border));box-shadow:0 14px 36px var(--site-shadow)}
+.kicker{margin:16px 6px 0;color:var(--site-secondary);font-size:12px;font-weight:650;line-height:1.5;letter-spacing:.06em;text-transform:uppercase}
+.card h2,.card h3{margin:4px 6px 0;font-size:20px;line-height:1.3;letter-spacing:-.025em;overflow-wrap:break-word}
+.photo+h3{margin-top:16px}
+.badges{display:flex;flex-wrap:wrap;gap:6px;margin:12px 6px 0}
+.wrongBody .badges{margin-top:16px}
+.badges+h3{margin-top:10px}
+.blurb{margin:12px 6px 18px;color:var(--site-muted);font-size:14.5px;line-height:1.55}
+.links{display:grid;margin:auto 6px 0;padding:8px 0 0;border-top:1px solid var(--site-border);list-style:none;font-size:13.5px;line-height:1.5}
+.links li{display:flex;flex-wrap:wrap;align-items:baseline;gap:0 10px;min-width:0;padding:5px 0}
+.role{flex:0 0 auto;min-width:84px;color:var(--site-secondary);font-size:12px;font-weight:600}
+.links a,.notice a,.matrix a,.sourceLinks a{font-weight:600;text-decoration:underline;text-underline-offset:3px}
+
+/* Photo frame: a fixed ratio keeps every card steady while its image loads. */
+.photo{display:grid;grid-template-columns:minmax(0,1fr);place-items:center;aspect-ratio:7/5;border-radius:14px;background:#fff;overflow:hidden}
+.photo img{display:block;width:auto;max-width:min(80%,280px);height:auto}
+.photo .square{width:min(56%,210px);aspect-ratio:1;object-fit:contain}
+/* One token framed out of a composite photograph. The viewport ratio and the image offsets are set inline from the asset record. */
+.crop{position:relative;display:block;width:min(74%,260px);overflow:hidden}
+.photo .crop img{position:absolute;max-width:none}
+
+/* Experimental note under the product cards */
+.notice{display:flex;flex-wrap:wrap;align-items:center;gap:8px 14px;margin:20px 0 0;padding:14px 18px;border:1px solid color-mix(in srgb,var(--ifm-color-primary) 28%,var(--site-border));border-radius:16px;background:color-mix(in srgb,var(--ifm-color-primary) 7%,var(--site-surface));font-size:14.5px;line-height:1.55}
+.noticeText{flex:1 1 320px;min-width:0}
+
+/* Sections */
+.section{padding-top:72px}
+.section>h2{margin:0 0 12px;font-size:clamp(28px,3.2vw,38px);line-height:1.16;letter-spacing:-.04em;scroll-margin-top:96px}
+.lede{max-width:700px;margin:0 0 28px;color:var(--site-muted);font-size:17px;line-height:1.6}
+.footnote{margin:16px 0 0;color:var(--site-muted);font-size:13.5px;line-height:1.6}
+
+/* Compatibility tables */
+.tables{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:20px;align-items:start}
+.tableBlock{min-width:0}
+.tableBlock h3{margin:0 0 12px;font-size:17px;line-height:1.4;letter-spacing:-.015em}
+.matrix{display:table;width:100%;table-layout:fixed;border-collapse:separate;border-spacing:0;margin:0;border:1px solid var(--site-border);border-radius:18px;overflow:hidden;background:var(--site-surface);font-size:14px;line-height:1.5}
+.matrix th,.matrix td{padding:13px 16px;border:0;border-bottom:1px solid var(--site-border);background:none;text-align:left;vertical-align:top;overflow-wrap:break-word}
+.matrix thead tr{border:0;background:none}
+.matrix thead th{padding:10px 16px;background:var(--site-hover);color:var(--site-secondary);font-size:12px;font-weight:650;letter-spacing:.02em}
+.matrix thead th:first-child{width:40%}
+.matrix tbody tr,.matrix tbody tr:nth-child(2n){border:0;background:var(--site-surface)}
+.matrix tbody tr:last-child>*{border-bottom:0}
+.matrix tbody th{color:var(--ifm-font-color-base);font-weight:400}
+.rowName{display:block;font-weight:650;letter-spacing:-.01em}
+.rowName+.badge{margin-top:6px}
+.cellLabel{display:none}
+
+/* Details on demand */
+.disclosures{margin-top:20px;border:1px solid var(--site-border);border-radius:18px;background:var(--site-surface);overflow:hidden}
+.disclosure{scroll-margin-top:96px}
+.disclosure+.disclosure{border-top:1px solid var(--site-border)}
+.disclosure summary{display:flex;align-items:center;justify-content:space-between;gap:16px;min-height:52px;padding:14px 20px;font-size:15px;font-weight:650;line-height:1.4;letter-spacing:-.01em;list-style:none;cursor:pointer}
+.disclosure summary::-webkit-details-marker{display:none}
+.disclosure summary::after{content:"+";flex:0 0 auto;color:var(--ifm-color-primary);font-size:20px;font-weight:400;line-height:1}
+.disclosure[open] summary::after{content:"\2212"}
+.disclosure summary:hover{background:var(--site-hover)}
+.disclosure summary:focus-visible{outline:3px solid var(--ifm-color-primary);outline-offset:-3px;border-radius:14px}
+.disclosureBody{max-width:940px;padding:6px 20px 22px}
+.points{display:grid;gap:8px;margin:0;padding-left:20px;color:var(--site-muted);font-size:14px;line-height:1.6}
+.points li::marker{color:var(--ifm-color-primary)}
+.groups{display:grid;grid-template-columns:repeat(auto-fit,minmax(240px,1fr));gap:18px 28px;margin:18px 0}
+.groups section{min-width:0}
+.groups h4{margin:0 0 8px;font-size:14.5px;line-height:1.4;letter-spacing:-.01em}
+.sourceLinks{display:flex;flex-wrap:wrap;gap:6px 20px;margin:16px 0 0;font-size:13px;line-height:1.6}
+
+/* Adapters */
+.wrong{border-color:transparent;background:var(--site-hover)}
+.wrongBody{display:contents}
+.flow{display:flex;flex-wrap:wrap;align-items:center;gap:6px;margin:14px 6px 0;padding:0;list-style:none;font-size:12.5px;font-weight:600;line-height:1.4}
+.flow li{display:flex;align-items:center;gap:6px;min-width:0}
+.flowStep{padding:6px 10px;border-radius:8px;background:var(--site-hover);color:var(--ifm-font-color-base)}
+.flowAdapter{background:color-mix(in srgb,var(--ifm-color-primary) 12%,var(--site-surface));color:var(--ifm-color-primary)}
+.flowArrow{color:var(--site-secondary);font-weight:400}
+
+/* Next steps */
+.next{display:flex;flex-wrap:wrap;justify-content:center;gap:10px;margin-top:56px}
+.next a{display:inline-flex;align-items:center;justify-content:center;min-height:46px;padding:11px 20px;border:1px solid var(--site-border);border-radius:12px;background:var(--site-surface);color:var(--ifm-font-color-base);font-size:15px;font-weight:650;line-height:1.4;text-decoration:none}
+.next a:hover{border-color:var(--ifm-color-primary);background:var(--site-hover);text-decoration:none}
+.next a:first-child,.next a:first-child:hover{border-color:transparent;background:var(--ifm-color-primary);color:var(--ifm-background-color)}
+.next a:first-child:hover{filter:brightness(.92)}
+.notes p{margin:0;line-height:1.7}
+
+@media(max-width:1100px){
+ .tables{grid-template-columns:1fr}
+}
+@media(max-width:1000px){
+ .grid{grid-template-columns:repeat(2,minmax(0,1fr))}
+}
+/* Two columns leave the third adapter card alone on its row: lay it out sideways. */
+@media(min-width:641px) and (max-width:1000px){
+ .wrong{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:20px;align-items:center;grid-column:1/-1}
+ .wrongBody{display:block}
+ .wrong .wrongBody .badges{margin-top:0}
+}
+/* On phones every card takes the full width and each table row becomes a labelled card. */
+@media(max-width:640px){
+ .intro{padding:12px 0 26px}
+ .intro p:last-child{font-size:17px}
+ .grid{grid-template-columns:1fr}
+ .section{padding-top:56px}
+ .lede{font-size:16px}
+ .matrix,.matrix tbody{display:block;width:100%}
+ .matrix{border:0;border-radius:0;overflow:visible;background:none}
+ .matrix thead{position:absolute;width:1px;height:1px;margin:-1px;overflow:hidden;clip:rect(0,0,0,0)}
+ .matrix tbody tr,.matrix tbody tr:nth-child(2n){display:block;margin-bottom:10px;padding:14px 16px;border:1px solid var(--site-border);border-radius:16px}
+ .matrix tbody tr:last-child{margin-bottom:0}
+ .matrix tbody th,.matrix td{width:auto;padding:0;border:0}
+ .matrix tbody th{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:6px 12px}
+ .rowName+.badge{margin-top:0}
+ .matrix td{display:grid;grid-template-columns:minmax(0,2fr) minmax(0,3fr);gap:12px;margin-top:9px;padding-top:9px;border-top:1px solid var(--site-border)}
+ .cellLabel{display:block;color:var(--site-secondary);font-size:12px;font-weight:650;line-height:1.75}
+ .disclosure summary{padding-inline:16px}
+ .disclosureBody{padding-inline:16px}
+ .next{flex-direction:column}
+}

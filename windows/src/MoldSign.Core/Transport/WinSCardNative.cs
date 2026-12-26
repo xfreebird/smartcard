@@ -7,7 +7,9 @@ namespace MoldSign.Core;
 /// Minimal winscard.dll surface (Unicode entry points). DWORD is 32-bit; SCARDCONTEXT/SCARDHANDLE are
 /// ULONG_PTR (pointer-sized). Source-generated (LibraryImport) so the CLI can be published with NativeAOT.
 /// </summary>
+#if !NETFRAMEWORK
 [SupportedOSPlatform("windows")]
+#endif
 internal static partial class WinSCardNative
 {
     private const string Lib = "winscard.dll";
@@ -59,7 +61,7 @@ internal static partial class WinSCardNative
 
     /// <summary>
     /// SCARD_READERSTATEW: { LPCWSTR szReader; LPVOID pvUserData; DWORD dwCurrentState; DWORD dwEventState;
-    /// DWORD cbAtr; BYTE rgbAtr[36]; } = 64 bytes on x64/ARM64. Blittable: the reader name is a caller-owned
+    /// DWORD cbAtr; BYTE rgbAtr[36]; } = 56 bytes on x86, 64 on x64/ARM64. Blittable: the reader name is a caller-owned
     /// UTF-16 pointer.
     /// </summary>
     [StructLayout(LayoutKind.Sequential)]
@@ -73,6 +75,7 @@ internal static partial class WinSCardNative
         public fixed byte rgbAtr[36];
     }
 
+#if !LEGACY
     private static readonly Lazy<nint> s_t0Pci = new(() => ResolvePci("g_rgSCardT0Pci", SCARD_PROTOCOL_T0));
     private static readonly Lazy<nint> s_t1Pci = new(() => ResolvePci("g_rgSCardT1Pci", SCARD_PROTOCOL_T1));
 
@@ -135,4 +138,5 @@ internal static partial class WinSCardNative
     public static partial int SCardTransmit(nint hCard, nint pioSendPci,
         byte[] pbSendBuffer, uint cbSendLength, nint pioRecvPci,
         [Out] byte[] pbRecvBuffer, ref uint pcbRecvLength);
+#endif
 }

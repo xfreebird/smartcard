@@ -66,9 +66,12 @@ object DeviceProbe {
         session.lines += "eSemnBun device probe $VERSION"
         session.lines += "atr " + (atr?.let(TokenRecognizer::diagnosticAtr)?.toHex() ?: "-")
         session.lines += "family " + (token?.first?.id ?: "-")
-        session.dataObjects()
-        session.fileSystem()
-        session.applications()
+        val atrOnly = token?.first == TokenFamily.CRYPTOMATE64
+        if (!atrOnly) {
+            session.dataObjects()
+            session.fileSystem()
+            session.applications()
+        }
         val match = when {
             atr == null -> "unavailable"
             token == null -> "unknown"
@@ -77,12 +80,16 @@ object DeviceProbe {
         }
         session.lines += "# summary"
         session.lines += "atr-match $match"
-        session.lines += "token-signing " + (if (token != null) "unsupported" else "not-tested")
+        session.lines += "token-signing " + when {
+            EPass2003Card.matches(atr) || IDPrimeCard.matches(atr) -> "experimental"
+            token != null -> "unsupported"
+            else -> "not-tested"
+        }
         session.lines += "applications " + session.applicationStatuses.joinToString(",").ifEmpty { "-" }
         session.lines += "result ${session.result}"
         session.lines += "# end"
         session.lines += "commands ${session.sent}"
-        session.lines += "power-cycle " + (if (transport.powerCycle()) "yes" else "no")
+        session.lines += "power-cycle " + (if (!atrOnly && transport.powerCycle()) "yes" else "no")
         DiagnosticLog.shared.record("device.probe",
             "family" to DiagnosticValue.code(token?.first?.id ?: "unknown"),
             "result" to DiagnosticValue.code(session.result), "commands" to DiagnosticValue.int(session.sent))

@@ -1,5 +1,7 @@
 # eSemnBun for Windows (F-13)
 
+For Windows 7 SP1, Windows 8 and Windows 8.1, see the separate [legacy desktop app](legacy/README.md). The WinUI application and its installers below still require Windows 10 or later.
+
 **eSemnBun** (codename *MoldSign* in code) is the native Windows app and CLI for qualified electronic signatures with
 the Moldovan eID card (IDEMIA CosmoX ID-A, IAS/ECC) on a PC/SC reader (bit4id miniLector POCKET EVO). The C# core is
 a line-by-line port of the Swift reference (`swift/MoldSignKit`), gated by the shared golden vectors in `../spec/vectors`.

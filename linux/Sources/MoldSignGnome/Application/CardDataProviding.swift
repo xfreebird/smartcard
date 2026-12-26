@@ -2,9 +2,23 @@ import Foundation
 import MoldSignKit
 
 struct CardReadResult {
-    var certificate: SigningService.CertificateSummary?
-    var problem: String?
-    var hasStoredPIN = false
+    let certificates: [SigningService.CertificateSummary]
+    let problem: String?
+    let hasStoredPIN: Bool
+
+    var certificate: SigningService.CertificateSummary? {
+        certificates.count == 1 ? certificates[0] : nil
+    }
+
+    init(certificates: [SigningService.CertificateSummary], problem: String? = nil, hasStoredPIN: Bool = false) {
+        self.certificates = certificates
+        self.problem = problem
+        self.hasStoredPIN = hasStoredPIN
+    }
+
+    init(certificate: SigningService.CertificateSummary? = nil, problem: String? = nil, hasStoredPIN: Bool = false) {
+        self.init(certificates: certificate.map { [$0] } ?? [], problem: problem, hasStoredPIN: hasStoredPIN)
+    }
 }
 
 /// Completion is delivered on the GTK main loop. Providers own I/O and credential lookup.

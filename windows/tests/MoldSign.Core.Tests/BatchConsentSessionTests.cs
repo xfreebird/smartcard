@@ -40,6 +40,29 @@ public sealed class BatchConsentSessionTests
         Assert.True(batch.Request(Request("a.pdf")).IsCancelled); // no operations beyond the frozen batch
     }
 
+    [Theory]
+    [InlineData(TokenFamily.IdPrime)]
+    [InlineData(TokenFamily.SafeNetJava)]
+    [InlineData(TokenFamily.CryptoMate64)]
+    public void Dedicated_IDPrime_and_installed_client_pins_are_requested_fresh_for_each_document(TokenFamily family)
+    {
+        var requests = new List<string>();
+        using var batch = Session(request =>
+        {
+            requests.Add(Assert.Single(request.Documents));
+            return requests.Count == 1 ? ConsentResult.WithPin(IDPrimeTests.SignaturePin) : ConsentResult.Cancelled;
+        });
+        var selected = Certificate with
+        {
+            IsIDPrime = family == TokenFamily.IdPrime, UsesSignaturePin = family == TokenFamily.IdPrime,
+            IsSafeNetClient = family == TokenFamily.SafeNetJava, IsCryptoMateClient = family == TokenFamily.CryptoMate64,
+        };
+        Assert.Equal(IDPrimeTests.SignaturePin, batch.Request(Request("a.pdf") with { Certificate = selected }).Pin);
+        Assert.True(batch.Request(Request("b.pdf") with { Certificate = selected }).IsCancelled);
+        Assert.True(batch.Request(Request("b.pdf") with { Certificate = selected }).IsCancelled);
+        Assert.Equal(["a.pdf", "b.pdf"], requests);
+    }
+
     [Fact]
     public void A_different_certificate_ends_the_session_before_releasing_a_cached_pin()
     {

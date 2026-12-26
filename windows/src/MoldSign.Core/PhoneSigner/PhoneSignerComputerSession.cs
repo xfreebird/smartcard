@@ -16,7 +16,12 @@ internal sealed class PhoneSignerOutbox
     {
         _ = Task.Run(async () =>
         {
+#if NETFRAMEWORK
+            while (await _queue.Reader.WaitToReadAsync().ConfigureAwait(false))
+            while (_queue.Reader.TryRead(out var message))
+#else
             await foreach (var message in _queue.Reader.ReadAllAsync().ConfigureAwait(false))
+#endif
             {
                 try
                 {
@@ -59,6 +64,10 @@ public sealed class PhoneSignerComputerSession
     private readonly Lock _lock = new();
     private string _name;
     private byte[]? _announced;
+#if LEGACY
+    private long _selectionVersion;
+    internal long SelectionVersion { get { lock (_lock) return _selectionVersion; } }
+#endif
     private bool _previewSupported;
     private Pending? _pending;
     private PendingPreview? _preview;
@@ -194,7 +203,11 @@ public sealed class PhoneSignerComputerSession
     /// <summary>Closes <paramref name="link"/> if the operation has not finished in time, which makes its pending read throw.</summary>
     private static async Task<T> Deadline<T>(TimeSpan limit, IPhoneSignerLink link, Func<Task<T>> operation)
     {
+#if NETFRAMEWORK
+        using var watchdog = new FrameworkWatchdog(() => link.Close(), limit);
+#else
         await using var watchdog = new Timer(_ => link.Close(), null, limit, Timeout.InfiniteTimeSpan);
+#endif
         return await operation().ConfigureAwait(false);
     }
 
@@ -231,13 +244,28 @@ public sealed class PhoneSignerComputerSession
         {
             if (_closed) throw new PhoneSignerException(PhoneSignerFailureCode.ConnectionLost);
             if (_pending is not null || _preview is not null) throw new PhoneSignerException(PhoneSignerFailureCode.Busy);
+#if LEGACY
+            if (!_announced.AsSpan().SequenceEqual(certificateDer))
+                throw new PhoneSignerException(PhoneSignerFailureCode.CardChanged);
+#endif
             _pending = pending;
+#if LEGACY
+            // A concurrent identity change must enqueue its cancellation after this request.
+            _outbox.Send(new PhoneSignerMessage.Sign(request));
+#endif
         }
+#if !LEGACY
         _outbox.Send(new PhoneSignerMessage.Sign(request));
+#endif
         (byte[] Signature, byte[] Certificate) result;
+#if NETFRAMEWORK
+        using (new FrameworkWatchdog(() => Abandon(request.Id, new PhoneSignerException(PhoneSignerFailureCode.Cancelled)), _timeouts.Request))
+        using (cancellation.Register(() => Abandon(request.Id, new OperationCanceledException(cancellation))))
+#else
         await using (new Timer(_ => Abandon(request.Id, new PhoneSignerException(PhoneSignerFailureCode.Cancelled)), null,
                                _timeouts.Request, Timeout.InfiniteTimeSpan))
         await using (cancellation.Register(() => Abandon(request.Id, new OperationCanceledException(cancellation))))
+#endif
         {
             result = await pending.Completion.Task.ConfigureAwait(false);
         }
@@ -284,9 +312,14 @@ public sealed class PhoneSignerComputerSession
         {
             lock (_lock) if (ReferenceEquals(_preview, preview)) EndPreview(error, withdraw: true);
         }
+#if NETFRAMEWORK
+        using (new FrameworkWatchdog(() => Withdraw(new PhoneSignerException(PhoneSignerFailureCode.Cancelled)), _timeouts.Request))
+        using (cancellation.Register(() => Withdraw(new OperationCanceledException(cancellation))))
+#else
         await using (new Timer(_ => Withdraw(new PhoneSignerException(PhoneSignerFailureCode.Cancelled)), null,
                                _timeouts.Request, Timeout.InfiniteTimeSpan))
         await using (cancellation.Register(() => Withdraw(new OperationCanceledException(cancellation))))
+#endif
         {
             return await preview.Completion.Task.ConfigureAwait(false);
         }
@@ -386,6 +419,14 @@ public sealed class PhoneSignerComputerSession
                         Action<byte[]?>? changed;
                         lock (_lock)
                         {
+#if LEGACY
+                            if (!_announced.AsSpan().SequenceEqual(identity.Certificate))
+                            {
+                                _selectionVersion++;
+                                if (_pending is { } signing)
+                                    Abandon(signing.Id, new PhoneSignerException(PhoneSignerFailureCode.CardChanged));
+                            }
+#endif
                             if (!identity.SupportsPreview || !_announced.AsSpan().SequenceEqual(identity.Certificate))
                                 EndPreview(new PhoneSignerException(PhoneSignerFailureCode.CardChanged), withdraw: true);
                             _name = identity.Name;

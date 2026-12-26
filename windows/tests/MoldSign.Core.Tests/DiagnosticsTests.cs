@@ -169,9 +169,28 @@ public class DiagnosticsTests
             var report = DeviceProbe.Run(device);
             Assert.All(device.Commands, command => Assert.True(DeviceProbe.Allows(command), Hex.Encode(command)));
             Assert.True(device.Commands.Count <= DeviceProbe.CommandLimit);
-            Assert.Equal(1, device.PowerCycles);
+            Assert.Equal(TokenRecognizer.Family(device.Atr) == TokenFamily.CryptoMate64 ? 0 : 1, device.PowerCycles);
             Assert.Equal(entry.GetProperty("report").GetString(), report);
         }
+    }
+
+    [Fact]
+    public void CryptoMate_reports_a_masked_ATR_without_commands_or_a_power_cycle()
+    {
+        const string masked = "3BBE0000004105200000000000000000009000";
+        using var script = JsonDocument.Parse($$"""
+            { "atr": "{{CryptoMateClientTests.CryptoMateAtr}}" }
+            """);
+        using var device = new ScriptedDevice(script.RootElement);
+        var report = DeviceProbe.Run(device);
+        Assert.Empty(device.Commands);
+        Assert.Equal(0, device.PowerCycles);
+        Assert.EndsWith($"atr {masked}\nfamily cryptomate64\n# summary\natr-match masked\n" +
+            "token-signing unsupported\napplications -\nresult complete\n# end\ncommands 0\npower-cycle no\n", report);
+        var line = DiagnosticLog.Line("card.session", [("atr", DiagnosticValue.Hex(device.Atr!))]);
+        Assert.Contains(masked, line);
+        Assert.DoesNotContain("A1B2C3D4E5F6", line + report);
+        Assert.Equal(CryptoMateClientTests.CryptoMateAtr, Hex.Encode(device.Atr!));
     }
 
     [Theory]
@@ -179,6 +198,9 @@ public class DiagnosticsTests
     [InlineData("3B00", "unknown", "not-tested")]
     [InlineData("3BD5180081313A7D8073C8211030", "exact", "unsupported")]
     [InlineData("3B9F958131FE9F006646530501001171DF00000000005A", "masked", "unsupported")]
+    [InlineData("3B9F958131FE9F006646530540081871DF000000000053", "masked", "experimental")]
+    [InlineData("3BFF9600008131FE4380318065B085A1B2C3120FFE82900024", "masked", "experimental")]
+    [InlineData("3B7F96000080318065B0850300EF120FFE829000", "masked", "unsupported")]
     public void Atr_summary_never_requires_an_extra_command(string atr, string match, string signing)
     {
         using var script = JsonDocument.Parse($$"""

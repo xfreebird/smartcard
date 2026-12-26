@@ -1,0 +1,306 @@
+{
+  "eyebrow": "Dispozitive",
+  "title": "Găsește-ți dispozitivul de semnare.",
+  "intro": "Un cititor testat pentru noua carte de identitate electronică și cinci tokenuri USB în previzualizare experimentală.",
+  "kinds": {
+    "reader": "Cititor de carduri",
+    "token": "Token USB"
+  },
+  "status": {
+    "tested": "Testat",
+    "experimental": "Experimental"
+  },
+  "flags": {
+    "featured": "Pentru noua carte de identitate",
+    "eol": "Ciclu de viață încheiat"
+  },
+  "roles": {
+    "get": "De unde",
+    "issuer": "Emitent",
+    "drivers": "Drivere",
+    "maker": "Producător"
+  },
+  "products": {
+    "minilector-pocket-evo": {
+      "alt": "Cititor alb bit4id miniLector POCKET EVO cu un specimen al cărții de identitate moldovenești",
+      "note": "Cititorul oferit împreună cu noua carte de identitate electronică."
+    },
+    "epass2003": {
+      "alt": "Token USB-A FEITIAN ePass2003 albastru-închis, cu etichetă STISC",
+      "note": "Suport nativ pentru profilul STISC cu COS nou."
+    },
+    "fusion-type-a": {
+      "alt": "SafeNet eToken Fusion Type A: token Thales compact, cu mufă USB-A și orificiu oval pentru inel",
+      "note": "Suport nativ pentru anumite profiluri IDPrime."
+    },
+    "fusion-type-c": {
+      "alt": "SafeNet eToken Fusion Type C: token Thales cu mufă USB-C și orificiu pătrat pentru inel",
+      "note": "Aceleași profiluri, cu mufă USB-C."
+    },
+    "etoken-5110": {
+      "alt": "SafeNet eToken 5110 gri-închis, cu mufă USB-A și capăt translucid",
+      "note": "Nativ sau prin clientul SafeNet: decide profilul."
+    },
+    "cryptomate64": {
+      "alt": "Token USB-A ACS CryptoMate64 alb, cu inscripția STISC",
+      "note": "Pentru unitățile pe care le ai deja, prin clientul ACS."
+    }
+  },
+  "tokenNote": "Tokenurile USB native sunt activate implicit. Le poți dezactiva din Setări. Semnarea cu tokenuri fizice nu este încă verificată.",
+  "tokenLink": "Profiluri și limite",
+  "compatibility": {
+    "title": "Compatibilitate și drivere",
+    "intro": "Cititorul pentru cartea de identitate și tokenurile native nu au nevoie de software de semnare, ci doar de suportul pentru cititoare din sistem."
+  },
+  "devicesTable": {
+    "title": "Ce necesită fiecare dispozitiv",
+    "headings": [
+      "Dispozitiv",
+      "Software de semnare",
+      "Funcționează pe"
+    ],
+    "rows": {
+      "minilector-pocket-evo": {
+        "software": "Niciunul",
+        "where": "Calculator, telefon și tabletă"
+      },
+      "epass2003": {
+        "software": "Niciunul",
+        "where": "Calculator, telefon și tabletă"
+      },
+      "fusion-type-a": {
+        "software": "Niciunul",
+        "where": "Calculator, telefon și tabletă"
+      },
+      "fusion-type-c": {
+        "software": "Niciunul",
+        "where": "Calculator, telefon și tabletă"
+      },
+      "etoken-5110": {
+        "software": "Niciunul sau, pentru profilul Java:",
+        "where": "Calculator, telefon și tabletă · cu SAC, doar calculator"
+      },
+      "cryptomate64": {
+        "software": "Client ACS PKCS#11:",
+        "where": "Doar calculator"
+      }
+    }
+  },
+  "systemsTable": {
+    "title": "După sistemul de operare",
+    "headings": [
+      "Sistem",
+      "Ai nevoie de",
+      "Driver de cititor"
+    ],
+    "rows": [
+      {
+        "name": "Windows",
+        "needs": "Windows 10+",
+        "driver": "Inclus; unele modele cer driverul oficial"
+      },
+      {
+        "name": "Mac",
+        "needs": "macOS 15+",
+        "driver": "Inclus pentru cititoare compatibile"
+      },
+      {
+        "name": "iPhone și iPad",
+        "needs": "iOS / iPadOS 17+",
+        "driver": "Inclus pentru cititoare compatibile"
+      },
+      {
+        "name": "Android",
+        "needs": "USB host / OTG și permisiune USB",
+        "driver": "Dispozitiv CCID compatibil"
+      },
+      {
+        "name": "Linux",
+        "needs": "Aplicație DEB/RPM: Ubuntu 24.04+ / Debian 13+ / Fedora 40+",
+        "driver": "PC/SC + CCID pe gazdă"
+      }
+    ],
+    "legacy": {
+      "name": "Windows 7, 8 și 8.1",
+      "badge": "Previzualizare în dezvoltare · fără descărcare",
+      "needs": ".NET Framework 4.6.1 · x86 sau x64",
+      "link": "Cerințe exacte",
+      "driver": "Inclus; unele modele cer driverul oficial"
+    }
+  },
+  "details": {
+    "reader": {
+      "title": "Detalii despre cititor și cartea de identitate",
+      "points": [
+        "Proiectul testează pe hardware real o singură configurație: cartea de identitate electronică moldovenească CosmoX cu cititorul bit4id miniLector POCKET EVO.",
+        "ASP oferă gratuit un cititor în cadrul unui program limitat (primul milion de cărți de identitate electronice, primul certificat de semnare). Nu este o ofertă permanentă; ASP stabilește condițiile și modelul oferit.",
+        "Fotografia arată cititorul cu un specimen public al cărții de identitate.",
+        "Cititorul folosește suportul pentru cititoare din sistem (CCID / PC/SC). Semnarea nativă în eSemnBun nu necesită middleware-ul de semnare MoldSign.",
+        "O revizie mai nouă a cititorului, vândută în magazine, nu este dovedită drept cititorul testat.",
+        "Alte cititoare: bit4id miniLector EVO și ACS ACR39U publică interfețe potrivite, dar nu au fost testate cu eSemnBun."
+      ]
+    },
+    "tokens": {
+      "title": "Profiluri de token și limite",
+      "points": [
+        "Suportul USB nativ este activat implicit și poate fi dezactivat din Setări. Tokenurile rămân experimentale și verificate offline; semnarea cu un token fizic nu este confirmată. Clienții SafeNet și ACS instalați necesită în continuare activare separată.",
+        "Marca, carcasa și conectorul nu identifică profilul cardului din interior."
+      ],
+      "groups": [
+        {
+          "name": "FEITIAN ePass2003 · nativ",
+          "points": [
+            "Doar profilul CardFS cu COS nou observat la STISC, nu orice generație și nici tokenurile goale din comerț.",
+            "Nu se încarcă nicio bibliotecă de semnare FEITIAN. Este totuși nevoie de suport compatibil CCID / PC/SC pentru cititoare."
+          ]
+        },
+        {
+          "name": "SafeNet eToken Fusion și 5110 · nativ",
+          "points": [
+            "Cheile RSA, hărțile de certificate și rolurile PIN acceptate ale profilurilor IDPrime MD 930, 930 Plus și 940, prezente în unele variante Fusion și 5110.",
+            "SafeNet Authentication Client nu este necesar pe această cale.",
+            "Fără FIDO, NFC, semnare EC sau roluri PIN necunoscute."
+          ]
+        },
+        {
+          "name": "SafeNet eToken 5110 · profil Java",
+          "points": [
+            "Necesită o activare separată și un SafeNet Authentication Client compatibil, instalat. Doar pe calculator.",
+            "Un card 5110 se identifică pentru una dintre cele două căi; carcasa singură nu o alege."
+          ]
+        },
+        {
+          "name": "ACS CryptoMate64 · client instalat",
+          "points": [
+            "Doar ACOS5-64 v2, printr-un client ACS PKCS#11 instalat și activat separat. Nu și CryptoMate Nano, T2 sau EVO.",
+            "Doar pentru unitățile existente: ACS a încheiat ciclul de viață al CryptoMate64.",
+            "Fără cale prin client pe iOS, pe Android sau în versiunea din Mac App Store. macOS: versiunea independentă, cu un client compatibil care poate fi încărcat. Linux: instalare nativă, nu Flatpak.",
+            "Compatibilitatea clientului trebuie încă confirmată de emitent."
+          ]
+        }
+      ],
+      "limits": [
+        "Un token de semnare se obține de la emitentul certificatului; un token gol din comerț nu are certificat de semnare. Oficiile și cataloagele emitentului nu garantează că hardware-ul scos din fabricație mai este oferit."
+      ]
+    },
+    "certificates": {
+      "title": "Certificate și PIN",
+      "points": [
+        "Se califică doar certificatele de semnare MDQSign actuale și eligibile, sub mdtrustca.",
+        "Alegi certificatul exact; un certificat reînnoit necesită o selecție nouă.",
+        "Fiecare document cere din nou acordul local și PIN-ul. PIN-urile tokenurilor nu se salvează.",
+        "După o eroare, aplicația se oprește: fără reîncercare automată și fără trecere silențioasă la alt driver.",
+        "Confirmă cu emitentul politica PIN și opțiunile de recuperare înainte de un test."
+      ]
+    },
+    "software": {
+      "title": "Drivere și clienți de semnare",
+      "points": [
+        "Driverul de cititor permite sistemului să vadă cititorul sau tokenul. Este separat de middleware-ul de semnare.",
+        "Căile native eSemnBun nu au nevoie de middleware-ul de semnare MoldSign.",
+        "Windows include suport CCID; unele modele sau controlere USB cer driverul oficial. Pe Windows 7, USB 3 poate necesita driverul producătorului calculatorului.",
+        "Sistemele Apple includ suport pentru cititoare compatibile.",
+        "Android necesită USB host / OTG, un dispozitiv CCID compatibil și permisiunea USB a aplicației.",
+        "Aplicație nativă: Ubuntu 24.04+ / Debian 13+ (DEB), Fedora 40+ (RPM). CLI RPM: Fedora 39+. Flatpak folosește mediul GNOME 51 și PC/SC de pe gazdă; versiunea minimă a distribuției gazdă nu este verificată. Clienții instalați cer o instalare nativă, nu Flatpak.",
+        "Listele de sisteme din catalogul emitentului (ePass2003: Windows 7+, CryptoMate64: Windows 8+, SafeNet: Windows 10+) descriu pachetele furnizorilor, nu suportul nativ eSemnBun.",
+        "Folosește doar descărcări de la emitent sau de la producător, potrivite modelului, sistemului și arhitecturii."
+      ]
+    },
+    "legacy": {
+      "title": "Cerințe pentru Windows 7, 8 și 8.1",
+      "points": [
+        "O aplicație desktop separată pentru aceste versiuni Windows este o previzualizare în dezvoltare. Nu are o descărcare publicată."
+      ],
+      "groups": [
+        {
+          "name": "Windows 7 SP1 · build 7601",
+          "points": [
+            "KB2533623 sau o actualizare a încărcătorului care o înlocuiește",
+            ".NET Framework 4.6.1 minim, 4.8 recomandat"
+          ]
+        },
+        {
+          "name": "Windows 8 · build 9200",
+          "points": [
+            ".NET Framework 4.6.1",
+            ".NET Framework 4.6.2 și 4.8 nu pot fi instalate"
+          ]
+        },
+        {
+          "name": "Windows 8.1 · build 9600",
+          "points": [
+            "Update KB2919355 sau actualizări care îl înlocuiesc",
+            ".NET Framework 4.6.1 minim, 4.8 recomandat"
+          ]
+        }
+      ],
+      "limits": [
+        "Doar x86 și x64, fără Windows RT sau ARM. Driverele de cititor și clienții de semnare trebuie să corespundă arhitecturii procesului.",
+        "O previzualizare anterioară a validat semnarea cu date sintetice pe Windows 7 SP1 x64 cu .NET Framework 4.8, pentru ambele arhitecturi de proces. Windows 8, Windows 8.1 și sistemele pe 32 de biți rămân neverificate.",
+        "Fără asociere cu telefonul și fără browser integrat. Aceste versiuni Windows nu mai beneficiază de suport Microsoft.",
+        "Cerințele actuale ale SafeNet Authentication Client nu dovedesc compatibilitatea clienților arhivați pentru Windows 7 / 8; este nevoie de o versiune compatibilă, aprobată de emitent."
+      ]
+    },
+    "adapters": {
+      "title": "Detalii despre adaptoare",
+      "points": [
+        "Un port USB-A primește direct un cititor sau un token USB-A.",
+        "USB-C: folosește un adaptor de date cu mufă USB-C și priză USB-A. Un token USB-C se poate conecta direct dacă interfața sa de smart card este acceptată.",
+        "Android necesită USB host / OTG și permisiunea USB a aplicației.",
+        "Lightning: adaptorul Lightning to USB 3 Camera Adapter are o priză USB-A. Conectează alimentarea la portul său Lightning suplimentar sau folosește un hub alimentat doar dacă accesoriul are nevoie.",
+        "Combinațiile de adaptoare nu au fost testate individual pe hardware."
+      ]
+    }
+  },
+  "adapters": {
+    "title": "Adaptoare pentru telefoane și tablete",
+    "intro": "Un port USB-A nu are nevoie de adaptor. Pentru telefon sau tabletă, potrivește mufa cu dispozitivul tău.",
+    "usb": {
+      "title": "Telefoane și tablete cu USB-C",
+      "flow": [
+        "Telefon sau tabletă cu USB-C",
+        "Adaptor: mufă USB-C, priză USB-A",
+        "Cititor sau token USB-A"
+      ],
+      "body": "Alege un adaptor de date, nu unul doar pentru încărcare. Android necesită și USB host / OTG."
+    },
+    "lightning": {
+      "title": "iPhone și iPad cu Lightning",
+      "flow": [
+        "iPhone sau iPad cu Lightning",
+        "Adaptor: mufă Lightning, priză USB-A",
+        "Cititor sau token USB-A"
+      ],
+      "body": "Conectează alimentarea la adaptor doar dacă iPhone-ul o cere."
+    },
+    "wrong": {
+      "flag": "Direcție greșită",
+      "body": "Conectează accesorii Lightning la un telefon cu USB-C și nu oferă o priză USB-C unui telefon Lightning.",
+      "link": "Apple explică adaptorul"
+    },
+    "power": "Ghidul Apple pentru alimentare",
+    "untested": "Nu toate combinațiile de adaptoare au fost testate cu eSemnBun."
+  },
+  "next": {
+    "label": "Pașii următori",
+    "download": "Descarcă eSemnBun",
+    "start": "Conectează cititorul"
+  },
+  "notes": "Doar linkuri oficiale, fără linkuri de afiliere. Fotografii: STISC, Thales și Apple. Surse verificate la 26 decembrie 2026.",
+  "sourceLabels": {
+    "bit4id-support": "Asistență bit4id",
+    "asp-reader-program": "Programul ASP pentru cititor",
+    "asp-reader-faq": "Întrebări ASP despre cartea de identitate",
+    "acr39u-drivers": "Drivere ACS ACR39U",
+    "stisc": "Descărcări STISC pentru dispozitive",
+    "stisc-offices": "Oficii STISC",
+    "safenet": "Profiluri Thales eToken 5110",
+    "apple-power": "Accesorii USB și alimentare Apple",
+    "apple-ccid": "Integrare smart card Apple",
+    "windows-usb": "Suport USB Microsoft",
+    "windows-runtime": "Microsoft .NET Framework pe Windows mai vechi",
+    "windows-ble": "Suport Bluetooth Microsoft pe versiuni",
+    "windows-loader": "Actualizarea încărcătorului Windows 7",
+    "windows-update": "Actualizarea necesară pentru Windows 8.1"
+  }
+}

@@ -28,6 +28,7 @@ import io
 import json
 import os
 from pathlib import Path
+import re
 import sys
 import urllib.parse
 
@@ -55,6 +56,8 @@ PLAY_COLUMN = 'Daily User Installs'
 # Where a source starts while it cannot be asked. Google Play: the installs its public store page reported on
 # 24 December 2026; the install reports replace it once Google lets the service account read them.
 BASELINE = {'google': {'asOf': '2026-12-24', 'counts': {'android': 217}}}
+# A combined compatibility archive is one release download, regardless of its two MSI payloads.
+LEGACY_WINDOWS_ZIP = re.compile(r'esemnbun-windows7(?:-8-8\.1)?-\d+\.\d+\.\d+\.zip')
 
 
 def huawei_token(account):
@@ -67,13 +70,14 @@ class SourceError(Exception):
 
 
 def platform_of(name):
-    """The platform a release file installs on. None for checksums, certificates and package feeds."""
+    """The OS family of a download event. Both Windows editions share the historic Windows total."""
     name = name.lower()
     if name.endswith('.apk'):
         return 'android'
     if name.endswith('.dmg') or ('-macos-' in name and name.endswith('.tar.gz')):
         return 'macos'
-    if name.endswith(('.msi', '.msix', '.msixbundle', '.nupkg')) or ('-windows-' in name and name.endswith('.zip')):
+    if (name.endswith(('.msi', '.msix', '.msixbundle', '.nupkg'))
+            or ('-windows-' in name and name.endswith('.zip')) or LEGACY_WINDOWS_ZIP.fullmatch(name)):
         return 'windows'
     if name.endswith(('.deb', '.rpm', '.flatpak', '.appimage')) or ('-linux-' in name and name.endswith('.tar.gz')):
         return 'linux'

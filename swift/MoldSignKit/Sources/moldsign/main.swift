@@ -188,7 +188,7 @@ if let i = args.firstIndex(of: "--reader") {
 }
 /// Diagnostic log (spec/diagnostics.md): what this run did, without PINs, names, documents or file names.
 if let i = args.firstIndex(of: "--diagnostic-log") {
-    guard i + 1 < args.count else {
+    guard i + 1 < args.count, !args[i + 1].hasPrefix("--") else {
         FileHandle.standardError.write(Data("error: --diagnostic-log needs a file\n".utf8))
         outputMode.finish(1)
     }
@@ -211,9 +211,77 @@ if let i = args.firstIndex(of: "--diagnostic-log") {
 let experimentalTokens = ExperimentalTokens.enabled(arguments: &args, environment: ProcessInfo.processInfo.environment)
 SigningService.shared.experimentalTokens = experimentalTokens
 
+// An explicit selector is required even when both an eID and a token are present.
+// The environment switch alone may enable discovery and certificate reads, never a token login.
+let tokenSelectors: [String: TokenFamily] = [
+    "--epass2003": .ePass2003, "--safenet": .idPrime, "--safenet-client": .safeNetJava,
+    "--cryptomate-client": .cryptoMate64,
+]
+var usbToken: USBTokenSelection?
+if let i = args.firstIndex(where: { tokenSelectors[$0] != nil }) {
+    let selector = args.remove(at: i)
+    guard let family = tokenSelectors[selector], !args.contains(where: { tokenSelectors[$0] != nil }) else {
+        commandFailure("INVALID_ARGUMENT", "Choose exactly one of --epass2003, --safenet, --safenet-client or --cryptomate-client.")
+    }
+    let optInCount = rawArguments.filter { $0 == ExperimentalTokens.argument }.count
+    let usesClient = family == .safeNetJava || family == .cryptoMate64
+    guard experimentalTokens, optInCount <= 1, !usesClient || optInCount == 1,
+          let readerName, !readerName.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty, args.count >= 2 else {
+        commandFailure("INVALID_ARGUMENT", "Use \(selector) with --experimental-tokens and --reader NAME.")
+    }
+    switch args[1] {
+    case "cert" where !pinFromStdin: break
+    case "sign", "xades", "sign-hex", "cms-for-hash":
+        guard optInCount == 1, args.contains("--signing-certificate") else {
+            commandFailure("INVALID_ARGUMENT", "USB token signing requires --experimental-tokens and --signing-certificate SHA256.")
+        }
+        let terminal = isatty(STDIN_FILENO) == 1
+        guard pinFromStdin ? !terminal : (terminal && outputMode != .silent) else {
+            commandFailure("INVALID_ARGUMENT", "Use redirected --pin-stdin or the hidden token PIN prompt. MSIGN_PIN is ignored.")
+        }
+    default: commandFailure("INVALID_ARGUMENT", "Use \(selector) with cert (no PIN), sign, xades, sign-hex or cms-for-hash.")
+    }
+    SigningService.shared.safeNetClientEnabled = family == .safeNetJava
+    SigningService.shared.cryptoMateClientEnabled = family == .cryptoMate64
+    usbToken = USBTokenSelection(reader: readerName, family: family)
+}
+
 // MARK: - Helpers
 
-/// PIN order (spec/cli.md): --pin-stdin → MSIGN_PIN → prompt without echo. Never hard-code it (F-03, SEC-06).
+struct USBTokenSelection {
+    let reader: String
+    let family: TokenFamily
+
+    /// Never take a token PIN from MSIGN_PIN, which can hold the eID PIN.
+    private func prompt(usesSignaturePIN: Bool) throws -> String {
+        let label = switch family {
+        case .ePass2003: "ePass2003 PIN"
+        case .cryptoMate64: "CryptoMate64 user PIN"
+        case .safeNetJava: "SafeNet user PIN"
+        case .idPrime: usesSignaturePIN ? "SafeNet signature PIN" : "SafeNet user PIN"
+        }
+        FileHandle.standardError.write(Data("Experimental signing with \(label). A failed login can cost a PIN attempt.\n".utf8))
+        if pinFromStdin {
+            guard let line = readLine(strippingNewline: true), !line.isEmpty else { throw NoPINProvided() }
+            return line
+        }
+        guard outputMode != .silent, isatty(STDIN_FILENO) == 1, let raw = getpass("\(label): ") else {
+            throw NoPINProvided()
+        }
+        defer { memset(raw, 0, strlen(raw)) }
+        guard raw.pointee != 0 else { throw NoPINProvided() }
+        return String(cString: raw)
+    }
+
+    func withSignature<T>(_ body: (Data, (Data) throws -> Data) throws -> T) throws -> T {
+        guard let signingCertificate else { usage() }
+        return try SigningService.shared.withUSBTokenSignature(reader: reader, family: family,
+                                                               expectedSHA256: signingCertificate,
+                                                               askingPIN: prompt, body)
+    }
+}
+
+/// eID PIN order (spec/cli.md): --pin-stdin → MSIGN_PIN → prompt without echo. Never hard-code it (F-03, SEC-06).
 func cliPIN() -> String {
     if pinFromStdin { return readLine(strippingNewline: true) ?? "" }
     if let pin = ProcessInfo.processInfo.environment["MSIGN_PIN"], !pin.isEmpty { return pin }
@@ -366,7 +434,17 @@ func usage(_ status: Int32 = 1) -> Never {
                                                redirect private input with --pin-stdin, --password-stdin
                                                or --mrz-stdin as required, or use MSIGN_PIN for signing
              --diagnostic-log <file>           append a diagnostic report without personal data
-             --experimental-tokens             recognize USB tokens (not signing yet)
+             --experimental-tokens             recognize USB tokens
+             --epass2003 | --safenet           choose Feitian ePass2003 or SafeNet IDPrime
+             --safenet-client                  installed SafeNet client for eToken Java only
+             --cryptomate-client               installed ACS client for CryptoMate64 only
+                                               Use one selector with --experimental-tokens and --reader NAME.
+                                               cert lists eligible certificates without a PIN. Select one
+                                               with --signing-certificate SHA256 to export when several exist.
+                                               The selector is required for sign, xades, sign-hex and cms-for-hash.
+                                               Use redirected --pin-stdin or the hidden prompt. MSIGN_PIN is ignored.
+                                               sign-hex requires SHA-256 DigestInfo. ePass2003 also accepts SHA-1.
+                                               SafeNet and CryptoMate64 require SHA-256 for XAdES. Check the PIN type with cert.
     """)
     outputMode.finish(status)
 }
@@ -397,9 +475,21 @@ func signPDF(_ inputPath: String, _ outputPath: String, options: PDFSigningOptio
             guard !pin.isEmpty else { throw NoPINProvided() }
             return pin
         }
-        let signedPDF = try SigningService.shared.signPDF(pdfData, askingPIN: askingPIN, reader: readerName,
-                                                          appearance: options.stamp, expectedCertificateSHA256: certificate,
-                                                          reason: options.reason) { step in
+        func signWithReader() throws -> Data {
+            if let usbToken {
+                if options.stamp == nil, PDFStampDocument.pageSizes(pdfData) == nil {
+                    throw CardError.signFailed("The PDF is protected, damaged or unsupported")
+                }
+                return try usbToken.withSignature { der, sign in
+                    try PAdESSigner().signPDF(pdfData, certDER: der, appearance: options.stamp,
+                                              reason: options.reason, signBlock: sign)
+                }
+            }
+            return try SigningService.shared.signPDF(pdfData, askingPIN: askingPIN, reader: readerName,
+                                                     appearance: options.stamp, expectedCertificateSHA256: certificate,
+                                                     reason: options.reason, progress: progress)
+        }
+        func progress(_ step: SigningService.Step) {
             outputMode.step(step)
             guard outputMode == .standard else { return }
             switch step {
@@ -409,6 +499,7 @@ func signPDF(_ inputPath: String, _ outputPath: String, options: PDFSigningOptio
             default: break
             }
         }
+        let signedPDF = try signWithReader()
         try ProtectedFileIO.saveNew(signedPDF, to: URL(fileURLWithPath: outputPath))
         print("✅ Signed PDF saved to: \(outputPath)")
         if outputMode == .standard { print("Verify at: https://msign.gov.md/#/") }
@@ -430,14 +521,16 @@ if outputMode == .silent {
     }
     let needsPIN = ["sign", "sign-hex", "cms-for-hash", "xades"].contains(args[1])
         || args[1].lowercased().hasSuffix(".pdf") || (args[1] == "decrypt" && args.contains("--card"))
-    if needsPIN && !pinFromStdin && (ProcessInfo.processInfo.environment["MSIGN_PIN"] ?? "").isEmpty {
+    if needsPIN && usbToken == nil && !pinFromStdin && (ProcessInfo.processInfo.environment["MSIGN_PIN"] ?? "").isEmpty {
         FileHandle.standardError.write(Data("error: provide --pin-stdin or MSIGN_PIN in silent mode.\n".utf8))
         outputMode.finish(1)
     }
 }
 var signingCertificate: String?
 if let i = args.firstIndex(of: "--signing-certificate") {
-    guard ["sign", "xades"].contains(args[1]), i + 1 < args.count, args[i + 1].utf8.count == 64,
+    let acceptsFingerprint = ["sign", "xades"].contains(args[1])
+        || (usbToken != nil && ["cert", "sign-hex", "cms-for-hash"].contains(args[1]))
+    guard acceptsFingerprint, i + 1 < args.count, args[i + 1].utf8.count == 64,
           args[i + 1].allSatisfy({ $0.isASCII && $0.isHexDigit }) else { usage() }
     signingCertificate = args[i + 1].lowercased()
     args.removeSubrange(i...(i + 1))
@@ -491,23 +584,48 @@ case "card":
 case "cert":
     guard args.count == 2 || (args.count == 4 && args[2] == "--out" && !args[3].hasPrefix("-")) else { usage() }
     do {
-        let card = try openCard()
-        defer { card.disconnect() }
-        try card.authenticate()
-        try card.selectMF()
-        try card.selectGenericADF()
-        let der = try card.readCertificate()
-        let s = SigningService.CertificateSummary(der: der)
-        print("Holder:   \(s.holder)")
-        print("Subject:  \(s.subjectDN)")
-        print("Issuer:   \(s.issuer)")
-        print("Serial:   \(s.serialDecimal)")
-        if let notAfter = s.notAfter { print("Valid to: \(ISO8601DateFormatter().string(from: notAfter))") }
-        print("SHA-1:    \(s.sha1Hex)")
-        print("SHA-256:  \(der.sha256().hexString)")
-        if let i = args.firstIndex(of: "--out"), i + 1 < args.count {
-            try ProtectedFileIO.saveNew(der, to: URL(fileURLWithPath: args[i + 1]))
-            print("Saved:    \(args[i + 1])")
+        let destination = args.count == 4 ? args[3] : nil
+        let certificates: [SigningService.CertificateSummary]
+        if let usbToken {
+            if let destination, FileManager.default.fileExists(atPath: destination) { throw FileProtectionError.outputExists }
+            let eligible = try SigningService.shared.usbTokenCertificates(reader: usbToken.reader, family: usbToken.family)
+            guard !eligible.isEmpty else {
+                commandFailure("NO_CERTIFICATE", "The token has no eligible signing certificate.")
+            }
+            if let signingCertificate {
+                certificates = eligible.filter { $0.sha256Hex.lowercased() == signingCertificate }
+                guard certificates.count == 1 else {
+                    commandFailure("INVALID_ARGUMENT", "The fingerprint must match exactly one USB token certificate.")
+                }
+            } else {
+                certificates = eligible
+            }
+        } else {
+            let card = try openCard()
+            defer { card.disconnect() }
+            try card.authenticate()
+            try card.selectMF()
+            try card.selectGenericADF()
+            certificates = [.init(der: try card.readCertificate())]
+        }
+        if destination != nil, certificates.count != 1 {
+            commandFailure("INVALID_ARGUMENT", "Multiple certificates found. Use --signing-certificate SHA256 with --out.")
+        }
+        for (index, s) in certificates.enumerated() {
+            if index > 0 { print() }
+            if certificates.count > 1 { print("Certificate \(index + 1) of \(certificates.count)") }
+            print("Holder:   \(s.holder)")
+            print("Subject:  \(s.subjectDN)")
+            print("Issuer:   \(s.issuer)")
+            print("Serial:   \(s.serialDecimal)")
+            if let notAfter = s.notAfter { print("Valid to: \(ISO8601DateFormatter().string(from: notAfter))") }
+            print("SHA-1:    \(s.sha1Hex)")
+            print("SHA-256:  \(s.sha256Hex)")
+            if s.isIDPrime || s.isSafeNetClient || s.isCryptoMateClient { print(s.usesSignaturePIN ? "PIN:     Signature PIN" : "PIN:     User PIN") }
+        }
+        if let destination, let der = certificates.first?.der {
+            try ProtectedFileIO.saveNew(der, to: URL(fileURLWithPath: destination))
+            print("Saved:    \(destination)")
         }
     } catch {
         fail(error)
@@ -578,6 +696,15 @@ case "sign-hex":
           args[2].allSatisfy({ $0.isASCII && $0.isHexDigit }) else { usage() }
     let digestInfo = Data(hex: args[2])
     do {
+        if let usbToken {
+            let digest = PhoneSignerDigestPolicy.algorithm(of: digestInfo)
+            guard digest == .sha256 || (usbToken.family == .ePass2003 && digest == .sha1) else {
+                commandFailure("INVALID_ARGUMENT", "Use a complete SHA-256 DigestInfo. Only ePass2003 also accepts SHA-1.")
+            }
+            let signature = try usbToken.withSignature { _, sign in try sign(digestInfo) }
+            print(signature.hexString)
+            outputMode.finish(0)
+        }
         let card = try openCard()
         defer { card.disconnect() }
         try card.authenticate()
@@ -604,19 +731,26 @@ case "cms-for-hash":
         outputMode.finish(1)
     }
     do {
-        let card = try openCard()
-        defer { card.disconnect() }
-        try card.authenticate()
-        try card.selectMF()
-        try card.selectGenericADF()
-        let pin = cliPIN()
-        guard !pin.isEmpty else { throw NoPINProvided() }
-        try card.verifyPIN(pin)
-        let cert = try card.readCertificate()
-        print("CMS_CERT:\(cert.hexString)")
         let signer = PAdESSigner()
-        let cms = try signer.buildDetachedCMS(contentDigest: contentDigest, certDER: cert) { di in
-            try card.sign(digestInfo: di)
+        let cms: Data
+        if let usbToken {
+            cms = try usbToken.withSignature { cert, sign in
+                let result = try signer.buildDetachedCMS(contentDigest: contentDigest, certDER: cert, signBlock: sign)
+                print("CMS_CERT:\(cert.hexString)")
+                return result
+            }
+        } else {
+            let card = try openCard()
+            defer { card.disconnect() }
+            try card.authenticate()
+            try card.selectMF()
+            try card.selectGenericADF()
+            let pin = cliPIN()
+            guard !pin.isEmpty else { throw NoPINProvided() }
+            try card.verifyPIN(pin)
+            let cert = try card.readCertificate()
+            print("CMS_CERT:\(cert.hexString)")
+            cms = try signer.buildDetachedCMS(contentDigest: contentDigest, certDER: cert, signBlock: card.sign(digestInfo:))
         }
         print("CMS_HEX:\(cms.hexString)")
     } catch {
@@ -645,39 +779,54 @@ case "xades":
           flags.isEmpty || (flags.count == 2 && flags[0] == "--digest" && ["SHA-1", "SHA-256"].contains(flags[1].uppercased()))
           else { usage() }
     let digest = XAdESSigner.DigestAlgorithm(requested: flags.last)
+    if let usbToken, usbToken.family != .ePass2003 && digest != .sha256 {
+        commandFailure("INVALID_ARGUMENT", "\(usbToken.family.displayName) requires SHA-256.")
+    }
     guard !FileManager.default.fileExists(atPath: outPath) else { fail(FileProtectionError.outputExists) }
     guard FileManager.default.fileExists(atPath: inPath) else {
         FileHandle.standardError.write(Data("error: input file not found\n".utf8))
         outputMode.finish(1)
     }
     do {
+        let input = URL(fileURLWithPath: inPath)
+        if usbToken != nil {
+            guard try input.resourceValues(forKeys: [.isRegularFileKey]).isRegularFile == true,
+                  FileManager.default.isReadableFile(atPath: inPath) else { throw CocoaError(.fileReadUnknown) }
+        }
+        func buildXAdES(_ cert: Data, _ sign: (Data) throws -> Data) throws -> Data {
+            outputMode.step(.signing)
+            if outputMode == .standard { print("Signing (\(args[2]))...") }
+            return try XAdESSigner().sign(files: [input], format: format, type: type, digest: digest,
+                                         certDER: cert, chainDER: [ChainCerts.mdQSign],
+                                         signBlock: { try sign(digest.digestInfo(of: $0)) },
+                                         tsaBlock: { try PAdESSigner.fetchTimestampToken(data: $0) },
+                                         ocspDerBlock: { try XAdESSigner.fetchOCSPResponse(issuerDER: $0, certDER: $1) })
+        }
         outputMode.step(.connecting)
         if outputMode == .standard { print("Connecting to card reader...") }
-        let card = try openCard()
-        defer { card.disconnect() }
-        outputMode.step(.authenticating)
-        if outputMode == .standard { print("Authenticating...") }
-        try card.authenticate()
-        try card.selectMF()
-        try card.selectGenericADF()
-        let cert = try card.readCertificate()
-        if let signingCertificate, cert.sha256().hexString.lowercased() != signingCertificate {
-            throw CardError.cardChanged
+        let sig: Data
+        if let usbToken {
+            sig = try usbToken.withSignature(buildXAdES)
+        } else {
+            let card = try openCard()
+            defer { card.disconnect() }
+            outputMode.step(.authenticating)
+            if outputMode == .standard { print("Authenticating...") }
+            try card.authenticate()
+            try card.selectMF()
+            try card.selectGenericADF()
+            let cert = try card.readCertificate()
+            if let signingCertificate, cert.sha256().hexString.lowercased() != signingCertificate {
+                throw CardError.cardChanged
+            }
+            let pin = cliPIN()
+            guard !pin.isEmpty else { throw NoPINProvided() }
+            try card.selectGenericADF()
+            try card.verifyPIN(pin)
+            try card.selectMF()
+            try card.selectGenericADF()
+            sig = try buildXAdES(cert, card.sign(digestInfo:))
         }
-        let pin = cliPIN()
-        guard !pin.isEmpty else { throw NoPINProvided() }
-        try card.selectGenericADF()
-        try card.verifyPIN(pin)
-        try card.selectMF()
-        try card.selectGenericADF()
-        outputMode.step(.signing)
-        if outputMode == .standard { print("Signing (\(args[2]))...") }
-        let signer = XAdESSigner()
-        let sig = try signer.sign(files: [URL(fileURLWithPath: inPath)], format: format, type: type, digest: digest,
-                                  certDER: cert, chainDER: [ChainCerts.mdQSign],
-                                  signBlock: { canonicalBytes in try card.sign(digestInfo: digest.digestInfo(of: canonicalBytes)) },
-                                  tsaBlock: { data in try PAdESSigner.fetchTimestampToken(data: data) },
-                                  ocspDerBlock: { issuer, c in try XAdESSigner.fetchOCSPResponse(issuerDER: issuer, certDER: c) })
         try ProtectedFileIO.saveNew(sig, to: URL(fileURLWithPath: outPath))
         print("✅ XAdES signature saved to: \(outPath)")
     } catch {
@@ -746,7 +895,8 @@ case "server":
         let configuredPIN = ProcessInfo.processInfo.environment["MSIGN_PIN"]
         let silent = outputMode == .silent
         server.authorize = { request in
-            .browserCLI(for: request, configuredPIN: configuredPIN, silent: silent, prompt: Terminal.browserPIN)
+            guard !request.isUSBToken else { return .deny }
+            return .browserCLI(for: request, configuredPIN: configuredPIN, silent: silent, prompt: Terminal.browserPIN)
         }
     }
     if outputMode == .standard {

@@ -22,7 +22,10 @@ for platform in ('macos', 'windows', 'linux'):
         # The Linux CLI ships DEB and RPM files independently of the desktop app.
         matches = [re.search(r'(?<!\d)(\d+\.\d+\.\d+)(?!\d)', a['name'])
                    for a in release['assets']
-                   if a['name'].endswith(suffixes) and not a['name'].lower().startswith('esemnbun-cli')]
+                   if a['name'].endswith(suffixes) and not a['name'].lower().startswith('esemnbun-cli')
+                   # Compatibility releases have their own requirements and version sequence.
+                   and (platform != 'windows' or (a.get('platform', 'windows') == 'windows'
+                        and not a['name'].lower().startswith('esemnbun-windows7-')))]
         versions = [m.group(1) for m in matches if m]
         if not versions: continue
         platform_version = max(versions, key=lambda v: tuple(map(int, v.split('.'))))

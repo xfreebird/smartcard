@@ -1,0 +1,58 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <!-- net10 is an offline test host. Only net461 is used by the desktop executable. -->
+    <TargetFrameworks>net461;net10.0</TargetFrameworks>
+    <DefineConstants>$(DefineConstants);LEGACY</DefineConstants>
+    <RootNamespace>MoldSign.Core</RootNamespace>
+    <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
+    <IsPackable>false</IsPackable>
+    <Shared>../../src/MoldSign.Core</Shared>
+  </PropertyGroup>
+  <ItemGroup>
+    <Compile Include="$(Shared)/PhoneSigner/*.cs"
+             Exclude="$(Shared)/PhoneSigner/PhoneBridgeCard.cs;$(Shared)/PhoneSigner/PhoneSignerPrimitives.cs"
+             Link="PhoneSigner/%(Filename)%(Extension)" />
+    <Compile Include="$(Shared)/../MoldSign.Desktop/PhoneSigner/PhoneSignerComputer.cs;$(Shared)/../MoldSign.Desktop/PhoneSigner/PhoneSignerViews.cs"
+             Link="PhoneSigner/%(Filename)%(Extension)" />
+    <Compile Include="$(Shared)/../MoldSign.Desktop/Identity/PhoneIdentityPreview.cs" Link="PhoneSigner/PhoneIdentityPreview.cs" />
+    <Compile Include="$(Shared)/../MoldSign.Desktop/Identity/PortraitPage.cs" Link="Identity/PortraitPage.cs" />
+    <Compile Include="$(Shared)/../MoldSign.Desktop/Identity/IdentityEntry.cs" Link="Identity/IdentityEntry.cs" />
+    <Compile Include="$(Shared)/../MoldSign.Desktop/CardPinChange.cs" Link="PinStorage/CardPinChange.cs" />
+    <Compile Include="$(Shared)/../MoldSign.Desktop/Mcp/*.cs" Link="Mcp/%(Filename)%(Extension)" />
+    <Compile Include="$(Shared)/Bridge/BridgeOriginPolicy.cs;$(Shared)/../MoldSign.App/Services/BridgeTls.cs" />
+    <EmbeddedResource Include="$(MoldSignRepoRoot)/spec/bridge/allowed-origins.properties" LogicalName="MoldSign.Core.Bridge.allowed-origins.properties" />
+    <EmbeddedResource Include="$(MoldSignRepoRoot)/spec/browser/services.json" LogicalName="BrowserServices.json" />
+    <PackageReference Include="BouncyCastle.Cryptography" Version="2.7.0" />
+    <InternalsVisibleTo Include="MoldSign.Legacy.Tests" />
+    <InternalsVisibleTo Include="MoldSign.Legacy.FrameworkSmoke" />
+    <InternalsVisibleTo Include="esemnbun" />
+    <Compile Include="../Cli/Shared/*.cs" Link="Cli/%(Filename)%(Extension)" />
+    <Compile Include="$(Shared)/Identity/*.cs" Link="Identity/%(Filename)%(Extension)" />
+    <Compile Include="$(Shared)/Card/*.cs" Exclude="$(Shared)/Card/CardRecovery.cs" Link="Card/%(Filename)%(Extension)" />
+    <Compile Include="$(Shared)/Crypto/*.cs;$(Shared)/Transport/*.cs" />
+    <Compile Include="$(Shared)/Signing/*.cs" Link="Signing/%(Filename)%(Extension)" />
+    <Compile Include="$(Shared)/Protection/*.cs" Link="Protection/%(Filename)%(Extension)" />
+    <EmbeddedResource Include="$(Shared)/Signing/Certificates/*.der" LogicalName="MoldSign.Core.Signing.Certificates.%(Filename)%(Extension)" />
+    <EmbeddedResource Include="$(MoldSignRepoRoot)/swift/MoldSignKit/Sources/MoldSignKit/Resources/PDFStamp/*"
+                      LogicalName="MoldSign.Core.PDFStamp.%(Filename)%(Extension)" />
+  </ItemGroup>
+  <ItemGroup Condition="'$(TargetFramework)' == 'net461'">
+    <Reference Include="System.Net.Http" />
+    <Reference Include="System.Security" />
+    <Reference Include="System.Runtime.Serialization" />
+    <Reference Include="System.Xml.Linq" />
+    <Reference Include="System.Web.Extensions" />
+    <Reference Include="System.Numerics" />
+    <PackageReference Include="PolySharp" Version="1.15.0" PrivateAssets="all" />
+    <PackageReference Include="System.Formats.Asn1" Version="6.0.1" />
+    <PackageReference Include="System.Memory" Version="4.5.5" />
+    <PackageReference Include="System.ValueTuple" Version="4.5.0" />
+    <!-- 6.x includes the Framework 4.6.1 asset. Later releases require at least 4.6.2. -->
+    <PackageReference Include="System.Text.Json" Version="6.0.11" />
+    <PackageReference Include="System.Threading.Channels" Version="6.0.0" />
+  </ItemGroup>
+  <ItemGroup Condition="'$(TargetFramework)' == 'net10.0'">
+    <PackageReference Include="System.Security.Cryptography.Pkcs" Version="11.0.1" />
+    <PackageReference Include="System.Security.Cryptography.Xml" Version="11.0.1" />
+  </ItemGroup>
+</Project>

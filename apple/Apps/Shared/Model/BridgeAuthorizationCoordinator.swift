@@ -25,7 +25,7 @@ final class BridgeAuthorizationCoordinator {
     /// A caller-supplied fingerprint alone never establishes which card will sign.
     private func scope(_ request: BridgeRequest, target: SigningService.CertificateSummary?)
         -> (origin: String, fingerprint: String)? {
-        guard case .signData = request.operation, !request.remoteCard,
+        guard case .signData = request.operation, !request.remoteCard, !request.isUSBToken,
               request.inputPaths.isEmpty, request.outputPath == nil,
               let origin = request.origin, BridgeOriginPolicy.vendorDefault.allows(origin: origin),
               let target, !target.der.isEmpty, !target.sha1Hex.isEmpty,
@@ -36,9 +36,17 @@ final class BridgeAuthorizationCoordinator {
     func authorize(_ incoming: BridgeRequest, target: SigningService.CertificateSummary?,
                    vault: any PinStoring, present: () -> Void,
                    obtainPIN: (String, String) async -> String?) async -> BridgeDecision {
-        guard request == nil, !Task.isCancelled else { resetTrust(); return .deny }
+        guard request == nil, !decision.isPending, !Task.isCancelled,
+              incoming.isUSBToken == (target?.isUSBToken == true) else { resetTrust(); return .deny }
+        if incoming.isUSBToken {
+            guard incoming.requiresNativePIN, !incoming.remoteCard, !incoming.contactlessCard,
+                  let target, incoming.matchesToken(target), target.tokenPIN != nil,
+                  !target.requiresPINPerSignature || incoming.documentCount == 1,
+                  incoming.certificateSHA1 == target.sha1Hex,
+                  incoming.tokenCertificateDER == target.der, incoming.tokenReader != nil else { resetTrust(); return .deny }
+        }
         let certID = incoming.certificateSHA1 ?? target?.sha1Hex
-        let holder = target?.holder ?? incoming.certificateHolder ?? "—"
+        let holder = target?.signingLabel ?? incoming.certificateHolder ?? "—"
         let site = scope(incoming, target: target)
         let pagePIN = incoming.pinIncluded && !incoming.requiresNativePIN && !incoming.contactlessCard &&
             incoming.inputPaths.isEmpty && incoming.outputPath == nil

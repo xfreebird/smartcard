@@ -1,7 +1,6 @@
 import Foundation
 
-/// A report about the device in the reader for people who help us support more devices: the Feitian
-/// ePass2003 and SafeNet tokens the vendor suite supports and we do not drive yet (spec/diagnostics.md §2).
+/// A read-only report for checking reader and token compatibility (spec/diagnostics.md §2).
 ///
 /// The probe is read-only by construction. Every command passes `allows`, which knows SELECT, READ BINARY,
 /// GET RESPONSE and GET DATA and nothing else: no PIN command, no authentication, no signature, no write.
@@ -58,20 +57,27 @@ public enum DeviceProbe {
         session.lines.append("atr " + (atr.map { hex(TokenRecognizer.diagnosticATR(atr: $0)) } ?? "-"))
         let match = atr.flatMap { bytes in TokenRecognizer.patterns.first { $0.pattern.matches(bytes) } }
         session.lines.append("family " + (match?.family.rawValue ?? "-"))
-        session.dataObjects()
-        session.fileSystem()
-        session.applications()
+        // The ACS client owns CryptoMate64 communication. Recognition alone must not
+        // select an applet, start the client, or interrupt an existing reader session.
+        let atrOnly = match?.family == .cryptoMate64
+        if !atrOnly {
+            session.dataObjects()
+            session.fileSystem()
+            session.applications()
+        }
         // Summarize only existing exchanges. A recognized ATR does not prove signing support.
         let confidence = match.map { $0.pattern.mask.allSatisfy { $0 == 0xff } ? "exact" : "masked" }
             ?? (atr?.isEmpty == false ? "unknown" : "unavailable")
         session.lines.append("# summary")
         session.lines.append("atr-match " + confidence)
-        session.lines.append("token-signing " + (match == nil ? "not-tested" : "unsupported"))
+        let supported = atr == EPass2003Channel.atr || TokenRecognizer.idPrimeProfile(atr: atr) != nil
+        let signing = supported ? "experimental" : (match == nil ? "not-tested" : "unsupported")
+        session.lines.append("token-signing " + signing)
         session.lines.append("applications " + (session.statuses.isEmpty ? "-" : session.statuses.joined(separator: ",")))
         session.lines.append("result " + session.result)
         session.lines.append("# end")
         session.lines.append("commands \(session.sent)")
-        session.lines.append("power-cycle " + (transport.powerCycle() ? "yes" : "no"))
+        session.lines.append("power-cycle " + (!atrOnly && transport.powerCycle() ? "yes" : "no"))
         DiagnosticLog.shared.record("device.probe", [
             "family": .code(match?.family.rawValue ?? "unknown"), "result": .code(session.result),
             "commands": .int(session.sent)

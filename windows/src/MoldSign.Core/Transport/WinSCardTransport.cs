@@ -7,6 +7,10 @@ namespace MoldSign.Core;
 /// <summary>Connection options for <see cref="WinSCardTransport"/>.</summary>
 public sealed record WinSCardOptions
 {
+#if LEGACY
+    /// <summary>Exact reader name from this discovery. Required, including when only one reader exists.</summary>
+    public string? ReaderName { get; init; }
+#else
     /// <summary>
     /// Reader to use: an exact name, or a case-insensitive substring (<c>--reader miniLector</c>).
     /// Null = the first reader with a card (spec/cli.md).
@@ -20,6 +24,7 @@ public sealed record WinSCardOptions
     /// TODO(WIN-02): verify on the miniLector + Microsoft CCID class driver, then default to true.
     /// </summary>
     public bool ResetOnConnect { get; init; }
+#endif
 
     /// <summary>Request OS-enforced exclusive reader access for unattended automation.</summary>
     public bool Exclusive { get; init; }
@@ -33,7 +38,9 @@ public sealed record SmartCardReaderInfo(string Name, bool CardPresent);
 /// T0|T1, transmit with <c>g_rgSCardT1Pci</c> (the CosmoX negotiates T=1; T=0 gets <c>g_rgSCardT0Pci</c>).
 /// Windows only. macOS and Linux use the native Swift CLI/app, not this transport.
 /// </summary>
+#if !NETFRAMEWORK
 [SupportedOSPlatform("windows")]
+#endif
 public sealed class WinSCardTransport : IResettableCardTransport
 {
     private const int ReceiveBufferSize = 65536 + 2;
@@ -57,6 +64,7 @@ public sealed class WinSCardTransport : IResettableCardTransport
 
     /// <summary>Negotiated protocol (<c>SCARD_PROTOCOL_T0</c> = 1, <c>SCARD_PROTOCOL_T1</c> = 2).</summary>
     public uint ActiveProtocol => _activeProtocol;
+    bool ICardTransport.UsesT0 => ActiveProtocol == SCARD_PROTOCOL_T0;
 
     /// <summary>Names of the attached readers (empty when none, or when the Smart Card service is stopped).</summary>
     public static IReadOnlyList<string> ListReaders()
@@ -115,7 +123,11 @@ public sealed class WinSCardTransport : IResettableCardTransport
     /// <see cref="ReaderGenerationTracker"/>). Empty when there is no reader or the Smart Card service is stopped
     /// (Windows stops it when the last reader goes away).
     /// </summary>
+#if LEGACY
+    public static IReadOnlyList<ReaderStatus> GetReaderStates()
+#else
     public static unsafe IReadOnlyList<ReaderStatus> GetReaderStates()
+#endif
     {
         nint ctx;
         try
@@ -143,10 +155,14 @@ public sealed class WinSCardTransport : IResettableCardTransport
             }
 
             int rv;
+#if LEGACY
+            rv = SCardGetStatusChange(ctx, 0, states, (uint)states.Length);
+#else
             fixed (ScardReaderState* first = states)
             {
                 rv = SCardGetStatusChange(ctx, 0, first, (uint)states.Length);
             }
+#endif
             var code = unchecked((uint)rv);
             if (rv != SCARD_S_SUCCESS && code != SCARD_E_TIMEOUT)
             {
@@ -183,6 +199,11 @@ public sealed class WinSCardTransport : IResettableCardTransport
             if (readers.Count == 0)
                 throw new CardException(CardErrorKind.NoReader, "No smart-card reader found");
 
+#if LEGACY
+            // Every legacy operation originates from a specific discovery row. Never route
+            // to a different unit, including a similarly named reader after unplugging.
+            var candidates = LegacyReaders.ExactMatch(readers, options.ReaderName);
+#else
             var candidates = readers;
             if (options.ReaderName is { } wanted)
             {
@@ -192,6 +213,7 @@ public sealed class WinSCardTransport : IResettableCardTransport
                                    $"Reader '{wanted}' not found (available: {string.Join(", ", readers)})");
                 candidates = [match];
             }
+#endif
 
             // First reader that accepts a connect, i.e. the first one with a card.
             var lastError = SCARD_E_NO_SMARTCARD;
@@ -206,6 +228,7 @@ public sealed class WinSCardTransport : IResettableCardTransport
                 }
 
                 var transport = new WinSCardTransport(ctx, card, protocol, reader, options.Exclusive ? 1u : SCARD_SHARE_SHARED);
+#if !LEGACY
                 if (options.ResetOnConnect)
                 {
                     try
@@ -218,6 +241,7 @@ public sealed class WinSCardTransport : IResettableCardTransport
                         throw; // the outer catch releases the context
                     }
                 }
+#endif
                 return transport;
             }
 
@@ -233,10 +257,19 @@ public sealed class WinSCardTransport : IResettableCardTransport
         }
     }
 
+#if LEGACY
+    // IdentityDocumentConnection requests setup resets on an exclusive handle.
+    // Never reset or recover a shared signing connection.
+    void IResettableCardTransport.Reset()
+#else
     /// <summary><c>SCardReconnect(current share mode, T0|T1, SCARD_RESET_CARD)</c>: resets the card and drops any SM state.</summary>
     public void Reset()
+#endif
     {
         ThrowIfDisposed();
+#if LEGACY
+        if (_shareMode != 1u) throw new InvalidOperationException("An exclusive reader is required.");
+#endif
         var rv = SCardReconnect(_card, _shareMode, SCARD_PROTOCOL_T0 | SCARD_PROTOCOL_T1,
                                 SCARD_RESET_CARD, out var protocol);
         if (rv != SCARD_S_SUCCESS) throw Map(unchecked((uint)rv), "SCardReconnect");
@@ -255,6 +288,10 @@ public sealed class WinSCardTransport : IResettableCardTransport
     /// <summary>Probes need uninterrupted SELECT/READ sequences. A failed acquisition ends the probe before any APDU.</summary>
     public void BeginExclusive(bool required)
     {
+#if LEGACY
+        // A reset between selection and use ends this attempt.
+        required = true;
+#endif
         if (required)
         {
             ThrowIfDisposed();
@@ -263,6 +300,7 @@ public sealed class WinSCardTransport : IResettableCardTransport
         }
         if (_card == 0 || _inTransaction || _shareMode != SCARD_SHARE_SHARED) return;
         var rv = SCardBeginTransaction(_card);
+#if !LEGACY
         if (!required && unchecked((uint)rv) == SCARD_W_RESET_CARD)
         {
             // Another program reset the card since the connection: take the card again, once.
@@ -272,17 +310,34 @@ public sealed class WinSCardTransport : IResettableCardTransport
                 rv = SCardBeginTransaction(_card);
             }
         }
+#endif
         _inTransaction = rv == SCARD_S_SUCCESS;
         if (required && !_inTransaction) throw Map(unchecked((uint)rv), "SCardBeginTransaction");
     }
 
-    public void EndExclusive()
+    public void EndExclusive() => EndExclusive(unpower: false);
+
+    public void EndExclusive(bool unpower)
     {
-        if (!_inTransaction) return;
-        _inTransaction = false;
-        if (_card != 0) _ = SCardEndTransaction(_card, SCARD_LEAVE_CARD);
+        if (_card == 0) return;
+        if (_inTransaction)
+        {
+            _inTransaction = false;
+            var status = SCardEndTransaction(_card, unpower ? SCARD_UNPOWER_CARD : SCARD_LEAVE_CARD);
+            if (!unpower || status == SCARD_S_SUCCESS) return;
+        }
+        if (unpower)
+        {
+            // Exclusive handles have no transaction. Close them now, before the signer waits for TSA/OCSP.
+            // This also covers a failed EndTransaction without replaying any operation on the token.
+            _ = SCardDisconnect(_card, SCARD_UNPOWER_CARD);
+            _card = 0;
+        }
     }
 
+#if LEGACY
+    public bool PowerCycle() => false;
+#else
     /// <summary>
     /// Cold reset (<c>SCARD_UNPOWER_CARD</c>); a warm reset is only the fallback, because it did not clear a refused
     /// authentication on this card.
@@ -304,17 +359,22 @@ public sealed class WinSCardTransport : IResettableCardTransport
         _activeProtocol = protocol;
         return true;
     }
+#endif
 
-    /// <summary>The connected card's ATR (SCardGetAttrib, no APDU), or null if the reader does not report it.</summary>
+    /// <summary>The connected card's ATR, without sending an APDU.</summary>
     public byte[]? Atr
     {
         get
         {
             if (_card == 0) return null;
+#if LEGACY
+            return ConnectedAtr(_card, ReaderName, _activeProtocol);
+#else
             var buffer = new byte[36];
             var length = (uint)buffer.Length;
             if (SCardGetAttrib(_card, SCARD_ATTR_ATR_STRING, buffer, ref length) != SCARD_S_SUCCESS || length == 0) return null;
             return buffer.AsSpan(0, (int)Math.Min(length, (uint)buffer.Length)).ToArray();
+#endif
         }
     }
 
@@ -347,10 +407,16 @@ public sealed class WinSCardTransport : IResettableCardTransport
         }
     }
 
-    private void ThrowIfDisposed() => ObjectDisposedException.ThrowIf(_card == 0, this);
+    private void ThrowIfDisposed()
+    {
+        if (_card == 0) throw new ObjectDisposedException(nameof(WinSCardTransport));
+    }
 
     private static nint EstablishContext()
     {
+#if LEGACY
+        WindowsLibraries.RequireSystemSearch();
+#endif
         int rv;
         nint ctx;
         try
@@ -380,12 +446,16 @@ public sealed class WinSCardTransport : IResettableCardTransport
 
         // Multi-string: "name1\0name2\0\0"
         return new string(buffer, 0, (int)Math.Min(length, (uint)buffer.Length))
-            .Split('\0', StringSplitOptions.RemoveEmptyEntries)
+            .Split(['\0'], StringSplitOptions.RemoveEmptyEntries)
             .ToList();
     }
 
     internal static CardException Map(uint code, string call, bool noCardByDefault = false)
     {
+#if LEGACY
+        if (code == SCARD_E_SHARING_VIOLATION)
+            return new CardException(CardErrorKind.NoCard, "Reader busy.", innerException: new ReaderBusyException());
+#endif
         var kind = code switch
         {
             // The Smart Card service stops when the last reader is unplugged.

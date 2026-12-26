@@ -1,0 +1,43 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="600" height="222" viewBox="0 0 600 222">
+  <title>Thales SafeNet eToken</title>
+  <defs>
+    <linearGradient id="steel" x2="0" y2="1">
+      <stop stop-color="#e3e4e6"/><stop offset=".07" stop-color="#a2a4a8"/>
+      <stop offset=".38" stop-color="#f8fafc"/><stop offset=".62" stop-color="#cdced1"/>
+      <stop offset=".84" stop-color="#a6a7a9"/><stop offset="1" stop-color="#7f8187"/>
+    </linearGradient>
+    <linearGradient id="grip" x2="0" y2="1">
+      <stop stop-color="#696c72"/><stop offset=".04" stop-color="#414348"/>
+      <stop offset=".13" stop-color="#292a2d"/><stop offset=".49" stop-color="#212226"/>
+      <stop offset=".85" stop-color="#141518"/><stop offset=".97" stop-color="#08090c"/><stop offset="1" stop-color="#37393e"/>
+    </linearGradient>
+    <linearGradient id="edge">
+      <stop stop-color="#101216"/><stop offset=".18" stop-color="#717378"/><stop offset=".36" stop-color="#26272a"/>
+      <stop offset=".63" stop-color="#020305"/><stop offset=".88" stop-color="#47494f"/><stop offset="1" stop-color="#141517"/>
+    </linearGradient>
+    <linearGradient id="lip" x2=".9" y2=".5">
+      <stop stop-color="#414246"/><stop offset=".25" stop-color="#090a0b"/><stop offset=".43" stop-color="#bcbfc3"/>
+      <stop offset=".54" stop-color="#494b4d"/><stop offset=".7" stop-color="#17181b"/><stop offset=".96" stop-color="#97999b"/>
+    </linearGradient>
+    <linearGradient id="bevel" x2="0" y2="1">
+      <stop stop-color="#66686b"/><stop offset=".48" stop-color="#434447"/><stop offset="1" stop-color="#383a3e"/>
+    </linearGradient>
+    <path id="mount" d="M534 9 Q590 9 590 64 V158 Q590 213 534 213 H452 V9 Z M522 60 V162 A19 19 0 0 0 560 162 V60 A19 19 0 0 0 522 60 Z" fill-rule="evenodd"/>
+    <g id="socket">
+      <rect width="32" height="29" rx="2" fill="#141311" stroke="#fafafa" stroke-width="2"/>
+      <path d="M3 24H29" stroke="#9c6929" stroke-width="5"/>
+    </g>
+  </defs>
+  <rect x="4" y="17" width="213" height="188" rx="4" fill="url(#steel)" stroke="#61656a" stroke-width="2"/>
+  <path d="M17 18V204 M9 112H180 M35 96V128 M160 96V128" stroke="#777a80" stroke-width="2" opacity=".6"/>
+  <path d="M4 43H18 M4 180H18 M8 22H197" stroke="#f3f5f8" stroke-width="3"/>
+  <use href="#socket" x="74" y="49"/><use href="#socket" x="74" y="143"/>
+  <g fill="#252428"><circle cx="141" cy="55" r="5"/><circle cx="141" cy="166" r="5"/></g>
+  <use href="#mount" fill="url(#edge)" stroke="#909397" stroke-width="2"/>
+  <rect x="510" y="29" width="62" height="164" rx="31" fill="none" stroke="url(#lip)" stroke-width="20"/>
+  <path d="M511 159V60Q511 25 548 26 M569 164Q570 189 544 193" fill="none" stroke="#f2f3f5" stroke-width="3" opacity=".57"/>
+  <rect x="180" y="4" width="292" height="214" rx="9" fill="url(#grip)" stroke="#878a91" stroke-width="2"/>
+  <path d="M190 13H461 M189 15V205" fill="none" stroke="#77797d" stroke-width="2" opacity=".38"/>
+  <path d="M460 13V210" stroke="#0a0b0d" stroke-width="4"/>
+  <text x="323" y="124" fill="url(#bevel)" text-anchor="middle" font-family="Arial,sans-serif" font-weight="bold" font-size="39" letter-spacing="5">THALES</text>
+</svg>

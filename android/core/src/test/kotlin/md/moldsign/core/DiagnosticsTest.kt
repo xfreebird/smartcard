@@ -116,10 +116,33 @@ class DiagnosticsTest {
     }
 
     @Test
+    fun cryptoMate64ProbeUsesOnlyTheMaskedAtrEvenWhenPowerCyclingIsAvailable() {
+        val device = ScriptedDevice(mapOf("atr" to "3BBE18000041052000A1B2C3D4E5F600009000", "powerCycle" to true))
+        val report = DeviceProbe.run(device)
+        assertEquals("""eSemnBun device probe 1
+atr 3BBE0000004105200000000000000000009000
+family cryptomate64
+# summary
+atr-match masked
+token-signing unsupported
+applications -
+result complete
+# end
+commands 0
+power-cycle no
+""", report)
+        assertEquals(0, device.powerCycles)
+        assertTrue(device.commands.isEmpty())
+    }
+
+    @Test
     fun probeDistinguishesExactAndMaskedRecognitionFromUnknownOrMissingAtr() {
         for ((atr, match, signing) in listOf(
             Triple("3BD518008131FE7D8073C82110F4", "exact", "unsupported"),
             Triple("3B9F958131FE9F006646530500000071DF000000000000", "masked", "unsupported"),
+            Triple("3B9F958131FE9F006646530540081871DF000000000053", "masked", "experimental"),
+            Triple("3BFF9600008131FE4380318065B085A1B2C3120178829000AC", "masked", "experimental"),
+            Triple("3B7F96000080318065B0850300EF120FFE829000", "masked", "unsupported"),
             Triple("3B00", "unknown", "not-tested"),
             Triple("", "unavailable", "not-tested"),
         )) {

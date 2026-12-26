@@ -70,7 +70,7 @@ public sealed class PhoneSignerRecordStream
     /// <summary><paramref name="data"/> cut to what one write or notification carries.</summary>
     public static List<byte[]> Pieces(ReadOnlySpan<byte> data, int size)
     {
-        var step = Math.Clamp(size, 1, MaxPieceBytes);
+        var step = Math.Max(1, Math.Min(size, MaxPieceBytes));
         var pieces = new List<byte[]>((data.Length + step - 1) / step);
         for (var start = 0; start < data.Length; start += step) pieces.Add(data.Slice(start, Math.Min(step, data.Length - start)).ToArray());
         return pieces;
@@ -99,7 +99,7 @@ public sealed class PhoneSignerRecordStream
             records.Add(buffer.AsSpan(offset + 2, length).ToArray());
             offset += 2 + length;
         }
-        _buffer = buffer[offset..];
+        _buffer = buffer.AsSpan(offset).ToArray();
         return records;
     }
 }

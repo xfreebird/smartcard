@@ -42,7 +42,7 @@ internal fun BrowserAuthenticationControls(vm: MainViewModel) {
     val enabled = !status.busy && !working
     val methodLabel = stringResource(if (nfc) R.string.browser_nfc_method else R.string.browser_reader_short)
     var showingOptions by remember { mutableStateOf(false) }
-    val needsAttention = if (nfc) card == null else status.wallet.readyCards.isEmpty()
+    val needsAttention = if (nfc) card == null else status.wallet.cards.none { it.certificates.isNotEmpty() }
     val attention = stringResource(R.string.browser_needs_attention)
     AssistChip(
         onClick = { showingOptions = true }, enabled = enabled,
@@ -67,7 +67,7 @@ internal fun BrowserAuthenticationControls(vm: MainViewModel) {
                 style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.SemiBold)
             Column(Modifier.selectableGroup(), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 listOf(true, false).forEach { useNfc ->
-                    BrowserAuthenticationOption(
+                    AuthenticationOption(
                         title = stringResource(if (useNfc) R.string.browser_nfc_method else R.string.browser_nfc_reader),
                         icon = if (useNfc) Icons.Outlined.Nfc else Icons.Outlined.CreditCard,
                         selected = nfc == useNfc, enabled = enabled && (!useNfc || vm.nfcAvailable),
@@ -87,7 +87,7 @@ internal fun BrowserAuthenticationControls(vm: MainViewModel) {
                         Column(Modifier.selectableGroup(), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                             identities.forEach { identity ->
                                 key(identity.sha1Hex) {
-                                    BrowserAuthenticationOption(title = identity.commonName,
+                                    AuthenticationOption(title = identity.commonName,
                                         detail = "${stringResource(R.string.card_serial)}: ${identity.serialHex}",
                                         selected = identity.sha1Hex == card?.sha1Hex, enabled = enabled,
                                         onClick = { vm.selectBrowserCard(identity) },
@@ -111,8 +111,11 @@ internal fun BrowserAuthenticationControls(vm: MainViewModel) {
                         style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.primary)
                 }
             }
-            if (!nfc) CardWallet(status.wallet.toCardWalletContent(), selectionEnabled = enabled,
+            if (!nfc) CardWallet(status.wallet.toCardWalletContent(status.busy), selectionEnabled = enabled,
                 onSelect = vm::selectCard, onReread = vm::rereadCards, onAllowUsb = vm::requestUsbPermission)
+            if (!nfc) status.wallet.selectedCard?.takeIf { it.choices.isNotEmpty() }?.let {
+                TokenCertificatePicker(vm, it, enabled)
+            }
             Text(stringResource(R.string.browser_authentication_external),
                 style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
             TextButton(onClick = { showingOptions = false }, modifier = Modifier.fillMaxWidth()) {
@@ -123,7 +126,7 @@ internal fun BrowserAuthenticationControls(vm: MainViewModel) {
 }
 
 @Composable
-private fun BrowserAuthenticationOption(title: String, selected: Boolean, enabled: Boolean, onClick: () -> Unit,
+internal fun AuthenticationOption(title: String, selected: Boolean, enabled: Boolean, onClick: () -> Unit,
                                         modifier: Modifier = Modifier, detail: String? = null, icon: ImageVector? = null) {
     Surface(shape = RoundedCornerShape(16.dp),
         color = if (selected) MaterialTheme.colorScheme.primaryContainer else MaterialTheme.colorScheme.surfaceContainerLow,

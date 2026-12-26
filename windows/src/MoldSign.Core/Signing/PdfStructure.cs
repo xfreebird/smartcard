@@ -93,7 +93,7 @@ internal sealed class PdfStructure
         var header = Find("%PDF-"u8, data, 0, Math.Min(data.Length, 1024));
         if (header < 0) throw Damaged();
         Origin = header;
-        Bytes = header == 0 ? data : data[header..];
+        Bytes = header == 0 ? data : data.AsSpan(header).ToArray();
         var keyword = Bytes.AsSpan().LastIndexOf("startxref"u8);
         if (keyword >= 0) LastXRefOffset = new PdfParser(Bytes, keyword + 9).UnsignedInteger();
         try
@@ -203,14 +203,14 @@ internal sealed class PdfStructure
         if (length is { } known && known >= 0 && known <= Bytes.Length - start)
         {
             var end = start + (int)known;
-            if (new PdfParser(Bytes, end).Take("endstream"u8)) return Bytes[start..end];
+            if (new PdfParser(Bytes, end).Take("endstream"u8)) return Bytes.AsSpan(start, end - start).ToArray();
         }
         // /Length is missing or wrong: the data ends before the next "endstream".
         var stop = Find("endstream"u8, Bytes, start, Bytes.Length);
         if (stop < 0) throw Damaged();
         if (stop > start && Bytes[stop - 1] == 0x0A) stop--;
         if (stop > start && Bytes[stop - 1] == 0x0D) stop--;
-        return Bytes[start..stop];
+        return Bytes.AsSpan(start, stop - start).ToArray();
     }
 
     private byte[] DecodedStream(PdfDict dict, int start, int depth)
@@ -462,6 +462,33 @@ internal sealed class PdfStructure
 
     // MARK: - Reading the whole file when the cross-reference data is unusable
 
+    // Locate the two number tokens immediately before "obj" without scanning a
+    // whole binary stream as text. The caller decides which generations to inspect.
+    internal static (int Offset, int NumberLength, int GenerationStart, int GenerationLength)?
+        ObjectHeader(byte[] bytes, int at, bool verification = false)
+    {
+        static bool Digit(byte value) => value is >= (byte)'0' and <= (byte)'9';
+        // The verifier must also see malformed candidates previously found by
+        // (?<!\d)\d+\s+0\s+obj\b. The cross-reference repair stays strict.
+        bool Space(byte value) => PdfParser.IsSpace(value) || verification && value is 0x0B or 0x85 or 0xA0;
+        var after = at + 3;
+        if (after < bytes.Length && !PdfParser.IsSpace(bytes[after]) && !PdfParser.IsDelimiter(bytes[after]) &&
+            (!verification || char.IsLetterOrDigit((char)bytes[after]) || bytes[after] == (byte)'_')) return null;
+        var cursor = at - 1;
+        if (cursor < 0 || !Space(bytes[cursor])) return null;
+        while (cursor >= 0 && Space(bytes[cursor])) cursor--;
+        var generationEnd = cursor;
+        while (cursor >= 0 && Digit(bytes[cursor])) cursor--;
+        if (cursor >= generationEnd || cursor < 0 || !Space(bytes[cursor])) return null;
+        var generationStart = cursor + 1;
+        while (cursor >= 0 && Space(bytes[cursor])) cursor--;
+        var numberEnd = cursor;
+        while (cursor >= 0 && Digit(bytes[cursor])) cursor--;
+        if (cursor >= numberEnd || !verification && cursor >= 0 &&
+            !PdfParser.IsSpace(bytes[cursor]) && !PdfParser.IsDelimiter(bytes[cursor])) return null;
+        return (cursor + 1, numberEnd - cursor, generationStart, generationEnd - generationStart + 1);
+    }
+
     private void Rebuild()
     {
         _locations = [];
@@ -472,28 +499,16 @@ internal sealed class PdfStructure
         Rebuilt = true;
         UsesXRefStream = false;
 
-        static bool Digit(byte value) => value is >= (byte)'0' and <= (byte)'9';
         var found = new List<(long Number, long Generation, int Offset)>();
         var index = 0;
         while (Find("obj"u8, Bytes, index, Bytes.Length) is var at and >= 0)
         {
             index = at + 3;
-            if (index < Bytes.Length && !PdfParser.IsSpace(Bytes[index]) && !PdfParser.IsDelimiter(Bytes[index])) continue;
-            var cursor = at - 1;
-            if (cursor < 0 || !PdfParser.IsSpace(Bytes[cursor])) continue;
-            while (cursor >= 0 && PdfParser.IsSpace(Bytes[cursor])) cursor--;
-            var generationEnd = cursor;
-            while (cursor >= 0 && Digit(Bytes[cursor])) cursor--;
-            if (cursor >= generationEnd || cursor < 0 || !PdfParser.IsSpace(Bytes[cursor])) continue;
-            var generationStart = cursor + 1;
-            while (cursor >= 0 && PdfParser.IsSpace(Bytes[cursor])) cursor--;
-            var numberEnd = cursor;
-            while (cursor >= 0 && Digit(Bytes[cursor])) cursor--;
-            if (cursor >= numberEnd || !(cursor < 0 || PdfParser.IsSpace(Bytes[cursor]) || PdfParser.IsDelimiter(Bytes[cursor]))) continue;
-            if (PdfParser.Integer(PdfParser.Latin1(Bytes.AsSpan(cursor + 1, numberEnd - cursor))) is not { } number ||
-                PdfParser.Integer(PdfParser.Latin1(Bytes.AsSpan(generationStart, generationEnd - generationStart + 1))) is not { } generation) continue;
+            if (ObjectHeader(Bytes, at) is not { } header) continue;
+            if (PdfParser.Integer(PdfParser.Latin1(Bytes.AsSpan(header.Offset, header.NumberLength))) is not { } number ||
+                PdfParser.Integer(PdfParser.Latin1(Bytes.AsSpan(header.GenerationStart, header.GenerationLength))) is not { } generation) continue;
             if (number > ObjectNumberLimit) continue;
-            found.Add((number, generation, cursor + 1));
+            found.Add((number, generation, header.Offset));
         }
         // Text inside a stream can look like an object header: skip what lies inside stream data.
         var outside = new List<(long Number, long Generation, int Offset)>();

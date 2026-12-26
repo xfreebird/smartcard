@@ -152,7 +152,11 @@ public sealed class AppMcpStamp : IEquatable<AppMcpStamp>
     public bool Equals(AppMcpStamp? other) => other is not null && _scope == other._scope && _pages.SequenceEqual(other._pages) &&
         _shared == other._shared && _own.SequenceEqual(other._own);
     public override bool Equals(object? obj) => Equals(obj as AppMcpStamp);
+#if NETFRAMEWORK
+    public override int GetHashCode() => (_scope, _pages.Length, _shared, _own.Count).GetHashCode();
+#else
     public override int GetHashCode() => HashCode.Combine(_scope, _pages.Length, _shared, _own.Count);
+#endif
 }
 
 internal static class AppMcpJson

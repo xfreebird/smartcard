@@ -1,10 +1,200 @@
-import MoldSignKit
+@testable import MoldSignKit
 import PDFKit
 import SwiftUI
 import XCTest
 
 /// Exercise the same view trees used by the Apple apps with a local, two-card wallet.
 final class SharedScreenTests: XCTestCase {
+    private func token(_ kind: USBTokenPIN) -> SigningService.CertificateSummary {
+        #if os(macOS)
+        let client = kind == .safeNetClient
+        #else
+        let client = false
+        #endif
+        #if os(macOS) && !APP_STORE
+        let cryptoMate = kind == .cryptoMateClient
+        #else
+        let cryptoMate = false
+        #endif
+        return SigningService.CertificateSummary(der: Data(), holder: "Fixture", subjectDN: "CN=Fixture",
+                                          issuer: "CN=Test", issuerName: "Test", serialDecimal: "1",
+                                          sha1Hex: String(repeating: "a", count: 40), notAfter: nil,
+                                          isEPass2003: kind == .ePass2003,
+                                          isIDPrime: kind == .safeNetUser || kind == .safeNetSignature,
+                                          isSafeNetClient: client, isCryptoMateClient: cryptoMate,
+                                          usesSignaturePIN: kind == .safeNetSignature)
+    }
+
+    #if os(iOS) || APP_STORE
+    @MainActor func testCryptoMateIsRecognizedWithoutACredentialOrPINPrompt() async {
+        let unsupported = AppModel.describe(UnsupportedTokenError(family: .cryptoMate64))
+        XCTAssertEqual(unsupported.messageText, .formatted(.token_recognized_unsupported, "ACS CryptoMate64"))
+        let certificate = SigningService.CertificateSummary(der: ChainCerts.mdQSign, isCryptoMateClient: true)
+        XCTAssertNil(certificate.tokenPIN)
+        var slot = CardSlot(reader: "Fixture", generation: 1)
+        XCTAssertThrowsError(try slot.setCertificates([certificate]))
+        let coordinator = BridgeAuthorizationCoordinator()
+        var incoming = BridgeRequest(origin: nil, operation: .signPDF, documentName: "fixture.pdf",
+                                     format: "PAdES-T", pinIncluded: false, isCryptoMateClient: true)
+        incoming.tokenReader = slot.reader
+        incoming.tokenCertificateDER = certificate.der
+        incoming.certificateSHA1 = certificate.sha1Hex
+        let decision = await coordinator.authorize(incoming, target: certificate, vault: MemoryPinVault(), present: {
+            XCTFail("No ACS consent should be requested on this build")
+            if let consent = coordinator.request { coordinator.answer(consent, approved: false) }
+        }, obtainPIN: { _, _ in XCTFail("Unexpected ACS PIN prompt"); return nil })
+        guard case .deny = decision else { return XCTFail("Unsupported ACS request was allowed") }
+    }
+    #endif
+
+    @MainActor func testTokenBrowserRequestAlwaysNeedsFreshConsentAndNativePIN() async throws {
+        for kind in USBTokenPIN.allCases {
+            try await checkTokenConsent(token(kind))
+        }
+    }
+
+    @MainActor private func checkTokenConsent(_ target: SigningService.CertificateSummary) async throws {
+        let coordinator = BridgeAuthorizationCoordinator()
+        let vault = MemoryPinVault()
+        try vault.save("1234", certID: target.sha1Hex)
+        let local = SigningService.CertificateSummary(der: Data([1]), holder: "Fixture", subjectDN: "CN=Fixture",
+                                                       issuer: "CN=Test", issuerName: "Test", serialDecimal: "2",
+                                                       sha1Hex: String(repeating: "b", count: 40), notAfter: nil)
+        let page = BridgeRequest(origin: "https://msign.gov.md", operation: .signData,
+                                 documentName: "sample.pdf", format: "PAdES-T", pinIncluded: true)
+        var tagged = page
+        tagged.isEPass2003 = target.isEPass2003
+        tagged.isIDPrime = target.isIDPrime
+        tagged.isSafeNetClient = target.isSafeNetClient
+        tagged.isCryptoMateClient = target.isCryptoMateClient
+        tagged.usesSignaturePIN = target.usesSignaturePIN
+        tagged.requiresNativePIN = true
+        tagged.certificateSHA1 = target.sha1Hex
+        tagged.tokenReader = "Synthetic USB"
+        tagged.tokenCertificateDER = target.der
+
+        var approvals = 0, prompts = 0
+        func authorize(_ request: BridgeRequest) async {
+            let result = await coordinator.authorize(request, target: request.isUSBToken ? target : local,
+                                                     vault: vault, present: {
+                approvals += 1
+                XCTAssertEqual(coordinator.request?.hasStoredPIN, false)
+                guard let consent = coordinator.request else { return XCTFail("Missing consent") }
+                XCTAssertEqual(consent.canTrust, !request.isUSBToken)
+                coordinator.answer(consent, approved: true, trust: true)
+            }, obtainPIN: { id, _ in
+                prompts += 1
+                XCTAssertEqual(id, target.sha1Hex)
+                return "012345"
+            })
+            guard case .allow(let pin, let selected, let deadline) = result else { return XCTFail("Expected approval") }
+            if request.isUSBToken {
+                XCTAssertNil(deadline)
+                XCTAssertEqual(pin, "012345")
+                XCTAssertEqual(selected, target.sha1Hex)
+            }
+        }
+        await authorize(page)
+        await authorize(page)
+        XCTAssertEqual(approvals, 1)
+        await authorize(tagged)
+        await authorize(tagged)
+        XCTAssertEqual(approvals, 3)
+        XCTAssertEqual(prompts, 2)
+        coordinator.resetTrust()
+        await authorize(tagged)
+        await authorize(page)
+        XCTAssertEqual(approvals, 5, "Approving a token request must not grant trust to the website")
+    }
+
+    @MainActor func testUntaggedBrowserRequestCannotBorrowTokenOrWebsitePIN() async {
+        let coordinator = BridgeAuthorizationCoordinator()
+        for suppliedPIN in [false, true] {
+            let request = BridgeRequest(origin: nil, operation: .signPDF, documentName: "sample.pdf",
+                                        format: "PAdES-T", pinIncluded: suppliedPIN)
+            let decision = await coordinator.authorize(request, target: token(.ePass2003), vault: MemoryPinVault(), present: {
+                XCTFail("An unbound request cannot ask for token consent")
+                if let consent = coordinator.request { coordinator.answer(consent, approved: false, trust: false) }
+            }, obtainPIN: { _, _ in
+                XCTFail("An unbound request cannot ask for a PIN")
+                return nil
+            })
+            guard case .deny = decision else { return XCTFail("Expected a stale request to be denied") }
+        }
+    }
+
+    @MainActor func testSafeNetConsentRejectsChangesOfFamilyOrPINReferenceBeforePrompting() async {
+        let coordinator = BridgeAuthorizationCoordinator()
+        let target = token(.safeNetSignature)
+        for wrong in [USBTokenPIN.safeNetUser, .ePass2003] {
+            var request = BridgeRequest(origin: nil, operation: .signPDF, documentName: "sample.pdf",
+                                        format: "PAdES-T", pinIncluded: true)
+            request.requiresNativePIN = true
+            request.isIDPrime = wrong == .safeNetUser
+            request.isEPass2003 = wrong == .ePass2003
+            request.tokenReader = "Synthetic USB"
+            request.certificateSHA1 = target.sha1Hex
+            request.tokenCertificateDER = target.der
+            let decision = await coordinator.authorize(request, target: target, vault: MemoryPinVault(), present: {
+                XCTFail("A changed token binding must fail before consent")
+                if let consent = coordinator.request { coordinator.answer(consent, approved: false) }
+            }, obtainPIN: { _, _ in XCTFail("Unexpected PIN prompt"); return nil })
+            guard case .deny = decision else { return XCTFail("Changed binding was allowed") }
+        }
+    }
+
+    @MainActor func testSafeNetUsesOnlyManualASCIIDigitsAndDistinguishesSignaturePIN() async throws {
+        let coordinator = PINCoordinator()
+        let vault = MemoryPinVault()
+        try vault.save("1234", certID: "fixture")
+        for kind in [USBTokenPIN.safeNetUser, .safeNetSignature] {
+            let entry = await coordinator.obtain(certID: "fixture", holder: "Test", allowRemember: true,
+                                                 tokenPIN: kind, vault: vault, attemptsLeft: 2) {
+                defer { coordinator.cancelPIN() }
+                guard let request = coordinator.request else { return XCTFail("Missing token PIN request") }
+                XCTAssertEqual(request.tokenPIN, kind)
+                XCTAssertEqual(kind.hint, kind == .safeNetUser ? .token_safenet_pin_hint : .token_safenet_signature_pin_hint)
+                XCTAssertFalse(request.canRemember)
+                XCTAssertTrue(request.accepts("0000"))
+                XCTAssertTrue(request.accepts(String(repeating: "0", count: 16)))
+                for invalid in ["123", "１２３４", "12a4", "0123 ", "1234\n", String(repeating: "1", count: 17)] {
+                    coordinator.submitPIN(invalid, remember: true, for: request)
+                    XCTAssertEqual(coordinator.request?.id, request.id)
+                }
+                coordinator.submitPIN("001234", remember: true, for: request)
+            }
+            XCTAssertEqual(entry?.pin, "001234")
+            XCTAssertEqual(entry?.remember, false)
+        }
+    }
+
+    @MainActor func testEPassPINRequiresManualUnmodifiedInputAndNeverOffersToRemember() async throws {
+        let coordinator = PINCoordinator()
+        let vault = MemoryPinVault()
+        try vault.save("1234", certID: "fixture")
+        let entry = await coordinator.obtain(certID: "fixture", holder: "Test", allowRemember: true,
+                                             tokenPIN: .ePass2003, vault: vault, attemptsLeft: 2) {
+            defer { coordinator.cancelPIN() }
+            guard let request = coordinator.request else { return XCTFail("Missing token PIN request") }
+            XCTAssertEqual(request.tokenPIN, .ePass2003)
+            XCTAssertFalse(request.canRemember)
+            XCTAssertEqual(request.attemptsLeft, 2)
+            XCTAssertTrue(request.accepts("aB 9"))
+            XCTAssertTrue(request.accepts(String(repeating: "!", count: 16)))
+            for invalid in ["abc", "é1234", "1234\n", String(repeating: "a", count: 17)] {
+                coordinator.submitPIN(invalid, remember: true, for: request)
+                XCTAssertEqual(coordinator.request?.id, request.id)
+            }
+            coordinator.submitPIN(" A-9! ", remember: true, for: request)
+        }
+        XCTAssertEqual(entry?.pin, " A-9! ")
+        XCTAssertEqual(entry?.remember, false)
+        XCTAssertNil(coordinator.request)
+        let stored = await coordinator.obtain(certID: "fixture", holder: "Test", allowRemember: true,
+                                              vault: vault, attemptsLeft: nil) { XCTFail("Expected eID PIN reuse") }
+        XCTAssertEqual(stored?.pin, "1234")
+    }
+
     @MainActor private func wallet() throws -> AppModel {
         let env = ProcessInfo.processInfo.environment
         guard env["MSIGN_QA_NO_HARDWARE"] == "1", env["MSIGN_DEMO_CARDS"] == "2",
@@ -232,6 +422,36 @@ final class SharedScreenTests: XCTestCase {
         XCTAssertEqual(model.defaultSigningCertificate, first)
     }
     #endif
+
+    @MainActor func testTokenPromptAndReaderCardStaySeparateFromSavedIdentities() async throws {
+        let model = try wallet()
+        for kind in USBTokenPIN.allCases {
+            try await checkReaderToken(kind, model: model)
+        }
+    }
+
+    @MainActor private func checkReaderToken(_ kind: USBTokenPIN, model: AppModel) async throws {
+        let token = self.token(kind)
+        let request = PinRequest(holder: "Fixture", attemptsLeft: nil, canRemember: true, tokenPIN: kind)
+        try await host(PinEntryView(request: request, onSubmit: { _, _ in XCTFail() }, onCancel: {}),
+                       model: model, size: CGSize(width: 390, height: 600))
+        let slot = CardSlot(reader: "Fixture USB", generation: 1, certificate: token)
+        model.cards = [slot]
+        model.selectCard(slot.reader)
+        XCTAssertFalse(model.hasStoredPIN)
+        XCTAssertNil(model.pinChangeCard)
+        #if os(iOS)
+        XCTAssertFalse(model.canSaveMobilePIN(for: token))
+        XCTAssertEqual(model.computerSigner.certificate(), token.der)
+        XCTAssertFalse(model.computerSigner.canSharePreview())
+        model.useReaderCardWithNFC()
+        XCTAssertEqual(model.signingMethod, .reader)
+        XCTAssertFalse(model.knownSigningCertificates.contains(token))
+        #else
+        XCTAssertFalse(model.canSaveSigningPIN(for: slot))
+        #endif
+        try await host(CardScreen(detailsOnly: true), model: model, size: CGSize(width: 540, height: 620))
+    }
 
     @MainActor func testReaderChoiceAndDocumentExpiryOnCardFace() async throws {
         let model = try wallet()

@@ -2,6 +2,7 @@ using MoldSign.Core;
 
 namespace MoldSign.Desktop;
 
+#if !LEGACY
 /// <summary>One card insertion, captured when the holder opens the dialog.</summary>
 public sealed class CardPinChangeTarget
 {
@@ -28,6 +29,7 @@ public sealed class CardPinChangeTarget
         !usePhone && ReferenceEquals(_card, selected) && isDemo == (Certificate.Der.Length == 0) &&
         Certificate.Der.AsSpan().SequenceEqual(_card.Certificate!.Der);
 }
+#endif
 
 /// <summary>How a PIN change ended.</summary>
 public enum PinChangeEnd
@@ -152,6 +154,7 @@ public static class CardPinChange
             _ => text("PinChange_MainUnknown", []),
         };
 
+#if !LEGACY
     /// <summary>
     /// One run of the change. <paramref name="change"/> is the card's side (the signing service, or a stand-in for
     /// fictional cards) and is called at most once: nothing is retried. A PIN already saved for the card follows
@@ -226,4 +229,5 @@ public static class CardPinChange
         if (pause > TimeSpan.Zero) Thread.Sleep(pause);
         return new CardPinStatus(10, 10);
     }
+#endif
 }

@@ -1,3 +1,6 @@
+#if NETFRAMEWORK
+using MoldSign.Core;
+#endif
 using System.Text.Encodings.Web;
 using System.Text.Json;
 using System.Text.Json.Nodes;
@@ -69,7 +72,11 @@ public sealed record AppMcpPreset(string Id, string Title, string? Destination, 
         };
         using var bytes = new MemoryStream();
         using (var writer = new Utf8JsonWriter(bytes, new JsonWriterOptions
+#if NETFRAMEWORK
+               { Indented = true, Encoder = JavaScriptEncoder.UnsafeRelaxedJsonEscaping }))
+#else
                { Indented = true, NewLine = "\n", Encoder = JavaScriptEncoder.UnsafeRelaxedJsonEscaping }))
+#endif
             config.WriteTo(writer);
         return System.Text.Encoding.UTF8.GetString(bytes.ToArray());
     }

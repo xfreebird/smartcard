@@ -195,7 +195,7 @@ fun CardWallet(
             modifier = Modifier.padding(vertical = 8.dp),
         ) {
             repeat(cards.size) { index ->
-                val label = stringResource(R.string.action_sign_with, holderOrReader(cards[index]))
+                val label = walletLabel(cards[index])
                 Box(Modifier.size(28.dp).clickable(enabled = selectionEnabled, onClickLabel = label) {
                     onSelect(cards[index].readerId)
                 }.semantics {
@@ -239,8 +239,8 @@ private fun WalletCardItem(
         tween(MOTION_MS),
         label = "ring",
     )
-    val description = if (expanded) {
-        stringResource(R.string.action_sign_with, holderOrReader(card))
+    val description = if (expanded && card.tokenBrand == null) {
+        walletLabel(card)
     } else {
         card.description
     }
@@ -263,40 +263,47 @@ private fun WalletCardItem(
     ) {
         val w = maxWidth
         val h = w / Tokens.IdCardRatio
-        IdCardFace(
-            card = card,
-            showReader = w >= 330.dp,
-            reserveDisclosure = action != null,
-            usedForSigning = multi && expanded && selected,
-            modifier = Modifier
-                .clearAndSetSemantics {
-                    contentDescription = description
-                    if (expanded) {
-                        role = Role.Button
-                        this.selected = selected
-                        stateDescription = selectionState
-                        onClick(description) { onTap(); true }
-                    } else {
-                        liveRegion = LiveRegionMode.Polite
-                        if (canOpen) onClick(openLabel) { onTap(); true }
-                        customActions = buildList {
-                            if (index < cards.size - 1) add(CustomAccessibilityAction(nextLabel) { onPick(index + 1); true })
-                            if (index > 0) add(CustomAccessibilityAction(previousLabel) { onPick(index - 1); true })
-                            add(CustomAccessibilityAction(rereadLabel) { onReread(); true })
-                        }
-                    }
-                    onLongClick(rereadLabel) { openMenu(); true }
-                }
-                .onKeyEvent { e ->
-                    if (expanded || e.type != KeyEventType.KeyDown) return@onKeyEvent false
-                    when (e.key) {
-                        Key.DirectionRight -> { if (index < cards.size - 1) onPick(index + 1); true }
-                        Key.DirectionLeft -> { if (index > 0) onPick(index - 1); true }
-                        else -> false
+        val interaction = Modifier
+            .clearAndSetSemantics {
+                contentDescription = description
+                if (expanded) {
+                    role = Role.Button
+                    this.selected = selected
+                    stateDescription = selectionState
+                    onClick(description) { onTap(); true }
+                } else {
+                    liveRegion = LiveRegionMode.Polite
+                    if (canOpen) onClick(openLabel) { onTap(); true }
+                    customActions = buildList {
+                        if (index < cards.size - 1) add(CustomAccessibilityAction(nextLabel) { onPick(index + 1); true })
+                        if (index > 0) add(CustomAccessibilityAction(previousLabel) { onPick(index - 1); true })
+                        add(CustomAccessibilityAction(rereadLabel) { onReread(); true })
                     }
                 }
-                .combinedClickable(onClick = onTap, onLongClick = openMenu),
-        )
+                onLongClick(rereadLabel) { openMenu(); true }
+            }
+            .onKeyEvent { e ->
+                if (expanded || e.type != KeyEventType.KeyDown) return@onKeyEvent false
+                when (e.key) {
+                    Key.DirectionRight -> { if (index < cards.size - 1) onPick(index + 1); true }
+                    Key.DirectionLeft -> { if (index > 0) onPick(index - 1); true }
+                    else -> false
+                }
+            }
+            .combinedClickable(onClick = onTap, onLongClick = openMenu)
+        if (card.usbStatus != null) {
+            UsbStatusFace(card, interaction)
+        } else if (card.tokenBrand != null) {
+            UsbTokenFace(card, interaction)
+        } else {
+            IdCardFace(
+                card = card,
+                showReader = w >= 330.dp,
+                reserveDisclosure = action != null,
+                usedForSigning = multi && expanded && selected,
+                modifier = interaction,
+            )
+        }
         action?.invoke(this)
         if (multi && selected && !expanded) {
             DisclosureButton(
@@ -319,8 +326,8 @@ private fun WalletCardItem(
             cards.forEachIndexed { i, other ->
                 if (i == index) return@forEachIndexed
                 DropdownMenuItem(
-                    text = { Text(stringResource(R.string.action_sign_with, holderOrReader(other))) },
-                    leadingIcon = { Icon(Icons.Rounded.Draw, contentDescription = null) },
+                    text = { Text(walletLabel(other)) },
+                    leadingIcon = { Icon(if (other.usbStatus == null) Icons.Rounded.Draw else Icons.Outlined.Usb, contentDescription = null) },
                     onClick = {
                         contextMenu = false
                         onPick(i)
@@ -375,7 +382,9 @@ private fun DisclosureButton(expanded: Boolean, count: Int, diameter: Dp, onTogg
     }
 }
 
-private fun holderOrReader(card: IdentityCardContent): String = card.holder
+@Composable
+private fun walletLabel(card: IdentityCardContent): String = if (card.usbStatus != null) card.description
+    else stringResource(R.string.action_sign_with, card.holder)
 
 /** Gold contact chip, drawn (no bitmap). */
 @Composable
@@ -434,13 +443,27 @@ private fun EmptyWalletCard(empty: EmptyWalletContent, onAllowUsb: (String?) -> 
     }
 }
 
-/** Reader attached, no card: a solid placeholder in the card's shape. */
+/** Shared USB status for a dedicated token being identified or an unsupported token. */
 @Composable
-private fun PlaceholderCard(content: @Composable ColumnScope.() -> Unit) {
+internal fun UsbStatusFace(card: IdentityCardContent, modifier: Modifier = Modifier) {
+    PlaceholderCard(modifier) {
+        Column(Modifier.fillMaxSize(), horizontalAlignment = Alignment.CenterHorizontally,
+            verticalArrangement = Arrangement.spacedBy(Tokens.S2, Alignment.CenterVertically)) {
+            Icon(Icons.Outlined.Usb, contentDescription = null, tint = MaterialTheme.colorScheme.primary,
+                modifier = Modifier.size(36.dp))
+            Text(card.description, style = MaterialTheme.typography.bodyLarge,
+                textAlign = androidx.compose.ui.text.style.TextAlign.Center)
+        }
+    }
+}
+
+/** A solid placeholder in the card's shape. */
+@Composable
+private fun PlaceholderCard(modifier: Modifier = Modifier, content: @Composable ColumnScope.() -> Unit) {
     val outline = MaterialTheme.colorScheme.outline
     val fill = MaterialTheme.colorScheme.surfaceContainerLow
     Column(
-        Modifier
+        modifier
             .fillMaxWidth()
             .aspectRatio(Tokens.IdCardRatio)
             .drawWithCache {

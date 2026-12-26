@@ -13,8 +13,12 @@ public protocol CardTransport: AnyObject {
     var isLocalReader: Bool { get }
     /// Answer-to-reset of the card, when the transport knows it (token recognition, TOK-04). nil by default.
     var atr: Data? { get }
+    /// Only raw PC/SC T=0 needs case-4 commands without Le. Other transports take the full APDU.
+    var usesPCSCT0: Bool { get }
     func transmit(_ apdu: Data) throws -> Data
     func disconnect()
+    /// Require an isolated reader session and clear token login state on disconnect.
+    func prepareForTokenSigning() throws
     /// Takes power from the card and gives it back, as removing and inserting it does (card recovery, X-06).
     /// False when the transport cannot do it (NFC) or the card did not come back. Default: false.
     func powerCycle() -> Bool
@@ -23,6 +27,8 @@ public protocol CardTransport: AnyObject {
 extension CardTransport {
     public var isLocalReader: Bool { false }
     public var atr: Data? { nil }
+    public var usesPCSCT0: Bool { false }
+    public func prepareForTokenSigning() throws {}
     public func powerCycle() -> Bool { false }
 }
 
@@ -73,6 +79,7 @@ public final class PCSCTransport: CardTransport {
 
     public let readerName: String
     public private(set) var activeProtocol: UInt32 = 0
+    public var usesPCSCT0: Bool { activeProtocol == 1 } // SCARD_PROTOCOL_T0
     private var ctx: Int64 = 0
     private var hCard: Int64 = 0
     private var shareMode: UInt32 = 2
@@ -194,7 +201,8 @@ public final class PCSCTransport: CardTransport {
 
     private func endTransaction() {
         guard inTransaction else { return }
-        _ = c_scard_end_transaction(&hCard, 0)
+        // Drop token authentication before another client can acquire this shared reader.
+        _ = c_scard_end_transaction(&hCard, unpowerOnDisconnect ? 2 : 0)
         inTransaction = false
     }
 
@@ -231,13 +239,21 @@ public final class PCSCTransport: CardTransport {
         let sendBytes = [UInt8](apdu)
         var recvBuf = [UInt8](repeating: 0, count: 65536)
         var recvLen: UInt32 = UInt32(recvBuf.count)
-        let rv = c_scard_transmit(&hCard, sendBytes, UInt32(sendBytes.count), &recvBuf, &recvLen)
+        let rv = c_scard_transmit(&hCard, activeProtocol, sendBytes, UInt32(sendBytes.count), &recvBuf, &recvLen)
         guard rv == 0, recvLen >= 2 else { throw CardError.cardNotResponding }
         return Data(recvBuf[0..<Int(recvLen)])
     }
 
+    public func prepareForTokenSigning() throws {
+        guard hCard != 0, shareMode == 1 || inTransaction else { throw ConnectionError.readerBusy }
+        unpowerOnDisconnect = true
+    }
+
+    /// End a token login even after an interrupted signing operation.
+    var unpowerOnDisconnect = false
+
     public func disconnect() {
-        if hCard != 0 { endTransaction(); _ = c_scard_disconnect(&hCard, 0); hCard = 0 }
+        if hCard != 0 { endTransaction(); _ = c_scard_disconnect(&hCard, unpowerOnDisconnect ? 2 : 0); hCard = 0 }
         if ctx != 0 { _ = c_scard_release(&ctx); ctx = 0 }
     }
 }
@@ -319,6 +335,11 @@ public final class TKSmartCardTransport: CardTransport {
     }
 
     public var atr: Data? { card.slot.atr?.bytes }
+
+    public func prepareForTokenSigning() throws {
+        guard sessionOpen else { throw CardError.noCard }
+        card.isSensitive = true
+    }
 
     public func disconnect() {
         guard sessionOpen else { return }

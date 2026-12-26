@@ -71,6 +71,10 @@ internal sealed class RasterEmblem
             using var inflater = new ZLibStream(data, CompressionMode.Decompress);
             inflater.ReadExactly(rows);
             if (inflater.ReadByte() != -1) return null;
+#if LEGACY
+            // LegacyInflater consumes raw DEFLATE and does not verify the zlib trailer.
+            if (!StampCompression.ValidTrailer(data, rows)) return null;
+#endif
         }
         catch (Exception error) when (error is InvalidDataException or EndOfStreamException) { return null; }
         var rgba = new byte[width * height * 4];
@@ -132,7 +136,11 @@ internal sealed class RasterEmblem
     private static byte[] Compress(byte[] data)
     {
         using var output = new MemoryStream();
+#if LEGACY
+        StampCompression.Write(output, data);
+#else
         using (var deflater = new ZLibStream(output, CompressionLevel.Optimal, leaveOpen: true)) deflater.Write(data);
+#endif
         return output.ToArray();
     }
 

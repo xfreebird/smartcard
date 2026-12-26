@@ -38,6 +38,10 @@ class ReportRoutingTests(unittest.TestCase):
     def test_a_platform_file_measures_the_reports_built_from_it(self):
         self.assertEqual(reports_for('android/app/src/main/kotlin/App.kt'), {'android'})
         self.assertEqual(reports_for('windows/src/MoldSign.Core/Card.cs'), {'windows'})
+        for path in ('windows/legacy/App/Pages/SigningPage.cs', 'windows/legacy/Core/LegacySigningService.cs',
+                     'windows/legacy/Cli/CliApp.cs', 'windows/legacy/FrameworkSmoke/Preview.cs',
+                     'windows/legacy/Tests/LegacySigningTests.cs'):
+            self.assertEqual(reports_for(path), {'windows'}, path)
         self.assertEqual(reports_for('linux/Sources/MoldSignGnome/App.swift'), {'linux'})
         self.assertEqual(reports_for('swift/MoldSignKit/Package.swift'), {'swift', 'linux'})
         for path in ('apple/Apps/iOS/MobileRootView.swift', 'apple/Apps/macOS/MoldSignMacApp.swift',
@@ -55,7 +59,8 @@ class ReportRoutingTests(unittest.TestCase):
 
     def test_a_workflow_change_renames_only_the_reports_it_measures(self):
         workflow = ('name: Coverage\non:\n  pull_request:\n\njobs:\n  select:\n    steps: [plan]\n  swift:\n    runs-on: mac\n'
-                    '  android:\n    runs-on: linux\n  reports:\n    steps: [keep]\n  analyze:\n    steps: [scan]\n')
+                    '  android:\n    runs-on: linux\n  windows:\n    runs-on: windows-latest\n'
+                    '  reports:\n    steps: [keep]\n  analyze:\n    steps: [scan]\n')
         files = FILES | {COVERAGE: 'a' * 40}
 
         def renamed(text):
@@ -67,6 +72,7 @@ class ReportRoutingTests(unittest.TestCase):
             self.assertEqual(renamed(workflow.replace(job, job + '\n    timeout-minutes: 5')), {'analysis'}, job)
         self.assertEqual(renamed(workflow.replace('runs-on: linux', 'runs-on: ubuntu-24.04')), {'android', 'analysis'})
         self.assertEqual(renamed(workflow.replace('runs-on: mac', 'runs-on: xcode-27')), {'swift', 'analysis'})
+        self.assertEqual(renamed(workflow.replace('runs-on: windows-latest', 'runs-on: windows-2022')), {'windows', 'analysis'})
         self.assertEqual(renamed(workflow.replace('name: Coverage', 'name: Sonar')), EVERY | {'analysis'})
         self.assertEqual(renamed(workflow + '  website:\n    runs-on: linux\n'), {'website', 'analysis'})
         # Without the text, any change to the file renames every report.
@@ -93,6 +99,7 @@ class ReportRoutingTests(unittest.TestCase):
         self.assertEqual(differing('localization/catalog.json'), EVERY | {'analysis'})
         # A new or renamed file counts like a changed one.
         self.assertEqual(differing('windows/src/MoldSign.Core/New.cs'), {'windows', 'analysis'})
+        self.assertEqual(differing('windows/legacy/App/Pages/SigningPage.cs'), {'windows', 'analysis'})
         moved = {('website/src/pages/home.jsx' if path == 'website/src/pages/index.jsx' else path): blob
                  for path, blob in FILES.items()}
         self.assertNotEqual(names(moved)['website'], names(FILES)['website'])
@@ -241,6 +248,36 @@ class WorkflowTests(unittest.TestCase):
         for line in ('sorted swift apple.xml core.xml', 'sorted android android-core.xml android-transport.xml android-app.xml',
                      'sorted website website.lcov', 'sorted linux linux.xml'):
             self.assertIn(f'          [[ "${line.split()[1].upper()}" != true ]] || {line}\n', reports)
+
+    def test_windows_report_measures_legacy_framework_and_indexes_production_projects(self):
+        windows = self.jobs['windows']
+        self.assertIn('runs-on: windows-2022', windows)
+        self.assertIn('dotnet-coverage --version 18.12.0', windows)
+        for invocation in ('dotnet test windows/MoldSign.Portable.slnf',
+                           'dotnet test windows/legacy/Tests -c Debug -f net10.0',
+                           "foreach ($arch in 'x86', 'x64')", "foreach ($project in 'FrameworkSmoke', 'Cli')",
+                           "'\" --preview'", "'\" help'", '& $collector merge @inputs -f xml -o $report'):
+            self.assertIn(invocation, windows)
+        for setting, value in (('EnableDynamicManagedInstrumentation', 'True'),
+                               ('EnableStaticManagedInstrumentation', 'False'),
+                               ('UseVerifiableInstrumentation', 'True'),
+                               ('EnableDynamicNativeInstrumentation', 'False'),
+                               ('EnableStaticNativeInstrumentation', 'False')):
+            self.assertIn(f'<{setting}>{value}</{setting}>', windows)
+        self.assertIn('Synthetic coverage run did not complete', windows)
+        self.assertIn("@('windows/legacy/App/Preview')", windows)
+        self.assertIn("@('windows/legacy/Core', 'windows/legacy/Cli')", windows)
+        self.assertIn('no executed source under $SourceRoot', windows)
+        self.assertIn('timeout-minutes: 25', windows)
+        self.assertIn("$source.GetAttribute('id')", windows)
+        self.assertIn("@source_id='$id'", windows)
+        self.assertIn('name: windows-coverage-evidence-', windows)
+        self.assertNotIn('secrets.', windows)
+        analyze = self.jobs['analyze']
+        for project in ('App', 'Cli'):
+            self.assertIn(f'dotnet build windows/legacy/{project} -f net461 --no-incremental', analyze)
+        self.assertNotIn('dotnet build windows/legacy/FrameworkSmoke', analyze)
+        self.assertNotIn('dotnet build windows/legacy/Tests', analyze)
 
 if __name__ == '__main__':
     unittest.main()

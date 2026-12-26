@@ -13,8 +13,11 @@ struct AppSettings: Codable, Equatable {
     /// A plain start shows the main window. Off: it starts in the background, where the app can run and be
     /// opened again without one (`LaunchWindowPolicy`).
     var showWindowAtLaunch = true
-    /// Phase TOK: recognize USB signing tokens (experimental, off by default).
-    var experimentalTokensEnabled = false
+    /// Native USB profiles are available unless the user disables them.
+    var experimentalTokensEnabled = true
+    /// Separate opt-ins for each installed desktop token client.
+    var safeNetClientEnabled = false
+    var cryptoMateClientEnabled = false
     /// First-run onboarding (docs/10 §4.7): shown until any dismissal completes it.
     var onboardingCompleted = false
     var theme = "system"
@@ -32,6 +35,7 @@ struct AppSettings: Codable, Equatable {
     var diagnosticLogEnabled = false
 
     private enum CodingKeys: String, CodingKey {
+        case safeNetClientEnabled, cryptoMateClientEnabled
         case mcp, browserStampsEnabled, bridgeEnabled, legacyDesktopClientEnabled, runInBackground, showOnCardInsertion, launchAtLogin, showWindowAtLaunch, experimentalTokensEnabled, onboardingCompleted, theme, language, signWithPhone, browserExternal, signatureReason, stampPicture, stampShowsAppName, diagnosticLogEnabled
     }
 
@@ -48,7 +52,11 @@ struct AppSettings: Codable, Equatable {
         showOnCardInsertion = try values.decodeIfPresent(Bool.self, forKey: .showOnCardInsertion) ?? false
         launchAtLogin = try values.decodeIfPresent(Bool.self, forKey: .launchAtLogin) ?? false
         showWindowAtLaunch = try values.decodeIfPresent(Bool.self, forKey: .showWindowAtLaunch) ?? true
-        experimentalTokensEnabled = try values.decodeIfPresent(Bool.self, forKey: .experimentalTokensEnabled) ?? false
+        let savedTokens = try values.decodeIfPresent(Bool.self, forKey: .experimentalTokensEnabled)
+        experimentalTokensEnabled = savedTokens ?? true
+        // A missing USB preference must never activate a previously dormant client.
+        safeNetClientEnabled = try savedTokens == true && values.decodeIfPresent(Bool.self, forKey: .safeNetClientEnabled) == true
+        cryptoMateClientEnabled = try savedTokens == true && values.decodeIfPresent(Bool.self, forKey: .cryptoMateClientEnabled) == true
         onboardingCompleted = try values.decodeIfPresent(Bool.self, forKey: .onboardingCompleted) ?? false
         theme = try values.decodeIfPresent(String.self, forKey: .theme) ?? "system"
         language = try values.decodeIfPresent(String.self, forKey: .language) ?? "system"

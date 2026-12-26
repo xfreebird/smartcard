@@ -52,6 +52,33 @@ public sealed record CertificateSummary
     public required string Sha1 { get; init; }
     public required byte[] Der { get; init; }
 
+    /// <summary>Stable choice across reader reconnects and container reordering.</summary>
+    public string Sha256 => Convert.ToHexString(SHA256.HashData(Der));
+
+    /// <summary>Source of this live identity. Never infer the PIN policy from the certificate's issuer.</summary>
+    public bool IsEPass2003 { get; init; }
+    public bool IsIDPrime { get; init; }
+    public bool IsSafeNetClient { get; init; }
+    public bool IsCryptoMateClient { get; init; }
+    public bool UsesInstalledClient => IsSafeNetClient || IsCryptoMateClient;
+    public bool IsUsbToken => IsEPass2003 || IsIDPrime || UsesInstalledClient;
+    /// <summary>An IDPrime 940 can require a separate digital signature PIN.</summary>
+    public bool UsesSignaturePin { get; init; }
+
+    /// <summary>Identify a specific token certificate even when a holder has renewed with the same name.</summary>
+    public string SigningLabel => IsUsbToken
+        ? $"{CommonName} · {NotBefore:yyyy-MM-dd} – {NotAfter:yyyy-MM-dd} · SHA-256 {Sha256[..16]}"
+        : CommonName;
+
+    /// <summary>Ensure a selected identity still refers to the same certificate and PIN policy.</summary>
+    public void EnsureSameCard(CertificateSummary actual)
+    {
+        if (IsEPass2003 != actual.IsEPass2003 || IsIDPrime != actual.IsIDPrime || IsSafeNetClient != actual.IsSafeNetClient ||
+            IsCryptoMateClient != actual.IsCryptoMateClient ||
+            UsesSignaturePin != actual.UsesSignaturePin || !CryptographicOperations.FixedTimeEquals(Der, actual.Der))
+            throw new CardException(CardErrorKind.CardChanged, "The selected signing card changed.");
+    }
+
     /// <summary>Issuer common name ("MDQSign CA"), for the card face's Emitent/Issuer field.</summary>
     public string IssuerName { get; init; } = "";
 

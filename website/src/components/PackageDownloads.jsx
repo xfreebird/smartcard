@@ -34,7 +34,7 @@ echo 'deb [arch=amd64 signed-by=/usr/share/keyrings/esemnbun.gpg] https://esemnb
 sudo apt update
 sudo apt install esemnbun-cli`}</CodeBlock>
    </details>
-   <details><summary>Fedora · DNF / RPM <small>CLI · x86-64</small></summary>
+   <details><summary>Fedora 39+ · DNF / RPM <small>CLI · x86-64</small></summary>
     <CodeBlock language="bash">{'curl -fsSLo /tmp/esemnbun.repo https://esemnbun.md/packages/esemnbun.repo\nsudo install -m 644 /tmp/esemnbun.repo /etc/yum.repos.d/esemnbun.repo\nsudo dnf install esemnbun-cli'}</CodeBlock>
     <p>{text('Confirm this fingerprint when prompted. Package and repository signatures are checked.','Confirmă această amprentă când ți se solicită. Semnăturile pachetului și ale depozitului sunt verificate.','При запросе подтвердите этот отпечаток. Проверяются подписи пакета и репозитория.')} <code className="package-fingerprint">{fingerprint}</code></p>
     <p>{text('Compatible openSUSE systems can use this RPM repository with Zypper; required libraries must be available.','Sistemele openSUSE compatibile pot folosi acest depozit RPM prin Zypper; bibliotecile necesare trebuie să fie disponibile.','Совместимые системы openSUSE могут использовать этот RPM-репозиторий через Zypper при наличии необходимых библиотек.')}</p>

@@ -28,7 +28,7 @@ internal static class LegacyPasswordProtection
             var material=new byte[password.Length+salt.Length];for(var i=0;i<password.Length;i++)material[i]=(byte)password[i];salt.CopyTo(material,password.Length);
             var hash=MD5.HashData(material);CryptographicOperations.ZeroMemory(material);
             for(var i=1;i<iterations;i++){var next=MD5.HashData(hash);CryptographicOperations.ZeroMemory(hash);hash=next;}
-            key=hash[..8];iv=hash[8..];CryptographicOperations.ZeroMemory(hash);
+            key=hash.AsSpan(0,8).ToArray();iv=hash.AsSpan(8).ToArray();CryptographicOperations.ZeroMemory(hash);
         } else {key=Derive(password,salt,iterations,1,kind==1?24:5);iv=Derive(password,salt,iterations,2,8);}
         try {
             using SymmetricAlgorithm cipher=kind==1?TripleDES.Create():kind==2?DES.Create():RC2.Create();

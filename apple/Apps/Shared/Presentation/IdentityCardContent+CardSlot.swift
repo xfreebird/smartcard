@@ -3,11 +3,12 @@ import MoldSignKit
 
 extension IdentityCardContent {
     init(card: CardSlot, documentExpiry: String? = nil) {
-        self.init(certificate: card.certificate, reader: card.reader, problem: card.problem, documentExpiry: documentExpiry)
+        self.init(certificate: card.certificate, reader: card.reader, problem: card.problem,
+                  documentExpiry: documentExpiry, needsCertificateChoice: card.needsCertificateChoice)
     }
 
     init(certificate: SigningService.CertificateSummary?, reader: String = "", problem: String? = nil,
-         documentExpiry: String? = nil) {
+         documentExpiry: String? = nil, needsCertificateChoice: Bool = false) {
         let formatter = DateFormatter()
         formatter.locale = Locale(identifier: "en_US_POSIX")
         formatter.dateFormat = "dd MM yyyy"
@@ -18,10 +19,12 @@ extension IdentityCardContent {
             ?? certificate.map { $0.notAfter.map(formatter.string(from:)) ?? "—" }
         validityLabel = L10n.text(documentExpiry == nil ? .identity_certificate : .identity_expiry)
         let accessible: String
-        if let problem {
+        if needsCertificateChoice {
+            accessible = [reader, L10n.text(.token_choose_certificate)].joined(separator: ", ")
+        } else if let problem {
             accessible = "\(certificate?.holder ?? reader), \(problem)"
         } else if let certificate {
-            accessible = [certificate.holder, validityLabel, validity ?? "—"].joined(separator: ", ")
+            accessible = [certificate.signingLabel, validityLabel, validity ?? "—"].joined(separator: ", ")
         } else {
             accessible = L10n.text(.ui_card_in_value_reading, reader)
         }

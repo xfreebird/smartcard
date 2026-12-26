@@ -36,7 +36,6 @@ import androidx.compose.ui.window.DialogProperties
 import md.moldsign.app.R
 import md.moldsign.app.ui.theme.LocalStatusColors
 
-private const val PIN_MIN = 4
 private const val PIN_MAX = 8
 
 /** Keyboard-aware consent dialog: scrollable details/field, with actions outside the scroll viewport. */
@@ -53,7 +52,8 @@ fun PinSheet(
     var rememberPin by remember(request) { mutableStateOf(false) }
     val focus = remember { FocusRequester() }
     val field = remember { BringIntoViewRequester() }
-    val valid = pin.length in PIN_MIN..PIN_MAX && !loadingSaved
+    val token = request.tokenBrand
+    val valid = !loadingSaved && request.accepts(pin)
     val status = LocalStatusColors.current
 
     fun confirm() {
@@ -106,19 +106,37 @@ fun PinSheet(
                             color = MaterialTheme.colorScheme.onSurfaceVariant,
                         )
                         Spacer(Modifier.height(4.dp))
-                        val description = stringResource(R.string.pin_field_description, pin.length)
-                        BasicTextField(
-                            value = pin,
-                            onValueChange = { value -> pin = value.filter { it in '0'..'9' }.take(PIN_MAX) },
-                            visualTransformation = PasswordVisualTransformation(),
-                            keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.NumberPassword, imeAction = ImeAction.Done),
-                            keyboardActions = KeyboardActions(onDone = { confirm() }),
-                            modifier = Modifier.focusRequester(focus).bringIntoViewRequester(field)
-                                .testTag("pin.field").semantics { contentDescription = description },
-                            decorationBox = { PinBoxes(pin.length) },
-                        )
-                        Text(stringResource(R.string.pin_hint), style = MaterialTheme.typography.bodySmall,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant)
+                        val description = request.pinHint?.let { stringResource(it) }
+                            ?: stringResource(R.string.pin_field_description, pin.length)
+                        val fieldModifier = Modifier.focusRequester(focus).bringIntoViewRequester(field)
+                            .testTag("pin.field").semantics { contentDescription = description }
+                        if (token != null) {
+                            // Never normalize or truncate a pasted PIN into a different, valid credential.
+                            OutlinedTextField(
+                                value = pin, onValueChange = { pin = it },
+                                singleLine = true,
+                                label = { Text(description) },
+                                visualTransformation = PasswordVisualTransformation(),
+                                keyboardOptions = KeyboardOptions(
+                                    keyboardType = if (token == UsbTokenBrand.SAFENET) KeyboardType.NumberPassword else KeyboardType.Password,
+                                    imeAction = ImeAction.Done,
+                                ),
+                                keyboardActions = KeyboardActions(onDone = { confirm() }),
+                                modifier = fieldModifier,
+                            )
+                        } else {
+                            BasicTextField(
+                                value = pin,
+                                onValueChange = { value -> pin = value.filter { it in '0'..'9' }.take(PIN_MAX) },
+                                visualTransformation = PasswordVisualTransformation(),
+                                keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.NumberPassword, imeAction = ImeAction.Done),
+                                keyboardActions = KeyboardActions(onDone = { confirm() }),
+                                modifier = fieldModifier,
+                                decorationBox = { PinBoxes(pin.length) },
+                            )
+                        }
+                        Text(stringResource(request.pinHelp),
+                            style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                         request.attemptsLeft?.let { left ->
                             Row(verticalAlignment = Alignment.CenterVertically) {
                                 val color = if (left <= 2) status.warning else MaterialTheme.colorScheme.onSurfaceVariant
@@ -128,12 +146,12 @@ fun PinSheet(
                                     style = MaterialTheme.typography.bodyMedium)
                             }
                         }
-                        if (onUseSaved != null) {
+                        if (token == null && onUseSaved != null) {
                             TextButton(onClick = onUseSaved, enabled = !loadingSaved, modifier = Modifier.testTag("pin.useSaved")) {
                                 Text(stringResource(R.string.pin_use_saved))
                             }
                         }
-                        if (rememberAvailable) {
+                        if (token == null && rememberAvailable) {
                             Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
                                 Text(stringResource(R.string.pin_remember), Modifier.weight(1f),
                                     style = MaterialTheme.typography.bodyLarge)

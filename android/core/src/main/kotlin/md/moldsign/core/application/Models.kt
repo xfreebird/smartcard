@@ -46,7 +46,24 @@ data class CertificateSummary(
     val givenNames: String? = null,
     /** The X.509 DER this summary was parsed from (the browser bridge lists it as `certificateBase64`). */
     val der: ByteArray? = null,
+    /** Live USB credential only. Never register it as an eID or use a saved eID PIN. */
+    val isEPass2003: Boolean = false,
+    val isIDPrime: Boolean = false,
+    /** IDPrime 940 can require the signature PIN instead of the user PIN. */
+    val usesSignaturePin: Boolean = false,
 ) {
+    val isUsbToken: Boolean get() = isEPass2003 || isIDPrime
+
+    internal fun sameCard(live: CertificateSummary): Boolean =
+        isEPass2003 == live.isEPass2003 && isIDPrime == live.isIDPrime &&
+            usesSignaturePin == live.usesSignaturePin && der != null && der.contentEquals(live.der)
+
+    /** Bind a selected identity to the actual credential before releasing any PIN. */
+    fun requireSameCard(live: CertificateSummary) {
+        if (!sameCard(live))
+            throw CardError.CardChanged(sha1Hex, live.sha1Hex)
+    }
+
     /**
      * Surname and given name(s) for the ID-card face (docs/10 §0.2b): the subject's SN / GN when present,
      * otherwise the holder name split at the first space (first word = surname, the rest = given names).

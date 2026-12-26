@@ -30,6 +30,10 @@ public sealed record VerificationReport
     /// <summary>Unresolved detached XAdES file names. The caller decides which local files to supply.</summary>
     public IReadOnlyList<string> MissingDetachedReferences { get; init; } = [];
     public bool SignatureValid { get; init; }
+#if LEGACY
+    /// <summary>A resource limit stopped verification. The missing checks do not prove tampering.</summary>
+    public bool VerificationIncomplete { get; init; }
+#endif
     public bool ChainTrusted { get; init; }
     public string SigningTime { get; init; } = "";
     public string? TimestampTime { get; init; }
@@ -74,18 +78,156 @@ public static class Validator
             return ValidatePdfCore(pdf);
         }
         catch (Exception error) when (IsFormatFailure(error))
-        { return [Failed("PAdES", "", error.Message)]; }
+        { return [Failed("PAdES", "", error)]; }
     }
+
+#if LEGACY
+    // A delimiter in a string, a name, a comment or an image is data. Only
+    // recognize standalone keywords, and keep the original offsets for Contents.
+    private static (int End, int Next) PdfObjectEnd(byte[] pdf, int start, System.Diagnostics.Stopwatch watch)
+    {
+        var parser = new PdfParser(pdf, start);
+        var checkAt = start;
+        while (parser.Position < pdf.Length)
+        {
+            parser.SkipSpace();
+            var at = parser.Position;
+            if (at >= pdf.Length) break;
+            if (at >= checkAt)
+            {
+                DocumentRegex.CheckMatchBudget(0, watch);
+                checkAt = at + 65536;
+            }
+            var c = pdf[at];
+            if (c == (byte)'<' && at + 1 < pdf.Length && pdf[at + 1] == (byte)'<')
+            {
+                parser.Position += 2;
+                continue;
+            }
+            if (c is (byte)'(' or (byte)'<')
+            {
+                // PdfParser handles nested parentheses and escaped characters.
+                if (parser.Value() is null) throw new FormatException("Invalid PDF string");
+                continue;
+            }
+            if (c == (byte)'/') parser.Position++;
+            else if (PdfParser.IsDelimiter(c))
+            {
+                parser.Position++;
+                continue;
+            }
+            while (parser.Position < pdf.Length && !PdfParser.IsSpace(pdf[parser.Position]) &&
+                !PdfParser.IsDelimiter(pdf[parser.Position])) parser.Position++;
+            var token = pdf.AsSpan(at, parser.Position - at);
+            if (token.SequenceEqual("endobj"u8)) return (at, parser.Position);
+            if (token.SequenceEqual("obj"u8) && PdfStructure.ObjectHeader(pdf, at, verification: true) is not null)
+                throw new FormatException("Unterminated PDF object");
+            if (!token.SequenceEqual("stream"u8)) continue;
+
+            // Do not let a forged /Length jump over a previous signed revision.
+            // Look for the first endstream paired with endobj. Indirect lengths
+            // and damaged length entries otherwise still allow normal scanning.
+            var data = parser.Position;
+            if (data < pdf.Length && pdf[data] == 13) data++;
+            if (data < pdf.Length && pdf[data] == 10) data++;
+            if (data == parser.Position) throw new FormatException("Invalid PDF stream header");
+            var stop = data;
+            while (true)
+            {
+                stop = PdfStructure.Find("endstream"u8, pdf, stop, pdf.Length);
+                if (stop < 0) throw new FormatException("Unterminated PDF stream");
+                DocumentRegex.CheckMatchBudget(0, watch);
+                parser.Position = stop;
+                if (parser.Take("endstream"u8))
+                {
+                    parser.SkipSpace();
+                    if (parser.Take("endobj"u8)) break;
+                    stop = parser.Position;
+                }
+                else stop += 9;
+            }
+            // Before discarding apparent signatures as stream data, require an
+            // independently matching direct length on this exact dictionary.
+            if (PdfStructure.Find("/ByteRange"u8, pdf, data, stop) >= 0)
+            {
+                // Never materialize an arbitrarily large dictionary to resolve
+                // ambiguity. This cap applies only to the additional dictionary parse.
+                if (at - start > 65536) throw new FormatException("Ambiguous PDF signature in stream");
+                var header = new PdfParser(pdf.AsSpan(start, at - start).ToArray());
+                var length = header.Value()?.DictValue?["/Length"]?.IntValue;
+                header.SkipSpace();
+                if (header.Position != at - start || length is not { } size || size < 0 || size > stop - data)
+                    throw new FormatException("Ambiguous PDF signature in stream");
+                var tail = new PdfParser(pdf, data + (int)size);
+                if (!tail.Take("endstream"u8) || tail.Position != stop + 9)
+                    throw new FormatException("Ambiguous PDF signature in stream");
+            }
+            return (at, parser.Position);
+        }
+        throw new FormatException("Unterminated PDF object");
+    }
+
+    // Inspect every revision in file order, including damaged and superseded objects.
+    // Following only the newest xref could hide a signature. Walking obj/endobj on
+    // bytes avoids running the CLR 4 regex interpreter over binary image data.
+    private static List<((int Number, int Generation) Reference, int Start, int End)> PdfSignatures(
+        byte[] pdf, Dictionary<(int Number, int Generation), string> fields)
+    {
+        var watch = System.Diagnostics.Stopwatch.StartNew();
+        var objects = new List<(int Offset, int NumberLength, int GenerationStart, int GenerationLength, int Start, int End)>();
+        var cursor = 0;
+        while (PdfStructure.Find("obj"u8, pdf, cursor, pdf.Length) is var at and >= 0)
+        {
+            cursor = at + 3;
+            DocumentRegex.CheckMatchBudget(objects.Count, watch);
+            if (PdfStructure.ObjectHeader(pdf, at, verification: true) is not { } header) continue;
+            var (end, next) = PdfObjectEnd(pdf, cursor, watch);
+            objects.Add((header.Offset, header.NumberLength, header.GenerationStart, header.GenerationLength, cursor, end));
+            cursor = next;
+        }
+        DocumentRegex.CheckMatchBudget(objects.Count, watch);
+        var signatures = new List<((int, int), int, int)>();
+        foreach (var obj in objects)
+        {
+            DocumentRegex.CheckBudget();
+            if (PdfStructure.Find("/ByteRange"u8, pdf, obj.Start, obj.End) >= 0)
+            {
+                var body = Encoding.Latin1.GetString(pdf, obj.Start, obj.End - obj.Start);
+                if (DocumentRegex.IsMatch(body, @"/ByteRange\b"))
+                {
+                    var number = int.Parse(Encoding.Latin1.GetString(pdf, obj.Offset, obj.NumberLength), CultureInfo.InvariantCulture);
+                    var generation = int.Parse(Encoding.Latin1.GetString(pdf, obj.GenerationStart, obj.GenerationLength), CultureInfo.InvariantCulture);
+                    signatures.Add(((number, generation), obj.Start, obj.End));
+                }
+            }
+            // A field name is display metadata. Restrict this optional lookup to
+            // the dictionary, never the potentially large data stream following it.
+            if (PdfStructure.Find("/V"u8, pdf, obj.Start, obj.End) < 0 ||
+                PdfStructure.Find("/T"u8, pdf, obj.Start, obj.End) < 0) continue;
+            var dictionary = Encoding.Latin1.GetString(pdf, obj.Start, obj.End - obj.Start);
+            var name = DocumentRegex.Match(dictionary, @"/T\s*\(([^)]*)\)");
+            var value = DocumentRegex.Match(dictionary, @"/V\s+(\d+)\s+(\d+)\s+R\b");
+            if (name.Success && value.Success)
+                fields[(int.Parse(value.Groups[1].Value, CultureInfo.InvariantCulture),
+                    int.Parse(value.Groups[2].Value, CultureInfo.InvariantCulture))] = name.Groups[1].Value;
+        }
+        return signatures;
+    }
+#endif
 
     private static List<VerificationReport> ValidatePdfCore(byte[] pdf)
     {
         ArgumentNullException.ThrowIfNull(pdf);
         DocumentRegex.CheckLength(pdf.Length);
-        var text = Encoding.Latin1.GetString(pdf);
         // Bytes before the header are allowed, as viewers and the signer allow them; /ByteRange counts from the first byte.
         if (PdfStructure.Find("%PDF-"u8, pdf, 0, Math.Min(pdf.Length, 1024)) < 0) return [Failed("PAdES", "", "Not a PDF")];
-        var objects = DocumentRegex.Matches(text, @"(?<!\d)(\d+)\s+0\s+obj\b(?<body>.*?)endobj", RegexOptions.Singleline);
+#if LEGACY
+        var fields = new Dictionary<(int Number, int Generation), string>();
+        var signatures = PdfSignatures(pdf, fields);
+#else
         var fields = new Dictionary<int, string>();
+        var text = Encoding.Latin1.GetString(pdf);
+        var objects = DocumentRegex.Matches(text, @"(?<!\d)(\d+)\s+0\s+obj\b(?<body>.*?)endobj", RegexOptions.Singleline);
         foreach (Match obj in objects)
         {
             var body = obj.Groups["body"].Value;
@@ -94,26 +236,34 @@ public static class Validator
             if (name.Success && value.Success) fields[int.Parse(value.Groups[1].Value, CultureInfo.InvariantCulture)] = name.Groups[1].Value;
         }
         var signatures = objects.Cast<Match>().Where(obj => DocumentRegex.IsMatch(obj.Groups["body"].Value, @"/ByteRange\b")).ToList();
+#endif
         var reports = new List<VerificationReport>();
         foreach (var obj in signatures)
         {
             // Exit the entire parse once its budget is spent, rather than producing
             // one more failure report for every remaining attacker-supplied object.
             DocumentRegex.CheckLength(pdf.Length);
+#if LEGACY
+            var number = obj.Reference;
+            var bodyStart = obj.Start;
+            var body = Encoding.Latin1.GetString(pdf, obj.Start, obj.End - obj.Start);
+#else
             var number = int.Parse(obj.Groups[1].Value, CultureInfo.InvariantCulture);
+            var bodyStart = obj.Groups["body"].Index;
+            var body = obj.Groups["body"].Value;
+#endif
             var name = fields.GetValueOrDefault(number, $"Signature{reports.Count + 1}");
             try
             {
-                var body = obj.Groups["body"];
-                var range = DocumentRegex.Match(body.Value, @"/ByteRange\s*\[\s*(\d+)\s+(\d+)\s+(\d+)\s+(\d+)\s*\]");
-                var contents = DocumentRegex.Match(body.Value, @"/Contents\s*<([0-9a-fA-F\s]+)>");
+                var range = DocumentRegex.Match(body, @"/ByteRange\s*\[\s*(\d+)\s+(\d+)\s+(\d+)\s+(\d+)\s*\]");
+                var contents = DocumentRegex.Match(body, @"/Contents\s*<([0-9a-fA-F\s]+)>");
                 if (!range.Success || !contents.Success) throw new FormatException("Invalid PDF signature dictionary");
                 var values = Enumerable.Range(1, 4).Select(i => long.Parse(range.Groups[i].Value, CultureInfo.InvariantCulture)).ToArray();
                 var a = values[1];
                 var b = values[2];
                 var end = checked(b + values[3]);
-                var hexOpen = body.Index + contents.Index + contents.Value.IndexOf('<');
-                var hexClose = body.Index + contents.Index + contents.Length;
+                var hexOpen = bodyStart + contents.Index + contents.Value.IndexOf('<');
+                var hexClose = bodyStart + contents.Index + contents.Length;
                 if (values[0] != 0 || a != hexOpen || b != hexClose || a <= 0 || b <= a || end > pdf.Length || end < b)
                     throw new FormatException("PDF ByteRange does not exactly exclude Contents");
                 var content = new byte[checked((int)(a + values[3]))];
@@ -168,7 +318,11 @@ public static class Validator
                             timestampValid = CheckTimestamp(token.Encoded, info[5].Value, out timestampTime);
                     }
                     // Earlier signed revisions may be followed by another signature. The newest must cover the file.
+#if LEGACY
+                    if (obj == signatures[^1] && end != pdf.Length) intact = false;
+#else
                     if (obj == signatures[^1] && text[(int)end..].Any(c => !char.IsWhiteSpace(c))) intact = false;
+#endif
                     reports.Add(new VerificationReport
                     {
                         Kind = "PAdES", Name = name, Signer = certificate.GetNameInfo(X509NameType.SimpleName, false), CertificateDetails = DescribeCertificate(certificate),
@@ -182,7 +336,7 @@ public static class Validator
             }
             catch (Exception e) when (IsFormatFailure(e))
             {
-                reports.Add(Failed("PAdES", name, e.Message));
+                reports.Add(Failed("PAdES", name, e));
             }
         }
         return reports;
@@ -194,7 +348,7 @@ public static class Validator
         ArgumentNullException.ThrowIfNull(referencedFiles);
         XmlDocument document;
         try { document = XadesXml.Parse(xml); }
-        catch (Exception e) when (IsFormatFailure(e)) { return [Failed("XAdES", "", e.Message)]; }
+        catch (Exception e) when (IsFormatFailure(e)) { return [Failed("XAdES", "", e)]; }
         var reports = new List<VerificationReport>();
         var signatures = document.GetElementsByTagName("Signature", XadesXml.Ds).OfType<XmlElement>().ToArray();
         // Never resolve arbitrary URLs or ambiguous IDs. Only caller-supplied bytes may satisfy detached references.
@@ -323,7 +477,7 @@ public static class Validator
                     Notes = OfflineLimits,
                 });
             }
-            catch (Exception e) when (IsFormatFailure(e)) { reports.Add(Failed("XAdES", name, e.Message)); }
+            catch (Exception e) when (IsFormatFailure(e)) { reports.Add(Failed("XAdES", name, e)); }
         }
         return reports;
     }
@@ -370,6 +524,11 @@ public static class Validator
 
     private static bool Trusted(X509Certificate2 leaf, X509Certificate2Collection certificates)
     {
+#if LEGACY
+        // Framework's X509Chain cannot restrict roots or disable network downloads.
+        // Accept only the embedded MDQSign path, never roots supplied by the document.
+        return PinnedPath.Validate(leaf.RawData, ChainCertificates.MdqSign, ChainCertificates.MdTrustCa);
+#else
         using var root = SigningAsn.Certificate(ChainCertificates.MdTrustCa);
         using var issuer = SigningAsn.Certificate(ChainCertificates.MdqSign);
         using var chain = new X509Chain();
@@ -381,6 +540,7 @@ public static class Validator
         chain.ChainPolicy.DisableCertificateDownloads = true;
         chain.ChainPolicy.VerificationFlags = X509VerificationFlags.NoFlag;
         return chain.Build(leaf);
+#endif
     }
 
     private static Dictionary<string, SigningAsn.Node> Attributes(SigningAsn.Node node)
@@ -422,8 +582,13 @@ public static class Validator
     private static bool IsFormatFailure(Exception e) => e is FormatException or XmlException or CryptographicException
         or ArgumentException or InvalidOperationException or AsnContentException or OverflowException or IndexOutOfRangeException
         || e is CardException { Kind: CardErrorKind.Format };
-    private static VerificationReport Failed(string kind, string name, string message) => new()
+    private static VerificationReport Failed(string kind, string name, Exception error) =>
+        Failed(kind, name, error.Message, DocumentRegex.IsLimit(error));
+    private static VerificationReport Failed(string kind, string name, string message, bool incomplete = false) => new()
     {
+#if LEGACY
+        VerificationIncomplete = incomplete,
+#endif
         Kind = kind, Name = name, Signer = "", ContentIntact = false, SignatureValid = false,
         ChainTrusted = false, Notes = message + ". " + OfflineLimits,
     };

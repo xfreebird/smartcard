@@ -199,7 +199,7 @@ class MainViewModel @JvmOverloads constructor(
     val defaultCardId: StateFlow<String?> = if (container.isDemo) MutableStateFlow(null) else directory.defaultCardId
     val savedDetailIds = (if (container.isDemo) kotlinx.coroutines.flow.flowOf(emptySet()) else container.identityVault.accounts)
         .stateIn(viewModelScope, SharingStarted.Eagerly, emptySet())
-    private val unlockSession = CardUnlockSession(app, viewModelScope) {
+    private val unlockSession = CardUnlockSession(app) {
         container.phoneSigner.preview.value?.let(container.phoneSigner::cancelPreview)
         container.computerSigning.forgetBatch()
     }
@@ -268,7 +268,7 @@ class MainViewModel @JvmOverloads constructor(
         explicitReader = null
         val expected = knownCards.value.firstOrNull { it.sha1Hex == id }?.der ?: return
         if (!expected.contentEquals(wallet.selectedCard?.certificate?.der))
-            wallet.readyCards.firstOrNull { expected.contentEquals(it.certificate?.der) }?.let { container.selectCard(it.readerId) }
+            wallet.readyCards.firstOrNull { it.certificate?.isUsbToken != true && expected.contentEquals(it.certificate?.der) }?.let { container.selectCard(it.readerId) }
     }
 
     fun setDefaultCard(id: String) {
@@ -278,6 +278,7 @@ class MainViewModel @JvmOverloads constructor(
     fun selectNfcCard(card: CertificateSummary?) {
         if (working.value || container.busy.value || container.isDemo) return
         if (card != null) {
+            if (card.isUsbToken) return
             if (knownCards.value.any { it.sha1Hex == card.sha1Hex && it.der.contentEquals(card.der) })
                 applyDefault(card.sha1Hex)
         } else {
@@ -289,14 +290,14 @@ class MainViewModel @JvmOverloads constructor(
     }
 
     fun selectBrowserCard(card: CertificateSummary) {
-        if (knownCards.value.none { it.sha1Hex == card.sha1Hex && it.der.contentEquals(card.der) }) return
+        if (card.isUsbToken || knownCards.value.none { it.sha1Hex == card.sha1Hex && it.der.contentEquals(card.der) }) return
         selectSigningMethod(SigningMethod.NFC)
         setDefaultCard(card.sha1Hex)
     }
 
     fun useReaderCardForNfc(id: String) {
         if (working.value || container.busy.value || container.isDemo || !nfcAvailable) return
-        val certificate = container.wallet.value.selectedCard?.certificate?.takeIf { it.sha1Hex == id && it.der != null } ?: return
+        val certificate = container.wallet.value.selectedCard?.certificate?.takeIf { !it.isUsbToken && it.sha1Hex == id && it.der != null } ?: return
         learned(certificate)
     }
 
@@ -336,6 +337,7 @@ class MainViewModel @JvmOverloads constructor(
     private suspend fun readPreview(expectedId: String?, block: (CertificateSummary?) -> CardPreview): CardPreview {
         check(!container.isDemo && !working.value && !container.busy.value)
         val expected = expectedId?.let { findCertificate(it) ?: throw CardError.NoCard() }
+        if (expected?.isUsbToken == true) throw TravelDocumentException(TravelDocumentFailure.WRONG_CARD)
         return container.whileBusy { withContext(Dispatchers.IO) { block(expected) } }
     }
 
@@ -374,7 +376,7 @@ class MainViewModel @JvmOverloads constructor(
 
     private fun shareableCard(der: ByteArray): CertificateSummary? =
         currentComputerCard()?.certificate?.takeIf { card ->
-            !_working.value && !container.busy.value && der.contentEquals(card.der) &&
+            !card.isUsbToken && !_working.value && !container.busy.value && der.contentEquals(card.der) &&
                 card.sha1Hex in savedDetailIds.value && knownCards.value.any { der.contentEquals(it.der) }
         }
 
@@ -392,7 +394,7 @@ class MainViewModel @JvmOverloads constructor(
         try {
             if (container.isDemo || pin.size !in 4..8 || pin.any { it !in '0'..'9' }) return false
             return identityChanges.withLock {
-                val card = findCertificate(id) ?: return@withLock false
+                val card = findCertificate(id)?.takeUnless { it.isUsbToken } ?: return@withLock false
                 // Explicit setup only stores the PIN. It must never consume an attempt on the card.
                 if (!container.pinVault.save(activity, id, pin, text(R.string.pin_remember), card.commonName))
                     return@withLock false
@@ -417,7 +419,7 @@ class MainViewModel @JvmOverloads constructor(
     }
 
     suspend fun useSavedPin(activity: androidx.fragment.app.FragmentActivity, prompt: md.moldsign.app.application.ConsentBroker.PendingConsent) {
-        val certificate = prompt.request.certificate ?: return
+        val certificate = prompt.request.certificate?.takeUnless { it.isUsbToken } ?: return
         if (container.isDemo) return
         val pin = runCatching { container.pinVault.load(activity, certificate.sha1Hex, text(R.string.pin_use_saved), certificate.commonName) }.getOrNull()
         if (pin != null) prompt.answer(ConsentResult.Pin(pin))
@@ -425,7 +427,7 @@ class MainViewModel @JvmOverloads constructor(
     suspend fun savePin(activity: androidx.fragment.app.FragmentActivity, pending: md.moldsign.app.application.PinToSave) {
         try {
             identityChanges.withLock {
-                if (_pendingPinSave.value === pending && !container.isDemo &&
+                if (_pendingPinSave.value === pending && !container.isDemo && !pending.certificate.isUsbToken &&
                     container.pinVault.save(activity, pending.certificate.sha1Hex, pending.pin,
                         text(R.string.pin_remember), pending.certificate.commonName)) {
                     directory.save(pending.certificate)
@@ -453,7 +455,7 @@ class MainViewModel @JvmOverloads constructor(
     /** The sheet belongs to one insertion. The monitor can be ahead of the wallet while another operation finishes. */
     internal fun isCurrentPinChangeCard(card: WalletCard): Boolean {
         val wallet = container.wallet.value
-        if (signingMethod.value != SigningMethod.Reader || !card.isReady || card.generation <= 0 ||
+        if (signingMethod.value != SigningMethod.Reader || !card.isReady || card.certificate?.isUsbToken == true || card.generation <= 0 ||
             card.readerId.isBlank() || card.certificate?.sha1Hex.isNullOrBlank() || currentSigningCards().selected.reader != card) return false
         if (!container.isDemo && card.certificate?.der?.isNotEmpty() != true) return false
         val readers = if (container.isDemo) wallet.readers else container.readerMonitor.readers.value
@@ -680,7 +682,7 @@ class MainViewModel @JvmOverloads constructor(
     ) { signed, registered, saved, queue, selected ->
         val der = signed?.der ?: return@combine null
         signed.sha1Hex.takeIf { id ->
-            queue.isEmpty() && id !in saved && der.contentEquals(selected?.der) &&
+            !signed.isUsbToken && selected?.isUsbToken != true && queue.isEmpty() && id !in saved && der.contentEquals(selected?.der) &&
                 registered.any { it.sha1Hex == id && der.contentEquals(it.der) }
         }
     }.stateIn(viewModelScope, SharingStarted.Eagerly, null)
@@ -745,7 +747,7 @@ class MainViewModel @JvmOverloads constructor(
                     identityChanges.withLock {
                         for (card in cards) {
                             val certificate = card.certificate ?: continue
-                            if (certificate.sha1Hex in pins && knownCards.value.none { it.sha1Hex == certificate.sha1Hex } &&
+                            if (!certificate.isUsbToken && certificate.sha1Hex in pins && knownCards.value.none { it.sha1Hex == certificate.sha1Hex } &&
                                 certificate.sha1Hex in container.pinVault.accounts.first()) directory.save(certificate)
                         }
                     }
@@ -775,7 +777,7 @@ class MainViewModel @JvmOverloads constructor(
         .stateIn(viewModelScope, SharingStarted.Eagerly, null)
 
     private fun currentComputerCard(): ComputerSigningCard? = if (container.isDemo) null else when (signingMethod.value) {
-        SigningMethod.NFC -> nfcIdentity.value?.takeIf { it.der != null }?.let { ComputerSigningCard(it, null) }
+        SigningMethod.NFC -> nfcIdentity.value?.takeIf { !it.isUsbToken && it.der != null }?.let { ComputerSigningCard(it, null) }
         SigningMethod.Reader -> container.wallet.value.selectedCard?.let { card ->
             card.certificate?.takeIf { it.der != null }?.let { ComputerSigningCard(it, card.readerId) }
         }
@@ -826,10 +828,29 @@ class MainViewModel @JvmOverloads constructor(
         val selected = container.wallet.value.selectedCard?.takeIf { it.readerId == readerId } ?: return
         explicitReader = readerId to selected.generation
         // Browsing live reader slots must not quietly re-register a forgotten card.
-        selected.certificate?.let { card ->
+        selected.certificate?.takeUnless { it.isUsbToken }?.let { card ->
             if (knownCards.value.any { it.sha1Hex == card.sha1Hex && it.der.contentEquals(card.der) })
                 applyDefault(card.sha1Hex)
         }
+    }
+
+    /** Sign has a temporary carousel selection, independent of the browser and paired computer. */
+    internal fun selectSigningCertificate(card: WalletCard, certificate: CertificateSummary) {
+        if (_working.value || container.busy.value || container.isDemo || signingMethod.value != SigningMethod.Reader) return
+        if (currentSigningCards().selected.reader != card || card.choices.isEmpty() || certificate.der == null) return
+        val selected = container.wallet.value.select(card.readerId).selectCertificate(card, certificate).selectedCard ?: return
+        if (selected.readerId != card.readerId || selected.generation != card.generation ||
+            selected.choices !== card.choices || !selected.isReady) return
+        try { certificate.requireSameCard(selected.certificate ?: return) } catch (_: CardError.CardChanged) { return }
+        signChoice.value = SigningCard(reader = selected)
+    }
+
+    fun selectCertificate(card: WalletCard, certificate: CertificateSummary) {
+        if (_working.value || container.busy.value || container.isDemo || signingMethod.value != SigningMethod.Reader) return
+        container.selectCertificate(card, certificate)
+        val selected = container.wallet.value.selectedCard ?: return
+        if (selected.readerId == card.readerId && selected.generation == card.generation && selected.isReady)
+            explicitReader = card.readerId to card.generation
     }
 
     fun rereadCards() = container.rereadCards()
@@ -968,7 +989,7 @@ documents.copy(source, target)
             _message.value = UiMessage.Text(R.string.home_card_insert)
             return
         }
-        if ((!nfc && (card?.isReady != true || certificate == null)) || status.busy) {
+        if ((!nfc && (card?.isReady != true || certificate == null)) || container.busy.value) {
             _message.value = UiMessage.Status(status)
             return
         }
@@ -1012,7 +1033,7 @@ documents.copy(source, target)
                 if (nfc) md.moldsign.app.nfc.NfcSignDocuments(container.nfc, container.consentBroker, documentData, container.signedFiles,
                     reason = { container.stampPreferences.reason })
                     .execute(items, selectedNfc, { attemptedCertificate = it }, emit)
-                else signDocuments.execute(items, card!!.readerId, certificate!!.sha1Hex, consent, emit)
+                else signDocuments.execute(items, card!!.readerId, certificate!!, consent, emit)
                 successfulCertificate?.let { cert ->
                     container.consentBroker.afterSuccess(cert)?.let { candidate ->
                         _pendingPinSave.value?.pin?.fill('\u0000')
@@ -1020,7 +1041,7 @@ documents.copy(source, target)
                     }
                 }
             } catch (error: CardError.WrongPin) {
-                attemptedCertificate?.sha1Hex?.let { identityChanges.withLock { deletePin(it) } }
+                attemptedCertificate?.takeUnless { it.isUsbToken }?.sha1Hex?.let { identityChanges.withLock { deletePin(it) } }
                 throw error
             } finally { container.consentBroker.discardRemembered() }
             if (!container.isDemo && _signedResults.value.size == items.size && _signItems.value.isEmpty()) {
@@ -1183,7 +1204,7 @@ documents.copy(source, target)
         // No screen is left to ask the owner: computers are answered "busy" and told about no card.
         container.phoneSigner.sign = null
         container.phoneSigner.previewAvailable = null
-        unlockSession.lock()
+        unlockSession.close()
         container.phoneSigner.certificate = { null }
         container.computerSigning.card = { null }
         container.computerSigning.idle = { false }
@@ -1217,7 +1238,7 @@ documents.copy(source, target)
                 if (_signItems.value.none { it.error === e }) show(e)
             } catch (e: Exception) {
                 if (signingMethod.value == SigningMethod.NFC) Log.w(TAG, "NFC operation failed: ${e.javaClass.simpleName}")
-                else Log.w(TAG, "operation failed", e)
+                else Log.w(TAG, "operation failed: ${e.javaClass.simpleName}")
                 if (_signItems.value.none { it.error === e }) show(e)
             } finally {
                 _working.value = false

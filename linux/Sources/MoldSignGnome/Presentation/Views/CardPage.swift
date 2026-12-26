@@ -1,5 +1,6 @@
 import CAdwaita
 import Foundation
+import MoldSignKit
 
 /// docs/10 §4.2 + §0 "Card" (LNX-09, UX-02, UX-07): the card wallet (pick the card here as well), then the selected
 /// card's certificate, its stored PIN and troubleshooting. No card: an `AdwStatusPage` whose illustration is the
@@ -18,6 +19,7 @@ final class CardPage {
     private let validRow: Widget
     private let serialRow: Widget
     private let sha1Row: Widget
+    private let sha256Row: Widget
     private let readerRow: Widget
     private let pinGroup: Widget
     private let pinRow: Widget
@@ -26,6 +28,7 @@ final class CardPage {
     private let changePINRow: Widget
     private var displayedTarget: AppController.PINChangeTarget?
     private var changePIN: ChangePINDialog?
+    private let cardTips: Widget
 
     init(controller: AppController) {
         self.controller = controller
@@ -59,9 +62,11 @@ final class CardPage {
         validRow = field(.ui_valid_until) { controller.selectedCard?.certificate?.notAfter.map(Format.longDate) }
         serialRow = field(.ui_serial_number) { controller.selectedCard?.certificate?.serialDecimal }
         sha1Row = field(.ui_sha_1_fingerprint) { controller.selectedCard?.certificate?.sha1Hex }
+        sha256Row = field(.cert_label_sha_256_fingerprint) { controller.selectedCard?.certificate?.der.sha256().hexString }
         readerRow = field(.ui_reader) { controller.selectedCard?.reader }
         addClasses(sha1Row, ["monospace-subtitle"])
-        for row in [issuerRow, validRow, serialRow, sha1Row, readerRow] {
+        addClasses(sha256Row, ["monospace-subtitle"])
+        for row in [issuerRow, validRow, serialRow, sha1Row, sha256Row, readerRow] {
             addClasses(row, ["property"])
             adw_expander_row_add_row(certificate.cast(), row)
         }
@@ -83,7 +88,8 @@ final class CardPage {
         gtk_list_box_append(pinList.opaque, changePINRow)
         groupAdd(pinGroup, pinList)
 
-        let content = vbox(spacing: 24, [pinGroup, certGroup, tipsGroup()])
+        cardTips = tipsGroup()
+        let content = vbox(spacing: 24, [pinGroup, certGroup, cardTips])
         gtk_widget_set_margin_top(wallet.root, 12)
         gtk_widget_set_margin_top(content, 6)
         gtk_widget_set_margin_bottom(content, 24)
@@ -135,6 +141,7 @@ final class CardPage {
             return
         }
         gtk_stack_set_visible_child_name(stack, "cards")
+        setVisible(cardTips, c.selectedCard?.isUSBToken != true)
 
         guard let card = c.selectedCard, let cert = card.certificate else {
             setVisible(certGroup, false)
@@ -142,14 +149,17 @@ final class CardPage {
             return
         }
         setVisible(certGroup, true)
-        setVisible(pinGroup, true)
+        setVisible(pinGroup, !cert.isUSBToken)
         adw_preferences_group_set_title(certGroup.cast(), escapeMarkup(localized(.ui_certificate_for_value, cert.holder)))
         let summary = [cert.issuerName, cert.notAfter.map(Format.longDate)].compactMap { $0 }.joined(separator: " · ")
         adw_expander_row_set_subtitle(certificate.cast(), escapeMarkup(summary))
         adw_action_row_set_subtitle(issuerRow.cast(), escapeMarkup(cert.issuerName))
         adw_action_row_set_subtitle(validRow.cast(), cert.notAfter.map(Format.longDate) ?? "—")
         adw_action_row_set_subtitle(serialRow.cast(), escapeMarkup(cert.serialDecimal))
-        adw_action_row_set_subtitle(sha1Row.cast(), cert.sha1Hex)
+        setVisible(sha1Row, !cert.isUSBToken)
+        setVisible(sha256Row, cert.isUSBToken)
+        if cert.isUSBToken { adw_action_row_set_subtitle(sha256Row.cast(), cert.der.sha256().hexString) }
+        else { adw_action_row_set_subtitle(sha1Row.cast(), cert.sha1Hex) }
         adw_action_row_set_subtitle(readerRow.cast(), escapeMarkup(card.reader))
 
         let pinText: String

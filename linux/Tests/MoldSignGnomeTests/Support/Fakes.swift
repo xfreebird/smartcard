@@ -78,6 +78,7 @@ final class FakeBridge: BridgeHosting {
 /// Answers certificate reads from a table: a certificate, or a problem when the reader is missing.
 final class FakeCardData: CardDataProviding {
     var certificates: [String: SigningService.CertificateSummary] = [:]
+    var multiple: [String: [SigningService.CertificateSummary]] = [:]
     var stored: Set<String> = []
     var deferred = false
     private(set) var reads: [String] = []
@@ -86,8 +87,9 @@ final class FakeCardData: CardDataProviding {
     func read(reader: String, completion: @escaping (CardReadResult) -> Void) {
         reads.append(reader)
         let certificate = certificates[reader]
-        let result = CardReadResult(certificate: certificate, problem: certificate == nil ? "Card unavailable" : nil,
-                                    hasStoredPIN: certificate.map { stored.contains($0.sha1Hex) } ?? false)
+        let available = multiple[reader] ?? certificate.map { [$0] } ?? []
+        let result = CardReadResult(certificates: available, problem: available.isEmpty ? "Card unavailable" : nil,
+                                    hasStoredPIN: available.contains { stored.contains($0.sha1Hex) })
         if deferred { pending.append { _ in completion(result) } } else { completion(result) }
     }
 
@@ -102,15 +104,17 @@ final class FakeSigner: DocumentSigning {
     var failures: [String: Error] = [:]
     var outputDirectory: URL?
     private(set) var signed: [(file: String, pin: String, reader: String)] = []
+    private(set) var certificates: [SigningService.CertificateSummary] = []
     /// The reason each document was given, in the order they were signed.
     private(set) var reasons: [PDFSignatureReason] = []
     /// The stamp each document was signed with, by file name.
     private(set) var placements: [String: PDFStampPlacement] = [:]
     private let lock = NSLock()
 
-    func sign(_ item: SignItem, pin: String, reader: String, certificateSHA1: String,
+    func sign(_ item: SignItem, pin: String, reader: String, expectedCertificate: SigningService.CertificateSummary,
               progress: @escaping (SigningService.Step) -> Void) throws -> URL {
         lock.lock(); signed.append((item.url.lastPathComponent, pin, reader)); reasons.append(item.reason)
+        certificates.append(expectedCertificate)
         placements[item.url.lastPathComponent] = item.stamp; lock.unlock()
         progress(.signing)
         progress(.timestamping)
@@ -178,10 +182,23 @@ enum Fixtures {
         return try IdentityDocument(dg1: dg1, dg2: dg2, dg11: dg11)
     }
 
-    static func certificate(_ holder: String = "POPESCU ION", sha1: String = "aa11", notAfter: Date? = Date(timeIntervalSince1970: 1_900_000_000)) -> SigningService.CertificateSummary {
-        .init(der: Data(holder.utf8), holder: holder, subjectDN: "CN=\(holder)", issuer: "CN=MDQSign", issuerName: "MDQSign",
-              serialDecimal: "123456", sha1Hex: sha1, notAfter: notAfter)
+    static func certificate(_ holder: String = "POPESCU ION", sha1: String = "aa11",
+                            notAfter: Date? = Date(timeIntervalSince1970: 1_900_000_000),
+                            isEPass2003: Bool = false, isIDPrime: Bool = false, isSafeNetClient: Bool = false,
+                            isCryptoMateClient: Bool = false, usesSignaturePIN: Bool = false) -> SigningService.CertificateSummary {
+        let token = isEPass2003 || isIDPrime || isSafeNetClient || isCryptoMateClient
+        return .init(der: Data((token ? sha1 : holder).utf8), holder: holder, subjectDN: "CN=\(holder)",
+              issuer: "CN=MDQSign", issuerName: "MDQSign", serialDecimal: "123456", sha1Hex: sha1, notAfter: notAfter,
+              isEPass2003: isEPass2003, isIDPrime: isIDPrime, isSafeNetClient: isSafeNetClient,
+              isCryptoMateClient: isCryptoMateClient, usesSignaturePIN: usesSignaturePIN)
     }
+
+    /// Same name and end date, so a person must be able to distinguish these by their fingerprints.
+    static let tokenChoices = ["111122223333", "444455556666"].map { certificate(sha1: $0, isEPass2003: true) }
+    static let safeNetChoices = [certificate(sha1: String(repeating: "a", count: 40), isIDPrime: true),
+                                 certificate(sha1: String(repeating: "b", count: 40), isIDPrime: true, usesSignaturePIN: true)]
+    static let safeNetClientChoices = ["c", "d"].map { certificate(sha1: String(repeating: $0, count: 40), isSafeNetClient: true) }
+    static let cryptoMateChoices = ["e", "f"].map { certificate(sha1: String(repeating: $0, count: 40), isCryptoMateClient: true) }
 
     static let readers = ["Reader A 00 00", "Reader B 01 00", "Reader C 02 00"]
 

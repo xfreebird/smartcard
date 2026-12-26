@@ -8,18 +8,35 @@ internal static class CardWalletContentMapper
 {
     internal static CardWalletContent From(AppState state) => new(
         state.WalletItems.Select((item, index) => From(item, index + 1, state.CardCount, state.IsBusy)).ToArray(),
-        state.SelectedIndex, state.IsBusy, Loc.Get("Wallet_Previous"), Loc.Get("Wallet_Next"), Loc.Get("Wallet_UsedForSigning"));
-
-    internal static CardWalletContent ForSign(AppState state, SignCarousel carousel)
+        state.SelectedIndex, state.IsBusy, Loc.Get("Wallet_Previous"), Loc.Get("Wallet_Next"), Loc.Get("Wallet_UsedForSigning"))
     {
-        if (carousel.Cards.Count == 0) return From(state); // Keep the reader's empty/error instructions.
+        CertificatePrompt = Loc.Get("Token_ChooseCertificate"),
+        Certificates = state.SelectedItem?.Card is { Certificates.Count: > 1, Problem: null } card
+            ? Choices(card, c => state.SelectCertificate(card, c.Sha256))
+            : [],
+    };
+
+    internal static CardWalletContent ForSign(AppState state, SignCarousel carousel,
+        Action<MoldSign.Core.WalletCard, MoldSign.Core.CertificateSummary> choose)
+    {
+        if (carousel.Cards.Count == 0) return From(state) with { Certificates = [] }; // Keep only the empty/error instructions.
         var count = carousel.Cards.Count;
         var items = carousel.Cards.Select((page, i) => page.Connected is { } slot
             ? From(state.WalletItems.First(item => item.Card == slot), i + 1, count, state.IsBusy, i == carousel.Index)
             : Saved(page.Certificate!, i + 1, count, i == carousel.Index)).ToArray();
+        var menuSlot = carousel.CertificateMenuSlot(state.SelectedCard);
         return new(items, carousel.Index, state.IsBusy, Loc.Get("Wallet_Previous"), Loc.Get("Wallet_Next"),
-            items[carousel.Index].StatusText);
+            items[carousel.Index].StatusText)
+        {
+            CertificatePrompt = Loc.Get("Token_ChooseCertificate"),
+            Certificates = menuSlot is null ? [] : Choices(menuSlot, certificate => choose(menuSlot, certificate)),
+        };
     }
+
+    private static CertificateChoice[] Choices(MoldSign.Core.WalletCard card, Action<MoldSign.Core.CertificateSummary> select) =>
+        card.Certificates.Select(certificate => new CertificateChoice(UsbTokenPresentation.MenuLabel(certificate),
+            UsbTokenPresentation.Fingerprint(certificate.Sha256), certificate.Sha256,
+            certificate.Sha256 == card.Certificate?.Sha256, () => select(certificate))).ToArray();
 
     private static IdentityCardContent Saved(MoldSign.Core.CertificateSummary certificate, int index, int count, bool selected)
     {
@@ -40,11 +57,27 @@ internal static class CardWalletContentMapper
     {
         var active = selected ?? item.IsSelected;
         var certificate = item.Certificate;
-        var (surname, given) = certificate?.NameParts() ?? ("", "");
-        var expiry = certificate is null ? null : CardExpiry.Of(certificate, App.Current.Services?.DocumentExpiryFor(item.Reader, certificate));
+        var token = UsbTokenPresentation.Face(item.Card, Loc.Get);
         var tone = item.Problem is not null ? CardStatusTone.Error
             : busy && active ? CardStatusTone.Busy
             : certificate is null ? CardStatusTone.Reading : CardStatusTone.Ready;
+        if (token is not null)
+        {
+            var status = item.Problem is { } error ? AppState.ErrorText(error)
+                : Loc.Get(tone == CardStatusTone.Busy ? "Light_Busy"
+                    : certificate is null ? "Token_ChooseCertificate" : "Wallet_StatusReady");
+            var description = certificate is null
+                ? $"{token.CountLabel} {token.CertificateCount}"
+                : $"{certificate.SigningLabel}, {token.IssuerLabel} {token.Issuer}";
+            return new IdentityCardContent
+            {
+                Token = token, IsCard = true, Reader = item.Reader, IsSelected = active,
+                Tone = tone, StatusText = status,
+                AccessibilityLabel = $"{token.Brand} {token.Product}, {item.Reader}, {description}, {status}",
+            };
+        }
+        var (surname, given) = certificate?.NameParts() ?? ("", "");
+        var expiry = certificate is null ? null : CardExpiry.Of(certificate, App.Current.Services?.DocumentExpiryFor(item.Reader, certificate));
         var used = active && count > 1;
         return new IdentityCardContent
         {

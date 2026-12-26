@@ -1,3 +1,5 @@
+using MoldSign.Core;
+
 namespace MoldSign.Cli;
 
 /// <summary>Bad command line; exit code 1.</summary>
@@ -31,8 +33,22 @@ internal sealed record CliOptions
     public string? StampLanguage { get; init; }
     public string? StampEmblem { get; init; }
     public bool StampNoAppName { get; init; }
-    /// <summary>Phase TOK: recognize USB tokens and stop at them before any APDU (also MSIGN_EXPERIMENTAL_TOKENS=1).</summary>
+    /// <summary>Separate opt-in and driver selection: an existing environment variable cannot authorize token signing.</summary>
     public bool ExperimentalTokens { get; init; }
+    public TokenFamily? UsbFamily { get; init; }
+    public bool IsUsbToken => UsbFamily is not null;
+    public bool EPass2003 => UsbFamily == TokenFamily.EPass2003;
+    public bool SafeNet => UsbFamily == TokenFamily.IdPrime;
+    public bool SafeNetClient => UsbFamily == TokenFamily.SafeNetJava;
+    public bool CryptoMateClient => UsbFamily == TokenFamily.CryptoMate64;
+    private bool UsesInstalledClient => SafeNetClient || CryptoMateClient;
+    public bool RequiresSha256 => SafeNet || UsesInstalledClient;
+
+    internal bool MatchesFamily(CertificateSummary certificate) =>
+        certificate.IsEPass2003 == EPass2003 && certificate.IsIDPrime == SafeNet &&
+        certificate.IsSafeNetClient == SafeNetClient && certificate.IsCryptoMateClient == CryptoMateClient &&
+        (!UsesInstalledClient || !certificate.UsesSignaturePin);
+
     /// <summary>spec/diagnostics.md §1: append what this run did to this file. No PIN, name, document or file name is written.</summary>
     public string? DiagnosticLog { get; init; }
 
@@ -71,6 +87,7 @@ internal sealed record CliOptions
         var values = new Dictionary<string, string>();
         var overrides = new List<string>();
         bool mrzStdin = false, noAppName = false;
+        TokenFamily? usbFamily = null;
         string? reader = null, output = null, diagnosticLog = null;
         bool pinStdin = false, enveloping = false, help = false, endOfOptions = false, experimentalTokens = false;
 
@@ -92,7 +109,7 @@ internal sealed record CliOptions
                 case "--help" or "-h" or "-?":
                     help = true;
                     break;
-                case "--pin-stdin":
+                case "--pin-stdin" when inlineValue is null && !pinStdin:
                     pinStdin = true;
                     break;
                 case "--version" when args.Count == 1:
@@ -115,10 +132,21 @@ internal sealed record CliOptions
                 case "--enveloping":
                     enveloping = true;
                     break;
-                case "--experimental-tokens":
+                case "--experimental-tokens" when inlineValue is null && !experimentalTokens:
                     experimentalTokens = true;
                     break;
-                case "--reader":
+                case "--epass2003" or "--safenet" or "--safenet-client" or "--cryptomate-client" when inlineValue is null:
+                    if (usbFamily is not null)
+                        throw new UsageException("Choose exactly one of --epass2003, --safenet, --safenet-client or --cryptomate-client.");
+                    usbFamily = name switch
+                    {
+                        "--cryptomate-client" => TokenFamily.CryptoMate64,
+                        "--safenet-client" => TokenFamily.SafeNetJava,
+                        "--safenet" => TokenFamily.IdPrime,
+                        _ => TokenFamily.EPass2003,
+                    };
+                    break;
+                case "--reader" when reader is null:
                     reader = inlineValue ?? Next(args, ref i, name);
                     break;
                 case "--out":
@@ -145,7 +173,7 @@ internal sealed record CliOptions
             command = positionals[0];
             rest = positionals.Skip(1).ToArray();
         }
-        else if (positionals.Count == 2 && positionals[0].EndsWith(".pdf", StringComparison.OrdinalIgnoreCase))
+        else if (usbFamily is null && positionals.Count == 2 && positionals[0].EndsWith(".pdf", StringComparison.OrdinalIgnoreCase))
         {
             command = "sign"; // legacy form: esemnbun <in.pdf> <out.pdf>
             rest = positionals;
@@ -176,6 +204,7 @@ internal sealed record CliOptions
             StampEmblem = values.GetValueOrDefault("--stamp-emblem"),
             StampNoAppName = noAppName,
             ExperimentalTokens = experimentalTokens,
+            UsbFamily = usbFamily,
             DiagnosticLog = diagnosticLog,
         };
         options.Validate();
@@ -207,9 +236,23 @@ internal sealed record CliOptions
             throw new UsageException($"format must be one of {string.Join(", ", XadesFormats)}");
         if (Command != "card" && (PhotoOut != null || MrzStdin) || Command == "card" && PinStdin)
             throw new UsageException("Use card [--mrz-stdin] [--photo-out NEW_FILE]. No PIN is needed.");
+        if (IsUsbToken)
+        {
+            if (string.IsNullOrWhiteSpace(Reader) || Command is not ("cert" or "sign" or "xades" or "sign-hex" or "cms-for-hash"))
+                throw new UsageException("Use --epass2003, --safenet, --safenet-client or --cryptomate-client with --reader NAME for cert or signing.");
+            if (UsesInstalledClient && !ExperimentalTokens)
+                throw new UsageException("Installed clients require explicit --experimental-tokens.");
+            if (Command == "cert" && PinStdin)
+                throw new UsageException("Reading a token certificate does not use a PIN.");
+            if (Command != "cert" && (!ExperimentalTokens || SigningCertificate is null))
+                throw new UsageException("USB token signing requires --experimental-tokens and --signing-certificate SHA256.");
+        }
+        if (RequiresSha256 && Digest == "SHA-1")
+            throw new UsageException("This token requires SHA-256.");
+        var acceptsFingerprint = Command is "sign" or "xades" || IsUsbToken && Command is ("cert" or "sign-hex" or "cms-for-hash");
         if (SigningCertificate is not null &&
-            (Command is not ("sign" or "xades") || SigningCertificate.Length != 64 || !SigningCertificate.All(Uri.IsHexDigit)))
-            throw new UsageException("Use --signing-certificate with a full SHA-256 fingerprint for sign or xades.");
+            (!acceptsFingerprint || SigningCertificate.Length != 64 || !SigningCertificate.All(Uri.IsHexDigit)))
+            throw new UsageException("Use --signing-certificate with a full SHA-256 fingerprint for signing.");
         if (Digest is not null && (Command != "xades" || Digest is not ("SHA-1" or "SHA-256")))
             throw new UsageException("Use --digest SHA-1 or SHA-256 with xades.");
         if (Stamp == null && (StampAt != null || StampAtPage.Count != 0 || StampLanguage != null || StampEmblem != null || StampNoAppName))

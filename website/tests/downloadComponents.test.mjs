@@ -5,11 +5,13 @@ import {readFile} from 'node:fs/promises';
 import {jsx, render, textOf} from './support/react.mjs';
 import {resetSite} from './support/site.mjs';
 import {installBrowser} from './support/browser.mjs';
+import {downloadPlatforms} from '../src/components/downloadAssets.mjs';
 
 const catalog = JSON.parse(await readFile(new URL('../src/i18n/catalog.json', import.meta.url), 'utf8'));
 const release = JSON.parse(await readFile(new URL('../src/data/release.json', import.meta.url), 'utf8'));
 const {default: Downloads} = await import('../src/components/Downloads.jsx');
 const {default: DownloadsPage} = await import('../src/pages/downloads.jsx');
+const {default: DownloadStats} = await import('../src/components/DownloadStats.jsx');
 let browser;
 afterEach(() => {
   browser?.restore();
@@ -52,7 +54,7 @@ test('the menu opens above when space below is short and closes on outside actio
   assert.equal(menu.props.id, root.find('button').props['aria-controls']);
   const entries = root.findAll(node => node.type === 'a' && String(node.props.href).startsWith('/downloads#'));
   assert.deepEqual(entries.map(node => node.props.href).slice(1),
-    release.platforms.filter(item => item.icon !== 'cli').map(item => `/downloads#${item.id}`));
+    downloadPlatforms(release).map(item => `/downloads#${item.id}`));
   const control = root.elementFor(root.find(node => node.props.className === 'download-control'));
   browser.document.dispatch('pointerdown', {target: control.querySelector('button')});
   assert.ok(root.findAll(node => node.props.id === menu.props.id).length);
@@ -198,10 +200,99 @@ test('download page groups standalone apps before command-line tools', () => {
   assert.equal(root.hosts(android.children).filter(node => node.type === 'h3' && node.props.className === 'download-group-label').length, 0);
   assert.ok(textOf(android).includes(catalog.downloadFormat.ro.replace('{format}', 'APK')));
   assert.ok(textOf(root.byId('ios')).includes(release.platforms.find(item => item.id === 'ios').alternatives[0].label.ro));
-  assert.equal(root.findAll(node => node.type === 'section').length, release.platforms.length - 1);
+  assert.equal(root.findAll(node => node.type === 'section').length, downloadPlatforms(release).length);
   root.unmount();
   resetSite({locale: 'xx'});
   const fallback = render(jsx(DownloadsPage, {}), {decorate: placeSections({})});
   assert.ok(textOf(fallback.byId('linux')).includes('Desktop app and command-line tools · x86-64'));
   assert.equal(browser.runFrames(), 1);
 });
+
+test('Linux downloads distinguish current app, CLI and Flatpak minimums in every locale', () => {
+  browser = installBrowser({height: 0});
+  const reviewedVersion = '0.2.21';
+  const reviewedArtifacts = new Map([
+    ["esemnbun-0.2.21-linux-x86_64.tar.gz", "004ec0d658e8ef02f89b0cba0049cf5824b9484cc3ee4f569ef8e92b37c9855f"],
+    ["esemnbun-cli_0.2.21-1_amd64.deb", "2502691fc0ef329970258644cbfb08e6e51148c6daac6090bb20038f5016cd0a"],
+    ["esemnbun_0.2.21-1_amd64.deb", "6ecc44d817e5c21dc4d0fee14c6fc94a03a41b59930ea7714bf27c6656b5e850"],
+    ["esemnbun-0.2.21-1.x86_64.rpm", "a8048ee95f6cda1af1ae52747a426dcd402345b8cd050b641de6110b7b4acc98"],
+    ["eSemnBun-0.2.21.flatpak", "9eb2ce2cfbc592ce45a324e10611c698f2b5bddc44a74b66a5ea25c751efd647"],
+    ["esemnbun-cli-0.2.21-1.x86_64.rpm", "59e178d60e346640bc3e0f2db4bd386fb8ff23bad0c0d9ec9618809bc0655a14"],
+  ]);
+  // A new published Linux artifact must have its package/ABI floors checked before these labels carry forward.
+  for (const asset of release.assets.filter(asset => ['linux', 'linux-cli'].includes(asset.platform))) {
+    assert.equal(asset.version, reviewedVersion, `Recheck Linux minimums for ${asset.name}`);
+    assert.ok(reviewedArtifacts.has(asset.name), `Audit the architecture and minimums of ${asset.name}`);
+    assert.equal(asset.sha256, reviewedArtifacts.get(asset.name), `Recheck the published ELF/runtime architecture of ${asset.name}`);
+    if (asset.format !== 'FLATPAK') assert.equal(asset.architecture, 'x64', `Unaudited Linux architecture: ${asset.name}`);
+  }
+  for (const locale of ['en', 'ro', 'ru']) {
+    resetSite({locale});
+    const root = render(jsx(DownloadsPage, {}));
+    const linux = root.byId('linux');
+    const installers = root.hosts(linux.children).filter(node => node.type === 'a' && node.props.className?.startsWith('download-installer'));
+    for (const [platform, format, key] of [['linux', 'DEB', 'linuxMinimumDeb'], ['linux', 'RPM', 'linuxMinimumAppRpm'],
+      ['linux', 'FLATPAK', 'linuxMinimumFlatpak'], ['linux-cli', 'DEB', 'linuxMinimumDeb'],
+      ['linux-cli', 'RPM', 'linuxMinimumCliRpm'], ['linux-cli', 'TAR.GZ', 'linuxMinimumCliArchive']]) {
+      const asset = release.assets.find(asset => asset.platform === platform && asset.format === format);
+      const item = installers.find(node => node.props.title === asset?.name);
+      assert.ok(item, `${platform}: ${format}`);
+      assert.ok(textOf(item).includes(catalog[key][locale]), `${locale}: ${key}`);
+    }
+    assert.ok(textOf(linux).includes(catalog.linuxMinimumScope[locale]));
+    assert.ok(catalog.linuxMinimumScope[locale].includes(reviewedVersion));
+    assert.ok(textOf(linux).includes('Ubuntu 24.04+ / Debian 13+'));
+    assert.ok(textOf(linux).includes('Fedora 40+') && textOf(linux).includes('Fedora 39+'));
+    assert.ok(textOf(linux).includes('GNOME 51'));
+    root.unmount();
+  }
+});
+
+test('published compatibility files have a separate localized card and one Windows counter', () => {
+  browser = installBrowser({height: 0});
+  const assets = ['x86', 'x64'].map(architecture => ({
+    name: `eSemnBun-Windows7-1.5.0-${architecture}.msi`, url: `https://example.invalid/synthetic-${architecture}.msi`,
+    platform: 'windows-legacy', version: '1.5.0', format: 'MSI', architecture, size: 100,
+  }));
+  assets.push({name: 'eSemnBun-Windows7-1.5.0.zip', url: 'https://example.invalid/synthetic-bundle.zip',
+    platform: 'windows-legacy', version: '1.5.0', format: 'ZIP', architecture: 'x86 / x64', size: 200});
+  const releaseData = {...release, assets: [...release.assets, ...assets]};
+  for (const locale of ['en', 'ro', 'ru']) {
+    resetSite({locale});
+    const root = render(jsx(DownloadsPage, {releaseData}));
+    const legacy = root.byId('windows-legacy');
+    const content = textOf(legacy);
+    const hosts = root.hosts(legacy.children);
+    const links = hosts.filter(node => node.type === 'a').map(node => node.props.href);
+    for (const asset of assets) assert.ok(links.includes(asset.url));
+    assert.ok(content.includes('x86') && content.includes('x64'));
+    assert.ok(content.includes('KB2533623') && content.includes('KB2919355'));
+    assert.ok(content.includes('4.6.1') && content.includes('Windows RT'));
+    assert.ok(!content.includes('Microsoft Store') && !content.includes('Scoop'));
+    const modern = root.byId('windows');
+    const modernLinks = root.hosts(modern.children).filter(node => node.type === 'a').map(node => node.props.href);
+    const storeUrl = releaseData.platforms.find(item => item.id === 'windows').store.url;
+    assert.strictEqual(new URL(storeUrl).origin, 'https://apps.microsoft.com');
+    assert.ok(modernLinks.includes(storeUrl));
+    assert.ok(platformAssetsForTest('windows').every(asset => modernLinks.includes(asset.url)));
+    assert.ok(!modernLinks.some(url => assets.some(asset => asset.url === url)));
+    root.unmount();
+
+    const menu = render(jsx(Downloads, {optionsOnly: true, releaseData}));
+    menu.fire(menu.find('button'), 'onClick');
+    const option = menu.find(node => node.type === 'a' && node.props.href === '/downloads#windows-legacy');
+    assert.ok(textOf(option).includes(catalog['platform_windows-legacy'][locale]));
+    assert.ok(textOf(option).includes(catalog['downloadHint_windows-legacy'][locale]));
+    menu.unmount();
+    const stats = render(jsx(DownloadStats, {stats: {asOf: '2026-12-25', platforms: {windows: 22}}, platforms: releaseData.platforms}));
+    assert.equal(stats.findAll('li').length, 1);
+    assert.ok(textOf(stats.find('li')).includes('22Windows'));
+    stats.unmount();
+  }
+  const unpublished = render(jsx(DownloadsPage, {}));
+  assert.equal(unpublished.findAll(node => node.props.id === 'windows-legacy').length, 0);
+});
+
+function platformAssetsForTest(platform) {
+  return release.assets.filter(asset => asset.platform === platform);
+}

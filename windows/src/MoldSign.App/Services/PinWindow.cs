@@ -1,5 +1,6 @@
 using System.Runtime.InteropServices;
 using Microsoft.UI.Text;
+using MoldSign.Core;
 using Microsoft.UI.Windowing;
 using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Controls;
@@ -12,11 +13,12 @@ namespace MoldSign.App.Services;
 /// <summary>
 /// PIN QSCD window (docs/10 §4.3), the Windows twin of the macOS auth panel: a small always-on-top window centered on
 /// the screen under the pointer, so it never depends on where (or whether) the main window is shown and never hides
-/// behind the browser that asked for the signature. 4–8 digits, no paste, Enter signs, Escape or close cancels.
+/// behind the browser that asked for the signature. No paste, Enter signs, Escape or close cancels.
 /// </summary>
 internal sealed partial class PinWindow : Window
 {
     private const double ContentWidth = 480;
+    private readonly TokenFamily? _tokenFamily;
 
     private readonly TaskCompletionSource<(string? Pin, bool Remember)> _result =
         new(TaskCreationOptions.RunContinuationsAsynchronously);
@@ -37,8 +39,17 @@ internal sealed partial class PinWindow : Window
     private readonly Button _sign = new() { Content = Loc.Get("Action_Sign"), IsEnabled = false, MinWidth = 120 };
 
     public PinWindow(string heading, IReadOnlyList<string> details, bool remember, int? attemptsLeft,
-                     ElementTheme? appearance = null)
+                     ElementTheme? appearance = null, TokenFamily? tokenFamily = null, bool usesSignaturePin = false)
     {
+        _tokenFamily = tokenFamily;
+        if (tokenFamily is not null)
+        {
+            // Do not truncate a longer entry into a different valid PIN. Reject it at submission.
+            _box.MaxLength = 0;
+            if (tokenFamily is TokenFamily.EPass2003 or TokenFamily.SafeNetJava or TokenFamily.CryptoMate64)
+                _box.InputScope = new InputScope { Names = { new InputScopeName(InputScopeNameValue.Password) } };
+            _box.FontSize = 22;
+        }
         _root.RequestedTheme = appearance ?? (App.Current.Services.Settings.Theme switch
         {
             "light" => ElementTheme.Light,
@@ -47,8 +58,18 @@ internal sealed partial class PinWindow : Window
         });
         Microsoft.UI.Xaml.Automation.AutomationProperties.SetAutomationId(_box, "SigningPin");
         Microsoft.UI.Xaml.Automation.AutomationProperties.SetAutomationId(_sign, "PinSubmit");
-        Title = Loc.Get("Pin_Title");
-        AppWindow.Title = Loc.Get("Pin_Title");
+        var title = Loc.Get(tokenFamily switch
+        {
+            TokenFamily.CryptoMate64 => "Token_CryptoMateClientPinHint",
+            TokenFamily.SafeNetJava => "Token_SafenetClientPinHint",
+            TokenFamily.IdPrime when usesSignaturePin => "Token_SafenetSignaturePinHint",
+            TokenFamily.IdPrime => "Token_SafenetPinHint",
+            TokenFamily.EPass2003 => "Token_EpassPinHint",
+            null => "Pin_Title",
+            _ => throw new ArgumentOutOfRangeException(nameof(tokenFamily)),
+        });
+        Title = title;
+        AppWindow.Title = title;
         AppWindow.SetIcon(Path.Combine(AppContext.BaseDirectory, "Assets", "AppIcon.ico"));
         AppWindow.IsShownInSwitchers = true;
         if (AppWindow.Presenter is OverlappedPresenter presenter)
@@ -70,7 +91,8 @@ internal sealed partial class PinWindow : Window
         });
         text.Children.Add(new TextBlock
         {
-            Text = Loc.Get("Pin_Title"), FontSize = 20, FontWeight = FontWeights.SemiBold,
+            Text = title, FontSize = 20, FontWeight = FontWeights.SemiBold, TextWrapping = TextWrapping.Wrap,
+            TextAlignment = TextAlignment.Center,
             HorizontalAlignment = HorizontalAlignment.Center,
         });
         text.Children.Add(new TextBlock
@@ -96,11 +118,26 @@ internal sealed partial class PinWindow : Window
 
         _box.Paste += (_, e) => e.Handled = true;
         _box.PasswordChanged += (_, _) => _sign.IsEnabled = IsValid;
-        _remember.IsChecked = remember;
+        _remember.IsChecked = tokenFamily is null && remember;
 
         var form = new StackPanel { Spacing = 10 };
         form.Children.Add(_box);
-        form.Children.Add(_remember);
+        if (tokenFamily is not null)
+            form.Children.Add(new TextBlock
+            {
+                Text = Loc.Get(tokenFamily switch
+                {
+                    TokenFamily.CryptoMate64 => "Token_CryptoMateClientPinDescription",
+                    TokenFamily.SafeNetJava => "Token_SafenetClientPinDescription",
+                    TokenFamily.IdPrime when usesSignaturePin => "Token_SafenetSignaturePinDescription",
+                    TokenFamily.IdPrime => "Token_SafenetPinDescription",
+                    TokenFamily.EPass2003 => "Token_EpassPinDescription",
+                    _ => throw new ArgumentOutOfRangeException(nameof(tokenFamily)),
+                }),
+                TextWrapping = TextWrapping.Wrap,
+                TextAlignment = TextAlignment.Center,
+            });
+        else form.Children.Add(_remember);
         if (attemptsLeft is { } left)
         {
             form.Children.Add(new TextBlock
@@ -150,7 +187,15 @@ internal sealed partial class PinWindow : Window
     internal void ClearPreviewPlaceholder() => _box.PlaceholderText = " ";
 #endif
 
-    private bool IsValid => _box.Password.Length is >= 4 and <= 8 && _box.Password.All(char.IsAsciiDigit);
+    private bool IsValid => _tokenFamily switch
+    {
+        TokenFamily.CryptoMate64 => TokenRecognizer.IsValidCryptoMatePin(_box.Password),
+        TokenFamily.SafeNetJava => TokenRecognizer.IsValidSafeNetClientPin(_box.Password),
+        TokenFamily.IdPrime => TokenRecognizer.IsValidIDPrimePin(_box.Password),
+        TokenFamily.EPass2003 => TokenRecognizer.IsValidEPass2003Pin(_box.Password),
+        null => _box.Password.Length is >= 4 and <= 8 && _box.Password.All(char.IsAsciiDigit),
+        _ => false,
+    };
 
     /// <summary>Shows the window centered and in front; completes with the PIN, or null when cancelled.</summary>
     public async Task<(string? Pin, bool Remember)> ShowAsync(CancellationToken cancellationToken)

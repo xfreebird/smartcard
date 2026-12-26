@@ -102,7 +102,7 @@ final class BridgeAuthorizationCoordinatorTests: XCTestCase {
         for index in 0...3 {
             let request = BridgeRequest(origin: origin, operation: .signData, documentName: "document-\(index).pdf",
                                         format: "PAdES-T", pinIncluded: false)
-            let credential = UUID().uuidString
+            let credential = String(repeating: String(index + 1), count: 6)
             let result = await coordinator.authorize(request, target: card, vault: vault, present: {
                 guard let consent = coordinator.request else { return XCTFail("Missing consent") }
                 prompts.append(index)
@@ -116,7 +116,7 @@ final class BridgeAuthorizationCoordinatorTests: XCTestCase {
                     XCTAssertEqual(prompt.origin, origin)
                     XCTAssertFalse(prompt.canRemember)
                     if let previous {
-                        entry.submitPIN("stale", remember: false, for: previous)
+                        entry.submitPIN(credential, remember: false, for: previous)
                         XCTAssertEqual(entry.request?.id, prompt.id)
                     }
                     previous = prompt

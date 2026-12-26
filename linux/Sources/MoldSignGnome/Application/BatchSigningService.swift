@@ -2,7 +2,7 @@ import Foundation
 import MoldSignKit
 
 protocol DocumentSigning {
-    func sign(_ item: SignItem, pin: String, reader: String, certificateSHA1: String,
+    func sign(_ item: SignItem, pin: String, reader: String, expectedCertificate: SigningService.CertificateSummary,
               progress: @escaping (SigningService.Step) -> Void) throws -> URL
 }
 
@@ -26,18 +26,25 @@ final class BatchSigningService: BatchSigning {
     func sign(_ items: [SignItem], pin: String, remember: Bool, cert: SigningService.CertificateSummary,
               reader: String, progress: @escaping (SigningService.Step) -> Void,
               completed: (SignItem, Result<URL, Error>, Bool) -> Void) -> Error? {
+        guard !cert.requiresSingleDocument || items.count == 1 else { return CancellationError() }
         var savedPIN = false
         var triedSavingPIN = false
         for item in items {
             do {
-                let output = try signer.sign(item, pin: pin, reader: reader, certificateSHA1: cert.sha1Hex, progress: progress)
+                let output = try signer.sign(item, pin: pin, reader: reader, expectedCertificate: cert, progress: progress)
                 // Persist only after acceptance by the card, and attempt it at most once per batch.
-                if remember && !triedSavingPIN {
+                if !cert.isUSBToken && remember && !triedSavingPIN {
                     triedSavingPIN = true
                     savedPIN = (try? vault.save(pin, certID: cert.sha1Hex, holder: cert.holder)) != nil
                 }
                 completed(item, .success(output), savedPIN)
             } catch {
+                // A failed token operation may have consumed an attempt, even after a transport error.
+                // Do not submit the PIN on a later document or touch an eID's keyring entry.
+                if cert.isUSBToken {
+                    completed(item, .failure(error), false)
+                    return error
+                }
                 switch error {
                 case CardError.wrongPIN, CardError.pinBlocked: vault.delete(certID: cert.sha1Hex)
                 default: break

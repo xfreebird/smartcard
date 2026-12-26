@@ -13,6 +13,16 @@ final class CardWallet {
     private let nextButton: Widget
     private let pageDots: Widget
     private let guidance: Widget
+    private let certificatePicker = gtk_drop_down_new(nil, nil)!
+    private var choiceKey: String?
+    private struct CertificateChoice {
+        let der: Data
+        let holder: String
+        let expiry: String?
+        let fingerprint: String
+    }
+    private var choices = [CertificateChoice]()
+    private var updatingChoice = false
     private let placeholder: PlaceholderCard
     private let popover: Widget
     private var items = [CardItem]()
@@ -76,7 +86,10 @@ final class CardWallet {
         gtk_widget_set_margin_bottom(pageDots, 2)
         guidance = label(L10n.text(.linux_wallet_insert), classes: ["dim-label"], xalign: 0.5, wrap: true)
         gtk_widget_set_margin_bottom(guidance, 6)
-        root = vbox(spacing: 0, classes: ["wallet"], [stack.widget, pageDots, guidance])
+        gtk_widget_set_halign(certificatePicker, GTK_ALIGN_CENTER)
+        gtk_widget_set_margin_top(certificatePicker, 6)
+        setVisible(certificatePicker, false)
+        root = vbox(spacing: 0, classes: ["wallet"], [stack.widget, pageDots, guidance, certificatePicker])
         gtk_widget_set_margin_bottom(root, 6)
 
         // Context menu: actions live on the wallet (`wallet.*`); the popover is a child of `root`.
@@ -100,6 +113,26 @@ final class CardWallet {
         }
         onSignal(previousButton, "clicked") { [weak self] in self?.selectAdjacent(-1) }
         onSignal(nextButton, "clicked") { [weak self] in self?.selectAdjacent(1) }
+        for menu in [false, true] {
+            let factory = gtk_signal_list_item_factory_new()!
+            onSignal(factory, "bind") { [weak self] raw in
+                guard let self, let item = OpaquePointer(raw) else { return }
+                let index = Int(gtk_list_item_get_position(item))
+                guard index <= self.choices.count else { return }
+                let choice = index == 0 ? nil : self.choices[index - 1]
+                gtk_list_item_set_child(item, Self.certificateView(choice, menu: menu))
+            }
+            if menu { gtk_drop_down_set_list_factory(certificatePicker.opaque, factory) }
+            else { gtk_drop_down_set_factory(certificatePicker.opaque, factory) }
+            g_object_unref(factory.raw)
+        }
+        onSignal(certificatePicker, "notify::selected") { [weak self] _ in
+            guard let self, !self.updatingChoice, self.canNavigate, let key = self.choiceKey,
+                  case .reader(let selected) = self.wallet.selected, selected.key == key else { return }
+            let index = Int(gtk_drop_down_get_selected(self.certificatePicker.opaque))
+            guard index <= self.choices.count else { return }
+            self.controller.selectCertificate(index == 0 ? nil : self.choices[index - 1].der, on: key)
+        }
 
         onSignal(selectAction, "activate") { [weak self] value in
             guard let self, let value, self.canNavigate else { return }
@@ -150,6 +183,8 @@ final class CardWallet {
         rendering = true
         defer { rendering = false }
         let state = wallet
+        if case .reader(let card) = state.selected { renderCertificatePicker(card) }
+        else { renderCertificatePicker(nil) }
         let rebuildNeeded = pages.map(\.key) != state.pages.map(\.key)
         pages = state.pages
         if rebuildNeeded {
@@ -216,6 +251,62 @@ final class CardWallet {
         }
         lastSelected = selected.key
         fadeNeighbours()
+    }
+
+    /// The face already names the selected holder and expiry. Only the menu needs to repeat them.
+    private static func certificateView(_ choice: CertificateChoice?, menu: Bool) -> Widget {
+        if menu, let choice {
+            let title = label(choice.holder, classes: ["heading"])
+            gtk_label_set_ellipsize(title.opaque, PANGO_ELLIPSIZE_END)
+            gtk_label_set_max_width_chars(title.opaque, 36)
+            let details = [choice.expiry, choice.fingerprint].compactMap { $0 }.joined(separator: " · ")
+            let subtitle = label(details, classes: ["caption", "monospace"], wrap: true)
+            gtk_label_set_max_width_chars(subtitle.opaque, 36)
+            return vbox(spacing: 3, [title, subtitle])
+        }
+        let value = choice.map { "SHA-256  " + $0.fingerprint } ?? L10n.text(.token_choose_certificate)
+        let title = label(value, classes: choice == nil ? [] : ["monospace"])
+        gtk_label_set_single_line_mode(title.opaque, 1)
+        gtk_label_set_ellipsize(title.opaque, PANGO_ELLIPSIZE_END)
+        gtk_widget_set_hexpand(title, 1)
+        let row = hbox(spacing: 8, [image("security-high-symbolic", classes: ["accent"]), title])
+        gtk_widget_set_tooltip_text(row, value)
+        return row
+    }
+
+    /// Row zero is a prompt. GTK initially selects the first model entry, which must never authorize a certificate.
+    private func renderCertificatePicker(_ card: CardSlot?) {
+        updatingChoice = true
+        defer { updatingChoice = false }
+        guard let card, !card.certificateChoices.isEmpty else {
+            setVisible(certificatePicker, false)
+            if choiceKey != nil {
+                choiceKey = nil
+                choices.removeAll()
+                gtk_drop_down_set_model(certificatePicker.opaque, nil)
+            }
+            return
+        }
+        let ders = card.certificateChoices.map(\.der)
+        if choiceKey != card.key || choices.map(\.der) != ders {
+            choiceKey = card.key
+            choices = card.certificateChoices.map {
+                CertificateChoice(der: $0.der, holder: $0.holder, expiry: $0.notAfter.map(Format.tokenDate),
+                                  fingerprint: card.fingerprint($0))
+            }
+            let labels = [L10n.text(.token_choose_certificate)] + card.certificateChoices.map(card.certificateLabel)
+            withCStringArray(labels) { strings in
+                let model = gtk_string_list_new(strings)!
+                gtk_drop_down_set_model(certificatePicker.opaque, model.opaque)
+                g_object_unref(model.raw)
+            }
+        }
+        let selected = card.certificate.flatMap { ders.firstIndex(of: $0.der) }.map { $0 + 1 } ?? 0
+        gtk_drop_down_set_selected(certificatePicker.opaque, UInt32(selected))
+        setAccessibleLabel(certificatePicker, card.certificate.map(card.certificateLabel) ?? L10n.text(.token_choose_certificate))
+        gtk_widget_set_size_request(certificatePicker, compact ? CardArt.compact.width : CardArt.large.width, 38)
+        setSensitive(certificatePicker, canNavigate)
+        setVisible(certificatePicker, true)
     }
 
     /// New pages have no snap points until GTK allocates them. An early

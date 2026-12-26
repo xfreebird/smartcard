@@ -1,0 +1,291 @@
+{
+  "eyebrow": "Devices",
+  "title": "Find your signing device.",
+  "intro": "One tested reader for the new Moldovan eID, and five USB tokens in experimental preview.",
+  "kinds": {
+    "reader": "Card reader",
+    "token": "USB token"
+  },
+  "status": {
+    "tested": "Tested",
+    "experimental": "Experimental"
+  },
+  "flags": {
+    "featured": "For the new eID",
+    "eol": "End of life"
+  },
+  "roles": {
+    "get": "Get it",
+    "issuer": "Issuer",
+    "drivers": "Drivers",
+    "maker": "Maker"
+  },
+  "products": {
+    "minilector-pocket-evo": {
+      "alt": "White bit4id miniLector POCKET EVO reader holding a specimen Moldovan identity card",
+      "note": "The reader supplied with the new eID."
+    },
+    "epass2003": {
+      "alt": "Dark blue FEITIAN ePass2003 USB-A token with an STISC label",
+      "note": "Native support for the STISC new-COS profile."
+    },
+    "fusion-type-a": {
+      "alt": "SafeNet eToken Fusion Type A: compact Thales token with a USB-A plug and an oval key-ring loop",
+      "note": "Native support for selected IDPrime profiles."
+    },
+    "fusion-type-c": {
+      "alt": "SafeNet eToken Fusion Type C: Thales token with a USB-C plug and a square key-ring opening",
+      "note": "The same profiles, with a USB-C plug."
+    },
+    "etoken-5110": {
+      "alt": "Dark grey SafeNet eToken 5110 with a USB-A plug and a translucent end cap",
+      "note": "Native or through the SafeNet client: its profile decides."
+    },
+    "cryptomate64": {
+      "alt": "White ACS CryptoMate64 USB-A token with an STISC label",
+      "note": "For units you already have, through the ACS client."
+    }
+  },
+  "tokenNote": "Native USB tokens are enabled by default. You can turn them off in Settings. Physical-token signing is not yet verified.",
+  "tokenLink": "Profiles and limits",
+  "compatibility": {
+    "title": "Compatibility and drivers",
+    "intro": "The eID reader and the native tokens need no signing software, only the reader support in your system."
+  },
+  "devicesTable": {
+    "title": "What each device needs",
+    "headings": [
+      "Device",
+      "Signing software",
+      "Works on"
+    ],
+    "rows": {
+      "minilector-pocket-evo": {
+        "software": "None",
+        "where": "Computer, phone and tablet"
+      },
+      "epass2003": {
+        "software": "None",
+        "where": "Computer, phone and tablet"
+      },
+      "fusion-type-a": {
+        "software": "None",
+        "where": "Computer, phone and tablet"
+      },
+      "fusion-type-c": {
+        "software": "None",
+        "where": "Computer, phone and tablet"
+      },
+      "etoken-5110": {
+        "software": "None or, for the Java profile:",
+        "where": "Computer, phone and tablet · with SAC, computer only"
+      },
+      "cryptomate64": {
+        "software": "ACS PKCS#11 client:",
+        "where": "Computer only"
+      }
+    }
+  },
+  "systemsTable": {
+    "title": "By operating system",
+    "headings": [
+      "System",
+      "You need",
+      "Reader driver"
+    ],
+    "rows": [
+      {
+        "name": "Windows",
+        "needs": "Windows 10+",
+        "driver": "Built in; some models need the official driver"
+      },
+      {
+        "name": "Mac",
+        "needs": "macOS 15+",
+        "driver": "Built in for compatible readers"
+      },
+      {
+        "name": "iPhone and iPad",
+        "needs": "iOS / iPadOS 17+",
+        "driver": "Built in for compatible readers"
+      },
+      {
+        "name": "Android",
+        "needs": "USB host / OTG and USB permission",
+        "driver": "Compatible CCID device"
+      },
+      {
+        "name": "Linux",
+        "needs": "DEB/RPM app: Ubuntu 24.04+ / Debian 13+ / Fedora 40+",
+        "driver": "PC/SC + CCID on the host"
+      }
+    ],
+    "legacy": {
+      "name": "Windows 7, 8 and 8.1",
+      "badge": "Development preview · no download",
+      "needs": ".NET Framework 4.6.1 · x86 or x64",
+      "link": "Exact requirements",
+      "driver": "Built in; some models need the official driver"
+    }
+  },
+  "details": {
+    "reader": {
+      "title": "Reader and eID details",
+      "points": [
+        "The project tests one setup on real hardware: the Moldovan CosmoX eID with the bit4id miniLector POCKET EVO.",
+        "ASP supplies a free reader under a limited program (first million eIDs, first signing certificate). It is not a permanent offer; ASP sets the terms and the model supplied.",
+        "The photo shows the reader with a public specimen eID.",
+        "The reader uses the reader support in your system (CCID / PC/SC). Native eSemnBun signing does not need MoldSign signing middleware.",
+        "A newer reader revision sold in shops is not proven as the tested reader.",
+        "Other readers: bit4id miniLector EVO and ACS ACR39U publish suitable interfaces, but have not been tested with eSemnBun."
+      ]
+    },
+    "tokens": {
+      "title": "Token profiles and limits",
+      "points": [
+        "Native USB support is enabled by default and can be turned off in Settings. These tokens remain experimental and checked offline; physical-token signing is unverified. Installed SafeNet and ACS clients still require separate opt-ins.",
+        "The brand, casing and connector do not identify the card profile inside."
+      ],
+      "groups": [
+        {
+          "name": "FEITIAN ePass2003 · native",
+          "points": [
+            "Only the observed STISC new-COS CardFS profile, not every generation or blank retail token.",
+            "No FEITIAN signing library is loaded. Compatible CCID / PC/SC reader support is still required."
+          ]
+        },
+        {
+          "name": "SafeNet eToken Fusion and 5110 · native",
+          "points": [
+            "Supported RSA keys, certificate maps and PIN roles of IDPrime MD 930, 930 Plus and 940, found in some Fusion and 5110 variants.",
+            "SafeNet Authentication Client is not needed on this route.",
+            "No FIDO, NFC, EC signing or unknown PIN roles."
+          ]
+        },
+        {
+          "name": "SafeNet eToken 5110 · Java profile",
+          "points": [
+            "Needs a separate opt-in and a compatible installed SafeNet Authentication Client. Desktop only.",
+            "A 5110 card identifies as one route or the other; the casing alone does not select it."
+          ]
+        },
+        {
+          "name": "ACS CryptoMate64 · installed client",
+          "points": [
+            "Only ACOS5-64 v2, through a separately opted-in, installed ACS PKCS#11 client. Not CryptoMate Nano, T2 or EVO.",
+            "Existing units only: ACS marks CryptoMate64 end of life.",
+            "No iOS, Android or Mac App Store client path. macOS: standalone version with a compatible loadable client. Linux: native installation, not Flatpak.",
+            "Client compatibility still needs confirmation from the issuer."
+          ]
+        }
+      ],
+      "limits": [
+        "A signing token comes from the certificate issuer; a blank retail token has no signing certificate. Issuer locations and catalogs do not promise that discontinued hardware is still offered."
+      ]
+    },
+    "certificates": {
+      "title": "Certificates and PIN",
+      "points": [
+        "Only current, eligible MDQSign signing certificates under mdtrustca qualify.",
+        "You select the exact certificate; a renewed certificate needs a new selection.",
+        "Each document needs fresh local consent and PIN entry. Token PINs are not saved.",
+        "After an error the app stops: no automatic retry and no silent switch to another driver.",
+        "Confirm the PIN and recovery policy with the issuer before a test."
+      ]
+    },
+    "software": {
+      "title": "Drivers and signing clients",
+      "points": [
+        "A reader driver lets the system see the reader or token. It is separate from signing middleware.",
+        "Native eSemnBun paths need no MoldSign signing middleware.",
+        "Windows includes CCID support; some models or USB controllers need the official driver. On Windows 7, USB 3 may need the PC maker’s driver.",
+        "Apple systems include support for compatible readers.",
+        "Android needs USB host / OTG, a compatible CCID device and the app’s USB permission.",
+        "Native app: Ubuntu 24.04+ / Debian 13+ (DEB), Fedora 40+ (RPM). CLI RPM: Fedora 39+. Flatpak uses the GNOME 51 runtime and host PC/SC; its host distribution minimum is unverified. Installed clients require a native installation, not Flatpak.",
+        "Issuer catalog system lists (ePass2003: Windows 7+, CryptoMate64: Windows 8+, SafeNet: Windows 10+) describe vendor packages, not native eSemnBun support.",
+        "Use only issuer or manufacturer downloads that match your model, system and architecture."
+      ]
+    },
+    "legacy": {
+      "title": "Windows 7, 8 and 8.1 requirements",
+      "points": [
+        "A separate desktop app for these Windows versions is a development preview. No download is published."
+      ],
+      "groups": [
+        {
+          "name": "Windows 7 SP1 · build 7601",
+          "points": [
+            "KB2533623 or a superseding loader update",
+            ".NET Framework 4.6.1 minimum, 4.8 recommended"
+          ]
+        },
+        {
+          "name": "Windows 8 · build 9200",
+          "points": [
+            ".NET Framework 4.6.1",
+            ".NET Framework 4.6.2 and 4.8 cannot be installed"
+          ]
+        },
+        {
+          "name": "Windows 8.1 · build 9600",
+          "points": [
+            "Update KB2919355 or superseding updates",
+            ".NET Framework 4.6.1 minimum, 4.8 recommended"
+          ]
+        }
+      ],
+      "limits": [
+        "x86 and x64 only, no Windows RT or ARM. Reader drivers and signing clients must match the bitness of the process.",
+        "An earlier preview validated synthetic signing on Windows 7 SP1 x64 with .NET Framework 4.8, in both process architectures. Windows 8, Windows 8.1 and 32-bit systems remain unverified.",
+        "No phone pairing and no embedded browser. These Windows versions are outside Microsoft support.",
+        "Current SafeNet Authentication Client requirements do not prove that archived Windows 7 / 8 clients are compatible; a compatible issuer-approved version is required."
+      ]
+    },
+    "adapters": {
+      "title": "Adapter details",
+      "points": [
+        "A USB-A port takes a USB-A reader or token directly.",
+        "USB-C: use a data adapter with a USB-C plug and a USB-A socket. A USB-C token can connect directly when its smart-card interface is supported.",
+        "Android needs USB host / OTG and the app’s USB permission.",
+        "Lightning: the Lightning to USB 3 Camera Adapter has a USB-A socket. Connect power to its extra Lightning port, or use a powered hub, only if the accessory needs it.",
+        "Adapter combinations have not been hardware tested individually."
+      ]
+    }
+  },
+  "adapters": {
+    "title": "Adapters for phones and tablets",
+    "intro": "A USB-A port needs no adapter. For a phone or tablet, match the plug to your device.",
+    "usb": {
+      "title": "USB-C phones and tablets",
+      "flow": [
+        "USB-C phone or tablet",
+        "Adapter: USB-C plug, USB-A socket",
+        "USB-A reader or token"
+      ],
+      "body": "Pick a data adapter, not a charging-only one. Android also needs USB host / OTG."
+    },
+    "lightning": {
+      "title": "Lightning iPhone and iPad",
+      "flow": [
+        "Lightning iPhone or iPad",
+        "Adapter: Lightning plug, USB-A socket",
+        "USB-A reader or token"
+      ],
+      "body": "Add power to the adapter only if the iPhone asks for it."
+    },
+    "wrong": {
+      "flag": "Wrong direction",
+      "body": "It connects Lightning accessories to a USB-C phone, and gives a Lightning phone no USB-C socket.",
+      "link": "Apple explains this adapter"
+    },
+    "power": "Apple’s power guidance",
+    "untested": "Not every adapter combination has been tested with eSemnBun."
+  },
+  "next": {
+    "label": "Next steps",
+    "download": "Download eSemnBun",
+    "start": "Connect your reader"
+  },
+  "notes": "Official links only, no affiliate links. Photos: STISC, Thales and Apple. Sources checked 26 December 2026.",
+  "sourceLabels": {}
+}

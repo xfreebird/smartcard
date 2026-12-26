@@ -351,7 +351,7 @@ public sealed class QrCode
                 {
                     var runColor = false;
                     var run = 0;
-                    Array.Clear(history);
+                    Array.Clear(history, 0, history.Length);
                     for (var position = 0; position < Size; position++)
                     {
                         var dark = horizontal ? Modules[line, position] : Modules[position, line];

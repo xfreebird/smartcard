@@ -4,8 +4,9 @@ import MoldSignKit
 /// Owns security-scoped file access, core dispatch and output policy; UI state never writes files.
 struct CoreDocumentSigner: DocumentSigning {
     let service: SigningService
-    func sign(_ item: SignItem, pin: String, reader: String, certificateSHA1: String,
+    func sign(_ item: SignItem, pin: String, reader: String, expectedCertificate: SigningService.CertificateSummary?,
               progress: @escaping @Sendable (SigningService.Step) -> Void) async throws -> URL {
+        guard let expectedCertificate else { throw CardError.cardChanged }
         let scoped = item.url.startAccessingSecurityScopedResource()
         defer { if scoped { item.url.stopAccessingSecurityScopedResource() } }
         try Task.checkCancellation()
@@ -15,10 +16,12 @@ struct CoreDocumentSigner: DocumentSigning {
             let signed: Data
             if let format = item.format.xades {
                 signed = try service.signXAdES(files: [item.url], format: format, pin: pin, reader: reader,
-                                               expectedCertificateSHA1: certificateSHA1, progress: progress)
+                                               expectedCertificateSHA1: expectedCertificate.sha1Hex,
+                                               expectedCertificate: expectedCertificate, progress: progress)
             } else {
                 signed = try service.signPDF(Data(contentsOf: item.url), pin: pin, reader: reader,
-                                             expectedCertificateSHA1: certificateSHA1, appearance: item.stamp,
+                                             expectedCertificateSHA1: expectedCertificate.sha1Hex,
+                                             expectedCertificate: expectedCertificate, appearance: item.stamp,
                                              reason: StampPreferences.reason, progress: progress)
             }
             progress(.writing)

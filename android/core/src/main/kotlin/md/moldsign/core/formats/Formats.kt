@@ -1,8 +1,8 @@
 package md.moldsign.core
 
 /**
- * Raw signing callback handed to the format signers: DigestInfo(SHA-256) in, 512-byte RSA out.
- * The card session (ADF select + VERIFY PIN + MSE/INTERNAL AUTHENTICATE) lives behind it.
+ * Raw signing callback handed to the format signers: DigestInfo in, RSA signature of the selected key size out.
+ * The service owns the card session, PIN entry and signature operation.
  */
 fun interface RawSigner {
     fun sign(digestInfo: ByteArray): ByteArray

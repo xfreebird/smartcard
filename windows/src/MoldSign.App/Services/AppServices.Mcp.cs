@@ -53,7 +53,9 @@ public sealed partial class AppServices
             }
             catch (Exception error)
             {
-                if (error is CardException { Kind: CardErrorKind.NoCard }) McpNotice = Loc.Get("automation_mcp_no_signer");
+                if (error is CardException { Kind: CardErrorKind.NoCard })
+                    McpNotice = Loc.Get(!UsePhone && State.SelectedItem?.Card?.NeedsSelection == true
+                        ? "Token_ChooseCertificate" : "automation_mcp_no_signer");
                 if (error is not (OperationCanceledException or CardException { Kind: CardErrorKind.Cancelled })) Diagnostics.ShownError(error);
                 answer.TrySetException(error is CardException { Kind: CardErrorKind.Cancelled } ? new OperationCanceledException() : error);
             }
@@ -69,7 +71,7 @@ public sealed partial class AppServices
     private async Task<PdfStampPlacement?[]> ReviewAsync(AppMcpJob job, IReadOnlyList<byte[]> pdfs, CertificateSummary certificate,
         string? phone, CancellationToken token)
     {
-        var certificateHash = Convert.ToHexString(SHA256.HashData(certificate.Der));
+        var certificateHash = certificate.Sha256;
         var requests = job.Documents.Select((document, index) =>
         {
             var stamp = document.Stamp;
@@ -79,7 +81,7 @@ public sealed partial class AppServices
                 var look = Stamps.NewStamp(website: true);
                 stamp = stamp with { Emblem = look.Emblem, ShowsAppName = look.ShowsAppName, Reason = null };
             }
-            return new McpReviewRequest(pdfs[index], document.FileName, job.Client.Name, certificate.CommonName,
+            return new McpReviewRequest(pdfs[index], document.FileName, job.Client.Name, certificate.SigningLabel,
                 document.Hash, certificateHash, phone, stamp);
         }).ToArray();
         var window = App.Current.EnsureMainWindow(activate: true);
@@ -92,17 +94,25 @@ public sealed partial class AppServices
     private async Task<byte[]?> SignForClientWithReaderAsync(AppMcpJob job, IReadOnlyList<byte[]> pdfs, CancellationToken withdrawn)
     {
         var reader = State.SelectedReader;
-        if (reader is null || State.Certificate is not { } certificate || certificate.Der is not { Length: > 0 } expected)
+        if (reader is null || State.SelectedItem?.Problem is not null || State.Certificate is not { } certificate ||
+            certificate.Der is not { Length: > 0 } expected)
             throw new CardException(CardErrorKind.NoCard, "No signing card selected");
         var stamps = await ReviewAsync(job, pdfs, certificate, phone: null, withdrawn);
         try
         {
             var signed = await Task.Run(() =>
             {
+                // Installed clients and dedicated signature PINs require fresh approval per document. The job
+                // transitions to signing only once, after the first accepted prompt.
+                var started = false;
                 ConsentResult Authorize(ConsentRequest request)
                 {
                     var consent = Consent.Request(request, withdrawn);
-                    return !consent.IsCancelled && job.TryStartSigning(pdfs) ? consent : ConsentResult.Cancelled;
+                    if (consent.IsCancelled) return ConsentResult.Cancelled;
+                    withdrawn.ThrowIfCancellationRequested();
+                    job.ThrowIfRevoked();
+                    if (!started) started = job.TryStartSigning(pdfs);
+                    return started ? consent : ConsentResult.Cancelled;
                 }
                 var requester = pdfs.Count == 1 ? job.Client.Name : $"MCP · {job.Client.Name}";
                 using var batch = pdfs.Count == 1 ? null : new BatchConsentSession(certificate.Sha1, requester,
@@ -119,24 +129,27 @@ public sealed partial class AppServices
                         withdrawn.ThrowIfCancellationRequested();
                         if (_disposed) throw new OperationCanceledException();
                         // Bind every VERIFY, including PIN reuse, to the certificate shown in the review.
-                        if (!CryptographicOperations.FixedTimeEquals(expected, request.Certificate.Der))
-                            throw new CardException(CardErrorKind.CardChanged, "Signing card changed");
+                        certificate.EnsureSameCard(request.Certificate);
                         job.ThrowIfRevoked();
                         var named = request with { Documents = [name] };
                         return batch is null ? Authorize(named) : batch.Request(named);
-                    }, requester: requester, reader: reader, reason: stamp?.Reason, placement: stamp);
+                    }, requester: requester, reader: reader, reason: stamp?.Reason, placement: stamp,
+                        expectedCertificateSha256: certificate.Sha256);
                     if (batch is null) return result;
                     job.SaveSignedPdf(index, result);
                 }
                 return null;
             }, CancellationToken.None);
-            Consent.LastRemainingAttempts = null;
-            Cards.Remember(expected);
+            if (!certificate.IsUsbToken)
+            {
+                Consent.LastRemainingAttempts = null;
+                Cards.Remember(expected);
+            }
             return signed;
         }
         catch (CardException error) when (error.Kind != CardErrorKind.Cancelled)
         {
-            HandleCardError(error, reader, certificate.Sha1);
+            HandleCardError(error, reader, certificate);
             throw;
         }
     }

@@ -76,7 +76,8 @@ internal object TestCertificates {
      * X.509 v3 for [subjectKeys] with subject `C=MD, CN=<subjectName>`, signed by [issuerKeys] as `C=MD, CN=<issuerName>`:
      * just enough DER for the signers and the validator (UTF-8 names, so diacritics exercise the vendor's `\XX` escaping).
      */
-    fun issued(subjectKeys: java.security.KeyPair, subjectName: String, issuerKeys: java.security.KeyPair, issuerName: String, subjectSerial: String? = null): ByteArray {
+    fun issued(subjectKeys: java.security.KeyPair, subjectName: String, issuerKeys: java.security.KeyPair, issuerName: String,
+               subjectSerial: String? = null, serial: Int = 0x012345, expired: Boolean = false): ByteArray {
         fun name(cn: String, holder: String? = null) = Der.seq(
             Der.set(Der.seq(Der.oid("550406".decodeHex()), Der.tlv(0x13, "MD".toByteArray()))),
             Der.set(Der.seq(Der.oid("550403".decodeHex()), Der.tlv(0x0C, cn.toByteArray(Charsets.UTF_8)))),
@@ -84,10 +85,11 @@ internal object TestCertificates {
             else ByteArray(0),
         )
         val algorithm = Der.seq(Der.oid("2A864886F70D01010B".decodeHex()), Der.NULL)
-        val validity = Der.seq(Der.tlv(0x17, "250101000000Z".toByteArray()), Der.tlv(0x17, "350101000000Z".toByteArray()))
+        val expiry = if (expired) "250301000000Z" else "350101000000Z"
+        val validity = Der.seq(Der.tlv(0x17, "250101000000Z".toByteArray()), Der.tlv(0x17, expiry.toByteArray()))
         val tbs = Der.seq(
             Der.tlv(0xA0, Der.integer(2)),
-            Der.tlv(0x02, byteArrayOf(0x01, 0x23, 0x45)),
+            Der.tlv(0x02, java.math.BigInteger.valueOf(serial.toLong()).toByteArray()),
             algorithm, name(issuerName, subjectSerial.takeIf { issuerKeys === subjectKeys && issuerName == subjectName }),
             validity, name(subjectName, subjectSerial), subjectKeys.public.encoded,
         )

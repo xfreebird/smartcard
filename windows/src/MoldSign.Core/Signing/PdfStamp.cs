@@ -1,6 +1,9 @@
 using System.Globalization;
 using System.Security.Cryptography;
 using System.Text;
+#if NETFRAMEWORK
+using HashCode = MoldSign.Core.StampHashCode;
+#endif
 
 namespace MoldSign.Core;
 
@@ -28,7 +31,7 @@ public static class PdfStampText
             PdfStampLanguage.Ru => [$"Подписано электронной подписью: {holder}", $"Дата: {timestamp}", $"Причина: {reason}", "Место: Молдова", "ЕВРОПЕЙСКАЯ МОЛДОВА", "Подписано с eSemnBun"],
             _ => [$"Semnat digital de {holder}", $"Data: {timestamp}", $"Motiv: {reason}", "Locație: Moldova", "MOLDOVA EUROPEANĂ", "Semnat cu eSemnBun"]
         };
-        return showsAppName ? lines : lines[..^1];
+        return showsAppName ? lines : lines.AsSpan(0, lines.Length - 1).ToArray();
     }
 }
 
@@ -333,7 +336,7 @@ public sealed record PdfStampPlacement(int Page = 0, bool AllPages = false, doub
     /// <summary>The stamp of <paramref name="page"/> put at <paramref name="rect"/>. Every other page keeps its place.</summary>
     public PdfStampPlacement Placing(PdfStampRect rect, int page)
     {
-        var places = PagePlaces is null ? new Dictionary<int, PdfStampRect>() : new Dictionary<int, PdfStampRect>(PagePlaces);
+        var places = PagePlaces?.ToDictionary(entry => entry.Key, entry => entry.Value) ?? [];
         places[page] = rect;
         return this with { PagePlaces = places };
     }
@@ -383,7 +386,7 @@ public sealed record PdfStampPlacement(int Page = 0, bool AllPages = false, doub
     {
         var free = this with { DocumentSHA256 = null };
         if (pageCount <= 0) return free;
-        if (AllPages) return free with { Page = Math.Clamp(Page, 0, pageCount - 1), PagePlaces = PlacesOf(page => page >= 0 && page < pageCount) };
+        if (AllPages) return free with { Page = Math.Min(Math.Max(Page, 0), pageCount - 1), PagePlaces = PlacesOf(page => page >= 0 && page < pageCount) };
         var pages = StampedPages(pageCount).Where(page => page >= 0 && page < pageCount).ToList();
         if (pages.Count == 0) return free.SharingPlaceOf(Page) with { Page = pageCount - 1, OtherPages = [] };
         return free.Selecting(pages, Page);
@@ -520,7 +523,7 @@ internal static class StampPdf
         {
             if (document.Resolve(value)?.ArrayValue is not { Count: 4 } items) throw Fail();
             var numbers = items.Select(item => document.Resolve(item)?.DoubleValue).OfType<double>().ToArray();
-            if (numbers.Length != 4 || !numbers.All(double.IsFinite)) throw Fail();
+            if (numbers.Length != 4 || !numbers.All(number => double.IsFinite(number))) throw Fail();
             // Some writers give the corners in another order.
             double[] box = [Min(numbers[0], numbers[2]), Min(numbers[1], numbers[3]), Max(numbers[0], numbers[2]), Max(numbers[1], numbers[3])];
             if (!(box[2] > box[0]) || !(box[3] > box[1])) throw Fail();

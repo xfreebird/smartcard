@@ -21,6 +21,7 @@ STABLE_TAG = re.compile(r'v\d+\.\d+\.\d+')
 FILE_NAME = re.compile(r'[A-Za-z0-9][A-Za-z0-9._-]{0,199}')
 NAMED_VERSION = re.compile(r'[-_](\d+\.\d+\.\d+)(?=[._-])')
 UNVERSIONED = ('SHA256SUMS.txt', 'eSemnBun-self-signed.cer')
+LEGACY_WINDOWS = re.compile(r'esemnbun-windows7(?:-8-8\.1)?-\d+\.\d+\.\d+(?:-(?:x86|x64)\.msi|\.zip)', re.I)
 
 parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
 parser.add_argument('release', type=Path, help='GitHub releases/latest API response')
@@ -29,6 +30,9 @@ args = parser.parse_args()
 
 
 def family(name):
+    # The compatibility MSI must never replace a modern Windows MSI of the same architecture.
+    if name.lower().startswith('esemnbun-windows7-'):
+        return 'windows-legacy' if LEGACY_WINDOWS.fullmatch(name) else None
     if name.endswith('.dmg') or ('macos' in name and name.endswith('.tar.gz')): return 'macos'
     if name.endswith('.msi') or ('windows' in name and name.endswith('.zip')): return 'windows'
     if name.endswith('.apk'): return 'android'
@@ -123,6 +127,8 @@ def package(name):
     return (platform, 'TAR.GZ' if name.endswith('.tar.gz') else name.rsplit('.', 1)[1].upper(),
             'x64' if re.search(r'amd64|x86_64|x64', name) else
             'ARM64' if re.search(r'aarch64|arm64', name) else
+            'x86' if re.search(r'(?:^|[-_.])x86(?:[-_.]|$)', name) else
+            'x86 / x64' if kind == 'windows-legacy' and name.endswith('.zip') else
             'Apple silicon / Intel' if kind == 'macos' else None)
 
 

@@ -37,7 +37,12 @@ public interface IPhoneSignerLink
 /// </summary>
 public sealed class PhoneSignerRecordLink : IPhoneSignerLink
 {
+#if LEGACY
+    private readonly Channel<byte[]> _incoming = Channel.CreateBounded<byte[]>(new BoundedChannelOptions(64)
+        { SingleReader = true, FullMode = BoundedChannelFullMode.Wait });
+#else
     private readonly Channel<byte[]> _incoming = Channel.CreateUnbounded<byte[]>(new UnboundedChannelOptions { SingleReader = true });
+#endif
     private readonly Lock _lock = new();
     private readonly PhoneSignerRecordStream _stream = new();
     private readonly Func<byte[], Task> _write;
@@ -73,7 +78,12 @@ public sealed class PhoneSignerRecordLink : IPhoneSignerLink
                 records = [];
                 _closed = true;
             }
-            foreach (var record in records) _incoming.Writer.TryWrite(record);
+            foreach (var record in records)
+            {
+                if (_incoming.Writer.TryWrite(record)) continue;
+                _closed = true;
+                break;
+            }
             if (!_closed) return;
         }
         Finish();

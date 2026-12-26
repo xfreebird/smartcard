@@ -1,4 +1,7 @@
 using System.Security.Cryptography;
+#if LEGACY
+using SigningService = MoldSign.Core.LegacySigningService;
+#endif
 
 namespace MoldSign.Core.PhoneSigner;
 

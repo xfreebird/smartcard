@@ -18,12 +18,23 @@ public struct BridgeRequest: Sendable {
     public internal(set) var inputPaths: [String]
     public internal(set) var outputPath: String?
     public let format: String?
-    /// The caller already sent a PIN (typed into the web page); the host should not ask for one.
+    /// The caller included a PIN. A native prompt always takes precedence for USB tokens and NFC.
     public let pinIncluded: Bool
     /// An on-demand card requires a native PIN prompt; webpage PIN fields are ignored.
     public internal(set) var requiresNativePIN = false
     /// A native PIN prompt alone does not determine which transport the host selected.
     public internal(set) var contactlessCard = false
+    /// Set from a locally discovered certificate. The website cannot opt itself into a token PIN.
+    public internal(set) var isEPass2003 = false
+    public internal(set) var isIDPrime = false
+    public internal(set) var isSafeNetClient = false
+    public internal(set) var isCryptoMateClient = false
+    public var isUSBToken: Bool { isEPass2003 || isIDPrime || isSafeNetClient || isCryptoMateClient }
+    public internal(set) var usesSignaturePIN = false
+    /// Only set for a local token after resolving the request to one exact live credential.
+    public internal(set) var tokenCertificateDER: Data?
+    public internal(set) var tokenReader: String?
+    var requestedCertificateDER: Data?
     /// Requested digest ("SHA-1" / "SHA-256"); honoured for XAdES (R-11).
     public internal(set) var algorithm: String? = nil
     /// `use_pin_session` of a multi-document portal batch: the first document's session id (MAC-19).
@@ -41,7 +52,9 @@ public struct BridgeRequest: Sendable {
     public init(origin: String?, operation: Operation, documentName: String?,
                 documentNames: [String] = [], contentBytes: Int? = nil,
                 format: String?, pinIncluded: Bool, algorithm: String? = nil,
-                batchSession: String? = nil, inputPaths: [String] = [], outputPath: String? = nil) {
+                batchSession: String? = nil, isEPass2003: Bool = false, isIDPrime: Bool = false,
+                isSafeNetClient: Bool = false, isCryptoMateClient: Bool = false, usesSignaturePIN: Bool = false,
+                inputPaths: [String] = [], outputPath: String? = nil) {
         self.origin = origin
         self.operation = operation
         self.documentName = documentName
@@ -53,5 +66,11 @@ public struct BridgeRequest: Sendable {
         self.pinIncluded = pinIncluded
         self.algorithm = algorithm
         self.batchSession = batchSession
+        self.isEPass2003 = isEPass2003
+        self.isIDPrime = isIDPrime
+        self.isSafeNetClient = isSafeNetClient
+        self.isCryptoMateClient = isCryptoMateClient
+        self.usesSignaturePIN = usesSignaturePIN
+        self.requiresNativePIN = isUSBToken
     }
 }

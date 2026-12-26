@@ -545,8 +545,26 @@ eSemnBun</value></data>
   <data name="phone_open_settings" xml:space="preserve"><value>Открыть Параметры</value></data>
   <data name="phone_settings_paired" xml:space="preserve"><value>Подключён {0}</value></data>
   <data name="Token_ExperimentalTitle" xml:space="preserve"><value>USB-токены (экспериментально)</value></data>
-  <data name="Token_ExperimentalDetail" xml:space="preserve"><value>Распознаёт токены Feitian ePass2003 и SafeNet. Подписание ими пока недоступно.</value></data>
-  <data name="Error_UnsupportedToken" xml:space="preserve"><value>Обнаружен USB-токен. Подписание USB-токенами пока недоступно.</value></data>
+  <data name="Token_ExperimentalDetail" xml:space="preserve"><value>Подписывайте документы с помощью совместимого токена STISC ePass2003 или SafeNet eToken с IDPrime. Вводите PIN-код при каждом запросе. Мы его не сохраняем. Другие модели могут только распознаваться.</value></data>
+  <data name="Token_SigningCertificates" xml:space="preserve"><value>Сертификаты для подписи</value></data>
+  <data name="Token_ChooseCertificate" xml:space="preserve"><value>Выберите сертификат для подписи</value></data>
+  <data name="Token_EpassPinHint" xml:space="preserve"><value>PIN-код ePass2003 (4–16 символов)</value></data>
+  <data name="Token_EpassPinDescription" xml:space="preserve"><value>Введите PIN-код ePass2003 из 4–16 печатных символов ASCII. Неверный PIN-код расходует одну попытку.</value></data>
+  <data name="Token_SafenetPinHint" xml:space="preserve"><value>PIN-код пользователя SafeNet (4–16 цифр)</value></data>
+  <data name="Token_SafenetPinDescription" xml:space="preserve"><value>Введите PIN-код пользователя SafeNet из 4–16 цифр. Неверный PIN-код расходует одну попытку.</value></data>
+  <data name="Token_SafenetSignaturePinHint" xml:space="preserve"><value>PIN-код подписи SafeNet (4–16 цифр)</value></data>
+  <data name="Token_SafenetSignaturePinDescription" xml:space="preserve"><value>Для этого сертификата нужен отдельный PIN-код подписи. Введите PIN-код подписи SafeNet из 4–16 цифр. Неверный PIN-код расходует одну попытку.</value></data>
+  <data name="Token_SafenetSignaturePinSingle" xml:space="preserve"><value>Для каждого документа нужно заново вводить PIN-код. Подписывайте документы по одному.</value></data>
+  <data name="Token_SafenetClientTitle" xml:space="preserve"><value>Использовать SafeNet Authentication Client</value></data>
+  <data name="Token_SafenetClientDetail" xml:space="preserve"><value>Для оригинального eToken 5110 используется уже установленный клиент SafeNet. Эта настройка ничего не устанавливает. Совместимые токены IDPrime работают напрямую.</value></data>
+  <data name="Token_SafenetClientPinHint" xml:space="preserve"><value>Пароль токена SafeNet (4–64 символа)</value></data>
+  <data name="Token_SafenetClientPinDescription" xml:space="preserve"><value>Введите PIN-код пользователя SafeNet (пароль токена) из 4–64 печатных символов ASCII. Неверный PIN-код расходует одну попытку.</value></data>
+  <data name="Token_CryptoMateClientTitle" xml:space="preserve"><value>Использовать клиент ACS для CryptoMate64</value></data>
+  <data name="Token_CryptoMateClientDetail" xml:space="preserve"><value>Для подписи на компьютере должен быть установлен совместимый клиент ACS. Вводите PIN-код токена для каждого документа.</value></data>
+  <data name="Token_CryptoMateClientPinHint" xml:space="preserve"><value>PIN-код пользователя CryptoMate64</value></data>
+  <data name="Token_CryptoMateClientPinDescription" xml:space="preserve"><value>Введите PIN-код пользователя CryptoMate64, указанный вашим поставщиком сертификата. Неверный PIN-код расходует одну попытку.</value></data>
+  <data name="Token_EpassPinUnknown" xml:space="preserve"><value>Связь с токеном прервалась. Если вы ввели PIN-код, попытка могла быть израсходована. Проверьте токен перед повторной попыткой.</value></data>
+  <data name="Error_UnsupportedToken" xml:space="preserve"><value>Обнаружен USB-токен. Эта операция недоступна для данного токена.</value></data>
   <data name="BridgeName_Blocked" xml:space="preserve"><value>DNS Rebind Protection в роутере блокирует браузеры</value></data>
   <data name="BridgeName_Explanation" xml:space="preserve"><value>Сайты обращаются к этому приложению по адресу localhost.cts.md. Эта сеть не отвечает на это имя: так поступает роутер с включённой DNS Rebind Protection. Сайты, открытые в браузере, не находят карту, пока вы не сделаете одно из изменений ниже.</value></data>
   <data name="BridgeName_FixRouter" xml:space="preserve"><value>В настройках роутера найдите DNS Rebind Protection и добавьте localhost.cts.md в исключения.</value></data>

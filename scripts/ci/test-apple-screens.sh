@@ -39,7 +39,7 @@ targets:
     deploymentTarget: "$deployment"
     sources:
       - path: "$repo/apple/Apps/Shared"
-        includes: ["**/*.swift", "Resources/Localizable.xcstrings"]
+        includes: ["**/*.swift", "Resources/Localizable.xcstrings", "Resources/TokenArtwork.xcassets"]
       - path: "$repo/apple/Apps/$platform"
         includes: ["**/*.swift"]
       - path: "$repo/apple/Tests/ScreenIntegration"

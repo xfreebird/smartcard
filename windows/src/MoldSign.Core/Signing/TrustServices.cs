@@ -1,5 +1,6 @@
 using System.Formats.Asn1;
 using System.Net;
+using System.Net.Http;
 using System.Net.Http.Headers;
 using System.Security.Cryptography;
 using System.Security.Cryptography.Pkcs;
@@ -126,6 +127,9 @@ public sealed class TrustServices
 
     private byte[] Send(HttpMethod method, Uri uri, byte[]? body, string? contentType)
     {
+#if LEGACY
+        return SendOnce(method, uri, body, contentType);
+#else
         var log = DiagnosticLog.Shared;
         if (!log.IsEnabled) return SendOnce(method, uri, body, contentType);
         // The diagnostic log names the kind of service, never the address.
@@ -147,13 +151,16 @@ public sealed class TrustServices
                 ("error", DiagnosticValue.Code(DiagnosticLog.CodeFor(error))), ("ms", Elapsed()));
             throw;
         }
+#endif
     }
 
     private byte[] SendOnce(HttpMethod method, Uri uri, byte[]? body, string? contentType)
     {
         if (uri.Scheme != Uri.UriSchemeHttp && uri.Scheme != Uri.UriSchemeHttps)
             throw new ArgumentException("PKI endpoint must use HTTP(S)", nameof(uri));
+#if !LEGACY
         for (var attempt = 0; ; attempt++)
+#endif
         {
             try
             {
@@ -166,7 +173,11 @@ public sealed class TrustServices
                 }
                 using var response = Http.SendAsync(request).GetAwaiter().GetResult();
                 if (response.StatusCode != HttpStatusCode.OK)
+#if LEGACY
+                    throw new CardException(CardErrorKind.Network, "PKI request refused.");
+#else
                     throw new HttpRequestException($"PKI HTTP {(int)response.StatusCode}", null, response.StatusCode);
+#endif
                 var bytes = response.Content.ReadAsByteArrayAsync().GetAwaiter().GetResult();
                 if (bytes.Length == 0 || bytes.Length > 16 * 1024 * 1024)
                     throw new CardException(CardErrorKind.Network, "Empty or oversized PKI response");
@@ -174,11 +185,15 @@ public sealed class TrustServices
             }
             catch (Exception e) when (e is HttpRequestException or OperationCanceledException or IOException)
             {
+#if LEGACY
+                throw new CardException(CardErrorKind.Network, "PKI request failed.", innerException: e);
+#else
                 var transient = e is not HttpRequestException h || h.StatusCode is null
                     or HttpStatusCode.BadGateway or HttpStatusCode.ServiceUnavailable or HttpStatusCode.GatewayTimeout;
                 if (attempt != 0 || !transient)
                     throw new CardException(CardErrorKind.Network, $"PKI request failed: {uri.Host}", innerException: e);
                 Thread.Sleep(200);
+#endif
             }
         }
     }

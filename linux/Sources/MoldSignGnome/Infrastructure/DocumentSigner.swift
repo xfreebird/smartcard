@@ -3,22 +3,23 @@ import MoldSignKit
 
 /// Produces the signature bytes for one document (the card, through the core).
 protocol SignatureProducing {
-    func signature(for item: SignItem, pin: String, reader: String, certificateSHA1: String,
+    func signature(for item: SignItem, pin: String, reader: String, expectedCertificate: SigningService.CertificateSummary,
                    progress: @escaping (SigningService.Step) -> Void) throws -> Data
 }
 
 /// PAdES-T for PDF, detached XAdES otherwise.
 struct CardSignatureProducer: SignatureProducing {
     let service: SigningService
-    func signature(for item: SignItem, pin: String, reader: String, certificateSHA1: String,
+    func signature(for item: SignItem, pin: String, reader: String, expectedCertificate: SigningService.CertificateSummary,
                    progress: @escaping (SigningService.Step) -> Void) throws -> Data {
         if let xades = item.format.xades {
             return try service.signXAdES(files: [item.url], format: xades, type: .detached, pin: pin, reader: reader,
-                                         expectedCertificateSHA1: certificateSHA1, progress: progress)
+                                         expectedCertificateSHA1: expectedCertificate.sha1Hex,
+                                         expectedCertificate: expectedCertificate, progress: progress)
         }
-        return try service.signPDF(try Data(contentsOf: item.url), pin: pin, reader: reader,
-                                   expectedCertificateSHA1: certificateSHA1, appearance: item.stamp,
-                                   reason: item.reason, progress: progress)
+        return try service.signPDF(try Data(contentsOf: item.url), askingPIN: { pin }, reader: reader,
+                                   expectedCertificateSHA1: expectedCertificate.sha1Hex, expectedCertificate: expectedCertificate,
+                                   appearance: item.stamp, reason: item.reason, progress: progress)
     }
 }
 
@@ -37,10 +38,10 @@ final class DocumentSigner: DocumentSigning {
     }
 
     /// One file, written next to the original.
-    func sign(_ item: SignItem, pin: String, reader: String, certificateSHA1: String,
-                             progress: @escaping (SigningService.Step) -> Void) throws -> URL {
+    func sign(_ item: SignItem, pin: String, reader: String, expectedCertificate: SigningService.CertificateSummary,
+              progress: @escaping (SigningService.Step) -> Void) throws -> URL {
         let input = item.url
-        let signed = try producer.signature(for: item, pin: pin, reader: reader, certificateSHA1: certificateSHA1,
+        let signed = try producer.signature(for: item, pin: pin, reader: reader, expectedCertificate: expectedCertificate,
                                             progress: progress)
         progress(.writing)
         let preferred = SigningService.outputURL(for: input, pathExtension: item.format.outputExtension)

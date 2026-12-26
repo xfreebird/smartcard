@@ -61,8 +61,7 @@ internal static class DocumentRegex
             var watch = Stopwatch.StartNew();
             var matches = Regex.Matches(input, pattern, options, Timeout);
             var count = 0;
-            foreach (Match _ in matches)
-                if (++count > MaximumMatches || watch.Elapsed > Timeout) throw Limit();
+            foreach (Match _ in matches) CheckMatchBudget(++count, watch);
             Current.Value?.Check();
             return matches;
         }
@@ -81,5 +80,13 @@ internal static class DocumentRegex
         catch (RegexMatchTimeoutException) { throw Limit(); }
     }
 
-    private static CardException Limit() => new(CardErrorKind.Format, "Document exceeds safe processing limits");
+    internal static void CheckMatchBudget(int count, Stopwatch watch)
+    {
+        if (count > MaximumMatches || watch.Elapsed > Timeout) throw Limit();
+    }
+
+    private const string LimitMessage = "Document exceeds safe processing limits";
+    internal static bool IsLimit(Exception error) =>
+        error is CardException { Kind: CardErrorKind.Format, Message: LimitMessage };
+    private static CardException Limit() => new(CardErrorKind.Format, LimitMessage);
 }

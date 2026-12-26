@@ -1,6 +1,6 @@
 #if os(macOS)
 import AppKit
-import MoldSignKit
+@testable import MoldSignKit
 import SwiftUI
 import XCTest
 
@@ -23,7 +23,45 @@ final class MacOfflineTests: XCTestCase {
         var id: String { certificate.sha1Hex }
     }
 
-    private func makeFixture(monitor: MockReaderMonitor = MockReaderMonitor()) throws -> Fixture {
+    func testNativeUSBDefaultsOnAndRememberingOffDoesNotGrantClientAccess() throws {
+        try MacScreenFixture.prepare(demo: false)
+        let defaults = AppPreferencesStore.defaults
+        let keys = ["experimentalTokensEnabled", "safeNetClientEnabled", "cryptoMateClientEnabled"]
+        for key in keys { defaults.removeObject(forKey: key) }
+        defer { for key in keys { defaults.removeObject(forKey: key) } }
+        func launch() -> AppModel {
+            AppModel(service: SigningService(), monitor: MockReaderMonitor(), vault: MemoryPinVault(),
+                     documentVault: MemoryPinVault(), previewVault: MemoryPinVault(),
+                     activityStore: MemoryActivityStore(), transportFactory: { _ in throw CardError.noReader })
+        }
+        let model = launch()
+        XCTAssertTrue(model.experimentalTokens)
+        XCTAssertTrue(model.service.experimentalTokens)
+        XCTAssertFalse(model.service.safeNetClientEnabled)
+        XCTAssertFalse(model.service.cryptoMateClientEnabled)
+        defaults.set(true, forKey: "safeNetClientEnabled")
+        defaults.set(true, forKey: "cryptoMateClientEnabled")
+        let orphaned = launch()
+        XCTAssertFalse(orphaned.service.safeNetClientEnabled)
+        XCTAssertFalse(orphaned.service.cryptoMateClientEnabled)
+        model.experimentalTokens = false
+        XCTAssertEqual(defaults.object(forKey: "experimentalTokensEnabled") as? Bool, false)
+        defaults.set(true, forKey: "safeNetClientEnabled")
+        defaults.set(true, forKey: "cryptoMateClientEnabled")
+        let restored = launch()
+        XCTAssertFalse(restored.experimentalTokens)
+        XCTAssertFalse(restored.service.experimentalTokens)
+        XCTAssertFalse(restored.service.safeNetClientEnabled)
+        XCTAssertFalse(restored.service.cryptoMateClientEnabled)
+        restored.experimentalTokens = true
+        let enabled = launch()
+        XCTAssertTrue(enabled.service.experimentalTokens)
+        XCTAssertFalse(enabled.service.safeNetClientEnabled)
+        XCTAssertFalse(enabled.service.cryptoMateClientEnabled)
+    }
+
+    private func makeFixture(tokenSigner: TokenSigner? = nil, monitor: MockReaderMonitor = MockReaderMonitor(),
+                             certificateReader: (any CertificateReading)? = nil) throws -> Fixture {
         try MacScreenFixture.prepare(demo: false)
         let defaults = AppPreferencesStore.defaults
         for key in ["registeredCardCertificates.v2", "savedPINCardCertificates", "phoneSignerPeers", "macLocalMCP.v1"] {
@@ -32,14 +70,33 @@ final class MacOfflineTests: XCTestCase {
         let root = (0..<4).reduce(URL(fileURLWithPath: #filePath)) { url, _ in url.deletingLastPathComponent() }
             .appendingPathComponent("spec/vectors")
         let der = try Data(contentsOf: root.appendingPathComponent("encryption/test-signing-only.der"))
-        let certificate = SigningService.CertificateSummary(der: der)
+        #if !APP_STORE
+        let cryptoMate = tokenSigner?.kind == .cryptoMateClient
+        #else
+        let cryptoMate = false
+        #endif
+        let certificate = SigningService.CertificateSummary(der: der, isEPass2003: tokenSigner?.kind == .ePass2003,
+                                                            isIDPrime: tokenSigner?.kind == .safeNetUser || tokenSigner?.kind == .safeNetSignature,
+                                                            isSafeNetClient: tokenSigner?.kind == .safeNetClient,
+                                                            isCryptoMateClient: cryptoMate,
+                                                            usesSignaturePIN: tokenSigner?.kind == .safeNetSignature)
         let json = try Data(contentsOf: root.appendingPathComponent("identity-preview.json"))
         let sample = try JSONDecoder().decode(Vector.self, from: json).jpeg
         // No DG11 personal number. The fixture certificate and TD1 are independent.
         let document = try IdentityDocument(dg1: sample.dg1, dg2: sample.dg2, dg11: nil)
         let access = MemoryPinVault(), previews = MemoryPinVault()
+        defaults.set(tokenSigner != nil, forKey: "experimentalTokensEnabled")
+        defaults.set(tokenSigner?.kind == .safeNetClient, forKey: "safeNetClientEnabled")
+        defaults.set(cryptoMate, forKey: "cryptoMateClientEnabled")
+        defer {
+            defaults.removeObject(forKey: "experimentalTokensEnabled")
+            defaults.removeObject(forKey: "safeNetClientEnabled")
+            defaults.removeObject(forKey: "cryptoMateClientEnabled")
+        }
         let model = AppModel(service: SigningService(), monitor: monitor, vault: MemoryPinVault(),
-                             documentVault: access, previewVault: previews, activityStore: MemoryActivityStore(),
+                             documentVault: access, previewVault: previews, certificateReader: certificateReader,
+                             documentSigner: tokenSigner,
+                             activityStore: MemoryActivityStore(),
                              transportFactory: { _ in throw CardError.noReader })
         guard !model.demoMode, !model.bridgeEnabled, model.phoneSigner.phones.isEmpty else {
             XCTFail("Offline screen tests require an isolated, unpaired Mac with the bridge disabled.")
@@ -68,6 +125,589 @@ final class MacOfflineTests: XCTestCase {
         XCTAssertEqual(result, .unavailable)
         f.model.selectSigningSource(.reader)
         XCTAssertTrue(f.model.canChangeCardPIN(for: f.slot))
+    }
+
+    private actor TokenSigner: DocumentSigning {
+        let failure: CardError?
+        nonisolated let kind: USBTokenPIN
+        var attempts: [String] = []
+        init(_ failure: CardError? = nil, kind: USBTokenPIN = .ePass2003) {
+            self.failure = failure
+            self.kind = kind
+        }
+        func sign(_ item: SignItem, pin: String, reader: String, expectedCertificate: SigningService.CertificateSummary?,
+                  progress: @escaping @Sendable (SigningService.Step) -> Void) async throws -> URL {
+            let certificate = try XCTUnwrap(expectedCertificate)
+            XCTAssertEqual(certificate.tokenPIN, kind)
+            attempts.append(certificate.sha1Hex)
+            switch kind {
+            case .ePass2003: XCTAssertEqual(pin, "Test!7")
+            case .safeNetUser: XCTAssertEqual(pin, "001234")
+            case .safeNetSignature: XCTAssertEqual(pin, "0000\(attempts.count)")
+            case .safeNetClient: XCTAssertEqual(pin, "Client #\(attempts.count)")
+            #if !APP_STORE
+            case .cryptoMateClient: XCTAssertEqual(pin, "Client #\(attempts.count)")
+            #endif
+            }
+            XCTAssertEqual(reader, "Fixture reader")
+            if let failure { throw failure }
+            return item.url.deletingPathExtension().appendingPathExtension("signed")
+        }
+    }
+
+    private struct TokenReader: CertificateReading {
+        let choices: [SigningService.CertificateSummary]
+        func readCertificates(reader: String) async throws -> [SigningService.CertificateSummary] { choices }
+    }
+
+    private func tokenOptions(idPrime: Bool = false) throws -> [SigningService.CertificateSummary] {
+        let root = (0..<4).reduce(URL(fileURLWithPath: #filePath)) { url, _ in url.deletingLastPathComponent() }
+            .appendingPathComponent("spec/vectors/encryption")
+        return try ["test-signing-only.der", "test-recipient.der"].enumerated().map { index, name in
+            SigningService.CertificateSummary(der: try Data(contentsOf: root.appendingPathComponent(name)),
+                                              isEPass2003: !idPrime, isIDPrime: idPrime,
+                                              usesSignaturePIN: idPrime && index == 1)
+        }
+    }
+
+    private func checkSelector(_ model: AppModel, size: CardSelector.Size, menu: Bool) {
+        let selector = CardSelector(size: size).environment(\.accessibilityEnabled, true)
+        MacScreenFixture.render(selector, model: model, width: size == .compact ? 300 : 520) { host in
+            let hasMenu = (host.accessibilityChildren() ?? []).contains { child in
+                let element = child as AnyObject
+                return element.accessibilityIdentifier?() == "signing.token.certificate" &&
+                    element.accessibilityRole?() == .menuButton
+            }
+            XCTAssertEqual(hasMenu, menu, "\(size)")
+        }
+    }
+
+    func testTokenFaceAndCertificateMenuInCompactAndLargeWallets() throws {
+        XCTAssertNotNil(USBTokenFace.artworkBundle.image(forResource: "EPass2003"))
+        XCTAssertNotNil(USBTokenFace.artworkBundle.image(forResource: "SafeNet"))
+        for idPrime in [false, true] { try checkTokenFace(idPrime: idPrime) }
+    }
+
+    private func checkTokenFace(idPrime: Bool) throws {
+        let options = try tokenOptions(idPrime: idPrime), monitor = MockReaderMonitor()
+        let fixture = try makeFixture(tokenSigner: TokenSigner(), monitor: monitor)
+        let model = fixture.model
+        func insert(_ certificates: [SigningService.CertificateSummary], generation: Int) throws -> CardSlot {
+            var slot = CardSlot(reader: fixture.slot.reader, generation: generation)
+            try slot.setCertificates(certificates)
+            model.cards = [slot]
+            monitor.send(.init(slots: [.init(name: slot.reader, state: .card, generation: generation)]))
+            return slot
+        }
+        func checkToken(_ selected: SigningService.CertificateSummary?, menu: Bool) throws {
+            XCTAssertEqual(model.signingCertificate, selected)
+            XCTAssertEqual(model.status.canSign, selected != nil)
+            let slot = try XCTUnwrap(model.selectedCard)
+            XCTAssertTrue(slot.isToken)
+            XCTAssertFalse(model.canReadIdentityDocument(for: slot))
+            let content = USBTokenContent(slot: slot)
+            XCTAssertEqual(content.brand, idPrime ? "THALES" : "FEITIAN")
+            XCTAssertEqual(content.title, idPrime ? "SafeNet eToken" : "ePass2003")
+            XCTAssertEqual(content.artwork, idPrime ? "SafeNet" : "EPass2003")
+            for size in [CardSelector.Size.compact, .large] {
+                checkSelector(model, size: size, menu: menu)
+                // An offscreen NSScrollView doesn't expose its SwiftUI document's children.
+                // Host the face directly at the same width to check its VoiceOver element.
+                let width = size.faceWidth(available: size == .compact ? 300 : 520)
+                let face = USBTokenFace(token: content, width: width).environment(\.accessibilityEnabled, true)
+                MacScreenFixture.render(face, model: model, width: width) { host in
+                    let element = (host.accessibilityChildren() ?? []).first {
+                        ($0 as AnyObject).accessibilityIdentifier?() == "signing.token.face"
+                    }
+                    guard let element, let label = (element as AnyObject).accessibilityLabel?() else {
+                        return XCTFail("Missing accessible token face in \(size) wallet")
+                    }
+                    XCTAssertTrue(label.contains(content.title))
+                    XCTAssertTrue(label.contains(slot.reader))
+                    if let selected {
+                        XCTAssertTrue(label.contains(selected.holder))
+                        XCTAssertTrue(label.contains(selected.signingFingerprint))
+                        XCTAssertTrue(label.contains(selected.signingExpiry))
+                    } else {
+                        XCTAssertTrue(label.contains(L10n.text(.token_choose_certificate)))
+                    }
+                    for other in options where other != selected {
+                        XCTAssertFalse(label.contains(other.signingFingerprint))
+                    }
+                }
+            }
+        }
+        _ = try insert([options[0]], generation: 2)
+        try checkToken(options[0], menu: false)
+        let multiple = try insert(options, generation: 3)
+        try checkToken(nil, menu: true)
+        XCTAssertTrue(model.selectTokenCertificate(options[1], in: multiple))
+        try checkToken(options[1], menu: true)
+
+        // The same synthetic DER on an eID must still use the identity card face.
+        let eid = try insert([SigningService.CertificateSummary(der: options[0].der)], generation: 4)
+        XCTAssertFalse(eid.isToken)
+        XCTAssertTrue(IdentityCardContent(card: eid).accessibilityLabel.contains(options[0].holder))
+        XCTAssertTrue(model.canReadIdentityDocument(for: eid))
+        for size in [CardSelector.Size.compact, .large] {
+            checkSelector(model, size: size, menu: false)
+        }
+    }
+
+    func testBrowserChoosesTheExactTokenReaderAndIdentityWithoutChangingLocalSelection() throws {
+        let options = try tokenOptions()
+        var slot = CardSlot(reader: "Synthetic USB", generation: 1)
+        try slot.setCertificates([options[1]])
+        XCTAssertEqual(slot.certificate, options[1])
+        try slot.setCertificates(options)
+        XCTAssertNil(slot.certificate)
+        XCTAssertThrowsError(try slot.setCertificates([options[0], options[0]]))
+        let safeNet = try tokenOptions(idPrime: true)
+        XCTAssertThrowsError(try slot.setCertificates([options[0], safeNet[1]]))
+        slot.certificate = options[0]
+        var request = BridgeRequest(origin: nil, operation: .signPDF, documentName: "fixture.pdf",
+                                    format: "PAdES-T", pinIncluded: false)
+        request.isEPass2003 = true
+        request.requiresNativePIN = true
+        request.certificateSHA1 = options[1].sha1Hex
+        request.tokenReader = slot.reader
+        XCTAssertNil(slot.browserToken(request))
+        request.tokenCertificateDER = options[0].der
+        XCTAssertNil(slot.browserToken(request))
+        request.tokenCertificateDER = options[1].der
+        XCTAssertEqual(slot.browserToken(request), options[1])
+        var other = CardSlot(reader: slot.reader, generation: 2)
+        try other.setCertificates(safeNet)
+        XCTAssertNil(other.browserToken(request), "Identical DER on a different family is not the approved token")
+        request.isEPass2003 = false
+        request.isIDPrime = true
+        XCTAssertNil(other.browserToken(request), "The user PIN cannot replace a required signature PIN")
+        request.usesSignaturePIN = true
+        XCTAssertEqual(other.browserToken(request), safeNet[1])
+        request.isEPass2003 = true
+        request.isIDPrime = false
+        request.usesSignaturePIN = false
+        XCTAssertEqual(slot.certificate, options[0])
+        XCTAssertTrue(options[1].signingLabel.hasSuffix("SHA-256 " + options[1].der.sha256().hexString.prefix(16).uppercased()))
+        XCTAssertNotEqual(options[0].signingFingerprint, options[1].signingFingerprint)
+        XCTAssertTrue(options[1].signingLabel.contains(options[1].signingExpiry))
+        request.tokenReader = "Different reader"
+        XCTAssertNil(slot.browserToken(request))
+    }
+
+    func testSafeNetClientRequiresBothOptInsAndForgetsSelectionOnDisable() async throws {
+        let choices = try tokenOptions().map { SigningService.CertificateSummary(der: $0.der, isSafeNetClient: true) }
+        let monitor = MockReaderMonitor()
+        let fixture = try makeFixture(monitor: monitor, certificateReader: TokenReader(choices: choices))
+        let model = fixture.model
+        defer {
+            AppPreferencesStore.defaults.removeObject(forKey: "experimentalTokensEnabled")
+            AppPreferencesStore.defaults.removeObject(forKey: "safeNetClientEnabled")
+        }
+        monitor.send(.init(slots: [.init(name: fixture.slot.reader, state: .card, generation: 1)]))
+        XCTAssertFalse(model.safeNetClientEnabled)
+        model.safeNetClientEnabled = true
+        XCTAssertFalse(model.service.safeNetClientEnabled)
+        model.experimentalTokens = true
+        XCTAssertFalse(model.safeNetClientEnabled)
+        XCTAssertNil(model.signingCertificate)
+        model.safeNetClientEnabled = true
+        XCTAssertTrue(model.service.safeNetClientEnabled)
+        let deadline = ContinuousClock.now + .seconds(3)
+        while model.selectedCard?.tokenCertificates.isEmpty == true && ContinuousClock.now < deadline {
+            try await Task.sleep(for: .milliseconds(10))
+        }
+        let slot = try XCTUnwrap(model.selectedCard)
+        XCTAssertEqual(slot.tokenCertificates, choices)
+        XCTAssertTrue(slot.needsCertificateChoice)
+        XCTAssertEqual(USBTokenContent(slot: slot).artwork, "SafeNet")
+        XCTAssertTrue(model.selectTokenCertificate(choices[1], in: slot))
+        XCTAssertEqual(model.signingCertificate, choices[1])
+        model.safeNetClientEnabled = false
+        XCTAssertNil(model.signingCertificate)
+        XCTAssertTrue(model.selectedCard?.tokenCertificates.isEmpty == true)
+        XCTAssertFalse(model.selectTokenCertificate(choices[0], in: slot))
+        XCTAssertFalse(model.service.safeNetClientEnabled)
+        model.safeNetClientEnabled = true
+        model.experimentalTokens = false
+        XCTAssertFalse(model.safeNetClientEnabled)
+        XCTAssertFalse(model.service.safeNetClientEnabled)
+        XCTAssertFalse(AppPreferencesStore.defaults.bool(forKey: "safeNetClientEnabled"))
+    }
+
+    func testSafeNetClientCannotSubstituteForIDPrimeWithIdenticalDER() throws {
+        let options = try tokenOptions(idPrime: true)
+        let client = SigningService.CertificateSummary(der: options[0].der, isSafeNetClient: true)
+        var slot = CardSlot(reader: "Synthetic reader", generation: 1)
+        XCTAssertThrowsError(try slot.setCertificates([client, options[1]]))
+        XCTAssertThrowsError(try slot.setCertificates([.init(der: client.der, isIDPrime: true, isSafeNetClient: true)]))
+        XCTAssertThrowsError(try slot.setCertificates([.init(der: client.der, isSafeNetClient: true, usesSignaturePIN: true)]))
+        var request = BridgeRequest(origin: nil, operation: .signPDF, documentName: "fixture.pdf",
+                                    format: "PAdES-T", pinIncluded: false, isSafeNetClient: true)
+        request.tokenReader = slot.reader
+        request.tokenCertificateDER = client.der
+        request.certificateSHA1 = client.sha1Hex
+        try slot.setCertificates(options)
+        XCTAssertNil(slot.browserToken(request))
+        try slot.setCertificates([client])
+        XCTAssertEqual(slot.browserToken(request), client)
+        request.isIDPrime = true
+        XCTAssertNil(slot.browserToken(request))
+        request.isSafeNetClient = false
+        XCTAssertNil(slot.browserToken(request))
+    }
+
+    func testSafeNetClientPINPolicy() {
+        let request = PinRequest(holder: "Fixture", attemptsLeft: nil, canRemember: true, tokenPIN: .safeNetClient)
+        XCTAssertFalse(request.canRemember)
+        XCTAssertEqual(request.tokenPIN?.hint, .token_safenet_client_pin_hint)
+        XCTAssertEqual(request.tokenPIN?.instructions, .token_safenet_client_pin_description)
+        XCTAssertTrue(request.accepts("A! 0"))
+        XCTAssertTrue(request.accepts(String(repeating: "~", count: 64)))
+        for invalid in ["abc", "１２３４", "abcd\n", String(repeating: "A", count: 65)] {
+            XCTAssertFalse(request.accepts(invalid))
+        }
+    }
+
+    #if !APP_STORE
+    func testCryptoMateIsIndependentOfSafeNetAndForgetsTheSelectionWhenDisabled() async throws {
+        let choices = try tokenOptions().map { SigningService.CertificateSummary(der: $0.der, isCryptoMateClient: true) }
+        let monitor = MockReaderMonitor()
+        let fixture = try makeFixture(monitor: monitor, certificateReader: TokenReader(choices: choices))
+        let model = fixture.model
+        defer {
+            for key in ["experimentalTokensEnabled", "safeNetClientEnabled", "cryptoMateClientEnabled"] {
+                AppPreferencesStore.defaults.removeObject(forKey: key)
+            }
+        }
+        monitor.send(.init(slots: [.init(name: fixture.slot.reader, state: .card, generation: 1)]))
+        XCTAssertFalse(model.cryptoMateClientEnabled)
+        model.cryptoMateClientEnabled = true
+        XCTAssertFalse(model.service.cryptoMateClientEnabled)
+        model.experimentalTokens = true
+        model.safeNetClientEnabled = true
+        XCTAssertFalse(model.cryptoMateClientEnabled)
+        let unsupportedDeadline = ContinuousClock.now + .seconds(3)
+        while model.selectedCard?.problemText == nil && ContinuousClock.now < unsupportedDeadline {
+            try await Task.sleep(for: .milliseconds(10))
+        }
+        // The isolated test runner is the main bundle. Check the localization key and its
+        // product argument directly, independent of the runner's language and resources.
+        XCTAssertEqual(model.selectedCard?.problemText, .formatted(.token_recognized_unsupported, "ACS CryptoMate64"))
+        XCTAssertNil(model.signingCertificate)
+        model.safeNetClientEnabled = false
+        model.cryptoMateClientEnabled = true
+        XCTAssertTrue(model.service.cryptoMateClientEnabled)
+        XCTAssertFalse(model.service.safeNetClientEnabled)
+        let deadline = ContinuousClock.now + .seconds(3)
+        while model.selectedCard?.tokenCertificates.isEmpty == true && ContinuousClock.now < deadline {
+            try await Task.sleep(for: .milliseconds(10))
+        }
+        let slot = try XCTUnwrap(model.selectedCard)
+        XCTAssertTrue(slot.needsCertificateChoice)
+        let content = USBTokenContent(slot: slot)
+        XCTAssertEqual(content.brand, "ACS")
+        XCTAssertEqual(content.title, "CryptoMate64")
+        XCTAssertNil(content.artwork)
+        XCTAssertTrue(content.accessibilityLabel.contains("ACS CryptoMate64"))
+        XCTAssertTrue(model.selectTokenCertificate(choices[1], in: slot))
+        XCTAssertEqual(model.signingCertificate, choices[1])
+        model.cryptoMateClientEnabled = false
+        XCTAssertFalse(model.service.cryptoMateClientEnabled)
+        XCTAssertNil(model.signingCertificate)
+        XCTAssertFalse(model.selectTokenCertificate(choices[0], in: slot))
+        model.cryptoMateClientEnabled = true
+        model.experimentalTokens = false
+        XCTAssertFalse(model.cryptoMateClientEnabled)
+        XCTAssertFalse(model.service.cryptoMateClientEnabled)
+        XCTAssertFalse(AppPreferencesStore.defaults.bool(forKey: "cryptoMateClientEnabled"))
+    }
+
+    func testCryptoMateRequiresAnExactClientBindingAndItsOwnManualPIN() throws {
+        let options = try tokenOptions()
+        let acs = SigningService.CertificateSummary(der: options[0].der, isCryptoMateClient: true)
+        let safeNet = SigningService.CertificateSummary(der: acs.der, isSafeNetClient: true)
+        var slot = CardSlot(reader: "Synthetic reader", generation: 1)
+        XCTAssertThrowsError(try slot.setCertificates([acs, .init(der: options[1].der, isSafeNetClient: true)]))
+        XCTAssertThrowsError(try slot.setCertificates([.init(der: acs.der, isSafeNetClient: true, isCryptoMateClient: true)]))
+        XCTAssertThrowsError(try slot.setCertificates([.init(der: acs.der, isCryptoMateClient: true, usesSignaturePIN: true)]))
+        var request = BridgeRequest(origin: nil, operation: .signPDF, documentName: "fixture.pdf",
+                                    format: "PAdES-T", pinIncluded: false, isCryptoMateClient: true)
+        request.tokenReader = slot.reader
+        request.tokenCertificateDER = acs.der
+        request.certificateSHA1 = acs.sha1Hex
+        try slot.setCertificates([safeNet])
+        XCTAssertNil(slot.browserToken(request))
+        try slot.setCertificates([acs])
+        XCTAssertEqual(slot.browserToken(request), acs)
+        request.isSafeNetClient = true
+        XCTAssertNil(slot.browserToken(request))
+        request.isCryptoMateClient = false
+        XCTAssertNil(slot.browserToken(request))
+        let entry = PinRequest(holder: "Fixture", attemptsLeft: nil, canRemember: true, tokenPIN: acs.tokenPIN)
+        XCTAssertFalse(entry.canRemember)
+        XCTAssertEqual(entry.tokenPIN?.hint, .token_cryptomate_client_pin_hint)
+        XCTAssertEqual(entry.tokenPIN?.instructions, .token_cryptomate_client_pin_description)
+        let rejected = AppModel.describe(CardError.signFailed("CryptoMate64 PIN rejected"))
+        XCTAssertEqual(rejected.message, L10n.text(.ui_incorrect_pin))
+        XCTAssertEqual(rejected.recovery, L10n.text(.ui_))
+        XCTAssertTrue(entry.accepts("A! 0"))
+        XCTAssertTrue(entry.accepts(String(repeating: "~", count: 64)))
+        for invalid in ["abc", "１２３４", "abcd\n", String(repeating: "A", count: 65)] {
+            XCTAssertFalse(entry.accepts(invalid))
+        }
+    }
+    #endif
+
+    func testTwoIdentitiesOnOneTokenNeedAnExplicitChoiceForEachInsertion() async throws {
+        let options = try tokenOptions()
+        let monitor = MockReaderMonitor()
+        let signer = TokenSigner()
+        let model = try makeFixture(tokenSigner: signer, monitor: monitor,
+                                    certificateReader: TokenReader(choices: options)).model
+        func insert(_ generation: Int) async throws -> CardSlot {
+            monitor.send(.init(slots: [.init(name: "Fixture reader", state: .card, generation: generation)]))
+            let deadline = ContinuousClock.now + .seconds(3)
+            while model.selectedCard?.tokenCertificates.isEmpty == true && ContinuousClock.now < deadline {
+                try await Task.sleep(for: .milliseconds(10))
+            }
+            XCTAssertEqual(model.cards.count, 1)
+            let slot = try XCTUnwrap(model.selectedCard)
+            XCTAssertEqual(slot.tokenCertificates, options)
+            XCTAssertEqual(model.status, .choosingCertificate(reader: slot.reader))
+            XCTAssertNil(model.signingCertificate)
+            return slot
+        }
+        let original = try await insert(2)
+        model.signItems = [SignItem(url: URL(fileURLWithPath: "/fixture/first.pdf"))]
+        XCTAssertFalse(model.canSignDocuments)
+        model.presentAuthUI = { [weak model] in
+            XCTFail("An unselected token must not prompt for a PIN")
+            model?.cancelPIN()
+        }
+        await model.signAll()
+        do {
+            _ = try await model.signAgentPDF(Data(), name: "sample.pdf", approve: { _ in
+                XCTFail("A caller cannot implicitly choose the first certificate")
+                return .rejected
+            }, stillAuthorized: { true }, trackPIN: { _ in }, willSign: { XCTFail() })
+            XCTFail("Expected a missing selection")
+        } catch AppModel.AgentSigningError.noCard {}
+        XCTAssertTrue(model.selectTokenCertificate(options[1], in: original))
+        XCTAssertEqual(model.signingCertificate, options[1])
+        XCTAssertTrue(model.canSignDocuments)
+        model.presentAuthUI = { [weak model] in
+            defer { model?.cancelPIN() }
+            XCTAssertEqual(model?.pinRequest?.holder, options[1].signingLabel)
+            if let request = model?.pinRequest { model?.submitPIN("Test!7", remember: false, for: request) }
+        }
+        await model.signAll()
+        let attempts = await signer.attempts
+        XCTAssertEqual(attempts, [options[1].sha1Hex])
+        monitor.send(.init())
+        XCTAssertNil(model.signingCertificate)
+        let replacement = try await insert(3)
+        XCTAssertFalse(model.selectTokenCertificate(options[0], in: original))
+        XCTAssertNil(model.signingCertificate)
+        XCTAssertTrue(model.selectTokenCertificate(options[0], in: replacement))
+        XCTAssertEqual(model.signingCertificate, options[0])
+        model.signItems = [SignItem(url: URL(fileURLWithPath: "/fixture/next.pdf"))]
+        model.presentAuthUI = { [weak model] in
+            guard let request = model?.pinRequest else { return XCTFail("Missing token PIN request") }
+            monitor.send(.init())
+            XCTAssertNil(model?.pinRequest)
+            model?.submitPIN("Test!7", remember: false, for: request)
+        }
+        await model.signAll()
+        let afterRemoval = await signer.attempts
+        XCTAssertEqual(afterRemoval, attempts)
+        XCTAssertNil(model.signingCertificate)
+        let next = try await insert(4)
+        XCTAssertTrue(model.selectTokenCertificate(options[1], in: next))
+        model.presentAuthUI = { [weak model] in
+            XCTFail("Removing the token during review must cancel before PIN entry")
+            model?.cancelPIN()
+        }
+        do {
+            _ = try await model.signAgentPDF(Data(), name: "review.pdf", approve: { certificate in
+                XCTAssertEqual(certificate, options[1])
+                monitor.send(.init())
+                return .approved(nil)
+            }, stillAuthorized: { true }, trackPIN: { _ in XCTFail() }, willSign: { XCTFail() })
+            XCTFail("The removed token must not sign")
+        } catch AppModel.AgentSigningError.noCard {}
+        XCTAssertNil(model.signingCertificate)
+    }
+
+    func testTokenPINAttemptsFollowInsertionAcrossBrowserAndLocalIdentities() async throws {
+        try await checkBrowserPINAttempts(idPrime: false)
+        try await checkBrowserPINAttempts(idPrime: true)
+    }
+
+    private func checkBrowserPINAttempts(idPrime: Bool) async throws {
+        let options = try tokenOptions(idPrime: idPrime), monitor = MockReaderMonitor()
+        let signer = TokenSigner(kind: idPrime ? .safeNetSignature : .ePass2003)
+        let model = try makeFixture(tokenSigner: signer, monitor: monitor).model
+        func insert(_ generation: Int) throws {
+            var slot = CardSlot(reader: "Fixture reader", generation: generation)
+            try slot.setCertificates(options)
+            model.cards = [slot]
+            monitor.send(.init(slots: [.init(name: slot.reader, state: .card, generation: generation)]))
+            XCTAssertTrue(model.selectTokenCertificate(options[1], in: slot))
+        }
+        func browser(_ index: Int, expecting remaining: Int?, result: CardError?) async {
+            let certificate = options[index]
+            var request = BridgeRequest(origin: nil, operation: .signPDF, documentName: "fixture.pdf",
+                                        format: "PAdES-T", pinIncluded: false)
+            request.isEPass2003 = certificate.isEPass2003
+            request.isIDPrime = certificate.isIDPrime
+            request.usesSignaturePIN = certificate.usesSignaturePIN
+            request.requiresNativePIN = true
+            request.certificateSHA1 = certificate.sha1Hex
+            request.tokenReader = "Fixture reader"
+            request.tokenCertificateDER = certificate.der
+            var prompts = 0
+            model.presentAuthUI = { [weak model] in
+                if let consent = model?.consentRequest {
+                    model?.answerConsent(consent, approved: true, trust: false)
+                } else {
+                    defer { model?.cancelPIN() }
+                    prompts += 1
+                    XCTAssertEqual(model?.pinRequest?.attemptsLeft, remaining)
+                    XCTAssertEqual(model?.pinRequest?.holder, certificate.signingLabel)
+                    XCTAssertEqual(model?.pinRequest?.tokenPIN, certificate.tokenPIN)
+                    if let request = model?.pinRequest {
+                        model?.submitPIN(idPrime ? "001234" : "Test!7", remember: false, for: request)
+                    }
+                }
+            }
+            guard case .allow = await model.authorize(request) else { return XCTFail("Expected approval") }
+            XCTAssertEqual(prompts, 1)
+            model.handleBrowserTokenResult(request, error: result)
+            XCTAssertEqual(model.signingCertificate, options[1])
+        }
+        try insert(2)
+        await browser(0, expecting: nil, result: .wrongPIN(remaining: 2))
+        model.presentAuthUI = { [weak model] in
+            defer { model?.cancelPIN() }
+            XCTAssertEqual(model?.pinRequest?.attemptsLeft, idPrime ? nil : 2)
+            if let request = model?.pinRequest {
+                model?.submitPIN(idPrime ? "00001" : "Test!7", remember: false, for: request)
+            }
+        }
+        model.signItems = [SignItem(url: URL(fileURLWithPath: "/fixture/local.pdf"))]
+        await model.signAll()
+        let attempts = await signer.attempts
+        XCTAssertEqual(attempts, [options[1].sha1Hex])
+        await browser(0, expecting: idPrime ? 2 : nil, result: .wrongPIN(remaining: 1))
+        await browser(1, expecting: idPrime ? nil : 1, result: nil)
+        await browser(0, expecting: idPrime ? 1 : nil, result: .wrongPIN(remaining: 2))
+        monitor.send(.init())
+        try insert(3)
+        await browser(0, expecting: nil, result: nil)
+    }
+
+    func testSignaturePINAndInstalledClientsRequireFreshPINForEachFile() async throws {
+        for kind in USBTokenPIN.allCases where kind != .ePass2003 {
+            let signer = TokenSigner(kind: kind)
+            let f = try makeFixture(tokenSigner: signer)
+            let model = f.model
+            try model.vault.save("4321", certID: f.id)
+            let files = ["a.pdf", "b.xml"]
+            model.signItems = files.map { SignItem(url: URL(fileURLWithPath: "/fixture/" + $0)) }
+            var prompts: [[String]] = []
+            model.presentAuthUI = { [weak model] in
+                defer { model?.cancelPIN() }
+                guard let request = model?.pinRequest else { return XCTFail("Expected token PIN") }
+                prompts.append(request.documentNames)
+                XCTAssertEqual(request.tokenPIN, kind)
+                XCTAssertFalse(request.canRemember)
+                let pin = kind == .safeNetSignature ? "0000\(prompts.count)" : "Client #\(prompts.count)"
+                model?.submitPIN(kind == .safeNetUser ? "001234" : pin, remember: true, for: request)
+            }
+            await model.signAll()
+            let attempts = await signer.attempts
+            XCTAssertEqual(attempts, [f.id, f.id])
+            XCTAssertEqual(prompts, kind == .safeNetUser ? [files] : files.map { [$0] })
+            XCTAssertTrue(model.signItems.isEmpty)
+            XCTAssertTrue(model.knownSigningCertificates.isEmpty)
+            XCTAssertFalse(model.hasStoredPIN)
+            let saved = try await model.vault.load(certID: f.id, reason: "Fixture")
+            XCTAssertEqual(saved, "4321")
+        }
+    }
+
+    func testTokenBatchUsesOneManualPINWithoutRegisteringIdentityOrSavingPIN() async throws {
+        let signer = TokenSigner()
+        let f = try makeFixture(tokenSigner: signer)
+        let model = f.model
+        model.signItems = ["first.pdf", "second.xml"].map { SignItem(url: URL(fileURLWithPath: "/fixture/" + $0)) }
+        var prompts = 0
+        model.presentAuthUI = { [weak model] in
+            defer { model?.cancelPIN() }
+            prompts += 1
+            XCTAssertEqual(model?.pinRequest?.documentNames, ["first.pdf", "second.xml"])
+            if let request = model?.pinRequest { model?.submitPIN("Test!7", remember: true, for: request) }
+        }
+        await model.signAll()
+        let attempts = await signer.attempts
+        XCTAssertEqual(attempts, [f.id, f.id])
+        XCTAssertEqual(prompts, 1)
+        XCTAssertTrue(model.signItems.isEmpty)
+        XCTAssertTrue(model.knownSigningCertificates.isEmpty)
+        XCTAssertFalse(model.vault.hasPIN(certID: f.id))
+    }
+
+    func testTokenFailureEndsBatchWithoutTouchingTheSavedEIDCredential() async throws {
+        for kind in USBTokenPIN.allCases {
+            try await checkTokenFailure(kind)
+        }
+    }
+
+    private func checkTokenFailure(_ kind: USBTokenPIN) async throws {
+        let family: String
+        switch kind {
+        case .ePass2003: family = "ePass2003"
+        case .safeNetUser, .safeNetSignature, .safeNetClient: family = "SafeNet"
+        #if !APP_STORE
+        case .cryptoMateClient: family = "CryptoMate64"
+        #endif
+        }
+        for failure in [CardError.wrongPIN(remaining: 2), .signFailed("\(family) PIN outcome unknown"), .cardNotResponding] {
+            let signer = TokenSigner(failure, kind: kind)
+            let f = try makeFixture(tokenSigner: signer)
+            let model = f.model
+            try model.vault.save("1234", certID: f.id)
+            XCTAssertFalse(model.hasStoredPIN)
+            XCTAssertFalse(model.canSaveSigningPIN(for: f.slot))
+            XCTAssertFalse(model.canReadIdentityDocument(for: f.slot))
+            model.signItems = ["first.pdf", "second.xml"].map { SignItem(url: URL(fileURLWithPath: "/fixture/" + $0)) }
+            model.presentAuthUI = { [weak model] in
+                defer { model?.cancelPIN() }
+                XCTAssertEqual(model?.pinRequest?.tokenPIN, kind)
+                XCTAssertEqual(model?.pinRequest?.canRemember, false)
+                guard let request = model?.pinRequest else { return XCTFail("Expected token PIN") }
+                switch kind {
+                case .ePass2003: model?.submitPIN("Test!7", remember: true, for: request)
+                case .safeNetUser: model?.submitPIN("001234", remember: true, for: request)
+                case .safeNetSignature: model?.submitPIN("00001", remember: true, for: request)
+                case .safeNetClient: model?.submitPIN("Client #1", remember: true, for: request)
+                #if !APP_STORE
+                case .cryptoMateClient: model?.submitPIN("Client #1", remember: true, for: request)
+                #endif
+                }
+            }
+            await model.signAll()
+            let attempts = await signer.attempts
+            XCTAssertEqual(attempts, [f.id])
+            XCTAssertNotNil(model.signItems.first?.signingError)
+            XCTAssertNil(model.signItems.last?.signingError)
+            if case .signFailed = failure {
+                XCTAssertEqual(model.lastError?.message, L10n.text(.token_epass_pin_unknown))
+            }
+            let saved = try await model.vault.load(certID: f.id, reason: "Fixture")
+            XCTAssertEqual(saved, "1234")
+        }
     }
 
     func testIdentityIntroductionOffersAllThreeMethodsWhileCameraSetupIsBlocked() async throws {
@@ -138,15 +778,36 @@ final class MacOfflineTests: XCTestCase {
     private final class ProbeToken: CardTransport {
         let readerName = "Synthetic reader with private serial ABCDEF0123"
         let atr: Data?
+        var usesPCSCT0 = false
         private(set) var commands = [Data]()
         private(set) var disconnected = false
+        private(set) var prepared = false
 
         init(atr: String) { self.atr = Data(hex: atr) }
+        func prepareForTokenSigning() { prepared = true }
         func transmit(_ apdu: Data) throws -> Data {
             commands.append(apdu)
             return Data([0x6A, 0x82])
         }
         func disconnect() { disconnected = true }
+    }
+
+    func testGatedTransportForwardsTokenPreparationOnlyWhileConnected() throws {
+        let gate = DemoHardwareGate(demo: false)
+        XCTAssertTrue(gate.begin())
+        let base = ProbeToken(atr: "3B00")
+        let wrapper = GatedCardTransport(base: base, gate: gate)
+        XCTAssertFalse(wrapper.usesPCSCT0)
+        base.usesPCSCT0 = true
+        XCTAssertTrue(wrapper.usesPCSCT0)
+        XCTAssertEqual(wrapper.atr, base.atr)
+        try wrapper.prepareForTokenSigning()
+        XCTAssertTrue(base.prepared)
+        wrapper.disconnect()
+        XCTAssertFalse(wrapper.usesPCSCT0)
+        XCTAssertFalse(gate.isBusy)
+        XCTAssertThrowsError(try wrapper.prepareForTokenSigning())
+        XCTAssertTrue(base.commands.isEmpty)
     }
 
     func testDiagnosticsRecognizeTokensWithoutEnablingSigningOrLeavingAStaleReport() async throws {
@@ -163,8 +824,12 @@ final class MacOfflineTests: XCTestCase {
         XCTAssertFalse(session.failed)
         XCTAssertFalse(AppDiagnostics.isRecording)
 
-        for (atr, match) in [("3BD518008131FE7D68BF81AA4547", "exact"),
-                             ("3BFF1800008131804380318065B0A1B2C3D412021082900055", "masked")] {
+        for (atr, match, signing) in [
+            ("3BD518008131FE7D68BF81AA4547", "exact", "unsupported"),
+            ("3BBE96000041052000A1B2C3D4E5F600009000", "masked", "unsupported"),
+            ("3BFF1800008131804380318065B0A1B2C3D412021082900055", "masked", "unsupported"),
+            ("3B9F958131FE9F006646530540081871DF000000000053", "masked", "experimental")
+        ] {
             let token = ProbeToken(atr: atr)
             model.service.transportFactory = { _ in token }
             await session.read(using: model)
@@ -172,10 +837,15 @@ final class MacOfflineTests: XCTestCase {
             XCTAssertFalse(session.failed)
             let text = try XCTUnwrap(session.report)
             XCTAssertTrue(text.contains("atr-match " + match))
-            XCTAssertTrue(text.contains("token-signing unsupported"))
+            XCTAssertTrue(text.contains("token-signing " + signing))
             XCTAssertFalse(text.uppercased().contains("A1B2C3D4"))
             XCTAssertFalse(text.contains("ABCDEF0123"))
-            XCTAssertFalse(token.commands.isEmpty)
+            if atr.hasPrefix("3BBE") {
+                XCTAssertTrue(text.contains("family " + TokenFamily.cryptoMate64.rawValue))
+                XCTAssertTrue(token.commands.isEmpty, "ACS diagnostics use only the reader's ATR")
+            } else {
+                XCTAssertFalse(token.commands.isEmpty)
+            }
             XCTAssertTrue(token.commands.allSatisfy(DeviceProbe.allows))
             XCTAssertTrue(token.disconnected)
             XCTAssertNil(model.pinRequest)

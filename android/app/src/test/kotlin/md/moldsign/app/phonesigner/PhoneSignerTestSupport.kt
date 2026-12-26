@@ -123,6 +123,7 @@ internal class ComputerSide(val link: PhoneSignerRecordLink, private val channel
  */
 internal class TestCardReader(private val card: TestEidCard) : SigningService by FakeSigningService(CertificateSummary.parse(card.certificate)) {
     @Volatile var inserted: ByteArray = card.certificate
+    @Volatile var credential: (CertificateSummary) -> CertificateSummary = { it }
     @Volatile var failure: Throwable? = null
     val pins: MutableList<String> = Collections.synchronizedList(mutableListOf())
     val calls: MutableList<String> = Collections.synchronizedList(mutableListOf())
@@ -131,7 +132,7 @@ internal class TestCardReader(private val card: TestEidCard) : SigningService by
                                 expectedCertificateSha1: String?): RawSignature {
         calls += "$documentName|$requester|$reader|$expectedCertificateSha1"
         failure?.let { throw it }
-        val answer = consent.obtain(ConsentRequest(requester, listOf(documentName), "PKCS#1", CertificateSummary.parse(inserted)))
+        val answer = consent.obtain(ConsentRequest(requester, listOf(documentName), "PKCS#1", credential(CertificateSummary.parse(inserted))))
         val pin = (answer as? ConsentResult.Pin)?.pin ?: throw CardError.Cancelled()
         val typed = String(pin).also { pin.fill('\u0000') }
         pins += typed

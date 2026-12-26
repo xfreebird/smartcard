@@ -30,7 +30,7 @@ internal sealed class BacAccess : IDisposable
 #pragma warning disable S4790 // ICAO 9303-11 BAC key derivation, see docs/01-card-protocol.md
         var digest = SHA1.HashData(information);
 #pragma warning restore S4790
-        var seed = digest[..16];
+        var seed = digest.AsSpan(0, 16).ToArray();
         CryptographicOperations.ZeroMemory(information);
         CryptographicOperations.ZeroMemory(digest);
         return new BacAccess(trimmed, seed);
@@ -59,7 +59,7 @@ internal sealed class BacKeys : IDisposable
 
     public BacKeys(ReadOnlySpan<byte> seed)
     {
-        byte[] encryption = Derive(seed, 1), mac = Derive(seed, 2), chain = mac[..8];
+        byte[] encryption = Derive(seed, 1), mac = Derive(seed, 2), chain = mac.AsSpan(0, 8).ToArray();
         try
         {
             _encryption.Key = encryption;
@@ -107,7 +107,7 @@ internal sealed class BacKeys : IDisposable
     public byte[] Tag(ReadOnlySpan<byte> message)
     {
         var padded = Iso9797.Pad(message, 8);
-        var last = padded[^8..];
+        var last = padded.AsSpan(padded.Length - 8);
         if (padded.Length > 8)
         {
             var prior = Encrypt(_macChain, padded.AsSpan(0, padded.Length - 8));
@@ -264,7 +264,7 @@ internal sealed class BacSession : IDisposable
         var plain = _keys.Decrypt(ciphertext);
         var end = plain.AsSpan().LastIndexOfAnyExcept((byte)0);
         if (end < 0 || plain[end] != 0x80 || end + 1 <= ciphertext.Length - 8) throw Fail(TravelDocumentFailure.InvalidResponse);
-        var content = plain[..end];
+        var content = plain.AsSpan(0, end).ToArray();
         CryptographicOperations.ZeroMemory(plain);
         return (content, sw);
     }
@@ -339,7 +339,7 @@ internal sealed class BacSession : IDisposable
         if (status != 0x9000) throw Fail(TravelDocumentFailure.InvalidResponse);
         var value = Element(wrapped);
         return value.Tag == 0x53 && value.Length == count && value.End == wrapped.Length
-            ? wrapped[value.ContentStart..value.End]
+            ? wrapped.AsSpan(value.ContentStart, value.Length).ToArray()
             : throw Fail(TravelDocumentFailure.InvalidResponse);
     }
 }

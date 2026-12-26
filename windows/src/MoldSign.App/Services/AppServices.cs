@@ -65,7 +65,8 @@ public sealed partial class AppServices : IAsyncDisposable
         Func<string?, ICardTransport> transport = IsDemo
             ? _ => throw new InvalidOperationException("Demo mode never opens a card transport.")
             : dependencies.Transport ?? (reader => WinSCardTransport.Connect(new WinSCardOptions { ReaderName = reader }));
-        Signing = new SigningService(transport) { ExperimentalTokens = Settings.ExperimentalTokensEnabled };
+        Signing = new SigningService(transport);
+        ApplyTokenSettings();
         FileProtection = dependencies.FileProtection ?? new PasswordFileProcessor();
         _documentSigner = IsDemo ? _demo! : dependencies.Documents ?? Signing;
 #if DEBUG
@@ -74,8 +75,9 @@ public sealed partial class AppServices : IAsyncDisposable
         _verifyDocument = new VerifyDocument(IsDemo ? _demo! : dependencies.Verifier ?? Signing,
             path => !IsDemo || IsDemoDocument(path));
         _cardData = IsDemo ? new DemoCardDataProvider(demoScenario)
-            : dependencies.CardData ?? new LiveCardDataProvider(
-                dependencies.Certificates ?? (reader => Task.Run(() => Signing.Certificate(reader))));
+            : dependencies.CardData ?? (dependencies.Certificates is { } single
+                ? new LiveCardDataProvider(single)
+                : new LiveCardDataProvider(reader => Task.Run(() => Signing.Certificates(reader))));
         var authorization = dependencies.Authorize ?? Consent.Request;
         _authorize = IsDemo ? _ => throw new InvalidOperationException("Demo mode never requests a real PIN.")
             : request => _disposed ? ConsentResult.Cancelled : authorization(request);
@@ -152,12 +154,13 @@ public sealed partial class AppServices : IAsyncDisposable
             if (_disposed) return;
             SetBusy(false);
             var host = Uri.TryCreate(outcome.Origin, UriKind.Absolute, out var uri) ? uri.Host : "localhost";
-            if (outcome is { Error: null, Remote: false } && !IsDemo) Cards.Remember(outcome.Card.Certificate.Der);
+            if (outcome is { Error: null, Remote: false } && !IsDemo && !outcome.Card.Certificate.IsUsbToken)
+                Cards.Remember(outcome.Card.Certificate.Der);
             if (outcome.Error is { } shown and not CardException { Kind: CardErrorKind.Cancelled }) Diagnostics.ShownError(shown);
             // A PIN mistyped on the phone says nothing about a PIN saved on this computer.
             var action = outcome.Error is null ? Loc.Get("Activity_Signed")
                 : outcome.Remote ? PhoneFailureText(outcome.Error)
-                : outcome.Error is CardException error ? HandleCardError(error, outcome.Card.Reader, outcome.Card.Certificate.Sha1)
+                : outcome.Error is CardException error ? HandleCardError(error, outcome.Card.Reader, outcome.Card.Certificate)
                 : Loc.Get("Error_Generic");
             State.AddActivity(new ActivityItem(host, $"{action} · {outcome.Format}",
                 DateTimeOffset.Now, outcome.Error is null, null));
@@ -357,16 +360,49 @@ public sealed partial class AppServices : IAsyncDisposable
     /// <summary>Wallet click / arrow keys: the card the next signature uses.</summary>
     public void SelectCard(string reader) => State.Select(reader);
 
-    /// <summary>"Recitește cardul": one card (its context menu) or every card (toolbar button).</summary>
-    /// <summary>Phase TOK: recognize USB signing tokens (experimental, off by default); re-reads the inserted cards.</summary>
-    public void SetExperimentalTokens(bool on)
+    /// <summary>Disabling USB support revokes both installed clients' opt-ins, including at startup.</summary>
+    private void ApplyTokenSettings()
     {
-        Settings.ExperimentalTokensEnabled = on;
-        Settings.Save();
-        Signing.ExperimentalTokens = on;
-        if (!IsDemo) RereadCards();
+        if (!Settings.ExperimentalTokensEnabled)
+        {
+            Settings.SafeNetClientEnabled = false;
+            Settings.CryptoMateClientEnabled = false;
+        }
+        Signing.ExperimentalTokens = !IsDemo && Settings.ExperimentalTokensEnabled;
+        Signing.SafeNetClientEnabled = Signing.ExperimentalTokens && Settings.SafeNetClientEnabled;
+        Signing.CryptoMateClientEnabled = Signing.ExperimentalTokens && Settings.CryptoMateClientEnabled;
     }
 
+    private void SaveTokenSettings()
+    {
+        ApplyTokenSettings();
+        Settings.Save();
+        // Discard every previous selection and outstanding read before offering certificates again.
+        RereadCards();
+    }
+
+    public void SetExperimentalTokens(bool on)
+    {
+        if (IsDemo || Settings.ExperimentalTokensEnabled == on) return;
+        Settings.ExperimentalTokensEnabled = on;
+        SaveTokenSettings();
+    }
+
+    public void SetSafeNetClient(bool on)
+    {
+        if (IsDemo || !Settings.ExperimentalTokensEnabled || Settings.SafeNetClientEnabled == on) return;
+        Settings.SafeNetClientEnabled = on;
+        SaveTokenSettings();
+    }
+
+    public void SetCryptoMateClient(bool on)
+    {
+        if (IsDemo || !Settings.ExperimentalTokensEnabled || Settings.CryptoMateClientEnabled == on) return;
+        Settings.CryptoMateClientEnabled = on;
+        SaveTokenSettings();
+    }
+
+    /// <summary>"Recitește cardul": one card (its context menu) or every card (toolbar button).</summary>
     public void RereadCards(string? reader = null)
     {
         foreach (var card in State.Reread(reader)) _ = ReadCertificateAsync(card);
@@ -380,6 +416,7 @@ public sealed partial class AppServices : IAsyncDisposable
         {
             var inserted = _activationPolicy.Update(slots.Select(slot =>
                 new ReaderStatus(slot.Name, slot.State != SlotState.Empty, slot.State == SlotState.Mute, slot.Generation)).ToArray(), Settings);
+            Signing.UpdateReaderSlots(slots);
             if (State.IsBusy) { _pendingSlots = slots; return; }
             foreach (var card in State.ApplySlots(slots)) _ = ReadCertificateAsync(card);
             if (IsDemo && !_demoSelectionApplied)
@@ -408,13 +445,14 @@ public sealed partial class AppServices : IAsyncDisposable
             var result = await _cardData.ReadAsync(card.Reader);
             if (_disposed) return;
             if (result.Problem is { } problem) State.FailRead(card, problem);
+            else if (result.Certificates is { } choices) State.CompleteRead(card, choices);
             else if (result.Certificate is { } certificate)
             {
                 State.CompleteRead(card, certificate);
                 // Sample cards start with the same photo visible as an unlocked saved card.
                 if (IsDemo) await OpenDemoDetailsAsync(certificate);
                 // A PIN saved by a version that kept no certificate: from now on Settings names its card.
-                if (!IsDemo && Pins.Contains(certificate.Sha1)) Cards.Remember(certificate.Der);
+                if (!IsDemo && !certificate.IsUsbToken && Pins.Contains(certificate.Sha1)) Cards.Remember(certificate.Der);
             }
             if (result.Busy) State.SetBusy(true);
         }
@@ -520,11 +558,12 @@ public sealed partial class AppServices : IAsyncDisposable
                         completedInputs.Add(job.Path);
                         Record(Path.GetFileName(signed.OutputFiles.FirstOrDefault() ?? job.Path), IsDemo ? Loc.Get(OutcomeMessages.SignedActivityKey(demo: true)) : $"{Loc.Get(OutcomeMessages.SignedActivityKey(demo: false))} · {SignatureFormats.Label(job.Format)}",
                             true, signed.OutputFiles.FirstOrDefault(), signedOutput: true);
-                    }, failed: (job, error) => failures[job.Path] = DocumentFailureText(error), reason: reason);
+                    }, failed: (job, error) => failures[job.Path] = DocumentFailureText(error), reason: reason,
+                    selectedCertificate: certificate);
                 if (result.Error is { } failure) System.Runtime.ExceptionServices.ExceptionDispatchInfo.Capture(failure).Throw();
             });
-            Consent.LastRemainingAttempts = null;
-            if (!IsDemo && outputs.Count > 0) Cards.Remember(certificate.Der);
+            if (!certificate.IsUsbToken) Consent.LastRemainingAttempts = null;
+            if (!IsDemo && outputs.Count > 0 && !certificate.IsUsbToken) Cards.Remember(certificate.Der);
             return Outcome(failures.Count == 0, failures.Count == 0 ? Loc.Format(OutcomeMessages.BatchSignedKey(IsDemo), outputs.Count) : "", failed: false);
         }
         catch (CardException e) when (e.Kind == CardErrorKind.Cancelled)
@@ -534,7 +573,7 @@ public sealed partial class AppServices : IAsyncDisposable
         catch (CardException e)
         {
             Diagnostics.ShownError(e);
-            return Outcome(false, PdfFailureMessages.Text(e, Loc.Get) ?? HandleCardError(e, reader, certificate.Sha1));
+            return Outcome(false, PdfFailureMessages.Text(e, Loc.Get) ?? HandleCardError(e, reader, certificate));
         }
         catch (DocumentBatchBusyException)
         {
@@ -747,19 +786,25 @@ public sealed partial class AppServices : IAsyncDisposable
         finally { Interlocked.Decrement(ref _activeOperations); }
     }
 
-    private string HandleCardError(CardException e, string reader, string certificateSha1)
+    private string HandleCardError(CardException e, string reader, CertificateSummary certificate)
     {
         switch (e.Kind)
         {
             case CardErrorKind.WrongPin:
                 // Never auto-retry; drop the stored PIN; show the remaining attempts next time.
-                Pins.Delete(certificateSha1);
-                Consent.LastRemainingAttempts = e.RemainingAttempts;
+                if (!certificate.IsUsbToken)
+                {
+                    Pins.Delete(certificate.Sha1);
+                    Consent.LastRemainingAttempts = e.RemainingAttempts;
+                }
                 return e.RemainingAttempts is { } n ? $"{AppState.ErrorText(e.Kind)} {Loc.Format("Pin_Attempts", n)}" : AppState.ErrorText(e.Kind);
             case CardErrorKind.PinBlocked:
-                Pins.Delete(certificateSha1);
+                if (!certificate.IsUsbToken) Pins.Delete(certificate.Sha1);
                 State.MarkProblem(reader, e.Kind);
                 break;
+            case CardErrorKind.CardNotResponding when certificate.IsUsbToken:
+                State.MarkProblem(reader, e.Kind);
+                return Loc.Get("Token_EpassPinUnknown");
             case CardErrorKind.CardStateStuck:
                 State.MarkProblem(reader, e.Kind);
                 break;

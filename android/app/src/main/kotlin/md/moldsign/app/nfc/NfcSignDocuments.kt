@@ -17,6 +17,7 @@ class NfcSignDocuments(private val controller: NfcSigningController, private val
     private val reason: () -> PdfSignatureReason = { PdfSignatureReason.Standard }) {
     fun execute(items: List<SignItem>, selected: CertificateSummary?,
         identified: (CertificateSummary) -> Unit, emit: (SignDocuments.Event) -> Unit) {
+        if (selected?.isUsbToken == true) throw CardError.NoCard()
         // Read inputs before collecting a PIN or enabling the antenna.
         val inputs = items.map { data.document(it.doc) }
         val reason = reason()

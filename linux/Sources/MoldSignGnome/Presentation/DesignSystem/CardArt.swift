@@ -87,7 +87,7 @@ enum CardArt {
     /// What the face shows. Values are nil while the card is read (placeholder bars are drawn instead).
     struct Face: Equatable {
         /// `away`: the card is on a paired phone that is not connected now; one neutral line (the phone's name).
-        enum State: Equatable { case ready, reading, busy, problem(String), away(String), saved(String) }
+        enum State: Equatable { case ready, reading, chooseCertificate, busy, problem(String), away(String), saved(String) }
         var surname: String?
         var givenNames: String?
         var validUntil: String?
@@ -105,6 +105,9 @@ enum CardArt {
         var documentExpiry: String?
         var reservesDetails = false
         var carousel = false
+        var token: USBToken?
+        var tokenHolder: String?
+        var tokenCertificateCount = 0
     }
 
     // fixed palette (§0.2b)
@@ -121,6 +124,9 @@ enum CardArt {
 
     /// `font`: the widget's font description (system font family; sizes are set here, relative to W).
     static func drawIDCard(_ cr: OpaquePointer, width W: Double, height H: Double, face: Face, font: OpaquePointer?) {
+        if let token = face.token {
+            return drawUSBToken(cr, width: W, height: H, token: token, face: face, font: font)
+        }
         let corner = 0.045 * W
         roundedRect(cr, 0, 0, W, H, corner)
         cairo_save(cr)
@@ -345,6 +351,7 @@ enum CardArt {
         case .ready where chosen: (color, line) = (statusBlue, L10n.text(.ui_selected_for_signing))
         case .ready: (color, line) = (statusGreen, L10n.text(.ui_ready_to_sign))
         case .reading: (color, line) = (statusAmber, L10n.text(.ui_reading_the_card))
+        case .chooseCertificate: (color, line) = (statusAmber, L10n.text(.token_choose_certificate))
         case .busy: (color, line) = (statusBlue, L10n.text(.ui_signing))
         case .problem(let message): (color, line) = (statusRed, message)
         case .away(let phone): (color, line) = (statusGrey, phone)
@@ -395,7 +402,7 @@ enum CardArt {
 
     // MARK: - Text (Pango; the face is one accessible element, its text is described by the button's label)
 
-    private static func layout(_ cr: OpaquePointer, _ string: String, size: Double, weight: PangoWeight,
+    static func layout(_ cr: OpaquePointer, _ string: String, size: Double, weight: PangoWeight,
                                letterSpacing: Double, maxWidth: Double?, font: OpaquePointer?) -> OpaquePointer? {
         guard let layout = pango_cairo_create_layout(cr) else { return nil }
         let description = font.map { pango_font_description_copy($0) } ?? pango_font_description_from_string("Sans")
@@ -416,7 +423,7 @@ enum CardArt {
         return layout
     }
 
-    private static func measure(_ cr: OpaquePointer, _ string: String, size: Double, weight: PangoWeight,
+    static func measure(_ cr: OpaquePointer, _ string: String, size: Double, weight: PangoWeight,
                                 letterSpacing: Double = 0, font: OpaquePointer?) -> (w: Double, h: Double) {
         guard let layout = layout(cr, string, size: size, weight: weight, letterSpacing: letterSpacing,
                                   maxWidth: nil, font: font) else { return (0, 0) }
@@ -427,7 +434,7 @@ enum CardArt {
     }
 
     @discardableResult
-    private static func text(_ cr: OpaquePointer, _ string: String, x: Double, y: Double, size: Double,
+    static func text(_ cr: OpaquePointer, _ string: String, x: Double, y: Double, size: Double,
                              weight: PangoWeight, color: RGB, maxWidth: Double? = nil, letterSpacing: Double = 0,
                              font: OpaquePointer?) -> (w: Double, h: Double) {
         guard let layout = layout(cr, string, size: size, weight: weight, letterSpacing: letterSpacing,
