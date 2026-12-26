@@ -13,9 +13,22 @@ public sealed class AppPreferences
     [DataMember] public bool ShowWindowAtLogin { get; set; }
     [DataMember] public bool OpenOnCard { get; set; }
     [DataMember] public string OutputDirectory { get; set; } = DefaultOutput;
-    [DataMember] public bool ExperimentalTokens { get; set; }
+    private bool? _experimentalTokens;
+    [DataMember] public bool ExperimentalTokens
+    {
+        get => _experimentalTokens ?? true;
+        set => _experimentalTokens = value;
+    }
     [DataMember] public bool SafeNetClient { get; set; }
     [DataMember] public bool CryptoMateClient { get; set; }
+
+    [OnDeserialized]
+    private void RestoreClientPermissions(StreamingContext _)
+    {
+        // DataContractSerializer skips initializers. A missing USB switch enables native drivers only.
+        if (_experimentalTokens != true) SafeNetClient = CryptoMateClient = false;
+    }
+
     [DataMember] public bool VisibleStamp { get; set; }
     [DataMember] public bool ShowAppName { get; set; } = true;
     [DataMember] public string StampEmblem { get; set; } = "coat-of-arms";

@@ -555,21 +555,31 @@ final class AppControllerTests: GnomeTestCase {
         XCTAssertEqual(h.bridge.starts, 2)
     }
 
-    func testExperimentalTokensFollowTheSetting() {
+    func testExperimentalTokensFollowTheSetting() throws {
         let service = SigningService()
         let h = make(service: service)
-        XCTAssertFalse(h.controller.settings.experimentalTokensEnabled)
-        XCTAssertFalse(service.experimentalTokens, "off by default")
-        h.controller.setExperimentalTokensEnabled(true)
         XCTAssertTrue(h.controller.settings.experimentalTokensEnabled)
         XCTAssertTrue(service.experimentalTokens)
+        XCTAssertFalse(service.safeNetClientEnabled)
+        XCTAssertFalse(service.cryptoMateClientEnabled)
+        for json in ["{}", #"{"safeNetClientEnabled":true,"cryptoMateClientEnabled":true}"#] {
+            let settings = try JSONDecoder().decode(AppSettings.self, from: Data(json.utf8))
+            XCTAssertTrue(settings.experimentalTokensEnabled)
+            XCTAssertFalse(settings.safeNetClientEnabled)
+            XCTAssertFalse(settings.cryptoMateClientEnabled)
+        }
         h.controller.setExperimentalTokensEnabled(false)
         XCTAssertFalse(service.experimentalTokens)
+        let saved = try JSONEncoder().encode(h.settings.value)
+        XCTAssertFalse(try JSONDecoder().decode(AppSettings.self, from: saved).experimentalTokensEnabled)
+        h.controller.setExperimentalTokensEnabled(true)
+        XCTAssertTrue(service.experimentalTokens)
     }
 
     func testSafeNetClientRequiresBothOptInsAndInvalidatesPriorPicker() throws {
         let service = SigningService()
         let h = make(service: service)
+        h.controller.setExperimentalTokensEnabled(false)
         let choices = Fixtures.safeNetClientChoices
         h.cardData.multiple[Fixtures.readers[0]] = choices
         XCTAssertFalse(try JSONDecoder().decode(AppSettings.self, from: Data("{}".utf8)).safeNetClientEnabled)
@@ -599,6 +609,7 @@ final class AppControllerTests: GnomeTestCase {
     func testCryptoMateClientNeedsIndependentOptInAndRevocationInvalidatesThePicker() throws {
         let h = make()
         let service = h.controller.service
+        h.controller.setExperimentalTokensEnabled(false)
         let choices = Fixtures.cryptoMateChoices
         h.cardData.multiple[Fixtures.readers[0]] = choices
         for json in ["{}", #"{"cryptoMateClientEnabled":true}"#,
@@ -687,7 +698,7 @@ final class AppControllerTests: GnomeTestCase {
         h.cardData.certificates[Fixtures.readers[0]] = cert
         h.cardData.stored.insert(cert.sha1Hex)
         h.vault.stored[cert.sha1Hex] = "stale"
-        h.controller.setExperimentalTokensEnabled(true)
+        h.controller.rereadCards()
         if cert.isSafeNetClient { h.controller.setSafeNetClientEnabled(true) }
         if cert.isCryptoMateClient { h.controller.setCryptoMateClientEnabled(true) }
         return h
@@ -844,7 +855,7 @@ final class AppControllerTests: GnomeTestCase {
         let h = make()
         let choices = Fixtures.tokenChoices
         h.cardData.multiple[Fixtures.readers[0]] = choices
-        h.controller.setExperimentalTokensEnabled(true)
+        h.controller.rereadCards()
         let card = try XCTUnwrap(h.controller.selectedCard)
         let file = try pdf()
         h.controller.addFiles([file.path])
@@ -899,7 +910,7 @@ final class AppControllerTests: GnomeTestCase {
     private func checkTokenBrowserBinding(choices: [SigningService.CertificateSummary], input: String) throws {
         let h = make()
         h.cardData.multiple[Fixtures.readers[0]] = choices
-        h.controller.setExperimentalTokensEnabled(true)
+        h.controller.rereadCards()
         if choices[1].isSafeNetClient || choices[1].isCryptoMateClient { h.controller.setSafeNetClientEnabled(true) }
         if choices[1].isCryptoMateClient { h.controller.setCryptoMateClientEnabled(true) }
         let card = try XCTUnwrap(h.controller.selectedCard)

@@ -1,7 +1,7 @@
 namespace MoldSign.Core;
 
 /// <summary>
-/// USB signing tokens recognized by ATR (Phase TOK, experimental, off by default). Port of the Swift
+/// USB signing tokens recognized by ATR (Phase TOK, experimental). Port of the Swift
 /// <c>TokenRecognition.swift</c>; the table mirrors <c>spec/tokens/token-families.json</c>, whose ATRs come from the
 /// token modules of MoldSign Desktop Suite 2.4.12. The family mask alone never authorizes an operation.
 /// The signing drivers separately check supported product profiles and the card's public files.

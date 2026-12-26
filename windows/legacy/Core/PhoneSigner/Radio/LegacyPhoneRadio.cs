@@ -75,7 +75,8 @@ internal sealed class RadioCentral(ILegacyRadio radio) : IPhoneSignerCentral
         {
             lock (_gate)
                 if (_current == session) _current = null;
-            session.Stop();
+            // Only the worker knows when the adapter has stopped waiting on the token's handle.
+            session.Dispose();
         }
     }
 
@@ -154,27 +155,45 @@ internal sealed class RadioCentral(ILegacyRadio radio) : IPhoneSignerCentral
     }
 }
 
-internal sealed class RadioSession(RadioCentral owner)
+internal sealed class RadioSession : IDisposable
 {
+    private readonly RadioCentral _owner;
+    private readonly object _lifetime = new();
     private readonly CancellationTokenSource _stop = new();
     private PhoneSignerAvailability _last;
     internal RadioConnection? Connection;
-    internal CancellationToken Token => _stop.Token;
+    internal CancellationToken Token { get; }
+
+    internal RadioSession(RadioCentral owner)
+    {
+        _owner = owner;
+        Token = _stop.Token;
+    }
+
     internal void Ready() => Report(PhoneSignerAvailability.Ready);
     internal void Report(PhoneSignerAvailability availability)
     {
         if (_last == availability) return;
         _last = availability;
-        owner.Report(this, availability);
+        _owner.Report(this, availability);
     }
-    internal bool Eligible(string peer) => owner.Eligible(this, peer);
-    internal RadioConnection Attach(string peer) => owner.Attach(this, peer);
-    internal void Failed(string peer) => owner.Failed(this, peer);
+    internal bool Eligible(string peer) => _owner.Eligible(this, peer);
+    internal RadioConnection Attach(string peer) => _owner.Attach(this, peer);
+    internal void Failed(string peer) => _owner.Failed(this, peer);
 
     internal void Stop()
     {
-        _stop.Cancel();
+        // Central.Stop may have captured this session just before the worker exited.
+        // The cached token can still report cancellation after its source was disposed.
+        lock (_lifetime)
+            if (!Token.IsCancellationRequested) _stop.Cancel();
         Connection?.Close();
+    }
+
+    public void Dispose()
+    {
+        try { Stop(); }
+        finally { lock (_lifetime) _stop.Dispose(); }
     }
 }
 

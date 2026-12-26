@@ -1,7 +1,7 @@
 ---
 hide_table_of_contents: true
 title: Считыватели, токены и адаптеры
-description: Сравните считыватели и экспериментальные USB-токены eSemnBun, найдите официальные драйверы и требования, выберите адаптер USB-C или Lightning.
+description: Считыватель для нового электронного удостоверения и пять экспериментальных USB-токенов. Совместимость, драйверы и адаптеры USB-C и Lightning.
 ---
 
 import DevicesGuide from '@site/src/components/DevicesGuide';

@@ -98,7 +98,7 @@ internal static class FrameworkMcp
     }
 
     // Job.Cancel is under its state lock. Never invoke the UI cancellation handler on that thread.
-    internal static Task CancelAsync(this CancellationTokenSource source) => Task.Run(() => source.Cancel());
+    internal static Task CancelAsync(this CancellationTokenSource source) => Task.Run(() => source.Cancel(), CancellationToken.None);
 
     internal static async Task IgnoreErrors(Task task)
     {

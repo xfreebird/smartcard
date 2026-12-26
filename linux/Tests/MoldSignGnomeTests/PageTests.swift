@@ -309,7 +309,7 @@ final class PageTests: GnomeTestCase {
     private func checkTokenWallet(choices: [SigningService.CertificateSummary]) throws {
         let (h, main) = window(cards: 1)
         h.cardData.multiple[Fixtures.readers[0]] = choices
-        h.controller.setExperimentalTokensEnabled(true)
+        h.controller.rereadCards()
         if choices[0].isCryptoMateClient { h.controller.setCryptoMateClientEnabled(true) }
         GTKTest.pump()
         let wallet = main.signPage.wallet.root

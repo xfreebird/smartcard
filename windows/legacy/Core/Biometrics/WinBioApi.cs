@@ -6,18 +6,31 @@ namespace MoldSign.Core;
 // Windows SDK winbio_types.h. Both the identity tag and SID length are ULONG.
 // The SID occupies the fixed-size union in WINBIO_IDENTITY on both architectures.
 [StructLayout(LayoutKind.Sequential, Pack = 4)]
-internal unsafe struct WinBioIdentity
+internal struct WinBioIdentity
 {
+    private const int SidOffset = 8, SidCapacity = 68; // SECURITY_MAX_SID_SIZE
+
+    // Same inline layout as a fixed-size byte field. No managed array inside the native union.
+    [StructLayout(LayoutKind.Sequential, Pack = 1, Size = SidCapacity)]
+    internal struct SidBuffer
+    {
+        internal byte First;
+    }
+
     internal uint Type, Size;
-    internal fixed byte Sid[68]; // SECURITY_MAX_SID_SIZE
+    internal SidBuffer Sid;
 
     internal static WinBioIdentity FromSid(byte[] sid)
     {
-        if (sid.Length is < 12 or > 68 || sid[0] != 1 || sid.Length != 8 + 4 * sid[1])
+        if (sid.Length is < 12 or > SidCapacity || sid[0] != 1 || sid.Length != 8 + 4 * sid[1])
             throw new InvalidDataException();
-        var identity = new WinBioIdentity { Type = 3, Size = (uint)sid.Length }; // WINBIO_ID_TYPE_SID
-        for (int i = 0; i < sid.Length; ++i) identity.Sid[i] = sid[i];
-        return identity;
+        var box = new WinBioIdentity[1]; // Zero-pad the unused bytes of the SID.
+        box[0].Type = 3; // WINBIO_ID_TYPE_SID
+        box[0].Size = (uint)sid.Length;
+        var raw = MemoryMarshal.AsBytes(box.AsSpan());
+        if (raw.Length != SidOffset + SidCapacity) throw new InvalidOperationException();
+        sid.AsSpan().CopyTo(raw.Slice(SidOffset, SidCapacity));
+        return box[0];
     }
 }
 

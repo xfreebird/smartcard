@@ -35,8 +35,8 @@ internal sealed class VerificationPage : StackPanel
         var clear = Ui.Button("Șterge rezultatele", Clear);
         AutomationProperties.SetAutomationId(clear, "VerifyClearResults");
         _drop = Ui.DropZone("Trage documentele aici", "Alege un PDF semnat sau o semnătură XML. Pentru o semnătură separată, adaugă și documentele originale.", "Alege fișiere…",
-            () => Choose(), OpenFiles);
-        _compact = Ui.Row(Ui.DropZone("Trage aici alte documente", "", "Alege fișiere…", () => Choose(), OpenFiles, compact: true), clear);
+            async () => await ChooseAsync(), OpenFiles);
+        _compact = Ui.Row(Ui.DropZone("Trage aici alte documente", "", "Alege fișiere…", async () => await ChooseAsync(), OpenFiles, compact: true), clear);
         _notice.Margin = new Thickness(0, 10, 0, 0);
         Children.Add(_drop);
         Children.Add(_compact);
@@ -70,7 +70,7 @@ internal sealed class VerificationPage : StackPanel
 
     // Never follow a URI from a signature. Every original belongs to one specific XML and
     // must come from an explicit selection, even when its name matches a file in the queue.
-    private void Choose(Document? xml = null)
+    private async Task ChooseAsync(Document? xml = null)
     {
         _notice.Visibility = Visibility.Collapsed;
         var picker = new OpenFileDialog
@@ -97,7 +97,7 @@ internal sealed class VerificationPage : StackPanel
             }
             xml.Originals.Clear();
             xml.Originals.AddRange(next);
-            Verify(xml);
+            await VerifyAsync(xml);
         }
         catch (Exception) { OpenError(); }
     }
@@ -125,7 +125,9 @@ internal sealed class VerificationPage : StackPanel
                 _drop.Visibility = Visibility.Collapsed;
                 _compact.Visibility = Visibility.Visible;
             }
-            Verify(file);
+            // Enqueue every row immediately, including duplicate submissions from a later drop.
+            // VerifyAsync owns error reporting and serializes the bounded validation work.
+            _ = VerifyAsync(file);
         }
     }
 
@@ -137,15 +139,17 @@ internal sealed class VerificationPage : StackPanel
     }
 
     // Bound memory to one active validator. Ignore late results after removal, replacement or clear.
-    private async void Verify(Document file)
+    private async Task VerifyAsync(Document file)
     {
         var version = ++file.Version;
         bool Current() => version == file.Version && _files.TryGetValue(file.Path, out var current) && current == file;
         var originals = file.Originals.ToArray();
-        Show(file, "time", Ui.Muted, Ui.Text("Se verifică…", 13, Ui.Muted));
-        await _worker.WaitAsync();
+        var acquired = false;
         try
         {
+            Show(file, "time", Ui.Muted, Ui.Text("Se verifică…", 13, Ui.Muted));
+            await _worker.WaitAsync();
+            acquired = true;
             if (!Current()) return;
             var reports = await Task.Run(() => LegacyVerification.VerifyFile(file.Path, originals));
             if (!Current()) return;
@@ -188,7 +192,7 @@ internal sealed class VerificationPage : StackPanel
                     : DocumentFileActions.UnavailableMessage(missing), 13, Ui.Danger));
             }
         }
-        finally { _worker.Release(); }
+        finally { if (acquired) _worker.Release(); }
     }
 
     private void Launch(string path, bool reveal) => DocumentFileActions.Open(path, reveal, Notify);
@@ -212,7 +216,7 @@ internal sealed class VerificationPage : StackPanel
         var actions = new StackPanel { Orientation = Orientation.Horizontal };
         actions.Children.Add(Ui.IconButton("open", "Deschide", () => Launch(file.Path, false)));
         actions.Children.Add(Ui.IconButton("folder", "Arată în Explorer", () => Launch(file.Path, true)));
-        actions.Children.Add(Ui.IconButton("refresh", "Verifică", () => Verify(file)));
+        actions.Children.Add(Ui.IconButton("refresh", "Verifică", async () => await VerifyAsync(file)));
         actions.Children.Add(Ui.IconButton("remove", "Elimină fișierul", () => Remove(file)));
         var heading = Ui.Row(new DockPanel
         {
@@ -229,7 +233,7 @@ internal sealed class VerificationPage : StackPanel
                     string.Join(", ", missing.Select(Display)), 13, Ui.Warning, true));
             foreach (var original in file.Originals)
             {
-                var remove = Ui.IconButton("remove", "Elimină fișierul", () => { file.Originals.Remove(original); Verify(file); });
+                var remove = Ui.IconButton("remove", "Elimină fișierul", async () => { file.Originals.Remove(original); await VerifyAsync(file); });
                 var name = Ui.Text("", 13);
                 name.Text = Display(Path.GetFileName(original));
                 name.ToolTip = original;
@@ -239,7 +243,7 @@ internal sealed class VerificationPage : StackPanel
                 AutomationProperties.SetAutomationId(originalLocation, "VerificationOriginalPath");
                 refs.Children.Add(Ui.Row(new StackPanel { Children = { name, originalLocation } }, remove));
             }
-            var choose = Ui.Button("Alege documentele semnate…", () => Choose(file));
+            var choose = Ui.Button("Alege documentele semnate…", async () => await ChooseAsync(file));
             choose.Margin = new Thickness(0, 8, 0, 0);
             refs.Children.Add(choose);
             content.Children.Add(refs);

@@ -5,7 +5,10 @@ namespace MoldSign.Core;
 /// <summary>One snapshot and live certificate check per document. No retries or device fallback.</summary>
 public sealed partial class LegacySigningService
 {
-    private static readonly object Gate = new();
+    private static readonly SemaphoreSlim ReaderGate = new(1, 1);
+    // All reader operations are synchronous. A callback on the owning thread must
+    // reject a second card operation instead of waiting on its own semaphore.
+    [ThreadStatic] private static bool _insideReader;
     private static readonly byte[] EidAtr = Hex.Decode("3BDF96008131FE4580738421E0574D44415F415350810F78");
     private readonly Func<string?, ICardTransport> _connect;
     private readonly Func<TokenFamily, ISafeNetClientProvider> _provider;
@@ -52,9 +55,25 @@ public sealed partial class LegacySigningService
 #if NET10_0_OR_GREATER
     [System.Runtime.Versioning.SupportedOSPlatform("windows")]
 #endif
-    public IReadOnlyList<SmartCardReaderInfo> Readers()
+    public IReadOnlyList<SmartCardReaderInfo> Readers() =>
+        _insideReader ? WinSCardTransport.ListReadersWithCardPresence() :
+            WithReaderGate(CancellationToken.None, WinSCardTransport.ListReadersWithCardPresence);
+
+    private static T WithReaderGate<T>(CancellationToken cancellation, Func<T> operation)
     {
-        lock (Gate) return WinSCardTransport.ListReadersWithCardPresence();
+        if (_insideReader) throw new ReaderBusyException();
+        ReaderGate.Wait(cancellation);
+        try
+        {
+            _insideReader = true;
+            cancellation.ThrowIfCancellationRequested();
+            return operation();
+        }
+        finally
+        {
+            _insideReader = false;
+            ReaderGate.Release();
+        }
     }
 
     private void RequireEnabled(TokenFamily? family)
@@ -79,11 +98,8 @@ public sealed partial class LegacySigningService
         CancellationToken cancellation = default)
     {
         if (string.IsNullOrWhiteSpace(reader) || reader.IndexOf('\0') >= 0) throw Changed();
-        if (Monitor.IsEntered(Gate)) throw new ReaderBusyException();
-        lock (Gate)
+        return WithReaderGate(cancellation, () =>
         {
-            // Another operation may have held the reader gate while this one was withdrawn.
-            cancellation.ThrowIfCancellationRequested();
             if (selected != null) Report(SigningStep.Connecting);
             cancellation.ThrowIfCancellationRequested();
             RequireEnabled(selected?.Family);
@@ -137,7 +153,7 @@ public sealed partial class LegacySigningService
                 return operation(choices, null, token);
             }
             finally { transport?.Dispose(); }
-        }
+        });
     }
 
     internal byte[] SignPdf(byte[] pdf, LegacyCertificate selected, Func<LegacyCertificate, string?> consent) =>

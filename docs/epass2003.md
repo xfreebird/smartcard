@@ -1,6 +1,6 @@
 # Feitian ePass2003 with STISC CardFS
 
-**Experimental, off by default.** The Swift, Kotlin and C# drivers support one or more signing
+**Experimental, enabled by default in the apps.** The Swift, Kotlin and C# drivers support one or more signing
 certificates on the STISC CardFS profile described below. They use the system reader or Android USB connection
 directly, without loading a FEITIAN library. Simulators exercise the signing paths. We have
 not confirmed a login or signature with these drivers on a physical token. A failed login
@@ -9,13 +9,17 @@ for hardware acceptance.
 
 ## Using a test token
 
-| Platform | Connection | Where to enable experimental USB tokens |
+Use **USB tokens (experimental)** in Diagnostics to turn native token support off or back on.
+If you turn it off, it stays off after an update. The CLI still requires explicit token options.
+On a phone or tablet, choose **Card reader** to use the USB connection.
+
+| Platform | Connection | USB token switch |
 |---|---|---|
-| macOS | PC/SC | Settings → Signing |
-| Linux | PC/SC via pcsc-lite | GNOME Preferences → Signing |
-| Windows | WinSCard | Settings → Advanced |
-| iPhone or iPad | CryptoTokenKit with a compatible USB reader | Settings → Signing, then Card reader |
-| Android | USB host, CCID | Settings → Signing, then Card reader |
+| macOS | PC/SC | Settings → Diagnostics |
+| Linux | PC/SC via pcsc-lite | GNOME Preferences → Diagnostics |
+| Windows | WinSCard | Settings → Diagnostics |
+| iPhone or iPad | CryptoTokenKit with a compatible USB reader | Settings → Diagnostics |
+| Android | USB host, CCID | Settings → Diagnostics |
 
 1. Connect the token. Check that the OS exposes a reader and that the app shows the expected
    certificate. The app reads public certificate and key metadata without a PIN. An ATR match

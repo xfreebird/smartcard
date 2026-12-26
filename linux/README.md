@@ -430,7 +430,9 @@ Swift imports the GTK headers directly. The helper layer only fills the gaps the
   queues; UI state lives on the GTK thread. The core serializes card access (one card operation at a time).
 * **Reader monitor (LNX-08).** Polls `PCSCTransport.readerStates()` every second without connecting.
   When a card appears, it reads the certificate without a PIN so the UI can greet the holder.
-* **USB tokens (experimental).** Enable **USB tokens** in Preferences and choose **Card reader** on the Sign page.
+* **USB tokens (experimental).** Native support starts on. Switch it off or back on in **Preferences → Diagnostics**.
+  The app keeps your choice. The installed SafeNet and ACS clients each require a separate opt-in.
+  Choose **Card reader** on the Sign page.
   A compatible STISC ePass2003 appears by name with a USB key illustration. If it holds several eligible
   signing certificates, choose one under the token using its expiry and SHA-256 fingerprint. A single eligible
   certificate is selected automatically. Review the certificate and enter

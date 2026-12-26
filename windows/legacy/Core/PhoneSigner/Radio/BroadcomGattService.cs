@@ -97,52 +97,38 @@ internal sealed class BroadcomGattService : IWindowsGattService
 
     private (ushort, ushort, ushort, ushort) Discover()
     {
-        ushort service = 0, write = 0, notify = 0, config = 0;
-        Enumerate(64, i =>
-        {
-            uint result = _api.Service(_address, i, out Guid uuid, out ushort handle);
-            if (result == 0 && uuid == Service)
-            {
-                if (service != 0 || handle == 0) throw new IOException();
-                service = handle;
-            }
-            return result;
-        });
-        if (service == 0) throw new IOException();
-        Enumerate(128, i =>
-        {
-            uint result = _api.Characteristic(_address, service, i, out Guid uuid, out ushort handle);
-            if (result == 0 && (uuid == WriteUuid || uuid == Notify))
-            {
-                if (handle == 0 || uuid == WriteUuid && write != 0 || uuid == Notify && notify != 0) throw new IOException();
-                if (uuid == WriteUuid) write = handle; else notify = handle;
-            }
-            return result;
-        });
-        if (write == 0 || notify == 0 || write == notify) throw new IOException();
-        Enumerate(32, i =>
-        {
-            uint result = _api.Descriptor(_address, service, notify, i, out Guid uuid, out ushort handle);
-            if (result == 0 && uuid == Configuration)
-            {
-                if (handle == 0 || config != 0) throw new IOException();
-                config = handle;
-            }
-            return result;
-        });
-        if (config == 0) throw new IOException();
+        ushort service = RequiredHandles(64, (uint i, out Guid uuid, out ushort handle) =>
+            _api.Service(_address, i, out uuid, out handle), Service)[Service];
+        var characteristics = RequiredHandles(128, (uint i, out Guid uuid, out ushort handle) =>
+            _api.Characteristic(_address, service, i, out uuid, out handle), WriteUuid, Notify);
+        ushort write = characteristics[WriteUuid], notify = characteristics[Notify];
+        if (write == notify) throw new IOException();
+        ushort config = RequiredHandles(32, (uint i, out Guid uuid, out ushort handle) =>
+            _api.Descriptor(_address, service, notify, i, out uuid, out handle), Configuration)[Configuration];
         EnsureConnected();
         return (service, write, notify, config);
     }
 
-    private void Enumerate(int maximum, Func<uint, uint> item)
+    private delegate uint ReadAttribute(uint index, out Guid uuid, out ushort handle);
+
+    // Read through ERROR_NO_MORE_ITEMS even after finding every requested UUID.
+    // A second matching record makes the profile ambiguous.
+    private Dictionary<Guid, ushort> RequiredHandles(int maximum, ReadAttribute read, params Guid[] required)
     {
+        var found = new Dictionary<Guid, ushort>();
         for (uint index = 0; index < maximum; index++)
         {
             EnsureConnected();
-            uint result = item(index);
-            if (result == 259) return;
+            uint result = read(index, out var uuid, out var handle);
+            if (result == 259)
+            {
+                if (found.Count != required.Length) throw new IOException();
+                return found;
+            }
             Check(result);
+            if (!required.Contains(uuid)) continue;
+            if (handle == 0 || found.ContainsKey(uuid)) throw new IOException();
+            found.Add(uuid, handle);
         }
         throw new IOException();
     }

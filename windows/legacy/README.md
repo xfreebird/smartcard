@@ -37,7 +37,7 @@ Before the first approval, the app captures the SHA-256 digest and options for e
 | SafeNet eToken 5110 Java | Experimental USB and SafeNet client | Token password, 4–64 printable ASCII characters |
 | ACS CryptoMate64 | Experimental USB and ACS client | User PIN, 4–64 printable ASCII characters |
 
-All three USB switches start off. Turning off experimental USB clears both client permissions. The last two rows need separately installed OS-compatible PKCS#11 middleware matching the process architecture. Only `eTPKCS11.dll` and `acospkcs11.dll`, respectively, from the process's Windows system directory are accepted. The enabled client receives the PIN. No vendor DLL or driver is bundled. See the [token profiles](../../spec/tokens/token-families.json).
+The app enables native USB profiles by default. You can turn them off in **Settings → Diagnostics** and the app remembers your choice after an update. The two installed clients start disabled and each needs separate permission. Turning off experimental USB clears both client permissions. The last two rows need separately installed OS-compatible PKCS#11 middleware matching the process architecture. Only `eTPKCS11.dll` and `acospkcs11.dll`, respectively, from the process's Windows system directory are accepted. The enabled client receives the PIN. No vendor DLL or driver is bundled. See the [token profiles](../../spec/tokens/token-families.json).
 
 Before PIN submission the service checks the live reader, ATR, exact certificate bytes and applicable key, PIN role or client binding. It checks the reader and protocol on the current connection with [SCardStatusW](https://learn.microsoft.com/en-us/windows/win32/api/winscard/nf-winscard-scardstatusw). It never switches reader or signing method on failure, automatically repeats authentication or retries a PIN. An interrupted PIN command may have consumed an attempt.
 
@@ -187,7 +187,7 @@ python3 legacy/prepare-guest.py ../.local/legacy-build
 
 Mount the resulting directory as a private read-only data disc. Keep USB and networking disconnected. The [desktop Roslyn compiler](https://www.nuget.org/packages/Microsoft.Net.Compilers.Toolset/5.6.0) uses [Framework 4.8](https://dotnet.microsoft.com/en-us/download/dotnet-framework/net48) in this build guest. Run `check.cmd x64` or `check.cmd x86` from the disc. Each invocation compiles the core, app, smoke program and CLI sequentially in a fresh temporary folder, disables compiler parallelism and runs the smoke, native rendering and CLI startup checks.
 
-For an interactive check run `MoldSign.Legacy.FrameworkSmoke.exe --desktop` in the output directory. In **Settings → Diagnostics** enable experimental USB and SafeNet. Return to **Sign**, select the fixture signer, sign the preloaded PDF using only the displayed test word and close the window after saving. The harness checks the unchanged original, detached signature and tamper rejection. Only the smoke executable contains this fixture.
+For an interactive check run `MoldSign.Legacy.FrameworkSmoke.exe --desktop` in the output directory. In **Settings → Diagnostics** check that experimental USB is on, then enable the SafeNet client. Return to **Sign**, select the fixture signer, sign the preloaded PDF using only the displayed test word and close the window after saving. The harness checks the unchanged original, detached signature and tamper rejection. Only the smoke executable contains this fixture.
 
 ## Verification status
 

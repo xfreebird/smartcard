@@ -16,6 +16,7 @@ internal sealed class PhoneController : IDisposable
     private readonly Window _owner;
     private readonly Action _changed;
     private readonly Action<string> _notify;
+    private readonly Func<LegacyPhoneAdapter, string?, PhoneSignerComputer>? _create;
     private PhoneSignerComputer? _computer;
     private bool _wanted, _disposed;
     // A language or palette change rebuilds the UI. Preserve the explicit adapter
@@ -32,11 +33,13 @@ internal sealed class PhoneController : IDisposable
     internal string Status { get; private set; } = Get("phone_settings_none");
     internal LegacyCardDetails? Current { get; private set; }
 
-    internal PhoneController(Window owner, Action changed, Action<string> notify)
+    internal PhoneController(Window owner, Action changed, Action<string> notify,
+        Func<LegacyPhoneAdapter, string?, PhoneSignerComputer>? create = null)
     {
         _owner = owner;
         _changed = changed;
         _notify = notify;
+        _create = create;
         AutomationProperties.SetAutomationId(Panel, "PhonePanel");
     }
 
@@ -48,8 +51,9 @@ internal sealed class PhoneController : IDisposable
         {
             var port = _port;
             var adapter = _adapter;
-            _computer = LegacyPhoneSigner.Create(() => LegacyPhoneRadio.Create(adapter, port),
-                new System.Windows.Threading.DispatcherSynchronizationContext(_owner.Dispatcher));
+            _computer = _create != null ? _create(adapter, port) :
+                LegacyPhoneSigner.Create(() => LegacyPhoneRadio.Create(adapter, port),
+                    new System.Windows.Threading.DispatcherSynchronizationContext(_owner.Dispatcher));
             _computer.Changed += Render;
             return true;
         }

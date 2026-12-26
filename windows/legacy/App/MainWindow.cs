@@ -222,7 +222,9 @@ internal sealed class MainWindow : Window
         ShellActions.InstallJumpList();
         _mcp?.Start();
         if (_preferences.OpenOnCard && BackgroundCardMonitor.Registered)
-            _ = Task.Run(() => BackgroundCardMonitor.Start());
+            // This independent login companion survives the main window. A card-details
+            // dialog's cancellation must not abort its bounded startup handshake.
+            _ = Task.Run(BackgroundCardMonitor.Start, CancellationToken.None);
     }
 
     private void SignerChanged()

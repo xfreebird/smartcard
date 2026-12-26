@@ -109,7 +109,7 @@ fun SignatureReasonSettings(vm: MainViewModel, enabled: Boolean) {
         color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding(start = 16.dp, end = 16.dp, bottom = 14.dp))
 }
 
-/** Phase TOK: USB signing tokens, experimental and off by default. */
+/** Phase TOK: experimental native USB signing tokens. */
 @Composable
 fun ExperimentalTokenSettings(vm: MainViewModel, enabled: Boolean) {
     var tokens by remember { mutableStateOf(vm.experimentalTokensEnabled) }

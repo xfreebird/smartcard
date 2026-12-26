@@ -87,13 +87,17 @@ class SettingsAndSigningUiTest : AppUiTest() {
     @Test fun appearanceAndDocumentPreferences() {
         launchRecreatable("cards", "settings").let { scenario ->
             assertTrue(showsTag("settings.experimentalTokens"))
-            assertFalse("USB tokens are off by default", app.container.experimentalTokens)
+            val preferences = app.getSharedPreferences("settings", Context.MODE_PRIVATE)
+            assertFalse(preferences.contains("experimentalTokens"))
+            assertTrue(app.container.experimentalTokens)
             scenario.onActivity { activity ->
                 val model = vm(activity)
+                model.experimentalTokensEnabled = false
+                assertFalse(preferences.getBoolean("experimentalTokens", true))
+                assertFalse(model.experimentalTokensEnabled)
                 model.experimentalTokensEnabled = true
                 assertTrue(app.container.experimentalTokens)
                 model.experimentalTokensEnabled = false
-                assertFalse(model.experimentalTokensEnabled)
             }
             clickTag("settings.recents")
             assertTrue(md.moldsign.app.widget.DocumentsWidget.showsRecents(app))
@@ -106,6 +110,7 @@ class SettingsAndSigningUiTest : AppUiTest() {
             compose.waitForIdle()
             assertEquals("ru", app.getSharedPreferences("settings", Context.MODE_PRIVATE).getString("widget_language", null))
             scenario.onActivity {
+                assertFalse(vm(it).experimentalTokensEnabled)
                 it.changeAppLanguage("invalid")
                 it.changeAppTheme("invalid")
                 it.changeAppTheme("dark")

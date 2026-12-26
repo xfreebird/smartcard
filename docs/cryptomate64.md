@@ -23,7 +23,7 @@ The adapters accept only known system paths. Unix installations also need a root
 
 ## First use on a test system
 
-1. In a desktop app enable experimental USB tokens and the separate ACS client option. The SafeNet option grants no ACS access. On a mobile device only identification is available.
+1. In **Diagnostics**, check that **USB tokens (experimental)** is on, then enable the separate ACS client option. Native USB support starts on. ACS access starts off and requires its own permission even if SafeNet access is enabled. Mobile devices offer identification only.
 2. Alternatively, use the [CLI](../spec/cli.md#experimental-acs-cryptomate64). Run `esemnbun readers --experimental-tokens`, then `esemnbun cert --experimental-tokens --cryptomate-client --reader "<reader name>"`. Keep the certificate listing private. The `probe` command skips all card commands on a matching ATR and never loads a client. Its `token-signing unsupported` line describes the native path.
 3. Compare the selected reader, holder, expiry and SHA-256 fingerprint locally with the issuer’s client. Only current certificates allowed by the existing MDQSign issuer and RSA signing policy qualify. A renewed certificate needs its own selection.
 4. Confirm the issuer’s user PIN policy and recovery procedure before testing one document. Each signature requires fresh approval and a fresh PIN. The application accepts 4–64 printable ASCII characters and enforces the provider’s narrower limits. It never saves this PIN. Stop after an uncertain or rejected login.

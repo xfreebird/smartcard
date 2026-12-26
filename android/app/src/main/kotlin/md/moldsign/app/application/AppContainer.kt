@@ -132,9 +132,9 @@ class AppContainer(
         }
     }
 
-    /** Phase TOK: recognize tokens and sign with supported USB token profiles (experimental, off by default). Re-reads the inserted cards. */
+    /** Native USB tokens start enabled. A change re-reads the inserted cards. */
     var experimentalTokens: Boolean
-        get() = app.getSharedPreferences("settings", 0).getBoolean(EXPERIMENTAL_TOKENS, false)
+        get() = app.getSharedPreferences("settings", 0).getBoolean(EXPERIMENTAL_TOKENS, true)
         set(value) {
             app.getSharedPreferences("settings", 0).edit { putBoolean(EXPERIMENTAL_TOKENS, value) }
             if (!isDemo) rereadCards()

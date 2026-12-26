@@ -12,12 +12,6 @@ public sealed class AppSettings : DesktopPreferences
     public bool LegacyDesktopClientEnabled { get; set; }
     /// <summary>The Sign page's "Phone" choice (spec/phone-signer.md): the card is on a paired phone.</summary>
     public bool SignWithPhone { get; set; }
-    /// <summary>Phase TOK: recognize USB signing tokens (experimental, off by default).</summary>
-    public bool ExperimentalTokensEnabled { get; set; }
-    /// <summary>Explicit additional opt-in to the installed SafeNet Authentication Client.</summary>
-    public bool SafeNetClientEnabled { get; set; }
-    /// <summary>Separate opt-in to the installed ACS client for CryptoMate64 tokens.</summary>
-    public bool CryptoMateClientEnabled { get; set; }
     internal static string PreferencesPath
     {
         get

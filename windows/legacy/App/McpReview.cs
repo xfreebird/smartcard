@@ -154,6 +154,9 @@ internal static class McpReview
     internal static Task<byte[]?> WaitForPhone(Window owner, AppMcpJob job, LegacyMcpSigning approved, LegacyPhoneSigner phone)
     {
         using var stop = new CancellationTokenSource();
+        // Either party can cancel before dispatch. Once running, SignPhone handles client
+        // withdrawal separately from the owner's stop request after handset approval.
+        using var queued = CancellationTokenSource.CreateLinkedTokenSource(stop.Token, job.Withdrawn);
         var dialog = new Window
         {
             Owner = owner, Icon = owner.Icon, ShowInTaskbar = false, Title = "eSemnBun · MCP",
@@ -197,7 +200,7 @@ internal static class McpReview
         dialog.ContentRendered += async (_, _) =>
         {
             if (result != null) return;
-            result = Task.Run(() => approved.SignPhone(phone, Stage, stop.Token));
+            result = Task.Run(() => approved.SignPhone(phone, Stage, stop.Token), queued.Token);
             // The worker propagates the actual outcome to the service, including a
             // signature that finished while the owner was closing the window.
             await Task.WhenAny(result);

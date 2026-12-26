@@ -167,7 +167,7 @@ public final class SigningService: @unchecked Sendable {
     private var clientEnabled = false
     private var cryptoMateEnabled = false
 
-    /// Experimental USB token support (Phase TOK), off by default and switched from the apps' settings.
+    /// The apps apply their native USB preference (on by default). The bare service and CLI require opt-in.
     /// Only discovery and signing accept the supported STISC USB tokens. Other recognized
     /// profiles never enter the eID authentication path while the switch is enabled.
     public var experimentalTokens: Bool {

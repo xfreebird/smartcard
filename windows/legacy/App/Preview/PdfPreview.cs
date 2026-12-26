@@ -53,7 +53,8 @@ internal sealed class PdfPreview : Grid
                 throw new ArgumentOutOfRangeException(nameof(value));
             if (value == _index) return;
             _index = value;
-            if (IsLoaded) LoadPage();
+            // Keep navigation synchronous. The worker owns its failure state and ignores stale pages.
+            if (IsLoaded) _ = LoadPageAsync();
         }
     }
 
@@ -117,7 +118,7 @@ internal sealed class PdfPreview : Grid
         _page.MouseMove += Drag;
         _page.MouseLeftButtonUp += (_, _) => _page.ReleaseMouseCapture();
         _page.KeyDown += OnPageKey;
-        Loaded += (_, _) => LoadPage();
+        Loaded += async (_, _) => await LoadPageAsync();
         Unloaded += (_, _) =>
         {
             _generation++;
@@ -128,7 +129,7 @@ internal sealed class PdfPreview : Grid
         UpdateControls();
     }
 
-    private async void LoadPage()
+    private async Task LoadPageAsync()
     {
         int generation = ++_generation, index = _index;
         IsReady = false;

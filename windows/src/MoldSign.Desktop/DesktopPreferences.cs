@@ -1,9 +1,10 @@
 using System.Text.Json;
+using System.Text.Json.Serialization;
 
 namespace MoldSign.Desktop;
 
 /// <summary>Non-secret preferences shared by the UI and independent insertion helper.</summary>
-public class DesktopPreferences
+public class DesktopPreferences : IJsonOnDeserialized
 {
     public string Language { get; set; } = "";
     public string Theme { get; set; } = "system";
@@ -25,7 +26,23 @@ public class DesktopPreferences
     public bool StampHidesAppLine { get; set; }
     /// <summary>The diagnostic log is on (spec/diagnostics.md §1, <see cref="AppDiagnostics"/>).</summary>
     public bool DiagnosticLogEnabled { get; set; }
-    [System.Text.Json.Serialization.JsonIgnore]
+    private bool? _experimentalTokensEnabled;
+    /// <summary>Native USB signing profiles are available until the user turns them off.</summary>
+    public bool ExperimentalTokensEnabled
+    {
+        get => _experimentalTokensEnabled ?? true;
+        set => _experimentalTokensEnabled = value;
+    }
+    public bool SafeNetClientEnabled { get; set; }
+    public bool CryptoMateClientEnabled { get; set; }
+
+    void IJsonOnDeserialized.OnDeserialized()
+    {
+        // Older settings without the USB switch must never grant access to an installed client.
+        if (_experimentalTokensEnabled != true) SafeNetClientEnabled = CryptoMateClientEnabled = false;
+    }
+
+    [JsonIgnore]
     public bool InsertionHelperEnabled => !DemoModeEnabled && (OpenOnCardInsertion || OpenOnReaderInsertion);
 }
 

@@ -208,6 +208,46 @@ test('download page groups standalone apps before command-line tools', () => {
   assert.equal(browser.runFrames(), 1);
 });
 
+test('Linux downloads distinguish current app, CLI and Flatpak minimums in every locale', () => {
+  browser = installBrowser({height: 0});
+  const reviewedVersion = '0.2.21';
+  const reviewedArtifacts = new Map([
+    ["esemnbun-0.2.21-linux-x86_64.tar.gz", "004ec0d658e8ef02f89b0cba0049cf5824b9484cc3ee4f569ef8e92b37c9855f"],
+    ["esemnbun-cli_0.2.21-1_amd64.deb", "2502691fc0ef329970258644cbfb08e6e51148c6daac6090bb20038f5016cd0a"],
+    ["esemnbun_0.2.21-1_amd64.deb", "6ecc44d817e5c21dc4d0fee14c6fc94a03a41b59930ea7714bf27c6656b5e850"],
+    ["esemnbun-0.2.21-1.x86_64.rpm", "a8048ee95f6cda1af1ae52747a426dcd402345b8cd050b641de6110b7b4acc98"],
+    ["eSemnBun-0.2.21.flatpak", "9eb2ce2cfbc592ce45a324e10611c698f2b5bddc44a74b66a5ea25c751efd647"],
+    ["esemnbun-cli-0.2.21-1.x86_64.rpm", "59e178d60e346640bc3e0f2db4bd386fb8ff23bad0c0d9ec9618809bc0655a14"],
+  ]);
+  // A new published Linux artifact must have its package/ABI floors checked before these labels carry forward.
+  for (const asset of release.assets.filter(asset => ['linux', 'linux-cli'].includes(asset.platform))) {
+    assert.equal(asset.version, reviewedVersion, `Recheck Linux minimums for ${asset.name}`);
+    assert.ok(reviewedArtifacts.has(asset.name), `Audit the architecture and minimums of ${asset.name}`);
+    assert.equal(asset.sha256, reviewedArtifacts.get(asset.name), `Recheck the published ELF/runtime architecture of ${asset.name}`);
+    if (asset.format !== 'FLATPAK') assert.equal(asset.architecture, 'x64', `Unaudited Linux architecture: ${asset.name}`);
+  }
+  for (const locale of ['en', 'ro', 'ru']) {
+    resetSite({locale});
+    const root = render(jsx(DownloadsPage, {}));
+    const linux = root.byId('linux');
+    const installers = root.hosts(linux.children).filter(node => node.type === 'a' && node.props.className?.startsWith('download-installer'));
+    for (const [platform, format, key] of [['linux', 'DEB', 'linuxMinimumDeb'], ['linux', 'RPM', 'linuxMinimumAppRpm'],
+      ['linux', 'FLATPAK', 'linuxMinimumFlatpak'], ['linux-cli', 'DEB', 'linuxMinimumDeb'],
+      ['linux-cli', 'RPM', 'linuxMinimumCliRpm'], ['linux-cli', 'TAR.GZ', 'linuxMinimumCliArchive']]) {
+      const asset = release.assets.find(asset => asset.platform === platform && asset.format === format);
+      const item = installers.find(node => node.props.title === asset?.name);
+      assert.ok(item, `${platform}: ${format}`);
+      assert.ok(textOf(item).includes(catalog[key][locale]), `${locale}: ${key}`);
+    }
+    assert.ok(textOf(linux).includes(catalog.linuxMinimumScope[locale]));
+    assert.ok(catalog.linuxMinimumScope[locale].includes(reviewedVersion));
+    assert.ok(textOf(linux).includes('Ubuntu 24.04+ / Debian 13+'));
+    assert.ok(textOf(linux).includes('Fedora 40+') && textOf(linux).includes('Fedora 39+'));
+    assert.ok(textOf(linux).includes('GNOME 51'));
+    root.unmount();
+  }
+});
+
 test('published compatibility files have a separate localized card and one Windows counter', () => {
   browser = installBrowser({height: 0});
   const assets = ['x86', 'x64'].map(architecture => ({

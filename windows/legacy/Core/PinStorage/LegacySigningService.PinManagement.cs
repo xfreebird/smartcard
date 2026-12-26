@@ -67,12 +67,10 @@ public sealed partial class LegacySigningService
             throw new CardException(CardErrorKind.NoReader, "Use the exact local reader name.");
         if (expectedDer is { Length: < 1 or > 4096 }) throw Changed();
         var frozen = (byte[]?)expectedDer?.Clone();
-        if (Monitor.IsEntered(Gate))
+        if (_insideReader)
             throw new CardException(CardErrorKind.NoCard, "The reader is busy.", innerException: new ReaderBusyException());
-        while (!Monitor.TryEnter(Gate, 100)) cancellation.ThrowIfCancellationRequested();
-        try
+        return WithReaderGate(cancellation, () =>
         {
-            cancellation.ThrowIfCancellationRequested();
             using var transport = (PinConnect ?? _connect)(reader);
             var card = new CosmoXCard(transport);
             card.RequireLocalReader(reader);
@@ -96,7 +94,6 @@ public sealed partial class LegacySigningService
             if (!live.MatchesAtr(transport.Atr)) throw Changed();
             cancellation.ThrowIfCancellationRequested();
             return operation(card, live);
-        }
-        finally { Monitor.Exit(Gate); }
+        });
     }
 }

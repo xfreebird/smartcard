@@ -58,19 +58,14 @@ public sealed partial class LegacySigningService
         if (string.IsNullOrWhiteSpace(reader) || reader.IndexOf('\0') >= 0 ||
             !TravelDocumentReader.ValidInput(documentNumber, birthDate, expiryDate))
             throw new TravelDocumentException(TravelDocumentFailure.InvalidInput);
-        if (Monitor.IsEntered(Gate)) throw new TravelDocumentException(TravelDocumentFailure.ReaderBusy);
-        // A different operation may be awaiting approval. Cancellation must still
-        // work while waiting for the gate, before an exclusive reader is opened.
-        while (!Monitor.TryEnter(Gate, 100)) cancellation.ThrowIfCancellationRequested();
-        try
+        if (_insideReader) throw new TravelDocumentException(TravelDocumentFailure.ReaderBusy);
+        return WithReaderGate(cancellation, () =>
         {
-            cancellation.ThrowIfCancellationRequested();
             var document = IdentityDocumentConnection.Read(connect, reader, matchesCertificate,
                 documentNumber, birthDate, expiryDate, cancellation);
             cancellation.ThrowIfCancellationRequested();
             return document;
-        }
-        finally { Monitor.Exit(Gate); }
+        });
     }
 
     // SCardStatusW checks reader name, negotiated protocol and current ATR on the

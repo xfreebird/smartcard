@@ -1,150 +1,353 @@
 import './support/register.mjs';
 import {test} from 'node:test';
 import assert from 'node:assert/strict';
-import {readFile} from 'node:fs/promises';
+import {readFile, stat} from 'node:fs/promises';
 import {jsx, render, textOf} from './support/react.mjs';
 
-const json = async file => JSON.parse(await readFile(new URL(`../src/data/${file}`, import.meta.url), 'utf8'));
+const website = new URL('../', import.meta.url);
+const json = async file => JSON.parse(await readFile(new URL(`src/data/${file}`, website), 'utf8'));
 const references = await json('device-product-sources.json');
-const copies = Object.fromEntries(await Promise.all(['en', 'ro', 'ru'].map(async locale => [locale, await json(`device-copy-${locale}.json`)])));
+const locales = ['en', 'ro', 'ru'];
+const copies = Object.fromEntries(await Promise.all(locales.map(async locale => [locale, await json(`device-copy-${locale}.json`)])));
 const {default: DevicesGuide} = await import('../src/components/DevicesGuide.jsx');
+const {sources, assets, products} = references;
 
 // Structure of a copy file without its wording: keys, list lengths and where text sits.
 const shape = value => Array.isArray(value) ? value.map(shape)
  : value && typeof value === 'object' ? Object.fromEntries(Object.entries(value).map(([key, child]) => [key, shape(child)]))
  : typeof value;
-// Identifiers that survive translation and carry the compatibility facts.
-const facts = ['CosmoX', 'miniLector POCKET EVO', 'miniLector EVO', 'ACR39U', 'CardFS', 'IDPrime MD 930, 930 Plus', 'Fusion', 'Java',
- 'SafeNet Authentication Client', 'PKCS#11', 'Mac App Store', 'MDQSign', 'mdtrustca', 'OTG', 'Flatpak', 'x86', 'x64', 'Windows RT', 'ARM',
- '7601', '9200', '9600', 'KB2533623', 'KB2919355', '4.6.1', '4.6.2', '4.8', 'Windows 7 SP1 x64', 'Windows 10+', 'macOS 15+'];
+const words = text => text.split(/\s+/).filter(word => /[\p{L}\p{N}]/u.test(word));
+// What a visitor reads before opening anything: a collapsed section contributes only its summary.
+const visible = (node, skip = () => false) => typeof node === 'string' ? node
+ : skip(node) ? ''
+ : (node.type === 'details' ? node.children.filter(child => child.type === 'summary') : node.children).map(child => visible(child, skip)).join(' ');
+const inside = ([px, py], polygon) => polygon.reduce((hit, [x1, y1], index) => {
+ const [x2, y2] = polygon[(index + 1) % polygon.length];
+ return (y1 > py) !== (y2 > py) && px < (x2 - x1) * (py - y1) / (y2 - y1) + x1 ? !hit : hit;
+}, false);
 
-test('product references stay on official sites and identify downloads separately from clients', () => {
- const official = ['bit4id.com', 'acs.com.hk', 'semnatura.md', 'ftsafe.com', 'thalesgroup.com', 'apple.com', 'microsoft.com'];
- for (const [id, source] of Object.entries(references.sources)) {
-  const url = new URL(source.url);
-  assert.equal(url.protocol, 'https:', id);
-  assert.ok(official.some(domain => url.hostname === domain || url.hostname.endsWith(`.${domain}`)), id);
+const lineup = [
+ ['minilector-pocket-evo', 'bit4id miniLector POCKET EVO', 'reader', 'USB-A', 'tested'],
+ ['epass2003', 'FEITIAN ePass2003', 'token', 'USB-A', 'experimental'],
+ ['fusion-type-a', 'SafeNet eToken Fusion Type A', 'token', 'USB-A', 'experimental'],
+ ['fusion-type-c', 'SafeNet eToken Fusion Type C', 'token', 'USB-C', 'experimental'],
+ ['etoken-5110', 'SafeNet eToken 5110', 'token', 'USB-A', 'experimental'],
+ ['cryptomate64', 'ACS CryptoMate64', 'token', 'USB-A', 'experimental'],
+];
+const ids = lineup.map(([id]) => id);
+// Identifiers that survive translation and carry the compatibility limits. They live in the collapsed sections.
+const facts = ['CosmoX', 'miniLector POCKET EVO', 'miniLector EVO', 'ACR39U', 'MoldSign', 'CardFS', 'IDPrime MD 930, 930 Plus', '940', 'Fusion', 'Java',
+ 'SafeNet Authentication Client', 'FIDO', 'NFC', 'ACOS5-64 v2', 'PKCS#11', 'Nano, T2', 'Mac App Store', 'Flatpak', 'MDQSign', 'mdtrustca', 'OTG', 'CCID',
+ 'PC/SC', 'USB 3', 'x86', 'x64', 'Windows RT', 'ARM', '7601', '9200', '9600', 'KB2533623', 'KB2919355', '4.6.1', '4.6.2', '4.8', 'Windows 7 SP1 x64',
+ 'Windows 7+', 'Windows 8+', 'Windows 10+'];
+const collapsedOnly = ['CosmoX', 'CardFS', 'ACOS5-64', 'MDQSign', 'Flatpak', 'KB2533623', 'KB2919355'];
+
+test('references stay on official sites and record where every product photo comes from', async () => {
+ const official = ['bit4id.com', 'acs.com.hk', 'semnatura.md', 'asp.gov.md', 'ftsafe.com', 'thalesgroup.com', 'apple.com', 'microsoft.com'];
+ const trusted = address => {
+  const url = new URL(address);
+  return url.protocol === 'https:' && official.some(domain => url.hostname === domain || url.hostname.endsWith(`.${domain}`));
+ };
+ for (const [id, source] of Object.entries(sources)) assert.ok(trusted(source.url) && source.label, id);
+ assert.equal(sources['acr39u-drivers'].kind, 'driver');
+ assert.equal(sources.sac.kind, 'middleware');
+ assert.equal(sources['acs-client'].kind, 'middleware');
+ assert.equal(new URL(sources.sac.url).hostname, 'cpl.thalesgroup.com');
+ for (const id of ['asp-reader-program', 'asp-reader-faq']) assert.equal(new URL(sources[id].url).hostname, 'www.asp.gov.md', id);
+ assert.equal(new URL(sources.fusion.url).pathname, '/access-management/authenticators/etoken-fusion');
+ assert.equal(sources.stisc.url, 'https://semnatura.md/productsdownloads');
+ assert.equal(sources['stisc-offices'].url, 'https://semnatura.md/offices');
+
+ // Exactly one reader and five separate tokens, each with its own official photograph.
+ assert.deepEqual(products.map(product => [product.id, product.name, product.kind, product.connector, product.status]), lineup);
+ for (const product of products) {
+  const asset = assets[product.asset];
+  assert.ok(asset, product.id);
+  assert.ok(trusted(asset.origin) && asset.credit && asset.note, product.id);
+  assert.match(asset.file, /^\/img\/devices\/[\w-]+\.(jpg|png|webp)$/, product.id);
+  assert.ok(asset.width > 0 && asset.height > 0, product.id);
+  assert.ok((await stat(new URL(`static${asset.file}`, website))).size > 0, product.id);
+  assert.equal(Boolean(product.figure), Boolean(asset.figures), product.id);
+  for (const {role, source} of product.links) assert.ok(sources[source] && role, `${product.id}: ${source}`);
+  if (product.client) assert.equal(sources[product.client].kind, 'middleware', product.id);
  }
- assert.equal(references.sources['acr39u-drivers'].kind, 'driver');
- assert.equal(references.sources.sac.kind, 'middleware');
- assert.equal(references.sources['acs-client'].kind, 'middleware');
+ const shared = products.filter(product => product.asset === 'fusion-series').map(product => product.id);
+ assert.deepEqual(shared, ['fusion-type-a', 'fusion-type-c']);
+ assert.equal(new Set(products.map(product => `${product.asset}#${product.figure || ''}`)).size, 6);
+ assert.equal(assets['etoken-5110'].file, '/img/devices/etoken-5110.png');
+ assert.match(assets['etoken-5110'].origin, /SafeNet-eToken-5110\.png$/);
+ assert.equal(new URL(assets['minilector-pocket-evo'].origin).hostname, 'semnatura.md');
+ assert.deepEqual(products.filter(product => product.client).map(product => [product.id, product.client]), [['etoken-5110', 'sac'], ['cryptomate64', 'acs-client']]);
 });
 
-test('all languages preserve the evidence levels and supported profile boundaries', () => {
+test('the two Fusion cards frame different tokens of the manufacturer photograph', () => {
+ const image = assets['fusion-series'];
+ assert.equal(image.page, sources.fusion.url);
+ assert.deepEqual([image.width, image.height], [900, 630]);
+ const {'type-a': a, 'type-c': c} = image.figures;
+ const centre = crop => [(crop.x + crop.width / 2) / image.width * 100, (crop.y + crop.height / 2) / image.height * 100];
+ for (const crop of [a, c]) {
+  assert.ok(crop.x >= 0 && crop.y >= 0 && crop.x + crop.width <= image.width && crop.y + crop.height <= image.height);
+  assert.ok(crop.clip.length >= 3 && crop.clip.every(([x, y]) => x >= 0 && x <= 100 && y >= 0 && y <= 100));
+  // The mask keeps the framed token and never reaches the NFC token in the middle of the photograph.
+  assert.ok(inside(centre(crop), crop.clip));
+  assert.ok(!inside([50, 50], crop.clip));
+ }
+ // Type A sits bottom left, Type C top right; neither mask keeps the other token.
+ assert.ok(centre(a)[0] < 50 && centre(a)[1] > 50);
+ assert.ok(centre(c)[0] > 50 && centre(c)[1] < 50);
+ assert.ok(a.clip.every(([x, y]) => x <= 50 && y >= 50));
+ assert.ok(c.clip.every(([x]) => x >= 45));
+ assert.ok(!inside(centre(c), a.clip) && !inside(centre(a), c.clip));
+});
+
+test('all languages share one short schema and keep the limits in the collapsed sections', async () => {
  const {sourceLabels: _, ...english} = copies.en;
  for (const [locale, copy] of Object.entries(copies)) {
   const {sourceLabels, ...content} = copy;
   assert.deepEqual(shape(content), shape(english), locale);
-  for (const id of Object.keys(sourceLabels)) assert.ok(references.sources[id], `${locale}: ${id}`);
-  assert.deepEqual(copy.readerSummaries.map(summary => summary.status), ['tested', 'candidate'], locale);
-  assert.deepEqual(copy.readerRows.map(row => row.status), ['tested', 'candidate', 'candidate'], locale);
-  assert.deepEqual(copy.tokenRows.map(row => [row.status, row.path]),
-   [['experimental', 'native'], ['experimental', 'native'], ['installed', 'client'], ['installed', 'client']], locale);
-  assert.deepEqual(copy.tokenRows.map(row => Boolean(row.flag)), [false, false, false, true], locale);
-  for (const rows of ['readerRows', 'tokenRows']) {
-   assert.deepEqual(copy[rows].map(row => row.links), copies.en[rows].map(row => row.links), `${locale}: ${rows}`);
+  for (const id of Object.keys(sourceLabels)) assert.ok(sources[id], `${locale}: ${id}`);
+  assert.deepEqual(Object.keys(copy.products), ids, locale);
+  assert.deepEqual(Object.keys(copy.devicesTable.rows), ids, locale);
+  for (const product of products) {
+   const {alt, note} = copy.products[product.id];
+   assert.ok(copy.kinds[product.kind] && copy.status[product.status], `${locale}: ${product.id}`);
+   for (const flag of product.flags) assert.ok(copy.flags[flag], `${locale}: ${flag}`);
+   for (const {role} of product.links) assert.ok(copy.roles[role], `${locale}: ${role}`);
+   // Cards carry a photo description and at most one short sentence.
+   assert.ok(alt.includes(product.name.split(' ').at(-1)), `${locale}: ${product.id}`);
+   assert.ok(words(note).length <= 12 && (note.match(/[.!?]/g) || []).length <= 1, `${locale}: ${product.id}`);
   }
-  for (const row of [...copy.readerRows, ...copy.tokenRows]) {
-   assert.ok(copy[row.status], row.name);
-   for (const id of row.links) {
-    assert.ok(references.sources[id], `${locale}: ${id}`);
-    assert.ok(copy.kinds[references.sources[id].kind], `${locale}: ${id}`);
-   }
+  assert.match(copy.products['fusion-type-a'].alt, /Type A.*USB-A/);
+  assert.match(copy.products['fusion-type-c'].alt, /Type C.*USB-C/);
+  assert.equal(copy.devicesTable.headings.length, 3, locale);
+  assert.equal(copy.systemsTable.headings.length, 3, locale);
+  assert.equal(copy.systemsTable.rows.length, 5, locale);
+  const systems = JSON.stringify(copy.systemsTable.rows);
+  for (const requirement of ['Windows 10+', 'macOS 15+', 'iOS / iPadOS 17+', 'OTG', 'PC/SC']) assert.ok(systems.includes(requirement), `${locale}: ${requirement}`);
+  const linuxApp = copy.systemsTable.rows.at(-1);
+  assert.match(linuxApp.needs, /DEB\/RPM/, locale); // These package floors do not establish a Flatpak host minimum.
+  for (const floor of ['Ubuntu 24.04+', 'Debian 13+', 'Fedora 40+']) assert.ok(linuxApp.needs.includes(floor), `${locale}: ${floor}`);
+  for (const requirement of ['CLI RPM', 'Fedora 39+', 'Flatpak', 'GNOME 51', 'PC/SC']) assert.ok(copy.details.software.points[5].includes(requirement), `${locale}: ${requirement}`);
+  assert.deepEqual(Object.keys(copy.details), ['reader', 'tokens', 'certificates', 'software', 'legacy', 'adapters'], locale);
+  for (const [index, markers] of [['Windows 7 SP1', '7601', 'KB2533623'], ['Windows 8 ', '9200', '4.6.2'], ['Windows 8.1', '9600', 'KB2919355']].entries()) {
+   const group = JSON.stringify(copy.details.legacy.groups[index]);
+   for (const marker of [...markers, '4.6.1']) assert.ok(group.includes(marker), `${locale}: ${marker}`);
   }
-  assert.equal(copy.readerHeadings.length, 4, locale);
-  assert.equal(copy.tokenHeadings.length, 5, locale);
-  assert.equal(copy.legacyRows.length, 3, locale);
-  assert.deepEqual(copy.legacyRows.map(row => row.name), ['Windows 7 SP1', 'Windows 8', 'Windows 8.1'], locale);
-  for (const [index, marker] of [['7601', 'KB2533623'], ['9200', '4.6.2'], ['9600', 'KB2919355']].entries()) {
-   const row = JSON.stringify(copy.legacyRows[index]);
-   assert.ok(row.includes(marker[0]) && row.includes(marker[1]) && row.includes('4.6.1'), `${locale}: ${marker}`);
-  }
-  const tokenNames = copy.tokenRows.map(row => row.name).join(' ');
-  assert.match(tokenNames, /930 Plus \/ 940/);
-  assert.match(tokenNames, /ACOS5-64 v2/);
-  assert.equal(copy.tokenPolicy.length, 5, locale);
-  assert.match(copy.tokenPolicy.join(' '), /MDQSign/);
-  assert.match(copy.tokenPolicy.join(' '), /mdtrustca/);
-  const text = JSON.stringify(content);
-  for (const fact of facts) assert.ok(text.includes(fact), `${locale}: ${fact}`);
+  assert.equal(copy.details.tokens.groups.length, 4, locale);
+  // Native USB is enabled by default; installed signing clients remain separate opt-ins.
+  const defaults = {
+   en: [/enabled by default/, /Settings/, /separate opt-ins/],
+   ro: [/activate implicit/, /Setări/, /activare separată/],
+   ru: [/включены по умолчанию/, /настройк/, /отдельного включения/],
+  }[locale];
+  assert.match(copy.tokenNote, defaults[0], locale);
+  assert.match(copy.tokenNote, defaults[1], locale);
+  assert.match(copy.details.tokens.points[0], defaults[2], locale);
+  assert.doesNotMatch(copy.tokenNote + copy.details.tokens.points.join(' '), /off by default|dezactivate implicit|по умолчанию выключены/i, locale);
+  assert.equal(copy.details.certificates.points.length, 5, locale);
+  const details = JSON.stringify(copy.details);
+  for (const fact of facts) assert.ok(details.includes(fact), `${locale}: ${fact}`);
+ }
+ const pages = {en: 'src/pages/devices.md', ro: 'i18n/ro/docusaurus-plugin-content-pages/devices.md', ru: 'i18n/ru/docusaurus-plugin-content-pages/devices.md'};
+ for (const [locale, file] of Object.entries(pages)) {
+  const page = await readFile(new URL(file, website), 'utf8');
+  assert.match(page, /^---\nhide_table_of_contents: true\ntitle: \S.*\ndescription: \S.*\n---\n/, locale);
+  assert.ok(page.includes(`<DevicesGuide locale="${locale}"/>`), locale);
  }
 });
 
-test('localized guide links and matrix semantics remain usable without client state', () => {
- const sources = new Set(Object.values(references.sources).map(source => source.url));
+test('the page leads with six product photos, then compatibility, then adapters', () => {
+ const known = new Set(Object.values(sources).map(source => source.url));
  for (const [locale, copy] of Object.entries(copies)) {
   const root = render(jsx(DevicesGuide, {locale}));
+  const order = root.hosts();
+  const position = node => order.indexOf(node);
+  const within = node => root.hosts(node.children);
+  const local = path => locale === 'en' ? path : `/${locale}${path}`;
+  const note = message => `${locale}: ${message}`;
+
+  // A short heading and one sentence, with nothing between them and the product cards.
   assert.equal(root.findAll('h1').length, 1);
   assert.equal(textOf(root.find('h1')), copy.title);
-  const navigation = root.find('nav');
-  assert.equal(navigation.props['aria-label'], copy.navigation);
-  const sections = ['readers', 'tokens', 'adapters', 'drivers'];
-  const jumps = root.hosts(navigation.children).filter(node => node.type === 'a');
-  assert.deepEqual(jumps.map(link => link.props.href), sections.map(id => `#${id}`));
-  for (const [index, id] of sections.entries()) {
-   assert.ok(textOf(jumps[index]).includes(copy[id]) && textOf(jumps[index]).includes(copy.chooser[id]), `${locale}: ${id}`);
-   assert.equal(root.byId(id).type, 'h2');
-  }
-  for (const id of ['usb-c', 'lightning', 'buy', 'legacy-windows']) assert.ok(root.byId(id), `${locale}: ${id}`);
+  const header = root.find('header');
+  assert.deepEqual(within(header).map(node => node.type), ['p', 'h1', 'p']);
+  assert.ok(textOf(header).includes(copy.intro));
+  const cards = root.findAll('article').filter(card => within(card).some(node => node.type === 'h2'));
+  assert.equal(cards.length, 6);
+  assert.equal(position(cards[0]), position(header) + within(header).length + 2, note('cards follow the heading'));
+  assert.deepEqual(cards.map(card => textOf(within(card).find(node => node.type === 'h2'))), products.map(product => product.name));
 
-  // One reader matrix and one token matrix per signing path, each named by a visible heading.
+  const photos = cards.map(card => within(card).filter(node => node.type === 'img'));
+  for (const [index, product] of products.entries()) {
+   const card = cards[index];
+   const text = textOf(card);
+   const asset = assets[product.asset];
+   assert.equal(photos[index].length, 1, note(product.id));
+   const [photo] = photos[index];
+   assert.equal(photo.props.src, asset.file, note(product.id));
+   assert.equal(photo.props.alt, copy.products[product.id].alt, note(product.id));
+   assert.deepEqual([photo.props.width, photo.props.height], [asset.width, asset.height], note(product.id));
+   for (const label of [copy.kinds[product.kind], product.connector, copy.status[product.status], copy.products[product.id].note, ...product.flags.map(flag => copy.flags[flag])]) {
+    assert.ok(text.includes(label), note(`${product.id}: ${label}`));
+   }
+   assert.deepEqual(within(card).filter(node => node.type === 'a').map(link => link.props.href), product.links.map(link => sources[link.source].url), note(product.id));
+   assert.equal(within(card).filter(node => node.type === 'p' && words(textOf(node)).length > 12).length, 0, note(product.id));
+  }
+  assert.equal(new Set(photos.map(([photo]) => photo.props.alt)).size, 6);
+  assert.equal(new Set(photos.map(([photo]) => photo.props.src)).size, 5);
+
+  // Each Fusion card shows its own token: same official file, different viewport and mask from the asset record.
+  const framing = ['fusion-type-a', 'fusion-type-c'].map(id => {
+   const product = products.find(item => item.id === id);
+   const [photo] = photos[ids.indexOf(id)];
+   const crop = assets[product.asset].figures[product.figure];
+   const viewport = root.parents.get(photo.path);
+   assert.equal(photo.props.src, '/img/devices/fusion-series.webp');
+   assert.equal(viewport.props.style.aspectRatio, `${crop.width} / ${crop.height}`, note(id));
+   const {width, left, top, clipPath} = photo.props.style;
+   for (const [value, expected] of [[width, 900 / crop.width * 100], [left, -crop.x / crop.width * 100], [top, -crop.y / crop.height * 100]]) {
+    assert.match(value, /%$/, note(id));
+    assert.ok(Math.abs(parseFloat(value) - expected) < 0.01, note(`${id}: ${value}`));
+   }
+   assert.equal(clipPath, `polygon(${crop.clip.map(([x, y]) => `${x}% ${y}%`).join(',')})`, note(id));
+   return JSON.stringify(photo.props.style);
+  });
+  assert.notEqual(framing[0], framing[1]);
+  for (const [index, product] of products.entries()) {
+   if (!product.figure) assert.equal(photos[index][0].props.style, undefined, note(product.id));
+  }
+  assert.equal(photos[ids.indexOf('etoken-5110')][0].props.src, '/img/devices/etoken-5110.png');
+
+  // Anchors other pages link to.
+  assert.equal(root.byId('readers'), cards[0]);
+  assert.equal(root.byId('tokens'), cards[1]);
+  for (const id of ['drivers', 'adapters']) assert.equal(root.byId(id).type, 'h2', note(id));
+  for (const id of ['usb-c', 'lightning']) assert.equal(root.byId(id).type, 'article', note(id));
+  for (const id of ['token-profiles', 'legacy-windows']) assert.equal(root.byId(id).type, 'details', note(id));
+  assert.ok(position(cards[5]) < position(root.byId('drivers')) && position(root.byId('drivers')) < position(root.byId('adapters')));
+
+  // The experimental status stays visible right under the cards and points to the collapsed profiles.
+  const notice = root.find(node => node.props.role === 'note');
+  assert.ok(position(notice) > position(cards[5]) && position(notice) < position(root.byId('drivers')));
+  assert.ok(textOf(notice).includes(copy.status.experimental) && textOf(notice).includes(copy.tokenNote));
+  assert.deepEqual(within(notice).filter(node => node.type === 'a').map(link => link.props.href), ['#token-profiles']);
+
+  // Two compact tables, each named by a visible heading, with short cells.
   const tables = root.findAll('table');
-  assert.equal(tables.length, 3);
-  assert.deepEqual(tables.map(table => table.props['aria-labelledby']), ['readers', 'tokens-native', 'tokens-client']);
-  for (const table of tables) assert.ok(root.byId(table.props['aria-labelledby']));
-  assert.equal(textOf(root.byId('tokens-native')), copy.tokenPaths.native.title);
-  assert.equal(textOf(root.byId('tokens-client')), copy.tokenPaths.client.title);
-  assert.deepEqual(tables.map(table => root.hosts(table.children).filter(node => node.props.role === 'rowheader').length), [3, 2, 2]);
-  assert.deepEqual(tables.map(table => root.hosts(table.children).filter(node => node.props.scope === 'col').length), [4, 5, 5]);
-  for (const row of root.findAll(node => node.props.role === 'row').filter(node => root.hosts(node.children).some(cell => cell.props.role === 'cell'))) {
-   const cells = root.hosts(row.children).filter(node => node.props.role === 'cell');
-   assert.ok(cells.every(cell => textOf(cell).trim().length > 0));
+  assert.equal(tables.length, 2);
+  assert.deepEqual(tables.map(table => textOf(root.byId(table.props['aria-labelledby']))), [copy.devicesTable.title, copy.systemsTable.title]);
+  for (const table of tables) {
+   assert.equal(root.byId(table.props['aria-labelledby']).type, 'h3');
+   assert.equal(within(table).filter(node => node.props.role === 'columnheader' && node.props.scope === 'col').length, 3);
+   const rows = within(table).filter(node => node.props.role === 'row' && within(node).some(cell => cell.props.role === 'cell'));
+   assert.equal(rows.length, 6);
+   for (const row of rows) {
+    assert.equal(within(row).filter(node => node.props.role === 'rowheader' && node.props.scope === 'row').length, 1);
+    const cells = within(row).filter(node => node.props.role === 'cell');
+    assert.equal(cells.length, 2);
+    for (const cell of cells) {
+     const [label, body] = cell.children;
+     assert.equal(label.props['aria-hidden'], 'true');
+     assert.ok(textOf(label).trim().length > 0);
+     const length = words(textOf(body)).length;
+     assert.ok(length > 0 && length <= 12, note(textOf(body)));
+    }
+   }
   }
-  const readerTable = textOf(tables[0]);
-  const clientTable = textOf(tables[2]);
-  assert.ok(readerTable.includes(copy.tested) && readerTable.includes(copy.candidate));
-  assert.ok(textOf(tables[1]).includes(copy.experimental) && !textOf(tables[1]).includes(copy.installed));
-  assert.ok(clientTable.includes(copy.installed) && clientTable.includes(copy.tokenRows[3].flag));
+  const rowsOf = table => within(table).filter(node => node.props.role === 'row').slice(1);
+  const deviceRows = rowsOf(tables[0]);
+  for (const [index, product] of products.entries()) {
+   const row = deviceRows[index];
+   const text = textOf(row);
+   const {software, where} = copy.devicesTable.rows[product.id];
+   assert.ok([product.name, copy.status[product.status], software, where].every(value => text.includes(value)), note(product.id));
+   assert.deepEqual(within(row).filter(node => node.type === 'a').map(link => link.props.href), product.client ? [sources[product.client].url] : [], note(product.id));
+  }
+  const systemRows = rowsOf(tables[1]);
+  for (const [index, system] of copy.systemsTable.rows.entries()) {
+   assert.ok([system.name, system.needs, system.driver].every(value => textOf(systemRows[index]).includes(value)), note(system.name));
+  }
+  const legacyRow = systemRows[5];
+  const legacy = copy.systemsTable.legacy;
+  assert.ok([legacy.name, legacy.badge, legacy.needs, legacy.driver].every(value => textOf(legacyRow).includes(value)));
+  assert.deepEqual(within(legacyRow).filter(node => node.type === 'a').map(link => link.props.href), ['#legacy-windows']);
 
-  // Every status label is explained once in the legend, and the preview states stay visible.
-  const page = root.text();
-  for (const status of ['tested', 'candidate', 'experimental', 'installed']) assert.ok(page.includes(copy.legend[status]), `${locale}: ${status}`);
-  for (const key of ['tokenStatusTitle', 'tokenStatus', 'tokenBuyNote', 'readerBuyNote', 'legacyBadge', 'legacyIntro', 'vendorLimits', 'adapterNotTested', 'direction']) {
-   assert.ok(page.includes(copy[key]), `${locale}: ${key}`);
+  // Detail stays collapsed in native disclosures: only the summaries are visible.
+  const disclosures = root.findAll('details');
+  assert.deepEqual(disclosures.map(node => node.props.id), ['reader-details', 'token-profiles', 'certificates', 'software', 'legacy-windows', 'adapter-details']);
+  assert.deepEqual(disclosures.map(node => textOf(node.children[0])), Object.values(copy.details).map(detail => detail.title));
+  assert.ok(disclosures.every(node => node.children[0].type === 'summary' && node.props.open === undefined));
+  const collapsed = disclosures.map(node => textOf(node)).join(' ');
+  for (const fact of facts) assert.ok(collapsed.includes(fact), note(fact));
+  for (const detail of Object.values(copy.details)) {
+   for (const line of [...(detail.points || []), ...(detail.groups || []).flatMap(group => [group.name, ...group.points]), ...(detail.limits || [])]) {
+    assert.ok(collapsed.includes(line), note(line));
+   }
   }
-  for (const line of [...copy.tokenPolicy, ...copy.legacyFacts, ...copy.legacyLimits, ...copy.usbPoints, ...copy.lightningPoints]) {
-   assert.ok(page.includes(line), `${locale}: ${line}`);
+  const shown = root.tree.map(node => visible(node)).join(' ');
+  for (const fact of collapsedOnly) assert.ok(!shown.includes(fact), note(`${fact} is collapsed`));
+  for (const line of [copy.intro, copy.tokenNote, copy.compatibility.intro, legacy.badge, copy.adapters.intro, copy.adapters.usb.body, copy.adapters.lightning.body,
+   copy.adapters.wrong.flag, copy.adapters.wrong.body, copy.adapters.untested, copy.notes]) {
+   assert.ok(shown.includes(line), note(line));
   }
-  const disclosure = root.find('details');
-  assert.equal(textOf(root.hosts(disclosure.children).find(node => node.type === 'summary')), copy.legacyDetails);
-  const legacy = root.byId('legacy-windows');
-  assert.equal(root.hosts(legacy.children).filter(node => node.type === 'a' && !sources.has(node.props.href)).length, 0);
+  // Minimal copy: no visible paragraph runs long, and the English page stays within its word budget
+  // (product names, links and table values aside).
+  const hidden = new Set(disclosures.flatMap(node => within(node)));
+  for (const paragraph of root.findAll('p').filter(node => !hidden.has(node))) {
+   assert.ok(words(textOf(paragraph)).length <= 30, note(textOf(paragraph)));
+  }
+  if (locale === 'en') {
+   const prose = products.reduce((text, product) => text.replaceAll(product.name, ' '),
+    root.tree.map(node => visible(node, child => child.type === 'a' || child.type === 'td')).join(' '));
+   assert.ok(words(prose).length <= 450, `${words(prose).length} visible words`);
+  }
+
+  // The Windows 7, 8 and 8.1 app is a preview without any download link.
+  const legacyDetails = root.byId('legacy-windows');
+  for (const area of [legacyRow, legacyDetails]) {
+   assert.ok(within(area).filter(node => node.type === 'a').every(link => link.props.href.startsWith('#') || known.has(link.props.href)));
+  }
+  assert.ok(textOf(legacyDetails).includes(copy.details.legacy.points[0]));
+
+  // Adapters: Apple's photos, the connector direction, and the adapter that points the wrong way.
+  for (const [id, image, product, text] of [['usb-c', '/img/devices/usb-c-apple.jpg', 'apple-usbc', copy.adapters.usb],
+   ['lightning', '/img/devices/lightning-camera.jpg', 'apple-lightning', copy.adapters.lightning]]) {
+   const card = root.byId(id);
+   const pictures = within(card).filter(node => node.type === 'img');
+   assert.deepEqual(pictures.map(picture => picture.props.src), [image], note(id));
+   assert.ok(pictures[0].props.alt.trim().length > 0, note(id));
+   assert.equal(textOf(root.byId(card.props['aria-labelledby'])), text.title, note(id));
+   assert.deepEqual(within(card).filter(node => node.type === 'li' && root.parents.get(node.path).type === 'ol').map(textOf).map(step => step.replace('→', '')), text.flow, note(id));
+   assert.ok(within(card).some(node => node.props.href === sources[product].url), note(id));
+  }
+  assert.ok(within(root.byId('lightning')).some(node => node.props.href === sources['apple-power'].url));
+  const wrong = root.findAll('article').find(card => within(card).some(node => node.props.src === '/img/devices/lightning-usbc.jpg'));
+  assert.ok(textOf(wrong).includes(copy.adapters.wrong.flag) && textOf(wrong).includes(copy.adapters.wrong.body));
+  assert.ok(within(wrong).some(node => node.props.href === sources['apple-direction'].url));
+  const pictures = root.findAll('img').map(picture => picture.props.src);
+  assert.equal(pictures.length, 9);
+  assert.ok(!pictures.some(path => path.includes('anker')));
+  assert.ok(root.findAll('img').every(picture => picture.props.alt.trim().length > 0));
 
   // External links come only from the researched source list; internal links stay in the language.
   const links = root.findAll('a');
-  const local = path => locale === 'en' ? path : `/${locale}${path}`;
   for (const link of links) {
    const href = link.props.href;
-   assert.ok(sources.has(href) || href.startsWith('#') || [local('/downloads/'), local('/docs/start/')].includes(href), `${locale}: ${href}`);
-   assert.ok(textOf(link).trim().length > 0, `${locale}: ${href}`);
-   if (href.startsWith('#')) assert.ok(root.byId(href.slice(1)), `${locale}: ${href}`);
+   assert.ok(known.has(href) || href.startsWith('#') || [local('/downloads/'), local('/docs/start/')].includes(href), note(href));
+   assert.ok(textOf(link).trim().length > 0, note(href));
+   if (href.startsWith('#')) assert.ok(root.byId(href.slice(1)), note(href));
   }
   const hrefs = links.map(link => link.props.href);
-  assert.ok(hrefs.includes(local('/downloads/')));
-  assert.ok(hrefs.includes(local('/docs/start/')));
-  for (const id of ['pocket', 'bit4id-support', 'evo', 'acr39u', 'acr39u-drivers', 'acr39u-shop', 'stisc', 'stisc-offices', 'epass', 'safenet', 'sac',
-   'cryptomate', 'acs-client', 'apple-usbc', 'apple-lightning', 'apple-power', 'apple-direction', 'windows-runtime', 'windows-loader', 'windows-update']) {
-   assert.ok(hrefs.includes(references.sources[id].url), `${locale}: ${id}`);
+  assert.equal(hrefs.filter(href => href === local('/downloads/')).length, 1);
+  assert.equal(hrefs.filter(href => href === local('/docs/start/')).length, 1);
+  assert.equal(textOf(links.find(link => link.props.href === local('/downloads/'))), copy.next.download);
+  assert.equal(textOf(links.find(link => link.props.href === local('/docs/start/'))), copy.next.start);
+  for (const id of ['asp-reader-program', 'asp-reader-faq', 'pocket', 'bit4id-support', 'evo', 'acr39u', 'acr39u-drivers', 'stisc', 'stisc-offices', 'epass', 'fusion',
+   'safenet', 'sac', 'cryptomate', 'acs-client', 'apple-usbc', 'apple-lightning', 'apple-power', 'apple-direction', 'apple-ccid', 'windows-usb', 'windows-runtime',
+   'windows-loader', 'windows-update', 'windows-ble']) {
+   assert.ok(hrefs.includes(sources[id].url), note(id));
   }
-  assert.ok(root.hosts(root.byId('lightning').children).some(node => node.props.href === references.sources['apple-power'].url));
-
-  const photos = root.findAll('img').map(image => image.props.src);
-  assert.ok(photos.includes('/img/devices/usb-c-apple.jpg'));
-  assert.ok(photos.includes('/img/devices/lightning-camera.jpg'));
-  assert.ok(photos.includes('/img/devices/lightning-usbc.jpg'));
-  assert.ok(!photos.some(path => path.includes('anker')));
-  assert.ok(root.hosts(root.byId('usb-c').children).some(node => node.type === 'img' && node.props.src === '/img/devices/usb-c-apple.jpg'));
-  assert.ok(root.hosts(root.byId('lightning').children).some(node => node.type === 'img' && node.props.src === '/img/devices/lightning-camera.jpg'));
   root.unmount();
  }
 });

@@ -55,7 +55,7 @@ internal sealed class SigningPage : StackPanel, IDisposable
     private PdfSignatureReason _reason = PdfSignatureReason.Standard;
     private string _readerState = Get("Status_NoReader");
     private bool _polling, _scanning, _refreshRequested, _running, _cancelled, _disposed;
-    private int _generation;
+    private CancellationTokenSource? _readerRefresh;
     private Action? _invalidateIdentity;
 
     public FrameworkElement Footer { get; }
@@ -276,7 +276,7 @@ internal sealed class SigningPage : StackPanel, IDisposable
         if (_disposed) return;
         _disposed = true;
         _invalidateIdentity?.Invoke();
-        _generation++;
+        _readerRefresh?.Cancel();
         _owner.IsVisibleChanged -= OwnerVisibilityChanged;
         _announcedPhone = null;
         _timer.Stop();
@@ -298,7 +298,7 @@ internal sealed class SigningPage : StackPanel, IDisposable
     public void ClearCards()
     {
         _service.PinVault?.ClearTrust();
-        _generation++;
+        _readerRefresh?.Cancel();
         _refreshRequested = false;
         _present.Clear();
         _presence.Clear();
@@ -356,12 +356,15 @@ internal sealed class SigningPage : StackPanel, IDisposable
         if (force) _invalidateIdentity?.Invoke();
         if (_polling) { _refreshRequested |= force; return; }
         _polling = true;
-        var generation = _generation;
+        // Cancel queued discovery independently of a signing batch. PC/SC calls already
+        // in progress must finish, so also reject their stale results after each await.
+        using var refresh = new CancellationTokenSource();
+        _readerRefresh = refresh;
         var changed = false;
-        bool Stale() => _disposed || _running || generation != _generation;
+        bool Stale() => _disposed || _running || refresh.IsCancellationRequested;
         try
         {
-            var readers = await Task.Run(_readers);
+            var readers = await Task.Run(_readers, refresh.Token);
             if (Stale()) return;
             var presence = new HashSet<(string Name, bool Present, int EventCount)>(
                 readers.Select(r => (r.Name, r.CardPresent, r.EventCount)));
@@ -404,7 +407,7 @@ internal sealed class SigningPage : StackPanel, IDisposable
                 _present[reader] = [];
                 try
                 {
-                    var choices = await Task.Run(() => _service.Certificates(reader));
+                    var choices = await Task.Run(() => _service.Certificates(reader), refresh.Token);
                     if (Stale()) return;
                     _present[reader] = choices;
                 }
@@ -435,6 +438,7 @@ internal sealed class SigningPage : StackPanel, IDisposable
         }
         finally
         {
+            _readerRefresh = null;
             _polling = false;
             if (!Stale() && changed)
             {
@@ -893,7 +897,7 @@ internal sealed class SigningPage : StackPanel, IDisposable
         using var stop = new CancellationTokenSource();
         _stop = stop;
         var previous = _service.Progress;
-        _generation++;
+        _readerRefresh?.Cancel();
         _running = true;
         _cancelled = false;
         _busy(true);
@@ -930,7 +934,7 @@ internal sealed class SigningPage : StackPanel, IDisposable
                 _progress.Text = $"{i + 1} / {rows.Length}   ·   {preparing}";
                 try
                 {
-                    var digest = await Task.Run(() => LegacySigningService.InputSha256(row.Path));
+                    var digest = await Task.Run(() => LegacySigningService.InputSha256(row.Path), stop.Token);
                     if (_cancelled || _disposed) break;
                     prepared.Add((row, new LegacyBatchItem(row.Path, row.Options, digest)));
                 }
@@ -984,12 +988,12 @@ internal sealed class SigningPage : StackPanel, IDisposable
                             if (stage != null) Dispatcher.Invoke(() => Report(PhoneController.Stage(stage)));
                         }
                         Report(Get("phone_stage_approval"));
-                        await Task.Run(() => phone.SignFile(_service, itemsToSign, i, output, phoneBatch, Stage, stop.Token));
+                        await Task.Run(() => phone.SignFile(_service, itemsToSign, i, output, phoneBatch, Stage, stop.Token), stop.Token);
                     }
                     else if (batch != null && selected != null)
                         await Task.Run(() => _service.SignFile(item.Path, output, selected,
                             current => batch.Request(i, current), item.Options, expectedInputSha256: item.InputSha256,
-                            cancellation: stop.Token));
+                            cancellation: stop.Token), stop.Token);
                     else throw new InvalidOperationException();
                 }
                 catch (Exception error)

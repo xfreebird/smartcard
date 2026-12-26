@@ -1,7 +1,7 @@
 ---
 hide_table_of_contents: true
 title: Readers, tokens and adapters
-description: Compare eSemnBun readers and experimental USB tokens, find official drivers and software requirements, and choose USB-C or Lightning adapters.
+description: See the reader for the new Moldovan eID and five experimental USB tokens, check compatibility and drivers, and pick a USB-C or Lightning adapter.
 ---
 
 import DevicesGuide from '@site/src/components/DevicesGuide';

@@ -212,21 +212,33 @@ internal sealed class Bled112Protocol(IBled112Port serial, CancellationToken sto
         throw new Bled112PeerException();
     }
 
+    // A procedure can deliver zero or several matching records before completion.
+    // Refuse duplicates immediately and require a result when the procedure ends.
+    private sealed class RequiredAttribute<T> where T : struct
+    {
+        private T? _value;
+        internal T Value => _value ?? throw new Bled112PeerException();
+        internal void Accept(T value)
+        {
+            if (_value.HasValue) throw new Bled112PeerException();
+            _value = value;
+        }
+    }
+
     private void Discover()
     {
-        int first = 0, last = 0;
+        var range = new RequiredAttribute<(int First, int Last)>();
         _write = _notify = 0;
         // Primary services (0x2800). Only one exact vendor service is allowed.
         Procedure(ReadGroups, [_connection, 1, 0, 0xff, 0xff, 2, 0, 0x28], (code, data) =>
         {
             if (code != Group || data.Length < 6 || data.Length != 6 + data[5]) throw new Bled112PeerException();
             if (data[5] != 16 || !Match(data, 6, Service)) return;
-            if (first != 0) throw new Bled112PeerException();
-            first = U16(data, 1);
-            last = U16(data, 3);
-            if (first == 0 || first >= last) throw new Bled112PeerException();
+            int start = U16(data, 1), end = U16(data, 3);
+            if (start == 0 || start >= end) throw new Bled112PeerException();
+            range.Accept((start, end));
         });
-        if (first == 0) throw new Bled112PeerException();
+        var (first, last) = range.Value;
 
         // 0x2803 declarations carry the properties and the actual value handle.
         // Bound the CCCD lookup by the *next* declaration, even for unknown characteristics.
@@ -252,7 +264,7 @@ internal sealed class Bled112Protocol(IBled112Port serial, CancellationToken sto
         });
         if (_write == 0 || _notify == 0 || descriptorEnd <= _notify) throw new Bled112PeerException();
 
-        int cccd = 0;
+        var configuration = new RequiredAttribute<int>();
         Procedure(FindInformation, [_connection, Lo(_notify + 1), Hi(_notify + 1), Lo(descriptorEnd), Hi(descriptorEnd)],
             (code, data) =>
             {
@@ -260,10 +272,9 @@ internal sealed class Bled112Protocol(IBled112Port serial, CancellationToken sto
                 int handle = U16(data, 1);
                 if (handle <= _notify || handle > descriptorEnd) throw new Bled112PeerException();
                 if (data[3] != 2 || U16(data, 4) != 0x2902) return;
-                if (cccd != 0) throw new Bled112PeerException();
-                cccd = handle;
+                configuration.Accept(handle);
             });
-        if (cccd == 0) throw new Bled112PeerException();
+        int cccd = configuration.Value;
         Procedure(Write, [_connection, Lo(cccd), Hi(cccd), 2, 1, 0], null);
         _subscribed = true;
     }

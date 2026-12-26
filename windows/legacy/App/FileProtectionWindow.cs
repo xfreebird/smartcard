@@ -17,9 +17,10 @@ namespace MoldSign.Legacy;
 /// <summary>Local file protection, independent of document signing, saved cards and signing consent.</summary>
 internal static class FileProtectionWindow
 {
-    internal static void Show(Window owner, string path, LegacySigningService service, Func<LegacyCertificate?> selected)
+    internal static void Show(Window owner, string path, LegacySigningService service, Func<LegacyCertificate?> selected,
+        Func<bool, string?>? pickPath = null, Func<string, string, string?>? savePath = null)
     {
-        var dialog = new Dialog(owner, service, selected);
+        var dialog = new Dialog(owner, service, selected, pickPath, savePath);
         try { dialog.Open(path); }
         finally { dialog.Clear(); }
     }
@@ -28,6 +29,8 @@ internal static class FileProtectionWindow
     {
         private readonly LegacySigningService _service;
         private readonly Func<LegacyCertificate?> _selected;
+        private readonly Func<bool, string?>? _pickPath;
+        private readonly Func<string, string, string?>? _savePath;
         private readonly StackPanel _form = new();
         private readonly ComboBox _operation = Ui.Selector(Get("protect_operation"));
         private readonly ComboBox _method = Ui.Selector(Get("protect_method"));
@@ -58,10 +61,13 @@ internal static class FileProtectionWindow
         private CertificateRecipientPolicy Policy => _compatibility.IsChecked == true
             ? CertificateRecipientPolicy.CardPublicKey : CertificateRecipientPolicy.EncryptionCertificate;
 
-        internal Dialog(Window owner, LegacySigningService service, Func<LegacyCertificate?> selected)
+        internal Dialog(Window owner, LegacySigningService service, Func<LegacyCertificate?> selected,
+            Func<bool, string?>? pickPath, Func<string, string, string?>? savePath)
         {
             _service = service;
             _selected = selected;
+            _pickPath = pickPath;
+            _savePath = savePath;
             Title = "eSemnBun · " + Get("protect_title");
             Owner = owner;
             Icon = owner.Icon;
@@ -532,6 +538,7 @@ internal static class FileProtectionWindow
 
         private string? Pick(bool certificate)
         {
+            if (_pickPath != null) return _pickPath(certificate);
             var dialog = new OpenFileDialog
             {
                 Title = Get(certificate ? "protect_choose_certificate" : "protect_choose_file"),
@@ -543,6 +550,16 @@ internal static class FileProtectionWindow
 
         private string? Destination(string name, string extension)
         {
+            var chosen = _savePath == null ? PickDestination(name, extension) : _savePath(name, extension);
+            if (chosen == null) return null;
+            var path = LocalFile(chosen);
+            if (string.Equals(_source, path, StringComparison.OrdinalIgnoreCase) || File.Exists(path) || Directory.Exists(path))
+                throw new IOException();
+            return path;
+        }
+
+        private string? PickDestination(string name, string extension)
+        {
             var dialog = new SaveFileDialog
             {
                 Title = Get("protect_save_copy"), FileName = name,
@@ -550,11 +567,7 @@ internal static class FileProtectionWindow
                 AddExtension = extension != "", DefaultExt = extension, OverwritePrompt = false,
                 RestoreDirectory = true, DereferenceLinks = false
             };
-            if (dialog.ShowDialog(this) != true) return null;
-            var path = LocalFile(dialog.FileName);
-            if (string.Equals(_source, path, StringComparison.OrdinalIgnoreCase) || File.Exists(path) || Directory.Exists(path))
-                throw new IOException();
-            return path;
+            return dialog.ShowDialog(this) == true ? dialog.FileName : null;
         }
 
         // Check only the chosen path and its ancestors. No directory enumeration, remote drives,

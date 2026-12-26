@@ -15,7 +15,8 @@ public sealed partial class LegacyBridgeHost : IDisposable
     private readonly Func<IReadOnlyList<LegacyCertificate>> _cards;
     private readonly string? _identityPath;
     private readonly string _password;
-    private readonly int _httpPort, _httpsPort;
+    // A requested port can be zero in tests. HttpPort and HttpsPort report the actual bound endpoints.
+    private readonly int _requestedHttpPort, _requestedHttpsPort;
     private Server? _server;
     private bool _disposed;
     private Source _source = new(null);
@@ -90,8 +91,8 @@ public sealed partial class LegacyBridgeHost : IDisposable
         _cards = cards;
         _identityPath = identityPath;
         _password = password;
-        _httpPort = httpPort;
-        _httpsPort = httpsPort;
+        _requestedHttpPort = httpPort;
+        _requestedHttpsPort = httpsPort;
     }
 
 #if NET10_0_OR_GREATER
@@ -126,7 +127,7 @@ public sealed partial class LegacyBridgeHost : IDisposable
             catch (Exception) { throw new InvalidDataException("The HTTPS identity is unavailable or invalid."); }
             var server = new Server(this, identity);
             try { server.Open(); }
-            catch { server.Stop(); throw; }
+            catch { server.Dispose(); throw; }
             _server = server;
         }
     }
@@ -136,7 +137,7 @@ public sealed partial class LegacyBridgeHost : IDisposable
         lock (_lifecycle)
         {
             RevokeNativeFolder();
-            _server?.Stop();
+            _server?.Dispose();
             _server = null;
         }
     }
@@ -152,18 +153,19 @@ public sealed partial class LegacyBridgeHost : IDisposable
         lock (_lifecycle) { _disposed = true; Stop(); }
     }
 
-    private sealed class Server(LegacyBridgeHost host, LegacyBridgeIdentity identity)
+    private sealed class Server(LegacyBridgeHost host, LegacyBridgeIdentity identity) : IDisposable
     {
         private const string PollPrefix = "/sign/data/PKCS11/";
         private const string AllowHeaders = "Origin, x-requested-with, content-type, accept, error, Location";
         private static readonly TimeSpan Lifetime = TimeSpan.FromMinutes(10);
         private readonly object _gate = new();
-        private readonly TcpListener _http = new(IPAddress.Loopback, host._httpPort);
-        private readonly TcpListener _https = new(IPAddress.Loopback, host._httpsPort);
+        private readonly TcpListener _http = new(IPAddress.Loopback, host._requestedHttpPort);
+        private readonly TcpListener _https = new(IPAddress.Loopback, host._requestedHttpsPort);
         private readonly HashSet<TcpClient> _clients = [];
         private readonly List<Job> _jobs = [];
         private readonly Dictionary<string, Offer> _offers = new(StringComparer.Ordinal);
         private readonly CancellationTokenSource _shutdown = new();
+        private Task _worker = Task.CompletedTask;
         private Timer? _expiry;
         private bool _stopped, _discovering;
         private int _incoming;
@@ -209,12 +211,13 @@ public sealed partial class LegacyBridgeHost : IDisposable
             _https.Start(16);
             _http.Start(16);
             _expiry = new Timer(_ => Expire(), null, 5000, 5000);
-            new Thread(ProcessJobs) { IsBackground = true }.Start();
+            _worker = Task.Factory.StartNew(ProcessJobs, CancellationToken.None,
+                TaskCreationOptions.LongRunning, TaskScheduler.Default);
             _ = Accept(_https, true);
             _ = Accept(_http, false);
         }
 
-        internal void Stop()
+        public void Dispose()
         {
             TcpClient[] active;
             lock (_gate)
@@ -228,11 +231,21 @@ public sealed partial class LegacyBridgeHost : IDisposable
                 active = _clients.ToArray();
                 Monitor.PulseAll(_gate);
             }
-            _http.Stop();
-            _https.Stop();
-            foreach (var client in active) client.Close();
-            try { _shutdown.Cancel(); }
-            catch (AggregateException) { }
+            try
+            {
+                _http.Stop();
+                _https.Stop();
+                foreach (var client in active) client.Close();
+            }
+            finally
+            {
+                try { _shutdown.Cancel(); }
+                catch (AggregateException) { }
+                // A review may be waiting for the dispatcher that called Stop. Never join
+                // it here. Only the job worker links this token, so dispose after it exits.
+                _ = _worker.ContinueWith(_ => _shutdown.Dispose(), CancellationToken.None,
+                    TaskContinuationOptions.ExecuteSynchronously, TaskScheduler.Default);
+            }
         }
 
         private static void Clear(byte[]? bytes)
@@ -279,7 +292,8 @@ public sealed partial class LegacyBridgeHost : IDisposable
                     if (_stopped || _clients.Count >= 16) { client.Close(); continue; }
                     _clients.Add(client);
                 }
-                _ = Task.Run(() => Handle(client, secure));
+                // Even a client accepted just before shutdown must run Handle's socket cleanup.
+                _ = Task.Run(() => Handle(client, secure), CancellationToken.None);
             }
         }
 

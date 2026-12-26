@@ -123,7 +123,11 @@ public sealed class WinSCardTransport : IResettableCardTransport
     /// <see cref="ReaderGenerationTracker"/>). Empty when there is no reader or the Smart Card service is stopped
     /// (Windows stops it when the last reader goes away).
     /// </summary>
+#if LEGACY
+    public static IReadOnlyList<ReaderStatus> GetReaderStates()
+#else
     public static unsafe IReadOnlyList<ReaderStatus> GetReaderStates()
+#endif
     {
         nint ctx;
         try
@@ -151,10 +155,14 @@ public sealed class WinSCardTransport : IResettableCardTransport
             }
 
             int rv;
+#if LEGACY
+            rv = SCardGetStatusChange(ctx, 0, states, (uint)states.Length);
+#else
             fixed (ScardReaderState* first = states)
             {
                 rv = SCardGetStatusChange(ctx, 0, first, (uint)states.Length);
             }
+#endif
             var code = unchecked((uint)rv);
             if (rv != SCARD_S_SUCCESS && code != SCARD_E_TIMEOUT)
             {

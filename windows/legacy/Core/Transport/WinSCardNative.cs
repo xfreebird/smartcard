@@ -47,7 +47,8 @@ internal static partial class WinSCardNative
     public static extern int SCardEndTransaction(nint card, uint disposition);
 
     [DllImport(Lib, EntryPoint = "SCardGetStatusChangeW", ExactSpelling = true)]
-    public static extern unsafe int SCardGetStatusChange(nint context, uint timeout, ScardReaderState* states, uint count);
+    public static extern int SCardGetStatusChange(nint context, uint timeout,
+        [In, Out] ScardReaderState[] states, uint count);
 
     [DllImport(Lib, CharSet = CharSet.Unicode, ExactSpelling = true)]
     private static extern int SCardStatusW(nint card, [Out] char[] names, ref uint nameLength,
@@ -87,9 +88,11 @@ internal static partial class WinSCardNative
 
     // PC/SC's send PCI is two DWORDs regardless of process architecture. Pass
     // the negotiated T=0/T=1 structure by reference for the duration of the call.
-    public static unsafe ScardIoRequest PciFor(uint protocol) =>
+    private static readonly uint PciLength = (uint)Marshal.SizeOf<ScardIoRequest>();
+
+    public static ScardIoRequest PciFor(uint protocol) =>
         protocol is SCARD_PROTOCOL_T0 or SCARD_PROTOCOL_T1
-            ? new ScardIoRequest { dwProtocol = protocol, cbPciLength = (uint)sizeof(ScardIoRequest) }
+            ? new ScardIoRequest { dwProtocol = protocol, cbPciLength = PciLength }
             : throw new CardException(CardErrorKind.CardNotResponding, "Unknown PC/SC protocol.");
 
     [DllImport(Lib, ExactSpelling = true)]

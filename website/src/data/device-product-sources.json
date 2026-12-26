@@ -12,6 +12,16 @@
       "url": "https://support.bit4id.com/",
       "kind": "driver"
     },
+    "asp-reader-program": {
+      "label": "ASP reader program",
+      "url": "https://www.asp.gov.md/ro/intrebari-frecvente/carte-de-identitate/0011",
+      "kind": "issuer"
+    },
+    "asp-reader-faq": {
+      "label": "ASP eID questions",
+      "url": "https://www.asp.gov.md/ro/intrebari-frecvente/carte-de-identitate/0008",
+      "kind": "issuer"
+    },
     "evo": {
       "label": "bit4id miniLector EVO",
       "url": "https://www.bit4id.com/en/devices/smart-card-reader-minilector-evo/",
@@ -40,11 +50,16 @@
     "stisc-offices": {
       "label": "STISC service locations",
       "url": "https://semnatura.md/offices",
-      "kind": "purchase"
+      "kind": "issuer"
     },
     "epass": {
       "label": "FEITIAN ePass2003",
       "url": "https://www.ftsafe.com/download/webdownload/Brochures_Download/Flyer_ePass2003_2026.pdf",
+      "kind": "manufacturer"
+    },
+    "fusion": {
+      "label": "Thales SafeNet eToken Fusion",
+      "url": "https://cpl.thalesgroup.com/access-management/authenticators/etoken-fusion",
       "kind": "manufacturer"
     },
     "safenet": {
@@ -117,5 +132,150 @@
       "url": "https://learn.microsoft.com/en-us/dotnet/framework/install/troubleshoot-blocked-installations-and-uninstallations",
       "kind": "platform"
     }
-  }
+  },
+  "assets": {
+    "minilector-pocket-evo": {
+      "file": "/img/devices/minilector-pocket-evo.jpg",
+      "width": 322,
+      "height": 230,
+      "origin": "https://semnatura.md/instalare/img/bit4id.jpg",
+      "credit": "STISC",
+      "note": "Official issuer product image, bytes unmodified. Shows the reader with a public specimen eID."
+    },
+    "epass2003": {
+      "file": "/img/devices/epass2003.jpg",
+      "width": 322,
+      "height": 230,
+      "origin": "https://semnatura.md/instalare/img/epass.jpg",
+      "credit": "STISC",
+      "note": "Official issuer product image with its STISC label, bytes unmodified."
+    },
+    "fusion-series": {
+      "file": "/img/devices/fusion-series.webp",
+      "width": 900,
+      "height": 630,
+      "origin": "https://cpl.thalesgroup.com/sites/default/files/content/encryption/images/fido-tokens-3-transp-v2.webp",
+      "page": "https://cpl.thalesgroup.com/access-management/authenticators/etoken-fusion",
+      "credit": "Thales",
+      "note": "Official manufacturer composite of three separate tokens on a transparent background, bytes unmodified. Each card frames one figure with CSS: a crop viewport in original pixels plus a clip polygon in percent of the whole image. The long NFC token in the middle is a different product and is never shown.",
+      "figures": {
+        "type-a": {
+          "position": "Bottom left: USB-A connector, oval key-ring loop.",
+          "x": 18,
+          "y": 295,
+          "width": 414,
+          "height": 302,
+          "clip": [[2, 50], [19, 50], [48, 76], [48, 98], [2, 98]]
+        },
+        "type-c": {
+          "position": "Top right: USB-C connector, square key-ring opening.",
+          "x": 405,
+          "y": 25,
+          "width": 477,
+          "height": 340,
+          "clip": [[45, 4], [98, 4], [98, 58], [85, 58], [45, 25]]
+        }
+      }
+    },
+    "etoken-5110": {
+      "file": "/img/devices/etoken-5110.png",
+      "width": 649,
+      "height": 365,
+      "origin": "https://cpl.thalesgroup.com/sites/default/files/content/paragraphs_type/image_with_col/2020-04/SafeNet-eToken-5110.png",
+      "credit": "Thales",
+      "note": "Official manufacturer product image, bytes unmodified. A separate photograph from the Fusion composite."
+    },
+    "cryptomate64": {
+      "file": "/img/devices/cryptomate64.jpg",
+      "width": 322,
+      "height": 230,
+      "origin": "https://semnatura.md/instalare/img/cryptomate.jpg",
+      "credit": "STISC",
+      "note": "Official issuer product image with its STISC label, bytes unmodified."
+    }
+  },
+  "products": [
+    {
+      "id": "minilector-pocket-evo",
+      "name": "bit4id miniLector POCKET EVO",
+      "kind": "reader",
+      "connector": "USB-A",
+      "status": "tested",
+      "flags": ["featured"],
+      "asset": "minilector-pocket-evo",
+      "links": [
+        {"role": "get", "source": "asp-reader-program"},
+        {"role": "drivers", "source": "bit4id-support"}
+      ]
+    },
+    {
+      "id": "epass2003",
+      "name": "FEITIAN ePass2003",
+      "kind": "token",
+      "connector": "USB-A",
+      "status": "experimental",
+      "flags": [],
+      "asset": "epass2003",
+      "links": [
+        {"role": "issuer", "source": "stisc-offices"},
+        {"role": "drivers", "source": "stisc"}
+      ]
+    },
+    {
+      "id": "fusion-type-a",
+      "name": "SafeNet eToken Fusion Type A",
+      "kind": "token",
+      "connector": "USB-A",
+      "status": "experimental",
+      "flags": [],
+      "asset": "fusion-series",
+      "figure": "type-a",
+      "links": [
+        {"role": "issuer", "source": "stisc-offices"},
+        {"role": "drivers", "source": "stisc"}
+      ]
+    },
+    {
+      "id": "fusion-type-c",
+      "name": "SafeNet eToken Fusion Type C",
+      "kind": "token",
+      "connector": "USB-C",
+      "status": "experimental",
+      "flags": [],
+      "asset": "fusion-series",
+      "figure": "type-c",
+      "links": [
+        {"role": "issuer", "source": "stisc-offices"},
+        {"role": "drivers", "source": "stisc"}
+      ]
+    },
+    {
+      "id": "etoken-5110",
+      "name": "SafeNet eToken 5110",
+      "kind": "token",
+      "connector": "USB-A",
+      "status": "experimental",
+      "flags": [],
+      "asset": "etoken-5110",
+      "client": "sac",
+      "links": [
+        {"role": "issuer", "source": "stisc-offices"},
+        {"role": "drivers", "source": "stisc"}
+      ]
+    },
+    {
+      "id": "cryptomate64",
+      "name": "ACS CryptoMate64",
+      "kind": "token",
+      "connector": "USB-A",
+      "status": "experimental",
+      "flags": ["eol"],
+      "asset": "cryptomate64",
+      "client": "acs-client",
+      "links": [
+        {"role": "maker", "source": "cryptomate"},
+        {"role": "drivers", "source": "stisc"}
+      ]
+    }
+  ]
 }

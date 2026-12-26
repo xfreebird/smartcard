@@ -16,7 +16,8 @@ namespace MoldSign.Legacy;
 internal static class CardIdentityWindow
 {
     internal static void Show(Window owner, LegacySigningService service, SigningPage page,
-        LegacyCertificate selected, CancellationToken session, Action? requestPinChange = null)
+        LegacyCertificate selected, CancellationToken session, Action? requestPinChange = null,
+        Func<string?>? choosePhoto = null)
     {
         if (!LegacySigningService.CanReadIdentityDocument(selected) ||
             page.SelectedReaderEvent(selected) is not { } readerEvent) return;
@@ -150,7 +151,7 @@ internal static class CardIdentityWindow
             {
                 choosing = true;
                 string? path;
-                try { path = PickPhoto(dialog); }
+                try { path = choosePhoto == null ? PickPhoto(dialog) : choosePhoto(); }
                 finally
                 {
                     choosing = false;
@@ -345,7 +346,9 @@ internal static class CardIdentityWindow
                 at += count;
             }
 
-            const BitmapCreateOptions options = BitmapCreateOptions.IgnoreImageCache | BitmapCreateOptions.IgnoreColorProfile;
+            // Stream-only images bypass WPF's URI cache. IgnoreImageCache would try
+            // to evict a null UriSource during BitmapImage.EndInit().
+            const BitmapCreateOptions options = BitmapCreateOptions.IgnoreColorProfile;
             using var header = new MemoryStream(data, writable: false);
             BitmapDecoder decoder = data[0] == 0xff && data[1] == 0xd8 && data[2] == 0xff
                 ? new JpegBitmapDecoder(header, options | BitmapCreateOptions.DelayCreation, BitmapCacheOption.None)

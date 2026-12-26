@@ -1,5 +1,6 @@
 import React from 'react';
 import Link from '@docusaurus/Link';
+import useBaseUrl from '@docusaurus/useBaseUrl';
 import DeviceVisual from './DeviceVisual';
 import en from '../data/device-copy-en.json';
 import ro from '../data/device-copy-ro.json';
@@ -8,259 +9,207 @@ import references from '../data/device-product-sources.json';
 import styles from './DevicesGuide.module.css';
 
 const copies = {en, ro, ru};
-const sections = ['readers', 'tokens', 'adapters', 'drivers'];
-const statuses = ['tested', 'candidate', 'experimental', 'installed'];
-const tokenPaths = ['native', 'client'];
-const downloadKinds = ['driver', 'issuer', 'middleware'];
-const downloadSources = ['bit4id-support', 'acr39u-drivers', 'stisc', 'sac', 'acs-client'];
-const legacySources = ['windows-runtime', 'windows-loader', 'windows-update', 'windows-ble'];
-const platformSources = ['apple-ccid', 'windows-usb'];
+const {sources, assets, products} = references;
+// Official references offered inside each collapsed section.
+const detailLinks = {
+ reader: ['asp-reader-program', 'asp-reader-faq', 'pocket', 'bit4id-support', 'evo', 'acr39u', 'acr39u-drivers'],
+ tokens: ['stisc-offices', 'epass', 'fusion', 'safenet', 'cryptomate'],
+ certificates: [],
+ software: ['stisc', 'bit4id-support', 'sac', 'acs-client', 'apple-ccid', 'windows-usb'],
+ legacy: ['windows-runtime', 'windows-loader', 'windows-update', 'windows-ble'],
+ adapters: [],
+};
 
 const cx = (...names) => names.filter(Boolean).join(' ');
-const sourceLabel = (id, copy) => copy.sourceLabels[id] || references.sources[id].label;
+const percent = value => `${Number(value.toFixed(3))}%`;
+const sourceLabel = (id, copy) => copy.sourceLabels[id] || sources[id].label;
+// The first reader and the first token carry the page anchors other pages link to.
+const anchor = product => products.find(item => item.kind === product.kind) === product ? `${product.kind}s` : undefined;
 
 // Every external link on the page resolves through the researched source list.
 function SourceLink({id, copy, children, ...rest}) {
- return <a href={references.sources[id].url} {...rest}>{children || sourceLabel(id, copy)}</a>;
+ return <a href={sources[id].url} {...rest}>{children || sourceLabel(id, copy)}</a>;
 }
 
 function Badge({status, copy}) {
- return <span className={cx(styles.badge, styles[status])}>{copy[status]}</span>;
+ return <span className={cx(styles.badge, styles[status])}>{copy.status[status]}</span>;
 }
 
-function Points({items, className}) {
- return <ul className={cx(styles.points, className)}>{items.map(item => <li key={item}>{item}</li>)}</ul>;
+// Official product photos, shown unmodified. A figure frames one token of a composite photograph:
+// the whole image is scaled and shifted behind a viewport, and a clip path hides its neighbours.
+function Photo({asset, figure, alt}) {
+ const image = assets[asset];
+ const attributes = {src: useBaseUrl(image.file), alt, width: image.width, height: image.height, decoding: 'async'};
+ const crop = figure && image.figures[figure];
+ if (!crop) return <img {...attributes}/>;
+ const position = {
+  width: percent(image.width / crop.width * 100),
+  left: percent(-crop.x / crop.width * 100),
+  top: percent(-crop.y / crop.height * 100),
+  clipPath: `polygon(${crop.clip.map(([x, y]) => `${x}% ${y}%`).join(',')})`,
+ };
+ return <span className={styles.crop} style={{aspectRatio: `${crop.width} / ${crop.height}`}}><img {...attributes} style={position}/></span>;
 }
 
-// Links labelled by what they are: manufacturer page, reader driver, issuer, signing client or shop.
-function KindLinks({ids, copy}) {
- return <ul className={styles.kindLinks}>{ids.map(id => <li key={id}>
-  <span className={styles.kind}>{copy.kinds[references.sources[id].kind]}</span>{' '}
-  <SourceLink id={id} copy={copy}/>
- </li>)}</ul>;
+function Product({product, copy}) {
+ const text = copy.products[product.id];
+ return <article className={cx(styles.card, product.flags.includes('featured') && styles.featured)} id={anchor(product)}>
+  <div className={styles.photo}><Photo asset={product.asset} figure={product.figure} alt={text.alt}/></div>
+  <p className={styles.kicker}>{copy.kinds[product.kind]} · {product.connector}</p>
+  <h2>{product.name}</h2>
+  <p className={styles.badges}>
+   <Badge status={product.status} copy={copy}/>
+   {product.flags.map(flag => <span key={flag} className={cx(styles.badge, styles.flag)}>{copy.flags[flag]}</span>)}
+  </p>
+  <p className={styles.blurb}>{text.note}</p>
+  <ul className={styles.links}>{product.links.map(({role, source}) => <li key={role}>
+   <span className={styles.role}>{copy.roles[role]}</span>{' '}
+   <SourceLink id={source} copy={copy}/>
+  </li>)}</ul>
+ </article>;
 }
 
-// A comparison table on wide screens; each row becomes a labelled card on narrow ones.
+// A table on wide screens; each row becomes a labelled card on phones.
 // Explicit roles keep the table semantics when the layout switches away from table display.
-function Matrix({headings, rows, fields, copy, labelledBy}) {
- const links = headings.length - 1;
- return <table role="table" aria-labelledby={labelledBy} className={cx(styles.matrix, fields.length > 2 && styles.wide)}>
-  <thead role="rowgroup"><tr role="row">{headings.map(heading => <th key={heading} role="columnheader" scope="col">{heading}</th>)}</tr></thead>
-  <tbody role="rowgroup">{rows.map(row => <tr role="row" key={row.name} className={row.status === 'tested' ? styles.reference : undefined}>
-   <th role="rowheader" scope="row">
-    <span className={styles.deviceName}>{row.name}</span>{' '}
-    <span className={styles.badges}>
-     <Badge status={row.status} copy={copy}/>
-     {row.flag && <span className={cx(styles.badge, styles.flag)}>{row.flag}</span>}
-    </span>
-   </th>
-   {fields.map((field, index) => <td role="cell" key={field}>
-    <span aria-hidden="true" className={styles.cellLabel}>{headings[index + 1]}</span>
-    <div className={styles.cellBody}>{row[field].map((line, position) => <p key={line} className={position ? undefined : styles.lead}>{line}</p>)}</div>
-   </td>)}
-   <td role="cell">
-    <span aria-hidden="true" className={styles.cellLabel}>{headings[links]}</span>
-    <div className={styles.cellBody}><KindLinks ids={row.links} copy={copy}/></div>
-   </td>
-  </tr>)}</tbody>
- </table>;
+function Matrix({id, title, headings, rows}) {
+ return <div className={styles.tableBlock}>
+  <h3 id={id}>{title}</h3>
+  <table role="table" aria-labelledby={id} className={styles.matrix}>
+   <thead role="rowgroup"><tr role="row">{headings.map(heading => <th key={heading} role="columnheader" scope="col">{heading}</th>)}</tr></thead>
+   <tbody role="rowgroup">{rows.map(row => <tr role="row" key={row.key}>
+    <th role="rowheader" scope="row">{row.head}</th>
+    {row.cells.map((cell, index) => <td role="cell" key={headings[index + 1]}>
+     <span aria-hidden="true" className={styles.cellLabel}>{headings[index + 1]}</span>
+     <span className={styles.cellBody}>{cell}</span>
+    </td>)}
+   </tr>)}</tbody>
+  </table>
+ </div>;
 }
 
-// Connection order as an ordered list; the adapter step, when there is one, is highlighted.
-function Flow({steps, adapter}) {
- return <ol className={styles.flow}>{steps.map((step, index) => <li key={step}>
-  {index > 0 && <span className={styles.flowArrow} aria-hidden="true">→</span>}
-  <span className={cx(styles.flowStep, index === adapter && styles.flowAdapter)}>{step}</span>
- </li>)}</ol>;
+function Points({items}) {
+ return <ul className={styles.points}>{items.map(item => <li key={item}>{item}</li>)}</ul>;
 }
 
-function Adapter({id, title, flow, points, image, product, copy, children}) {
- const name = references.sources[product].label;
- return <section className={cx('devices-choice', styles.adapter)} id={id} aria-labelledby={`${id}-title`}>
-  <h3 id={`${id}-title`}>{title}</h3>
-  <Flow steps={flow} adapter={1}/>
-  <Points items={points}/>
-  <article className={cx('devices-product', styles.adapterProduct)}>
-   <div className="devices-product-photo"><DeviceVisual image={image} alt={name}/></div>
-   <h4>{name}</h4>
-   <div className="devices-product-links">
-    <SourceLink id={product} copy={copy} aria-label={`${copy.viewProduct}: ${name}`}>{copy.viewProduct}</SourceLink>
-    {children}
-   </div>
-  </article>
- </section>;
+// Factual depth stays one tap away in a native disclosure instead of visible prose.
+function Details({id, name, copy}) {
+ const detail = copy.details[name];
+ const links = detailLinks[name];
+ return <details className={styles.disclosure} id={id}>
+  <summary>{detail.title}</summary>
+  <div className={styles.disclosureBody}>
+   {detail.points && <Points items={detail.points}/>}
+   {detail.groups && <div className={styles.groups}>{detail.groups.map(group => <section key={group.name}>
+    <h4>{group.name}</h4>
+    <Points items={group.points}/>
+   </section>)}</div>}
+   {detail.limits && <Points items={detail.limits}/>}
+   {links.length > 0 && <p className={styles.sourceLinks}>{links.map(link => <SourceLink key={link} id={link} copy={copy}/>)}</p>}
+  </div>
+ </details>;
+}
+
+function Adapter({id, image, product, text, copy, children}) {
+ const name = sourceLabel(product, copy);
+ return <article className={styles.card} id={id} aria-labelledby={`${id}-title`}>
+  <div className={styles.photo}><DeviceVisual image={image} alt={name} className={styles.square}/></div>
+  <h3 id={`${id}-title`}>{text.title}</h3>
+  <ol className={styles.flow}>{text.flow.map((step, index) => <li key={step}>
+   {index > 0 && <span className={styles.flowArrow} aria-hidden="true">→</span>}
+   <span className={cx(styles.flowStep, index === 1 && styles.flowAdapter)}>{step}</span>
+  </li>)}</ol>
+  <p className={styles.blurb}>{text.body}</p>
+  <ul className={styles.links}>
+   <li><SourceLink id={product} copy={copy}/></li>
+   {children}
+  </ul>
+ </article>;
 }
 
 export default function DevicesGuide({locale = 'en'}) {
  const language = copies[locale] ? locale : 'en';
  const t = copies[language];
  const local = path => language === 'en' ? path : `/${language}${path}`;
- const direction = references.sources['apple-direction'].label;
+ const legacy = t.systemsTable.legacy;
+ const deviceRows = products.map(product => {
+  const row = t.devicesTable.rows[product.id];
+  return {
+   key: product.id,
+   head: <><span className={styles.rowName}>{product.name}</span>{' '}<Badge status={product.status} copy={t}/></>,
+   cells: [<>{row.software}{product.client && <>{' '}<SourceLink id={product.client} copy={t}/></>}</>, row.where],
+  };
+ });
+ const systemRows = [
+  ...t.systemsTable.rows.map(row => ({key: row.name, head: <span className={styles.rowName}>{row.name}</span>, cells: [row.needs, row.driver]})),
+  {
+   key: legacy.name,
+   head: <><span className={styles.rowName}>{legacy.name}</span>{' '}<span className={cx(styles.badge, styles.preview)}>{legacy.badge}</span></>,
+   cells: [<>{legacy.needs}{' '}<a href="#legacy-windows">{legacy.link}</a></>, legacy.driver],
+  },
+ ];
  return <div className={cx('devices-guide', styles.guide)}>
-  <header className={cx('devices-hero', styles.hero)}>
-   <div className="devices-hero-copy">
-    <p className="devices-eyebrow">{t.eyebrow}</p>
-    <h1>{t.title}</h1>
-    <p>{t.intro}</p>
-    <nav className={styles.jump} aria-label={t.navigation}>
-     <ol>{sections.map((id, index) => <li key={id}>
-      <a href={`#${id}`}>
-       <span className={styles.jumpTitle}><span className={styles.jumpNumber} aria-hidden="true">{String(index + 1).padStart(2, '0')}</span>{t[id]}</span>{' '}
-       <span className={styles.jumpHint}>{t.chooser[id]}</span>
-      </a>
-     </li>)}</ol>
-    </nav>
-   </div>
-   <div className="devices-hero-art" aria-hidden="true">
-    <DeviceVisual image="/img/devices/usb-c-apple.jpg" alt=""/>
-    <span className="devices-hero-label">USB-C → USB-A</span>
-   </div>
+  <header className={styles.intro}>
+   <p className="devices-eyebrow">{t.eyebrow}</p>
+   <h1>{t.title}</h1>
+   <p>{t.intro}</p>
   </header>
 
-  <section className={styles.legend} aria-labelledby="devices-basics">
-   <div>
-    <h2 id="devices-basics">{t.basicsTitle}</h2>
-    <p>{t.basics}</p>
+  <div className={styles.grid}>{products.map(product => <Product key={product.id} product={product} copy={t}/>)}</div>
+  <p className={styles.notice} role="note">
+   <Badge status="experimental" copy={t}/>{' '}
+   <span className={styles.noticeText}>{t.tokenNote}</span>{' '}
+   <a href="#token-profiles">{t.tokenLink}</a>
+  </p>
+
+  <section className={styles.section} aria-labelledby="drivers">
+   <h2 id="drivers">{t.compatibility.title}</h2>
+   <p className={styles.lede}>{t.compatibility.intro}</p>
+   <div className={styles.tables}>
+    <Matrix id="device-needs" title={t.devicesTable.title} headings={t.devicesTable.headings} rows={deviceRows}/>
+    <Matrix id="system-needs" title={t.systemsTable.title} headings={t.systemsTable.headings} rows={systemRows}/>
    </div>
-   <dl>{statuses.map(status => <div key={status}>
-    <dt><Badge status={status} copy={t}/></dt>
-    <dd>{t.legend[status]}</dd>
-   </div>)}</dl>
-  </section>
-
-  <section className={styles.section} aria-labelledby="readers">
-   <p className="devices-eyebrow">01</p>
-   <h2 id="readers">{t.readers}</h2>
-   <p className={styles.sectionIntro}>{t.readerIntro}</p>
-   <div className={styles.summaries}>{t.readerSummaries.map(summary => <article key={summary.status} className={cx(styles.summary, summary.status === 'tested' && styles.summaryTested)}>
-    <Badge status={summary.status} copy={t}/>
-    <h3>{summary.title}</h3>
-    <ul>{summary.items.map(item => <li key={item}>{item}</li>)}</ul>
-    <p>{summary.body}</p>
-   </article>)}</div>
-   <Matrix headings={t.readerHeadings} rows={t.readerRows} fields={['detail', 'software']} copy={t} labelledBy="readers"/>
-   <p className={styles.footnote}>{t.readerBuyNote} <a href="#buy">{t.buyLink}</a></p>
-  </section>
-
-  <section className={styles.section} aria-labelledby="tokens">
-   <p className="devices-eyebrow">02</p>
-   <h2 id="tokens">{t.tokens}</h2>
-   <p className={styles.sectionIntro}>{t.tokenIntro}</p>
-   <aside className={styles.status}>
-    <h3>{t.tokenStatusTitle}</h3>
-    <p>{t.tokenStatus}</p>
-   </aside>
-   {tokenPaths.map(path => <section key={path} className={styles.path} aria-labelledby={`tokens-${path}`}>
-    <h3 id={`tokens-${path}`}>{t.tokenPaths[path].title}</h3>
-    <p>{t.tokenPaths[path].body}</p>
-    <Matrix headings={t.tokenHeadings} rows={t.tokenRows.filter(row => row.path === path)} fields={['detail', 'software', 'platforms']} copy={t} labelledBy={`tokens-${path}`}/>
-   </section>)}
-   <div className={styles.split}>
-    <aside className={styles.note}>
-     <h3>{t.tokenPolicyTitle}</h3>
-     <Points items={t.tokenPolicy}/>
-    </aside>
-    <aside className={styles.note}>
-     <h3>{t.tokenSourceTitle}</h3>
-     <p>{t.tokenBuyNote}</p>
-     <p className={styles.noteLinks}><SourceLink id="stisc-offices" copy={t}>{t.offices}</SourceLink> <a href="#buy">{t.buyLink}</a></p>
-    </aside>
+   <div className={styles.disclosures}>
+    <Details id="reader-details" name="reader" copy={t}/>
+    <Details id="token-profiles" name="tokens" copy={t}/>
+    <Details id="certificates" name="certificates" copy={t}/>
+    <Details id="software" name="software" copy={t}/>
+    <Details id="legacy-windows" name="legacy" copy={t}/>
    </div>
   </section>
 
   <section className={styles.section} aria-labelledby="adapters">
-   <p className="devices-eyebrow">03</p>
-   <h2 id="adapters">{t.adapters}</h2>
-   <p className={styles.sectionIntro}>{t.adaptersIntro}</p>
-   <div className={styles.direct}>
-    <div>
-     <h3>{t.directTitle}</h3>
-     <p>{t.directBody}</p>
-    </div>
-    <Flow steps={t.directFlow}/>
-   </div>
-   <div className="devices-choice-grid">
-    <Adapter id="usb-c" title={t.usbTitle} flow={t.usbFlow} points={t.usbPoints} image="/img/devices/usb-c-apple.jpg" product="apple-usbc" copy={t}/>
-    <Adapter id="lightning" title={t.lightningTitle} flow={t.lightningFlow} points={t.lightningPoints} image="/img/devices/lightning-camera.jpg" product="apple-lightning" copy={t}>
-     <SourceLink id="apple-power" copy={t}>{t.powerGuidance}</SourceLink>
+   <h2 id="adapters">{t.adapters.title}</h2>
+   <p className={styles.lede}>{t.adapters.intro}</p>
+   <div className={cx(styles.grid, styles.adapterGrid)}>
+    <Adapter id="usb-c" image="/img/devices/usb-c-apple.jpg" product="apple-usbc" text={t.adapters.usb} copy={t}/>
+    <Adapter id="lightning" image="/img/devices/lightning-camera.jpg" product="apple-lightning" text={t.adapters.lightning} copy={t}>
+     <li><SourceLink id="apple-power" copy={t}>{t.adapters.power}</SourceLink></li>
     </Adapter>
+    <article className={cx(styles.card, styles.wrong)} aria-labelledby="adapter-direction">
+     <div className={styles.photo}><DeviceVisual image="/img/devices/lightning-usbc.jpg" alt={sourceLabel('apple-direction', t)} className={styles.square}/></div>
+     <div className={styles.wrongBody}>
+      <p className={styles.badges}><span className={cx(styles.badge, styles.flag)}>{t.adapters.wrong.flag}</span></p>
+      <h3 id="adapter-direction">{sourceLabel('apple-direction', t)}</h3>
+      <p className={styles.blurb}>{t.adapters.wrong.body}</p>
+      <ul className={styles.links}>
+       <li><SourceLink id="apple-direction" copy={t}>{t.adapters.wrong.link}</SourceLink></li>
+      </ul>
+     </div>
+    </article>
    </div>
-   <p className={styles.footnote}>{t.adapterNotTested}</p>
-   <section className={cx('devices-direction', styles.direction)} aria-labelledby="adapter-direction">
-    <div className="devices-direction-photo"><DeviceVisual image="/img/devices/lightning-usbc.jpg" alt={direction}/></div>
-    <div>
-     <h3 id="adapter-direction">{t.directionTitle}</h3>
-     <p>{t.direction}</p>
-     <SourceLink id="apple-direction" copy={t}>{t.directionLink}</SourceLink>
-    </div>
-   </section>
-  </section>
-
-  <section className={styles.section} aria-labelledby="drivers">
-   <p className="devices-eyebrow">04</p>
-   <h2 id="drivers">{t.drivers}</h2>
-   <p className={styles.sectionIntro}>{t.driversIntro}</p>
-   <dl className={styles.concepts}>{t.conceptRows.map(([name, description]) => <div key={name}>
-    <dt>{name}</dt>
-    <dd>{description}</dd>
-   </div>)}</dl>
-
-   <h3 className={styles.subhead}>{t.systemsTitle}</h3>
-   <dl className={styles.systems}>{t.softwareRows.map(([name, description]) => <div key={name}>
-    <dt>{name}</dt>
-    <dd>{description}</dd>
-   </div>)}</dl>
-
-   <div className={styles.downloads}>
-    <h3>{t.officialDownloads}</h3>
-    <p>{t.downloadNote}</p>
-    <dl className={styles.downloadGroups}>{downloadKinds.map(kind => <div key={kind}>
-     <dt>{t.kinds[kind]}</dt>
-     <dd>{downloadSources.filter(id => references.sources[id].kind === kind).map(id => <SourceLink key={id} id={id} copy={t}/>)}</dd>
-    </div>)}</dl>
-    <div className={styles.vendor}>
-     <h4>{t.vendorLimitsTitle}</h4>
-     <p>{t.vendorLimits}</p>
-    </div>
-   </div>
-
-   <section className={styles.legacy} id="legacy-windows" aria-labelledby="legacy-windows-title">
-    <p><span className={cx(styles.badge, styles.installed)}>{t.legacyBadge}</span></p>
-    <h3 id="legacy-windows-title">{t.legacyTitle}</h3>
-    <p>{t.legacyIntro}</p>
-    <ul className={styles.facts}>{t.legacyFacts.map(fact => <li key={fact}>{fact}</li>)}</ul>
-    <h4>{t.legacyRequirementsTitle}</h4>
-    <div className={styles.versions}>{t.legacyRows.map(row => <article key={row.name}>
-     <h5>{row.name}</h5>
-     <p className={styles.build}>{row.build}</p>
-     <Points items={row.needs}/>
-    </article>)}</div>
-    <details className={styles.details}>
-     <summary>{t.legacyDetails}</summary>
-     <Points items={t.legacyLimits}/>
-     <h4>{t.legacySources}</h4>
-     <div className={styles.inlineSources}>{legacySources.map(id => <SourceLink key={id} id={id} copy={t}/>)}</div>
-    </details>
-   </section>
-  </section>
-
-  <section className={styles.buy} aria-labelledby="buy">
-   <h2 id="buy">{t.buyTitle}</h2>
-   <dl className={styles.buyPoints}>{t.buyPoints.map(([name, description]) => <div key={name}>
-    <dt>{name}</dt>
-    <dd>{description}</dd>
-   </div>)}</dl>
-   <div className={styles.buyLinks}>
-    <SourceLink id="stisc-offices" copy={t}>{t.offices}</SourceLink>
-    <Link to={local('/docs/start/')}>{t.start}</Link>
-    <Link to={local('/downloads/')}>{t.download}</Link>
+   <p className={styles.footnote}>{t.adapters.untested}</p>
+   <div className={styles.disclosures}>
+    <Details id="adapter-details" name="adapters" copy={t}/>
    </div>
   </section>
+
+  <nav className={styles.next} aria-label={t.next.label}>
+   <Link to={local('/downloads/')}>{t.next.download}</Link>
+   <Link to={local('/docs/start/')}>{t.next.start}</Link>
+  </nav>
 
   <footer className={cx('devices-notes', styles.notes)}>
    <p>{t.notes}</p>
-   <p>{t.checked}</p>
-   <div className={styles.inlineSources}>{platformSources.map(id => <SourceLink key={id} id={id} copy={t}/>)}</div>
   </footer>
  </div>;
 }

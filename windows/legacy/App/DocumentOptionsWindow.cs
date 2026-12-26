@@ -125,14 +125,14 @@ internal sealed class DocumentOptionsWindow : Window
         };
         if (_picture.SelectedIndex == 2) _customEmblem = _draft.Emblem;
         _appName.IsChecked = _draft.ShowsAppName;
-        _choose = Ui.Button(Get("Stamp_PictureChoose"), ChoosePicture);
-        _reset = Ui.Button(T("Așază din nou", "Place again", "Разместить заново"), ResetPlacement);
+        _choose = Ui.Button(Get("Stamp_PictureChoose"), async () => await ChoosePictureAsync());
+        _reset = Ui.Button(T("Așază din nou", "Place again", "Разместить заново"), async () => await ResetPlacementAsync());
         _apply = Ui.Button(Get("Stamp_Save"), Apply, primary: true);
         _apply.IsDefault = true;
         Content = Layout();
-        _format.SelectionChanged += (_, _) => ShowFormat();
+        _format.SelectionChanged += async (_, _) => await ShowFormatAsync();
         _packaging.SelectionChanged += (_, _) => UpdatePackaging();
-        _visible.Click += (_, _) => UpdateArtwork();
+        _visible.Click += async (_, _) => await UpdateArtworkAsync();
         _scope.SelectionChanged += (_, _) =>
         {
             if (_scope.SelectedIndex == 0)
@@ -148,13 +148,13 @@ internal sealed class DocumentOptionsWindow : Window
             Refresh();
         };
         _pages.TextChanged += (_, _) => Refresh();
-        _reason.SelectionChanged += (_, _) => UpdateArtwork();
-        _custom.TextChanged += (_, _) => UpdateArtwork();
-        _language.SelectionChanged += (_, _) => UpdateArtwork();
-        _picture.SelectionChanged += (_, _) => UpdateArtwork();
-        _appName.Click += (_, _) => UpdateArtwork();
+        _reason.SelectionChanged += async (_, _) => await UpdateArtworkAsync();
+        _custom.TextChanged += async (_, _) => await UpdateArtworkAsync();
+        _language.SelectionChanged += async (_, _) => await UpdateArtworkAsync();
+        _picture.SelectionChanged += async (_, _) => await UpdateArtworkAsync();
+        _appName.Click += async (_, _) => await UpdateArtworkAsync();
         SizeChanged += (_, _) => ArrangePanels();
-        Loaded += (_, _) => ShowFormat();
+        Loaded += async (_, _) => await ShowFormatAsync();
         Closed += (_, _) => { _closed = true; _revision++; };
         UpdatePackaging();
         Refresh();
@@ -279,11 +279,11 @@ internal sealed class DocumentOptionsWindow : Window
         : T("Păstrează originalul împreună cu semnătura XML.", "Keep the original together with the XML signature.",
             "Храните оригинал вместе с подписью XML.");
 
-    private async void ShowFormat()
+    private async Task ShowFormatAsync()
     {
         ArrangePanels();
         Refresh();
-        if (!IsPdf || _started) { UpdateArtwork(); return; }
+        if (!IsPdf || _started) { await UpdateArtworkAsync(); return; }
         _started = true;
         try
         {
@@ -305,9 +305,9 @@ internal sealed class DocumentOptionsWindow : Window
             _draft = _draft with { DocumentSHA256 = capture.Hash };
             _preview = new PdfPreview(capture.Bytes) { PageIndex = _stale ? 0 : initial.Page };
             AutomationProperties.SetAutomationId(_preview, "DocumentPreview");
-            _preview.StateChanged += (_, _) =>
+            _preview.StateChanged += async (_, _) =>
             {
-                if (_preview.IsReady && !_sampleReady) UpdateArtwork();
+                if (_preview.IsReady && !_sampleReady) await UpdateArtworkAsync();
                 else Refresh();
             };
             _preview.StampChanged += (_, _) =>
@@ -329,7 +329,7 @@ internal sealed class DocumentOptionsWindow : Window
         Refresh();
     }
 
-    private void ResetPlacement()
+    private async Task ResetPlacementAsync()
     {
         _draft = new PdfStampPlacement(Page: Page, DocumentSHA256: _draft.DocumentSHA256)
         { PreservesArtworkAspectRatio = true };
@@ -337,7 +337,7 @@ internal sealed class DocumentOptionsWindow : Window
         _scope.SelectedIndex = 0;
         _shared.IsChecked = true;
         _pages.Text = PdfStampPages.Text(new[] { Page });
-        UpdateArtwork();
+        await UpdateArtworkAsync();
     }
 
     private PdfSignatureReason SelectedReason => _reason.SelectedIndex switch
@@ -361,7 +361,7 @@ internal sealed class DocumentOptionsWindow : Window
 
     // Render the same artwork stream used for the signed PDF, with a sample
     // name. Changing position or page doesn't require a new artwork render.
-    private async void UpdateArtwork()
+    private async Task UpdateArtworkAsync()
     {
         int revision = ++_revision;
         _sampleReady = _sampleFailed = false;
@@ -497,7 +497,7 @@ internal sealed class DocumentOptionsWindow : Window
         DialogResult = true;
     }
 
-    private async void ChoosePicture()
+    private async Task ChoosePictureAsync()
     {
         var picker = new OpenFileDialog
         {
@@ -509,13 +509,13 @@ internal sealed class DocumentOptionsWindow : Window
         _choosing = true;
         _choose.IsEnabled = false;
         _customEmblem = null;
-        UpdateArtwork();
+        await UpdateArtworkAsync();
         try { _customEmblem = await Task.Run(() => ReadPicture(path)); }
         catch (Exception) { _customEmblem = null; }
         if (_closed) return;
         _choose.IsEnabled = true;
         _choosing = false;
-        UpdateArtwork();
+        await UpdateArtworkAsync();
     }
 
     private static void RequireLocalFile(string path)

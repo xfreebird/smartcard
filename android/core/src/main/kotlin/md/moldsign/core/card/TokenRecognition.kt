@@ -1,7 +1,7 @@
 package md.moldsign.core
 
 /**
- * USB signing tokens recognized by ATR (Phase TOK, experimental, off by default). Port of the Swift
+ * USB signing tokens recognized by ATR (Phase TOK, experimental). Port of the Swift
  * `TokenRecognition.swift`; the table mirrors `spec/tokens/token-families.json`.
  * Only [EPass2003Card.matches] and [IDPrimeCard.matches] enable signing.
  */

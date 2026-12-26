@@ -23,6 +23,43 @@ final class MacOfflineTests: XCTestCase {
         var id: String { certificate.sha1Hex }
     }
 
+    func testNativeUSBDefaultsOnAndRememberingOffDoesNotGrantClientAccess() throws {
+        try MacScreenFixture.prepare(demo: false)
+        let defaults = AppPreferencesStore.defaults
+        let keys = ["experimentalTokensEnabled", "safeNetClientEnabled", "cryptoMateClientEnabled"]
+        for key in keys { defaults.removeObject(forKey: key) }
+        defer { for key in keys { defaults.removeObject(forKey: key) } }
+        func launch() -> AppModel {
+            AppModel(service: SigningService(), monitor: MockReaderMonitor(), vault: MemoryPinVault(),
+                     documentVault: MemoryPinVault(), previewVault: MemoryPinVault(),
+                     activityStore: MemoryActivityStore(), transportFactory: { _ in throw CardError.noReader })
+        }
+        let model = launch()
+        XCTAssertTrue(model.experimentalTokens)
+        XCTAssertTrue(model.service.experimentalTokens)
+        XCTAssertFalse(model.service.safeNetClientEnabled)
+        XCTAssertFalse(model.service.cryptoMateClientEnabled)
+        defaults.set(true, forKey: "safeNetClientEnabled")
+        defaults.set(true, forKey: "cryptoMateClientEnabled")
+        let orphaned = launch()
+        XCTAssertFalse(orphaned.service.safeNetClientEnabled)
+        XCTAssertFalse(orphaned.service.cryptoMateClientEnabled)
+        model.experimentalTokens = false
+        XCTAssertEqual(defaults.object(forKey: "experimentalTokensEnabled") as? Bool, false)
+        defaults.set(true, forKey: "safeNetClientEnabled")
+        defaults.set(true, forKey: "cryptoMateClientEnabled")
+        let restored = launch()
+        XCTAssertFalse(restored.experimentalTokens)
+        XCTAssertFalse(restored.service.experimentalTokens)
+        XCTAssertFalse(restored.service.safeNetClientEnabled)
+        XCTAssertFalse(restored.service.cryptoMateClientEnabled)
+        restored.experimentalTokens = true
+        let enabled = launch()
+        XCTAssertTrue(enabled.service.experimentalTokens)
+        XCTAssertFalse(enabled.service.safeNetClientEnabled)
+        XCTAssertFalse(enabled.service.cryptoMateClientEnabled)
+    }
+
     private func makeFixture(tokenSigner: TokenSigner? = nil, monitor: MockReaderMonitor = MockReaderMonitor(),
                              certificateReader: (any CertificateReading)? = nil) throws -> Fixture {
         try MacScreenFixture.prepare(demo: false)

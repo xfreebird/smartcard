@@ -21,7 +21,8 @@ export default function DownloadsPage({releaseData = release}) {
  const installerInfo = asset => {
   if (isCLI(asset)) return {
    label: text({en: `CLI tools · ${asset.format}`, ro: `Instrumente CLI · ${asset.format}`, ru: `Инструменты CLI · ${asset.format}`}),
-   description: text({en: 'Sign in the terminal with a card reader.', ro: 'Semnează în terminal cu un cititor de carduri.', ru: 'Подписывайте в терминале с помощью считывателя карт.'}),
+   description: asset.platform === 'linux-cli' ? t(asset.format === 'DEB' ? 'linuxMinimumDeb' : asset.format === 'RPM' ? 'linuxMinimumCliRpm' : 'linuxMinimumCliArchive')
+    : text({en: 'Sign in the terminal with a card reader.', ro: 'Semnează în terminal cu un cititor de carduri.', ru: 'Подписывайте в терминале с помощью считывателя карт.'}),
   };
   if (asset.platform === 'macos' && asset.format === 'DMG') return {
    label: text({en: 'Desktop app · DMG', ro: 'Aplicație desktop · DMG', ru: 'Настольное приложение · DMG'}),
@@ -38,7 +39,13 @@ export default function DownloadsPage({releaseData = release}) {
    label: text({en: 'Windows 7 / 8 / 8.1 installer · MSI', ro: 'Instalator Windows 7 / 8 / 8.1 · MSI', ru: 'Установщик для Windows 7 / 8 / 8.1 · MSI'}),
    description: text({en: 'For Windows 7 SP1, Windows 8 and Windows 8.1 Update only.', ro: 'Doar pentru Windows 7 SP1, Windows 8 și Windows 8.1 Update.', ru: 'Только для Windows 7 SP1, Windows 8 и Windows 8.1 Update.'}),
   };
-  if (asset.platform === 'linux') return {label: text({en: `Desktop app · ${asset.format}`, ro: `Aplicație desktop · ${asset.format}`, ru: `Настольное приложение · ${asset.format}`})};
+  if (asset.platform === 'linux') {
+   const minimum = {FLATPAK: 'linuxMinimumFlatpak', DEB: 'linuxMinimumDeb', RPM: 'linuxMinimumAppRpm'}[asset.format];
+   return {
+    label: text({en: `Desktop app · ${asset.format}`, ro: `Aplicație desktop · ${asset.format}`, ru: `Настольное приложение · ${asset.format}`}),
+    description: minimum ? t(minimum) : undefined,
+   };
+  }
   return {label: t('downloadFormat').replace('{format}', asset.format)};
  };
  return <Layout title={t('downloadsTitle')} description={t('downloadsDescription')}>
@@ -83,6 +90,7 @@ export default function DownloadsPage({releaseData = release}) {
      </div>
      <PackageDownloads platform={platform.id}/>
      <div className="download-card-footer">
+      {platform.id === 'linux' && <p>{t('linuxMinimumScope')}</p>}
       {platform.installerNote && <p>{text(platform.installerNote)}</p>}
       {platform.noteKey && <p>{t(platform.noteKey)}</p>}
       <Link className="download-setup-link" to={platform.guide}>{t('setupGuide')} <span aria-hidden="true">↗</span></Link>

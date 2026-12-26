@@ -1279,11 +1279,21 @@ final class AppModel {
         }
     }
 
+    private func saveTokenSettings() {
+        let defaults = AppPreferencesStore.defaults
+        defaults.set(experimentalTokens, forKey: "experimentalTokensEnabled")
+        #if os(macOS)
+        defaults.set(safeNetClientEnabled, forKey: "safeNetClientEnabled")
+        #if !APP_STORE
+        defaults.set(cryptoMateClientEnabled, forKey: "cryptoMateClientEnabled")
+        #endif
+        #endif
+    }
+
     /// Re-read inserted cards when experimental USB token support changes.
-    var experimentalTokens = false {
+    var experimentalTokens = true {
         didSet {
             guard experimentalTokens != oldValue else { return }
-            AppPreferencesStore.defaults.set(experimentalTokens, forKey: "experimentalTokensEnabled")
             service.experimentalTokens = experimentalTokens
             #if os(macOS)
             if !experimentalTokens { safeNetClientEnabled = false }
@@ -1291,6 +1301,7 @@ final class AppModel {
             #if os(macOS) && !APP_STORE
             if !experimentalTokens { cryptoMateClientEnabled = false }
             #endif
+            saveTokenSettings()
             rereadCards()
         }
     }
@@ -1304,7 +1315,7 @@ final class AppModel {
             let enabled = experimentalTokens && newValue
             guard enabled != safeNetClientOptIn else { return }
             safeNetClientOptIn = enabled
-            AppPreferencesStore.defaults.set(enabled, forKey: "safeNetClientEnabled")
+            saveTokenSettings()
             service.safeNetClientEnabled = enabled
             if experimentalTokens { rereadCards() }
         }
@@ -1319,7 +1330,7 @@ final class AppModel {
             let enabled = experimentalTokens && newValue
             guard enabled != cryptoMateClientOptIn else { return }
             cryptoMateClientOptIn = enabled
-            AppPreferencesStore.defaults.set(enabled, forKey: "cryptoMateClientEnabled")
+            saveTokenSettings()
             service.cryptoMateClientEnabled = enabled
             if experimentalTokens { rereadCards() }
         }
@@ -1563,17 +1574,20 @@ final class AppModel {
         #else
         bridgeEnabled = AppDistribution.browserBridge && (AppPreferencesStore.defaults.object(forKey: "bridgeEnabled") as? Bool ?? true)
         #endif
-        let tokens = AppPreferencesStore.defaults.bool(forKey: "experimentalTokensEnabled")
+        let defaults = AppPreferencesStore.defaults
+        let savedTokens = defaults.object(forKey: "experimentalTokensEnabled") as? Bool
+        let tokens = savedTokens ?? true
         experimentalTokens = tokens
         service.experimentalTokens = tokens
         #if os(macOS)
-        let client = tokens && AppPreferencesStore.defaults.bool(forKey: "safeNetClientEnabled")
+        // The new default enables native drivers only. Client grants require a saved parent choice.
+        let client = savedTokens == true && defaults.bool(forKey: "safeNetClientEnabled")
         safeNetClientOptIn = client
         service.safeNetClientEnabled = client
         #if APP_STORE
         service.cryptoMateClientEnabled = false
         #else
-        let cryptoMate = tokens && AppPreferencesStore.defaults.bool(forKey: "cryptoMateClientEnabled")
+        let cryptoMate = savedTokens == true && defaults.bool(forKey: "cryptoMateClientEnabled")
         cryptoMateClientOptIn = cryptoMate
         service.cryptoMateClientEnabled = cryptoMate
         #endif

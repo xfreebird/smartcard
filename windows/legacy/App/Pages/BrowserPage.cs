@@ -119,7 +119,7 @@ internal sealed class BrowserPage : StackPanel
         _tiles.Margin = new Thickness(0, 12, 0, 0);
         _tiles.SizeChanged += (_, e) =>
         {
-            if (_columns != Columns) DrawTiles();
+            if (_columns != DesiredColumnCount) DrawTiles();
         };
         Children.Add(_tiles);
         DrawTiles();
@@ -180,11 +180,11 @@ internal sealed class BrowserPage : StackPanel
         DrawTiles();
     }
 
-    private int Columns => _tiles.ActualWidth >= 440 ? 2 : 1;
+    private int DesiredColumnCount => _tiles.ActualWidth >= 440 ? 2 : 1;
 
     private void DrawTiles()
     {
-        _columns = Columns;
+        _columns = DesiredColumnCount;
         _tiles.Children.Clear();
         _tiles.ColumnDefinitions.Clear();
         _tiles.RowDefinitions.Clear();

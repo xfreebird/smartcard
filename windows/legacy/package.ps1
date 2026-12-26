@@ -144,6 +144,9 @@ try {
             Invoke-Check $smoke @('--out', (Join-Path $Output ('evidence/synthetic-' + $arch + '.pdf'))) ($arch + '-framework-smoke')
             Invoke-Check $smoke @('--preview') ($arch + '-pdfium-preview')
             Invoke-Check $smoke @('--app-ui') ($arch + '-wpf-app-journey') 150
+            Invoke-Check $smoke @('--app-ui-documents') ($arch + '-wpf-documents-journey') 150
+            Invoke-Check $smoke @('--app-ui-services') ($arch + '-wpf-services-journey') 150
+            Invoke-Check $smoke @('--app-ui-security') ($arch + '-wpf-security-journey') 150
             Invoke-Check $smoke @('--bluetooth-no-vendor') ($arch + '-missing-bluetooth-client')
             Invoke-Check $cli @('help') ($arch + '-cli-help') 30
             Invoke-Check $cli @('--version') ($arch + '-cli-version') 30

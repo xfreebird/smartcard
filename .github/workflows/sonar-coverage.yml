@@ -372,6 +372,9 @@ jobs:
             Measure-Coverage "framework-$arch" ('"' + $smoke + '"') @('MoldSign.Legacy.Core.dll', 'MoldSign.Legacy.FrameworkSmoke.exe') @('windows/legacy/Core') 'Framework smoke checks passed.'
             Measure-Coverage "preview-$arch" ('"' + $smoke + '" --preview') @('MoldSign.Legacy.FrameworkSmoke.exe') @('windows/legacy/App/Preview') 'PDF preview rendered'
             Measure-Coverage "app-ui-$arch" ('"' + $smoke + '" --app-ui') @('MoldSign.Legacy.FrameworkSmoke.exe') @('windows/legacy/App/Pages') 'APP_UI PASS SIGN CAROUSEL OPTIONS CANCEL VERIFY DOCUMENTS BROWSER SETTINGS'
+            Measure-Coverage "app-ui-documents-$arch" ('"' + $smoke + '" --app-ui-documents') @('MoldSign.Legacy.FrameworkSmoke.exe') @('windows/legacy/App') 'APP_UI_DOCUMENTS PASS PASSWORD RECIPIENT OUTPUT_GUARDS IDENTITY PHOTO CANCEL'
+            Measure-Coverage "app-ui-services-$arch" ('"' + $smoke + '" --app-ui-services') @('MoldSign.Legacy.FrameworkSmoke.exe') @('windows/legacy/App') 'APP_UI_SERVICES PASS PHONE MCP_SETTINGS MCP_REVIEW'
+            Measure-Coverage "app-ui-security-$arch" ('"' + $smoke + '" --app-ui-security') @('MoldSign.Legacy.FrameworkSmoke.exe') @('windows/legacy/App') 'APP_UI_SECURITY PASS APPROVAL TRUST SAVED DETAILS CHANGE_CANCEL STATUS_REFUSAL'
             Measure-Coverage "cli-$arch" ('"' + $cli + '" help') @('esemnbun.exe') @('windows/legacy/Cli')
           }
           & $collector merge @inputs -f xml -o $report
