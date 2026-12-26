@@ -331,6 +331,21 @@ public class CosmoXCardTests
         public Dictionary<int,byte[]> ExtraFiles { get; } = new();
         public ushort VerifyStatus { get; set; } = 0x9000;
         public bool MirrorEofStatus { get; set; }
+
+        /// <summary>
+        /// PIN objects by reference (main 03, signature 0A, encryption 0B, unblocking code 04). When set, VERIFY and
+        /// CHANGE REFERENCE DATA are checked against them like the chip does; share one dictionary between several
+        /// instances for a card that keeps its PINs across presentations. Without it VERIFY answers <see cref="VerifyStatus"/>.
+        /// </summary>
+        public Dictionary<int, PinObject>? Pins { get; init; }
+        public int VerifyAttempts { get; private set; }
+        public int ChangeAttempts { get; private set; }
+        /// <summary>What the card executed, in order: "INS P1 P2 body-length", e.g. "24 00 8A 16".</summary>
+        public List<string> Executed { get; } = [];
+        /// <summary>A fault for one command, chosen by instruction and P2.</summary>
+        public Func<byte, byte, Fault?>? FaultFor { get; set; }
+        private enum Application { MasterFile, Generic, Signature }
+        private Application _application = Application.MasterFile;
         private ushort _pendingOuterStatus = 0x9000;
         private int _selectedFile;
         private bool _verified, _decipherSelected;
@@ -339,6 +354,7 @@ public class CosmoXCardTests
         public int GetResponseCount { get; private set; }
 
         public string ReaderName => "Simulated CosmoX";
+        public bool IsLocalReader => true;
 
         public byte[] Transmit(byte[] apdu)
         {
@@ -348,11 +364,31 @@ public class CosmoXCardTests
                 return NextChunk(apdu[4] == 0 ? 256 : apdu[4]);
             }
 
+            var fault = FaultFor?.Invoke(apdu[1], apdu[3]);
+            if (fault is { Kind: FaultKind.LostBefore }) throw new CardException(CardErrorKind.CardNotResponding, "The card left the reader");
+            if (fault is { Kind: FaultKind.Bare }) return [(byte)(fault.Status >> 8), (byte)fault.Status];
+
             Commands.Add(apdu);
             Assert.Equal(0x0C, apdu[0] & 0x0C);
             Assert.Equal(0x00, apdu[^1]); // Le=00 always appended
             Increment(_ssc);
             var (data, le) = OpenCommand(apdu);
+            Executed.Add($"{apdu[1]:X2} {apdu[2]:X2} {apdu[3]:X2} {data.Length}");
+            if (apdu[1] == 0xA4)
+            {
+                if (apdu[2] == 0x04)
+                    _application = data.AsSpan().SequenceEqual(CosmoXCard.GenericAdf) ? Application.Generic
+                        : data.AsSpan().SequenceEqual(CosmoXCardPinExtensions.SignatureAdf) ? Application.Signature
+                        : throw new Xunit.Sdk.XunitException($"Unknown application {Hex.Encode(data)}");
+                if (apdu[2] == 0x00 && data is [0x3F, 0x00]) _application = Application.MasterFile;
+            }
+            if (Pins is not null && apdu[1] is 0x20 or 0x24 or 0xCB)
+            {
+                var reply = PinCommand(apdu, data);
+                if (fault is { Kind: FaultKind.LostAfter }) throw new CardException(CardErrorKind.CardNotResponding, "The answer was lost");
+                return reply;
+            }
+            if (fault is { Kind: FaultKind.LostAfter }) throw new CardException(CardErrorKind.CardNotResponding, "The answer was lost");
 
             if(apdu[1]==0xA4 && apdu[2]==2 && data.Length==2) _selectedFile=data[0]*256+data[1];
             if(apdu[1]==0x22 && apdu[3]==0xb8) {Assert.Equal(new byte[]{0x80,1,0x1a,0x84,1,0x82},data);_decipherSelected=true;}
@@ -383,6 +419,75 @@ public class CosmoXCardTests
         }
 
         public void Dispose() { }
+
+        /// <summary>VERIFY, CHANGE REFERENCE DATA and GET DATA for a PIN object, answered under secure messaging.</summary>
+        private byte[] PinCommand(byte[] apdu, byte[] data)
+        {
+            Increment(_ssc); // the card counts its response
+            _pendingOuterStatus = 0x9000;
+            ushort status;
+            byte[] answer = [];
+            // P2: 03 is global; with bit 8 set the card looks in the selected application and then in its parents,
+            // so 83 finds the main PIN from anywhere, 8A and 8B only in their own application.
+            int? reference = apdu[3] switch
+            {
+                0x03 or 0x83 => 0x03,
+                0x8A when _application == Application.Signature => 0x0A,
+                0x8B when _application == Application.Generic => 0x0B,
+                _ => null,
+            };
+            if (apdu[1] == 0x20)
+            {
+                if (reference is null) status = 0x6A88;
+                else
+                {
+                    VerifyAttempts++;
+                    status = Check(reference.Value, data);
+                    if (reference == 0x03 && status == 0x9000) _verified = true;
+                }
+            }
+            else if (apdu[1] == 0x24)
+            {
+                if (apdu[2] != 0 || reference is null) status = 0x6A88;
+                else
+                {
+                    ChangeAttempts++;
+                    if (data.Length != 16) status = 0x6700;
+                    else
+                    {
+                        status = Check(reference.Value, data[..8]);
+                        if (status == 0x9000) Pins![reference.Value].Value = System.Text.Encoding.ASCII.GetString(data, 8, 8);
+                    }
+                }
+            }
+            else
+            {
+                // GET DATA for a PIN object's control parameters: 4D 08 70 06 BF 81 <reference> 02 A0 80
+                var hex = Hex.Encode(data);
+                if (apdu[2] != 0x3F || apdu[3] != 0xFF || data.Length != 10 || !hex.StartsWith("4D087006BF81", StringComparison.Ordinal) ||
+                    !hex.EndsWith("02A080", StringComparison.Ordinal) || _application != Application.MasterFile ||
+                    data[6] is not (0x03 or 0x04) || !Pins!.TryGetValue(data[6], out var pin)) status = 0x6A88;
+                else
+                {
+                    byte[] parameters = [0x80, 0x02, 0x00, 0x08, 0x9A, 0x01, (byte)pin.MaxTries, 0x9B, 0x01, (byte)pin.TriesLeft,
+                        .. SecureChannel.BuildTlv(0xA1, Hex.Decode("8C05F1000014009C05F100001400"))];
+                    var description = SecureChannel.BuildTlv(0xA0, parameters);
+                    answer = SecureChannel.BuildTlv(0x70, [0xBF, 0x81, data[6], (byte)description.Length, .. description]);
+                    status = 0x9000;
+                }
+            }
+            _pending = SealResponse(answer, status, odd: apdu[1] == 0xCB);
+            return NextChunk(200);
+        }
+
+        private ushort Check(int reference, ReadOnlySpan<byte> candidate)
+        {
+            var pin = Pins![reference];
+            if (pin.TriesLeft == 0) return 0x6983;
+            if (candidate.SequenceEqual(System.Text.Encoding.ASCII.GetBytes(pin.Value))) { pin.TriesLeft = pin.MaxTries; return 0x9000; }
+            pin.TriesLeft--;
+            return (ushort)(0x63C0 | pin.TriesLeft);
+        }
 
         private byte[] Read(int offset, int length)
         {
@@ -425,6 +530,8 @@ public class CosmoXCardTests
                     macInput.AddRange(body.Slice(pos, hdr + len).ToArray());
                     if (tag == 0x87)
                         data = Iso9797.Unpad(AesPrimitives.DecryptCbc(sessEnc, AesPrimitives.EncryptEcb(sessEnc, _ssc), content[1..]));
+                    if (tag == 0x85) // odd instruction: no padding indicator
+                        data = Iso9797.Unpad(AesPrimitives.DecryptCbc(sessEnc, AesPrimitives.EncryptEcb(sessEnc, _ssc), content));
                     if (tag == 0x97) le = content[0] == 0 ? 256 : content[0];
                 }
                 pos += hdr + len;
@@ -433,13 +540,13 @@ public class CosmoXCardTests
             return (data, le);
         }
 
-        private byte[] SealResponse(byte[] plain,ushort status)
+        private byte[] SealResponse(byte[] plain,ushort status, bool odd = false)
         {
             byte[] do87 = [];
             if (plain.Length > 0)
             {
                 var enc = AesPrimitives.EncryptCbc(sessEnc, AesPrimitives.EncryptEcb(sessEnc, _ssc), Iso9797.Pad(plain));
-                do87 = SecureChannel.BuildTlv(0x87,[1,..enc]);
+                do87 = odd ? SecureChannel.BuildTlv(0x85, enc) : SecureChannel.BuildTlv(0x87,[1,..enc]);
             }
             byte[] do99 = [0x99, 0x02, (byte)(status >> 8), (byte)status];
             var mac = Cmac.Compute(sessMac, Iso9797.Pad([.. _ssc, .. do87, .. do99])).AsSpan(0, 8);
@@ -448,4 +555,24 @@ public class CosmoXCardTests
 
         private static void Increment(byte[] counter) => SecureChannelVectorTests.Increment(counter);
     }
+
+    /// <summary>One PIN object of the simulated card.</summary>
+    internal sealed class PinObject(string value, int maxTries)
+    {
+        public string Value { get; set; } = value;
+        public int MaxTries { get; } = maxTries;
+        public int TriesLeft { get; set; } = maxTries;
+    }
+
+    internal enum FaultKind
+    {
+        /// <summary>The reader loses the card before the command reaches it.</summary>
+        LostBefore,
+        /// <summary>The card executes the command and the answer never arrives.</summary>
+        LostAfter,
+        /// <summary>The card answers outside secure messaging with a status and executes nothing.</summary>
+        Bare,
+    }
+
+    internal sealed record Fault(FaultKind Kind, ushort Status = 0);
 }

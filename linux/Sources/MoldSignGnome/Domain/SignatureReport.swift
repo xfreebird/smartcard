@@ -10,6 +10,7 @@ struct SignatureReport {
     var contentIntact = false
     var signatureValid = false
     var chainTrusted = false
+    var usesLegacySHA1 = false
     var signingTime = ""
     var timestampTime: String?
     var level = ""
@@ -26,6 +27,7 @@ struct SignatureReport {
         contentIntact = report.contentIntact
         signatureValid = report.signatureValid
         chainTrusted = report.chainTrusted
+        usesLegacySHA1 = report.usesLegacySHA1
         signingTime = report.signingTime
         timestampTime = report.timestampTime
         level = report.level

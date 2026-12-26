@@ -111,7 +111,10 @@ class BridgeService : Service() {
                     finally { cancelConsentNotification() }
                 },
                 log = { Log.i(TAG, it) },
-            ).also { this.routes = it }
+            ).also {
+                this.routes = it
+                container.forgetBrowserPin = it::forgetPinSessions
+            }
             val policy = BridgeOriginPolicy.bundled()
             val tls = runCatching { BridgeTls.vendorContext() }
                 .onFailure { Log.w(TAG, "TLS identity not loaded: ${it.javaClass.simpleName}: ${it.message}") }
@@ -159,6 +162,7 @@ class BridgeService : Service() {
             servers = emptyList()
             _running.value = false
         }
+        (application as MoldSignApp).container.forgetBrowserPin = null
         routes?.close()
         routes = null
         cancelConsentNotification()

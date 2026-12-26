@@ -110,7 +110,7 @@ final class AppController {
     /// One editor, one consent. A nil answer cancels, a nil element signs that PDF without a stamp.
     var askAgentBatch: (([SignItem], String, String, [String], @escaping ([PDFStampPlacement?]?) -> Void) -> (() -> Void))?
     private var cancelStamp: (() -> Void)?
-    var askConsent: ((ConsentRequest, @escaping (_ approved: Bool, _ trust: Bool) -> Void) -> Void)?
+    var askConsent: ((ConsentRequest, @escaping (ConsentAnswer) -> Void) -> Void)?
     var askAgentApproval: ((_ heading: String, _ body: String, _ action: String, @escaping (Bool) -> Void) -> Void)?
     var askConfirm: ((_ heading: String, _ body: String, _ action: String, @escaping (Bool) -> Void) -> Void)?
     var toast: ((String) -> Void)?
@@ -128,7 +128,7 @@ final class AppController {
     private let vault: any PINStoring
     private let previewVault: (any PINStoring)?
     private(set) lazy var identityCards = IdentityCards(pins: vault, previews: previewVault, queue: vaultQueue,
-        changed: { [weak self] in self?.changed() },
+        changed: { [weak self] in self?.directoryChanged() },
         storageError: { [weak self] in self?.toast?(L10n.text(.linux_cards_error)) })
     private let readers: ReaderSession
     private let batchSigner: any BatchSigning
@@ -193,7 +193,10 @@ final class AppController {
         readers.isBusy = { [weak self] in self?.isSigning ?? false }
         readers.onChange = { [weak self] in self?.cardsChanged() }
         readers.onInsertion = { [weak self] in self?.presentWindow?() }
-        readers.onSelection = { [weak self] in self?.lastAttemptsLeft = nil }
+        readers.onSelection = { [weak self] in
+            self?.lastAttemptsLeft = nil
+            self?.authorization.cancel()
+        }
         readers.showOnCardInsertion = { [weak self] in self?.settings.showOnCardInsertion ?? false }
         phone.onChange = { [weak self] in self?.cardsChanged() }
         service.experimentalTokens = settings.experimentalTokensEnabled
@@ -345,7 +348,42 @@ final class AppController {
     func rereadCards() { readers.rereadCards() }
     func rereadCard(reader: String) { readers.rereadCard(reader: reader) }
     func retryCard() { readers.retryCard() }
-    func selectCard(_ reader: String) { readers.selectCard(reader) }
+    private var preview: (account: String, explicit: Bool)?
+    private var lastReaderAccount: String?
+    private var manualInsertions: Set<String>?
+
+    var signingWallet: SigningWallet {
+        SigningWallet(readers: cards, active: selectedCard, directory: identityCards.index, preview: preview?.account)
+    }
+
+    func selectSigningPage(_ page: SigningWallet.Page) {
+        guard !isSigning, !bridgeSigning, !identityCards.busy, !usesPhone,
+              signingWallet.pages.contains(page) else { return }
+        switch page {
+        case .reader(let slot):
+            selectCard(slot.reader)
+        case .saved(let id):
+            preview = (id, true)
+            changed()
+        }
+    }
+
+    func selectCard(_ reader: String) {
+        guard !isSigning, cards.contains(where: { $0.reader == reader }) else { return }
+        if preview != nil {
+            preview = nil
+            changed()
+        }
+        manualInsertions = Set(cards.map(\.key))
+        readers.selectCard(reader)
+    }
+
+    private func directoryChanged() {
+        if let id = preview?.account, !identityCards.index.cards.contains(where: { $0.id == id }) {
+            preview = nil
+        }
+        changed()
+    }
 
     /// The panel retains a certificate while reconnecting. Only the link that
     /// actually announced this card can display or request its details.
@@ -357,9 +395,32 @@ final class AppController {
     }
 
     private func cardsChanged() {
+        authorization.cardsChanged(cards)
+        // A different reader can immediately become active after a removal.
+        // Keep the displayed registered account until it returns or the user
+        // deliberately picks another card, even across out-of-order reads.
+        if preview == nil, let previous = lastReaderAccount,
+           !cards.contains(where: { $0.certificate?.sha1Hex.lowercased() == previous }),
+           identityCards.index.cards.contains(where: { $0.id == previous }) {
+            preview = (previous, false)
+        }
+        lastReaderAccount = certificate?.sha1Hex.lowercased()
+        // An earlier preferred reader can finish discovery after the chosen
+        // card. It must not take over the user's pick for this insertion.
+        if let manualInsertions, manualInsertions != Set(cards.map(\.key)) { self.manualInsertions = nil }
         if !isDemo {
             identityCards.observe(cards: cards, phone: identitySession) { [weak self] reader in
-                self?.selectCard(reader)
+                guard let self, self.preview == nil, self.manualInsertions == nil else { return }
+                self.readers.selectCard(reader)
+            }
+        }
+        if let target = preview, let slot = cards.first(where: { $0.certificate?.sha1Hex.lowercased() == target.account }) {
+            if target.explicit {
+                selectCard(slot.reader)
+            } else {
+                // A normal reinsertion still honours the saved default.
+                preview = nil
+                readers.selectCard(slot.reader)
             }
         }
         changed()
@@ -463,7 +524,7 @@ final class AppController {
 
     var canSign: Bool {
         guard !signItems.isEmpty, !isSigning, !bridgeSigning, !identityCards.busy else { return false }
-        return usesPhone ? phonePanel.canSign : status.canSign
+        return usesPhone ? phonePanel.canSign : preview == nil && status.canSign
     }
 
     /// Signs every queued file with one PIN entry. Wrong PIN: stop, drop the stored PIN, never retry (MAC-05).
@@ -616,7 +677,10 @@ final class AppController {
     }
 
     /// The name on the visible signature of the card that signs next: the reader's, or the phone's.
-    var signingHolder: String { (usesPhone ? phonePanel.certificate : certificate)?.holder ?? "" }
+    var signingHolder: String {
+        if usesPhone { return phonePanel.certificate?.holder ?? "" }
+        return preview == nil ? certificate?.holder ?? "" : ""
+    }
 
     /// The choice between reader and phone is offered. The demo has no phone (it never uses Bluetooth).
     var offersPhone: Bool {
@@ -628,12 +692,17 @@ final class AppController {
 
     /// Footer of the Sign page: the reader's light, or the phone's while it holds the card.
     var signStatusLight: StatusLight {
-        usesPhone ? StatusLight.from(phone: phonePanel, stage: phone.stage, busy: isSigning) : statusLight
+        if usesPhone { return StatusLight.from(phone: phonePanel, stage: phone.stage, busy: isSigning) }
+        if case .saved(let id) = signingWallet.selected {
+            return StatusLight(light: .idle, text: L10n.text(.linux_wallet_saved) + " · " + id.suffix(8).uppercased())
+        }
+        return statusLight
     }
 
     /// "Card reader" or "Phone" on the Sign page; remembered for the next start.
     func setSigningSource(phone usePhone: Bool, remember: Bool = true) {
         guard !isDemo, !isSigning, usePhone != usesPhone else { return }
+        authorization.cancel()
         usesPhone = usePhone
         if remember { preferences.update { $0.signWithPhone = usePhone } }
         lastError = nil
@@ -810,6 +879,120 @@ final class AppController {
                     guard let ask = self.askPIN else { return completion(nil) }
                     ask(request) { entry in completion(isCurrent() ? entry : nil) }
                 }
+            }
+        }
+    }
+
+    // MARK: - PIN change (a card in a reader of this computer)
+
+    /// How a PIN change ended, for its dialog.
+    enum PINChangeOutcome {
+        /// All three of the card's PINs are the new one. The counters are nil when the card could not be read once more.
+        case changed(CardPINStatus?, saved: SavedPINAction)
+        /// The card stopped the change, or the app refused the two PINs before sending anything.
+        case stopped(PINChangeError, saved: SavedPINAction)
+        /// The card or the reader failed before anything was changed.
+        case failed(message: String, recovery: String)
+        /// No card in a reader of this computer.
+        case unavailable
+    }
+
+    /// The step of a running PIN change.
+    private(set) var pinChangeStep: PINChangeStep?
+
+    /// The card's side of a PIN change; nil = the signing service's (tests answer without a card).
+    var pinChanger: ((_ current: String, _ new: String, _ reader: String, _ certificateDER: Data,
+                      _ progress: @escaping (PINChangeStep) -> Void) throws -> CardPINStatus?)?
+
+    /// Bind the form to one reader insertion, even when the wallet later selects a different card.
+    struct PINChangeTarget: Equatable {
+        let insertion: String
+        let certificateDER: Data
+    }
+
+    var pinChangeTarget: PINChangeTarget? {
+        guard !stopped, !usesPhone, let card = selectedCard, !card.reader.isEmpty,
+              let cert = card.certificate, !cert.der.isEmpty else { return nil }
+        return PINChangeTarget(insertion: card.key, certificateDER: cert.der)
+    }
+
+    var canChangeCardPIN: Bool {
+        pinChangeTarget != nil && !isSigning && !bridgeSigning && !identityCards.busy
+    }
+
+    /// Changes the PIN of the selected card. Nothing is retried. A PIN saved for this card follows the PIN that
+    /// signs (`PINChangeError.savedPINAction`). `completion` runs once, on the main thread.
+    func changeCardPIN(for target: PINChangeTarget, current: String, new: String,
+                       completion: @escaping (PINChangeOutcome) -> Void) {
+        guard canChangeCardPIN, pinChangeTarget == target, let card = selectedCard,
+              let cert = card.certificate else { return completion(.unavailable) }
+        do {
+            try CardPINRules.validateChange(current: current, new: new)
+        } catch let error as PINChangeError {
+            return completion(.stopped(error, saved: .keep))
+        } catch {
+            let text = Self.describe(error)
+            return completion(.failed(message: text.message, recovery: text.recovery))
+        }
+        isSigning = true
+        pinChangeStep = .checkingCard
+        status = .busy(reader: card.reader, holder: cert.holder)
+        changed()
+        let service = self.service, vault = self.vault, demo = isDemo, certID = cert.sha1Hex
+        // A browser batch must not send the old PIN after the card changes it.
+        if !demo { bridge.forgetCard(certificateSHA1: certID) }
+        let change = pinChanger ?? { current, new, reader, certificateDER, progress in
+            try service.changePIN(current: current, new: new, reader: reader, expectedCertificateDER: certificateDER, progress: progress)
+        }
+        let report: (PINChangeStep) -> Void = { [weak self] step in onMain { self?.pinChangeStep = step; self?.changed() } }
+        cardQueue.async { [weak self] in
+            let result: Result<CardPINStatus?, Error>
+            if demo {
+                // Fictional cards: the steps are shown and nothing is sent anywhere.
+                for step in [PINChangeStep.checkingCurrentPIN] + CardPINReference.changeOrder.map({ PINChangeStep.changing($0) }) {
+                    report(step)
+                    Thread.sleep(forTimeInterval: 0.3)
+                }
+                result = .success(CardPINStatus(triesLeft: 10, maxTries: 10))
+            } else {
+                result = Result { try change(current, new, card.reader, target.certificateDER, report) }
+            }
+            var wanted = SavedPINAction.keep
+            switch result {
+            case .success: wanted = .replace
+            case .failure(let error as PINChangeError): wanted = error.savedPINAction
+            case .failure: break
+            }
+            // Only a card that already has a saved PIN gets the new one saved; one that cannot be replaced is deleted.
+            var saved = SavedPINAction.keep
+            if wanted != .keep, !demo, vault.hasPIN(certID: certID) {
+                if wanted == .replace, (try? vault.save(new, certID: certID, holder: cert.holder)) != nil {
+                    saved = .replace
+                } else {
+                    _ = vault.delete(certID: certID)
+                    saved = .delete
+                }
+            }
+            onMain {
+                guard let self else { return }
+                self.isSigning = false
+                self.pinChangeStep = nil
+                self.readers.refreshSnapshot()   // the reader/card may have changed meanwhile
+                if saved != .keep { self.setStoredPIN(saved == .replace, certID: certID) }
+                switch result {
+                case .success(let counters):
+                    self.lastAttemptsLeft = nil
+                    completion(.changed(counters, saved: saved))
+                case .failure(let error as PINChangeError):
+                    if case .wrongPIN(let remaining) = error { self.lastAttemptsLeft = remaining }
+                    completion(.stopped(error, saved: saved))
+                case .failure(let error):
+                    // No card, another card, a lost reader: nothing was changed.
+                    if case CardError.cardChanged = error { self.rereadCards() }
+                    let text = Self.describe(error)
+                    completion(.failed(message: text.message, recovery: text.recovery))
+                }
+                self.changed()
             }
         }
     }
@@ -1361,6 +1544,7 @@ final class AppController {
 
     private func bridgeStateChanged() {
         let running = bridge.state == .running
+        if !running { authorization.cancel() }
         if running != bridgeWasRunning {
             bridgeWasRunning = running
             if running { checkBridgeName() } else { bridgeNameRun += 1; bridgeNameBlocked = false }
@@ -1402,7 +1586,10 @@ final class AppController {
         bridge.previewPDF = { [weak self] request, data, completion in
             guard let self else { return completion(.cancel) }
             guard self.settings.browserStampsEnabled else { return completion(.proceed(nil)) }
-            guard !self.isSigning, let ask = self.askStamp else { return completion(.cancel) }
+            guard !self.isSigning, let ask = self.askStamp else {
+                self.authorization.resetTrust()
+                return completion(.cancel)
+            }
             let folder = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
             do {
                 try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true, attributes: [.posixPermissions: 0o700])
@@ -1414,9 +1601,14 @@ final class AppController {
                 var item = SignItem(url: url); item.stamp = self.requestStamp
                 self.cancelStamp = ask(item, request.certificateHolder ?? self.certificate?.holder ?? "", request.origin) { answer in
                     self.cancelStamp = nil
+                    if case .cancel = answer { self.authorization.resetTrust() }
                     try? FileManager.default.removeItem(at: folder); completion(answer)
                 }
-            } catch { try? FileManager.default.removeItem(at: folder); completion(.cancel) }
+            } catch {
+                self.authorization.resetTrust()
+                try? FileManager.default.removeItem(at: folder)
+                completion(.cancel)
+            }
         }
         bridge.authorize = { [weak self] request, completion in
             guard let self else { return completion(.deny) }
@@ -1433,7 +1625,10 @@ final class AppController {
             guard let self else { return }
             self.bridgeSigning = false
             self.applyPhoneWanted()   // the window may have been closed while the phone was asked
-            if let error { self.diagnostics.recordShown(error) }
+            if let error {
+                self.authorization.resetTrust()
+                self.diagnostics.recordShown(error)
+            }
             if error == nil, request.remoteCard, let id = request.certificateSHA1 { self.identityCards.register(id) }
             self.log(Self.bridgeActivity(request, error))
             // A PIN mistyped on the phone says nothing about a PIN saved on this computer.
@@ -1450,7 +1645,7 @@ final class AppController {
 
     /// The phone's card for web pages while "Phone" is chosen (PS-08, spec/phone-signer.md §5). Nil: the
     /// readers sign. Throws while the phone is chosen but not connected, so a page hears why and no reader's
-    /// card stands in. The phone approves (it is told the site), asks for the PIN and signs: nothing is asked here.
+    /// card stands in. The phone approves, asks for the PIN and signs. Native file paths also need host consent.
     private func bridgePhoneCard() throws -> MoldSignServer.RemoteCard? {
         guard usesPhone, !isDemo else { return nil }
         guard let session = phone.liveSession, let certificate = phone.certificate else {
@@ -1479,17 +1674,30 @@ final class AppController {
         changed()
     }
 
-    /// Consent (unless the origin is trusted for 10 minutes), then the PIN unless the page sent one.
+    /// Approved sites can reuse the normal page or keyring PIN flow for the same card for ten minutes.
     private func authorize(_ request: BridgeRequest, completion: @escaping (BridgeDecision) -> Void) {
-        guard !isSigning, !identityCards.busy else { completion(.deny); return }
-        let target: CardSlot? = request.certificateSHA1.map { sha in cards.first { $0.certificate?.sha1Hex == sha } }
-            ?? selectedCard
-        let certID = request.certificateSHA1 ?? target?.certificate?.sha1Hex
-        let holder = target?.certificate?.holder ?? request.certificateHolder ?? "—"
-        authorization.authorize(request, certID: certID, holder: holder,
-            hasStoredPIN: target?.hasStoredPIN ?? false,
+        guard !isSigning, !identityCards.busy, usesPhone == request.remoteCard else {
+            authorization.resetTrust()
+            return completion(.deny)
+        }
+        let session = request.remoteCard ? identitySession : nil
+        let phoneCertificate = request.remoteCard ? phone.certificate : nil
+        let target: CardSlot?, holder: String
+        if request.remoteCard {
+            guard session != nil, let cert = phoneCertificate, request.certificateSHA1 == cert.sha1Hex else {
+                authorization.resetTrust()
+                return completion(.deny)
+            }
+            target = nil
+            holder = cert.holder
+        } else {
+            target = request.certificateSHA1.map { sha in cards.first { $0.certificate?.sha1Hex == sha } }
+                ?? selectedCard
+            holder = target?.certificate?.holder ?? request.certificateHolder ?? "—"
+        }
+        authorization.authorize(request, card: target, holder: holder,
             ask: { [weak self] consent, answer in
-                guard let self, let ask = self.askConsent else { answer(false, false); return }
+                guard let self, let ask = self.askConsent else { answer(.deny); return }
                 self.presentWindow?()
                 ask(consent, answer)
             }, obtainPIN: { [weak self] certID, holder, isCurrent, answer in
@@ -1500,7 +1708,15 @@ final class AppController {
                                confirmStored: nil, allowRemember: false, fromBrowser: true,
                                isCurrent: isCurrent) { answer($0?.pin) }
             }, completion: { [weak self] decision in
-                if case .allow = decision { self?.markBridgeSigning() }
+                if case .allow = decision {
+                    guard let self, !self.isSigning, !self.identityCards.busy, self.usesPhone == request.remoteCard,
+                          !request.remoteCard || (self.identitySession === session && session?.certificate == phoneCertificate?.der)
+                    else {
+                        self?.authorization.resetTrust()
+                        return completion(.deny)
+                    }
+                    self.markBridgeSigning()
+                }
                 completion(decision)
             })
     }

@@ -346,6 +346,71 @@ final class PageTests: GnomeTestCase {
 
     // MARK: - Wallet
 
+    func testWalletCentersTheSelectedReaderAfterDiscoveryChangesPageCount() throws {
+        let (h, main) = window(cards: 2)
+        let c = h.controller
+        let wallet = main.signPage.wallet.root
+        let carousel = try XCTUnwrap(GTKTest.widgets(wallet, ofType: adw_carousel_get_type()).first)
+        c.selectCard(Fixtures.readers[1])
+        c.identityCards.register(String(repeating: "a", count: 40))
+        XCTAssertTrue(GTKTest.pump(until: {
+            adw_carousel_get_n_pages(carousel.opaque) == 3 &&
+            adw_carousel_get_interactive(carousel.opaque) != 0 &&
+            abs(adw_carousel_get_position(carousel.opaque) - 1) < 0.001
+        }))
+        XCTAssertEqual(c.selectedReaderName, Fixtures.readers[1])
+        XCTAssertEqual(gtk_widget_has_css_class(GTKTest.buttons(wallet, labelled: "●")[1], "accent"), 1)
+    }
+
+    func testWalletSwipesToRegisteredCardWithoutPINAndKeepsReaderForBridge() throws {
+        let (h, main) = window(cards: 1)
+        let c = h.controller
+        let wallet = main.signPage.wallet.root
+        let offline = String(repeating: "a", count: 40)
+        let live = try XCTUnwrap(c.selectedCard)
+        c.identityCards.register(offline)
+        c.addFiles([try Fixtures.pdf(in: folder, name: "queued.pdf").path])
+        GTKTest.pump()
+        XCTAssertTrue(c.canSign)
+        let carousel = try XCTUnwrap(GTKTest.widgets(wallet, ofType: adw_carousel_get_type()).first)
+        XCTAssertEqual(adw_carousel_get_n_pages(carousel.opaque), 2)
+        XCTAssertNotEqual(adw_carousel_get_allow_mouse_drag(carousel.opaque), 0)
+        let dots = GTKTest.buttons(wallet, labelled: "●")
+        XCTAssertEqual(dots.count, 2)
+        let savedPage = try XCTUnwrap(adw_carousel_get_nth_page(carousel.opaque, 1))
+        // Wait for the rebuilt carousel to become interactive, then ask
+        // libadwaita to settle a native swipe and report page-changed.
+        XCTAssertTrue(GTKTest.pump(until: { adw_carousel_get_interactive(carousel.opaque) != 0 }))
+        adw_carousel_scroll_to(carousel.opaque, savedPage, 1)
+        guard GTKTest.pump(until: { c.signingWallet.selected == .saved(offline) }) else {
+            return XCTFail("A native page change must update the signing selection")
+        }
+        GTKTest.pump()
+        XCTAssertEqual(gtk_widget_has_css_class(dots[1], "accent"), 1)
+        XCTAssertTrue(GTKTest.contains(wallet, text: L10n.text(.linux_wallet_insert)))
+        XCTAssertEqual(c.selectedCard, live)
+        XCTAssertFalse(c.canSign)
+        XCTAssertTrue(c.signingHolder.isEmpty)
+        XCTAssertEqual(c.signStatusLight.light, .idle)
+        c.signAll()
+        c.retry(try XCTUnwrap(c.signItems.first?.id))
+        GTKTest.pump()
+        XCTAssertTrue(h.pinRequests.isEmpty)
+        XCTAssertTrue(h.vault.loads.isEmpty)
+        XCTAssertTrue(h.previewVault.loads.isEmpty)
+        XCTAssertTrue(h.signer.signed.isEmpty)
+        GTKTest.click(dots[0])
+        XCTAssertTrue(c.canSign)
+        XCTAssertEqual(c.signingWallet.selected, .reader(live))
+        XCTAssertTrue(GTKTest.key(wallet, 0xff53))
+        XCTAssertFalse(c.canSign)
+        h.insert(0)
+        XCTAssertEqual(c.signingWallet.pages, [.saved(offline)])
+        XCTAssertTrue(GTKTest.buttons(wallet, labelled: "●").isEmpty)
+        XCTAssertTrue(GTKTest.contains(wallet, text: L10n.text(.linux_wallet_insert)))
+        XCTAssertEqual(adw_carousel_get_n_pages(carousel.opaque), 1)
+    }
+
     func testWalletSelectsCardsByDotsArrowsKeysAndMenu() throws {
         let (h, main) = window(cards: 3)
         let wallet = main.signPage.wallet.root
@@ -363,10 +428,7 @@ final class PageTests: GnomeTestCase {
         XCTAssertTrue(GTKTest.key(wallet, 0xff51))                 // Left
         XCTAssertEqual(h.controller.selectedReaderName, Fixtures.readers[1])
         XCTAssertFalse(GTKTest.key(wallet, 0x61))                  // "a": not handled
-        // Hover reveals the arrows; they move one card.
-        let motion = GTKTest.controllers(GTKTest.descendants(wallet).first { !GTKTest.controllers($0, ofType: gtk_event_controller_motion_get_type()).isEmpty }!,
-                                         ofType: gtk_event_controller_motion_get_type())[0]
-        GTKTest.emit(motion, "enter", [GTKTest.double(5), GTKTest.double(5)])
+        // Desktop arrows stay visible without a hover or a mouse.
         let previous = GTKTest.widgets(wallet, ofType: gtk_button_get_type()).first { gtk_button_get_icon_name($0.cast()).map { String(cString: $0) } == "go-previous-symbolic" }!
         let next = GTKTest.widgets(wallet, ofType: gtk_button_get_type()).first { gtk_button_get_icon_name($0.cast()).map { String(cString: $0) } == "go-next-symbolic" }!
         XCTAssertEqual(gtk_widget_get_visible(previous), 1)
@@ -374,9 +436,7 @@ final class PageTests: GnomeTestCase {
         XCTAssertEqual(h.controller.selectedReaderName, Fixtures.readers[0])
         GTKTest.click(next)
         XCTAssertEqual(h.controller.selectedReaderName, Fixtures.readers[1])
-        GTKTest.emit(motion, "leave")
-        GTKTest.pump()
-        XCTAssertEqual(gtk_widget_get_visible(previous), 0)
+        XCTAssertEqual(gtk_widget_get_visible(previous), 1)
         // Context menu actions: sign with another card, read this one again.
         _ = gtk_widget_activate_action_variant(wallet, "wallet.select", g_variant_new_string(Fixtures.readers[2]))
         GTKTest.pump()
@@ -399,13 +459,6 @@ final class PageTests: GnomeTestCase {
         GTKTest.click(cards[0])
         XCTAssertEqual(h.controller.selectedReaderName, Fixtures.readers[0])
         GTKTest.click(cards[0])
-        // The disclosure expands the list: Escape collapses, Up/Down move the focus.
-        let disclosures = GTKTest.widgets(wallet, ofType: gtk_button_get_type()).filter { gtk_widget_has_css_class($0, "card-disclosure") != 0 && gtk_button_get_icon_name($0.cast()).map { String(cString: $0).hasPrefix("pan-") } == true }
-        GTKTest.click(disclosures.first)
-        XCTAssertTrue(GTKTest.key(wallet, 0xff54))                 // Down
-        XCTAssertTrue(GTKTest.key(wallet, 0xff52))                 // Up
-        XCTAssertFalse(GTKTest.key(wallet, 0x61))
-        XCTAssertTrue(GTKTest.key(wallet, 0xff1b))                 // Escape
         main.signPage.wallet.setCompact(true)
         GTKTest.pump(0.2)
         h.monitor.emit(Fixtures.snapshot(cards: 1, generation: 9))

@@ -2,6 +2,7 @@ package md.moldsign.app.ui.screens
 
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.text.TextAutoSize
@@ -33,14 +34,17 @@ import md.moldsign.app.presentation.MainViewModel
 import md.moldsign.app.presentation.toCardWalletContent
 import md.moldsign.app.ui.components.CardWallet
 import md.moldsign.app.ui.components.IdCardFace
-import md.moldsign.app.ui.components.IdentityCardContent
+import md.moldsign.app.presentation.cardContent
+import md.moldsign.app.ui.components.SigningCardPager
+import md.moldsign.app.ui.components.EmptyWalletContent
 import md.moldsign.app.ui.theme.Tokens
+import md.moldsign.core.CertificateSummary
 
 /** Only the empty Sign page offers an optional preview. Signing never requests document data. */
 @Composable
 internal fun SigningIdentityHome(vm: MainViewModel, nfc: Boolean, idle: Boolean, onOpenCard: () -> Unit) {
     val status by vm.status.collectAsStateWithLifecycle()
-    val identity by vm.nfcIdentity.collectAsStateWithLifecycle()
+    val cards = vm.signCards.collectAsStateWithLifecycle().value
     val saved by vm.savedDetailIds.collectAsStateWithLifecycle()
     val known by vm.knownCards.collectAsStateWithLifecycle()
     val primary by vm.defaultCardId.collectAsStateWithLifecycle()
@@ -48,11 +52,8 @@ internal fun SigningIdentityHome(vm: MainViewModel, nfc: Boolean, idle: Boolean,
     val consent by vm.pendingConsent.collectAsStateWithLifecycle()
     val pairing by vm.phoneSigner.pairing.collectAsStateWithLifecycle()
     val stamp by vm.pendingStamp.collectAsStateWithLifecycle()
-    val reader = status.wallet.selectedCard?.takeIf { it.isReady }
-    val sample = if (!vm.identityPreviewAvailable) remember(reader?.certificate) {
-        DemoIdentity.sample(reader?.certificate)
-    } else null
-    val selected = if (nfc) identity else reader?.certificate
+    val selected = cards.selected.certificate
+    val sample = if (!vm.identityPreviewAvailable && cards.selected.reader != null) remember(selected) { DemoIdentity.sample(selected) } else null
     val id = selected?.sha1Hex
     val der = selected?.der
     // The reader may have been swapped since another identity was unlocked.
@@ -64,13 +65,20 @@ internal fun SigningIdentityHome(vm: MainViewModel, nfc: Boolean, idle: Boolean,
     val activity = LocalContext.current.hostActivity() as? FragmentActivity
     var showing by remember { mutableStateOf(false) }
     var requestedId by remember { mutableStateOf<String?>(null) }
-    val canOffer = nfc || sample != null || (vm.identityPreviewAvailable && id != null)
-    val eligible = canOffer && idle && consent == null && pairing == null && stamp == null && !showing
+    var publicDetails by remember { mutableStateOf<CertificateSummary?>(null) }
+    val certificateOnly = (cards.waitingForCard && !hasSaved) ||
+        (!vm.identityPreviewAvailable && cards.selected.saved != null && sample == null)
+    val canOffer = nfc || sample != null || certificateOnly || (vm.identityPreviewAvailable && id != null)
+    val enabled = idle && consent == null && pairing == null && stamp == null && !showing
+    val eligible = canOffer && enabled
     // Let incoming files, browser requests, and navigation settle. A declined prompt is
     // never retried on recomposition. The badge remains available for manual unlock.
     val eligibleNow by rememberUpdatedState(eligible)
-    LaunchedEffect(id, hasSaved) {
-        if (id == null || !hasSaved || document != null || activity == null) return@LaunchedEffect
+    // Unlock on initial entry only. Browsing neighboring cards is always silent.
+    val initialId = remember(vm) { id }
+    var browsed by remember(vm) { mutableStateOf(false) }
+    LaunchedEffect(id, hasSaved, browsed) {
+        if (browsed || id != initialId || id == null || !hasSaved || document != null || activity == null) return@LaunchedEffect
         delay(350)
         if (eligibleNow && activity.lifecycle.currentState.isAtLeast(Lifecycle.State.RESUMED)) {
             vm.unlockDetails(activity, id)
@@ -78,51 +86,87 @@ internal fun SigningIdentityHome(vm: MainViewModel, nfc: Boolean, idle: Boolean,
     }
     val open = {
         requestedId = id
+        publicDetails = selected.takeIf { certificateOnly }
         showing = true
     }
-    val action: (@Composable BoxWithConstraintsScope.() -> Unit)? = if (canOffer) ({
-        DetailsBadge(viewing = document != null, saved = hasSaved, enabled = eligible, onClick = open)
-    }) else null
 
-    BoxWithConstraints(Modifier.widthIn(max = 442.dp).fillMaxWidth(), contentAlignment = Alignment.Center) {
-        // Reserve the reader face footprint while showing the NFC illustration, too.
-        val cardHeight = (maxWidth - Tokens.S4 * 2 - 10.dp) / Tokens.IdCardRatio + 10.dp
-        val shortWindow = androidx.compose.ui.platform.LocalConfiguration.current.screenHeightDp < 500
-        Spacer(Modifier.height(if (shortWindow) cardHeight else cardHeight.coerceAtLeast(244.dp)))
-        if (!nfc) {
-            val wallet = status.wallet.toCardWalletContent()
-            val content = if (expiry == null || reader == null) wallet else wallet.copy(
-                cards = wallet.cards.map { card ->
-                    if (card.readerId == reader.readerId) card.copy(portrait = portrait,
-                        validUntil = expiry, documentExpiry = true) else card
+    val wallet = status.wallet.toCardWalletContent()
+    val other = stringResource(if (nfc) R.string.nfc_another_card else R.string.guided_reader)
+    val choosePage: (Int) -> Unit = { index ->
+        if (enabled && index != cards.index) {
+            browsed = true
+            vm.selectSigningCard(cards.pages[index])
+        }
+    }
+    Column(Modifier.fillMaxWidth().then(if (nfc) Modifier else Modifier.testTag("reader.cards")),
+        horizontalAlignment = Alignment.CenterHorizontally) {
+        SigningCardPager(
+            keys = cards.pages.map { it.key },
+            labels = cards.pages.map { it.certificate?.commonName ?: it.reader?.readerName ?: other },
+            selectedIndex = cards.index, enabled = enabled, onChoose = choosePage,
+        ) { index, active ->
+            val page = cards.pages[index]
+            val certificate = page.certificate
+            if (page.reader == null && certificate == null) {
+                if (nfc) {
+                    val choose = primary == null && known.count { it.sha1Hex in saved } > 1
+                    SigningCardIllustration(choose = choose, enabled = enabled && active,
+                        onRead = if (!active) null else if (choose) onOpenCard else open)
+                } else {
+                    CardWallet(wallet, onSelect = vm::selectCard, onReread = vm::rereadCards,
+                        onAllowUsb = vm::requestUsbPermission, selectionEnabled = enabled && active)
                 }
-            )
-            CardWallet(content, onSelect = vm::selectCard, onReread = vm::rereadCards,
-                onAllowUsb = vm::requestUsbPermission, selectionEnabled = idle, selectedAction = action,
-                modifier = Modifier.testTag("reader.cards"))
-        } else if (document != null && expiry != null) {
-            val source = stringResource(R.string.home_identity_preview_source)
-            val content = IdentityCardContent("", "", "", document.surname, document.givenNames, expiry,
-                document.issuingState, true, null, 0f, source, portrait, documentExpiry = true, savedCopy = true)
-            BoxWithConstraints(Modifier.fillMaxWidth().padding(horizontal = Tokens.S4).padding(5.dp)) {
-                IdCardFace(content, showReader = false, reserveDisclosure = action != null,
-                    modifier = Modifier.semantics { contentDescription = source }.testTag("sign.savedFace"))
-                action?.invoke(this)
+            } else {
+                val base = cardContent(page.reader, certificate, index, cards.pages.size)
+                val face = if (active && document != null && expiry != null) base.copy(
+                    surname = document.surname, givenNames = document.givenNames,
+                    portrait = portrait, validUntil = expiry, documentExpiry = true,
+                    issuer = if (nfc || page.reader == null) document.issuingState else base.issuer,
+                    savedCopy = nfc || page.reader == null,
+                ) else base
+                val label = if (face.savedCopy) face.description + ", " + stringResource(R.string.home_card_saved)
+                    else face.description
+                val action = active && canOffer && certificate != null
+                val tap = when {
+                    !active -> Modifier.clickable(enabled = enabled) { choosePage(index) }
+                    page.reader?.problem != null -> Modifier.clickable(enabled = enabled,
+                        onClickLabel = stringResource(R.string.action_reread), onClick = vm::rereadCards)
+                    action -> Modifier.combinedClickable(enabled = eligible, onClick = open,
+                        onLongClick = if (page.reader != null && !nfc) vm::rereadCards else null,
+                        onLongClickLabel = stringResource(R.string.action_reread))
+                    else -> Modifier
+                }
+                BoxWithConstraints(Modifier.fillMaxWidth()) {
+                    IdCardFace(face, showReader = !face.savedCopy && maxWidth >= 330.dp,
+                        reserveDisclosure = action,
+                        modifier = tap.semantics { contentDescription = label }
+                            .then(if (active && face.savedCopy) Modifier.testTag("sign.savedFace") else Modifier))
+                    if (action) DetailsBadge(viewing = document != null || certificateOnly, saved = hasSaved,
+                        enabled = eligible, onClick = open, readNfc = nfc && document == null && !hasSaved)
+                }
             }
-        } else {
-            // Older installations with several profiles may not yet have a default.
-            // Let the person choose one in Saved cards rather than picking by serial number.
-            val choose = id == null && primary == null && known.count { it.sha1Hex in saved } > 1
-            SigningCardIllustration(locked = hasSaved, choose = choose, enabled = eligible, onRead = when {
-                !canOffer -> null
-                choose -> onOpenCard
-                else -> open
-            })
+        }
+        if (nfc && selected == null && cards.pages.size > 1) Text(other, style = MaterialTheme.typography.bodyMedium,
+            color = MaterialTheme.colorScheme.onSurfaceVariant)
+        if (cards.waitingForCard) {
+            val empty = wallet.empty
+            when {
+                empty is EmptyWalletContent.Permission -> TextButton(enabled = enabled,
+                    onClick = { vm.requestUsbPermission(empty.id) }) { Text(stringResource(R.string.usb_permission_title)) }
+                else -> Text(stringResource(when {
+                    empty is EmptyWalletContent.Error -> R.string.wallet_reader_error_title
+                    status.wallet.readers.isEmpty() -> R.string.wallet_connect_title
+                    else -> R.string.home_card_insert
+                }), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    modifier = Modifier.testTag("sign.insertCard"))
+            }
         }
     }
     // Freeze the requested identity while the sheet is open, including while a reader is removed.
     if (showing) {
-        if (vm.identityPreviewAvailable) IdentityDetailsSheet(vm, requestedId) { showing = false }
+        if (publicDetails != null) FocusedTaskSheet(stringResource(R.string.card_details_title), onDismiss = { showing = false }) {
+            CardDetails(publicDetails, copyable = vm.identityPreviewAvailable)
+        } else if (vm.identityPreviewAvailable) IdentityDetailsSheet(vm, requestedId) { showing = false }
         else {
             // A demo NFC tap can only open a fictional identity, even with no reader attached.
             val preview = sample ?: remember { DemoIdentity.sample(md.moldsign.app.infrastructure.demo.DemoFixtures.certificates.first()) }
@@ -132,7 +176,7 @@ internal fun SigningIdentityHome(vm: MainViewModel, nfc: Boolean, idle: Boolean,
 }
 
 @Composable
-private fun BoxWithConstraintsScope.DetailsBadge(viewing: Boolean, saved: Boolean, enabled: Boolean, onClick: () -> Unit) {
+private fun BoxWithConstraintsScope.DetailsBadge(viewing: Boolean, saved: Boolean, enabled: Boolean, onClick: () -> Unit, readNfc: Boolean) {
     val label = stringResource(when {
         viewing -> R.string.home_card_short_view
         saved -> R.string.home_card_short_unlock
@@ -148,7 +192,7 @@ private fun BoxWithConstraintsScope.DetailsBadge(viewing: Boolean, saved: Boolea
     // Centre the 48 dp touch target on the status line (87.5% of the card height).
     Box(Modifier.align(Alignment.BottomEnd).offset(y = 24.dp - maxWidth / Tokens.IdCardRatio * .125f)
         .padding(end = maxWidth * .03f)
-        .width(width).heightIn(min = 48.dp).testTag("sign.identity")
+        .width(width).heightIn(min = 48.dp).testTag(if (readNfc) "sign.readCard" else "sign.identity")
         .clickable(enabled = enabled, role = Role.Button, onClick = onClick), contentAlignment = Alignment.Center) {
         Surface(shape = CircleShape, color = Color.White, contentColor = tint,
             border = BorderStroke(1.dp, tint.copy(alpha = .3f))) {

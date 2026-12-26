@@ -188,7 +188,7 @@ struct DocumentRow: View {
                     }
                     #endif
                     .sheet(isPresented: $editingStamp) {
-                        PDFStampEditor(url: item.url, initial: item.stamp, holder: model.signingCertificate?.holder ?? "", save: { value in
+                        PDFStampEditor(url: item.url, initial: item.stamp, holder: model.documentCertificate?.holder ?? "", save: { value in
                             guard let index = model.signItems.firstIndex(where: { $0.id == item.id }) else { return }
                             model.signItems[index].stamp = value
                         }, onBatch: { value in

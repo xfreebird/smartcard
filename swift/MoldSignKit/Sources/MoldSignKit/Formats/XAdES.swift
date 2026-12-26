@@ -10,6 +10,7 @@ public final class XAdESSigner {
         var needsCompleteRefs: Bool { self == .c }
     }
 
+    static let maxDocuments = 1024
     static let nsDS = "http://www.w3.org/2000/09/xmldsig#"
     static let nsXAdES = "http://uri.etsi.org/01903/v1.3.2#"
     static let algC14N = "http://www.w3.org/TR/2001/REC-xml-c14n-20010315"
@@ -58,6 +59,16 @@ public final class XAdESSigner {
               signBlock: (Data) throws -> Data,
               tsaBlock: (Data) throws -> Data,
               ocspDerBlock: (Data?, Data) throws -> Data? = { _, _ in nil }) throws -> Data {
+        try sign(documents: files.map { ($0, nil) }, format: format, type: type, digest: digest,
+                 certDER: certDER, chainDER: chainDER, signBlock: signBlock, tsaBlock: tsaBlock,
+                 ocspDerBlock: ocspDerBlock)
+    }
+
+    /// Native bridge requests pass the bytes read from authorized descriptors. Never reopen
+    /// those paths while signing. Regular callers can still read their files one at a time.
+    func sign(documents: [(url: URL, contents: Data?)], format: Format, type: SigType, digest: DigestAlgorithm,
+              certDER: Data, chainDER: [Data], signBlock: (Data) throws -> Data,
+              tsaBlock: (Data) throws -> Data, ocspDerBlock: (Data?, Data) throws -> Data?) throws -> Data {
         let u = UUID().uuidString
         let name = try Self.parseIssuer(certDER)
 
@@ -65,25 +76,36 @@ public final class XAdESSigner {
         var sigRefs = ""
         var dataObjFmt = ""
         var fileObjects = ""
-        for f in files {
-            let bytes = try Data(contentsOf: f)
-            let base = f.lastPathComponent
+        guard (1...Self.maxDocuments).contains(documents.count) else {
+            throw CardError.signFailed("Unsupported XAdES document count")
+        }
+        var detachedNames = Set<String>()
+        for (index, document) in documents.enumerated() {
+            let f = document.url
+            if type == .detached {
+                guard Self.isDetachedName(f.lastPathComponent), detachedNames.insert(f.lastPathComponent).inserted else {
+                    throw CardError.signFailed("XAdES requires unique detached file names")
+                }
+            }
+            let bytes = try document.contents ?? Data(contentsOf: f)
+            let base = XAdESElement.escaped(f.lastPathComponent, attribute: true)
+            let fileID = type == .enveloping && documents.count > 1 ? "\(u)-\(index)" : u
             let mime = base.lowercased().hasSuffix(".txt") ? "text/plain" : "application/octet-stream"
             if type == .enveloping {
                 // ds:Object with embedded base64; digest over its C14N form (per middleware/iaik)
-                let objBase = "<ds:Object Encoding=\"UTF-8\" Id=\"FileObject-\(u)\">" + bytes.base64EncodedString() + "</ds:Object>"
+                let objBase = "<ds:Object Encoding=\"UTF-8\" Id=\"FileObject-\(fileID)\">" + bytes.base64EncodedString() + "</ds:Object>"
                 fileObjects += objBase
                 let canon = inject(into: objBase, tag: "ds:Object", namespaces: [("ds", Self.nsDS)])
                 sigRefs += """
-                <ds:Reference Id="SignedFile-Reference-\(u)-\(base)" URI="#FileObject-\(u)"><ds:DigestMethod Algorithm="\(digest.digestURI)"></ds:DigestMethod><ds:DigestValue>\(digest.hash(canon).base64EncodedString())</ds:DigestValue></ds:Reference>
+                <ds:Reference Id="SignedFile-Reference-\(fileID)-\(base)" URI="#FileObject-\(fileID)"><ds:DigestMethod Algorithm="\(digest.digestURI)"></ds:DigestMethod><ds:DigestValue>\(digest.hash(canon).base64EncodedString())</ds:DigestValue></ds:Reference>
                 """
             } else {
                 sigRefs += """
-                <ds:Reference Id="SignedFile-Reference-\(u)-\(base)" URI="file:/\(base)"><ds:DigestMethod Algorithm="\(digest.digestURI)"></ds:DigestMethod><ds:DigestValue>\(digest.hash(bytes).base64EncodedString())</ds:DigestValue></ds:Reference>
+                <ds:Reference Id="SignedFile-Reference-\(fileID)-\(base)" URI="file:/\(base)"><ds:DigestMethod Algorithm="\(digest.digestURI)"></ds:DigestMethod><ds:DigestValue>\(digest.hash(bytes).base64EncodedString())</ds:DigestValue></ds:Reference>
                 """
             }
             dataObjFmt += """
-            <xades:DataObjectFormat ObjectReference="SignedFile-Reference-\(u)-\(f.path)"><xades:Description>\(f.path)</xades:Description><xades:MimeType>\(mime)</xades:MimeType></xades:DataObjectFormat>
+            <xades:DataObjectFormat ObjectReference="SignedFile-Reference-\(fileID)-\(XAdESElement.escaped(f.path, attribute: true))"><xades:Description>\(XAdESElement.escaped(f.path))</xades:Description><xades:MimeType>\(mime)</xades:MimeType></xades:DataObjectFormat>
             """
         }
 
@@ -91,7 +113,7 @@ public final class XAdESSigner {
         let signingTime = Self.iso8601(Date())
         let certDigest = digest.hash(certDER).base64EncodedString()
         let signedProps = """
-        <xades:SignedProperties Id="SignedProperties-\(u)"><xades:SignedSignatureProperties><xades:SigningTime>\(signingTime)</xades:SigningTime><xades:SigningCertificate><xades:Cert><xades:CertDigest><ds:DigestMethod Algorithm="\(digest.digestURI)"></ds:DigestMethod><ds:DigestValue>\(certDigest)</ds:DigestValue></xades:CertDigest><xades:IssuerSerial><ds:X509IssuerName>\(name.issuerDNRFC2253)</ds:X509IssuerName><ds:X509SerialNumber>\(name.serialDecimal)</ds:X509SerialNumber></xades:IssuerSerial></xades:Cert></xades:SigningCertificate></xades:SignedSignatureProperties><xades:SignedDataObjectProperties Id="SignedDataObjectProperties-\(u)">\(dataObjFmt)</xades:SignedDataObjectProperties></xades:SignedProperties>
+        <xades:SignedProperties Id="SignedProperties-\(u)"><xades:SignedSignatureProperties><xades:SigningTime>\(signingTime)</xades:SigningTime><xades:SigningCertificate><xades:Cert><xades:CertDigest><ds:DigestMethod Algorithm="\(digest.digestURI)"></ds:DigestMethod><ds:DigestValue>\(certDigest)</ds:DigestValue></xades:CertDigest><xades:IssuerSerial><ds:X509IssuerName>\(XAdESElement.escaped(name.issuerDNRFC2253))</ds:X509IssuerName><ds:X509SerialNumber>\(name.serialDecimal)</ds:X509SerialNumber></xades:IssuerSerial></xades:Cert></xades:SigningCertificate></xades:SignedSignatureProperties><xades:SignedDataObjectProperties Id="SignedDataObjectProperties-\(u)">\(dataObjFmt)</xades:SignedDataObjectProperties></xades:SignedProperties>
         """
 
         // digest of the SignedProperties (inclusive C14N: inject inherited xmlns:ds + xmlns:xades)
@@ -138,6 +160,11 @@ public final class XAdESSigner {
         return Data(("<?xml version=\"1.0\" encoding=\"UTF-8\" standalone=\"no\"?>" + sig).utf8)
     }
 
+    static func isDetachedName(_ name: String) -> Bool {
+        !name.isEmpty && name != "." && name != ".." &&
+            name.rangeOfCharacter(from: CharacterSet(charactersIn: "\0/\\:")) == nil
+    }
+
     // MARK: - XAdES-C complete refs
 
     private func buildCompleteRefs(u: String, certDER: Data, chainDER: [Data],
@@ -151,7 +178,7 @@ public final class XAdESSigner {
         for (idx, c) in certs.enumerated() {
             let n = try Self.parseIssuer(c)
             let dig = c.sha256().base64EncodedString()
-            certRefs += "<xades:Cert><xades:CertDigest><ds:DigestMethod Algorithm=\"\(Self.algSHA256)\"></ds:DigestMethod><ds:DigestValue>\(dig)</ds:DigestValue></xades:CertDigest><xades:IssuerSerial><ds:X509IssuerName>\(n.issuerDNRFC2253Named)</ds:X509IssuerName><ds:X509SerialNumber>\(n.serialDecimal)</ds:X509SerialNumber></xades:IssuerSerial></xades:Cert>"
+            certRefs += "<xades:Cert><xades:CertDigest><ds:DigestMethod Algorithm=\"\(Self.algSHA256)\"></ds:DigestMethod><ds:DigestValue>\(dig)</ds:DigestValue></xades:CertDigest><xades:IssuerSerial><ds:X509IssuerName>\(XAdESElement.escaped(n.issuerDNRFC2253Named))</ds:X509IssuerName><ds:X509SerialNumber>\(n.serialDecimal)</ds:X509SerialNumber></xades:IssuerSerial></xades:Cert>"
 
             // CRL ref for the issuer of this cert (skip if no CRL DP known)
             if let crlRef = Self.fetchCRLRef(for: c) { crlRefs += crlRef }

@@ -66,6 +66,9 @@ import md.moldsign.app.bridge.BridgeService
 import md.moldsign.core.ActivityEntry
 import md.moldsign.core.CertificateSummary
 import md.moldsign.core.CardError
+import md.moldsign.core.ReaderSlot
+import md.moldsign.core.WalletCard
+import md.moldsign.core.savedPinAction
 import md.moldsign.core.Document
 import md.moldsign.core.SignFormat
 import md.moldsign.core.ValidationReport
@@ -175,6 +178,24 @@ class MainViewModel @JvmOverloads constructor(
     // belong in the NFC pickers, even if a forgotten card is still in its reader.
     private val directory get() = container.savedCardIdentities
     val knownCards: StateFlow<List<CertificateSummary>> = if (container.isDemo) MutableStateFlow(emptyList()) else directory.cards
+
+    // Swiping on Sign does not change the preferred card, the browser or a paired computer.
+    private val signChoice = MutableStateFlow<SigningCard?>(null)
+    private fun currentSigningCards() = signingCards(
+        container.wallet.value, if (container.isDemo) container.demoSavedCards else knownCards.value, nfcIdentity.value,
+        signingMethod.value == SigningMethod.NFC, signChoice.value, container.isDemo,
+    )
+    internal val signCards = combine(container.wallet, knownCards, nfcIdentity, signingMethod, signChoice) {
+        wallet, known, preferred, method, choice ->
+        signingCards(wallet, if (container.isDemo) container.demoSavedCards else known, preferred,
+            method == SigningMethod.NFC, choice, container.isDemo)
+    }.stateIn(viewModelScope, SharingStarted.Eagerly, currentSigningCards())
+
+    internal fun selectSigningCard(card: SigningCard) {
+        if (working.value || container.busy.value) return
+        if (card in currentSigningCards().pages) signChoice.value = card
+    }
+
     val defaultCardId: StateFlow<String?> = if (container.isDemo) MutableStateFlow(null) else directory.defaultCardId
     val savedDetailIds = (if (container.isDemo) kotlinx.coroutines.flow.flowOf(emptySet()) else container.identityVault.accounts)
         .stateIn(viewModelScope, SharingStarted.Eagerly, emptySet())
@@ -213,6 +234,7 @@ class MainViewModel @JvmOverloads constructor(
     }.stateIn(viewModelScope, SharingStarted.Eagerly, md.moldsign.core.SigningStep.Idle)
     fun selectSigningMethod(method: SigningMethod) {
         if (working.value || container.busy.value || (method == SigningMethod.NFC && !nfcAvailable)) return
+        if (method != signingMethod.value) signChoice.value = null
         _signingMethod.value = method
         if (!container.isDemo) {
             container.browserNfc.setEnabled(method == SigningMethod.NFC)
@@ -230,6 +252,7 @@ class MainViewModel @JvmOverloads constructor(
 
     private fun applyDefault(id: String) {
         val card = knownCards.value.firstOrNull { it.sha1Hex == id } ?: return
+        signChoice.value = null
         choseAnotherCard = false
         explicitReader = null
         directory.selectDefault(id)
@@ -259,6 +282,7 @@ class MainViewModel @JvmOverloads constructor(
                 applyDefault(card.sha1Hex)
         } else {
             // An explicit one-off scan must never offer the default card's saved PIN.
+            signChoice.value = null
             choseAnotherCard = true
             chooseCard(null)
         }
@@ -306,6 +330,7 @@ class MainViewModel @JvmOverloads constructor(
 
     private fun findCertificate(id: String): CertificateSummary? =
         knownCards.value.firstOrNull { it.sha1Hex == id }
+            ?: currentSigningCards().selected.certificate?.takeIf { it.sha1Hex == id }
             ?: container.wallet.value.selectedCard?.certificate?.takeIf { it.sha1Hex == id }
 
     private suspend fun readPreview(expectedId: String?, block: (CertificateSummary?) -> CardPreview): CardPreview {
@@ -410,6 +435,92 @@ class MainViewModel @JvmOverloads constructor(
             _message.value = UiMessage.Text(R.string.pin_save_failed)
         } finally { pending.pin.fill('\u0000'); _pendingPinSave.compareAndSet(pending, null) }
     }
+    /** How a PIN change ended, for its sheet. */
+    sealed class PinChangeOutcome {
+        /** All three of the card's PINs are the new one; [status] is null when the card could not be read once more. */
+        data class Changed(val status: md.moldsign.core.CardPinStatus?, val saved: md.moldsign.core.SavedPinAction) : PinChangeOutcome()
+        /** The card stopped the change, or the app refused the two PINs before sending anything. */
+        data class Stopped(val error: md.moldsign.core.PinChangeError, val saved: md.moldsign.core.SavedPinAction) : PinChangeOutcome()
+        /** The card or the reader failed before anything was changed. */
+        data class Failed(val error: Exception) : PinChangeOutcome()
+        /** No card in a reader of this phone. */
+        object Unavailable : PinChangeOutcome()
+    }
+    private val _pinChangeStep = MutableStateFlow<md.moldsign.core.PinChangeStep?>(null)
+    /** The step of a running PIN change. */
+    val pinChangeStep = _pinChangeStep.asStateFlow()
+
+    /** The sheet belongs to one insertion. The monitor can be ahead of the wallet while another operation finishes. */
+    internal fun isCurrentPinChangeCard(card: WalletCard): Boolean {
+        val wallet = container.wallet.value
+        if (signingMethod.value != SigningMethod.Reader || !card.isReady || card.generation <= 0 ||
+            card.readerId.isBlank() || card.certificate?.sha1Hex.isNullOrBlank() || currentSigningCards().selected.reader != card) return false
+        if (!container.isDemo && card.certificate?.der?.isNotEmpty() != true) return false
+        val readers = if (container.isDemo) wallet.readers else container.readerMonitor.readers.value
+        return readers.any { it.id == card.readerId && it.generation == card.generation && it.state == ReaderSlot.State.Card }
+    }
+
+    /**
+     * Changes the PIN of the card in the reader. Never over NFC: the change is several commands in one session and
+     * the card must not leave between them. Nothing is retried. A PIN saved for this card follows the PIN that
+     * signs: replaced after a confirmation, deleted when that is not possible. Both arrays are wiped.
+     */
+    suspend fun changeCardPin(activity: FragmentActivity, card: WalletCard, current: CharArray, new: CharArray): PinChangeOutcome {
+        val kept = new.copyOf() // the service wipes what it is given; a saved PIN needs the new one afterwards
+        try {
+            try {
+                md.moldsign.core.CardPinRules.validateChange(current, new)
+            } catch (e: md.moldsign.core.PinChangeError) {
+                return PinChangeOutcome.Stopped(e, md.moldsign.core.SavedPinAction.KEEP)
+            }
+            val certificate = card.certificate ?: return PinChangeOutcome.Unavailable
+            if (!isCurrentPinChangeCard(card) || !_working.compareAndSet(false, true)) return PinChangeOutcome.Unavailable
+            val reserved = container.tryBeginPinChange()
+            try {
+                if (!reserved) return PinChangeOutcome.Unavailable
+                _pinChangeStep.value = md.moldsign.core.PinChangeStep.CheckingCard
+                val status = withContext(Dispatchers.IO) {
+                    if (!isCurrentPinChangeCard(card)) throw CardError.NoCard()
+                    container.changeCardPin(current, new, card) { _pinChangeStep.value = it }
+                }
+                return PinChangeOutcome.Changed(status, followSavedPin(activity, md.moldsign.core.SavedPinAction.REPLACE, kept, certificate))
+            } catch (e: md.moldsign.core.PinChangeError) {
+                return PinChangeOutcome.Stopped(e, followSavedPin(activity, e.savedPinAction, kept, certificate))
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                // No card, another card, a lost reader: nothing was changed.
+                Log.w(TAG, "PIN change failed: ${e.javaClass.simpleName}")
+                if (e is CardError.CardChanged) container.rereadCards()
+                return PinChangeOutcome.Failed(e)
+            } finally {
+                // Keep the reader reserved until the old saved PIN has been replaced or discarded.
+                if (reserved) container.endPinChange()
+                _pinChangeStep.value = null
+                _working.value = false
+            }
+        } finally {
+            current.fill('\u0000')
+            new.fill('\u0000')
+            kept.fill('\u0000')
+        }
+    }
+
+    /** Only a card that already has a saved PIN gets the new one saved; a PIN that cannot be replaced is deleted. */
+    private suspend fun followSavedPin(activity: androidx.fragment.app.FragmentActivity, action: md.moldsign.core.SavedPinAction,
+                                       new: CharArray, certificate: CertificateSummary): md.moldsign.core.SavedPinAction {
+        if (action == md.moldsign.core.SavedPinAction.KEEP || container.isDemo) return md.moldsign.core.SavedPinAction.KEEP
+        discardPendingPin(certificate.sha1Hex)
+        if (certificate.sha1Hex !in savedPinIds.value) return md.moldsign.core.SavedPinAction.KEEP
+        return identityChanges.withLock {
+            val replaced = action == md.moldsign.core.SavedPinAction.REPLACE && runCatching {
+                container.pinVault.save(activity, certificate.sha1Hex, new, text(R.string.pin_remember), certificate.commonName)
+            }.getOrDefault(false)
+            if (replaced) md.moldsign.core.SavedPinAction.REPLACE
+            else { container.pinVault.delete(certificate.sha1Hex); md.moldsign.core.SavedPinAction.DELETE }
+        }
+    }
+
     fun forgetCard(id: String) {
         if (container.isDemo || working.value || container.busy.value) return
         runJob(busyLight = false) {
@@ -423,6 +534,7 @@ class MainViewModel @JvmOverloads constructor(
         deleteDetails(id)
         if (container.wallet.value.selectedCard?.certificate?.sha1Hex == id) explicitReader = null
         if (signedCertificate.value?.sha1Hex == id) signedCertificate.value = null
+        if (signChoice.value?.certificate?.sha1Hex == id) signChoice.value = null
         directory.delete(id)
         if (_nfcIdentity.value?.sha1Hex == id) chooseCard(knownCards.value.firstOrNull { it.sha1Hex == defaultCardId.value })
         container.browserNfc.forget(id)
@@ -431,6 +543,10 @@ class MainViewModel @JvmOverloads constructor(
     private suspend fun deletePin(id: String) {
         container.pinVault.delete(id)
         container.computerSigning.forgetBatch()
+        discardPendingPin(id)
+    }
+
+    private fun discardPendingPin(id: String) {
         _pendingPinSave.value?.takeIf { it.certificate.sha1Hex == id }?.let { pending ->
             if (_pendingPinSave.compareAndSet(pending, null)) pending.pin.fill('\u0000')
         }
@@ -560,9 +676,7 @@ class MainViewModel @JvmOverloads constructor(
     // optional details sheet, never as part of a signature or by displaying results.
     val signedCardForDetails: StateFlow<String?> = combine(
         signedCertificate, knownCards, savedDetailIds, signItems,
-        combine(signingMethod, nfcIdentity, status) { method, nfc, state ->
-            if (method == SigningMethod.NFC) nfc else state.wallet.selectedCard?.takeIf { it.isReady }?.certificate
-        },
+        signCards.map { it.selected.certificate },
     ) { signed, registered, saved, queue, selected ->
         val der = signed?.der ?: return@combine null
         signed.sha1Hex.takeIf { id ->
@@ -706,6 +820,7 @@ class MainViewModel @JvmOverloads constructor(
 
     fun selectCard(readerId: String) {
         if (_working.value || container.busy.value) return
+        signChoice.value = null
         container.selectCard(readerId)
         if (container.isDemo || signingMethod.value != SigningMethod.Reader) return
         val selected = container.wallet.value.selectedCard?.takeIf { it.readerId == readerId } ?: return
@@ -842,13 +957,18 @@ documents.copy(source, target)
         clearSignedResults()
         if (container.isDemo && !demoMode) return
         val status = container.status.value
-        val card = status.wallet.selectedCard
+        val selection = currentSigningCards()
+        val card = selection.selected.reader
         val certificate = card?.certificate
         // Demo explores both choices through the isolated simulated signing service.
         // It must never open a real NFC session or request a real PIN.
         val nfc = signingMethod.value == SigningMethod.NFC && !container.isDemo
-        val selectedNfc = nfcIdentity.value
-        if ((!nfc && (card == null || certificate == null)) || status.busy) {
+        val selectedNfc = selection.selected.certificate
+        if (selection.waitingForCard) {
+            _message.value = UiMessage.Text(R.string.home_card_insert)
+            return
+        }
+        if ((!nfc && (card?.isReady != true || certificate == null)) || status.busy) {
             _message.value = UiMessage.Status(status)
             return
         }
@@ -868,8 +988,11 @@ documents.copy(source, target)
                         successfulCertificate = event.certificate
                         if (!container.isDemo) event.certificate?.let { signed ->
                             if (directory.save(signed) && nfc) {
-                                choseAnotherCard = false
-                                chooseCard(signed)
+                                if (signChoice.value != null) signChoice.value = SigningCard(saved = signed)
+                                else {
+                                    choseAnotherCard = false
+                                    chooseCard(signed)
+                                }
                             }
                         }
                         container.activity.document(event.name, event.uri, ok = true,

@@ -7,7 +7,7 @@ import MoldSignKit
 ///     MSIGN_DEMO_CARDS=2 .build/debug/moldsign-gnome
 ///
 /// Values: `1`…`4` cards (all readable) · `0` or `empty` (reader, no card) · `noreader` · `error` (one card that
-/// does not answer) · `pcscd` (PC/SC service down). Signing and the browser bridge are disabled in this mode.
+/// does not answer) · `wallet` (two readers and one disconnected saved card) · `pcscd` (PC/SC service down). Signing and the browser bridge are disabled in this mode.
 /// For screenshots: `MSIGN_DEMO_PAGE=sign|verify|activity|card|browser` opens that page, `MSIGN_DEMO_WINDOW=420x760`
 /// sets the window size (narrow layouts).
 struct DemoMode {
@@ -54,7 +54,7 @@ struct DemoMode {
         #endif
     }()
 
-    private static let readers = [
+    static let readers = [
         "Bit4id miniLector POCKET EVO 00 00",
         "Bit4id miniLector POCKET EVO 01 00",
         "Alcor Micro AU9540 02 00",
@@ -77,8 +77,9 @@ struct DemoMode {
             snapshot = ReaderSnapshot(slots: [.init(name: Self.readers[0], state: .card, generation: 1)])
             certificates = [:]
         default:
-            let count = min(max(Int(value) ?? 2, 1), Self.readers.count)
-            snapshot = ReaderSnapshot(slots: (0..<count).map { .init(name: Self.readers[$0], state: .card, generation: 1) })
+            let count = value == "wallet" ? 3 : min(max(Int(value) ?? 2, 1), Self.readers.count)
+            let inserted = value == "wallet" ? [1, 0] : Array(0..<count)
+            snapshot = ReaderSnapshot(slots: inserted.map { .init(name: Self.readers[$0], state: .card, generation: 1) })
             var certificates: [String: SigningService.CertificateSummary] = [:]
             for index in 0..<count {
                 if let der = Data(base64Encoded: Self.certificatesBase64[index]) {

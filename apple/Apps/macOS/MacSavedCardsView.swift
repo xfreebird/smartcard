@@ -413,7 +413,7 @@ private struct ReaderRequestSheet: View {
     }
 }
 
-private struct RegisteredCopySheet: View {
+struct RegisteredCopySheet: View {
     let record: CardRecord
     @Environment(AppModel.self) private var model
     @Environment(\.dismiss) private var dismiss

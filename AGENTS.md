@@ -129,6 +129,15 @@ the simulated card in `:core`'s test fixtures (`TestEidCard`, `TestComputer`); i
   → INTERNAL AUTHENTICATE with DigestInfo(SHA-256) → 512B RSA-4096 signature.
 * Signing cert: EF `0001` under Generic ADF, 128-byte READ BINARY chunks, 1799 bytes full X.509
   (outer SEQUENCE incl. signature — the earlier 1263B TBS-only bug).
+* **PIN objects** (vendor driver, `re/lua_extracted/`): `03` main PIN under the MF (the one signing verifies; the
+  apps' "PIN"), `04` PUK, `0A` PIN QSCD in the eSIGN application `E828BD080FA000000167455349474E`, `0B` encryption
+  PIN in the Generic ADF. Eight bytes each. **PIN change** (PLAN phase PIN): the three PINs in the vendor's order
+  (`0A`, `0B`, `03`), CHANGE REFERENCE DATA `24 00 8x` old‖new then VERIFY of the new one, counters by GET DATA
+  `CB 3F FF`; eight-character PINs only, a card in a reader only, never through the bridge, MCP, the phone link or
+  Shortcuts or the unattended service. Only local reader transports opt in. The owner confirmed a change in
+  MoldSign 2.4.12 and subsequent use in eSemnBun. The metadata capture confirms the order of the PIN operations
+  but does not identify the data read by the extra GET DATA commands. Use simulated cards. The real-card change
+  in eSemnBun is owner-only and remains a release gate (PIN-09 and PIN-10).
 * **Card-state traps**: `SW=6988` (SM out of sync — re-check SSC/Le logic), `SW=6985`
   (stuck state / counter — physically re-insert the card; do NOT keep blindly probing auth —
   the retry counter was already burned once this way).
@@ -287,7 +296,7 @@ inherited namespaces, expand empties, and prefix-strip URIs only for lookup, not
 Browser facts (msign.gov.md frontend):
 * Server prefix comes from `GET /api/direct/GetInstrumentConfig` →
   `https://localhost.cts.md:18443` (resolves to 127.0.0.1).
-* Auth: any `Origin` from the vendor's allow-list, **or header `moldSign: DesktopSuiteClient`**.
+* Swift requires a loopback Host and follows the v0.2.21 vendor Origin patterns including HTTP and intranet sites. See docs/04 for the optional native desktop chooser. Its public header never authorizes signing.
 * Async signing: `POST` → `201 Created` + **`Location` with ABSOLUTE URL**
   (relative paths get resolved against the portal by axios — this was a real bug).
   The result `GET` is a **long-poll** (vendor `Future.get()`): held until the signature exists, then `200`
@@ -296,14 +305,17 @@ Browser facts (msign.gov.md frontend):
   certificate; **the card's certificate is compared before every VERIFY** (`CosmoXCard.prepareForSigning`), so a
   swapped card never receives another card's PIN. Display names are decoded (`X509Name`), never `\XX` escapes.
 * Portal batches: `use_pin_session=<first id>` on later POSTs, `keep_pin_session=1` on the first poll → one consent
-  + PIN per batch (same origin, memory only, 5 min TTL). XAdES honours the request's `algorithm` (portal: SHA-1
+  + PIN per batch (Swift apps require the same origin and card, within five minutes of the original approval). XAdES honours the request's `algorithm` (portal: SHA-1
   for Xml/Text; vendor-faithful); `signatureType:"Embedded"` = enveloping. PAdES stays SHA-256 (portal-accepted).
 * Model field names (JSON or Jersey-XML): `data, contentType, algorithm, signFormat,
   signatureType, certificate{...base64...}, pin` → `{"base64File": "..."}`;
   `/sign/pdf` → `{"path": "..."}`; verify → `<valid>true|false</valid>`.
 * Jersey serializes lists as repeated tags (`<filesToSign><filesToSign>x</...>`) — parse leaf pairs only.
-* CMS/PIN: posts may omit `pin` → vendor pops a GUI dialog; replica shows an osascript
-  password prompt (fallbacks: JSON pin → `MSIGN_PIN` env → dialog → tty).
+* Swift apps support ten-minute trust for an exact website origin and card. Keep normal saved-PIN and portal PIN behavior. A batch cannot extend the trust it relies on.
+* The CLI browser server accepts a portal PIN or `MSIGN_PIN`, then offers the macOS dialog unless silent. It needs no terminal and has no file routes.
+* Native desktop file access requires host approval for each operation,
+  including signatures made on a phone. Existing files cannot be overwritten.
+* Linux `server --unattended` signs only for explicitly configured local clients using systemd credentials and the exact configured certificate. See linux/README.md. Never run a real-card PIN test through this service without explicit authorization.
 
 Our replica (`Bridge/Server.swift`) serves `http://127.0.0.1:18480` and `https://localhost.cts.md:18443`
 (bound to 127.0.0.1 only) with the vendor's cert chain. CORS echoes the origin **only for origins on
@@ -314,7 +326,7 @@ gets 403 without CORS headers. Preflights add `Access-Control-Allow-Private-Netw
 ## 5. Sensitive vs not
 
 **Sensitive — never commit/publish:**
-* **PIN QSCD of the user's card.** Lives only in terminal env/unit-test runs (`MSIGN_PIN`),
+* **The PIN of the user's card.** Lives only in terminal env/unit-test runs (`MSIGN_PIN`),
   never in the repo. New contributors must not learn it from code. (It *was* hard-coded in the first
   commit's `main.swift`; removed in F-03 and purged from history before the first push, SEC-06. Never reintroduce it.)
 * **If the session is suddenly failing with SW=6985**: the PIN retry counter may be

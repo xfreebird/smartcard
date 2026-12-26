@@ -139,14 +139,16 @@ struct RootTabView: View {
         }
         .sheet(item: $model.pinRequest) { request in
             PinEntryView(request: request,
-                         onSubmit: { model.submitPIN($0, remember: $1) },
-                         onCancel: { model.cancelPIN() })
+                         onSubmit: { model.submitPIN($0, remember: $1, for: request) },
+                         onCancel: { model.cancelPIN(for: request) })
+                .id(request.id)
                 .presentationDetents([.large])
                 .interactiveDismissDisabled()
         }
         .sheet(item: $model.consentRequest) { consent in
-            ConsentView(consent: consent) { model.answerConsent(approved: $0, trust: $1) }
-                .presentationDetents([.medium])
+            ConsentView(consent: consent) { model.answerConsent(consent, approved: $0, trust: $1) }
+                .id(consent.id)
+                .presentationDetents([.large])
                 .interactiveDismissDisabled()
         }
         .sheet(item: $model.computerSignRequest) { request in

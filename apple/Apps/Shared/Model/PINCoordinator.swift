@@ -9,7 +9,8 @@ final class PINCoordinator {
     @ObservationIgnored private let pinDecision = DecisionChannel<(pin: String, remember: Bool)?>()
 
     func obtain(certID: String?, holder: String, allowRemember: Bool,
-                           documentNames: [String] = [], vault: any PinStoring,
+                documentNames: [String] = [], origin: String? = nil,
+                vault: any PinStoring,
                 attemptsLeft: Int?, present: () -> Void) async -> (pin: String, remember: Bool)? {
         // A browser request may arrive while the manual batch is authorizing. Never replace its continuation.
         guard !isObtaining else { return nil }
@@ -30,17 +31,20 @@ final class PINCoordinator {
         }
         return await pinDecision.request(fallback: nil, present: {
             request = PinRequest(holder: holder, attemptsLeft: attemptsLeft,
-                                    canRemember: allowRemember, documentNames: documentNames)
+                                 canRemember: allowRemember,
+                                 documentNames: documentNames, origin: origin)
             present()
         }, dismiss: { [weak self] in self?.request = nil })
     }
 
-    func submitPIN(_ pin: String, remember: Bool) {
+    func submitPIN(_ pin: String, remember: Bool, for prompt: PinRequest) {
+        guard request?.id == prompt.id else { return }
         request = nil
-        pinDecision.resolve((pin, remember))
+        pinDecision.resolve((pin, remember && prompt.canRemember))
     }
 
-    func cancelPIN() {
+    func cancelPIN(for prompt: PinRequest? = nil) {
+        if let prompt, request?.id != prompt.id { return }
         request = nil
         pinDecision.resolve(nil)
     }

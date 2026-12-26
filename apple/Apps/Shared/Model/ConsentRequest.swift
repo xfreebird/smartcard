@@ -1,11 +1,12 @@
 import SwiftUI
 import MoldSignKit
 
-/// A browser asking for a signature (SEC-02).
+/// A browser or a local application asking for a signature (SEC-02).
 struct ConsentRequest: Identifiable {
     let id = UUID()
     let request: BridgeRequest
     let holder: String
+    let canTrust: Bool
     let hasStoredPIN: Bool
 
     var originHost: String {
@@ -16,7 +17,8 @@ struct ConsentRequest: Identifiable {
     /// Keep the fallback in the presentation model so older portals that only send
     /// opaque data still get an accurate, non-empty consent summary.
     var documentNames: [String] {
-        request.documentNames.isEmpty
+        if !request.inputPaths.isEmpty { return request.inputPaths }
+        return request.documentNames.isEmpty
             ? [request.documentName ?? L10n.text(.ui_data_to_sign)]
             : request.documentNames
     }

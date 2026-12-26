@@ -27,6 +27,19 @@ public sealed class SavedCardsTests : IDisposable
             unprotect ?? (bytes => [.. bytes.Skip(1).Select(value => (byte)(value ^ 0x5A))]));
 
     [Fact]
+    public void Sign_lists_certificates_without_pins_and_ignores_orphaned_or_corrupt_entries()
+    {
+        _pins.Save("1111", Ion);
+        var cards = Cards(_ => throw new InvalidOperationException("Opened private details"));
+        Assert.True(cards.Remember(s_ana));
+        File.WriteAllBytes(Path.Combine(_folder, Ion + ".cer"), s_ana);
+        Assert.Equal(Ana, Assert.Single(cards.RegisteredCertificates()).Sha1);
+        Assert.Equal(0, _pins.Opened);
+        Assert.True(cards.Forget(Ana));
+        Assert.Empty(cards.RegisteredCertificates());
+    }
+
+    [Fact]
     public void A_saved_card_keeps_the_public_signing_thumbprint_and_requires_the_exact_der()
     {
         var originalId = CertificateSummary.FromDer(s_ana).Sha1;

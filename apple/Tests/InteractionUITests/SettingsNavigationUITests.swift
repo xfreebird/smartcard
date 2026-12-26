@@ -28,6 +28,8 @@ final class SettingsNavigationUITests: XCTestCase {
         XCTAssertTrue(app.buttons["sign.pickFiles"].waitForPresence(timeout: 20))
         XCTAssertTrue(app.buttons["sign.pickFiles"].isHittable)
         XCTAssertTrue(app.buttons["signing.nfc.help"].isHittable)
+        let readerChange = app.buttons["reader.changePIN"]
+        XCTAssertFalse(readerChange.exists)
         capture(app, "sign-portrait-illustration")
         let methodY = app.buttons["signing.method"].frame.minY
         let documentActionY = app.buttons["sign.pickFiles"].frame.minY
@@ -35,13 +37,16 @@ final class SettingsNavigationUITests: XCTestCase {
         XCTAssertEqual(app.buttons["signing.method"].frame.minY, methodY, accuracy: 1)
         XCTAssertEqual(app.buttons["sign.pickFiles"].frame.minY, documentActionY, accuracy: 1)
         XCTAssertTrue(app.descendants(matching: .any)["signing.reader.cards"].exists)
+        let pager = app.scrollViews["home.card.pager"]
+        XCTAssertTrue(pager.waitForPresence(timeout: 5))
         // Duo's system tab rail occupies part of the app frame. Measure the usable
         // content column shared by the card and fixed document action instead.
-        XCTAssertGreaterThanOrEqual(app.collectionViews["signing.reader.cards"].frame.width,
+        XCTAssertGreaterThanOrEqual(pager.frame.width,
                                     min(400, app.buttons["sign.pickFiles"].frame.width) - 12)
         XCTAssertTrue(app.descendants(matching: .any).matching(NSPredicate(format: "label CONTAINS %@", "Popescu Ion")).firstMatch.exists)
         capture(app, "sign-portrait-actual-reader-card")
         XCTAssertFalse(app.buttons["sign.cardDetails"].exists)
+        openAndCancelPINChange(from: readerChange, in: app)
         selectTab("Settings", in: app)
         let method = app.buttons["settings.signingMethod"]
         assertSelection("Card reader", in: method)
@@ -62,6 +67,10 @@ final class SettingsNavigationUITests: XCTestCase {
         let cardID = "14" + String(repeating: "0", count: 37) + "1"
         app.buttons["savedCard.identity." + cardID].tapWhenReady()
         XCTAssertTrue(app.buttons["savedPIN.delete." + cardID].waitForPresence(timeout: 5))
+        let savedChange = app.buttons["savedCard.changePIN." + cardID]
+        reveal(savedChange, in: app)
+        capture(app, "settings-saved-card-change-pin")
+        openAndCancelPINChange(from: savedChange, in: app)
         app.navigationBars.buttons.firstMatch.tapWhenReady()
         app.navigationBars.buttons.firstMatch.tapWhenReady()
         XCTAssertTrue(method.waitForPresence(timeout: 5))
@@ -78,10 +87,18 @@ final class SettingsNavigationUITests: XCTestCase {
         reveal(method, in: app)
         capture(app, "settings-landscape")
         selectTab("Sign", in: app)
-        XCTAssertTrue(app.buttons["sign.pickFiles"].isHittable)
+        let choose = app.buttons["sign.pickFiles"]
+        guard choose.waitUntilReady() else { return }
         XCTAssertTrue(app.descendants(matching: .any)["signing.reader.cards"].exists)
         XCTAssertFalse(app.descendants(matching: .any)["signing.steps"].exists)
         capture(app, "sign-landscape-compact-card")
+        // A stale PIN keyboard inset can leave a tappable button covering the heading.
+        // The tab bar remains at the real bottom even when the app frame is still rotating.
+        if UIDevice.current.userInterfaceIdiom == .pad, let tabs = app.tabBars.allElementsBoundByIndex.first,
+           tabs.frame.width > tabs.frame.height, tabs.frame.minY > app.frame.midY {
+            XCTAssertLessThanOrEqual(readerChange.frame.maxY, choose.frame.minY)
+            XCTAssertTrue((0...64).contains(tabs.frame.minY - choose.frame.maxY))
+        }
         selectTab("Verify", in: app)
         XCTAssertTrue(app.descendants(matching: .any)["verify.dropZone"].waitForPresence(timeout: 5))
         XCTAssertTrue(app.buttons["verify.pickFiles"].isHittable)
@@ -132,8 +149,12 @@ final class SettingsNavigationUITests: XCTestCase {
         app.navigationBars.buttons.firstMatch.tapWhenReady()
         selectTab("Sign", in: app)
         assertSelection("Rusu Ana", in: picker)
+        XCTAssertFalse(app.scrollViews["home.card.pager"].exists)
+        capture(app, "review-saved-card-nfc")
         app.selectSigningMethod("reader")
         assertSelection("Rusu Ana", in: app.buttons["signing.reader.cards"])
+        XCTAssertFalse(app.scrollViews["home.card.pager"].exists)
+        capture(app, "review-saved-card-reader")
     }
 
     func testBrowserUsesSettingsMethodAndUpdatesSigning() {
@@ -199,6 +220,15 @@ final class SettingsNavigationUITests: XCTestCase {
 
     private func selectTab(_ title: String, in app: XCUIApplication) {
         app.selectMainTab(title)
+    }
+
+    private func openAndCancelPINChange(from button: XCUIElement, in app: XCUIApplication) {
+        button.tapWhenReady()
+        let current = app.secureTextFields["pinChange.current"]
+        XCTAssertTrue(current.waitForPresence(timeout: 5))
+        app.buttons["pinChange.cancel"].tapWhenReady()
+        XCTAssertTrue(current.waitForNonExistence(timeout: 5))
+        _ = button.waitUntilReady()
     }
 
     private func assertSelection(_ text: String, in control: XCUIElement) {

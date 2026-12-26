@@ -67,15 +67,17 @@ public sealed partial class SettingsPage : Page
             XamlRoot = XamlRoot, RequestedTheme = ActualTheme, Title = Loc.Get("settings_card_reader"),
             Content = card, CloseButtonText = Loc.Get("saved_close")
         };
-        // "Phone" is chosen and the page offers to connect one (PS-13). One ContentDialog at a time: the
-        // connection dialog opens after this one has closed.
+        // Only one ContentDialog can be open at a time. Close the card page before opening the chosen action.
         var connect = false;
-        card.ConnectPhoneRequested += (_, _) => { connect = true; dialog.Hide(); };
+        CardPinChangeTarget? changePin = null;
         CardDetailsTarget? details = null;
+        card.ConnectPhoneRequested += (_, _) => { connect = true; dialog.Hide(); };
+        card.ChangePinRequested += (_, target) => { changePin = target; dialog.Hide(); };
         card.DetailsRequested += (_, target) => { details = target; dialog.Hide(); };
         await dialog.ShowAsync();
         if (details is not null) await CardDetailsDialog.ShowAsync(this, details);
-        if (connect) await PhonePairingDialog.ShowAsync(this, App.Current.Services.Phone);
+        else if (connect) await PhonePairingDialog.ShowAsync(this, App.Current.Services.Phone);
+        else if (changePin is not null) await ChangePinDialog.ShowAsync(this, changePin);
     }
 
     private bool _loadingStartup;

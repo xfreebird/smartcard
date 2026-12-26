@@ -11,7 +11,7 @@ using Windows.UI;
 
 namespace MoldSign.App.Controls;
 
-/// <summary>Horizontal, keyboard-accessible card carousel. Selection always uses the wallet's reader identity.</summary>
+/// <summary>Horizontal, keyboard-accessible carousel for reader cards and the Sign page's saved faces.</summary>
 public sealed partial class CardWallet : UserControl
 {
     public const double CompactMaxWidth = 480;
@@ -73,6 +73,15 @@ public sealed partial class CardWallet : UserControl
             if (RouteVerticalWheel(e)) e.Handled = true;
         }), handledEventsToo: true);
         _scroller.SizeChanged += (_, _) => AlignSelection();
+        PreviewKeyDown += (_, e) =>
+        {
+            if (!ShowNeighbours || e.Key is not (VirtualKey.Left or VirtualKey.Right)) return;
+            e.Handled = true;
+            Step(e.Key == VirtualKey.Left ? -1 : 1);
+            // A selection replaces the old card buttons. Keep focus on the carousel for the next key.
+            if (_navigation.Children.ElementAtOrDefault(Wallet.SelectedIndex) is Button dot)
+                dot.Focus(FocusState.Keyboard);
+        };
         Loaded += (_, _) => Render();
     }
 
@@ -91,6 +100,8 @@ public sealed partial class CardWallet : UserControl
         set => SetValue(WalletProperty, value);
     }
     public event EventHandler<string>? CardSelected;
+    public event EventHandler<int>? PageSelected;
+    public bool ShowNeighbours { get; set; }
     public bool IsCompact { get; set; } = true;
     // Kept for existing tray sizing: the carousel never expands vertically.
     public double MaxExpandedHeight { get; set; } = double.PositiveInfinity;
@@ -107,15 +118,17 @@ public sealed partial class CardWallet : UserControl
     {
         var fallback = IsCompact ? CompactMaxWidth : LargeMaxWidth;
         var outer = double.IsInfinity(availableSize.Width) ? fallback : Math.Max(1, availableSize.Width);
-        // Each card occupies a full viewport page. Neighbours are never clipped into decorative slivers.
-        // The card itself stays readable and centered; hover arrows live in the surrounding gutters.
-        var gutter = Wallet.CardCount > 1 ? Math.Min(88, Math.Max(0, outer - 120)) : 8;
+        // Only Sign reveals the neighbouring pages. Equal end insets keep even the first and last centered.
+        var peek = ShowNeighbours && Wallet.CardCount > 1;
+        var gutter = Wallet.CardCount > 1 ? Math.Min(peek ? 104 : 88, Math.Max(0, outer - 120)) : 8;
         var width = Math.Max(1, Math.Floor(Math.Min(IsCompact ? 288 : 360, outer - gutter) - 2 * Pad));
-        _cards.Padding = new Thickness(0);
-        if (Math.Abs(width - _width) > 0.5 || Math.Abs(outer - _pageWidth) > 0.5)
+        var page = peek ? Math.Min(outer, width + 2 * Pad + 6) : outer;
+        var inset = (outer - page) / 2;
+        _cards.Padding = new Thickness(inset, 0, inset, 0);
+        if (Math.Abs(width - _width) > 0.5 || Math.Abs(page - _pageWidth) > 0.5)
         {
             _width = width;
-            _pageWidth = outer;
+            _pageWidth = page;
             DispatcherQueue.TryEnqueue(Render);
         }
         _scroller.Width = outer;
@@ -151,11 +164,11 @@ public sealed partial class CardWallet : UserControl
                 Width = _width + 2 * Pad,
                 HorizontalAlignment = HorizontalAlignment.Center,
                 Height = _width / IdCardFace.AspectRatio + 2 * Pad,
-                Padding = new Thickness(item.IsSelected && Wallet.CardCount > 1 ? Pad - 2 : Pad),
-                Opacity = item.IsSelected || Wallet.CardCount < 2 ? 1 : 0.65,
+                Padding = new Thickness(item.IsSelected && Wallet.CardCount > 1 && !ShowNeighbours ? Pad - 2 : Pad),
+                Opacity = item.IsSelected || Wallet.CardCount < 2 ? 1 : ShowNeighbours ? 0.45 : 0.65,
                 RenderTransformOrigin = new Point(0.5, 0.5),
                 RenderTransform = new ScaleTransform { ScaleX = item.IsSelected ? 1 : 0.94, ScaleY = item.IsSelected ? 1 : 0.94 },
-                BorderThickness = new Thickness(item.IsSelected && Wallet.CardCount > 1 ? 2 : 0),
+                BorderThickness = new Thickness(item.IsSelected && Wallet.CardCount > 1 && !ShowNeighbours ? 2 : 0),
                 BorderBrush = ControlTheme.Brush("SystemControlHighlightAccentBrush"),
                 Background = new SolidColorBrush(Microsoft.UI.Colors.Transparent),
                 HorizontalContentAlignment = HorizontalAlignment.Center,
@@ -191,15 +204,17 @@ public sealed partial class CardWallet : UserControl
             var button = new Button
             {
                 Width = 22, Height = 22, MinWidth = 0, MinHeight = 0, Padding = new Thickness(0),
+                IsEnabled = !Wallet.IsBusy,
                 Background = new SolidColorBrush(Microsoft.UI.Colors.Transparent),
                 BorderThickness = new Thickness(0), Content = dot,
                 HorizontalContentAlignment = HorizontalAlignment.Center,
                 VerticalContentAlignment = VerticalAlignment.Center,
             };
-            var cards = Wallet.Items.Where(c => c.IsCard).ToList();
-            if (cardIndex < cards.Count)
-                AutomationProperties.SetName(button, cards[cardIndex].AccessibilityLabel);
-            button.Click += (_, _) => { if (cardIndex < cards.Count) Select(cards[cardIndex]); };
+            var card = items[cardIndex];
+            AutomationProperties.SetName(button, card.AccessibilityLabel);
+            AutomationProperties.SetAutomationId(button, $"CardPage{cardIndex + 1}");
+            AutomationProperties.SetItemStatus(button, card.IsSelected ? Wallet.SelectedLabel : "");
+            button.Click += (_, _) => Select(card);
             _navigation.Children.Add(button);
         }
         UpdateArrows();
@@ -239,8 +254,10 @@ public sealed partial class CardWallet : UserControl
     private void UpdateArrows()
     {
         var visibility = _pointerOverCard && Wallet.CardCount > 1 ? Visibility.Visible : Visibility.Collapsed;
-        _previous.Visibility = visibility;
-        _next.Visibility = visibility;
+        _previous.Visibility = ShowNeighbours && Wallet.CardCount > 1
+            ? Wallet.SelectedIndex > 0 ? Visibility.Visible : Visibility.Collapsed : visibility;
+        _next.Visibility = ShowNeighbours && Wallet.CardCount > 1
+            ? Wallet.SelectedIndex < Wallet.CardCount - 1 ? Visibility.Visible : Visibility.Collapsed : visibility;
         _previous.IsEnabled = !Wallet.IsBusy && Wallet.SelectedIndex > 0;
         _next.IsEnabled = !Wallet.IsBusy && Wallet.SelectedIndex < Wallet.CardCount - 1;
     }
@@ -270,7 +287,13 @@ public sealed partial class CardWallet : UserControl
 
     private void Select(IdentityCardContent item)
     {
-        if (!Wallet.IsBusy && item.Reader is { } reader) CardSelected?.Invoke(this, reader);
+        if (Wallet.IsBusy || item.IsSelected) return;
+        if (PageSelected is not null)
+        {
+            for (var i = 0; i < Wallet.Items.Count; i++)
+                if (ReferenceEquals(Wallet.Items[i], item)) { PageSelected.Invoke(this, i); return; }
+        }
+        else if (item.Reader is { } reader) CardSelected?.Invoke(this, reader);
     }
 
     protected override void OnKeyDown(KeyRoutedEventArgs e)

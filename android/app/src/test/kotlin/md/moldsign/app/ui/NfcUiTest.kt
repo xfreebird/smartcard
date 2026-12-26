@@ -4,6 +4,8 @@ import android.net.Uri
 import android.nfc.NfcAdapter
 import androidx.compose.ui.test.assertIsEnabled
 import androidx.compose.ui.test.performTextReplacement
+import androidx.compose.ui.test.performTouchInput
+import androidx.compose.ui.test.swipeRight
 import androidx.lifecycle.Lifecycle
 import md.moldsign.app.R
 import md.moldsign.app.application.AppContainer
@@ -119,6 +121,21 @@ class NfcUiTest : AppUiTest() {
             assertFalse(adapter.isInReaderMode)
             // The queued document stays for an explicit new attempt; nothing was retried.
             assertTrue(showsTag("sign.submit"))
+        }
+    }
+
+    @Test fun swipingToAnotherCardDoesNotStartAScanOrChangeTheBrowser() {
+        launch(capture = false).use { scenario ->
+            awaitTag("sign.savedFace")
+            val model = vm(scenario)
+            tag("sign.cardPager").performTouchInput { swipeRight() }
+            until("unbound NFC page") { model.signCards.value.selected.certificate == null }
+            assertFalse(adapter.isInReaderMode)
+            assertEquals(null, app.container.consentBroker.pending.value)
+            assertEquals(identity.sha1Hex, app.container.browserNfc.certificate.value?.sha1Hex)
+            clickTag("sign.card.1")
+            awaitTag("sign.savedFace")
+            assertEquals(identity.sha1Hex, model.signCards.value.selected.certificate?.sha1Hex)
         }
     }
 

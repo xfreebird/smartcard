@@ -92,6 +92,23 @@ class FakeSigningService(var certificate: CertificateSummary = testCertificate()
     override fun signDigestInfo(digestInfo: ByteArray, documentName: String, consent: Consent, requester: String?, reader: String?,
                                 expectedCertificateSha1: String?): RawSignature = throw CardError.NoReader()
     override fun verify(file: Document, detachedDocuments: List<Document>) = verification
+
+    /** PIN changes that reached the "card": reader and expected certificate. The PINs themselves are not kept. */
+    val pinChanges = mutableListOf<Pair<String?, String?>>()
+    var pinChangeFailure: Exception? = null
+    override fun changePin(current: CharArray, new: CharArray, selected: WalletCard,
+                           progress: (PinChangeStep) -> Unit): CardPinStatus? {
+        try {
+            CardPinRules.validateChange(current, new)
+            pinChanges += selected.readerId to selected.certificate?.sha1Hex
+            progress(PinChangeStep.CheckingCurrentPin)
+            pinChangeFailure?.let { throw it }
+            return CardPinStatus(10, 10, 5, 5)
+        } finally {
+            current.fill('\u0000')
+            new.fill('\u0000')
+        }
+    }
 }
 
 /** Documents held in memory under `test://` URIs. */

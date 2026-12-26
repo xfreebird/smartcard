@@ -21,9 +21,9 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
-import md.moldsign.core.ApduTransport
 import md.moldsign.core.CardError
 import md.moldsign.core.CardGenerations
+import md.moldsign.core.LocalReaderTransport
 import md.moldsign.core.ReaderSlot
 import md.moldsign.core.ReaderState
 import md.moldsign.core.TransportProvider
@@ -146,7 +146,9 @@ class UsbReaderMonitor internal constructor(
             endSession(slot, t)
             throw e
         }
-        object : ApduTransport {
+        object : LocalReaderTransport {
+            override val readerId = t.readerId
+            override val generation = slot.generation
             override val readerName: String get() = session.readerName
             override fun transmit(apdu: ByteArray): ByteArray = session.transmit(apdu)
             override fun answerToReset(): ByteArray? = session.answerToReset()

@@ -66,5 +66,6 @@ Description: sign and verify documents with the Moldovan eID card (command line)
  signatures offline, reads the card certificate, and runs the browser bridge
  (MoldSign Server protocol on localhost) for msign.gov.md.
  .
- Ships a systemd user unit, esemnbun-server.service, which is not enabled
- by default: systemctl --user enable --now esemnbun-server.service
+ The optional esemnbun-server.service systemd user unit signs automatically
+ for authorized local clients. It is disabled by default and requires
+ client token digests, the card certificate and its PIN as systemd credentials.

@@ -10,9 +10,20 @@ import java.io.ByteArrayOutputStream
  * certificate that is not parseable X.509). Test fixture: shared by the core's card tests and, through
  * [TestEidCard], by the app's.
  */
-internal class SimulatedCard(v: Any?, certificateDer: ByteArray? = null) : ApduTransport {
+internal class SimulatedCard(
+    v: Any?,
+    certificateDer: ByteArray? = null,
+    /** PIN objects by reference. Pass the same map to several instances for a chip that keeps its PINs across presentations. */
+    val pins: MutableMap<Int, PinObject> = issuedPins(PIN, 3),
+) : LocalReaderTransport {
     companion object {
         const val PIN = "123456"
+
+        /** The same PIN on the three objects, as on an issued card; the real card allows ten tries. */
+        fun issuedPins(pin: String, tries: Int = 10): MutableMap<Int, PinObject> = mutableMapOf(
+            0x03 to PinObject(pin, tries), 0x0A to PinObject(pin, tries), 0x0B to PinObject(pin, tries),
+            0x04 to PinObject("87654321", 5),
+        )
 
         fun fakeSignature(digestInfo: ByteArray): ByteArray {
             val out = ByteArrayOutputStream()
@@ -26,6 +37,8 @@ internal class SimulatedCard(v: Any?, certificateDer: ByteArray? = null) : ApduT
     }
 
     override val readerName = "Simulated miniLector"
+    override val readerId = "usb-1"
+    override val generation = 1L
     val plainLog = mutableListOf<String>()
     var getResponses = 0
     var verifyOverride: Int? = null
@@ -50,9 +63,36 @@ internal class SimulatedCard(v: Any?, certificateDer: ByteArray? = null) : ApduT
     private var ssc = ByteArray(16)
     private var pending = ByteArray(0)
     private var selectedFile = ""
+    /**
+     * The card holds the holder's PIN three times (main 03 under the MF, signature 0A in the eSIGN application,
+     * encryption 0B in the Generic application) plus an unblocking code (04). All three start equal, as on an
+     * issued card.
+     */
+    class PinObject(var value: String, val maxTries: Int, var triesLeft: Int = maxTries)
+
     /** PIN retry counter as the card keeps it: a test can prove a PIN never reached this card. */
-    var attempts = 3
+    val attempts: Int get() = pins.getValue(0x03).triesLeft
+    var verifyAttempts = 0
         private set
+    var changeAttempts = 0
+        private set
+
+    /** What the card executed under secure messaging, in order: "INS P1 P2 body-length", e.g. "24 00 8A 16". */
+    val executed = mutableListOf<String>()
+
+    /** Faults for one command, chosen by instruction and P2. */
+    sealed class Fault {
+        /** The reader loses the card before the command reaches it. */
+        object LostBefore : Fault()
+        /** The card executes the command and the answer never arrives. */
+        object LostAfter : Fault()
+        /** The card answers outside secure messaging with this status and executes nothing. */
+        data class Bare(val status: Int) : Fault()
+    }
+    var fault: ((instruction: Int, p2: Int) -> Fault?)? = null
+
+    private enum class Application { MASTER_FILE, GENERIC, SIGNATURE }
+    private var application = Application.MASTER_FILE
 
     /** 1799-byte pseudo certificate; chunk ends at file offsets 131/259 are 00/80 (double-unpad trap). */
     val certificate: ByteArray = certificateDer ?: ByteArray(1799) { (it * 7 + 3).toByte() }.also {
@@ -119,6 +159,9 @@ internal class SimulatedCard(v: Any?, certificateDer: ByteArray? = null) : ApduT
 
     private fun smCommand(apdu: ByteArray): ByteArray {
         val enc = sessEnc ?: return sw(0x6988)
+        val injected = fault?.invoke(apdu.u8(1), apdu.u8(3))
+        if (injected == Fault.LostBefore) throw CardError.CardNotResponding()
+        if (injected is Fault.Bare) return sw(injected.status)
         assertEquals("SM APDU must end with Le=00", 0, apdu.u8(apdu.size - 1))
         val extended = apdu.u8(4) == 0
         val start = if(extended) 7 else 5
@@ -141,6 +184,7 @@ internal class SimulatedCard(v: Any?, certificateDer: ByteArray? = null) : ApduT
             val content = tlvs.copyOfRange(pos + hdr, pos + hdr + len)
             when (tag) {
                 0x87 -> data = Iso9797.unpad(enc.cbcDecrypt(content.copyOfRange(1, content.size), enc.ecbEncryptBlock(ssc)))
+                0x85 -> data = Iso9797.unpad(enc.cbcDecrypt(content, enc.ecbEncryptBlock(ssc)))   // odd instruction: no padding indicator
                 0x97 -> le = content.fold(0) { n,b -> n*256+(b.toInt() and 255) }
                 0x8E -> { mac = content; macEnd = pos }
             }
@@ -152,10 +196,16 @@ internal class SimulatedCard(v: Any?, certificateDer: ByteArray? = null) : ApduT
 
         val ins = apdu.u8(1)
         plainLog += "SM:%02X".format(ins)
-        return when (ins) {
+        executed += "%02X %02X %02X %d".format(ins, apdu.u8(2), apdu.u8(3), data.size)
+        val reply = when (ins) {
             0xA4 -> {
                 if (apdu.u8(2) == 0x02) selectedFile = data.toHex()
-                if (apdu.u8(2) == 0x04) assertArrayEquals("Generic ADF AID", CosmoXCard.GENERIC_ADF, data)
+                if (apdu.u8(2) == 0x04) application = when {
+                    data.contentEquals(CosmoXCard.GENERIC_ADF) -> Application.GENERIC
+                    data.contentEquals(SIGNATURE_ADF) -> Application.SIGNATURE
+                    else -> throw AssertionError("Unknown application ${data.toHex()}")
+                }
+                if (apdu.u8(2) == 0x00 && data.toHex() == "3F00") application = Application.MASTER_FILE
                 swOnly(selectOverride ?: 0x9000)
             }
             0xB0 -> {
@@ -165,11 +215,45 @@ internal class SimulatedCard(v: Any?, certificateDer: ByteArray? = null) : ApduT
                 if(off>=file.size) swOnly(0x6b00) else smData(file.copyOfRange(off,minOf(off+n,file.size)))
             }
             0x20 -> {
-                assertEquals("PIN reference", 0x03, apdu.u8(3))
+                val reference = pinReference(apdu.u8(3))
                 when {
+                    reference == null -> swOnly(0x6A88)
                     verifyOverride != null -> swOnly(verifyOverride!!)
-                    String(data, Charsets.US_ASCII) == PIN -> { verified = true; attempts = 3; swOnly(0x9000) }
-                    else -> { attempts--; swOnly(0x63C0 or attempts) }
+                    else -> {
+                        verifyAttempts++
+                        val status = check(reference, String(data, Charsets.US_ASCII))
+                        if (reference == 0x03 && status == 0x9000) verified = true
+                        swOnly(status)
+                    }
+                }
+            }
+            0x24 -> {
+                // CHANGE REFERENCE DATA: the current and the new value, eight bytes each as the card stores them.
+                val reference = pinReference(apdu.u8(3))
+                when {
+                    apdu.u8(2) != 0x00 || reference == null -> swOnly(0x6A88)
+                    else -> {
+                        changeAttempts++
+                        if (data.size != 16) swOnly(0x6700) else {
+                            val status = check(reference, String(data.copyOf(8), Charsets.US_ASCII))
+                            if (status == 0x9000) pins.getValue(reference).value = String(data.copyOfRange(8, 16), Charsets.US_ASCII)
+                            swOnly(status)
+                        }
+                    }
+                }
+            }
+            0xCB -> {
+                // GET DATA for a PIN object's control parameters: 4D 08 70 06 BF 81 <reference> 02 A0 80
+                val hex = data.toHex()
+                val pin = if (data.size == 10) pins[data.u8(6)] else null
+                if (apdu.u8(2) != 0x3F || apdu.u8(3) != 0xFF || !hex.startsWith("4D087006BF81") || !hex.endsWith("02A080") ||
+                    application != Application.MASTER_FILE || pin == null || data.u8(6) !in listOf(0x03, 0x04)) swOnly(0x6A88)
+                else {
+                    val access = "8C05F1000014009C05F100001400".decodeHex()
+                    val parameters = bytesOf(0x80, 0x02, 0x00, 0x08, 0x9A, 0x01, pin.maxTries, 0x9B, 0x01, pin.triesLeft) +
+                        SecureChannel.tlv(0xA1, access)
+                    val description = SecureChannel.tlv(0xA0, parameters)
+                    smData(SecureChannel.tlv(0x70, bytesOf(0xBF, 0x81, data.u8(6), description.size) + description), odd = true)
                 }
             }
             0x22 -> {
@@ -197,6 +281,27 @@ internal class SimulatedCard(v: Any?, certificateDer: ByteArray? = null) : ApduT
             }
             else -> swOnly(0x6D00)
         }
+        if (injected == Fault.LostAfter) throw CardError.CardNotResponding()
+        return reply
+    }
+
+    /**
+     * P2 of VERIFY / CHANGE: 03 is global; with bit 8 set the card looks in the selected application and then in
+     * its parents, so 83 finds the main PIN from anywhere, 8A and 8B only in their own application.
+     */
+    private fun pinReference(p2: Int): Int? = when {
+        p2 == 0x03 || p2 == 0x83 -> 0x03
+        p2 == 0x8A && application == Application.SIGNATURE -> 0x0A
+        p2 == 0x8B && application == Application.GENERIC -> 0x0B
+        else -> null
+    }
+
+    private fun check(reference: Int, candidate: String): Int {
+        val pin = pins.getValue(reference)
+        if (pin.triesLeft == 0) return 0x6983
+        if (candidate == pin.value) { pin.triesLeft = pin.maxTries; return 0x9000 }
+        pin.triesLeft--
+        return 0x63C0 or pin.triesLeft
     }
 
     /** SW-only reply: the card still advances its SSC. */
@@ -209,11 +314,11 @@ internal class SimulatedCard(v: Any?, certificateDer: ByteArray? = null) : ApduT
     }
 
     /** 87 / 99 / 8E reply, split with 61xx when longer than 256 bytes. */
-    private fun smData(plain: ByteArray): ByteArray {
+    private fun smData(plain: ByteArray, odd: Boolean = false): ByteArray {
         val enc = sessEnc!!
         inc()
         val ct = enc.cbcEncrypt(Iso9797.pad(plain), enc.ecbEncryptBlock(ssc))
-        val t87 = SecureChannel.tlv(0x87, byteArrayOf(0x01) + ct)
+        val t87 = if (odd) SecureChannel.tlv(0x85, ct) else SecureChannel.tlv(0x87, byteArrayOf(0x01) + ct)
         val t99 = SecureChannel.tlv(0x99, bytesOf(0x90, 0x00))
         val mac = Cmac.aesCmac(sessMac, Iso9797.pad(ssc + t87 + t99)).copyOf(8)
         pending = t87 + t99 + SecureChannel.tlv(0x8E, mac)

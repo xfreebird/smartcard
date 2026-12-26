@@ -90,6 +90,7 @@ final class ReaderSession {
         guard !isSigning else { return }
         for index in cards.indices {
             cards[index].certificate = nil
+            cards[index].hasStoredPIN = false
             cards[index].problem = nil
         }
         recomputeStatus()
@@ -100,6 +101,7 @@ final class ReaderSession {
     func rereadCard(reader: String) {
         guard !isSigning, let index = cards.firstIndex(where: { $0.reader == reader }) else { return }
         cards[index].certificate = nil
+        cards[index].hasStoredPIN = false
         cards[index].problem = nil
         recomputeStatus()
         readCertificate(of: cards[index])
@@ -112,7 +114,7 @@ final class ReaderSession {
     }
 
     func selectCard(_ reader: String) {
-        guard !isSigning, reader != selectedCard?.reader, cards.contains(where: { $0.reader == reader }) else { return }
+        guard !isSigning, reader != selectedReaderName, cards.contains(where: { $0.reader == reader }) else { return }
         selectedReaderName = reader
         selectedReader.name = reader
         onSelection?()

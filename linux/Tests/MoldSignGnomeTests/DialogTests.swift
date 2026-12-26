@@ -78,6 +78,86 @@ final class DialogTests: GnomeTestCase {
         XCTAssertNil(entries[1] ?? nil, "Sign without a valid PIN is no PIN")
     }
 
+    // MARK: - PIN change
+
+    func testChangePINDialogChecksThePINsRunsTheChangeAndSaysHowItEnded() throws {
+        let h = ControllerHarness(cards: 1)
+        harness = h
+        var sent: [[String]] = []
+        var failure: Error? = PINChangeError.wrongPIN(remaining: 9)
+        h.controller.pinChanger = { current, new, _, _, _ in
+            sent.append([current, new])
+            if let failure { throw failure }
+            return CardPINStatus(triesLeft: 10, maxTries: 10)
+        }
+        var closed = 0
+        let target = try XCTUnwrap(h.controller.pinChangeTarget)
+        let change = try XCTUnwrap(ChangePINDialog(controller: h.controller, target: target, parent: window.widget) { closed += 1 })
+        let shown = try XCTUnwrap(dialog)
+        func text(_ entry: Widget) -> String { String(cString: gtk_editable_get_text(entry.opaque)) }
+        let entries = GTKTest.widgets(shown.cast(), ofType: adw_password_entry_row_get_type())
+        XCTAssertEqual(entries.count, 3)
+        let submit = try XCTUnwrap(GTKTest.buttons(shown.cast(), labelled: L10n.text(.pin_change_title)).last)
+        XCTAssertEqual(gtk_widget_get_sensitive(submit), 0)
+
+        GTKTest.setText(entries[0], "11112222")
+        GTKTest.setText(entries[1], "8765a1234999")
+        XCTAssertEqual(text(entries[1]), "87651234", "The new PIN takes eight digits")
+        GTKTest.setText(entries[2], "87651235")
+        XCTAssertTrue(GTKTest.contains(shown.cast(), text: L10n.text(.pin_change_mismatch)))
+        XCTAssertEqual(gtk_widget_get_sensitive(submit), 0)
+        GTKTest.setText(entries[2], "87651234")
+        XCTAssertEqual(gtk_widget_get_sensitive(submit), 1)
+
+        GTKTest.click(submit)
+        XCTAssertTrue(GTKTest.pump(until: { GTKTest.contains(shown.cast(), text: localized(.pin_change_wrong, "9")) }, timeout: 3))
+        XCTAssertEqual(text(entries[0]), "", "A refused current PIN is typed again, never sent again as it is")
+        XCTAssertEqual(text(entries[1]), "87651234")
+        XCTAssertEqual(gtk_widget_get_sensitive(submit), 0)
+
+        failure = nil
+        GTKTest.setText(entries[0], "12345678")
+        GTKTest.click(submit)
+        XCTAssertTrue(GTKTest.pump(until: { GTKTest.contains(shown.cast(), text: L10n.text(.pin_change_done)) }, timeout: 3))
+        XCTAssertTrue(GTKTest.contains(shown.cast(), text: localized(.pin_change_attempts, "10", "10")))
+        XCTAssertEqual(sent, [["11112222", "87651234"], ["12345678", "87651234"]])
+        XCTAssertEqual(entries.map(text), ["", "", ""], "The PINs are cleared from the fields")
+
+        GTKTest.pump(0.6)   // libadwaita 1.5 ignores a close while the dialog is still opening
+        GTKTest.click(GTKTest.buttons(shown.cast(), labelled: L10n.text(.ui_close)).last)
+        XCTAssertTrue(GTKTest.pump(until: { closed == 1 }, timeout: 3))
+        _ = change
+    }
+
+    func testChangePINRejectsAStalePageAndClearsTheOpenFormOnCardReplacement() throws {
+        let h = ControllerHarness(cards: 2)
+        harness = h
+        h.controller.pinChanger = { _, _, _, _, _ in XCTFail("No card command expected"); return nil }
+        let page = CardPage(controller: h.controller)
+        adw_application_window_set_content(window.cast(), page.root)
+        GTKTest.pump()
+        // Activation from the old row can arrive before GTK renders the newly selected card.
+        h.controller.selectCard(Fixtures.readers[1])
+        page.showChangePIN()
+        XCTAssertNil(GTKTest.visibleDialog(window))
+        GTKTest.pump()
+        page.showChangePIN()
+        let shown = try XCTUnwrap(dialog)
+        let entries = GTKTest.widgets(shown.cast(), ofType: adw_password_entry_row_get_type())
+        XCTAssertEqual(entries.count, 3)
+        for (entry, value) in zip(entries, ["11112222", "87651234", "87651234"]) { GTKTest.setText(entry, value) }
+        let submit = try XCTUnwrap(GTKTest.buttons(shown.cast(), labelled: L10n.text(.pin_change_title)).last)
+        XCTAssertEqual(gtk_widget_get_sensitive(submit), 1)
+        h.insert(2, generation: 2)
+        XCTAssertTrue(GTKTest.contains(shown.cast(), text: L10n.text(.pin_change_reader_only)))
+        XCTAssertTrue(entries.allSatisfy { String(cString: gtk_editable_get_text($0.opaque)).isEmpty })
+        XCTAssertFalse(h.controller.isSigning)
+        XCTAssertTrue(h.bridge.forgotten.isEmpty)
+        GTKTest.pump(0.5)
+        GTKTest.click(GTKTest.buttons(shown.cast(), labelled: L10n.text(.ui_close)).last)
+        withExtendedLifetime(page) { GTKTest.pump() }
+    }
+
     // MARK: - Consent
 
     private func browserDialog() throws -> UnsafeMutablePointer<AdwDialog> {
@@ -115,34 +195,55 @@ final class DialogTests: GnomeTestCase {
         XCTAssertEqual(cancelled, 1)
     }
 
-    func testClosingBackgroundConsentDeniesEvenWithTrustSelected() throws {
+    func testClosingBackgroundConsentDeniesEvenWithASavedPIN() throws {
         gtk_widget_set_visible(window.widget, 0)
         GTKTest.pump()
         let request = BridgeRequest(origin: "https://msign.gov.md", operation: .signPDF,
                                     documentName: "contract.pdf", format: "PAdES-T", pinIncluded: false)
-        var answers: [(Bool, Bool)] = []
-        presentConsentDialog(parent: window.widget, consent: ConsentRequest(request: request, holder: "ION", hasStoredPIN: false)) {
-            answers.append(($0, $1))
+        var answers: [ConsentAnswer] = []
+        presentConsentDialog(parent: window.widget, consent: ConsentRequest(request: request, holder: "ION", hasStoredPIN: true)) {
+            answers.append($0)
         }
         let consent = try browserDialog()
         let prompt = try XCTUnwrap(gtk_widget_get_root(consent.widget)?.cast(GtkWindow.self))
         XCTAssertNotEqual(prompt, window)
-        GTKTest.setActive(GTKTest.row(consent.cast(), titled: L10n.text(.ui_trust_this_site_for_10_minutes)), true)
+        XCTAssertTrue(GTKTest.contains(consent.cast(), text: L10n.text(.ui_the_pin_is_saved_in_gnome_keyring)))
+        XCTAssertTrue(GTKTest.widgets(consent.cast(), ofType: adw_switch_row_get_type()).isEmpty)
+        XCTAssertEqual(adw_alert_dialog_get_default_response(consent.cast()).map { String(cString: $0) }, "deny")
         gtk_window_close(prompt)
         GTKTest.pump(until: { !answers.isEmpty }, timeout: 2)
-        XCTAssertEqual(answers.map(\.0), [false])
-        XCTAssertEqual(answers.map(\.1), [false])
+        XCTAssertEqual(answers, [.deny])
+    }
+
+    func testTemporaryTrustRequiresSwitchAndExplicitApproval() throws {
+        var answers: [ConsentAnswer] = []
+        for (pagePIN, stored, enable, response) in [(false, false, false, "sign"), (true, false, true, "deny"),
+                                                    (false, true, true, "sign")] {
+            let request = BridgeRequest(origin: "https://msign.gov.md", operation: .signData, documentName: nil,
+                                        format: "XAdES-T", pinIncluded: pagePIN)
+            let consent = ConsentRequest(request: request, holder: "ION", hasStoredPIN: stored, localCertificateID: "cert0")
+            presentConsentDialog(parent: window.widget, consent: consent) { answers.append($0) }
+            let prompt = try browserDialog()
+            XCTAssertEqual(adw_alert_dialog_get_default_response(prompt.cast()).map { String(cString: $0) }, "sign")
+            if pagePIN { XCTAssertTrue(GTKTest.contains(prompt.cast(), text: L10n.text(.ui_pin_entered_on_the_page))) }
+            if stored { XCTAssertTrue(GTKTest.contains(prompt.cast(), text: L10n.text(.ui_the_pin_is_saved_in_gnome_keyring))) }
+            let row = try XCTUnwrap(GTKTest.row(prompt.cast(), titled: L10n.text(.ui_trust_this_site_for_10_minutes)))
+            XCTAssertEqual(adw_switch_row_get_active(row.opaque), 0)
+            if enable { GTKTest.setActive(row, true) }
+            GTKTest.respond(prompt, response)
+        }
+        XCTAssertEqual(answers, [.sign, .deny, .signAndTrust])
     }
 
     func testConsentDialogNamesTheOperationDocumentAndHolder() throws {
-        var answers: [(Bool, Bool)] = []
+        var answers: [ConsentAnswer] = []
         for (operation, text) in [(BridgeRequest.Operation.signPDF, L10n.text(.linux_sign_pdf_operation)),
                                   (.signFile, L10n.text(.ui_signing_files_on_this_computer)),
                                   (.signData, L10n.text(.ui_signing_data_sent_by_the_page))] {
             let request = BridgeRequest(origin: "https://msign.gov.md", operation: operation, documentName: operation == .signData ? nil : "cerere.pdf",
                                         format: operation == .signData ? nil : "XAdES-T", pinIncluded: operation == .signFile)
             presentConsentDialog(parent: window.widget, consent: ConsentRequest(request: request, holder: "POPESCU ION", hasStoredPIN: false)) {
-                answers.append(($0, $1))
+                answers.append($0)
             }
             let consent = try browserDialog()
             let body = adw_alert_dialog_get_body(consent.cast()).map { String(cString: $0) }
@@ -150,16 +251,29 @@ final class DialogTests: GnomeTestCase {
             XCTAssertTrue(String(cString: adw_alert_dialog_get_heading(consent.cast())).contains("msign.gov.md"))
             XCTAssertTrue(GTKTest.contains(consent.cast(), text: "POPESCU ION"))
             if operation == .signFile { XCTAssertTrue(GTKTest.contains(consent.cast(), text: L10n.text(.ui_pin_entered_on_the_page))) }
-            if operation == .signData {
-                XCTAssertTrue(GTKTest.contains(consent.cast(), text: L10n.text(.linux_data_to_sign)))
-                GTKTest.setActive(GTKTest.row(consent.cast(), titled: L10n.text(.ui_trust_this_site_for_10_minutes)), true)
-                GTKTest.respond(consent, "sign")
-            } else {
-                GTKTest.respond(consent, operation == .signPDF ? "deny" : "sign")
-            }
+            if operation == .signData { XCTAssertTrue(GTKTest.contains(consent.cast(), text: L10n.text(.linux_data_to_sign))) }
+            XCTAssertTrue(GTKTest.widgets(consent.cast(), ofType: adw_switch_row_get_type()).isEmpty)
+            GTKTest.respond(consent, operation == .signPDF ? "deny" : "sign")
         }
-        XCTAssertEqual(answers.map(\.0), [false, true, true])
-        XCTAssertEqual(answers.map(\.1), [false, false, true])
+        XCTAssertEqual(answers, [.deny, .sign, .sign])
+    }
+
+    func testConsentShowsEachNativeInputAndTheOutputPath() throws {
+        let paths = ["/documents/first/report.txt", "/documents/second/report.txt"]
+        let output = "/documents/signed/result.xml"
+        let request = BridgeRequest(origin: nil, operation: .signFile, documentName: "report.txt",
+                                    format: "XAdES-T", pinIncluded: false, inputPaths: paths, outputPath: output)
+        var approved: ConsentAnswer?
+        presentConsentDialog(parent: window.widget, consent: ConsentRequest(request: request, holder: "ION", hasStoredPIN: false)) {
+            approved = $0
+        }
+        let consent = try browserDialog()
+        for path in paths + [output] { XCTAssertTrue(GTKTest.contains(consent.cast(), text: path)) }
+        XCTAssertEqual(adw_alert_dialog_get_default_response(consent.cast()).map { String(cString: $0) }, "deny")
+        XCTAssertTrue(GTKTest.widgets(consent.cast(), ofType: adw_switch_row_get_type()).isEmpty)
+        XCTAssertTrue(GTKTest.contains(consent.cast(), text: L10n.text(.bridge_output_path)))
+        GTKTest.respond(consent, "deny")
+        XCTAssertEqual(approved, .deny)
     }
 
     // MARK: - Confirmations

@@ -7,6 +7,8 @@ import md.moldsign.app.ui.components.CardWalletContent
 import md.moldsign.app.ui.components.EmptyWalletContent
 import md.moldsign.app.ui.components.IdentityCardContent
 import md.moldsign.core.ReaderSlot
+import md.moldsign.core.CertificateSummary
+import md.moldsign.core.WalletCard
 import md.moldsign.core.WalletState
 import java.text.SimpleDateFormat
 import java.util.Locale
@@ -14,18 +16,7 @@ import java.util.Locale
 @Composable
 fun WalletState.toCardWalletContent(): CardWalletContent {
     val content = cards.mapIndexed { index, card ->
-        val cert = card.certificate
-        val problem = card.problem?.let { errorText(it) }
-        val (surname, given) = cert?.nameParts ?: ("" to "")
-        val description = when {
-            problem != null -> stringResource(R.string.wallet_problem_description, card.readerName, problem, index + 1, cards.size)
-            cert == null -> stringResource(R.string.wallet_reading_description, card.readerName, index + 1, cards.size)
-            else -> stringResource(R.string.wallet_card_description, cert.commonName,
-                SimpleDateFormat("dd MM yyyy", Locale.ROOT).format(cert.notAfter), index + 1, cards.size)
-        }
-        IdentityCardContent(card.readerId, card.readerName, cert?.commonName ?: card.readerName,
-            surname, given, cert?.let { SimpleDateFormat("dd MM yyyy", Locale.ROOT).format(it.notAfter) }.orEmpty(),
-            cert?.issuerCommonName ?: "MDQSign", cert != null, problem, cardHueShift(cert?.sha1Hex), description)
+        cardContent(card, card.certificate, index, cards.size)
     }
     val permission = readers.firstOrNull { it.state == ReaderSlot.State.PermissionRequired }
     val empty = readers.firstOrNull { it.state == ReaderSlot.State.Empty }
@@ -37,6 +28,22 @@ fun WalletState.toCardWalletContent(): CardWalletContent {
         else -> EmptyWalletContent.Connect
     }
     return CardWalletContent(content, selectedCard?.readerId, placeholder)
+}
+
+@Composable
+internal fun cardContent(reader: WalletCard?, cert: CertificateSummary?, index: Int, count: Int): IdentityCardContent {
+    val problem = reader?.problem?.let { errorText(it) }
+    val name = reader?.readerName.orEmpty()
+    val (surname, given) = cert?.nameParts ?: ("" to "")
+    val expiry = cert?.let { SimpleDateFormat("dd MM yyyy", Locale.ROOT).format(it.notAfter) }.orEmpty()
+    val description = when {
+        problem != null -> stringResource(R.string.wallet_problem_description, name, problem, index + 1, count)
+        cert == null -> stringResource(R.string.wallet_reading_description, name, index + 1, count)
+        else -> stringResource(R.string.wallet_card_description, cert.commonName, expiry, index + 1, count)
+    }
+    return IdentityCardContent(reader?.readerId.orEmpty(), name, cert?.commonName ?: name,
+        surname, given, expiry, cert?.issuerCommonName ?: "MDQSign", cert != null, problem,
+        cardHueShift(cert?.sha1Hex), description, savedCopy = reader == null)
 }
 
 internal fun cardHueShift(sha1: String?): Float =

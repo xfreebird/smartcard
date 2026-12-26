@@ -87,7 +87,7 @@ enum CardArt {
     /// What the face shows. Values are nil while the card is read (placeholder bars are drawn instead).
     struct Face: Equatable {
         /// `away`: the card is on a paired phone that is not connected now; one neutral line (the phone's name).
-        enum State: Equatable { case ready, reading, busy, problem(String), away(String) }
+        enum State: Equatable { case ready, reading, busy, problem(String), away(String), saved(String) }
         var surname: String?
         var givenNames: String?
         var validUntil: String?
@@ -104,6 +104,7 @@ enum CardArt {
         var chosen = false
         var documentExpiry: String?
         var reservesDetails = false
+        var carousel = false
     }
 
     // fixed palette (§0.2b)
@@ -295,6 +296,15 @@ enum CardArt {
     /// Numele/Surname, Prenumele/Given name(s), Valabil până la/Valid until + Emitent/Issuer.
     private static func drawFields(_ cr: OpaquePointer, W: Double, H: Double, face: Face, font: OpaquePointer?) {
         let x = 0.32 * W, column2 = 0.64 * W, right = 0.83 * W
+        // A locked account contains only a public certificate fingerprint.
+        // Avoid suggesting a pending read or inventing data for empty fields.
+        if case .saved(let suffix) = face.state, face.surname == nil {
+            _ = text(cr, L10n.text(.ui_sha_1_fingerprint), x: x, y: 0.40 * H, size: 0.032 * W,
+                     weight: PANGO_WEIGHT_NORMAL, color: labelGrey, maxWidth: right - x, font: font)
+            _ = text(cr, "…" + suffix, x: x, y: 0.49 * H, size: 0.05 * W,
+                     weight: PANGO_WEIGHT_SEMIBOLD, color: valueInk, maxWidth: right - x, font: font)
+            return
+        }
         let date = face.documentExpiry ?? face.validUntil
         let rows: [(y: Double, label: String, value: String?, x: Double, maxX: Double, bar: Double)] = [
             (0.30, L10n.text(.ui_surname), face.surname, x, right, 0.34),
@@ -338,8 +348,9 @@ enum CardArt {
         case .busy: (color, line) = (statusBlue, L10n.text(.ui_signing))
         case .problem(let message): (color, line) = (statusRed, message)
         case .away(let phone): (color, line) = (statusGrey, phone)
+        case .saved: (color, line) = (statusGrey, L10n.text(.linux_wallet_saved))
         }
-        let x = 0.32 * W, y = 0.80 * H
+        let x = (face.carousel ? 0.045 : 0.32) * W, y = (face.carousel ? 0.875 : 0.80) * H
         let maxX = face.reservesDetails ? W - (W >= Double(large.width) ? detailsReserve : 44) : W - 0.045 * W
         var size = 0.032 * W
         let dot = 0.011 * W
@@ -350,7 +361,17 @@ enum CardArt {
                            color: color, maxWidth: maxX - x - dot * 2 - 0.012 * W, font: font)
         cairo_set_source_rgb(cr, color.r, color.g, color.b)
         let cy = y + lineBox.h / 2
-        if chosen {
+        if case .saved = face.state {
+            cairo_save(cr)
+            cairo_set_line_width(cr, 0.38 * dot)
+            cairo_new_sub_path(cr)
+            cairo_arc(cr, x + dot, cy - dot * 0.54, dot * 0.65, .pi, 2 * .pi)
+            cairo_line_to(cr, x + dot * 1.65, cy)
+            cairo_stroke(cr)
+            roundedRect(cr, x, cy - dot * 0.55, 2 * dot, 1.65 * dot, dot * 0.32)
+            cairo_fill(cr)
+            cairo_restore(cr)
+        } else if chosen {
             // check mark in the dot's place
             cairo_set_line_width(cr, max(1.4, 0.0065 * W))
             cairo_set_line_cap(cr, CAIRO_LINE_CAP_ROUND)

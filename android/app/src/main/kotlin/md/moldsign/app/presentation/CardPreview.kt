@@ -19,7 +19,9 @@ class IncompleteCardRead internal constructor(val document: IdentityDocument) : 
 internal class CardPreviewReader(private val container: AppContainer) {
     fun usb(number: String, birth: String, expiry: String, expected: CertificateSummary?,
         expectedHolderId: String? = null): CardPreview {
-        val selected = container.wallet.value.selectedCard ?: throw CardError.NoCard()
+        val wallet = container.wallet.value
+        val selected = expected?.der?.let { der -> wallet.readyCards.firstOrNull { der.contentEquals(it.certificate?.der) } }
+            ?: wallet.selectedCard ?: throw CardError.NoCard()
         val certificate = selected.certificate ?: throw CardError.NoCard()
         checkCertificate(certificate, expected)
         return CardSigningService.withReaderSession(container.readerMonitor.transportProvider, selected.readerId) { transport ->

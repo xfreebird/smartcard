@@ -1,6 +1,6 @@
 import Foundation
 import XCTest
-import MoldSignKit
+@testable import MoldSignKit
 @testable import MoldSignGnome
 
 /// AppController flows with fake readers, vault, signer, verifier and bridge. Needs only the GLib main loop.
@@ -333,6 +333,137 @@ final class AppControllerTests: GnomeTestCase {
         XCTAssertFalse(h.controller.cards.contains(where: \.hasStoredPIN))
     }
 
+    // MARK: - PIN change
+
+    private typealias PINChangeCall = (current: String, new: String, reader: String, certificateDER: Data)
+
+    /// Runs a change against a stand-in for the card and returns how the controller reported it.
+    private func changePIN(_ h: ControllerHarness, target: AppController.PINChangeTarget? = nil,
+                           current: String = "12345678", new: String = "87651234",
+                           card: @escaping () throws -> CardPINStatus? = { CardPINStatus(triesLeft: 10, maxTries: 10) })
+        -> (outcome: AppController.PINChangeOutcome?, sent: [PINChangeCall], steps: [PINChangeStep]) {
+        var sent: [PINChangeCall] = [], steps: [PINChangeStep] = [], outcome: AppController.PINChangeOutcome?
+        guard let target = target ?? h.controller.pinChangeTarget else {
+            XCTFail("Expected a reader card for this test")
+            return (nil, [], [])
+        }
+        // GTK coalesces renders. Hold the fake card on each step until the main loop has shown it.
+        let rendered = DispatchSemaphore(value: 0)
+        h.controller.pinChanger = { current, new, reader, certificateDER, progress in
+            sent.append((current, new, reader, certificateDER))
+            let deadline = DispatchTime.now() + 2
+            _ = rendered.wait(timeout: deadline)
+            progress(.changing(.signature))
+            _ = rendered.wait(timeout: deadline)
+            return try card()
+        }
+        let observer = h.controller.observe {
+            guard let step = h.controller.pinChangeStep, step != steps.last else { return }
+            steps.append(step)
+            rendered.signal()
+        }
+        h.controller.changeCardPIN(for: target, current: current, new: new) { outcome = $0 }
+        XCTAssertTrue(h.settle(until: { outcome != nil }, timeout: 3))
+        h.controller.unobserve(observer)
+        XCTAssertFalse(h.controller.isSigning)
+        XCTAssertNil(h.controller.pinChangeStep)
+        return (outcome, sent, steps)
+    }
+
+    func testPINChangeGoesToTheSelectedCardAndReplacesItsSavedPIN() {
+        let h = make(cards: 2)
+        h.vault.stored = ["cert0": "12345678", "cert1": "55556666"]
+        let run = changePIN(h)
+        XCTAssertEqual(run.sent.count, 1)
+        XCTAssertEqual(run.sent.first?.current, "12345678")
+        XCTAssertEqual(run.sent.first?.new, "87651234")
+        XCTAssertEqual(run.sent.first?.reader, Fixtures.readers[0])
+        XCTAssertEqual(run.sent.first?.certificateDER, Fixtures.certificate().der)
+        guard case .changed(let counters, let saved)? = run.outcome else { return XCTFail("\(String(describing: run.outcome))") }
+        XCTAssertEqual(counters, CardPINStatus(triesLeft: 10, maxTries: 10))
+        XCTAssertEqual(saved, .replace)
+        XCTAssertEqual(h.vault.stored, ["cert0": "87651234", "cert1": "55556666"], "Only this card's saved PIN follows")
+        XCTAssertEqual(h.bridge.forgotten, ["cert0"])
+        XCTAssertEqual(run.steps, [.checkingCard, .changing(.signature)])
+        XCTAssertEqual(ChangePINText.lines(run.outcome!),
+                       [L10n.text(.pin_change_done), localized(.pin_change_attempts, "10", "10"), L10n.text(.pin_change_saved_replaced)])
+    }
+
+    func testPINChangeWithoutASavedPINSavesNothing() {
+        let h = make()
+        guard case .changed(_, let saved)? = changePIN(h).outcome else { return XCTFail() }
+        XCTAssertEqual(saved, .keep)
+        XCTAssertTrue(h.vault.stored.isEmpty)
+    }
+
+    func testPINChangeRejectsStaleSelectionInsertionOrCertificateBeforeAnyCardOrVaultWork() throws {
+        let h = make(cards: 2)
+        let original = try XCTUnwrap(h.controller.pinChangeTarget)
+        h.vault.stored = ["cert0": "12345678"]
+        func refused(_ target: AppController.PINChangeTarget) {
+            let run = changePIN(h, target: target)
+            guard case .unavailable? = run.outcome else { return XCTFail("Stale reader target accepted") }
+            XCTAssertTrue(run.sent.isEmpty)
+            XCTAssertTrue(run.steps.isEmpty)
+            XCTAssertTrue(h.bridge.forgotten.isEmpty)
+            XCTAssertTrue(h.vault.saves.isEmpty)
+            XCTAssertTrue(h.vault.deleted.isEmpty)
+        }
+        h.controller.selectCard(Fixtures.readers[1])
+        refused(original)
+        h.controller.selectCard(Fixtures.readers[0])
+        h.insert(2, generation: 2)
+        refused(original)
+        let reinserted = try XCTUnwrap(h.controller.pinChangeTarget)
+        h.cardData.certificates[Fixtures.readers[0]] = Fixtures.certificate("OTHER", sha1: "cert0")
+        h.controller.rereadCard(reader: Fixtures.readers[0])
+        refused(reinserted)
+        let current = try XCTUnwrap(h.controller.pinChangeTarget)
+        h.insert(0)
+        refused(current)
+        XCTAssertNil(h.controller.pinChangeTarget)
+    }
+
+    func testPINChangeRefusesPINsTheCardCannotTakeBeforeAnythingIsSent() {
+        let h = make()
+        for (current, new, expected) in [("12345678", "1234", PINChangeError.newPINFormat), ("123456", "87651234", .currentPINLength),
+                                         ("12345678", "12345678", .newPINSameAsCurrent)] {
+            let run = changePIN(h, current: current, new: new)
+            XCTAssertTrue(run.sent.isEmpty)
+            guard case .stopped(let error, .keep)? = run.outcome else { return XCTFail() }
+            XCTAssertEqual(error, expected)
+            XCTAssertFalse(ChangePINText.isFinal(run.outcome!))
+        }
+    }
+
+    func testAStoppedPINChangeSaysHowFarItGotAndASavedPINFollowsThePINThatSigns() {
+        let h = make()
+        h.vault.stored = ["cert0": "12345678"]
+        // Stopped before the PIN for signing: the saved PIN still signs.
+        var run = changePIN(h) { throw PINChangeError.stopped(before: .main, changed: [.signature, .encryption]) }
+        guard case .stopped(_, .keep)? = run.outcome else { return XCTFail() }
+        XCTAssertEqual(h.vault.stored["cert0"], "12345678")
+        XCTAssertEqual(ChangePINText.lines(run.outcome!), [L10n.text(.pin_change_interrupted), L10n.text(.pin_change_incomplete),
+                                                           L10n.text(.pin_change_still_current)])
+        XCTAssertFalse(ChangePINText.isFinal(run.outcome!))
+        // No answer to the last change: nobody knows which PIN signs, so the saved one goes.
+        run = changePIN(h) { throw PINChangeError.outcomeUnknown(at: .main, changed: [.signature, .encryption]) }
+        guard case .stopped(_, .delete)? = run.outcome else { return XCTFail() }
+        XCTAssertNil(h.vault.stored["cert0"])
+        XCTAssertEqual(ChangePINText.lines(run.outcome!).suffix(2), [L10n.text(.pin_change_main_unknown), L10n.text(.pin_change_saved_deleted)])
+        // A wrong current PIN changes nothing and is remembered for the next PIN dialog.
+        run = changePIN(h) { throw PINChangeError.wrongPIN(remaining: 9) }
+        XCTAssertEqual(h.controller.lastAttemptsLeft, 9)
+        XCTAssertEqual(ChangePINText.lines(run.outcome!), [localized(.pin_change_wrong, "9")])
+        // A blocked PIN ends the dialog; a missing card can be tried again.
+        run = changePIN(h) { throw PINChangeError.blocked(at: .main, changed: []) }
+        XCTAssertTrue(ChangePINText.isFinal(run.outcome!))
+        run = changePIN(h) { throw CardError.noCard }
+        guard case .failed? = run.outcome else { return XCTFail() }
+        XCTAssertFalse(ChangePINText.isFinal(run.outcome!))
+        XCTAssertEqual(run.sent.count, 1, "One command sequence per request")
+    }
+
     // MARK: - Verification
 
     func testVerifyRecordsTheVerdictAndOriginalsCanBeAdded() throws {
@@ -446,13 +577,13 @@ final class AppControllerTests: GnomeTestCase {
         XCTAssertEqual(h.consents.count, 1)
         XCTAssertEqual(h.consents[0].request.originHost, "msign.gov.md")
         XCTAssertEqual(h.consents[0].request.holder, "POPESCU ION")
-        h.consents[0].answer(true, true)
+        h.consents[0].answer(.sign)
         XCTAssertTrue(h.settle(until: { h.pinRequests.count == 1 }))
         XCTAssertTrue(h.pinRequests[0].request.purpose.contains("msign.gov.md · cerere.pdf"))
         XCTAssertTrue(h.pinRequests[0].request.fromBrowser)
         XCTAssertFalse(h.pinRequests[0].request.canRemember)
         h.pinRequests[0].answer(PinEntry(pin: "1234", remember: false))
-        guard case .allow(let pin, let certificate)? = decision else { return XCTFail("Expected allow") }
+        guard case .allow(let pin, let certificate, nil)? = decision else { return XCTFail("Expected allow") }
         XCTAssertEqual(pin, "1234")
         XCTAssertEqual(certificate, "cert0")
         XCTAssertTrue(h.controller.bridgeSigning)
@@ -460,20 +591,197 @@ final class AppControllerTests: GnomeTestCase {
         h.bridge.onSignResult?(request, nil)
         XCTAssertFalse(h.controller.bridgeSigning)
         XCTAssertEqual(h.controller.activity.first?.kind, .bridge)
-        // A trusted page can go straight to the PIN while the browser still has focus.
+        // The same page still needs consent before the next PIN prompt.
         decision = nil
         h.bridge.authorize?(request) { decision = $0 }
+        XCTAssertEqual(h.consents.count, 2)
+        XCTAssertEqual(h.pinRequests.count, 1)
+        h.consents.last?.answer(.sign)
         XCTAssertTrue(h.settle(until: { h.pinRequests.count == 2 }))
-        XCTAssertEqual(h.consents.count, 1)
         XCTAssertTrue(h.pinRequests[1].request.fromBrowser)
         h.pinRequests[1].answer(nil)
         guard case .deny? = decision else { return XCTFail("Closing the PIN prompt should deny the request") }
-        // Trusted for 10 minutes: no second consent, the page's PIN is used directly.
+        // A PIN supplied by the page replaces only the PIN prompt.
         decision = nil
         h.bridge.authorize?(BridgeRequest(origin: "https://msign.gov.md", operation: .signData, documentName: nil,
                                           format: "XAdES-T", pinIncluded: true)) { decision = $0 }
+        XCTAssertEqual(h.consents.count, 3)
+        XCTAssertNil(decision)
+        h.consents.last?.answer(.sign)
+        guard case .allow(nil, _, nil)? = decision else { return XCTFail("Expected allow without a PIN") }
+    }
+
+    func testTemporarySiteTrustDoesNotStoreTypedPINAndCancellationRevokesIt() throws {
+        let h = make()
+        h.controller.setBridgeEnabled(true)
+        let origin = "https://msign.gov.md"
+        let request = BridgeRequest(origin: origin, operation: .signData, documentName: "a.pdf",
+                                    format: "PAdES", pinIncluded: false)
+        var decision: BridgeDecision?
+        h.bridge.authorize?(request) { decision = $0 }
+        let consent = try XCTUnwrap(h.consents.first)
+        XCTAssertEqual(consent.request.trustOrigin, origin)
+        consent.answer(.signAndTrust)
+        XCTAssertTrue(h.settle(until: { h.pinRequests.count == 1 }))
+        let first = try XCTUnwrap(h.pinRequests.first)
+        XCTAssertTrue(first.request.purpose.contains("msign.gov.md"))
+        XCTAssertFalse(first.request.canRemember)
+        first.answer(PinEntry(pin: "1234", remember: false))
+        guard case .allow(let pin, let id, nil)? = decision else { return XCTFail("Expected the typed PIN") }
+        XCTAssertEqual(pin, "1234")
+        XCTAssertEqual(id, "cert0")
+        h.bridge.onSignResult?(request, nil)
+
+        decision = nil
+        h.bridge.authorize?(request) { decision = $0 }
         XCTAssertEqual(h.consents.count, 1)
-        guard case .allow(nil, _)? = decision else { return XCTFail("Expected allow without a PIN") }
+        XCTAssertTrue(h.settle(until: { h.pinRequests.count == 2 }))
+        let repeatPrompt = try XCTUnwrap(h.pinRequests.last)
+        XCTAssertTrue(repeatPrompt.request.purpose.contains("msign.gov.md"))
+        XCTAssertTrue(repeatPrompt.request.fromBrowser)
+        XCTAssertFalse(repeatPrompt.request.canRemember)
+        first.answer(PinEntry(pin: "1234", remember: false))
+        XCTAssertNil(decision)
+        XCTAssertFalse(h.controller.bridgeSigning)
+        repeatPrompt.answer(nil)
+        guard case .deny? = decision else { return XCTFail("Expected cancellation") }
+        h.bridge.authorize?(request) { decision = $0 }
+        XCTAssertEqual(h.consents.count, 2)
+        h.consents.last?.answer(.deny)
+        XCTAssertTrue(h.vault.saves.isEmpty)
+    }
+
+    func testVendorHTTPTrustReusesThePagePINFlowOnlyForThatExactOrigin() throws {
+        let h = make(cards: 0)
+        h.vault.stored["cert0"] = "1111"
+        h.cardData.stored.insert("cert0")
+        h.insert(1)
+        h.controller.setBridgeEnabled(true)
+        let origin = "http://siaas.gov.md"
+        let request = BridgeRequest(origin: origin, operation: .signData, documentName: nil, format: nil, pinIncluded: true)
+        var decision: BridgeDecision?
+        h.bridge.authorize?(request) { decision = $0 }
+        let consent = try XCTUnwrap(h.consents.first)
+        XCTAssertEqual(consent.request.trustOrigin, origin)
+        XCTAssertTrue(consent.request.usesPagePIN)
+        consent.answer(.signAndTrust)
+        guard case .allow(nil, let id, nil)? = decision else { return XCTFail("Expected approval of the page PIN") }
+        XCTAssertEqual(id, "cert0")
+        h.bridge.onSignResult?(request, nil)
+        decision = nil
+        h.bridge.authorize?(request) { decision = $0 }
+        guard case .allow(nil, _, let deadline)? = decision else { return XCTFail("No second dialog expected") }
+        XCTAssertNotNil(deadline)
+        XCTAssertEqual(h.consents.count, 1)
+        XCTAssertTrue(h.pinRequests.isEmpty)
+        XCTAssertTrue(h.vault.loads.isEmpty)
+        h.bridge.onSignResult?(request, nil)
+        decision = nil
+        let other = BridgeRequest(origin: "https://siaas.gov.md", operation: .signData, documentName: nil,
+                                  format: nil, pinIncluded: true)
+        h.bridge.authorize?(other) { decision = $0 }
+        XCTAssertNil(decision)
+        XCTAssertEqual(h.consents.count, 2)
+        h.consents.last?.answer(.deny)
+    }
+
+    func testSiteTrustUsesTheSavedPINWithoutAnotherClickAndKeepsItsOriginalDeadline() throws {
+        let h = make(cards: 0)
+        h.vault.stored["cert0"] = "1111"
+        h.cardData.stored.insert("cert0")
+        h.insert(1)
+        h.controller.setBridgeEnabled(true)
+        var deadline: ContinuousClock.Instant?
+        for name in ["a.pdf", "b.pdf", "c.pdf"] {
+            let request = BridgeRequest(origin: "https://msign.gov.md", operation: .signData, documentName: name,
+                                        format: "PAdES", pinIncluded: false)
+            var decision: BridgeDecision?
+            h.bridge.authorize?(request) { decision = $0 }
+            if name == "a.pdf" {
+                let consent = try XCTUnwrap(h.consents.first)
+                XCTAssertTrue(consent.request.hasStoredPIN)
+                XCTAssertEqual(consent.request.trustOrigin, request.origin)
+                consent.answer(.signAndTrust)
+            }
+            XCTAssertTrue(h.settle(until: { decision != nil }))
+            guard case .allow(let pin, let id, let until)? = decision else { return XCTFail("Expected the saved PIN") }
+            XCTAssertEqual(pin, "1111")
+            XCTAssertEqual(id, "cert0")
+            if name == "a.pdf" { XCTAssertNil(until) }
+            else if let deadline { XCTAssertEqual(until, deadline) }
+            else { deadline = try XCTUnwrap(until) }
+            h.bridge.onSignResult?(request, nil)
+        }
+        XCTAssertEqual(h.consents.count, 1)
+        XCTAssertEqual(h.vault.loads, ["cert0", "cert0", "cert0"])
+        XCTAssertTrue(h.pinRequests.isEmpty)
+        XCTAssertTrue(h.confirmations.isEmpty)
+    }
+
+    func testCardChangesAndBridgeErrorsRevokeSiteTrust() {
+        let h = make(cards: 2)
+        h.controller.setBridgeEnabled(true)
+        let request = BridgeRequest(origin: "https://msign.gov.md", operation: .signData, documentName: nil,
+                                    format: nil, pinIncluded: true)
+        func approve(error: Error? = nil) {
+            let count = h.consents.count
+            var decision: BridgeDecision?
+            h.bridge.authorize?(request) { decision = $0 }
+            XCTAssertEqual(h.consents.count, count + 1)
+            XCTAssertNil(decision)
+            h.consents.last?.answer(.signAndTrust)
+            guard case .allow(nil, _, nil)? = decision else { return XCTFail("Expected a new approval") }
+            h.bridge.onSignResult?(request, error)
+        }
+        approve()
+        h.controller.selectCard(Fixtures.readers[1])
+        h.controller.selectCard(Fixtures.readers[0])
+        approve()
+        h.insert(0)
+        h.insert(2)
+        approve()
+        h.insert(2, generation: 2)
+        approve(error: CardError.noReader)
+        approve()
+        h.controller.setBridgeEnabled(false)
+        h.controller.setBridgeEnabled(true)
+        approve()
+    }
+
+    func testBrowserApprovalWithASavedPINWithoutTrustStillAsksForTheNextDocument() {
+        let h = make(cards: 0)
+        h.vault.stored["cert0"] = "1111"
+        h.cardData.stored.insert("cert0")
+        h.insert(1)
+        h.controller.setBridgeEnabled(true)
+        var decision: BridgeDecision?
+        func request(_ name: String) -> BridgeRequest {
+            BridgeRequest(origin: "https://msign.gov.md", operation: .signData, documentName: name,
+                          format: "PAdES", pinIncluded: false)
+        }
+        let first = request("a.pdf")
+        h.bridge.authorize?(first) { decision = $0 }
+        XCTAssertNil(decision)
+        XCTAssertEqual(h.consents.first?.request.hasStoredPIN, true)
+        XCTAssertEqual(h.consents.first?.request.trustOrigin, first.origin)
+        h.consents.first?.answer(.sign)
+        XCTAssertTrue(h.settle(until: { decision != nil }))
+        guard case .allow(let pin, let id, nil)? = decision else { return XCTFail("Expected the approved card's saved PIN") }
+        XCTAssertEqual(pin, "1111")
+        XCTAssertEqual(id, "cert0")
+        h.bridge.onSignResult?(first, nil)
+
+        decision = nil
+        h.bridge.authorize?(request("b.pdf")) { decision = $0 }
+        XCTAssertEqual(h.consents.count, 2)
+        XCTAssertEqual(h.consents.last?.request.request.documentName, "b.pdf")
+        h.consents.first?.answer(.signAndTrust)
+        XCTAssertNil(decision)
+        XCTAssertFalse(h.controller.bridgeSigning)
+        h.consents.last?.answer(.deny)
+        guard case .deny? = decision else { return XCTFail("Refusal must override any saved PIN") }
+        XCTAssertTrue(h.pinRequests.isEmpty)
+        XCTAssertFalse(h.controller.bridgeSigning)
     }
 
     func testBrowserRequestIsDeniedWhileSigningOrWhenRefused() throws {
@@ -482,7 +790,7 @@ final class AppControllerTests: GnomeTestCase {
         var decisions: [BridgeDecision] = []
         let request = BridgeRequest(origin: "https://example.org", operation: .signFile, documentName: nil, format: nil, pinIncluded: false)
         h.bridge.authorize?(request) { decisions.append($0) }
-        h.consents.last?.answer(false, false)
+        h.consents.last?.answer(.deny)
         h.controller.askConsent = nil
         h.bridge.authorize?(request) { decisions.append($0) }
         h.controller.addFiles([try pdf().path])

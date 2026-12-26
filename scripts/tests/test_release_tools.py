@@ -299,7 +299,17 @@ class PackageDefinitionTests(TempCase):
                        env={'PATH': f'{binaries}:/usr/bin:/bin', 'HOME': str(self.tmp)})
         self.assertEqual(list((dest / 'usr/bin').iterdir()), [dest / 'usr/bin/esemnbun'])
         self.assertEqual((dest / 'usr/share/moldsign-cli/PDFStamp/metrics.txt').read_bytes(), b'stamp')
-        self.assertTrue((dest / 'usr/lib/systemd/user/esemnbun-server.service').is_file())
+        self.assertEqual((dest / 'usr/share/moldsign-cli/localhost.p12').read_bytes(), b'fixture')
+        unit = (dest / 'usr/lib/systemd/user/esemnbun-server.service').read_text().splitlines()
+        self.assertEqual([line for line in unit if line.startswith('ExecStart=')],
+                         ['ExecStart=/usr/bin/esemnbun server --unattended'])
+        self.assertCountEqual([line for line in unit if line.startswith('LoadCredential=')],
+                              [f'LoadCredential={name}:%h/.config/esemnbun/{name}'
+                               for name in ('bridge-clients', 'bridge-pin', 'bridge-card.der')])
+        self.assertIn('UMask=0077', unit)
+        self.assertEqual([line for line in unit if line.startswith('Restart=')], ['Restart=no'])
+        self.assertFalse(any(line.startswith(('Environment=', 'EnvironmentFile=', 'SetCredential=')) for line in unit))
+        self.assertIn('UnsetEnvironment=MSIGN_PIN', unit)
 
 
     def test_definitions_reference_the_public_mirror_and_release_digests(self):

@@ -172,6 +172,15 @@ func onClickPressed(_ gesture: GPointer, _ handler: @escaping (_ x: Double, _ y:
     return connectRaw(gesture, "pressed", unsafeBitCast(thunk, to: GCallback.self), retained(handler))
 }
 
+/// AdwCarousel reports a settled page for both native swipe and programmatic navigation.
+@discardableResult
+func onCarouselPageChanged(_ carousel: GPointer, _ handler: @escaping (Int) -> Void) -> gulong {
+    let thunk: @convention(c) (gpointer?, guint, gpointer?) -> Void = { _, index, data in
+        unbox(data, as: ((Int) -> Void).self)(Int(index))
+    }
+    return connectRaw(carousel, "page-changed", unsafeBitCast(thunk, to: GCallback.self), retained(handler))
+}
+
 /// GtkGestureDrag coordinates: absolute start, then offsets from the starting pointer.
 @discardableResult
 func onDragCoordinates(_ gesture: GPointer, _ signal: String, _ handler: @escaping (Double, Double) -> Void) -> gulong {
@@ -547,6 +556,22 @@ struct StatusHeader {
         setVisible(body, !bodyText.isEmpty)
     }
 }
+
+/// GTK ticks run before layout. The second tick sees the allocation of
+/// widgets added this turn. Stop ticking once that layout has been used.
+func afterLayout(_ widget: Widget, _ action: @escaping () -> Void) {
+    var first = true
+    let update = { () -> gboolean in
+        if first { first = false; return 1 }
+        action()
+        return 0
+    }
+    let thunk: GtkTickCallback = { _, _, data in
+        unbox(data, as: (() -> gboolean).self)()
+    }
+    gtk_widget_add_tick_callback(widget, thunk, retained(update), releaseData)
+}
+
 
 /// Frame callbacks for layout-dependent behavior (e.g. centering a card after allocation).
 func onFrame(_ widget: Widget, _ update: @escaping () -> Void) {

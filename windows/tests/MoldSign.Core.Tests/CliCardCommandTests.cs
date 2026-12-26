@@ -105,6 +105,8 @@ public class CliCardCommandTests
     [Theory]
     [InlineData("sign-hex", "--quiet", DigestInfo)]
     [InlineData("--silent", "sign-hex", DigestInfo, "--pin-stdin")]
+    [InlineData("pin", "change", "--quiet")]
+    [InlineData("pin", "change", "--silent", "--pin-stdin")]
     [InlineData("card", "-q")]
     [InlineData("card", "--mrz-stdin", "--silent")]
     public void Silent_never_prompts_or_reads_from_a_terminal(params string[] args)
@@ -353,8 +355,164 @@ public class CliCardCommandTests
         finally { directory.Delete(true); }
     }
 
+    // MARK: - pin status / pin change
+
+    private const string CurrentPin = "12345678", NewPin = "87651234";
+
+    [Theory]
+    [InlineData("--nfc")]
+    [InlineData("--phone")]
+    [InlineData("--reader=")]
+    [InlineData("--reader=  ")]
+    public void Pin_change_rejects_invalid_sources_before_prompts_or_card_access(string option)
+    {
+        var cards = new SimulatedCards();
+        var result = Run(["pin", "change", option], cards, redirected: false,
+            prompt: _ => throw new InvalidOperationException("Unexpected prompt"));
+        Assert.Equal(1, result.Code);
+        Assert.Empty(cards.Connections);
+    }
+
+    [Theory]
+    [InlineData("status")]
+    [InlineData("change")]
+    public void Pin_commands_reject_unknown_transports_and_reader_substitutions_before_authentication(string action)
+    {
+        var device = new UnknownDevice();
+        var refused = Run(["pin", action, "--quiet"], device, environmentPin: CurrentPin, environmentNewPin: NewPin);
+        Assert.Equal(5, refused.Code);
+        Assert.Empty(device.Commands);
+
+        var cards = new SimulatedCards { ConnectedReader = "Reader 10", Pins = Issued() };
+        var switched = Run(["pin", action, "--reader", "Reader 1"], cards, environmentPin: CurrentPin, environmentNewPin: NewPin);
+        Assert.Equal(5, switched.Code);
+        Assert.Equal(["Reader 1"], cards.Connections);
+        Assert.Empty(cards.Last!.Commands);
+        Assert.Equal(CurrentPin, cards.Pins[0x03].Value);
+    }
+
+    [Fact]
+    public void Pin_status_prints_the_counters_and_sends_no_pin()
+    {
+        var cards = new SimulatedCards { Pins = Issued() };
+        cards.Pins[0x03].TriesLeft = 7;
+
+        var (code, output, error) = Run(["pin", "status", "--quiet"], cards);
+
+        Assert.Equal(0, code);
+        Assert.Equal("", error);
+        Assert.Equal(["PIN: 7 of 10 attempts left", "PUK: 5 of 5 attempts left"], output.Split(Environment.NewLine, StringSplitOptions.RemoveEmptyEntries));
+        Assert.Equal(0, cards.Last!.VerifyAttempts);
+    }
+
+    [Fact]
+    public void Pin_change_takes_both_pins_from_stdin_and_changes_all_three()
+    {
+        var cards = new SimulatedCards { Pins = Issued() };
+
+        var (code, output, error) = Run(["pin", "change", "--quiet", "--pin-stdin", "--reader", "Simulated"], cards,
+            stdin: $"{CurrentPin}\r\n{NewPin}\n");
+
+        Assert.Equal(["Simulated"], cards.Connections);
+
+        Assert.Equal(0, code);
+        Assert.Equal("", error);
+        Assert.StartsWith("PIN changed.", output);
+        Assert.Contains("PIN: 10 of 10 attempts left", output);
+        Assert.All(new[] { 0x03, 0x0A, 0x0B }, reference => Assert.Equal(NewPin, cards.Pins[reference].Value));
+    }
+
+    [Fact]
+    public void Pin_change_takes_the_pins_from_the_environment_or_asks_for_the_new_one_twice()
+    {
+        var cards = new SimulatedCards { Pins = Issued() };
+        Assert.Equal(0, Run(["pin", "change", "--quiet"], cards, environmentPin: CurrentPin, environmentNewPin: NewPin).Code);
+        Assert.Equal(NewPin, cards.Pins[0x03].Value);
+
+        var asked = new List<string>();
+        var answers = new Queue<string>([NewPin, CurrentPin, CurrentPin]);
+        var (code, _, error) = Run(["pin", "change"], cards, redirected: false,
+            prompt: text => { asked.Add(text); return answers.Dequeue(); });
+        Assert.Equal(0, code);
+        Assert.Equal("", error);
+        Assert.Equal(["Current PIN: ", "New PIN (8 digits): ", "Repeat the new PIN: "], asked);
+        Assert.Equal(CurrentPin, cards.Pins[0x03].Value);
+    }
+
+    [Theory]
+    [InlineData("12345678\n1234\n", "The new PIN must be 8 digits")]
+    [InlineData("123456\n87651234\n", "Only an 8-character PIN can be changed here")]
+    [InlineData("12345678\n", "The new PIN must be 8 digits")]
+    public void Pin_change_refuses_a_pin_the_card_cannot_take_before_opening_a_reader(string stdin, string message)
+    {
+        var cards = new SimulatedCards { Pins = Issued() };
+
+        var (code, _, error) = Run(["pin", "change", "--pin-stdin"], cards, stdin: stdin);
+
+        Assert.Equal(1, code);
+        Assert.Equal($"error: {message}", error.Trim());
+        Assert.Empty(cards.Connections);
+    }
+
+    [Fact]
+    public void Pin_change_needs_a_terminal_or_both_pins_and_a_repeated_new_pin()
+    {
+        var cards = new SimulatedCards { Pins = Issued() };
+        var (code, _, error) = Run(["pin", "change"], cards, environmentPin: CurrentPin);
+        Assert.Equal(1, code);
+        Assert.Contains("MSIGN_NEW_PIN", error);
+
+        (code, _, error) = Run(["pin", "change", "--silent"], cards, environmentPin: CurrentPin, redirected: false,
+            prompt: _ => throw new InvalidOperationException("Unexpected prompt"));
+        Assert.Equal(1, code);
+        Assert.Contains("MSIGN_NEW_PIN", error);
+
+        var answers = new Queue<string>([CurrentPin, NewPin, "87651235"]);
+        (code, _, error) = Run(["pin", "change"], cards, redirected: false, prompt: _ => answers.Dequeue());
+        Assert.Equal(1, code);
+        Assert.Contains("not repeated identically", error);
+        Assert.Empty(cards.Connections);
+
+        Assert.Equal(1, Run(["pin"], cards).Code);
+        Assert.Equal(1, Run(["pin", "unblock"], cards).Code);
+        Assert.Empty(cards.Connections);
+    }
+
+    [Fact]
+    public void Pin_change_exit_codes_say_whether_anything_was_changed()
+    {
+        var cards = new SimulatedCards { Pins = Issued() };
+        var (code, _, error) = Run(["pin", "change", "--quiet", "--pin-stdin"], cards, stdin: $"11112222\n{NewPin}\n");
+        Assert.Equal(3, code);
+        Assert.Equal("error: Wrong PIN, 9 attempts remaining; nothing was changed", error.Trim());
+
+        cards.Pins[0x0B].TriesLeft = 0;
+        (code, _, error) = Run(["pin", "change", "--quiet", "--pin-stdin"], cards, stdin: $"{CurrentPin}\n{NewPin}\n");
+        Assert.Equal(7, code);
+        Assert.Contains("error: PIN blocked (encryption)", error);
+        Assert.Contains("Already changed on the card: signature PIN. Run the same change again", error);
+        Assert.DoesNotContain("may already be the new one", error);
+
+        var blocked = new SimulatedCards { Pins = Issued() };
+        blocked.Pins[0x03].TriesLeft = 0;
+        Assert.Equal(4, Run(["pin", "change", "--quiet", "--pin-stdin"], blocked, stdin: $"{CurrentPin}\n{NewPin}\n").Code);
+
+        var lost = new SimulatedCards { Pins = Issued(), FaultFor = (instruction, p2) =>
+            instruction == 0x24 && p2 == 0x83 ? new CosmoXCardTests.Fault(CosmoXCardTests.FaultKind.LostAfter) : null };
+        (code, _, error) = Run(["pin", "change", "--quiet", "--pin-stdin"], lost, stdin: $"{CurrentPin}\n{NewPin}\n");
+        Assert.Equal(7, code);
+        Assert.Contains("The PIN for signing may already be the new one. Try the new PIN first.", error);
+        Assert.DoesNotContain(CurrentPin, error);
+        Assert.DoesNotContain(NewPin, error);
+    }
+
+    private static Dictionary<int, CosmoXCardTests.PinObject> Issued() => new()
+    {
+        [0x03] = new(CurrentPin, 10), [0x0A] = new(CurrentPin, 10), [0x0B] = new(CurrentPin, 10), [0x04] = new("87654321", 5),
+    };
+
     private static (int Code, string Out, string Err) Run(string[] args, ICardAccess cards, string stdin = "",
-        string? environmentPin = null, bool redirected = true, Func<string, string?>? prompt = null)
+        string? environmentPin = null, bool redirected = true, Func<string, string?>? prompt = null, string? environmentNewPin = null)
     {
         var output = new StringWriter();
         var error = new StringWriter();
@@ -363,7 +521,8 @@ public class CliCardCommandTests
             In = new StringReader(stdin),
             Out = output,
             Error = error,
-            GetEnvironmentVariable = name => name == PinSource.EnvironmentVariable ? environmentPin : null,
+            GetEnvironmentVariable = name => name == PinSource.EnvironmentVariable ? environmentPin
+                : name == PinSource.NewPinEnvironmentVariable ? environmentNewPin : null,
             IsInputRedirected = () => redirected,
             PromptHidden = prompt ?? (_ => null),
             Cards = cards,
@@ -375,7 +534,11 @@ public class CliCardCommandTests
     /// <summary>A fresh authenticated SM simulator per connection, like a real reader session.</summary>
     private sealed class SimulatedCards : ICardAccess
     {
+        public string? ConnectedReader { get; init; }
         public ushort VerifyStatus { get; init; } = 0x9000;
+        /// <summary>PIN objects that outlive a connection, for the PIN commands.</summary>
+        public Dictionary<int, CosmoXCardTests.PinObject>? Pins { get; init; }
+        public Func<byte, byte, CosmoXCardTests.Fault?>? FaultFor { get; init; }
         public List<string?> Connections { get; } = [];
         public CosmoXCardTests.SimulatedSmCard? Last { get; private set; }
 
@@ -384,9 +547,10 @@ public class CliCardCommandTests
         public ICardTransport Connect(string? readerName)
         {
             Connections.Add(readerName);
-            Last = IdentityGuardTests.Simulator(s_certificate, CosmoXCardTests.SessionAfterAuthentication());
+            Last = IdentityGuardTests.Simulator(s_certificate, CosmoXCardTests.SessionAfterAuthentication(), Pins);
             Last.VerifyStatus = VerifyStatus;
-            return new IdentityGuardTests.AuthenticatingTransport(Last, readerName ?? "Simulated");
+            Last.FaultFor = FaultFor;
+            return new IdentityGuardTests.AuthenticatingTransport(Last, ConnectedReader ?? readerName ?? "Simulated");
         }
     }
 }

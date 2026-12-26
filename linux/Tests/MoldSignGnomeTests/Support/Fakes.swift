@@ -24,6 +24,7 @@ final class FakeVault: PINStoring {
     var saveFails = false
     var deleteAllResult = true
     private(set) var saves: [(pin: String, certID: String)] = []
+    private(set) var loads: [String] = []
     private(set) var deleted: [String] = []
     private(set) var deletedAll = 0
     private let lock = NSLock()
@@ -36,6 +37,7 @@ final class FakeVault: PINStoring {
     }
     func load(certID: String) -> PINLookup {
         lock.lock(); defer { lock.unlock() }
+        loads.append(certID)
         if let unavailable { return .unavailable(unavailable) }
         return stored[certID].map { .found($0) } ?? .missing
     }
@@ -305,7 +307,7 @@ final class ControllerHarness {
     var actionToasts: [(text: String, button: String, action: () -> Void)] = []
     var pinRequests: [(request: PinRequest, answer: (PinEntry?) -> Void)] = []
     var confirmations: [(heading: String, body: String, answer: (Bool) -> Void)] = []
-    var consents: [(request: ConsentRequest, answer: (Bool, Bool) -> Void)] = []
+    var consents: [(request: ConsentRequest, answer: (ConsentAnswer) -> Void)] = []
     var stamps: [(item: SignItem, holder: String, origin: String?, answer: (PDFStampDecision) -> Void)] = []
     var approvals: [(heading: String, body: String, answer: (Bool) -> Void)] = []
     var presented = 0

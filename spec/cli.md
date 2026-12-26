@@ -17,6 +17,8 @@ esemnbun capabilities [--json]                    Discover supported commands an
 esemnbun readers                                   List PC/SC readers and card presence
 esemnbun cert [--out <file.der>]                   Read the signing certificate (no PIN); print holder, issuer, validity, SHA-1 and SHA-256
 esemnbun card [--mrz-stdin] [--photo-out NEW_FILE] Read private chip details and optionally export the portrait
+esemnbun pin status                                Attempts left on the card's PIN and unblocking code (no PIN is sent, no attempt is spent)
+esemnbun pin change                                Change the card's PIN; see "PIN change"
 esemnbun sign <in.pdf> [<out.pdf>]                 PAdES-T (default output: <name>-semnat.pdf next to the input, never overwrite)
          [--reason standard|approved|endorsed|<text>]            the signature reason
          [--stamp <pages|all|last>] [--stamp-at x,y[,width]]     visible stamp; pages like 1,3,5-7
@@ -29,7 +31,9 @@ esemnbun xades <XAdES-BES|XAdES-T|XAdES-C> <in> <out.xml> [--enveloping] [--dige
                                                    XAdES signature (detached, SHA-256 by default; SHA-1 only where a
                                                    relying party asks for it, like the portal's Xml/Text contents)
 esemnbun verify [--json] <file.pdf|sig.xml> [<docs_dir>]    Offline validation report
-esemnbun server [<port> [<https_port>]]            Browser bridge on macOS/Linux only, defaults http 18480, https 18443
+esemnbun server [<port> [<https_port>]]            Browser bridge on macOS/Linux only (HTTP 18480, HTTPS 18443)
+esemnbun server --unattended [<port> [<https_port>]] [--silent]
+                                                   Linux only, local clients with systemd credentials
 esemnbun sign-hex <digestinfo_hex>                 Developer: raw card signature over a DigestInfo
 esemnbun cms-for-hash <sha256_hex>                 Developer: detached CMS for an external content digest
 
@@ -44,13 +48,39 @@ Legacy form (kept for scripts): esemnbun <in.pdf> <out.pdf>   ==  esemnbun sign 
 | Option | Effect |
 | --- | --- |
 | `--reader NAME` | Choose a local reader. Use `readers` for the names. |
-| `--pin-stdin` | Take a signing or decryption PIN from the first line of stdin. |
+| `--pin-stdin` | Read the PIN from the first line of stdin. For `pin change`, read the new PIN from the second line. |
 | `--verbose`, `--debug`, `-v` | Report the command, transport, available progress steps and exit status to stderr. No raw protocol traces are printed. |
 | `--silent`, `--quiet`, `-q` | Suppress progress and interactive prompts. Preserve requested output, errors, safety warnings and exit codes. |
 | `--diagnostic-log FILE` | Append the structured [diagnostic report](diagnostics.md) without names, PINs, file paths or raw command payloads. |
 | `--experimental-tokens` | Recognize supported USB token families. `MSIGN_EXPERIMENTAL_TOKENS=1` has the same effect. Token signing is unavailable. |
 
 Use at most one output mode, including aliases. In silent mode, redirect input using `--pin-stdin`, `--mrz-stdin` or `--password-stdin`. A terminal is rejected for these inputs in silent mode. An existing `MSIGN_PIN` can also supply a PIN. No interactive prompt is attempted when input is missing. Results may still be private, especially the output of `card` and `cert`.
+
+### Browser bridge on macOS and Linux
+
+Run `esemnbun server` with a connected reader. It works with or without an interactive terminal.
+Only one listener can use a given pair of ports. Use Ctrl+C to stop a foreground instance.
+
+For a new signature the browser server uses a PIN sent by the portal first, then `MSIGN_PIN`.
+If both are missing, macOS can show a password dialog. Linux and silent mode (`--silent`,
+`--quiet`, `-q`) decline the request when neither PIN is available. The server does not read
+`--pin-stdin` or require a separate confirmation. Portals may retain a successful batch for
+five minutes on the same origin and card.
+
+**Setting `MSIGN_PIN` lets matching requests sign automatically.** A local program can claim a
+website origin. Use the app for a consent dialog or the Linux service below for per-client access.
+
+The browser command exposes certificate listing and document bytes through `/sign/data`.
+Native desktop access and filesystem routes are disabled. Use `esemnbun verify` for local
+verification. See [website and Host checks](../docs/04-server-replica.md#request-origin-and-cors).
+
+### Unattended service on Linux
+
+Use [the Linux setup instructions](../linux/README.md#unattended-signing-for-local-clients) to
+configure a signing certificate, PIN and authorized client token hashes. This separate mode signs
+automatically for an authorized client with the configured card. Every operation, including a
+result poll, requires a client token. The service rejects browsers, file paths and PINs supplied
+by callers. After a failed card preparation or PIN check, investigate before restarting manually.
 
 ### Identity details
 
@@ -102,7 +132,7 @@ Success exits 0. Verbose mode writes diagnostic metadata to stderr. Schema versi
     "product": "eSemnBun",
     "interface": "cli",
     "platform": "windows",
-    "commands": ["capabilities", "help", "version", "readers", "cert", "card", "sign", "xades", "verify", "sign-hex", "cms-for-hash", "encrypt", "decrypt", "encryption-certs", "remove-file", "probe"],
+    "commands": ["capabilities", "help", "version", "readers", "cert", "card", "pin", "sign", "xades", "verify", "sign-hex", "cms-for-hash", "encrypt", "decrypt", "encryption-certs", "remove-file", "probe"],
     "signingMethods": ["card-reader"],
     "cardDetails": {"requiresPIN": false, "photoExport": true},
     "structuredOutputCommands": ["capabilities", "verify"],
@@ -137,7 +167,7 @@ A successful verification execution emits one object:
 | Status | Meaning | Exit |
 | --- | --- | --- |
 | `valid` | Integrity, cryptographic signature and embedded chain checks pass | 0 |
-| `unconfirmed` | Integrity/signature pass but embedded trust is unconfirmed | 0 |
+| `unconfirmed` | Integrity and signature pass but trust is unconfirmed. Swift also uses this for legacy XAdES with `usesLegacySHA1: true` even if `chainTrusted` is true. | 0 |
 | `incomplete` | Original document references are unavailable, without another established signature failure | 2 |
 | `invalid` | Cryptographic signature fails or supplied content does not match | 2 |
 | `no_recognized_signature` | No supported signature was recognized; this does not distinguish every unsupported representation from unsigned input | 2 |
@@ -158,9 +188,32 @@ Use `--json` once with at most one output mode. Reader and PIN options are rejec
 
 ## PIN
 
-Order: `--pin-stdin` → `MSIGN_PIN` environment variable → interactive prompt **without echo**.
+Direct commands that need a PIN check `--pin-stdin`, then `MSIGN_PIN`, then prompt **without echo**.
+The [browser bridge](#browser-bridge-on-macos-and-linux) handles PINs per web request.
 The PIN is never accepted as a command-line argument (it would land in shell history and `ps`).
 Never retry automatically after a wrong PIN.
+
+### PIN change
+
+`pin status` and `pin change` use a locally attached reader. Use `esemnbun readers` to find the full
+name for `--reader`. An explicit name must match exactly, including on Windows. With no name the CLI
+uses the first reader with a card. Neither command is exposed by a service or the browser bridge.
+
+`pin change` takes the current PIN and a new PIN of exactly eight digits. A current PIN that is not eight
+characters long is refused: the card stores eight bytes, and how a shorter one has to be sent in a change is
+not established. Both are checked before a reader is opened.
+
+Where the two PINs come from, in this order:
+
+1. `--pin-stdin`: the first line of stdin is the current PIN, the second line the new PIN.
+2. `MSIGN_PIN` (current) and `MSIGN_NEW_PIN` (new). Silent mode requires both variables when stdin is not selected.
+3. Prompts without echo: the current PIN, the new PIN, the new PIN again.
+
+Neither PIN is ever a command-line argument. The command changes the card's three PIN objects in the
+vendor software's order (signature, encryption, main), stops at the first step that is not a plain success
+and never repeats a command. A change that stopped part-way is finished by running the same command again
+with the same current and new PIN. `pin status` reads the counters before and after without spending an
+attempt.
 
 ## Output
 
@@ -178,10 +231,11 @@ Never retry automatically after a wrong PIN.
 | 0 | success (verify: every signature valid) |
 | 1 | usage or unexpected error |
 | 2 | verify: at least one signature invalid/incomplete, or none recognized |
-| 3 | wrong PIN (stderr shows remaining attempts) |
-| 4 | PIN blocked |
+| 3 | wrong PIN (stderr shows remaining attempts); for `pin change`, nothing was changed |
+| 4 | PIN blocked; for `pin change`, nothing was changed |
 | 5 | no reader / no card |
 | 6 | network (TSA / OCSP / CRL) failure |
+| 7 | `pin change`: the card accepted the current PIN and the change did not go through whole (stderr names the PINs already changed, and says when the outcome of a step is unknown) |
 
 ## PC/SC notes per OS
 

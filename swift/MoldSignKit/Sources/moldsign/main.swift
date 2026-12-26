@@ -9,7 +9,7 @@ setbuf(stdout, nil)
 // The core's raw traces contain private data, even in debug builds. Only use
 // fixed command names and typed service steps for CLI diagnostics.
 MSLog.sink = nil
-let commands = ["capabilities", "help", "version", "readers", "cert", "card", "sign", "xades",
+let commands = ["capabilities", "help", "version", "readers", "cert", "card", "pin", "sign", "xades",
                 "verify", "server", "sign-hex", "cms-for-hash", "encrypt", "decrypt",
                 "encryption-certs", "remove-file", "probe"]
 
@@ -123,11 +123,16 @@ if discoveryCommand == "verify", json {
     let incomplete = reports.contains { !$0.missingDetachedReferences.isEmpty }
     let invalid = reports.contains { !$0.signatureValid || (!$0.contentIntact && $0.missingDetachedReferences.isEmpty) }
     let status = invalid ? "invalid" : incomplete ? "incomplete" : reports.isEmpty ? "no_recognized_signature" :
-        reports.allSatisfy(\.chainTrusted) ? "valid" : "unconfirmed"
+        reports.allSatisfy(\.trustConfirmed) ? "valid" : "unconfirmed"
     let signatures: [[String: Any]] = reports.enumerated().map { index, report in
-        ["index": index + 1, "kind": report.kind, "level": report.level,
-         "contentIntact": report.contentIntact, "signatureValid": report.signatureValid,
-         "chainTrusted": report.chainTrusted, "missingDocumentCount": report.missingDetachedReferences.count]
+        var fields: [String: Any] = [
+            "index": index + 1, "kind": report.kind, "level": report.level,
+            "contentIntact": report.contentIntact, "signatureValid": report.signatureValid,
+            "chainTrusted": report.chainTrusted, "coversPriorRevision": report.coversPriorRevision,
+            "missingDocumentCount": report.missingDetachedReferences.count,
+        ]
+        if report.usesLegacySHA1 { fields["usesLegacySHA1"] = true }
+        return fields
     }
     jsonResult(["ok": true, "data": ["status": status, "mode": "offline", "revocationChecked": false,
                                      "signatureCount": reports.count, "signatures": signatures]],
@@ -217,6 +222,56 @@ func cliPIN() -> String {
     return String(cString: raw)
 }
 
+/// PINs for `pin change` (spec/cli.md): with --pin-stdin the current PIN and the new PIN are the first two
+/// lines of stdin; otherwise MSIGN_PIN and MSIGN_NEW_PIN; otherwise prompts without echo, the new PIN twice.
+func cliPINChange() -> (current: String, new: String) {
+    if pinFromStdin { return (readLine(strippingNewline: true) ?? "", readLine(strippingNewline: true) ?? "") }
+    func prompt(_ text: String) -> String {
+        guard outputMode != .silent else {
+            commandFailure("INVALID_ARGUMENT", "Provide --pin-stdin or both MSIGN_PIN and MSIGN_NEW_PIN in silent mode.")
+        }
+        guard let raw = getpass(text) else { return "" }
+        defer { memset(raw, 0, strlen(raw)) }
+        return String(cString: raw)
+    }
+    let environment = ProcessInfo.processInfo.environment
+    let current = environment["MSIGN_PIN"].flatMap { $0.isEmpty ? nil : $0 } ?? prompt("Current PIN: ")
+    if let new = environment["MSIGN_NEW_PIN"], !new.isEmpty { return (current, new) }
+    let new = prompt("New PIN (8 digits): ")
+    guard prompt("Repeat the new PIN: ") == new else {
+        FileHandle.standardError.write(Data("error: the new PIN was not repeated identically; nothing was sent to the card\n".utf8))
+        outputMode.finish(1)
+    }
+    return (current, new)
+}
+
+/// Exit codes for `pin change` (spec/cli.md): 3 and 4 only while nothing was changed, 7 once the card
+/// accepted the current PIN and the change did not go through whole.
+func failPINChange(_ error: PINChangeError) -> Never {
+    func name(_ reference: CardPINReference) -> String {
+        switch reference {
+        case .signature: return "signature"
+        case .encryption: return "encryption"
+        case .main: return "main"
+        }
+    }
+    var lines = ["error: \(error.localizedDescription)"]
+    if !error.changed.isEmpty {
+        lines.append("Already changed on the card: \(error.changed.map(name).joined(separator: ", ")) PIN. "
+                     + "Run the same change again, with the same current and new PIN, to finish it.")
+    }
+    if error.mainPINMayHaveChanged {
+        lines.append("The PIN for signing may already be the new one. Try the new PIN first.")
+    }
+    FileHandle.standardError.write(Data((lines.joined(separator: "\n") + "\n").utf8))
+    switch error {
+    case .newPINFormat, .currentPINLength, .newPINSameAsCurrent: outputMode.finish(1)
+    case .wrongPIN: outputMode.finish(3)
+    case .blocked(_, let changed) where changed.isEmpty: outputMode.finish(4)
+    default: outputMode.finish(7)
+    }
+}
+
 func openCard() throws -> CosmoXCard {
     let transport = try PCSCTransport(readerName: readerName)
     try ExperimentalTokens.refuseRecognizedToken(on: transport, enabled: experimentalTokens)
@@ -250,12 +305,26 @@ func usage(_ status: Int32 = 1) -> Never {
         FileHandle.standardError.write(Data("error: invalid arguments. Use esemnbun help for usage.\n".utf8))
         outputMode.finish(status)
     }
+    #if os(Linux)
+    let serviceUsage = """
+
+      server --unattended [<port> [<https_port>]] [--silent]
+                                               sign for authorized clients with systemd credentials
+                                               bridge-clients, bridge-pin and bridge-card.der
+    """
+    #else
+    let serviceUsage = ""
+    #endif
     print("""
     Usage: esemnbun <command> [options]
 
     Card reader
       readers                                  list readers and card presence
       cert [--out NEW.der]                     show the signing certificate without a PIN
+      pin status                               show attempts left on the PIN and unblocking code
+      pin change                               change the PIN (current PIN, then new 8-digit PIN)
+                                               use --pin-stdin with two lines, MSIGN_PIN and
+                                               MSIGN_NEW_PIN, or hidden prompts
       card [--mrz-stdin] [--photo-out NEW_FILE]
                                                show private chip details without a PIN
                                                prompts are hidden. For --mrz-stdin provide three lines:
@@ -283,7 +352,9 @@ func usage(_ status: Int32 = 1) -> Never {
 
     Utilities
       capabilities [--json]                    supported commands and formats
-      server [<port> [<https_port>]]           browser bridge (MoldSign Server protocol)
+      server [<port> [<https_port>]]           browser bridge for in-memory documents only
+                                               website PIN, MSIGN_PIN or macOS dialog unless --silent
+                                               MSIGN_PIN allows automatic signing for approved sites\(serviceUsage)
       sign-hex <digestinfo_hex>                raw card signature
       cms-for-hash <sha256_hex>                detached CMS for a content digest
       probe [--out <file>]                     read-only device report without a PIN
@@ -438,6 +509,41 @@ case "cert":
             try ProtectedFileIO.saveNew(der, to: URL(fileURLWithPath: args[i + 1]))
             print("Saved:    \(args[i + 1])")
         }
+    } catch {
+        fail(error)
+    }
+    outputMode.finish(0)
+
+case "pin":
+    guard args.count == 3, ["status", "change"].contains(args[2]) else { usage() }
+    if let readerName, readerName.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty { usage() }
+    if args[2] == "status" {
+        do {
+            let card = try openCard()
+            defer { card.disconnect() }
+            try card.authenticate()
+            let status = try card.readPINStatus()
+            print("PIN: \(status.triesLeft) of \(status.maxTries) attempts left\(status.isBlocked ? " (blocked)" : "")")
+            if let left = status.pukTriesLeft, let maximum = status.pukMaxTries {
+                print("PUK: \(left) of \(maximum) attempts left")
+            }
+        } catch {
+            fail(error)
+        }
+        outputMode.finish(0)
+    }
+    let pins = cliPINChange()
+    do {
+        // Checked before a reader is opened: a PIN the card cannot take is never sent.
+        try CardPINRules.validateChange(current: pins.current, new: pins.new)
+        let card = try openCard()
+        defer { card.disconnect() }
+        try card.authenticate()
+        let status = try card.changePIN(current: pins.current, new: pins.new, expectedCertificateDER: nil)
+        print("PIN changed.")
+        if let status { print("PIN: \(status.triesLeft) of \(status.maxTries) attempts left") }
+    } catch let error as PINChangeError {
+        failPINChange(error)
     } catch {
         fail(error)
     }
@@ -601,29 +707,53 @@ case "verify":
         outputMode.finish(2)
     }
     var anyInvalid = false
-    for r in reports {
-        print(r.summary)
+    for (index, r) in reports.enumerated() {
+        print(Terminal.summary(r, index: index + 1))
         if !(r.contentIntact && r.signatureValid) { anyInvalid = true }
     }
     outputMode.finish(anyInvalid ? 2 : 0)
 
-// server [port] — MoldSign Server protocol replica on 127.0.0.1
+// server [--unattended] [port [https_port]] — MoldSign Server protocol replica on 127.0.0.1
 case "server":
-    guard args.count <= 4, args.dropFirst(2).allSatisfy({ (UInt16($0) ?? 0) > 0 }) else { usage() }
-    let port: UInt16 = args.count >= 3 ? (UInt16(args[2]) ?? 18480) : 18480
-    let tlsPort: UInt16 = args.count >= 4 ? (UInt16(args[3]) ?? 18443) : 18443
-    do {
-        let server = MoldSignServer(httpPort: port, httpsPort: tlsPort)
-        if outputMode == .silent {
-            // Prevent the bridge's fallback dialog or tty prompt for unattended requests.
-            server.authorize = { request in
-                if request.pinIncluded { return .allow(pin: nil) }
-                guard let pin = ProcessInfo.processInfo.environment["MSIGN_PIN"], !pin.isEmpty else { return .deny }
-                return .allow(pin: pin)
-            }
-        } else if outputMode == .standard {
-            print("Starting the browser bridge. Press Ctrl+C to stop.")
+    var arguments = args.dropFirst(2)
+    let unattended = arguments.first == "--unattended"
+    if unattended {
+        arguments = arguments.dropFirst()
+        #if os(Linux)
+        guard !pinFromStdin else {
+            commandFailure("INVALID_ARGUMENT", "The unattended bridge uses systemd credentials. Omit --pin-stdin.")
         }
+        #else
+        commandFailure("UNSUPPORTED", "Unattended bridge service is available only on Linux.")
+        #endif
+    }
+    let ports = arguments.compactMap { UInt16($0) }
+    guard arguments.count <= 2, ports.count == arguments.count, !ports.contains(0) else { usage() }
+    let server = MoldSignServer(httpPort: ports.first ?? MoldSignServer.defaultHTTPPort,
+                                httpsPort: ports.dropFirst().first ?? MoldSignServer.defaultHTTPSPort,
+                                allowsFileSystemRoutes: false)
+    if unattended {
+        #if os(Linux)
+        do {
+            try BridgeCredentials.configure(server)
+        } catch is BridgeCredentials.InvalidContents {
+            commandFailure("INVALID_ARGUMENT", "Invalid bridge credential contents. Correct the credentials and restart the service.")
+        } catch {
+            commandFailure("INVALID_ARGUMENT", "Missing or unsafe bridge credentials. Check the systemd credentials and permissions, then restart the service.")
+        }
+        #endif
+    } else {
+        let configuredPIN = ProcessInfo.processInfo.environment["MSIGN_PIN"]
+        let silent = outputMode == .silent
+        server.authorize = { request in
+            .browserCLI(for: request, configuredPIN: configuredPIN, silent: silent, prompt: Terminal.browserPIN)
+        }
+    }
+    if outputMode == .standard {
+        print(unattended ? "Starting the unattended bridge for authorized clients."
+                         : "Starting the browser bridge. Press Ctrl+C to stop.")
+    }
+    do {
         try server.run()
     } catch {
         fail(error)

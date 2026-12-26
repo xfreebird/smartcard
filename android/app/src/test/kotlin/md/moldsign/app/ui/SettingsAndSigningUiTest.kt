@@ -2,6 +2,7 @@ package md.moldsign.app.ui
 
 import android.content.Context
 import android.content.Intent
+import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.assertIsOff
 import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithTag
@@ -36,6 +37,50 @@ class SettingsAndSigningUiTest : AppUiTest() {
                 clickTag("settings.close")
                 compose.waitUntil(30_000) { !showsTag("settings.task") }
             }
+        }
+    }
+
+    @Test fun changePinSheetChecksTheFieldsRunsTheStepsAndSaysHowItEnded() {
+        launch("cards", "settings").use {
+            clickTag("settings.signingMethod")
+            clickTag("settings.method.reader")
+            clickTag("settings.help")
+            awaitTag("card.pin.change")
+            clickTag("card.pin.change")
+            awaitTag("pinChange.sheet")
+            tag("pinChange.submit").assertIsNotEnabled()
+            // Fictional cards: the steps are shown and nothing is sent anywhere.
+            tag("pinChange.current").performTextReplacement("12345678")
+            tag("pinChange.new").performTextReplacement("87651234")
+            tag("pinChange.repeat").performTextReplacement("87651235")
+            awaitText(string(R.string.pin_change_mismatch))
+            tag("pinChange.submit").assertIsNotEnabled()
+            tag("pinChange.repeat").performTextReplacement("87651234")
+            drawAll()
+            clickTag("pinChange.submit")
+            awaitText(string(R.string.pin_change_done))
+            assertTrue(shows(string(R.string.pin_change_attempts, 10, 10)))
+            assertFalse("The fields go away with the PINs", showsTag("pinChange.current"))
+            drawAll()
+            clickTag("pinChange.close")
+            compose.waitUntil(30_000) { !showsTag("pinChange.sheet") }
+        }
+    }
+
+    @Test fun changePinSheetCannotFollowTheSelectionToNfc() {
+        launch("cards", "settings").use { scenario ->
+            clickTag("settings.signingMethod")
+            clickTag("settings.method.reader")
+            clickTag("settings.help")
+            clickTag("card.pin.change")
+            awaitTag("pinChange.current")
+            scenario.onActivity { activity -> vm(activity).selectSigningMethod(MainViewModel.SigningMethod.NFC) }
+            awaitText(string(R.string.pin_change_reader_only))
+            assertFalse(showsTag("pinChange.current"))
+            assertFalse(showsTag("pinChange.submit"))
+            clickTag("pinChange.close")
+            compose.waitUntil(30_000) { !showsTag("pinChange.sheet") }
+            assertFalse(showsTag("card.pin.change"))
         }
     }
 
@@ -185,6 +230,7 @@ class SettingsAndSigningUiTest : AppUiTest() {
             awaitTag("nfc.help")
             drawAll()
             assertTrue(showsTag("signing.help.cardProblems"))
+            assertFalse(showsTag("card.pin.change"))
             clickTag("nfc.help.close")
             assertFalse(showsTag("sign.cardDetails"))
         }

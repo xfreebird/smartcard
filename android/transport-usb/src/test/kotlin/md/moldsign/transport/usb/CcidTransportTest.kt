@@ -12,7 +12,7 @@ import org.junit.Test
 
 class CcidTransportTest {
     private fun transport(reader: SimulatedCcidReader, descriptor: Ccid.Descriptor? = SimulatedCcidReader.SHORT_APDU) =
-        CcidTransport(reader, null, "miniLector EVO", descriptor, timeoutMs = 100)
+        CcidTransport(reader, null, "miniLector EVO", descriptor, timeoutMs = 100, readerId = "usb-1")
 
     private inline fun <reified E : Throwable> expect(block: () -> Unit): E {
         try { block() } catch (error: Throwable) {

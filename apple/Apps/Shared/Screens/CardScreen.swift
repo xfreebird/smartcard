@@ -14,7 +14,7 @@ struct CardTroubleshooting: View {
             Label(L10n.text(.nfc_one_card), systemImage: "wave.3.right")
         }
         #endif
-        Label(L10n.text(.ui_the_pin_is_not_retried_automatically_after_3_incorrect_attempts_the_card_is_blocked), systemImage: "lock.shield")
+        Label(L10n.text(.ui_the_pin_is_not_retried_automatically_too_many_incorrect_attempts_block_the_card), systemImage: "lock.shield")
         Label(L10n.text(.ui_the_pin_can_be_unblocked_at_cev), systemImage: "building.columns")
     }
 }
@@ -23,6 +23,7 @@ struct CardTroubleshooting: View {
 struct CardScreen: View {
     var detailsOnly = false
     @Environment(AppModel.self) private var model
+    @State private var changingPINFor: CardSlot?
     #if os(macOS)
     var inSettings = false
     @State private var panelWidth: CGFloat = 408
@@ -37,6 +38,10 @@ struct CardScreen: View {
     #endif
     #if os(iOS)
     @Environment(\.dismiss) private var dismiss
+    @Environment(\.documentSigningWorkspace) private var forDocument
+    private var detailCertificate: SigningService.CertificateSummary? {
+        forDocument ? model.documentCertificate : model.signingCertificate
+    }
     @State private var presentedSetting: MobileSettingsDestination?
     @State private var removal: SavedCardRemoval?
     #endif
@@ -79,7 +84,7 @@ struct CardScreen: View {
         .modifier(SavedCardRemovalAlert(removal: $removal, didForget: {
             if detailsOnly && !showsReaderCard { dismiss() }
         }))
-        .onChange(of: model.signingCertificate?.sha1Hex) { _, _ in removal = nil }
+        .onChange(of: detailCertificate?.sha1Hex) { _, _ in removal = nil }
         #endif
         #if os(macOS)
         .navigationTitle(L10n.text(.ui_card))
@@ -106,9 +111,13 @@ struct CardScreen: View {
         .sheet(item: $savingPINFor) { card in
             SaveSigningPINSheet(card: card)
         }
+        .sheet(item: $changingPINFor) { card in
+            ChangePINView(card: card).environment(model).appPreferences()
+        }
         #else
         .navigationTitle(L10n.text(detailsOnly ? .card_details_title : .settings_card_reader))
         .navigationBarTitleDisplayMode(.inline)
+        .pinChangeDestination($changingPINFor)
         #endif
         .toolbar {
             if showsReaderCard {
@@ -132,6 +141,17 @@ struct CardScreen: View {
     }
     #endif
 
+    @ViewBuilder
+    private func changePINButton(for certificate: SigningService.CertificateSummary) -> some View {
+        if let card = model.pinChangeCard, card.certificate == certificate {
+            Button { changingPINFor = card } label: {
+                Label(L10n.text(.pin_change_title), systemImage: "rectangle.and.pencil.and.ellipsis")
+            }
+            .disabled(!model.canChangeCardPIN(for: card))
+            .accessibilityIdentifier("card.pin.change")
+        }
+    }
+
     private var showsReaderCard: Bool {
         #if os(iOS)
         model.signingMethod == .reader
@@ -143,7 +163,7 @@ struct CardScreen: View {
     #if os(iOS)
     @ViewBuilder
     private var expandedDetails: some View {
-        if !model.demoMode {
+        if !model.demoMode && !(forDocument && showsReaderCard && model.waitingForHomeCard) {
             Section {
                 Button { presentedSetting = .identity } label: {
                     HStack {
@@ -157,7 +177,7 @@ struct CardScreen: View {
                 .disabled(!model.canChangeSigningMethod)
             }
         }
-        if let cert = model.signingCertificate {
+        if let cert = detailCertificate {
             pinSection(for: cert)
             Section(L10n.text(.ui_signing_certificate)) {
                 certificateDetails(cert)
@@ -211,6 +231,10 @@ struct CardScreen: View {
                             }.accessibilityIdentifier("card.pin.phone")
                         } else if let card = model.selectedCard, card.certificate?.der == cert.der {
                             readerPIN(card, certificate: cert)
+                            changePINButton(for: cert)
+                                .buttonStyle(.borderless)
+                                .frame(maxWidth: .infinity, alignment: .leading)
+                                .padding(.horizontal, 16).padding(.bottom, 14)
                         }
                         Divider().padding(.leading, 54)
                         cardDisclosure(.ui_signing_certificate, symbol: "checkmark.seal") {
@@ -343,6 +367,7 @@ struct CardScreen: View {
                 .disabled(!model.canChangeSigningMethod)
                 .accessibilityIdentifier("card.pin.delete")
             }
+            changePINButton(for: cert)
             if showsReaderCard && model.nfcAvailable {
                 Button {
                     model.useReaderCardWithNFC()

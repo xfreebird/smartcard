@@ -82,6 +82,7 @@
 			buildPhases = (
 				B91BF17A27869D167861F9D2 /* Sources */,
 				00025C0E54140108568CA03B /* Frameworks */,
+				98AA42870A3E9C275EC1FEDC /* Include Apple policy modules in unsigned analysis builds */,
 			);
 			buildRules = (
 			);
@@ -131,6 +132,28 @@
 			);
 		};
 /* End PBXProject section */
+
+/* Begin PBXShellScriptBuildPhase section */
+		98AA42870A3E9C275EC1FEDC /* Include Apple policy modules in unsigned analysis builds */ = {
+			isa = PBXShellScriptBuildPhase;
+			alwaysOutOfDate = 1;
+			buildActionMask = 2147483647;
+			files = (
+			);
+			inputFileListPaths = (
+			);
+			inputPaths = (
+			);
+			name = "Include Apple policy modules in unsigned analysis builds";
+			outputFileListPaths = (
+			);
+			outputPaths = (
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+			shellPath = /bin/sh;
+			shellScript = "# CodeQL only tries SwiftPM when its Xcode build fails. Keep the Mac modules in the scan.\nif [ \"$CODE_SIGNING_ALLOWED\" = NO ]; then\n  unset SDKROOT IPHONEOS_DEPLOYMENT_TARGET\n  exec /usr/bin/xcrun --sdk macosx swift build --package-path \"$SRCROOT/../../apple\" --scratch-path \"$PROJECT_TEMP_DIR/ApplePolicies\"\nfi\n";
+		};
+/* End PBXShellScriptBuildPhase section */
 
 /* Begin PBXSourcesBuildPhase section */
 		B91BF17A27869D167861F9D2 /* Sources */ = {

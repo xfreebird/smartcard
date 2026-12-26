@@ -41,6 +41,12 @@ struct PinEntryView: View {
                         Text(L10n.text(.ui_for_value, request.holder)).foregroundStyle(.secondary)
                     }
                 }
+                if let origin = request.origin {
+                    Text(verbatim: origin)
+                        .font(.subheadline.weight(.semibold))
+                        .fixedSize(horizontal: false, vertical: true)
+                        .accessibilityIdentifier("pin.origin")
+                }
                 if !request.documentNames.isEmpty {
                     VStack(alignment: .center, spacing: 6) {
                         if shortViewport {
@@ -161,48 +167,93 @@ struct PinEntryView: View {
     }
 }
 
-/// docs/10 §4.3 consent sheet for a browser request (SEC-02).
+/// docs/10 §4.3 consent sheet for a bridge request (SEC-02).
 struct ConsentView: View {
     let consent: ConsentRequest
     let onAnswer: (_ approved: Bool, _ trust: Bool) -> Void
     @State private var trust = false
 
-    var body: some View {
+    private var showsPaths: Bool { !consent.request.inputPaths.isEmpty || consent.request.outputPath != nil }
+
+    private var filePaths: some View {
+        ScrollView {
+            VStack(alignment: .leading, spacing: Theme.Space.s) {
+                Label(L10n.text(.ui_documents), systemImage: "doc.richtext").fontWeight(.semibold)
+                ForEach(Array(consent.documentNames.enumerated()), id: \.offset) { _, path in
+                    Text(verbatim: path).fixedSize(horizontal: false, vertical: true)
+                }
+                if let output = consent.request.outputPath {
+                    Divider()
+                    Label(L10n.text(.bridge_output_path), systemImage: "folder").fontWeight(.semibold)
+                    Text(verbatim: output).fixedSize(horizontal: false, vertical: true)
+                }
+            }
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .textSelection(.enabled)
+        }
+        .frame(height: 176)
+        .scrollIndicators(.visible)
+    }
+
+    private var documentNames: some View {
+        ScrollView {
+            VStack(alignment: .leading, spacing: 4) {
+                ForEach(Array(consent.documentNames.enumerated()), id: \.offset) { _, name in
+                    Label(name, systemImage: "doc.richtext")
+                        .lineLimit(2)
+                        .truncationMode(.middle)
+                }
+            }
+            .frame(maxWidth: .infinity, alignment: .leading)
+        }
+        .frame(height: min(132, CGFloat(consent.documentNames.count) * 34))
+        .scrollIndicators(.visible)
+    }
+
+    private var summary: some View {
         VStack(alignment: .leading, spacing: Theme.Space.l) {
             HStack(spacing: Theme.Space.m) {
                 Image(systemName: "globe").font(.system(size: 26)).foregroundStyle(Theme.brand)
                 VStack(alignment: .leading, spacing: 2) {
-                    Text(consent.originHost).font(.title3.weight(.semibold))
+                    Text(verbatim: consent.request.origin ?? consent.originHost).font(.title3.weight(.semibold))
                     Text(L10n.text(.ui_requests_a_signature)).foregroundStyle(.secondary)
                 }
             }
             CardSurface(padding: Theme.Space.m) {
                 VStack(alignment: .leading, spacing: Theme.Space.s) {
-                    ScrollView {
-                        VStack(alignment: .leading, spacing: 4) {
-                            ForEach(Array(consent.documentNames.enumerated()), id: \.offset) { _, name in
-                                Label(name, systemImage: "doc.richtext")
-                                    .lineLimit(2)
-                                    .truncationMode(.middle)
-                            }
-                        }
-                        .frame(maxWidth: .infinity, alignment: .leading)
-                    }
-                    // Keep the sheet usable for large portal batches: the visible
-                    // count/size establishes the whole request, while this list can
-                    // expose every selected document without overflowing its corners.
-                    .frame(maxHeight: min(132, CGFloat(consent.documentNames.count) * 34))
-                    .scrollIndicators(.visible)
+                    if showsPaths { filePaths } else { documentNames }
                     Label(consent.contentSummary, systemImage: "doc.on.doc")
                         .foregroundStyle(.secondary)
+                    if let digest = consent.request.contentSHA256 {
+                        Text(verbatim: "SHA-256  \(digest)")
+                            .font(.caption.monospaced())
+                            .fixedSize(horizontal: false, vertical: true)
+                            .textSelection(.enabled)
+                    }
                     if let format = consent.request.format {
                         Label(signatureLabels(format), systemImage: "signature")
                     }
                     Label(L10n.text(.ui_value_mdqsign, consent.holder), systemImage: "person.text.rectangle")
+                    if consent.request.remoteCard {
+                        Label(L10n.text(.phone_pin_on_phone), systemImage: "iphone")
+                    }
                 }
                 .font(.subheadline)
             }
-            Toggle(L10n.text(.ui_trust_this_site_for_10_minutes), isOn: $trust)
+        }
+    }
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: Theme.Space.l) {
+            #if os(iOS)
+            ScrollView { summary }.scrollBounceBehavior(.basedOnSize)
+            #else
+            summary
+            #endif
+            if consent.canTrust {
+                Toggle(L10n.text(.ui_trust_this_site_for_10_minutes), isOn: $trust)
+                    .accessibilityIdentifier("consent.trust")
+            }
             HStack {
                 Button(L10n.text(.ui_refuse), role: .cancel) { onAnswer(false, false) }
                     .nativeButtonStyle(.automatic)
@@ -210,7 +261,7 @@ struct ConsentView: View {
                     .keyboardShortcut(.cancelAction)
                 Spacer()
                 Button {
-                    onAnswer(true, trust)
+                    onAnswer(true, consent.canTrust && trust)
                 } label: {
                     Label(L10n.text(.ui_sign), systemImage: consent.hasStoredPIN ? "touchid" : "lock")
                 }
@@ -219,6 +270,8 @@ struct ConsentView: View {
             }
         }
         .padding(Theme.Space.xl)
-        .frame(minWidth: 380)
+        #if os(macOS)
+        .frame(width: showsPaths ? 520 : 380)
+        #endif
     }
 }

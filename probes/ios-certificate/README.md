@@ -8,6 +8,23 @@ Standalone development app `md.esemnbun.certificateprobe`, separate from eSemnBu
 
 `project.yml` is authoritative. Generate with `xcodegen generate --spec probes/ios-certificate/project.yml`. Build the `CertificateProbe` scheme for the explicit attached device, using a development signing team. The app links the current local MoldSignKit package; no vendor TLS identity is bundled or needed.
 
+## Unsigned analysis builds
+
+Use the standalone `CertificateProbe.xcworkspace` beside the project and the shared `CertificateProbe` scheme.
+A direct Xcode target build puts the Swift package products and the app in separate build directories and
+can compile the package without its Debug-only probe APIs. Keep this workspace when regenerating the project.
+
+CodeQL uses this workspace for Swift autobuild. With `CODE_SIGNING_ALLOWED=NO`, a build phase also compiles
+`apple/Package.swift` for the Mac so those modules remain in the analysis. Signed device builds skip that phase.
+This command only compiles the code and never runs the probe.
+
+```sh
+xcodebuild build -workspace probes/ios-certificate/CertificateProbe.xcworkspace \
+  -scheme CertificateProbe CODE_SIGNING_REQUIRED=NO CODE_SIGNING_ALLOWED=NO
+```
+
+## Collecting results
+
 Retrieve after the owner completes a scan:
 
 ```sh

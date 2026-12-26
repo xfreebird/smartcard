@@ -29,6 +29,27 @@ class DemoScenarioScreensTest : AppUiTest() {
         assertTrue(showsTag("navigation.title"))
     }
 
+    @Test fun disconnectedCardHasNoReadyActionAndNeverStartsAScan() {
+        launch("saved-cards", "sign").use {
+            clickTag("sign.method")
+            clickTag("sign.reader")
+            awaitTag("sign.identity")
+            clickTag("sign.card.1")
+            awaitText(string(R.string.home_card_insert))
+            awaitTag("sign.savedFace")
+            drawAll()
+            clickTag("nfc.help.open")
+            awaitTag("help.cardDetails")
+            assertFalse(showsTag("card.pin.change"))
+            clickTag("nfc.help.close")
+            clickTag("sign.card.0")
+            awaitTag("sign.identity")
+            assertFalse(showsTag("sign.insertCard"))
+            assertNull(app.container.consentBroker.pending.value)
+            assertNull(app.container.nfc.detailPhase.value)
+        }
+    }
+
     @Test fun reviewCardsShowBothPortraitsWithoutAnyVaultOrReaderActions() {
         launch("cards", "sign").use {
             val profiles = app.container.wallet.value.readyCards.map { card -> requireNotNull(card.certificate) }

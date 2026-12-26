@@ -32,11 +32,45 @@ extension CardItemContent {
             parts = [localized(.linux_identity_in_reader, card.reader), L10n.text(.ui_reading)]
         case .problem(let problem):
             parts = [localized(.linux_identity_in_reader, card.reader), problem, L10n.text(.ui_remove_and_reinsert_the_card)]
-        case .away:
-            parts = []   // a card in a reader is never "away": that is the phone's card (PhonePanelContent)
+        case .away, .saved:
+            parts = []   // phone and offline cards have their own presentation
         }
         if count > 1 { parts.append(localized(.linux_card_position, String(index + 1), String(count))) }
         label = parts.joined(separator: ", ")
         tooltip = count > 1 ? L10n.text(.ui_card_details_switches_cards) : L10n.text(.linux_card_details)
+    }
+}
+
+extension SigningWallet.Page {
+    /// Rendering a page uses only an already unlocked copy matching that
+    /// exact insertion or a local copy. Phone grants stay on the phone panel.
+    func details(in directory: IdentityCards) -> IdentityCards.Preview? {
+        guard let account, let copy = directory.preview(account) else { return nil }
+        switch self {
+        case .reader(let slot):
+            guard copy.certificate.der == slot.certificate?.der,
+                  copy.source.matches(copy.certificate, cards: [slot], phone: nil) else { return nil }
+        case .saved:
+            guard case .local = copy.source else { return nil }
+        }
+        return copy
+    }
+
+    func content(index: Int, count: Int, busy: Bool, selected: Bool, details: IdentityCards.Preview?) -> CardItemContent {
+        switch self {
+        case .reader(let slot):
+            return CardItemContent(card: slot, index: index, count: count, busy: busy, selected: selected, expanded: false)
+        case .saved(let id):
+            let suffix = id.suffix(8).uppercased()
+            let cert = details?.certificate
+            let face = CardArt.Face(surname: cert?.surname, givenNames: cert?.givenNames,
+                validUntil: cert?.notAfter.map(Format.cardDate), issuer: cert?.issuerName,
+                state: .saved(suffix), reader: "", hueShift: CardArt.hueShift(sha1Hex: id, fallback: id),
+                showsReader: false, reservesDisclosure: false)
+            let label = [L10n.text(.linux_wallet_saved), cert?.holder ?? suffix, L10n.text(.linux_wallet_insert),
+                         localized(.linux_card_position, String(index + 1), String(count))].joined(separator: ", ")
+            return CardItemContent(face: face, selected: selected, expanded: false, disclosureLabel: "",
+                                   disclosureTooltip: "", label: label, tooltip: L10n.text(.linux_wallet_insert))
+        }
     }
 }

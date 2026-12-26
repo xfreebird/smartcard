@@ -66,10 +66,10 @@ for suite in "${suites[@]}"; do
         VerificationJourneyUITests) expected=5 ;;
         MockWorkflowUITests) expected=7 ;;
         MacFloatingActionUITests) expected=6 ;;
-        CardCarouselUITests|PINActionsUITests) expected=2 ;;
-        DocumentsUITests|SharedCardPINUITests) expected=3 ;;
+        PINActionsUITests) expected=2 ;;
+        CardCarouselUITests|DocumentsUITests) expected=3 ;;
         NFCSigningChoiceUITests) expected=8 ;;
-        FloatingActionUITests) expected=4 ;;
+        FloatingActionUITests|SharedCardPINUITests) expected=4 ;;
         SettingsNavigationUITests) expected=5 ;;
         MobileIdentityUITests) expected=18 ;;
         DemoModeUITests|ProtectionFlowUITests|MacBrowserUITests) expected=1 ;;

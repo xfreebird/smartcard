@@ -76,7 +76,7 @@ internal class JourneyAutomation(private val runner: Instrumentation) {
             for ((scenario, expected) in listOf(
                 "noreader" to R.string.wallet_connect_title,
                 "empty" to R.string.wallet_insert_title,
-                "reading" to R.string.action_sign_with,
+                "reading" to R.string.wallet_reading_description,
                 "permission" to R.string.usb_permission_title,
             )) {
                 val activity = runner.startActivitySync(Intent(runner.targetContext, MainActivity::class.java)
@@ -87,9 +87,16 @@ internal class JourneyAutomation(private val runner: Instrumentation) {
                     val readerState = if (scenario == "reading") {
                         val card = app.container.status.value.wallet.cards.single()
                         check(card.isReading)
-                        activity.getString(expected, card.readerName)
+                        activity.getString(expected, card.readerName, 1, 1)
                     } else activity.getString(expected)
-                    ui.clickTextAndAwait(activity.getString(R.string.guided_reader), "reader state $scenario") { ui.text(readerState) != null }
+                    ui.clickTextAndAwait(activity.getString(R.string.guided_reader), "reader state $scenario") {
+                        ui.id("reader.cards") != null && ui.text(readerState) != null
+                    }
+                    if (scenario == "reading") {
+                        // The card is still being read. Neither signing nor opening details is available yet.
+                        check(ui.text(readerState)?.isClickable == false)
+                        check(ui.id("sign.identity") == null)
+                    }
                     check(app.container.consentBroker.pending.value == null)
                     check(!app.container.signingService.progress.value.toString().contains("Signing"))
                     results += "$scenario:pass"

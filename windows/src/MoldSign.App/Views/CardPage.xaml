@@ -80,13 +80,23 @@
                 </Grid>
             </Border>
 
-            <Button
-                x:Name="ForgetPinButton"
-                AutomationProperties.AutomationId="CardForgetPin"
-                Click="OnForgetClick"
-                >
-                <StackPanel Orientation="Horizontal" Spacing="8"><FontIcon Glyph="&#xE74D;" FontSize="16"/><TextBlock x:Name="ForgetPinLabel" /></StackPanel>
-            </Button>
+            <StackPanel x:Name="PinActions" Orientation="Horizontal" Spacing="8">
+                <Button
+                    x:Name="ForgetPinButton"
+                    AutomationProperties.AutomationId="CardForgetPin"
+                    Click="OnForgetClick"
+                    >
+                    <StackPanel Orientation="Horizontal" Spacing="8"><FontIcon Glyph="&#xE74D;" FontSize="16"/><TextBlock x:Name="ForgetPinLabel" /></StackPanel>
+                </Button>
+                <!-- Only for the card in a reader of this computer, never for a card on a paired phone. -->
+                <Button
+                    x:Name="ChangePinButton"
+                    AutomationProperties.AutomationId="CardChangePin"
+                    Click="OnChangePinClick"
+                    >
+                    <StackPanel Orientation="Horizontal" Spacing="8"><FontIcon Glyph="&#xE8D7;" FontSize="16"/><TextBlock x:Name="ChangePinLabel" /></StackPanel>
+                </Button>
+            </StackPanel>
 
             <!-- The PIN of the phone's card is typed on the phone: nothing to save or forget here. -->
             <StackPanel x:Name="PhonePinNote" Orientation="Horizontal" Spacing="8" Visibility="Collapsed">

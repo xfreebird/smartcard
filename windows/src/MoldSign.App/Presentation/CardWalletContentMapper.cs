@@ -10,15 +10,42 @@ internal static class CardWalletContentMapper
         state.WalletItems.Select((item, index) => From(item, index + 1, state.CardCount, state.IsBusy)).ToArray(),
         state.SelectedIndex, state.IsBusy, Loc.Get("Wallet_Previous"), Loc.Get("Wallet_Next"), Loc.Get("Wallet_UsedForSigning"));
 
-    internal static IdentityCardContent From(WalletCardItem item, int index, int count, bool busy)
+    internal static CardWalletContent ForSign(AppState state, SignCarousel carousel)
     {
+        if (carousel.Cards.Count == 0) return From(state); // Keep the reader's empty/error instructions.
+        var count = carousel.Cards.Count;
+        var items = carousel.Cards.Select((page, i) => page.Connected is { } slot
+            ? From(state.WalletItems.First(item => item.Card == slot), i + 1, count, state.IsBusy, i == carousel.Index)
+            : Saved(page.Certificate!, i + 1, count, i == carousel.Index)).ToArray();
+        return new(items, carousel.Index, state.IsBusy, Loc.Get("Wallet_Previous"), Loc.Get("Wallet_Next"),
+            items[carousel.Index].StatusText);
+    }
+
+    private static IdentityCardContent Saved(MoldSign.Core.CertificateSummary certificate, int index, int count, bool selected)
+    {
+        var (surname, given) = certificate.NameParts();
+        var expiry = CardExpiry.Of(certificate, null);
+        var status = Loc.Get("HomeCardSaved");
+        return new IdentityCardContent
+        {
+            IsCard = true, IsSelected = selected, Surname = surname, GivenNames = given, ValidUntil = expiry.Date,
+            Issuer = certificate.IssuerName, HueOffset = CardArt.HueOffset(certificate.Sha1), Labels = Labels(expiry),
+            Tone = CardStatusTone.Saved, StatusText = status,
+            AccessibilityLabel = Loc.Format("Wallet_CardName", certificate.CommonName,
+                $"{Loc.Get(expiry.LabelKey)} {expiry.Date}", index, count) + ", " + status,
+        };
+    }
+
+    internal static IdentityCardContent From(WalletCardItem item, int index, int count, bool busy, bool? selected = null)
+    {
+        var active = selected ?? item.IsSelected;
         var certificate = item.Certificate;
         var (surname, given) = certificate?.NameParts() ?? ("", "");
         var expiry = certificate is null ? null : CardExpiry.Of(certificate, App.Current.Services?.DocumentExpiryFor(item.Reader, certificate));
         var tone = item.Problem is not null ? CardStatusTone.Error
-            : busy && item.IsSelected ? CardStatusTone.Busy
+            : busy && active ? CardStatusTone.Busy
             : certificate is null ? CardStatusTone.Reading : CardStatusTone.Ready;
-        var used = item.IsSelected && count > 1;
+        var used = active && count > 1;
         return new IdentityCardContent
         {
             IsCard = item.Kind == WalletItemKind.Card,
@@ -28,7 +55,7 @@ internal static class CardWalletContentMapper
             ValidUntil = expiry?.Date,
             Portrait = App.Current.Services?.PortraitFor(item.Reader, certificate),
             Issuer = certificate?.IssuerName, HueOffset = CardArt.HueOffset(certificate?.Sha1),
-            Tone = tone, IsSelected = item.IsSelected, UsedForSigning = used,
+            Tone = tone, IsSelected = active, UsedForSigning = used,
             StatusText = item.Problem is { } problem ? AppState.ErrorText(problem)
                 : Loc.Get(tone == CardStatusTone.Busy ? "Light_Busy" : tone == CardStatusTone.Reading ? "Light_Reading"
                     : used ? "Wallet_UsedForSigning" : "Wallet_StatusReady"),

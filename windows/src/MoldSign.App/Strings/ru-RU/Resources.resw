@@ -7,6 +7,33 @@
   <data name="Status_Ready" xml:space="preserve"><value>Карта готова</value></data>
   <data name="Status_Reading" xml:space="preserve"><value>Чтение карты…</value></data>
   <data name="Card_PinForgotten" xml:space="preserve"><value>Сохранённый PIN-код удалён.</value></data>
+  <data name="PinChange_Title" xml:space="preserve"><value>Сменить PIN-код</value></data>
+  <data name="PinChange_Intro" xml:space="preserve"><value>Новый PIN-код заменяет текущий PIN-код карты в считывателе. Не вынимайте карту до окончания.</value></data>
+  <data name="PinChange_Current" xml:space="preserve"><value>Текущий PIN-код</value></data>
+  <data name="PinChange_New" xml:space="preserve"><value>Новый PIN-код (8 цифр)</value></data>
+  <data name="PinChange_Repeat" xml:space="preserve"><value>Повторите новый PIN-код</value></data>
+  <data name="PinChange_NewFormat" xml:space="preserve"><value>Новый PIN-код должен состоять ровно из 8 цифр.</value></data>
+  <data name="PinChange_Mismatch" xml:space="preserve"><value>Новый PIN-код повторён неверно.</value></data>
+  <data name="PinChange_Same" xml:space="preserve"><value>Новый PIN-код совпадает с текущим.</value></data>
+  <data name="PinChange_CurrentLength" xml:space="preserve"><value>Здесь можно сменить только PIN-код из 8 символов.</value></data>
+  <data name="PinChange_StepCard" xml:space="preserve"><value>Проверка карты…</value></data>
+  <data name="PinChange_StepCurrent" xml:space="preserve"><value>Проверка текущего PIN-кода…</value></data>
+  <data name="PinChange_StepChanging" xml:space="preserve"><value>Смена PIN-кода, шаг {0} из 3…</value></data>
+  <data name="PinChange_Done" xml:space="preserve"><value>PIN-код изменён.</value></data>
+  <data name="PinChange_Attempts" xml:space="preserve"><value>Осталось попыток PIN-кода: {0} из {1}</value></data>
+  <data name="PinChange_SavedReplaced" xml:space="preserve"><value>Сохранённый PIN-код заменён новым.</value></data>
+  <data name="PinChange_SavedDeleted" xml:space="preserve"><value>Сохранённый PIN-код удалён.</value></data>
+  <data name="PinChange_Wrong" xml:space="preserve"><value>Неверный текущий PIN-код. Ничего не изменено. Осталось попыток: {0}</value></data>
+  <data name="PinChange_Blocked" xml:space="preserve"><value>PIN-код заблокирован. Ничего не изменено. Разблокируйте его в CEV.</value></data>
+  <data name="PinChange_Incomplete" xml:space="preserve"><value>Смена не завершена. Оставьте карту в считывателе и смените PIN-код ещё раз, с тем же текущим и тем же новым PIN-кодом.</value></data>
+  <data name="PinChange_StillCurrent" xml:space="preserve"><value>Для подписи по-прежнему действует текущий PIN-код.</value></data>
+  <data name="PinChange_BlockedOther" xml:space="preserve"><value>Один из PIN-кодов карты заблокирован, поэтому смена остановлена. Разблокируйте PIN-код в CEV.</value></data>
+  <data name="PinChange_MainUnknown" xml:space="preserve"><value>PIN-код для подписи, возможно, уже новый. Сначала попробуйте новый PIN-код.</value></data>
+  <data name="PinChange_Different" xml:space="preserve"><value>PIN-коды карты не одинаковы, поэтому смена остановлена. Осталось попыток: {0}. Смените их в приложении издателя карты.</value></data>
+  <data name="PinChange_Refused" xml:space="preserve"><value>Карта отклонила смену ({0}).</value></data>
+  <data name="PinChange_Interrupted" xml:space="preserve"><value>Карта перестала отвечать во время смены.</value></data>
+  <data name="PinChange_CardChanged" xml:space="preserve"><value>Карта или считыватель изменились. Проверьте выбранную карту и снова откройте окно смены PIN-кода.</value></data>
+  <data name="PinChange_ReaderOnly" xml:space="preserve"><value>PIN-код можно сменить только с картой в считывателе, подключённом к этому устройству.</value></data>
   <data name="Drop_Title" xml:space="preserve"><value>Перетащите документы сюда</value></data>
   <data name="Drop_Subtitle" xml:space="preserve"><value>или выберите файлы</value></data>
   <data name="Action_Sign" xml:space="preserve"><value>Подписать</value></data>
@@ -775,4 +802,6 @@ eSemnBun</value></data>
   <data name="identity_scanning" xml:space="preserve"><value>Читаем оборот карты…</value></data>
   <data name="identity_scan_failed" xml:space="preserve"><value>Не удалось прочитать карту. Снимите все три строки на обороте или введите данные вручную.</value></data>
   <data name="identity_scan_unavailable" xml:space="preserve"><value>Распознавание текста недоступно. Введите данные вручную.</value></data>
+  <data name="HomeCardSaved" xml:space="preserve"><value>Сохранённая карта</value></data>
+  <data name="HomeCardInsert" xml:space="preserve"><value>Вставьте эту карту в считыватель</value></data>
 </root>

@@ -23,6 +23,9 @@ final class CardPage {
     private let pinRow: Widget
     private let forget: Widget
     private let setPIN: Widget
+    private let changePINRow: Widget
+    private var displayedTarget: AppController.PINChangeTarget?
+    private var changePIN: ChangePINDialog?
 
     init(controller: AppController) {
         self.controller = controller
@@ -73,6 +76,11 @@ final class CardPage {
         pinRow = actionRow(title: "", icon: "dialog-password-symbolic", suffix: [setPIN, forget])
         let pinList = boxedList()
         gtk_list_box_append(pinList.opaque, pinRow)
+        // The card in the reader only: never a card on a paired phone.
+        changePINRow = actionRow(title: L10n.text(.pin_change_title), icon: "document-edit-symbolic",
+                                 suffix: [image("go-next-symbolic")])
+        gtk_list_box_row_set_activatable(changePINRow.cast(), 1)
+        gtk_list_box_append(pinList.opaque, changePINRow)
         groupAdd(pinGroup, pinList)
 
         let content = vbox(spacing: 24, [pinGroup, certGroup, tipsGroup()])
@@ -88,11 +96,22 @@ final class CardPage {
         gtk_stack_add_named(stack, scrolledPage(content, top: wallet.root), "cards")
         root = stack.widget
 
+        onSignal(changePINRow, "activated") { [weak self] in self?.showChangePIN() }
         controller.observe { [weak self] in self?.render() }
+    }
+
+    func showChangePIN() {
+        guard changePIN == nil, let displayedTarget else { return }
+        changePIN = ChangePINDialog(controller: controller, target: displayedTarget, parent: root) { [weak self] in
+            self?.changePIN = nil
+        }
     }
 
     private func render() {
         let c = controller
+        displayedTarget = c.pinChangeTarget
+        setVisible(changePINRow, displayedTarget != nil)
+        setSensitive(changePINRow, c.canChangeCardPIN)
         guard !c.cards.isEmpty else {
             let status = c.status
             emptyArt.show(content: .init(status: status), retry: nil)
@@ -156,7 +175,7 @@ private func tipsGroup() -> Widget {
     adw_expander_row_add_prefix(disclosure.cast(), image("help-browser-symbolic"))
     let tipRows: [(String, String, String)] = [
         (L10n.text(.ui_signing_fails_repeatedly), L10n.text(.ui_remove_and_reinsert_the_card_then_try_again), "view-refresh-symbolic"),
-        (L10n.text(.ui_the_pin_is_not_retried_automatically), L10n.text(.ui_after_3_incorrect_attempts_the_card_is_blocked), "dialog-warning-symbolic"),
+        (L10n.text(.ui_the_pin_is_not_retried_automatically), L10n.text(.ui_too_many_incorrect_attempts_block_the_card), "dialog-warning-symbolic"),
         (L10n.text(.linux_pin_blocked), L10n.text(.linux_pin_unblock_cev), "changes-prevent-symbolic"),
         (L10n.text(.linux_reader_missing), L10n.text(.ui_start_the_service_sudo_systemctl_enable_now_pcscd_socket_pcscd_and_libccid_packages),
          "auth-smartcard-symbolic"),

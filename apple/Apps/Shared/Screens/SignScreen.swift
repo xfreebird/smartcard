@@ -2,6 +2,12 @@ import SwiftUI
 import UniformTypeIdentifiers
 #if os(iOS)
 import QuickLook
+
+extension EnvironmentValues {
+    /// Sign's review, help and detail sheets follow the card on the document.
+    /// Settings and Browser keep their independent, shared selection.
+    @Entry var documentSigningWorkspace = false
+}
 #endif
 
 /// Mobile signing progresses from document choice to review and PIN, with one primary action.
@@ -25,6 +31,11 @@ struct SignScreen: View {
     @State private var signedCertificate: Data?
     @State private var addDetailsFor: CardRecord?
     private var groupedFiles: Bool { model.signItems.count > 1 }
+    private var signingHint: String {
+        if model.signingMethod == .nfc { return L10n.text(.guided_next_nfc) }
+        if model.waitingForHomeCard { return model.homeReaderInstruction }
+        return model.status.canSign ? L10n.text(.guided_next_reader) : model.status.title
+    }
     #else
     private var groupedFiles: Bool { false }
     #endif
@@ -62,7 +73,6 @@ struct SignScreen: View {
                 }
                 .frame(maxWidth: 560).padding(24).frame(maxWidth: .infinity)
             }
-            .background(Color(uiColor: .systemGroupedBackground))
             .modifier(SignWorkspaceAlignment(centered: windowSize == .regular &&
                 model.signItems.isEmpty && model.lastSigned.isEmpty))
             // A wide, short window (including Duo opened sideways) still needs
@@ -77,9 +87,7 @@ struct SignScreen: View {
                             Text(L10n.text(.guided_choose)).font(.headline).frame(maxWidth: .infinity, minHeight: 32)
                         }.buttonStyle(.borderedProminent).accessibilityIdentifier("sign.pickFiles")
                     } else {
-                        Text(model.signingMethod == .reader && !model.status.canSign
-                             ? model.status.title
-                             : L10n.text(model.signingMethod == .nfc ? .guided_next_nfc : .guided_next_reader))
+                        Text(signingHint)
                             .font(.footnote).foregroundStyle(.secondary).multilineTextAlignment(.center)
                         signButton
                     }
@@ -87,6 +95,10 @@ struct SignScreen: View {
                     .frame(maxWidth: 560).padding(.horizontal, 24).padding(.vertical, 12)
                     .frame(maxWidth: .infinity).background(Color(uiColor: .systemGroupedBackground))
             }
+            // Home has no text input. A keyboard inset left by another screen must
+            // not lift the document button over the card when the iPad rotates.
+            .ignoresSafeArea(.keyboard, edges: model.signItems.isEmpty && model.lastSigned.isEmpty ? .bottom : [])
+            .background { Color(uiColor: .systemGroupedBackground).ignoresSafeArea() }
             #else
             ScrollView {
                 VStack(spacing: 24) {
@@ -94,7 +106,7 @@ struct SignScreen: View {
                     if model.cardIsOnPhone {
                         PhoneSignerPanel()
                     } else {
-                        CardSelector(size: .large)
+                        CardSelector(size: .large, home: true)
                     }
                     resultContent
                     documentContent
@@ -120,7 +132,7 @@ struct SignScreen: View {
         .navigationBarTitleDisplayMode(.inline)
         .toolbar(model.signItems.isEmpty ? .hidden : .visible, for: .navigationBar)
         .toolbar {
-            if !model.signItems.isEmpty, model.signingCertificate != nil {
+            if !model.signItems.isEmpty, model.documentCertificate != nil {
                 ToolbarItem(placement: .topBarTrailing) {
                     Button { presentedSetting = .details } label: {
                         Label(L10n.text(.ui_signing_certificate), systemImage: "checkmark.seal")
@@ -136,6 +148,9 @@ struct SignScreen: View {
         }
         #else
         .navigationTitle(L10n.text(.ui_sign))
+        #endif
+        #if os(iOS)
+        .environment(\.documentSigningWorkspace, true)
         #endif
         .onDrop(of: [.fileURL, .pdf, .xml, .data, .item], isTargeted: $dropTargeted) { providers in
             guard !model.demoMode else { model.rejectDemoInput(); return false }
@@ -268,7 +283,7 @@ struct SignScreen: View {
         .background(.background, in: RoundedRectangle(cornerRadius: 12))
         .overlay(RoundedRectangle(cornerRadius: 12).strokeBorder(.secondary.opacity(0.22)))
         .sheet(item: $batchStamp) { source in
-            PDFStampEditor(url: source.url, initial: source.stamp, holder: model.signingCertificate?.holder ?? "", save: { value in
+            PDFStampEditor(url: source.url, initial: source.stamp, holder: model.documentCertificate?.holder ?? "", save: { value in
                 guard model.currentStep == nil else { return }
                 model.signItems.stampEveryPDF(value, placedOn: source.id)
             }, requester: L10n.text(.batch_stamp))
@@ -395,7 +410,7 @@ struct SignScreen: View {
     #if os(iOS)
     private var signedCardWithoutDetails: CardRecord? {
         guard let signedCertificate, !model.demoMode, !model.identityOffline,
-              model.signingCertificate?.der == signedCertificate,
+              model.documentCertificate?.der == signedCertificate,
               model.signItems.isEmpty, model.lastError == nil, model.canChangeSigningMethod else { return nil }
         return model.registeredCards.first { $0.certificateDER == signedCertificate && $0.documentAccounts.isEmpty }
     }
@@ -412,7 +427,7 @@ struct SignScreen: View {
                 signedCertificate = nil
                 let requestedCount = canSign && !model.demoMode ? model.signItems.count : 0
                 let method = model.signingMethod
-                let selectedCertificate = model.signingCertificate?.der
+                let selectedCertificate = model.documentCertificate?.der
                 #endif
                 await model.signAll()
                 #if os(iOS)
@@ -420,7 +435,7 @@ struct SignScreen: View {
                 // switch to another card when pending device changes are applied.
                 if requestedCount > 0, model.lastSigned.count == requestedCount,
                    model.signItems.isEmpty, model.lastError == nil, model.signingMethod == method,
-                   let certificate = model.signingCertificate?.der,
+                   let certificate = model.documentCertificate?.der,
                    method == .nfc || selectedCertificate == certificate {
                     signedCertificate = certificate
                 }

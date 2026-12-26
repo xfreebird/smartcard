@@ -2,6 +2,24 @@ import XCTest
 @testable import MoldSignKit
 
 final class BridgeOriginPolicyTests: XCTestCase {
+    func testBrowserCLIOnlyPromptsAsAFallbackAndNeverForFiles() {
+        let request = BridgeRequest(origin: "https://msign.gov.md", operation: .signData,
+                                    documentName: nil, format: nil, pinIncluded: false)
+        var calls = 0
+        let answer = BridgeDecision.browserCLI(for: request, configuredPIN: "", silent: false) {
+            calls += 1
+            return "1234"
+        }
+        guard case .allow("1234", nil, nil) = answer else { return XCTFail("Expected local PIN prompt") }
+        let native = BridgeRequest(origin: nil, operation: .signFile, documentName: nil, format: nil, pinIncluded: true)
+        let denied = BridgeDecision.browserCLI(for: native, configuredPIN: "1234", silent: false) {
+            calls += 1
+            return nil
+        }
+        guard case .deny = denied else { return XCTFail("No native CLI file requests") }
+        XCTAssertEqual(calls, 1)
+    }
+
     func testVendorListMatchesSpec() throws {
         let url = VectorTests.repoRoot.appendingPathComponent("spec/bridge/allowed-origins.properties")
         let fromSpec = BridgeOriginPolicy(propertiesText: try String(contentsOf: url, encoding: .utf8))
@@ -15,10 +33,59 @@ final class BridgeOriginPolicyTests: XCTestCase {
         XCTAssertTrue(p.allows(origin: "https://sgre.micb.md", moldSignHeader: nil))
         XCTAssertFalse(p.allows(origin: "https://evil.example", moldSignHeader: nil))
         XCTAssertFalse(p.allows(origin: "https://msign.gov.md.evil.example", moldSignHeader: nil))
-        // the header only counts for origin-less (non-browser) clients, like the vendor server
         XCTAssertFalse(p.allows(origin: "https://evil.example", moldSignHeader: "DesktopSuiteClient"))
-        XCTAssertTrue(p.allows(origin: nil, moldSignHeader: "DesktopSuiteClient"))
+        XCTAssertFalse(p.allows(origin: nil, moldSignHeader: "DesktopSuiteClient"))
+        XCTAssertFalse(p.allows(origin: "", moldSignHeader: "DesktopSuiteClient"))
         XCTAssertFalse(p.allows(origin: nil, moldSignHeader: nil))
+    }
+
+    func testVendorHTTPAndIntranetOrigins() {
+        let policy = BridgeOriginPolicy.vendorDefault
+        for origin in ["http://docker1.moldlis.mda.sinergise.com", "http://bic.infodebit.md",
+                       "http://localhost", "http://moldlislocal", "http://dms", "https://dev-dms"] {
+            XCTAssertTrue(policy.allows(origin: origin), origin)
+        }
+        for origin in ["https://docker1.moldlis.mda.sinergise.com", "http://localhost:8000",
+                       "http://moldlislocal.example", "https://unlisted", "null"] {
+            XCTAssertFalse(policy.allows(origin: origin, moldSignHeader: "DesktopSuiteClient"), origin)
+        }
+    }
+
+    func testVendorWildcardsMatchTheWholeOriginIncludingTheScheme() {
+        let policy = BridgeOriginPolicy.vendorDefault
+        // The vendor's *.gov.md also matches HTTP. Its https://*.maib.md requires HTTPS.
+        XCTAssertTrue(policy.allows(origin: "http://msign.gov.md"))
+        XCTAssertTrue(policy.allows(origin: "https://nested.portal.gov.md"))
+        XCTAssertTrue(policy.allows(origin: "https://portal.maib.md"))
+        for origin in ["http://portal.maib.md", "https://maib.md", "https://portal.maib.md.example",
+                       "https://msign.gov.md:8443", "https://msign.gov.md/"] {
+            XCTAssertFalse(policy.allows(origin: origin), origin)
+        }
+    }
+
+    func testVendorQuestionMarkMatchesZeroOrOneCharacter() {
+        let policy = BridgeOriginPolicy(patterns: ["https://portal?.example"])
+        XCTAssertTrue(policy.allows(origin: "https://portal.example"))
+        XCTAssertTrue(policy.allows(origin: "https://portal1.example"))
+        XCTAssertFalse(policy.allows(origin: "https://portal12.example"))
+        XCTAssertFalse(policy.allows(origin: "https://portal1-example"))
+    }
+
+    func testRequestRequiresOneLocalHostWithTheListenerPortAndAtMostOneOrigin() {
+        func source(_ fields: [String]) -> BridgeRequestSource? {
+            BridgeRequestSource(headers: fields.map { $0[...] }[...], port: 18443)
+        }
+        let host = "Host: localhost.cts.md:18443"
+        let origin = "Origin: https://msign.gov.md"
+        XCTAssertEqual(source([host, origin])?.origin, "https://msign.gov.md")
+        XCTAssertNotNil(source(["Host: 127.0.0.1:18443"]))
+        XCTAssertEqual(source(["HOST: Localhost:18443", "Sec-Fetch-Mode: cors"])?.hasFetchMetadata, true)
+        for fields in [[origin], ["Host: localhost.cts.md"], ["Host: localhost.cts.md:18480"],
+                       ["Host: other.example:18443"], ["Host: localhost.cts.md.example:18443"],
+                       [host, "host: 127.0.0.1:18443"], [host, origin, "origin: https://mpass.gov.md"],
+                       [host, "Origin : https://msign.gov.md"], [host, " Origin: null"]] {
+            XCTAssertNil(source(fields), "\(fields)")
+        }
     }
 }
 

@@ -9,7 +9,7 @@ internal enum CliMode { Normal, Silent, Verbose }
 internal sealed record CliOptions
 {
     public static readonly string[] Commands =
-        ["readers", "cert", "card", "sign", "xades", "verify", "version", "sign-hex", "cms-for-hash", "probe", "help"];
+        ["readers", "cert", "card", "pin", "sign", "xades", "verify", "version", "sign-hex", "cms-for-hash", "probe", "help"];
 
     public static readonly string[] XadesFormats = ["XAdES-BES", "XAdES-T", "XAdES-C"];
 
@@ -190,11 +190,15 @@ internal sealed record CliOptions
             "sign" => (1, 2),
             "xades" => (3, 3),
             "verify" => (1, 2),
-            "sign-hex" or "cms-for-hash" => (1, 1),
+            "sign-hex" or "cms-for-hash" or "pin" => (1, 1),
             _ => (0, int.MaxValue),
         };
         if (Arguments.Count < min || Arguments.Count > max)
             throw new UsageException($"wrong number of arguments for '{Command}'");
+        if (Command == "pin" && Reader is not null && string.IsNullOrWhiteSpace(Reader))
+            throw new UsageException("--reader needs the full name of a local card reader");
+        if (Command == "pin" && Arguments[0] is not ("status" or "change"))
+            throw new UsageException("use 'pin status' or 'pin change'");
         if (Out is not null && Command is not ("cert" or "probe"))
             throw new UsageException("--out only applies to 'cert' and 'probe'");
         if (Enveloping && Command != "xades")

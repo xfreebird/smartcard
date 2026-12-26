@@ -364,7 +364,10 @@ final class PhoneSignerTests: XCTestCase {
             let json = try XCTUnwrap(JSONSerialization.jsonObject(with: Data(try XCTUnwrap(answer.components(separatedBy: "\r\n\r\n").last).utf8)) as? [String: Any])
             let xml = try XCTUnwrap(Data(base64Encoded: try XCTUnwrap(json["base64File"] as? String)))
             let report = try XCTUnwrap(Validator.validateXAdES(xml, referencedFiles: [:]).first)
+            XCTAssertTrue(String(decoding: xml, as: UTF8.self).contains("xmldsig#rsa-sha1"))
             XCTAssertTrue(report.signatureValid && report.contentIntact, report.summary)
+            XCTAssertTrue(report.usesLegacySHA1)
+            XCTAssertFalse(report.trustConfirmed)
         }
         // The phone heard the site, a name for the unnamed content, and one batch for both documents.
         XCTAssertEqual(seen.values.map(\.origin), ["https://msign.gov.md", "https://msign.gov.md"])

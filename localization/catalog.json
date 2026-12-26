@@ -1592,6 +1592,249 @@
     },
     {
       "platform": "windows",
+      "key": "PinChange_Title",
+      "translations": {
+        "ro": "Schimbă PIN-ul",
+        "en": "Change PIN",
+        "ru": "Сменить PIN-код"
+      }
+    },
+    {
+      "platform": "windows",
+      "key": "PinChange_Intro",
+      "translations": {
+        "ro": "PIN-ul nou înlocuiește PIN-ul actual al cardului din cititor. Ține cardul în cititor până la final.",
+        "en": "The new PIN replaces the current PIN of the card in the reader. Keep the card in the reader until the end.",
+        "ru": "Новый PIN-код заменяет текущий PIN-код карты в считывателе. Не вынимайте карту до окончания."
+      }
+    },
+    {
+      "platform": "windows",
+      "key": "PinChange_Current",
+      "translations": {
+        "ro": "PIN-ul actual",
+        "en": "Current PIN",
+        "ru": "Текущий PIN-код"
+      }
+    },
+    {
+      "platform": "windows",
+      "key": "PinChange_New",
+      "translations": {
+        "ro": "PIN-ul nou (8 cifre)",
+        "en": "New PIN (8 digits)",
+        "ru": "Новый PIN-код (8 цифр)"
+      }
+    },
+    {
+      "platform": "windows",
+      "key": "PinChange_Repeat",
+      "translations": {
+        "ro": "Repetă PIN-ul nou",
+        "en": "Repeat the new PIN",
+        "ru": "Повторите новый PIN-код"
+      }
+    },
+    {
+      "platform": "windows",
+      "key": "PinChange_NewFormat",
+      "translations": {
+        "ro": "PIN-ul nou trebuie să aibă exact 8 cifre.",
+        "en": "The new PIN must be exactly 8 digits.",
+        "ru": "Новый PIN-код должен состоять ровно из 8 цифр."
+      }
+    },
+    {
+      "platform": "windows",
+      "key": "PinChange_Mismatch",
+      "translations": {
+        "ro": "PIN-ul nou nu a fost repetat la fel.",
+        "en": "The new PIN was not repeated identically.",
+        "ru": "Новый PIN-код повторён неверно."
+      }
+    },
+    {
+      "platform": "windows",
+      "key": "PinChange_Same",
+      "translations": {
+        "ro": "PIN-ul nou este același cu cel actual.",
+        "en": "The new PIN is the same as the current one.",
+        "ru": "Новый PIN-код совпадает с текущим."
+      }
+    },
+    {
+      "platform": "windows",
+      "key": "PinChange_CurrentLength",
+      "translations": {
+        "ro": "Aici se poate schimba doar un PIN de 8 caractere.",
+        "en": "Only a PIN of 8 characters can be changed here.",
+        "ru": "Здесь можно сменить только PIN-код из 8 символов."
+      }
+    },
+    {
+      "platform": "windows",
+      "key": "PinChange_StepCard",
+      "translations": {
+        "ro": "Se verifică cardul…",
+        "en": "Checking the card…",
+        "ru": "Проверка карты…"
+      }
+    },
+    {
+      "platform": "windows",
+      "key": "PinChange_StepCurrent",
+      "translations": {
+        "ro": "Se verifică PIN-ul actual…",
+        "en": "Checking the current PIN…",
+        "ru": "Проверка текущего PIN-кода…"
+      }
+    },
+    {
+      "platform": "windows",
+      "key": "PinChange_StepChanging",
+      "translations": {
+        "ro": "Se schimbă PIN-ul, pasul {0} din 3…",
+        "en": "Changing the PIN, step {0} of 3…",
+        "ru": "Смена PIN-кода, шаг {0} из 3…"
+      }
+    },
+    {
+      "platform": "windows",
+      "key": "PinChange_Done",
+      "translations": {
+        "ro": "PIN-ul a fost schimbat.",
+        "en": "The PIN was changed.",
+        "ru": "PIN-код изменён."
+      }
+    },
+    {
+      "platform": "windows",
+      "key": "PinChange_Attempts",
+      "translations": {
+        "ro": "Încercări PIN rămase: {0} din {1}",
+        "en": "PIN attempts left: {0} of {1}",
+        "ru": "Осталось попыток PIN-кода: {0} из {1}"
+      }
+    },
+    {
+      "platform": "windows",
+      "key": "PinChange_SavedReplaced",
+      "translations": {
+        "ro": "PIN-ul salvat a fost înlocuit cu cel nou.",
+        "en": "The saved PIN was replaced with the new one.",
+        "ru": "Сохранённый PIN-код заменён новым."
+      }
+    },
+    {
+      "platform": "windows",
+      "key": "PinChange_SavedDeleted",
+      "translations": {
+        "ro": "PIN-ul salvat a fost șters.",
+        "en": "The saved PIN was deleted.",
+        "ru": "Сохранённый PIN-код удалён."
+      }
+    },
+    {
+      "platform": "windows",
+      "key": "PinChange_Wrong",
+      "translations": {
+        "ro": "PIN actual incorect. Nu s-a schimbat nimic. Încercări rămase: {0}",
+        "en": "Incorrect current PIN. Nothing was changed. Attempts left: {0}",
+        "ru": "Неверный текущий PIN-код. Ничего не изменено. Осталось попыток: {0}"
+      }
+    },
+    {
+      "platform": "windows",
+      "key": "PinChange_Blocked",
+      "translations": {
+        "ro": "PIN-ul este blocat. Nu s-a schimbat nimic. Deblochează-l la CEV.",
+        "en": "The PIN is blocked. Nothing was changed. Unblock it at CEV.",
+        "ru": "PIN-код заблокирован. Ничего не изменено. Разблокируйте его в CEV."
+      }
+    },
+    {
+      "platform": "windows",
+      "key": "PinChange_Incomplete",
+      "translations": {
+        "ro": "Schimbarea nu s-a încheiat. Ține cardul în cititor și schimbă PIN-ul din nou, cu același PIN actual și același PIN nou.",
+        "en": "The change was not finished. Keep the card in the reader and change the PIN again, with the same current PIN and the same new PIN.",
+        "ru": "Смена не завершена. Оставьте карту в считывателе и смените PIN-код ещё раз, с тем же текущим и тем же новым PIN-кодом."
+      }
+    },
+    {
+      "platform": "windows",
+      "key": "PinChange_StillCurrent",
+      "translations": {
+        "ro": "Semnarea folosește în continuare PIN-ul actual.",
+        "en": "Signing still uses the current PIN.",
+        "ru": "Для подписи по-прежнему действует текущий PIN-код."
+      }
+    },
+    {
+      "platform": "windows",
+      "key": "PinChange_BlockedOther",
+      "translations": {
+        "ro": "Unul dintre PIN-urile cardului este blocat, așa că schimbarea s-a oprit. Deblochează PIN-ul la CEV.",
+        "en": "One of the card's PINs is blocked, so the change stopped. Unblock the PIN at CEV.",
+        "ru": "Один из PIN-кодов карты заблокирован, поэтому смена остановлена. Разблокируйте PIN-код в CEV."
+      }
+    },
+    {
+      "platform": "windows",
+      "key": "PinChange_MainUnknown",
+      "translations": {
+        "ro": "PIN-ul pentru semnare poate fi deja cel nou. Încearcă mai întâi PIN-ul nou.",
+        "en": "The PIN for signing may already be the new one. Try the new PIN first.",
+        "ru": "PIN-код для подписи, возможно, уже новый. Сначала попробуйте новый PIN-код."
+      }
+    },
+    {
+      "platform": "windows",
+      "key": "PinChange_Different",
+      "translations": {
+        "ro": "PIN-urile cardului nu sunt toate la fel, așa că schimbarea s-a oprit. Încercări rămase: {0}. Schimbă-le cu aplicația emitentului cardului.",
+        "en": "The card's PINs are not all the same, so the change stopped. Attempts left: {0}. Change them with the software of the card's issuer.",
+        "ru": "PIN-коды карты не одинаковы, поэтому смена остановлена. Осталось попыток: {0}. Смените их в приложении издателя карты."
+      }
+    },
+    {
+      "platform": "windows",
+      "key": "PinChange_Refused",
+      "translations": {
+        "ro": "Cardul a refuzat schimbarea ({0}).",
+        "en": "The card refused the change ({0}).",
+        "ru": "Карта отклонила смену ({0})."
+      }
+    },
+    {
+      "platform": "windows",
+      "key": "PinChange_Interrupted",
+      "translations": {
+        "ro": "Cardul nu a mai răspuns în timpul schimbării.",
+        "en": "The card stopped answering during the change.",
+        "ru": "Карта перестала отвечать во время смены."
+      }
+    },
+    {
+      "platform": "windows",
+      "key": "PinChange_CardChanged",
+      "translations": {
+        "ro": "Cardul sau cititorul s-a schimbat. Verifică ce card este selectat și redeschide fereastra de schimbare a PIN-ului.",
+        "en": "The card or reader changed. Check the selected card and open Change PIN again.",
+        "ru": "Карта или считыватель изменились. Проверьте выбранную карту и снова откройте окно смены PIN-кода."
+      }
+    },
+    {
+      "platform": "windows",
+      "key": "PinChange_ReaderOnly",
+      "translations": {
+        "ro": "PIN-ul se schimbă doar cu cardul într-un cititor conectat la acest dispozitiv.",
+        "en": "The PIN can be changed only with the card in a reader connected to this device.",
+        "ru": "PIN-код можно сменить только с картой в считывателе, подключённом к этому устройству."
+      }
+    },
+    {
+      "platform": "windows",
       "key": "Drop_Title",
       "translations": {
         "ro": "Trage documentele aici",
@@ -3410,6 +3653,15 @@
     },
     {
       "platform": "apple",
+      "key": "bridge_output_path",
+      "translations": {
+        "ro": "Fișier de ieșire",
+        "en": "Output file",
+        "ru": "Выходной файл"
+      }
+    },
+    {
+      "platform": "apple",
       "key": "ui_choose_files",
       "translations": {
         "ro": "Alege fișiere…",
@@ -3986,11 +4238,11 @@
     },
     {
       "platform": "apple",
-      "key": "ui_the_pin_is_not_retried_automatically_after_3_incorrect_attempts_the_card_is_blocked",
+      "key": "ui_the_pin_is_not_retried_automatically_too_many_incorrect_attempts_block_the_card",
       "translations": {
-        "ro": "PIN-ul nu se reîncearcă automat. După 3 încercări greșite cardul se blochează.",
-        "en": "The PIN is not retried automatically. After 3 incorrect attempts, the card is blocked.",
-        "ru": "PIN-код не вводится повторно автоматически. После 3 неверных попыток карта блокируется."
+        "ro": "PIN-ul nu se reîncearcă automat. Prea multe încercări greșite blochează cardul.",
+        "en": "The PIN is not retried automatically. Too many incorrect attempts block the card.",
+        "ru": "PIN-код не вводится повторно автоматически. Слишком много неверных попыток блокируют карту."
       }
     },
     {
@@ -4387,6 +4639,240 @@
         "ro": "Uită cardul",
         "en": "Forget card",
         "ru": "Забыть карту"
+      }
+    },
+    {
+      "platform": "apple",
+      "key": "pin_change_title",
+      "translations": {
+        "ro": "Schimbă PIN-ul",
+        "en": "Change PIN",
+        "ru": "Сменить PIN-код"
+      }
+    },
+    {
+      "platform": "apple",
+      "key": "pin_change_intro",
+      "translations": {
+        "ro": "PIN-ul nou înlocuiește PIN-ul actual al cardului din cititor. Ține cardul în cititor până la final.",
+        "en": "The new PIN replaces the current PIN of the card in the reader. Keep the card in the reader until the end.",
+        "ru": "Новый PIN-код заменяет текущий PIN-код карты в считывателе. Не вынимайте карту до окончания."
+      }
+    },
+    {
+      "platform": "apple",
+      "key": "pin_change_current",
+      "translations": {
+        "ro": "PIN-ul actual",
+        "en": "Current PIN",
+        "ru": "Текущий PIN-код"
+      }
+    },
+    {
+      "platform": "apple",
+      "key": "pin_change_new",
+      "translations": {
+        "ro": "PIN-ul nou (8 cifre)",
+        "en": "New PIN (8 digits)",
+        "ru": "Новый PIN-код (8 цифр)"
+      }
+    },
+    {
+      "platform": "apple",
+      "key": "pin_change_repeat",
+      "translations": {
+        "ro": "Repetă PIN-ul nou",
+        "en": "Repeat the new PIN",
+        "ru": "Повторите новый PIN-код"
+      }
+    },
+    {
+      "platform": "apple",
+      "key": "pin_change_new_format",
+      "translations": {
+        "ro": "PIN-ul nou trebuie să aibă exact 8 cifre.",
+        "en": "The new PIN must be exactly 8 digits.",
+        "ru": "Новый PIN-код должен состоять ровно из 8 цифр."
+      }
+    },
+    {
+      "platform": "apple",
+      "key": "pin_change_mismatch",
+      "translations": {
+        "ro": "PIN-ul nou nu a fost repetat la fel.",
+        "en": "The new PIN was not repeated identically.",
+        "ru": "Новый PIN-код повторён неверно."
+      }
+    },
+    {
+      "platform": "apple",
+      "key": "pin_change_same",
+      "translations": {
+        "ro": "PIN-ul nou este același cu cel actual.",
+        "en": "The new PIN is the same as the current one.",
+        "ru": "Новый PIN-код совпадает с текущим."
+      }
+    },
+    {
+      "platform": "apple",
+      "key": "pin_change_current_length",
+      "translations": {
+        "ro": "Aici se poate schimba doar un PIN de 8 caractere.",
+        "en": "Only a PIN of 8 characters can be changed here.",
+        "ru": "Здесь можно сменить только PIN-код из 8 символов."
+      }
+    },
+    {
+      "platform": "apple",
+      "key": "pin_change_step_card",
+      "translations": {
+        "ro": "Se verifică cardul…",
+        "en": "Checking the card…",
+        "ru": "Проверка карты…"
+      }
+    },
+    {
+      "platform": "apple",
+      "key": "pin_change_step_current",
+      "translations": {
+        "ro": "Se verifică PIN-ul actual…",
+        "en": "Checking the current PIN…",
+        "ru": "Проверка текущего PIN-кода…"
+      }
+    },
+    {
+      "platform": "apple",
+      "key": "pin_change_step_changing",
+      "translations": {
+        "ro": "Se schimbă PIN-ul, pasul %lld din 3…",
+        "en": "Changing the PIN, step %lld of 3…",
+        "ru": "Смена PIN-кода, шаг %lld из 3…"
+      }
+    },
+    {
+      "platform": "apple",
+      "key": "pin_change_done",
+      "translations": {
+        "ro": "PIN-ul a fost schimbat.",
+        "en": "The PIN was changed.",
+        "ru": "PIN-код изменён."
+      }
+    },
+    {
+      "platform": "apple",
+      "key": "pin_change_attempts",
+      "translations": {
+        "ro": "Încercări PIN rămase: %lld din %lld",
+        "en": "PIN attempts left: %lld of %lld",
+        "ru": "Осталось попыток PIN-кода: %lld из %lld"
+      }
+    },
+    {
+      "platform": "apple",
+      "key": "pin_change_saved_replaced",
+      "translations": {
+        "ro": "PIN-ul salvat a fost înlocuit cu cel nou.",
+        "en": "The saved PIN was replaced with the new one.",
+        "ru": "Сохранённый PIN-код заменён новым."
+      }
+    },
+    {
+      "platform": "apple",
+      "key": "pin_change_saved_deleted",
+      "translations": {
+        "ro": "PIN-ul salvat a fost șters.",
+        "en": "The saved PIN was deleted.",
+        "ru": "Сохранённый PIN-код удалён."
+      }
+    },
+    {
+      "platform": "apple",
+      "key": "pin_change_wrong",
+      "translations": {
+        "ro": "PIN actual incorect. Nu s-a schimbat nimic. Încercări rămase: %lld",
+        "en": "Incorrect current PIN. Nothing was changed. Attempts left: %lld",
+        "ru": "Неверный текущий PIN-код. Ничего не изменено. Осталось попыток: %lld"
+      }
+    },
+    {
+      "platform": "apple",
+      "key": "pin_change_blocked",
+      "translations": {
+        "ro": "PIN-ul este blocat. Nu s-a schimbat nimic. Deblochează-l la CEV.",
+        "en": "The PIN is blocked. Nothing was changed. Unblock it at CEV.",
+        "ru": "PIN-код заблокирован. Ничего не изменено. Разблокируйте его в CEV."
+      }
+    },
+    {
+      "platform": "apple",
+      "key": "pin_change_incomplete",
+      "translations": {
+        "ro": "Schimbarea nu s-a încheiat. Ține cardul în cititor și schimbă PIN-ul din nou, cu același PIN actual și același PIN nou.",
+        "en": "The change was not finished. Keep the card in the reader and change the PIN again, with the same current PIN and the same new PIN.",
+        "ru": "Смена не завершена. Оставьте карту в считывателе и смените PIN-код ещё раз, с тем же текущим и тем же новым PIN-кодом."
+      }
+    },
+    {
+      "platform": "apple",
+      "key": "pin_change_still_current",
+      "translations": {
+        "ro": "Semnarea folosește în continuare PIN-ul actual.",
+        "en": "Signing still uses the current PIN.",
+        "ru": "Для подписи по-прежнему действует текущий PIN-код."
+      }
+    },
+    {
+      "platform": "apple",
+      "key": "pin_change_blocked_other",
+      "translations": {
+        "ro": "Unul dintre PIN-urile cardului este blocat, așa că schimbarea s-a oprit. Deblochează PIN-ul la CEV.",
+        "en": "One of the card's PINs is blocked, so the change stopped. Unblock the PIN at CEV.",
+        "ru": "Один из PIN-кодов карты заблокирован, поэтому смена остановлена. Разблокируйте PIN-код в CEV."
+      }
+    },
+    {
+      "platform": "apple",
+      "key": "pin_change_main_unknown",
+      "translations": {
+        "ro": "PIN-ul pentru semnare poate fi deja cel nou. Încearcă mai întâi PIN-ul nou.",
+        "en": "The PIN for signing may already be the new one. Try the new PIN first.",
+        "ru": "PIN-код для подписи, возможно, уже новый. Сначала попробуйте новый PIN-код."
+      }
+    },
+    {
+      "platform": "apple",
+      "key": "pin_change_different",
+      "translations": {
+        "ro": "PIN-urile cardului nu sunt toate la fel, așa că schimbarea s-a oprit. Încercări rămase: %lld. Schimbă-le cu aplicația emitentului cardului.",
+        "en": "The card's PINs are not all the same, so the change stopped. Attempts left: %lld. Change them with the software of the card's issuer.",
+        "ru": "PIN-коды карты не одинаковы, поэтому смена остановлена. Осталось попыток: %lld. Смените их в приложении издателя карты."
+      }
+    },
+    {
+      "platform": "apple",
+      "key": "pin_change_refused",
+      "translations": {
+        "ro": "Cardul a refuzat schimbarea (%@).",
+        "en": "The card refused the change (%@).",
+        "ru": "Карта отклонила смену (%@)."
+      }
+    },
+    {
+      "platform": "apple",
+      "key": "pin_change_interrupted",
+      "translations": {
+        "ro": "Cardul nu a mai răspuns în timpul schimbării.",
+        "en": "The card stopped answering during the change.",
+        "ru": "Карта перестала отвечать во время смены."
+      }
+    },
+    {
+      "platform": "apple",
+      "key": "pin_change_reader_only",
+      "translations": {
+        "ro": "PIN-ul se schimbă doar cu cardul într-un cititor conectat la acest dispozitiv.",
+        "en": "The PIN can be changed only with the card in a reader connected to this device.",
+        "ru": "PIN-код можно сменить только с картой в считывателе, подключённом к этому устройству."
       }
     },
     {
@@ -4913,6 +5399,15 @@
     },
     {
       "platform": "linux",
+      "key": "bridge_output_path",
+      "translations": {
+        "ro": "Fișier de ieșire",
+        "en": "Output file",
+        "ru": "Выходной файл"
+      }
+    },
+    {
+      "platform": "linux",
       "key": "ui_choose_files",
       "translations": {
         "ro": "Alege fișiere",
@@ -5129,11 +5624,11 @@
     },
     {
       "platform": "linux",
-      "key": "ui_after_3_incorrect_attempts_the_card_is_blocked",
+      "key": "ui_too_many_incorrect_attempts_block_the_card",
       "translations": {
-        "ro": "După 3 încercări greșite cardul se blochează.",
-        "en": "After 3 incorrect attempts, the card is blocked.",
-        "ru": "После 3 неверных попыток карта блокируется."
+        "ro": "Prea multe încercări greșite blochează cardul.",
+        "en": "Too many incorrect attempts block the card.",
+        "ru": "Слишком много неверных попыток блокируют карту."
       }
     },
     {
@@ -6178,6 +6673,240 @@
         "ro": "Șterge PIN-ul salvat",
         "en": "Delete the saved PIN",
         "ru": "Удалить сохранённый PIN-код"
+      }
+    },
+    {
+      "platform": "linux",
+      "key": "pin_change_title",
+      "translations": {
+        "ro": "Schimbă PIN-ul",
+        "en": "Change PIN",
+        "ru": "Сменить PIN-код"
+      }
+    },
+    {
+      "platform": "linux",
+      "key": "pin_change_intro",
+      "translations": {
+        "ro": "PIN-ul nou înlocuiește PIN-ul actual al cardului din cititor. Ține cardul în cititor până la final.",
+        "en": "The new PIN replaces the current PIN of the card in the reader. Keep the card in the reader until the end.",
+        "ru": "Новый PIN-код заменяет текущий PIN-код карты в считывателе. Не вынимайте карту до окончания."
+      }
+    },
+    {
+      "platform": "linux",
+      "key": "pin_change_current",
+      "translations": {
+        "ro": "PIN-ul actual",
+        "en": "Current PIN",
+        "ru": "Текущий PIN-код"
+      }
+    },
+    {
+      "platform": "linux",
+      "key": "pin_change_new",
+      "translations": {
+        "ro": "PIN-ul nou (8 cifre)",
+        "en": "New PIN (8 digits)",
+        "ru": "Новый PIN-код (8 цифр)"
+      }
+    },
+    {
+      "platform": "linux",
+      "key": "pin_change_repeat",
+      "translations": {
+        "ro": "Repetă PIN-ul nou",
+        "en": "Repeat the new PIN",
+        "ru": "Повторите новый PIN-код"
+      }
+    },
+    {
+      "platform": "linux",
+      "key": "pin_change_new_format",
+      "translations": {
+        "ro": "PIN-ul nou trebuie să aibă exact 8 cifre.",
+        "en": "The new PIN must be exactly 8 digits.",
+        "ru": "Новый PIN-код должен состоять ровно из 8 цифр."
+      }
+    },
+    {
+      "platform": "linux",
+      "key": "pin_change_mismatch",
+      "translations": {
+        "ro": "PIN-ul nou nu a fost repetat la fel.",
+        "en": "The new PIN was not repeated identically.",
+        "ru": "Новый PIN-код повторён неверно."
+      }
+    },
+    {
+      "platform": "linux",
+      "key": "pin_change_same",
+      "translations": {
+        "ro": "PIN-ul nou este același cu cel actual.",
+        "en": "The new PIN is the same as the current one.",
+        "ru": "Новый PIN-код совпадает с текущим."
+      }
+    },
+    {
+      "platform": "linux",
+      "key": "pin_change_current_length",
+      "translations": {
+        "ro": "Aici se poate schimba doar un PIN de 8 caractere.",
+        "en": "Only a PIN of 8 characters can be changed here.",
+        "ru": "Здесь можно сменить только PIN-код из 8 символов."
+      }
+    },
+    {
+      "platform": "linux",
+      "key": "pin_change_step_card",
+      "translations": {
+        "ro": "Se verifică cardul…",
+        "en": "Checking the card…",
+        "ru": "Проверка карты…"
+      }
+    },
+    {
+      "platform": "linux",
+      "key": "pin_change_step_current",
+      "translations": {
+        "ro": "Se verifică PIN-ul actual…",
+        "en": "Checking the current PIN…",
+        "ru": "Проверка текущего PIN-кода…"
+      }
+    },
+    {
+      "platform": "linux",
+      "key": "pin_change_step_changing",
+      "translations": {
+        "ro": "Se schimbă PIN-ul, pasul %1$s din 3…",
+        "en": "Changing the PIN, step %1$s of 3…",
+        "ru": "Смена PIN-кода, шаг %1$s из 3…"
+      }
+    },
+    {
+      "platform": "linux",
+      "key": "pin_change_done",
+      "translations": {
+        "ro": "PIN-ul a fost schimbat.",
+        "en": "The PIN was changed.",
+        "ru": "PIN-код изменён."
+      }
+    },
+    {
+      "platform": "linux",
+      "key": "pin_change_attempts",
+      "translations": {
+        "ro": "Încercări PIN rămase: %1$s din %2$s",
+        "en": "PIN attempts left: %1$s of %2$s",
+        "ru": "Осталось попыток PIN-кода: %1$s из %2$s"
+      }
+    },
+    {
+      "platform": "linux",
+      "key": "pin_change_saved_replaced",
+      "translations": {
+        "ro": "PIN-ul salvat a fost înlocuit cu cel nou.",
+        "en": "The saved PIN was replaced with the new one.",
+        "ru": "Сохранённый PIN-код заменён новым."
+      }
+    },
+    {
+      "platform": "linux",
+      "key": "pin_change_saved_deleted",
+      "translations": {
+        "ro": "PIN-ul salvat a fost șters.",
+        "en": "The saved PIN was deleted.",
+        "ru": "Сохранённый PIN-код удалён."
+      }
+    },
+    {
+      "platform": "linux",
+      "key": "pin_change_wrong",
+      "translations": {
+        "ro": "PIN actual incorect. Nu s-a schimbat nimic. Încercări rămase: %1$s",
+        "en": "Incorrect current PIN. Nothing was changed. Attempts left: %1$s",
+        "ru": "Неверный текущий PIN-код. Ничего не изменено. Осталось попыток: %1$s"
+      }
+    },
+    {
+      "platform": "linux",
+      "key": "pin_change_blocked",
+      "translations": {
+        "ro": "PIN-ul este blocat. Nu s-a schimbat nimic. Deblochează-l la CEV.",
+        "en": "The PIN is blocked. Nothing was changed. Unblock it at CEV.",
+        "ru": "PIN-код заблокирован. Ничего не изменено. Разблокируйте его в CEV."
+      }
+    },
+    {
+      "platform": "linux",
+      "key": "pin_change_incomplete",
+      "translations": {
+        "ro": "Schimbarea nu s-a încheiat. Ține cardul în cititor și schimbă PIN-ul din nou, cu același PIN actual și același PIN nou.",
+        "en": "The change was not finished. Keep the card in the reader and change the PIN again, with the same current PIN and the same new PIN.",
+        "ru": "Смена не завершена. Оставьте карту в считывателе и смените PIN-код ещё раз, с тем же текущим и тем же новым PIN-кодом."
+      }
+    },
+    {
+      "platform": "linux",
+      "key": "pin_change_still_current",
+      "translations": {
+        "ro": "Semnarea folosește în continuare PIN-ul actual.",
+        "en": "Signing still uses the current PIN.",
+        "ru": "Для подписи по-прежнему действует текущий PIN-код."
+      }
+    },
+    {
+      "platform": "linux",
+      "key": "pin_change_blocked_other",
+      "translations": {
+        "ro": "Unul dintre PIN-urile cardului este blocat, așa că schimbarea s-a oprit. Deblochează PIN-ul la CEV.",
+        "en": "One of the card's PINs is blocked, so the change stopped. Unblock the PIN at CEV.",
+        "ru": "Один из PIN-кодов карты заблокирован, поэтому смена остановлена. Разблокируйте PIN-код в CEV."
+      }
+    },
+    {
+      "platform": "linux",
+      "key": "pin_change_main_unknown",
+      "translations": {
+        "ro": "PIN-ul pentru semnare poate fi deja cel nou. Încearcă mai întâi PIN-ul nou.",
+        "en": "The PIN for signing may already be the new one. Try the new PIN first.",
+        "ru": "PIN-код для подписи, возможно, уже новый. Сначала попробуйте новый PIN-код."
+      }
+    },
+    {
+      "platform": "linux",
+      "key": "pin_change_different",
+      "translations": {
+        "ro": "PIN-urile cardului nu sunt toate la fel, așa că schimbarea s-a oprit. Încercări rămase: %1$s. Schimbă-le cu aplicația emitentului cardului.",
+        "en": "The card's PINs are not all the same, so the change stopped. Attempts left: %1$s. Change them with the software of the card's issuer.",
+        "ru": "PIN-коды карты не одинаковы, поэтому смена остановлена. Осталось попыток: %1$s. Смените их в приложении издателя карты."
+      }
+    },
+    {
+      "platform": "linux",
+      "key": "pin_change_refused",
+      "translations": {
+        "ro": "Cardul a refuzat schimbarea (%1$s).",
+        "en": "The card refused the change (%1$s).",
+        "ru": "Карта отклонила смену (%1$s)."
+      }
+    },
+    {
+      "platform": "linux",
+      "key": "pin_change_interrupted",
+      "translations": {
+        "ro": "Cardul nu a mai răspuns în timpul schimbării.",
+        "en": "The card stopped answering during the change.",
+        "ru": "Карта перестала отвечать во время смены."
+      }
+    },
+    {
+      "platform": "linux",
+      "key": "pin_change_reader_only",
+      "translations": {
+        "ro": "PIN-ul se schimbă doar cu cardul într-un cititor conectat la acest dispozitiv.",
+        "en": "The PIN can be changed only with the card in a reader connected to this device.",
+        "ru": "PIN-код можно сменить только с картой в считывателе, подключённом к этому устройству."
       }
     },
     {
@@ -12005,6 +12734,15 @@
     },
     {
       "platform": "apple",
+      "key": "verify_legacy_sha1",
+      "translations": {
+        "ro": "Semnătura folosește SHA-1, deci încrederea în aceasta nu poate fi confirmată.",
+        "en": "The signature uses SHA-1, so its trust cannot be confirmed.",
+        "ru": "Подпись использует SHA-1, поэтому доверие к ней подтвердить нельзя."
+      }
+    },
+    {
+      "platform": "apple",
       "key": "verify_trust_unconfirmed",
       "translations": {
         "ro": "Integritatea și semnătura sunt corecte, dar lanțul de certificate nu a putut fi confirmat.",
@@ -16906,6 +17644,240 @@
         "ro": "Uită cardul",
         "en": "Forget card",
         "ru": "Забыть карту"
+      }
+    },
+    {
+      "platform": "android",
+      "key": "pin_change_title",
+      "translations": {
+        "ro": "Schimbă PIN-ul",
+        "en": "Change PIN",
+        "ru": "Сменить PIN-код"
+      }
+    },
+    {
+      "platform": "android",
+      "key": "pin_change_intro",
+      "translations": {
+        "ro": "PIN-ul nou înlocuiește PIN-ul actual al cardului din cititor. Ține cardul în cititor până la final.",
+        "en": "The new PIN replaces the current PIN of the card in the reader. Keep the card in the reader until the end.",
+        "ru": "Новый PIN-код заменяет текущий PIN-код карты в считывателе. Не вынимайте карту до окончания."
+      }
+    },
+    {
+      "platform": "android",
+      "key": "pin_change_current",
+      "translations": {
+        "ro": "PIN-ul actual",
+        "en": "Current PIN",
+        "ru": "Текущий PIN-код"
+      }
+    },
+    {
+      "platform": "android",
+      "key": "pin_change_new",
+      "translations": {
+        "ro": "PIN-ul nou (8 cifre)",
+        "en": "New PIN (8 digits)",
+        "ru": "Новый PIN-код (8 цифр)"
+      }
+    },
+    {
+      "platform": "android",
+      "key": "pin_change_repeat",
+      "translations": {
+        "ro": "Repetă PIN-ul nou",
+        "en": "Repeat the new PIN",
+        "ru": "Повторите новый PIN-код"
+      }
+    },
+    {
+      "platform": "android",
+      "key": "pin_change_new_format",
+      "translations": {
+        "ro": "PIN-ul nou trebuie să aibă exact 8 cifre.",
+        "en": "The new PIN must be exactly 8 digits.",
+        "ru": "Новый PIN-код должен состоять ровно из 8 цифр."
+      }
+    },
+    {
+      "platform": "android",
+      "key": "pin_change_mismatch",
+      "translations": {
+        "ro": "PIN-ul nou nu a fost repetat la fel.",
+        "en": "The new PIN was not repeated identically.",
+        "ru": "Новый PIN-код повторён неверно."
+      }
+    },
+    {
+      "platform": "android",
+      "key": "pin_change_same",
+      "translations": {
+        "ro": "PIN-ul nou este același cu cel actual.",
+        "en": "The new PIN is the same as the current one.",
+        "ru": "Новый PIN-код совпадает с текущим."
+      }
+    },
+    {
+      "platform": "android",
+      "key": "pin_change_current_length",
+      "translations": {
+        "ro": "Aici se poate schimba doar un PIN de 8 caractere.",
+        "en": "Only a PIN of 8 characters can be changed here.",
+        "ru": "Здесь можно сменить только PIN-код из 8 символов."
+      }
+    },
+    {
+      "platform": "android",
+      "key": "pin_change_step_card",
+      "translations": {
+        "ro": "Se verifică cardul…",
+        "en": "Checking the card…",
+        "ru": "Проверка карты…"
+      }
+    },
+    {
+      "platform": "android",
+      "key": "pin_change_step_current",
+      "translations": {
+        "ro": "Se verifică PIN-ul actual…",
+        "en": "Checking the current PIN…",
+        "ru": "Проверка текущего PIN-кода…"
+      }
+    },
+    {
+      "platform": "android",
+      "key": "pin_change_step_changing",
+      "translations": {
+        "ro": "Se schimbă PIN-ul, pasul %1$d din 3…",
+        "en": "Changing the PIN, step %1$d of 3…",
+        "ru": "Смена PIN-кода, шаг %1$d из 3…"
+      }
+    },
+    {
+      "platform": "android",
+      "key": "pin_change_done",
+      "translations": {
+        "ro": "PIN-ul a fost schimbat.",
+        "en": "The PIN was changed.",
+        "ru": "PIN-код изменён."
+      }
+    },
+    {
+      "platform": "android",
+      "key": "pin_change_attempts",
+      "translations": {
+        "ro": "Încercări PIN rămase: %1$d din %2$d",
+        "en": "PIN attempts left: %1$d of %2$d",
+        "ru": "Осталось попыток PIN-кода: %1$d из %2$d"
+      }
+    },
+    {
+      "platform": "android",
+      "key": "pin_change_saved_replaced",
+      "translations": {
+        "ro": "PIN-ul salvat a fost înlocuit cu cel nou.",
+        "en": "The saved PIN was replaced with the new one.",
+        "ru": "Сохранённый PIN-код заменён новым."
+      }
+    },
+    {
+      "platform": "android",
+      "key": "pin_change_saved_deleted",
+      "translations": {
+        "ro": "PIN-ul salvat a fost șters.",
+        "en": "The saved PIN was deleted.",
+        "ru": "Сохранённый PIN-код удалён."
+      }
+    },
+    {
+      "platform": "android",
+      "key": "pin_change_wrong",
+      "translations": {
+        "ro": "PIN actual incorect. Nu s-a schimbat nimic. Încercări rămase: %1$d",
+        "en": "Incorrect current PIN. Nothing was changed. Attempts left: %1$d",
+        "ru": "Неверный текущий PIN-код. Ничего не изменено. Осталось попыток: %1$d"
+      }
+    },
+    {
+      "platform": "android",
+      "key": "pin_change_blocked",
+      "translations": {
+        "ro": "PIN-ul este blocat. Nu s-a schimbat nimic. Deblochează-l la CEV.",
+        "en": "The PIN is blocked. Nothing was changed. Unblock it at CEV.",
+        "ru": "PIN-код заблокирован. Ничего не изменено. Разблокируйте его в CEV."
+      }
+    },
+    {
+      "platform": "android",
+      "key": "pin_change_incomplete",
+      "translations": {
+        "ro": "Schimbarea nu s-a încheiat. Ține cardul în cititor și schimbă PIN-ul din nou, cu același PIN actual și același PIN nou.",
+        "en": "The change was not finished. Keep the card in the reader and change the PIN again, with the same current PIN and the same new PIN.",
+        "ru": "Смена не завершена. Оставьте карту в считывателе и смените PIN-код ещё раз, с тем же текущим и тем же новым PIN-кодом."
+      }
+    },
+    {
+      "platform": "android",
+      "key": "pin_change_still_current",
+      "translations": {
+        "ro": "Semnarea folosește în continuare PIN-ul actual.",
+        "en": "Signing still uses the current PIN.",
+        "ru": "Для подписи по-прежнему действует текущий PIN-код."
+      }
+    },
+    {
+      "platform": "android",
+      "key": "pin_change_blocked_other",
+      "translations": {
+        "ro": "Unul dintre PIN-urile cardului este blocat, așa că schimbarea s-a oprit. Deblochează PIN-ul la CEV.",
+        "en": "One of the card's PINs is blocked, so the change stopped. Unblock the PIN at CEV.",
+        "ru": "Один из PIN-кодов карты заблокирован, поэтому смена остановлена. Разблокируйте PIN-код в CEV."
+      }
+    },
+    {
+      "platform": "android",
+      "key": "pin_change_main_unknown",
+      "translations": {
+        "ro": "PIN-ul pentru semnare poate fi deja cel nou. Încearcă mai întâi PIN-ul nou.",
+        "en": "The PIN for signing may already be the new one. Try the new PIN first.",
+        "ru": "PIN-код для подписи, возможно, уже новый. Сначала попробуйте новый PIN-код."
+      }
+    },
+    {
+      "platform": "android",
+      "key": "pin_change_different",
+      "translations": {
+        "ro": "PIN-urile cardului nu sunt toate la fel, așa că schimbarea s-a oprit. Încercări rămase: %1$d. Schimbă-le cu aplicația emitentului cardului.",
+        "en": "The card's PINs are not all the same, so the change stopped. Attempts left: %1$d. Change them with the software of the card's issuer.",
+        "ru": "PIN-коды карты не одинаковы, поэтому смена остановлена. Осталось попыток: %1$d. Смените их в приложении издателя карты."
+      }
+    },
+    {
+      "platform": "android",
+      "key": "pin_change_refused",
+      "translations": {
+        "ro": "Cardul a refuzat schimbarea (%1$s).",
+        "en": "The card refused the change (%1$s).",
+        "ru": "Карта отклонила смену (%1$s)."
+      }
+    },
+    {
+      "platform": "android",
+      "key": "pin_change_interrupted",
+      "translations": {
+        "ro": "Cardul nu a mai răspuns în timpul schimbării.",
+        "en": "The card stopped answering during the change.",
+        "ru": "Карта перестала отвечать во время смены."
+      }
+    },
+    {
+      "platform": "android",
+      "key": "pin_change_reader_only",
+      "translations": {
+        "ro": "PIN-ul se schimbă doar cu cardul într-un cititor conectat la acest dispozitiv.",
+        "en": "The PIN can be changed only with the card in a reader connected to this device.",
+        "ru": "PIN-код можно сменить только с картой в считывателе, подключённом к этому устройству."
       }
     },
     {
@@ -24973,6 +25945,24 @@
       }
     },
     {
+      "platform": "apple",
+      "key": "home_card_saved",
+      "translations": {
+        "ro": "Card salvat",
+        "en": "Saved card",
+        "ru": "Сохранённая карта"
+      }
+    },
+    {
+      "platform": "apple",
+      "key": "home_card_insert",
+      "translations": {
+        "ro": "Introdu acest card în cititor",
+        "en": "Insert this card into the reader",
+        "ru": "Вставьте эту карту в считыватель"
+      }
+    },
+    {
       "platform": "android",
       "key": "identity_save_prompt",
       "translations": {
@@ -27223,6 +28213,24 @@
       }
     },
     {
+      "platform": "android",
+      "key": "home_card_saved",
+      "translations": {
+        "ro": "Card salvat",
+        "en": "Saved card",
+        "ru": "Сохранённая карта"
+      }
+    },
+    {
+      "platform": "android",
+      "key": "home_card_insert",
+      "translations": {
+        "ro": "Introdu acest card în cititor",
+        "en": "Insert this card into the reader",
+        "ru": "Вставьте эту карту в считыватель"
+      }
+    },
+    {
       "platform": "linux",
       "key": "linux_scan_file",
       "translations": {
@@ -29059,6 +30067,24 @@
       }
     },
     {
+      "platform": "linux",
+      "key": "linux_wallet_saved",
+      "translations": {
+        "ro": "Card salvat",
+        "en": "Saved card",
+        "ru": "Сохранённая карта"
+      }
+    },
+    {
+      "platform": "linux",
+      "key": "linux_wallet_insert",
+      "translations": {
+        "ro": "Introdu acest card în cititor",
+        "en": "Insert this card into the reader",
+        "ru": "Вставьте эту карту в считыватель"
+      }
+    },
+    {
       "platform": "windows",
       "key": "demo_mcp_unavailable",
       "translations": {
@@ -29110,6 +30136,24 @@
         "ro": "Recunoașterea textului nu este disponibilă. Introdu datele manual.",
         "en": "Text recognition is unavailable. Enter the details manually.",
         "ru": "Распознавание текста недоступно. Введите данные вручную."
+      }
+    },
+    {
+      "platform": "windows",
+      "key": "HomeCardSaved",
+      "translations": {
+        "ro": "Card salvat",
+        "en": "Saved card",
+        "ru": "Сохранённая карта"
+      }
+    },
+    {
+      "platform": "windows",
+      "key": "HomeCardInsert",
+      "translations": {
+        "ro": "Introdu acest card în cititor",
+        "en": "Insert this card into the reader",
+        "ru": "Вставьте эту карту в считыватель"
       }
     }
   ],

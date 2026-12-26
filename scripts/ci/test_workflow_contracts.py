@@ -4,6 +4,7 @@ import re
 import subprocess
 import textwrap
 import unittest
+import xml.etree.ElementTree as ET
 
 ROOT=Path(__file__).resolve().parents[2]
 
@@ -294,12 +295,25 @@ class WorkflowContracts(unittest.TestCase):
     def test_lifecycle_suites_remain_in_commit_ci(self):
         ci = (ROOT / '.github/workflows/ci.yml').read_text()
         for script in ('test-first-launch.ps1', 'test-demo-mode.ps1', 'test-browser-bookmarks.ps1',
-                       'test-card-page-scroll.ps1', 'test-insertion-helper.ps1'):
+                       'test-card-page-scroll.ps1', 'test-pin-change.ps1', 'test-insertion-helper.ps1'):
             self.assertIn(script, ci)
         self.assertRegex(ci, r'windows/scripts/test-browser-bookmarks\.ps1[^\n]+-WebView')
         apple = (ROOT / 'apple/scripts/run-mock-ui-tests.sh').read_text()
         for suite in ('CardCarouselUITests', 'DemoModeUITests', 'ProtectionFlowUITests', 'DocumentsUITests', 'FloatingActionUITests'):
             self.assertIn(suite, apple)
+
+    def test_codeql_can_build_the_probe_with_its_shared_debug_scheme(self):
+        probe = ROOT / 'probes/ios-certificate'
+        workspace = ET.parse(probe / 'CertificateProbe.xcworkspace/contents.xcworkspacedata')
+        self.assertIsNotNone(workspace.find("FileRef[@location='group:CertificateProbe.xcodeproj']"))
+        project = probe / 'CertificateProbe.xcodeproj'
+        scheme = ET.parse(project / 'xcshareddata/xcschemes/CertificateProbe.xcscheme')
+        self.assertIsNotNone(scheme.find(".//BuildActionEntry/BuildableReference[@BlueprintName='CertificateProbe']"))
+        self.assertIsNotNone(scheme.find("LaunchAction[@buildConfiguration='Debug']"))
+        # A successful Xcode build replaces CodeQL's previous SwiftPM fallback.
+        for config in (probe / 'project.yml', project / 'project.pbxproj'):
+            self.assertIn('swift build --package-path', config.read_text())
+            self.assertIn('$SRCROOT/../../apple', config.read_text())
 
     def test_ios_runs_after_macos_without_requiring_macos_success(self):
         ci = (ROOT / '.github/workflows/ci.yml').read_text()
@@ -313,7 +327,7 @@ class WorkflowContracts(unittest.TestCase):
         ios = ci.split('\n  ios-app:', 1)[1].split('\n  linux:', 1)[0]
         self.assertIn('\n    timeout-minutes: 90\n', ios)
         self.assertIn('family: [iPhone, iPad]', ios)
-        self.assertIn('max-parallel: 1', ios)
+        self.assertIn('\n      max-parallel: 2\n', ios)
         self.assertIn('fail-fast: false', ios)
         self.assertIn('"${{ matrix.family }}"', ios)
         self.assertIn('name: ios-ui-${{ matrix.family }}-${{ github.sha }}', ios)

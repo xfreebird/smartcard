@@ -1,31 +1,28 @@
 import CAdwaita
 import Foundation
 
-/// Horizontally scrollable card selector. Every inserted card remains discoverable, with
-/// an accent outline on the signing card. Mouse/touch scrolling and arrow keys select cards.
+/// A native swipe carousel. The Sign page can also browse disconnected
+/// accounts. Management and the bridge keep their own live reader selection.
 final class CardWallet {
     let root: Widget
     private let controller: AppController
     private let opensDetailsOnSelectedCard: Bool
     private let stack: OpaquePointer
-    private let list: Widget
     private let carousel: Widget
     private let previousButton: Widget
     private let nextButton: Widget
-    private var hovering = false
     private let pageDots: Widget
-    private let leadingSpace: Widget
-    private let trailingSpace: Widget
-    private var centeredReader: String?
-    private var viewportWidth: Int32 = 0
-    private var centerAfterFrames = 0
+    private let guidance: Widget
     private let placeholder: PlaceholderCard
     private let popover: Widget
-    private var items: [CardItem] = []
-    private var keys: [String] = []
+    private var items = [CardItem]()
+    private var dots = [Widget]()
+    private var pages = [SigningWallet.Page]()
     private var compact = false
-    private var expanded = false
+    private var rendering = false
+    private var aligning = false
     private var lastSelected: String?
+
     /// Reader whose context menu is open.
     private var menuReader: String?
     private let selectAction: OpaquePointer    // "s": "Semnează cu …" in the context menu
@@ -34,14 +31,6 @@ final class CardWallet {
     init(controller: AppController, opensDetailsOnSelectedCard: Bool = true) {
         self.controller = controller
         self.opensDetailsOnSelectedCard = opensDetailsOnSelectedCard
-
-        list = hbox(spacing: 12, classes: ["wallet-list"])
-        leadingSpace = gtk_box_new(GTK_ORIENTATION_HORIZONTAL, 0)!
-        trailingSpace = gtk_box_new(GTK_ORIENTATION_HORIZONTAL, 0)!
-        _ = g_object_ref_sink(leadingSpace.raw)
-        _ = g_object_ref_sink(trailingSpace.raw)
-        gtk_widget_set_halign(list, GTK_ALIGN_CENTER)
-        setAccessibleLabel(list, L10n.text(.linux_signing_card))
 
         placeholder = PlaceholderCard()
         gtk_widget_set_halign(placeholder.root, GTK_ALIGN_CENTER)
@@ -52,21 +41,13 @@ final class CardWallet {
         gtk_stack_set_transition_type(stack, GTK_STACK_TRANSITION_TYPE_CROSSFADE)
         gtk_stack_set_vhomogeneous(stack, 0)
         gtk_stack_set_interpolate_size(stack, 1)
-        carousel = gtk_scrolled_window_new()!
-        // Show a complete card in the centered viewport; dots select the other cards.
-        gtk_widget_set_margin_start(carousel, 24)
-        gtk_widget_set_margin_end(carousel, 24)
-        gtk_widget_set_halign(carousel, GTK_ALIGN_CENTER)
-        // Dots and arrows show the position; an overlay scrollbar would cross the card's bottom edge.
-        // EXTERNAL preserves horizontal scrolling and the bounded viewport without drawing that bar.
-        gtk_scrolled_window_set_policy(carousel.opaque, GTK_POLICY_EXTERNAL, GTK_POLICY_NEVER)
-        gtk_scrolled_window_set_propagate_natural_width(carousel.opaque, 1)
-        gtk_scrolled_window_set_max_content_width(carousel.opaque, 444)
-        gtk_scrolled_window_set_min_content_width(carousel.opaque, 444)
-        gtk_scrolled_window_set_propagate_natural_height(carousel.opaque, 1)
-        gtk_scrolled_window_set_child(carousel.opaque, list)
+        carousel = adw_carousel_new()!
+        setAccessibleLabel(carousel, L10n.text(.linux_signing_card))
+        adw_carousel_set_allow_mouse_drag(carousel.opaque, 1)
+        adw_carousel_set_allow_scroll_wheel(carousel.opaque, 0)
+        adw_carousel_set_reveal_duration(carousel.opaque, 0)
+        gtk_widget_set_overflow(carousel, GTK_OVERFLOW_HIDDEN)
         let cardOverlay = gtk_overlay_new()!
-        gtk_widget_set_halign(cardOverlay, GTK_ALIGN_CENTER)
         gtk_overlay_set_child(cardOverlay.opaque, carousel)
         previousButton = gtk_button_new_from_icon_name("go-previous-symbolic")!
         nextButton = gtk_button_new_from_icon_name("go-next-symbolic")!
@@ -75,21 +56,27 @@ final class CardWallet {
             addClasses(button, ["circular", "card-disclosure"])
             gtk_widget_set_halign(button, alignment)
             gtk_widget_set_valign(button, GTK_ALIGN_CENTER)
-            gtk_widget_set_margin_start(button, 20)
-            gtk_widget_set_margin_end(button, 20)
+            gtk_widget_set_margin_start(button, 8)
+            gtk_widget_set_margin_end(button, 8)
             gtk_widget_set_size_request(button, 32, 32)
             setAccessibleLabel(button, title)
             setVisible(button, false)
             gtk_overlay_add_overlay(cardOverlay.opaque, button)
         }
-        gtk_stack_add_named(stack, cardOverlay, "cards")
+        let clamp = adw_clamp_new()!
+        adw_clamp_set_maximum_size(clamp.opaque, 484)
+        adw_clamp_set_tightening_threshold(clamp.opaque, 444)
+        adw_clamp_set_child(clamp.opaque, cardOverlay)
+        gtk_stack_add_named(stack, clamp, "cards")
         gtk_stack_add_named(stack, placeholder.root, "placeholder")
 
         pageDots = hbox(spacing: 0)
         gtk_widget_set_halign(pageDots, GTK_ALIGN_CENTER)
         gtk_widget_set_margin_top(pageDots, 2)
         gtk_widget_set_margin_bottom(pageDots, 2)
-        root = vbox(spacing: 0, classes: ["wallet"], [stack.widget, pageDots])
+        guidance = label(L10n.text(.linux_wallet_insert), classes: ["dim-label"], xalign: 0.5, wrap: true)
+        gtk_widget_set_margin_bottom(guidance, 6)
+        root = vbox(spacing: 0, classes: ["wallet"], [stack.widget, pageDots, guidance])
         gtk_widget_set_margin_bottom(root, 6)
 
         // Context menu: actions live on the wallet (`wallet.*`); the popover is a child of `root`.
@@ -105,16 +92,19 @@ final class CardWallet {
         popover = gtk_popover_menu_new_from_model(nil)!
         gtk_widget_set_parent(popover, root)
 
-        let motion = gtk_event_controller_motion_new()!
-        onMotionEnter(motion) { [weak self] in self?.hovering = true; self?.updateArrows() }
-        onSignal(motion, "leave") { [weak self] in self?.hovering = false; self?.updateArrows() }
-        gtk_widget_add_controller(cardOverlay, motion)
+        onSignal(carousel, "notify::position") { [weak self] _ in self?.fadeNeighbours() }
+        onCarouselPageChanged(carousel) { [weak self] index in
+            guard let self, !self.rendering, !self.aligning, self.pages.indices.contains(index),
+                  self.pages[index].key != self.lastSelected else { return }
+            self.select(index)
+        }
         onSignal(previousButton, "clicked") { [weak self] in self?.selectAdjacent(-1) }
         onSignal(nextButton, "clicked") { [weak self] in self?.selectAdjacent(1) }
 
         onSignal(selectAction, "activate") { [weak self] value in
-            guard let value else { return }
-            self?.controller.selectCard(String(cString: g_variant_get_string(OpaquePointer(value), nil)))
+            guard let self, let value, self.canNavigate else { return }
+            let reader = String(cString: g_variant_get_string(OpaquePointer(value), nil))
+            self.controller.selectCard(reader)
         }
         onSignal(rereadAction, "activate") { [weak self] _ in
             guard let self, let reader = self.menuReader else { return }
@@ -132,27 +122,13 @@ final class CardWallet {
             onSignal(root, "destroy") { g_signal_handler_disconnect(manager.raw, handler) }
         }
 
-        onFrame(root) { [weak self] in self?.centerSelection() }
         controller.observe { [weak self] in self?.render() }
-    }
-
-    deinit {
-        g_object_unref(leadingSpace.raw)
-        g_object_unref(trailingSpace.raw)
     }
 
     /// Narrow windows use compact cards.
     func setCompact(_ on: Bool) {
         guard on != compact else { return }
         compact = on
-        viewportWidth = 0
-        let width = on
-            ? CardArt.compact.width + 2 * CardItem.margin.start
-            : 444
-        // Clear the old minimum before lowering the maximum when the window narrows.
-        gtk_scrolled_window_set_min_content_width(carousel.opaque, -1)
-        gtk_scrolled_window_set_max_content_width(carousel.opaque, width)
-        gtk_scrolled_window_set_min_content_width(carousel.opaque, width)
         items.forEach { $0.setCompact(on) }
         placeholder.setCompact(on)
         render()
@@ -160,202 +136,202 @@ final class CardWallet {
 
     // MARK: - Rendering
 
-    private func render() {
-        let c = controller
-        let cards = c.cards
-        while let child = gtk_widget_get_first_child(pageDots) { gtk_box_remove(pageDots.cast(), child) }
-        setVisible(pageDots, cards.count > 1)
-        if cards.count > 1 {
-            for card in cards {
-                let dot = gtk_button_new_with_label("●")!
-                addClasses(dot, ["flat", card.reader == c.selectedCard?.reader ? "accent" : "dim-label"])
-                addClasses(dot, ["wallet-dot"])
-                setAccessibleLabel(dot, card.certificate?.holder ?? card.reader)
-                onSignal(dot, "clicked") { [weak self] in self?.controller.selectCard(card.reader) }
-                gtk_box_append(pageDots.cast(), dot)
-            }
-        }
-        updateArrows()
+    private var wallet: SigningWallet {
+        opensDetailsOnSelectedCard ? controller.signingWallet
+            : SigningWallet(readers: controller.cards, active: controller.selectedCard)
+    }
 
-        guard !cards.isEmpty else {
-            if !items.isEmpty { rebuild([]) }
-            expanded = false
+    private var canNavigate: Bool {
+        !controller.isSigning && !controller.bridgeSigning && !controller.identityCards.busy
+            && (!opensDetailsOnSelectedCard || !controller.usesPhone)
+    }
+
+    private func render() {
+        rendering = true
+        defer { rendering = false }
+        let state = wallet
+        let rebuildNeeded = pages.map(\.key) != state.pages.map(\.key)
+        pages = state.pages
+        if rebuildNeeded {
+            rebuild()
+            if !pages.isEmpty { alignAfterLayout() }
+        }
+        let multiple = pages.count > 1
+        for widget in [pageDots, previousButton, nextButton] { setVisible(widget, multiple) }
+        let saved: Bool
+        if case .saved = state.selected { saved = true } else { saved = false }
+        setVisible(guidance, saved)
+        guard let selected = state.selected, let current = pages.firstIndex(of: selected) else {
             lastSelected = nil
-            placeholder.show(content: .init(status: c.status), retry: { [weak self] in self?.controller.retryCard() })
+            placeholder.show(content: .init(status: controller.status), retry: { [weak self] in self?.controller.retryCard() })
             gtk_stack_set_visible_child_name(stack, "placeholder")
             return
         }
 
-        if cards.map(\.key) != keys { rebuild(cards) }
-        if cards.count < 2 { expanded = false }
         gtk_stack_set_visible_child_name(stack, "cards")
-        layout(animated: false)
-
-        let selected = c.selectedCard?.reader
-        if let selected, let previous = lastSelected, selected != previous, gtk_widget_get_mapped(root) != 0,
-           let holder = c.selectedCard?.certificate?.holder {
-            announce(root, localized(.ui_signing_with_the_card_of_value, holder))
+        let enabled = canNavigate
+        setSensitive(previousButton, enabled && current > 0)
+        setSensitive(nextButton, enabled && current + 1 < pages.count)
+        adw_carousel_set_interactive(carousel.opaque, !aligning && enabled && multiple ? 1 : 0)
+        let directory = controller.identityCards
+        let accounts = Dictionary(grouping: pages.compactMap(\.account), by: { $0 })
+        for (index, page) in pages.enumerated() {
+            let active = index == current
+            let item = items[index]
+            let details = active ? page.details(in: directory) : nil
+            var action: CardIdentityOverlay.Action?
+            if active, let id = page.account {
+                if details != nil { action = .view }
+                else if directory.hasSaved(for: id) { action = .unlock }
+                else if case .reader = page { action = .read }
+            }
+            let busy = active && (controller.isSigning || controller.bridgeSigning)
+            var content = page.content(index: index, count: pages.count, busy: busy, selected: active, details: details)
+            content.face.documentExpiry = details.map { CardDates.display($0.document.expiryDate, birth: false) }
+            content.face.reservesDetails = action != nil
+            if let account = page.account, accounts[account]?.count ?? 0 > 1 {
+                content.label += ", " + item.reader
+                content.tooltip = item.reader
+            } else {
+                content.face.carousel = opensDetailsOnSelectedCard
+            }
+            content.face.chosen = !opensDetailsOnSelectedCard && active && multiple
+            content.expanded = !opensDetailsOnSelectedCard && multiple
+            item.update(content)
+            item.identity.show(action: action, portrait: details?.document.portrait, enabled: enabled, decode: identityTexture)
+            if multiple {
+                let dot = dots[index]
+                setClass(dot, "accent", active)
+                setClass(dot, "dim-label", !active)
+                setAccessibleLabel(dot, content.label)
+                setAccessibleState(dot, GTK_ACCESSIBLE_STATE_SELECTED, active)
+                setSensitive(dot, enabled)
+            }
+            if active && lastSelected != nil && selected.key != lastSelected && gtk_widget_get_mapped(root) != 0 {
+                announce(root, content.label)
+            }
         }
-        lastSelected = selected
+        if !aligning && lastSelected != selected.key {
+            adw_carousel_scroll_to(carousel.opaque, items[current].root, gtk_widget_get_mapped(root))
+        }
+        lastSelected = selected.key
+        fadeNeighbours()
     }
 
-    private func updateArrows() {
-        let cards = controller.cards
-        let index = cards.firstIndex { $0.reader == controller.selectedCard?.reader } ?? 0
-        let show = hovering && cards.count > 1
-        setVisible(previousButton, show)
-        setVisible(nextButton, show)
-        setSensitive(previousButton, index > 0 && !controller.isSigning && !controller.bridgeSigning)
-        setSensitive(nextButton, index + 1 < cards.count && !controller.isSigning && !controller.bridgeSigning)
+    /// New pages have no snap points until GTK allocates them. An early
+    /// scroll can silently leave the wrong face over the selected reader.
+    private func alignAfterLayout() {
+        guard !aligning else { return }
+        aligning = true
+        gtk_widget_set_opacity(carousel, 0)
+        afterLayout(carousel) { [weak self] in
+            guard let self else { return }
+            if let index = self.pages.firstIndex(where: { $0.key == self.lastSelected }) {
+                adw_carousel_scroll_to(self.carousel.opaque, self.items[index].root, 0)
+            }
+            self.aligning = false
+            gtk_widget_set_opacity(self.carousel, 1)
+            adw_carousel_set_interactive(self.carousel.opaque, self.canNavigate && self.pages.count > 1 ? 1 : 0)
+        }
+    }
+
+    private func fadeNeighbours() {
+        let position = adw_carousel_get_position(carousel.opaque)
+        for (index, item) in items.enumerated() {
+            gtk_widget_set_opacity(item.root, 1 - min(1, abs(position - Double(index))) * 0.55)
+        }
+    }
+
+    private func rebuild() {
+        gtk_popover_popdown(popover.cast())
+        menuReader = nil
+        let previous = items
+        items.removeAll()
+        for item in previous { adw_carousel_remove(carousel.opaque, item.root) }
+        for dot in dots { gtk_box_remove(pageDots.cast(), dot) }
+        dots.removeAll()
+        for (index, page) in pages.enumerated() {
+            let reader: String
+            if case .reader(let slot) = page { reader = slot.reader } else { reader = "" }
+            let item = CardItem(reader: reader, compact: compact)
+            gtk_widget_set_hexpand(item.root, 0)
+            gtk_widget_set_halign(item.root, GTK_ALIGN_CENTER)
+            onSignal(item.identity.button, "clicked") { [weak self] in self?.showDetails(index) }
+            onSignal(item.button, "clicked") { [weak self] in self?.cardClicked(index) }
+            if case .reader = page {
+                item.onMenu = { [weak self, weak item] x, y in
+                    guard let self, let item else { return }
+                    self.openMenu(for: item, x: x, y: y)
+                }
+            }
+            adw_carousel_append(carousel.opaque, item.root)
+            items.append(item)
+            if pages.count > 1 {
+                let dot = gtk_button_new_with_label("●")!
+                addClasses(dot, ["flat", "wallet-dot"])
+                onSignal(dot, "clicked") { [weak self] in self?.select(index) }
+                gtk_box_append(pageDots.cast(), dot)
+                dots.append(dot)
+            }
+        }
+    }
+
+    private func select(_ index: Int) {
+        guard canNavigate, pages.indices.contains(index), wallet.pages == pages else { return }
+        if opensDetailsOnSelectedCard {
+            controller.selectSigningPage(pages[index])
+        } else if case .reader(let slot) = pages[index] {
+            controller.selectCard(slot.reader)
+        }
     }
 
     private func selectAdjacent(_ delta: Int) {
-        let cards = controller.cards
-        guard !controller.isSigning, !controller.bridgeSigning,
-              let current = cards.firstIndex(where: { $0.reader == controller.selectedCard?.reader }) else { return }
-        let next = current + delta
-        guard cards.indices.contains(next) else { return }
-        controller.selectCard(cards[next].reader)
+        guard let current = pages.firstIndex(where: { $0 == wallet.selected }) else { return }
+        select(current + delta)
     }
 
-    /// Faces, disclosure, outline and which cards are revealed. `animated`: the user expanded or collapsed the list
-    /// (a selection change while collapsed swaps the card without a slide).
-    private func layout(animated: Bool) {
-        let cards = controller.cards
-        let selected = controller.selectedCard?.reader
-        let busy = controller.isSigning || controller.bridgeSigning
-        for (index, (item, card)) in zip(items, cards).enumerated() {
-            let isSelected = card.reader == selected
-            var content = CardItemContent(card: card, index: index, count: cards.count, busy: busy && isSelected,
-                                          selected: isSelected, expanded: true)
-            let id = card.certificate?.sha1Hex
-            content.face.documentExpiry = id.flatMap { controller.identityCards.expiry(for: $0) }
-            content.face.reservesDetails = id != nil && isSelected
-            content.face.chosen = isSelected && cards.count > 1
-            item.update(content)
-            item.identity.display(controller, id: id, selected: isSelected)
-            item.setRevealed(true, animated: false)
+    private func showDetails(_ index: Int) {
+        guard canNavigate, pages.indices.contains(index), pages[index] == wallet.selected,
+              let id = pages[index].account, let parent = gtk_widget_get_root(root)?.widget else { return }
+        if case .saved = pages[index] {
+            guard controller.identityCards.hasSaved(for: id) || pages[index].details(in: controller.identityCards) != nil
+            else { return }
         }
+        IdentitySheet(controller, phone: false, id: id).present(parent, open: true)
     }
 
-    private func setExpanded(_ on: Bool) {
-        guard on != expanded, controller.cards.count > 1 || !on else { return }
-        expanded = on
-        layout(animated: true)
-        if !on, let item = items.first(where: { $0.reader == controller.selectedCard?.reader }) {
-            gtk_widget_grab_focus(item.button)
-        }
-    }
-
-    private func centerSelection() {
-        guard let selected = controller.selectedCard?.reader,
-              let item = items.first(where: { $0.reader == selected }) else { return }
-        let width = gtk_widget_get_width(carousel)
-        guard width > 0 else { return }
-        if viewportWidth != width || centeredReader != selected {
-            viewportWidth = width
-            centeredReader = selected
-            let cardWidth = compact ? CardArt.compact.width : CardArt.large.width
-            let inset = max(0, (width - cardWidth) / 2 - 12 - CardItem.margin.start)
-            gtk_widget_set_size_request(leadingSpace, inset, 1)
-            gtk_widget_set_size_request(trailingSpace, inset, 1)
-            centerAfterFrames = 2
-        }
-        guard centerAfterFrames > 0 else { return }
-        centerAfterFrames -= 1
-        guard centerAfterFrames == 0 else { return }
-        var bounds = graphene_rect_t()
-        guard gtk_widget_compute_bounds(item.root, list, &bounds) != 0 else { return }
-        let adjustment = gtk_scrolled_window_get_hadjustment(carousel.opaque)!
-        let desired = Double(bounds.origin.x + bounds.size.width / 2) - Double(width) / 2
-        let maximum = max(0, gtk_adjustment_get_upper(adjustment) - gtk_adjustment_get_page_size(adjustment))
-        gtk_adjustment_set_value(adjustment, min(maximum, max(0, desired)))
-    }
-
-    /// The set of inserted cards changed: one item per card, in reader order.
-    private func rebuild(_ cards: [CardSlot]) {
-        for item in items { gtk_box_remove(list.cast(), item.root) }
-        if gtk_widget_get_parent(leadingSpace) != nil { gtk_box_remove(list.cast(), leadingSpace) }
-        if gtk_widget_get_parent(trailingSpace) != nil { gtk_box_remove(list.cast(), trailingSpace) }
-        append(list, leadingSpace)
-        items = cards.map { card in
-            let item = CardItem(reader: card.reader, compact: compact)
-            onSignal(item.identity.button, "clicked") { [weak self] in
-                guard let self, self.controller.selectedCard?.reader == card.reader,
-                      let parent = gtk_widget_get_root(self.root)?.widget else { return }
-                showIdentityDetails(parent: parent, controller: self.controller, usingPhone: false)
-            }
-            onSignal(item.button, "clicked") { [weak self] in self?.cardClicked(card.reader) }
-            onSignal(item.disclosure, "clicked") { [weak self] in
-                guard let self else { return }
-                self.setExpanded(!self.expanded)
-            }
-            item.onMenu = { [weak self, weak item] x, y in
-                guard let self, let item else { return }
-                self.openMenu(for: item, x: x, y: y)
-            }
-            append(list, item.root)
-            return item
-        }
-        append(list, trailingSpace)
-        centeredReader = nil
-        keys = cards.map(\.key)
-    }
-
-    /// Pick another card in place. Only the signing wallet opens details for the selected card;
-    /// the card-management wallet already displays those details below it.
-    private func cardClicked(_ reader: String) {
-        if reader != controller.selectedCard?.reader {
-            controller.selectCard(reader)
+    private func cardClicked(_ index: Int) {
+        guard canNavigate, pages.indices.contains(index) else { return }
+        if pages[index] != wallet.selected {
+            select(index)
         } else if opensDetailsOnSelectedCard {
-            _ = gtk_widget_activate_action_variant(root, "app.page", g_variant_new_string("card"))
+            switch pages[index] {
+            case .reader:
+                _ = gtk_widget_activate_action_variant(root, "app.page", g_variant_new_string("card"))
+            case .saved:
+                select(index)
+                showDetails(index)
+            }
         }
     }
 
-    // MARK: - Keyboard (collapsed ←/→ Home/End switch cards; expanded ↑/↓ move, Escape collapses; Menu / Shift+F10)
+    // MARK: - Keyboard
 
     private func keyPressed(_ keyval: UInt32, _ modifiers: UInt32) -> Bool {
-        guard !items.isEmpty else { return false }
+        guard let current = pages.firstIndex(where: { $0 == wallet.selected }) else { return false }
+        let target: Int
         switch keyval {
-        case 0xff67:                                     // Menu
-            return openMenuForFocusedCard()
-        case 0xffc7 where modifiers & 1 != 0:            // Shift+F10
-            return openMenuForFocusedCard()
-        default:
-            break
-        }
-        if expanded {
-            let focused = items.firstIndex { gtk_widget_has_focus($0.button) != 0 || gtk_widget_has_focus($0.disclosure) != 0 }
-            switch keyval {
-            case 0xff1b:                                 // Escape
-                setExpanded(false)
-                return true
-            case 0xff52, 0xff97:                         // Up, KP_Up
-                guard let index = focused, index > 0 else { return true }
-                gtk_widget_grab_focus(items[index - 1].button)
-                return true
-            case 0xff54, 0xff99:                         // Down, KP_Down
-                let next = focused.map { $0 + 1 } ?? 0
-                guard next < items.count else { return true }
-                gtk_widget_grab_focus(items[next].button)
-                return true
-            default:
-                return false
-            }
-        }
-        let current = items.firstIndex { $0.reader == controller.selectedCard?.reader } ?? 0
-        var target: Int?
-        switch keyval {
-        case 0xff51, 0xff96: target = current - 1        // Left, KP_Left
-        case 0xff53, 0xff98: target = current + 1        // Right, KP_Right
-        case 0xff50, 0xff95: target = 0                  // Home, KP_Home
-        case 0xff57, 0xff9c: target = items.count - 1    // End, KP_End
+        case 0xff67: return openMenuForFocusedCard()                 // Menu
+        case 0xffc7 where modifiers & 1 != 0: return openMenuForFocusedCard()  // Shift+F10
+        case 0xff51, 0xff96: target = current - 1                     // Left, KP_Left
+        case 0xff53, 0xff98: target = current + 1                     // Right, KP_Right
+        case 0xff50, 0xff95: target = 0                               // Home, KP_Home
+        case 0xff57, 0xff9c: target = items.count - 1                 // End, KP_End
         default: return false
         }
-        guard let index = target, items.indices.contains(index) else { return true }   // at the edge: swallow
-        controller.selectCard(items[index].reader)
-        layout(animated: false)
-        gtk_widget_grab_focus(items[index].button)
+        guard canNavigate, items.indices.contains(target) else { return true }
+        select(target)
+        gtk_widget_grab_focus(items[target].button)
         return true
     }
 
@@ -368,6 +344,7 @@ final class CardWallet {
     // MARK: - Context menu ("Recitește cardul", the other cards as "Semnează cu {holder}")
 
     private func openMenu(for item: CardItem, x: Double?, y: Double?) {
+        guard canNavigate, !item.reader.isEmpty else { return }
         menuReader = item.reader
         let menu = g_menu_new()
         let this = g_menu_new()

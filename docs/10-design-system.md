@@ -7,13 +7,12 @@ rules supersede the older mobile configuration layout and floating-action guidan
 
 - One prominent action for the current stage: Choose a document, then Continue to the PIN.
   The selected file becomes the focus after import; the large illustration collapses away.
-- NFC is the default where supported. The method and known NFC identity stay in compact
-  choices, available even with a reader connected. Selecting Reader reveals connection,
-  insertion and card-reading guidance inline on Sign and Card. Connected identities use the
-  existing card carousel, with a swipe hint for multiple cards; no extra picker is required.
-- NFC uses a blue identity-card illustration; Reader shows its live card information instead.
-  Both share neutral surfaces, rounded rows and spacing. Android uses the brand palette by
-  default instead of wallpaper colors. The Continue hint reflects a missing reader/card.
+- NFC is the default where supported. On Sign, swipe to a saved identity or the blue
+  illustration for another card. Choosing a document keeps the selection in the compact
+  review controls. Selecting Reader reveals the connected and saved cards with inline
+  guidance for the selected card. Both methods remain available with a reader attached.
+- Both methods share neutral surfaces, rounded rows and spacing. Android uses the brand
+  palette by default. The Continue hint reflects a missing reader or card.
 - How it works explains the three steps on demand. Card management does not repeat a signing
   stepper. Certificate details and saved PINs open as secondary destinations.
 - The primary action remains above the bottom navigation, including larger text sizes.
@@ -212,27 +211,22 @@ Normalized layout (W = card width, H = W / 1.586, corner radius 0.045 W, origin 
 Typography: the system font everywhere (SF / Roboto / Segoe UI Variable / Cantarell–Inter); sizes are relative to W so the
 face scales from the popover (W ≈ 288) to phone width. Text uses fixed dark colors, never the theme's label color.
 
-**Card + selector = one component (UX-10, revised).** There is no picker, menu, dots or carousel outside the card.
-Collapsed, the component shows the *selected* card. With more than one card, a **disclosure button** sits inside the
-card at the right edge, vertically centred:
+**Sign carousel (UX-10).** Keep the current card centered and show a narrow slice of each
+available neighbor. Swipe horizontally to move one place. Dots show position and provide direct
+selection. Wider layouts include previous and next arrows. Keep the first and last cards centered
+with no wraparound. A single card uses its full width without navigation controls.
 
-* **Collapsed → expanded:** the chevron (pointing right) turns to point down and the component expands *in place* into a
-  vertical list of **every** inserted card, each drawn at exactly the same size as the collapsed card (same face,
-  same status strip), in reader order, 10–12 pt apart. The selected card carries the accent focus ring, and its status
-  strip reads "✓ Folosit pentru semnare" in the brand blue instead of "Pregătit pentru semnare" (no separate badge:
-  every other spot collides with the headings, chip or portrait); the disclosure button stays on it.
-* **Pick:** tap/click any card in the list → it becomes the signing card and the list collapses back to it (spring /
-  ease-out 250 ms, no motion with Reduce Motion). The disclosure button, Escape or a click on the selected card collapse
-  without changing anything.
-* **Keyboard:** the disclosure button is focusable (Space/Enter toggles); ←/→ on the collapsed card still switch to the
-  previous/next card; ↑/↓ move between cards in the expanded list.
-* **Context menu / long press** (unchanged): "Recitește cardul", plus "Semnează cu {holder}" for the other cards.
-* With one card there is no disclosure button; with none, the component is the empty-state card (§0.2 rules).
-* Containers grow with it: the menu-bar popover / tray flyout gets taller, forms/lists push the content below down.
+| State on Sign | What the user sees | What selection does |
+| --- | --- | --- |
+| Card in a reader | Live reader status, including reading or failure | A ready card can sign. A registered card appears once when connected. |
+| Saved card outside the reader | A saved label and an instruction to connect or insert the card | The user can prepare a document. Signing waits for the matching card. |
+| NFC on mobile | Registered signing cards and an option to use another card | Select a certificate for document signing or require a new presentation. Swiping never starts a scan. |
 
-Accessibility: collapsed, the card is one element "{holder}, card de identitate, valabil până la …, {i} din {n}",
-adjustable (increment/decrement = next/previous card); the disclosure button is "Alege cardul ({n} carduri)" with
-expanded/collapsed state. Expanded, each card is a button "Semnează cu {holder}" and the selected one reports *selected*.
+Only public certificate metadata or the existing account reference belongs on a locked card.
+A saved photo still follows the platform's unlock rules. The Linux directory keeps account references,
+so a locked copy can show its short reference. Selecting a saved card does not expose a PIN, change
+a default in Settings, or give a browser or automation client permission to sign. Keep reader-only
+PIN changes tied to the current insertion. A paired phone remains a separate signing method.
 
 **Tray / menu bar (UX-11).** The glyph follows the menu-bar convention (GitHub's, for one): a **solid disc with the
 signature cut out**, so the bar shows through the signature; macOS draws it in `labelColor` with SF Symbol

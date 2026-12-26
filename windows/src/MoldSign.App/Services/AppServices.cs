@@ -438,6 +438,45 @@ public sealed partial class AppServices : IAsyncDisposable
         finally { Interlocked.Decrement(ref _activeOperations); }
     }
 
+    // MARK: - PIN change
+
+    /// <summary>
+    /// Changes the PIN of the selected card (<see cref="CardPinChange.Run"/>): nothing is retried, and a PIN saved
+    /// for this card follows the PIN that signs. <paramref name="progress"/> runs on the UI thread.
+    /// </summary>
+    public async Task<PinChangeOutcome> ChangeCardPinAsync(CardPinChangeTarget target, string current, string replacement,
+                                                          Action<PinChangeStep> progress)
+    {
+        if (_disposed || UsePhone || IsOperationActive) return new PinChangeOutcome(PinChangeEnd.Unavailable);
+        if (!target.Matches(State.SelectedCard, UsePhone, IsDemo))
+            return new PinChangeOutcome(PinChangeEnd.Failed, Failure: CardErrorKind.CardChanged);
+        var reader = target.Reader;
+        var certificate = target.Certificate;
+        void Report(PinChangeStep step) => _ui.TryEnqueue(() => { if (!_disposed) progress(step); });
+        var demo = IsDemo;
+        SetBusy(true);
+        try
+        {
+            var outcome = await Task.Run(() => CardPinChange.Run(current, replacement, certificate.Sha1, Pins, () => demo
+                ? CardPinChange.Simulate(Report, TimeSpan.FromMilliseconds(300))   // fictional cards: nothing is sent
+                : Signing.ChangePin(current, replacement, reader, certificate.Sha1, Report, certificate.Der)));
+            if (outcome.Succeeded) Consent.LastRemainingAttempts = null;
+            else if (outcome.WrongCurrentPin) Consent.LastRemainingAttempts = outcome.Stop?.RemainingAttempts;
+            // Another card sits in the reader now: read it, so the user sees whose PIN would change.
+            else if (outcome.Failure == CardErrorKind.CardChanged) RereadCards(reader);
+            return outcome;
+        }
+        catch (Exception e)
+        {
+            AppLog.Error(e);
+            return new PinChangeOutcome(PinChangeEnd.Failed);
+        }
+        finally
+        {
+            SetBusy(false);
+        }
+    }
+
     // MARK: - Signing
 
     /// <summary>Tray flyout "Semnează…": each file in its default format (PDF → PAdES-T, others → XAdES-T detached).</summary>

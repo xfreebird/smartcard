@@ -18,7 +18,7 @@ public class CliCapabilitiesTests
         Assert.True(root.GetProperty("ok").GetBoolean());
         var data = root.GetProperty("data");
         Assert.Equal("windows", data.GetProperty("platform").GetString());
-        Assert.Equal(new[] { "capabilities", "help", "version", "readers", "cert", "card", "sign", "xades", "verify", "sign-hex", "cms-for-hash", "encrypt", "decrypt", "encryption-certs", "remove-file", "probe" },
+        Assert.Equal(new[] { "capabilities", "help", "version", "readers", "cert", "card", "pin", "sign", "xades", "verify", "sign-hex", "cms-for-hash", "encrypt", "decrypt", "encryption-certs", "remove-file", "probe" },
             data.GetProperty("commands").EnumerateArray().Select(v => v.GetString()));
         Assert.Equal(new[] { "capabilities", "verify" },
             data.GetProperty("structuredOutputCommands").EnumerateArray().Select(v => v.GetString()));

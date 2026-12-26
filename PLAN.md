@@ -852,6 +852,27 @@ PDF and a batch by approving on the phone and holding the card to it. The PIN is
 - [x] PS-14 Privacy policy, store review notes and the three user guides describe Bluetooth use and the phone flow: `docs/privacy-policy.txt` (and its copy for the site), the website's privacy pages in three languages, the Apple, Microsoft and Google review notes, and a closing section in each app guide's signing page (computers: "Sign with the card on your phone"; phones and tablets: "Sign on a computer"), in English, Romanian and Russian. Left to the owner: the policy's effective date and the console answers (Bluetooth, Android camera and "Nearby devices", Data Safety / App Privacy). The guide sections are text only until PS-15
 - [ ] PS-15 Demo phone for UI validation and store screenshots (the choice is hidden in demo mode today); then illustrate the phone sections of the guides (Windows task pages must carry numbered captures, which is why the section sits in the signing page)
 
+### Phase PIN: change the card's PIN (docs/09 §3.2b, D-23)
+
+Exit criteria: the owner changes the PIN of their own card in a reader from one of the apps; the app, the command
+line and the vendor suite all sign with the new PIN afterwards; a change stopped on purpose is finished by a second
+run. **Release gate: nothing of this phase ships before PIN-09 and PIN-10.**
+
+`[~]` marks work in progress. Only simulated cards have run eSemnBun's PIN change.
+
+- [~] PIN-01 Swift core (`Card/PINManagement.swift`): `readPINStatus` (counters by GET DATA, no try spent), `changePIN` (certificate compared, current PIN verified once, the three PIN objects in the vendor driver's order, each change confirmed with a VERIFY of the new PIN, nothing repeated), failures that say how far the change got, resuming a change that stopped half-way. Simulated card with the three PIN objects, counters, faults before and after a command. Vectors in `spec/vectors/card-crypto.json` (`pin_status`, `pin_change`, `sm.wrap` for INS 24 and CB). CLI `pin status` and `pin change` (spec/cli.md, exit code 7)
+- [~] PIN-02 Kotlin core port (`md.moldsign.core.card.PinManagement`) with its simulated card and the same vectors
+- [~] PIN-03 C# core port (`MoldSign.Core/Card/PinManagement.cs`) and the Windows CLI commands
+- [~] PIN-04 One set of rules for what the holder is told and for a saved PIN, in all three cores (`PINChangeMessage`, `SavedPINAction`); 27 strings in Romanian, English and Russian on the four platforms. The "three attempts" wording of the apps became "too many incorrect attempts": the owner's card allows ten
+- [~] PIN-05 macOS and iOS: "Change PIN" in the card details for a card in a reader (never NFC, never a card on a phone), sheet with the current PIN, the new one and its repetition; Debug demo cards show the steps and send nothing
+- [~] PIN-06 Android: "Change PIN" beside Card details in reader help and the same sheet (`ChangePinSheet`), view-model tests
+- [~] PIN-07 GNOME: row on the Card page and `ChangePINDialog`; controller and dialog tests run under Xvfb
+- [~] PIN-08 Windows: button on the Card page and `ChangePinDialog`; the run, the field rules, the words and the saved PIN are in `MoldSign.Desktop.CardPinChange`, tested without WinUI
+- [~] PIN-09 The owner confirmed a successful MoldSign 2.4.12 change and subsequent use of the new PIN in eSemnBun. A private metadata capture confirms the seven VERIFY and CHANGE operations and their references. Additional SELECT and GET DATA calls differ from the shared vector (docs/09 §3.2b). Their targets, protected replies and short-PIN padding remain unverified. Keep the eight-character restriction.
+- [ ] PIN-10 Real-card acceptance, run by the owner only: `pin status` first, one change, signing with the new PIN in our apps and in the vendor suite, then back to the old PIN
+- [ ] PIN-11 Unblocking a blocked PIN with the PUK (the vendor suite offers it; needs its own capture). Not started
+- [ ] PIN-12 After PIN-10: user guides and website in three languages (they still say three incorrect attempts block the card, in the iPhone and iPad signing pages), screenshots, release notes
+
 ### Phase TOK: USB tokens and other signing devices
 
 The vendor suite is a generic PKCS#11 host: it loads Feitian ePass2003 (`libcastle`), SafeNet eToken/IDPrime
@@ -910,6 +931,7 @@ experimental switch that is off by default. Vendor middleware (PKCS#11, Windows 
 | D-20 | Huawei AppGallery keeps a separate Android build and listing. From 0.2.21, restore embedded eID sign-in and signing alongside the phone browser. Disclose the certificate data a website can receive for either operation. | Owner revision 2026-12-24, supersedes the external-only decision of 2026-12-16 |
 | D-21 | With browser controls restored in 0.2.21, AppGallery keeps browser data across launches. Users can clear it in the app. Earlier external-only builds cleared old WebView data on startup. | Revised with D-20 on 2026-12-24 |
 | D-22 | USB tokens use our own user-space drivers over the existing transports (PC/SC, CryptoTokenKit, Android USB CCID), not vendor middleware (PKCS#11, Windows CNG, macOS CTK), and ship behind an experimental switch that is off by default | Owner decision, 2026-11-27. One route for all five platforms (token middleware exists only for desktops), no third-party libraries in the Mac App Store build, no middleware touching the eID while its secure channel is open |
+| D-23 | The apps change the card's PIN only as the vendor suite does: all three PIN objects to one new PIN of eight digits, from a current PIN of eight characters, with the card in a reader of that device. Not over NFC, not for a card on a paired phone, and never from the browser bridge, the MCP server, the phone-signer link or Shortcuts | A change is several commands that must all reach the card: a lost NFC or Bluetooth link half-way leaves the PINs different. Eight characters are the only length for which the padded and unpadded forms the vendor driver uses are the same bytes. A web page or an agent has no business changing a PIN |
 
 ### Open (recommendation first)
 
@@ -2220,6 +2242,16 @@ The authoritative results and coverage limits are in [commit CI validation](docs
 - Stores, at the owner's request for all of them: iOS and Mac App Store 0.2.19 (222) waiting for review, released after approval; Google Play production submitted; Microsoft Store MSIX 1.2.222.0 submitted by the Release run.
 - Huawei: the owner asked to replace the 0.2.18 build under review. The publishing API cannot cancel a review (a button in AppGallery Connect); once the state read 11 (release canceled), the 0.2.19 AppGallery edition was attached, its what's-new text set and the draft submitted through the API: state 5, in review. Evidence: docs/reports/release-0.2.19-2026-12-17.md.
 
+### 2026-12-18 — Card PIN change built on `feature/card-pin-change`; not proven on a real card
+
+- The owner asked for PIN change on all platforms, on this branch, with the scope of D-23 (no unblocking yet). Phase PIN records the tasks; docs/09 §3.2b the contract.
+- How the vendor does it was read from its driver's Lua source (`re/lua_extracted/`) and from the installer image: three PIN objects (`0A` in eSIGN, `0B` in the Generic ADF, `03` under the MF), CHANGE REFERENCE DATA then VERIFY for each, counters by GET DATA. Reference `03`, which signing verifies, is the card's main PIN; PIN QSCD proper is `0A`. AGENTS.md and `re/FINDINGS.md` said otherwise and were corrected.
+- Built: the three cores with one behavior and shared vectors, both command-line tools, and the Card screen of the five apps. A saved PIN is replaced only when the card already had one, and deleted when it is no longer known which PIN signs.
+- Checked: Swift core 244 tests, Kotlin core 246, C# portable suite 572, Android app 224 with lint, GNOME 192 under Xvfb in the Fedora VM, Apple package 41; macOS and iOS apps build; the Windows app builds for ARM64 in the Windows VM; localization exports match. None of it touched PC/SC, a reader or a card.
+- The sheet was run with fictional cards on four of the five apps: iPhone (`SharedCardPINUITests`, now four cases; the single-session run counts 36), Android (`SettingsAndSigningUiTest` under Robolectric), GNOME (`DialogTests`, and the dialog rendered to an image) and Windows (`windows/scripts/test-pin-change.ps1` in the VM's desktop session, added to CI). The Mac sheet is the iPhone's SwiftUI view and was only built. The Android run found that a debug preview sent its fictional card to the real signing service; previews now simulate like demo mode.
+- **Not released and not to be released** before the vendor capture (PIN-09) and the owner's own test (PIN-10). A wrong command order can block a PIN, and the PUK has five tries.
+- `re/run_capture.sh` set `USE_CLEARTEXT_LOG`, which makes the vendor driver log every PIN in clear text. Removed; new traces go to the ignored `.local/captures/`.
+
 ### 2026-12-18 — Windows with a real iPhone: the phone's answers were lost (WIN-15)
 
 - First run of the Windows app's phone connection on a real radio: the owner's iPhone (App Store 0.2.19) and the Windows 11 ARM64 VM on the MacBook Air, with a TP-Link UB500 Bluetooth adapter handed to the VM. Until now the Windows side had only run against a fake Bluetooth side and the screen previews.
@@ -2739,3 +2771,43 @@ Merged into `feature/pdf-stamp-logs-fixes` at the owner's request; the two pull 
 - The owner also saw the page jump on a small phone. Measured in a phone-sized browser, two causes. The rings around the chip in the trust section grow to 2.4 times their size next to the right edge of a narrow screen: every 2.6 seconds the page became up to 9 px wider than the screen and the browser fitted it again (390 to 398 px at an iPhone's width), wherever the reader was on the page. The trust section now clips them. And content that entered the screen showed finished, then dropped back to the first frame of its entrance once the observer answered; it now waits in that first frame while it is below the screen, and content already on the screen when the page starts is left alone.
 - Checked: the website tests (93, with new ones for where the chip ends in both scenes, the clipped rings and the waiting entrance), the production build in three languages and its verifier, frames of both scenes at 1280 and 390 px and with reduced motion, and a touch scroll of the whole page at 320, 360, 390 and 430 px: the page width stays the screen's and nothing loses opacity while in view.
 - Not run: a real phone. The measurements are from headless Chrome with phone emulation, which has no address bar; a change of the visible height when a phone's address bar hides still resizes the opening story at once (the stylesheet sizes it by the live mobile viewport on purpose), which was not changed.
+
+### 2026-12-24 — Parallel iPhone and iPad unit tests (PR #27)
+
+- Rebased the PIN change on `96b9a6eb`. Updated the mobile entry points and tests for the current card screens. The new reader-only Change PIN case brings the optional mobile UI batch to 60 cases per device.
+- After macOS finishes or is skipped, CI requests two Xcode 27 runners together. Each runs the Swift core and app policy unit tests on its own simulator and uploads its own results. A failure on one device leaves the other running. Both must pass.
+- The mobile UI pause and the real-card release gates PIN-09 and PIN-10 remain in place.
+
+### 2026-12-24 — Certificate checks on PIN operations (PR #27)
+
+- Both Swift PIN APIs now check exact certificate bytes when the caller selects a card. Apple and GNOME pass the selected certificate and keep existing saved-PIN accounts. The simulator regression checks that a mismatch stops before any PIN attempt.
+
+### 2026-12-24 — CodeQL Swift autobuild (PR #27)
+
+- Swift analysis on the old PR and on `main` fell back to SwiftPM after the direct CertificateProbe target build missed `CPCSC.modulemap` and the resource bundle. The probe and its package used different product directories and configurations.
+- A standalone workspace selects the shared Debug scheme. The unsigned probe build also compiles the Apple policy package for macOS to retain the previous fallback coverage. Signed device builds skip this step. The repository keeps GitHub's default scanning setup.
+
+### 2026-12-24 — Swift verification and bridge consent (PR #27)
+
+- Resolve PDF signatures from the AcroForm and the signed revision. Match each byte gap to its own signature dictionary and mark prior revisions. Offline checks report an unverified timestamp without assigning its claimed time or a higher level.
+- Verify unique XAdES references and authenticated signing properties. Preserve provider SHA-1 signing and verification with an explicit unconfirmed result for legacy signatures. Quote untrusted CLI fields.
+- Check the listener Host and preserve the v0.2.21 vendor Origin patterns, including HTTP and intranet sites. Ten-minute site trust is opt-in for an exact origin and card. Keep Apple device authentication and GNOME saved-PIN reuse, including silent signing with an unlocked keyring. Retained batches share a five-minute deadline and cannot extend site trust.
+- Preserve the opt-in desktop certificate chooser. Require separate approval for every native input and output, including phone signing. Read approved regular files once and create only a new sibling output.
+- Restore v0.2.21 browser CLI behavior. Use a portal PIN, then `MSIGN_PIN`, then the macOS prompt unless silent. The browser CLI can sign without a separate approval. The optional Linux service requires systemd credentials, a pinned card and a separate token per client. Suspend service signing after failed preparation or PIN verification until a manual restart.
+- Send the issuing intermediate in the Apple TLS handshake. Checked the live MSign bridge configuration, MSign and MPass preflights, a single real-card test PDF through the HTTPS CLI bridge and the live timestamp service. OpenSSL verified the document signature and timestamp imprint and rejected changed bytes. Card retry counters stayed unchanged. No portal login, submission or PIN change was attempted. The unmodified MoldSign 2.4.12 Java client listed and refreshed certificates, requested a signature and collected verified XAdES through the simulated card.
+
+### 2026-12-25 — Reader-only PIN change (PR #27)
+
+- The Swift, Kotlin and C# services reject non-reader transports before authentication. The card APIs repeat the reader check. A local reader can change the PIN through the apps and CLI. NFC, paired phones, the browser bridge, MCP and the unattended service have no PIN-change path.
+- Bind each form to the selected reader, insertion and certificate. A different card or a removed and reinserted card invalidates the form. Android drops the matching cached PIN for browser and computer batches if the main PIN changed or its state is uncertain. Windows PIN commands require the exact reader name when supplied.
+- The owner confirmed that a PIN set with MoldSign 2.4.12 worked in eSemnBun. The private capture confirmed the seven PIN operations. It did not identify the extra data reads, so the shared command sequence is unchanged. The owner still needs to validate a change initiated in eSemnBun before release.
+- On iPhone and iPad, a ready reader card now offers Change PIN directly on Sign before document selection and on its matching page in Settings → Saved cards. The form opens in the current navigation stack. A saved card alone cannot start a change.
+- On the iPad mini simulator, opening and cancelling the new PIN form before rotating left the document button over the Sign heading. The same reader and rotation test on the v0.2.21 tag showed the button above the tabs. Release keyboard focus on cancellation and keep the idle Sign screen anchored to the tab bar. Check the position after rotation as well as whether the button can be tapped.
+
+### 2026-12-25 — Saved cards on Sign (PR #27, UX-10)
+
+- Extend the reader carousel on iPhone, iPad, Android phones and tablets, macOS, Windows and GNOME. Keep the current card centered, show the edges of neighboring cards, and offer dots and wide-screen arrows.
+- Distinguish an inserted card from a saved identity. A disconnected selection keeps document signing unavailable until the matching card arrives or the user selects another. Keep the reader requirement for changing a PIN.
+- On mobile, keep the NFC method explicit. The carousel includes saved signing certificates and an option to use another card. Changing pages does not start a scan.
+- [Native checks](docs/reports/saved-card-carousel/) used fictional identities. Windows 11 ARM64 passed three WinUI scenarios with and without a reader and queued files. Fedora passed 26 focused tests plus a mouse drag, arrows, dots, keyboard navigation and the queued-file workflow. The VM exposed a race between GTK layout and page selection. Wait for the rebuilt carousel to receive its allocation, then align the selected card before allowing gestures.
+- macOS passed 33 screen and 14 offline tests. iPhone 11 Pro passed 28 screen tests and four UI tests. On both iPhone and iPad mini simulators, native swipes kept the selected card centered, changed reader availability and preserved the separate NFC choice. Android passed 113 targeted tests and the phone and tablet emulator checks. Physical card operations remain outside this carousel test run.

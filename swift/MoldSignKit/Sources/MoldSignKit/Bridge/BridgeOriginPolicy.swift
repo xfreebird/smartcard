@@ -1,9 +1,7 @@
 import Foundation
 
-/// Which callers may use the local bridge (SEC-01). Mirrors the vendor `AllowedSites`:
-/// each pattern becomes a regex (`.` → `\.`, `?` → `.?`, `*` → `.*`) that must match the WHOLE
-/// `Origin` header. Requests without an `Origin` (non-browser clients) need the header
-/// `moldSign: DesktopSuiteClient`.
+/// Match the entire website Origin using the vendor's AllowedSites patterns.
+/// The server handles native desktop requests separately when the host opts in.
 public struct BridgeOriginPolicy {
     public let patterns: [String]
     private let regexes: [NSRegularExpression]
@@ -27,8 +25,8 @@ public struct BridgeOriginPolicy {
         })
     }
 
-    public func allows(origin: String?, moldSignHeader: String?) -> Bool {
-        guard let origin, !origin.isEmpty else { return moldSignHeader == "DesktopSuiteClient" }
+    public func allows(origin: String?, moldSignHeader _: String? = nil) -> Bool {
+        guard let origin, !origin.isEmpty else { return false }
         let range = NSRange(origin.startIndex..., in: origin)
         return regexes.contains { $0.firstMatch(in: origin, range: range) != nil }
     }
@@ -111,4 +109,42 @@ public struct BridgeOriginPolicy {
         "*.lan.bnm.md",
         "*.bnm.md"
     ]
+}
+
+/// Parse security-sensitive headers once. Ambiguous or malformed fields must not
+/// turn a browser request into a native desktop request.
+struct BridgeRequestSource {
+    private(set) var origin: String?
+    private(set) var moldSignHeader: String?
+    private(set) var hasFetchMetadata = false
+
+    init?(headers: ArraySlice<Substring>, port: UInt16) {
+        var foundHost = false
+        for header in headers {
+            guard let colon = header.firstIndex(of: ":") else { return nil }
+            let name = header[..<colon]
+            guard !name.isEmpty, name.utf8.allSatisfy({ $0 > 32 && $0 < 127 }),
+                  !header.utf8.contains(10), !header.utf8.contains(13) else { return nil }
+            let key = name.lowercased()
+            if key.hasPrefix("sec-fetch-") { hasFetchMetadata = true }
+            guard key == "host" || key == "origin" || key == "moldsign" else { continue }
+            let raw = header[header.index(after: colon)...]
+            guard raw.utf8.allSatisfy({ $0 < 128 }) else { return nil }
+            let value = raw.trimmingCharacters(in: .whitespaces)
+            if key == "host" {
+                let host = value.lowercased()
+                guard !foundHost, ["127.0.0.1", "localhost", "localhost.cts.md"].contains(where: {
+                    host == "\($0):\(port)"
+                }) else { return nil }
+                foundHost = true
+            } else if key == "moldsign" {
+                guard moldSignHeader == nil else { return nil }
+                moldSignHeader = value
+            } else {
+                guard origin == nil else { return nil }
+                origin = value
+            }
+        }
+        guard foundHost else { return nil }
+    }
 }

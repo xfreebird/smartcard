@@ -293,6 +293,15 @@ class SigningBridgeRoutes(
 
     // ------------------------------------------------------------------ PIN sessions (portal batches)
 
+    /** Drop this card's cached credentials without disturbing pending results or other cards. */
+    fun forgetPinSessions(certificateSha1: String) {
+        synchronized(pinSessions) {
+            pinSessions.entries.removeIf { (_, entry) ->
+                entry.certificateSha1.equals(certificateSha1, ignoreCase = true).also { if (it) entry.pin.fill('\u0000') }
+            }
+        }
+    }
+
     private fun rememberPin(session: String, pin: CharArray, certificateSha1: String, origin: String?) =
         synchronized(pinSessions) {
             pinSessions.put(session, PinSession(pin.copyOf(), certificateSha1, origin, clock()))?.pin?.fill('\u0000')

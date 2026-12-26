@@ -57,6 +57,8 @@ internal sealed class CliHost
 internal static class PinSource
 {
     public const string EnvironmentVariable = "MSIGN_PIN";
+    /// <summary>The new PIN for <c>pin change</c>.</summary>
+    public const string NewPinEnvironmentVariable = "MSIGN_NEW_PIN";
 
     // Fail before connecting when a silent operation could only obtain a PIN interactively.
     public static void CheckSilentInput(CliHost host, CliMode mode, bool pinStdin)

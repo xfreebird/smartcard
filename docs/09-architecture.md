@@ -138,6 +138,61 @@ sign(digestInfo)  SM MSE SET 41A4 800102840181 → INTERNAL AUTHENTICATE → 512
 The golden bytes are in `spec/vectors/card-crypto.json`. Every port's unit tests load that file
 (relative path from the repo root) and must pass all cases.
 
+### 3.2b PIN change (identical flow in every port; PLAN phase PIN)
+
+The card holds four secrets of eight bytes: `03` the main PIN under the MF (the one `verifyPIN` uses, "the PIN" in
+the apps), `04` the PUK, `0A` the signature PIN in the eSIGN application `E828BD080FA000000167455349474E` and `0B`
+the encryption PIN in the Generic ADF. The vendor software keeps the three PINs equal, so a change replaces all three.
+
+```
+readPINStatus()   SELECT MF → GET DATA 00CB3FFF (4D 08 70 06 BF81 <id> 02 A0 80) for 03 and 04
+                  → triesLeft/maxTries of the PIN, and of the PUK. Spends no try
+changePIN(current, new, expectedCertificate?)
+                  1. both PINs checked first: current = 8 characters, new = 8 digits, different
+                  2. certificate read and compared (3.1b) → readPINStatus, stop when the main PIN is blocked
+                  3. SELECT Generic ADF → VERIFY 03 current          (the only place a wrong PIN costs a try)
+                  4. for 0A (eSIGN), 0B (Generic ADF), 03 (MF), the vendor driver's order:
+                       select its home → CHANGE REFERENCE DATA 0024 00 (id|80) current‖new → VERIFY new
+                  5. readPINStatus again → the counters shown after the change
+```
+
+The apps bind the dialog to the selected reader, card insertion and certificate. A changed selection,
+removal or reinsertion invalidates the form. The service checks the local reader before authentication,
+and the card driver checks the transport again before a change. The app verifies the complete certificate
+before sending a PIN. Production support covers PC/SC, CryptoTokenKit reader slots and Android USB CCID.
+Saved PINs keep their existing account IDs.
+
+Nothing is repeated. Each failure says how far the change got (`changed`), so the app can tell which PIN signs now:
+
+| Case | Trigger | Meaning |
+|---|---|---|
+| `wrongPIN(remaining)` | `63Cx` at step 3 | nothing changed |
+| `blocked(at, changed)` | counter at zero, `6983`/`6984` | the change stopped at that PIN |
+| `differentPIN(at, remaining, changed)` | `63Cx` on a CHANGE | that PIN is neither the current nor the new one |
+| `refused(at, status, changed)` | any other status | the card said no |
+| `outcomeUnknown(at, changed)` | no answer to a CHANGE | that PIN may be either one |
+| `stopped(before, changed)` | failure between two changes | the PIN `before` was not touched |
+
+A CHANGE answered `63Cx` with at least two tries left is followed by one VERIFY of the new PIN: success means an
+earlier run already changed it, and the run goes on. So running the same change again, with the same two PINs,
+finishes one that stopped half-way. The port also carries the presentation rules (`PINChangeMessage`: what to tell
+the holder, and which PIN signs now) and `SavedPINAction` (`keep`, `replace` once the main PIN is the new one,
+`delete` when it is no longer known which PIN signs), so every app says and does the same.
+
+Apps offer the change only for a card in a reader of the device, in a sheet with the current PIN, the new one and
+its repetition. A saved PIN is replaced only when the card already had one. The change is not reachable through the
+bridge, the MCP server, the unattended Linux service, the phone-signer link, Shortcuts, NFC or a paired phone's card. The golden bytes for the
+commands are in `spec/vectors/card-crypto.json` (`pin_status`, `pin_change`, the `sm.wrap` cases with INS 24 and CB).
+
+**Real-card evidence.** The owner confirmed a successful change in MoldSign 2.4.12 and subsequent use of
+the new PIN in eSemnBun. The seven PIN operations and references matched the sequence above. MoldSign
+issued extra SELECT and GET DATA calls between the first verification and the first change, and read
+data before the final verification. eSemnBun reads the final counters afterwards. The metadata capture
+does not identify the selected files, data objects or protected response contents. The vector specifies
+eSemnBun's full sequence. Only the PIN operation order was confirmed against the vendor.
+
+Changing the PIN from eSemnBun itself still needs owner testing on a real card. PUK unblocking is out of scope.
+
 ### 3.3 Error taxonomy (UI copy keys in parentheses)
 
 | Case | Trigger | UI behavior |
@@ -403,8 +458,11 @@ ports should remain independently replaceable and testable.
 
 Consent is a request with an owner and an end, not a mutable global continuation. Apple's
 `DecisionChannel` installs the continuation before presenting; `CancellableRequestScope` owns bridge
-requests across listener shutdown. Apple/Linux bridge coordinators own ephemeral origin trust through
-`BridgeConsentPolicy`. Android brokers reject overlapping prompts and clear only their own pending state.
+requests across listener shutdown. The Swift apps can skip a website approval for ten minutes
+when the user explicitly trusts that origin and certificate. Saved PINs retain the usual device
+authentication or keyring behavior. The CLI browser server accepts a page PIN or `MSIGN_PIN`.
+A retained batch expires after five minutes or when the site trust it relied on expires, whichever comes first. The [unattended Linux service](../linux/README.md#unattended-signing-for-local-clients)
+uses separate client credentials and a configured card. Android brokers reject overlapping prompts and clear only their own pending state.
 Windows `ConsentDispatch` releases the worker even when the dispatcher has stopped processing messages.
 Cancellation must also invalidate delayed credential reads and prevent old results from authorizing work.
 

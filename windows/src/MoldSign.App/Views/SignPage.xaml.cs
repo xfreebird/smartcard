@@ -7,6 +7,7 @@ using MoldSign.App.Services;
 using MoldSign.App.Controls;
 using MoldSign.Core;
 using MoldSign.Desktop;
+using MoldSign.Desktop.Identity;
 using MoldSign.Desktop.PhoneSigner;
 
 namespace MoldSign.App.Views;
@@ -36,7 +37,7 @@ public sealed partial class SignPage : Page
         {
             State.PropertyChanged += OnStateChanged;
             Services.Phone.Changed += UpdateSource;
-            Services.DetailsChanged += UpdateSource;
+            Services.DetailsChanged += OnDetailsChanged;
             WindowPrivacy.Changed += SchedulePhoneUnlock;
             State.WalletChanged += OnWalletChanged;
             // Fictional cards have no phone to sign on (PS-15).
@@ -45,6 +46,7 @@ public sealed partial class SignPage : Page
             SourceBar.SelectedItem = UsePhone ? PhoneSource : ReaderSource;
             _settingSource = false;
             UpdateDocumentsArea();
+            ReaderPanel.Visibility = Visibility.Collapsed;
             UpdateSource();
             _ = WindowPreview.ShowAsync(this);
             if (PhonePreview.Pairing is { } pairing && !s_pairingPreviewShown)
@@ -57,7 +59,7 @@ public sealed partial class SignPage : Page
         {
             State.PropertyChanged -= OnStateChanged;
             Services.Phone.Changed -= UpdateSource;
-            Services.DetailsChanged -= UpdateSource;
+            Services.DetailsChanged -= OnDetailsChanged;
             WindowPrivacy.Changed -= SchedulePhoneUnlock;
             _autoUnlock?.Cancel();
             State.WalletChanged -= OnWalletChanged;
@@ -71,6 +73,9 @@ public sealed partial class SignPage : Page
     private bool _shownBusy;
     private CancellationTokenSource? _autoUnlock;
     private bool _unlockQueued;
+    private SignCarousel _carousel = new([], -1);
+    private string? _lastSelectedReader;
+    private bool ShowingSaved => _carousel.Selected is { Connected: null };
 
     private static AppServices Services => App.Current.Services;
 
@@ -79,7 +84,8 @@ public sealed partial class SignPage : Page
 
     private PhonePanelState PhoneState => _phonePreview ?? PhonePanelState.From(Services.Phone);
 
-    private bool CanSignNow => UsePhone ? _phonePreview is null && PhoneState.CanSign && !State.IsBusy : State.CanSign;
+    private bool CanSignNow => UsePhone ? _phonePreview is null && PhoneState.CanSign && !State.IsBusy
+        : State.CanSign && _carousel.Selected?.CanSignWith(State.SelectedCard) == true;
 
     private void OnSourceChanged(SelectorBar sender, SelectorBarSelectionChangedEventArgs args)
     {
@@ -88,12 +94,55 @@ public sealed partial class SignPage : Page
         UpdateSource();
     }
 
-    private void OnWalletChanged(object? sender, EventArgs args) => ShowCardDetailsAction();
+    private void OnWalletChanged(object? sender, EventArgs args)
+    {
+        if (!UsePhone) RefreshReaderCards();
+    }
+
+    private void OnDetailsChanged()
+    {
+        if (UsePhone) UpdateSource();
+        else RefreshReaderCards();
+    }
+
+    private void RefreshReaderCards()
+    {
+        var connected = State.WalletItems.Select(item => item.Card).OfType<WalletCard>().ToArray();
+        var saved = Services.IsDemo ? DemoMode.SavedFaces : Services.Cards.RegisteredCertificates();
+        var choice = _carousel.Choice;
+        // Respect a deliberate switch elsewhere (e.g. the tray) while the old card is still inserted.
+        if (_carousel.Selected?.Connected is { } old && old.Reader == _lastSelectedReader &&
+            old.Reader != State.SelectedReader && connected.Contains(old))
+            choice = null;
+        _lastSelectedReader = State.SelectedReader;
+        _carousel = SignCarousel.Create(connected, saved, State.SelectedReader, choice);
+        if (_carousel.Choice is not null && !State.IsBusy &&
+            _carousel.Selected?.Connected is { } card && card.Reader != State.SelectedReader)
+        {
+            Services.SelectCard(card.Reader); // the exact previewed certificate arrived
+            return;
+        }
+        ReaderCards.Wallet = Presentation.CardWalletContentMapper.ForSign(State, _carousel);
+        InsertHint.Text = Loc.Get("HomeCardInsert");
+        InsertHint.Visibility = ShowingSaved ? Visibility.Visible : Visibility.Collapsed;
+        ReaderStatus.Visibility = ShowingSaved ? Visibility.Collapsed : Visibility.Visible;
+        ShowCardDetailsAction();
+        UpdateSignButton();
+    }
+
+    private void OnPageSelected(object? sender, int index)
+    {
+        if (UsePhone || State.IsBusy || index < 0 || index >= _carousel.Cards.Count) return;
+        var page = _carousel.Cards[index];
+        _carousel = _carousel with { Index = index, Choice = page.Certificate };
+        if (page.Connected is { } card && card.Reader != State.SelectedReader) Services.SelectCard(card.Reader);
+        else RefreshReaderCards();
+    }
 
     /// <summary>The photo and details of the card that signs, apart from signing.</summary>
     private void ShowCardDetailsAction()
     {
-        var target = UsePhone ? null : CardDetailsTarget.Current(Services);
+        var target = UsePhone || ShowingSaved ? null : CardDetailsTarget.Current(Services);
         CardDetailsButton.Visibility = target is null ? Visibility.Collapsed : Visibility.Visible;
         CardDetailsButton.IsEnabled = !State.IsBusy;
         if (target is not null) CardDetailsLabel.Text = CardDetailsDialog.ActionLabel(Services, target.Certificate.Sha1);
@@ -101,7 +150,7 @@ public sealed partial class SignPage : Page
 
     private async void OnCardDetails(object sender, RoutedEventArgs e)
     {
-        if (!UsePhone) await ShowDetailsAsync(CardDetailsTarget.Current(Services));
+        if (!UsePhone && !ShowingSaved) await ShowDetailsAsync(CardDetailsTarget.Current(Services));
     }
 
     private async Task ShowDetailsAsync(CardDetailsTarget? target)
@@ -170,9 +219,10 @@ public sealed partial class SignPage : Page
     {
         var phone = UsePhone;
         _shownBusy = State.IsBusy;
-        ReaderCards.Visibility = phone ? Visibility.Collapsed : Visibility.Visible;
+        var showReader = ReaderPanel.Visibility == Visibility.Collapsed;
+        ReaderPanel.Visibility = phone ? Visibility.Collapsed : Visibility.Visible;
         PhoneCard.Visibility = phone ? Visibility.Visible : Visibility.Collapsed;
-        ReaderStatus.Visibility = phone ? Visibility.Collapsed : Visibility.Visible;
+        ReaderStatus.Visibility = phone || ShowingSaved ? Visibility.Collapsed : Visibility.Visible;
         PhoneStatus.Visibility = phone && !State.IsBusy ? Visibility.Visible : Visibility.Collapsed;
         SourceBar.IsEnabled = !State.IsBusy;
         if (phone)
@@ -194,14 +244,16 @@ public sealed partial class SignPage : Page
             PhoneStatus.DotBrush = WindowHelpers.ThemeBrush(state.CanSign ? "SuccessBrush" : "WarningBrush");
             PhoneStatus.DotVisibility = state.Kind is PhonePanelKind.Intro or PhonePanelKind.Searching ? Visibility.Collapsed : Visibility.Visible;
         }
-        else PhoneCard.Clear();
+        else
+        {
+            PhoneCard.Clear();
+            if (showReader) RefreshReaderCards();
+        }
         ShowCardDetailsAction();
         UpdateSignButton();
     }
 
     public ObservableCollection<FileRow> Files { get; } = [];
-
-    private void OnCardSelected(object? sender, string reader) => App.Current.Services.SelectCard(reader);
 
     public AppState State => AppState.Current;
 

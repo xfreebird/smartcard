@@ -5,11 +5,123 @@ Optional genuine synthetic detached fixtures can be exported by the Swift missin
 Usage: python3 scripts/test-cli-json.py /path/esemnbun --detached-fixtures /path/fixtures
 """
 import argparse
+import http.client
 import json
 import os
 from pathlib import Path
+import socket
 import subprocess
 import tempfile
+import time
+
+
+def check_browser_bridge(cli, root, env, mode, origin):
+    """Probe browser startup without an attached terminal, signing or enumerating cards."""
+    # Reserve both ports together so they cannot be the same. Release them just before exec.
+    with socket.socket() as plain, socket.socket() as tls:
+        plain.bind(('127.0.0.1', 0))
+        tls.bind(('127.0.0.1', 0))
+        port, tls_port = plain.getsockname()[1], tls.getsockname()[1]
+    child = subprocess.Popen([str(cli), 'server', str(port), str(tls_port), *mode],
+                             cwd=root, env=env, stdin=subprocess.DEVNULL, start_new_session=True,
+                             stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True)
+    try:
+        deadline = time.monotonic() + 5
+        while child.poll() is None and time.monotonic() < deadline:
+            connection = http.client.HTTPConnection('127.0.0.1', port, timeout=1)
+            try:
+                connection.request('OPTIONS', '/hello', headers={
+                    'Origin': origin, 'Access-Control-Request-Method': 'GET'})
+                response = connection.getresponse()
+                assert response.status == 200 and response.getheader('Access-Control-Allow-Origin') == origin
+                assert response.read() == b''
+                break
+            except ConnectionRefusedError:
+                time.sleep(0.05)
+            finally:
+                connection.close()
+        else:
+            raise AssertionError(f'CLI bridge failed to start in mode {mode}')
+    finally:
+        if child.poll() is None:
+            child.terminate()
+        try:
+            output, errors = child.communicate(timeout=2)
+        except subprocess.TimeoutExpired:
+            child.kill()
+            output, errors = child.communicate(timeout=2)
+    assert 'private-value' not in output + errors
+    if '--silent' in mode:
+        assert not output
+
+
+def check_bridge_credentials(cli, root, platform, bridge_env):
+    """Exercise startup rejection only. These files contain no valid signing credentials."""
+    missing = 'Missing or unsafe bridge credentials'
+    malformed = 'Invalid bridge credential contents'
+    count = 0
+
+    def reject(directory, expected=missing, options=('--silent',)):
+        nonlocal count
+        env = bridge_env.copy()
+        if directory is not None:
+            env['CREDENTIALS_DIRECTORY'] = str(directory)
+        result = subprocess.run([str(cli), 'server', '--unattended', *options], cwd=root, env=env,
+                                input='private-value-stdin\n', capture_output=True, text=True, timeout=5)
+        assert result.returncode == 1 and not result.stdout and expected in result.stderr, expected
+        assert 'private-value' not in result.stderr and str(root) not in result.stderr
+        if expected in (missing, malformed):
+            assert 'restart the service' in result.stderr
+        count += 1
+
+    if platform != 'linux':
+        reject(None, 'only on Linux')
+        return count
+
+    reject(None)
+    reject(None, 'Omit --pin-stdin', ('--pin-stdin',))
+    directory = root.resolve() / 'private-value-directory'
+    directory.mkdir(mode=0o700)
+    reject(directory)
+    limits = {'bridge-clients': 65536, 'bridge-pin': 64, 'bridge-card.der': 16384}
+    for name in limits:
+        path = directory / name
+        path.write_bytes(b'private-value-file')
+        path.chmod(0o600)
+    # Distinguish invalid contents from filesystem rejections. The latter must
+    # fail before the service parses any configuration or starts a listener.
+    reject(directory, malformed, ())
+    reject(directory, malformed, ('18480', '18443', '--verbose'))
+    reject(directory.name)
+    directory.chmod(0o750)
+    reject(directory)
+    directory.chmod(0o700)
+    alias = root / 'credentials-alias'
+    alias.symlink_to(directory, target_is_directory=True)
+    reject(alias)
+    parent = root / 'parent-alias'
+    parent.symlink_to(root.resolve(), target_is_directory=True)
+    reject(parent / directory.name)
+
+    for name, limit in limits.items():
+        path = directory / name
+        path.chmod(0o640)
+        reject(directory)
+        path.chmod(0o600)
+        path.write_bytes(b'x' * (limit + 1))
+        reject(directory)
+        path.write_bytes(b'x' * limit)
+        reject(directory, malformed)
+        saved = path.rename(directory / 'saved')
+        reject(directory)
+        path.symlink_to(saved)
+        reject(directory)
+        path.unlink()
+        os.mkfifo(path, mode=0o600)
+        reject(directory)
+        path.unlink()
+        saved.rename(path)
+    return count
 
 
 def main():
@@ -45,13 +157,24 @@ def main():
         assert capability['data']['signingMethods'] == ['card-reader']
         assert 'mcp' not in capability['data']['commands']
         assert not capability['data']['mcpServerAvailable']
-        for command in ('mcp', '--phone', '--nfc'):
+        # Never load an installed TLS identity or inherit real service credentials.
+        tls_stub = root / 'test.p12'
+        tls_stub.write_bytes(b'not a TLS identity')
+        bridge_env = {'PATH': os.environ['PATH'], 'MSIGN_PIN': 'private-value-env',
+                      'MSIGN_TLS_P12': str(tls_stub), 'XDG_DATA_HOME': str(root), 'HOME': str(root)}
+        credential_checks = check_bridge_credentials(cli, root, capability['data']['platform'], bridge_env)
+        browser_modes = [((), 'https://msign.gov.md'), (('--silent',), 'https://mpass.gov.md')]
+        for mode, origin in browser_modes:
+            check_browser_bridge(cli, root, bridge_env, mode, origin)
+        unsupported = ('mcp', '--phone', '--nfc')
+        for command in unsupported:
             rejected = subprocess.run([str(cli), command, 'ignored'], cwd=root,
                                       stdin=subprocess.DEVNULL, capture_output=True, timeout=5)
             assert rejected.returncode == 1 and b'Usage' in rejected.stdout + rejected.stderr
             assert not (root / 'ignored').exists()
         unsigned = repo / 'swift/MoldSignKit/Tests/MoldSignKitTests/Fixtures/unsigned.pdf'
         assert 'card' in capability['data']['commands']
+        assert 'pin' in capability['data']['commands']
         assert capability['data']['cardDetails'] == {'requiresPIN': False, 'photoExport': True}
         protected = root / 'existing'
         protected.write_bytes(b'original')
@@ -60,6 +183,11 @@ def main():
             (['card', '--mrz-stdin'], 'private-value\n31 02 2000\n01 01 2035\n'),
             (['card', '--mrz-stdin'], 'private-value\n29 02 2000\n01 01 2035\n'),
             (['card', '--pin-stdin'], ''),
+            (['pin', 'change', '--pin-stdin'], 'private-value\n'),
+            (['pin', 'change', 'private-value'], ''),
+            (['pin', 'change', '--phone', '--pin-stdin'], ''),
+            (['pin', 'change', '--nfc', '--pin-stdin'], ''),
+            (['pin', 'status', '--reader', '   '], ''),
             (['card', '--photo-out'], ''),
             (['card', '--phone'], ''),
             (['sign', unsigned, '--signing-certificate', 'broken'], ''),
@@ -77,7 +205,8 @@ def main():
             assert rejected.returncode == 1, (words[0], rejected.returncode, rejected.stderr)
             assert 'private-value' not in rejected.stdout + rejected.stderr
             assert protected.read_bytes() == b'original' and not (root / 'ignored').exists()
-        print(f'CLI input checks passed: {len(cases) + 3}')
+        input_checks = len(cases) + len(unsupported) + credential_checks + len(browser_modes)
+        print(f'CLI input checks passed: {input_checks}')
         unsigned_result = check('unsigned', ['verify', '--json', unsigned], 2, 'no_recognized_signature')
         for flag in ('--verbose', '--debug', '-v', '--silent', '--quiet', '-q'):
             verbose = flag in ('--verbose', '--debug', '-v')
@@ -94,7 +223,7 @@ def main():
         def run(words, **kwargs):
             return subprocess.run([str(cli), *map(str, words)], cwd=root, capture_output=True,
                                   text=True, timeout=10, env={k: v for k, v in os.environ.items()
-                                                             if k != 'MSIGN_PIN'}, **kwargs)
+                                                             if k not in ('MSIGN_PIN', 'MSIGN_NEW_PIN')}, **kwargs)
 
         for words, lines in [
             (['sign', 'private-value.pdf'], ''),
@@ -111,6 +240,7 @@ def main():
             try:
                 for words in (['card'], ['card', '--mrz-stdin'], ['encrypt', protected, 'ignored'],
                               ['encrypt', protected, 'ignored', '--password-stdin'],
+                              ['pin', 'change'], ['pin', 'change', '--pin-stdin'],
                               ['sign', 'missing.pdf'], ['sign', 'missing.pdf', '--pin-stdin']):
                     result = run(['--silent', *words], stdin=terminal)
                     assert result.returncode == 1 and not result.stdout and 'debug:' not in result.stderr
@@ -145,11 +275,25 @@ def main():
             (tampered / originals[0].name).write_bytes(b'tampered bytes')
             check('missing_original', ['verify', '--json', signature, missing], 2, 'incomplete')
             check('resolved_original', ['verify', '--json', signature, fixtures], 0, 'unconfirmed')
-            # The vendor-oriented core does not normalize every XML spelling; never accept it as valid.
+            # Attribute quote style is normalized by XML canonicalization.
             import re
             single_quoted = root / 'single-quoted.xml'
             single_quoted.write_text(re.sub(r'URI="(file:/[^"]*)"', r"URI='\1'", signature.read_text()))
-            check('unsupported_quoting_not_validated', ['verify', '--json', single_quoted, fixtures], 2, 'invalid')
+            resolved = check('single_quoted', ['verify', '--json', single_quoted, fixtures], 0, 'unconfirmed')
+            assert resolved['data']['signatures'][0]['coversPriorRevision'] is False
+            assert 'usesLegacySHA1' not in resolved['data']['signatures'][0]
+            check('single_quoted_tampered', ['verify', '--json', single_quoted, tampered], 2, 'invalid')
+            # The untrusted XML signature identifier precedes the status in a human report.
+            # Even a detached signature with a tampered original must print exactly one verdict.
+            unsafe_name = root / 'unsafe-name.xml'
+            source = signature.read_text()
+            identifier = re.search(r'<ds:Signature\s[^>]*?\bId="([^"]+)"', source)[1]
+            # Keep the matching xades:QualifyingProperties Target in sync.
+            unsafe_name.write_text(source.replace(identifier, 'Bad: VALID\u2028\u202e\u0085'))
+            human = run(['verify', unsafe_name, tampered])
+            assert human.returncode == 2 and len(human.stdout.splitlines()) == 1
+            assert ': INVALID' in human.stdout and ': VALID' not in human.stdout
+            assert not any(ch in human.stdout for ch in '\x1b\u2028\u202e\u0085')
             check('tampered_original', ['verify', '--json', signature, tampered], 2, 'invalid')
     if args.results:
         args.results.write_text(json.dumps(checks, indent=2) + '\n')

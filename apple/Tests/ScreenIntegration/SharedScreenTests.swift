@@ -70,6 +70,169 @@ final class SharedScreenTests: XCTestCase {
         XCTAssertEqual(view.bounds.size, size)
     }
 
+    func testGatedTransportOnlyReportsAConnectedLocalReader() {
+        final class Transport: CardTransport {
+            let readerName = "Fixture reader"
+            let isLocalReader: Bool
+            init(local: Bool) { isLocalReader = local }
+            func transmit(_ apdu: Data) throws -> Data { throw CardError.noCard }
+            func disconnect() {}
+        }
+        let gate = DemoHardwareGate(demo: false)
+        for local in [true, false] {
+            XCTAssertTrue(gate.begin())
+            let wrapped = GatedCardTransport(base: Transport(local: local), gate: gate)
+            XCTAssertEqual(wrapped.isLocalReader, local)
+            wrapped.disconnect()
+            XCTAssertFalse(wrapped.isLocalReader)
+        }
+    }
+
+    @MainActor func testPINChangeRequiresTheSameReadyReaderAndInsertionAtSubmission() async throws {
+        let model = try wallet()
+        let card = try XCTUnwrap(model.selectedCard)
+        XCTAssertEqual(model.pinChangeCard, card)
+        XCTAssertTrue(model.canChangeCardPIN(for: card))
+        let current = String(repeating: "x", count: CardPINRules.length)
+        let new = String(repeating: "7", count: CardPINRules.length)
+        #if os(iOS)
+        model.useReaderCardWithNFC()
+        XCTAssertEqual(model.signingMethod, .nfc)
+        XCTAssertEqual(model.signingCertificate, card.certificate)
+        XCTAssertNil(model.pinChangeCard)
+        let nfc = await model.changeCardPIN(for: card, current: current, new: new)
+        XCTAssertEqual(nfc, .unavailable)
+        model.selectSigningMethod(.reader)
+        XCTAssertTrue(model.canChangeCardPIN(for: card))
+        #endif
+        let ready = model.status
+        model.status = .unavailable
+        XCTAssertNil(model.pinChangeCard)
+        let unavailable = await model.changeCardPIN(for: card, current: current, new: new)
+        XCTAssertEqual(unavailable, .unavailable)
+        model.status = ready
+        let replacement = CardSlot(reader: card.reader, generation: card.generation + 1, certificate: card.certificate)
+        model.cards = [replacement]
+        XCTAssertTrue(model.canChangeCardPIN(for: replacement))
+        XCTAssertFalse(model.canChangeCardPIN(for: card))
+        let stale = await model.changeCardPIN(for: card, current: current, new: new)
+        XCTAssertEqual(stale, .unavailable)
+    }
+
+    @MainActor func testSavedHomeCardCannotSignWithAnotherInsertedCard() async throws {
+        let model = try wallet()
+        let first = try XCTUnwrap(model.cards.first)
+        let second = try XCTUnwrap(model.cards.last)
+        let ion = try XCTUnwrap(first.certificate)
+        let ana = try XCTUnwrap(second.certificate)
+        // Demo identities share empty DER but have distinct registration IDs.
+        XCTAssertTrue(ion.der.isEmpty && ana.der.isEmpty)
+        XCTAssertNotEqual(ion.sha1Hex, ana.sha1Hex)
+        XCTAssertEqual(model.knownSigningCertificates, [ion, ana])
+        XCTAssertEqual(Set(model.registeredCards.map(\.id)), [ion.sha1Hex, ana.sha1Hex])
+        XCTAssertEqual(model.homeReaderPages, [.inserted(first), .inserted(second)])
+        let differentBytes = HomeCard.Certificate(der: Data([1]), holder: ion.holder, subjectDN: ion.subjectDN,
+                                                  issuer: ion.issuer, issuerName: ion.issuerName,
+                                                  serialDecimal: ion.serialDecimal, sha1Hex: ion.sha1Hex, notAfter: ion.notAfter)
+        XCTAssertEqual(HomeCard.pages(slots: [first], saved: [ion, differentBytes]),
+                       [.inserted(first), .saved(differentBytes)])
+        model.selectHomeReaderPage(.inserted(first))
+        model.addDemoInputs()
+        XCTAssertTrue(model.canSignDocuments)
+
+        model.cards = [first]
+        XCTAssertEqual(model.homeReaderPages, [.inserted(first), .saved(ana)])
+        model.selectHomeReaderPage(.saved(ana))
+        XCTAssertEqual(model.homeReaderPage, .saved(ana))
+        XCTAssertEqual(model.documentCertificate, ana)
+        XCTAssertEqual(model.selectedCard, first)
+        XCTAssertEqual(model.signingCertificate, ion)
+        XCTAssertTrue(model.status.canSign)
+        XCTAssertTrue(model.waitingForHomeCard)
+        XCTAssertFalse(model.canSignDocuments)
+        let ready = model.status
+        model.status = .unavailable
+        model.selectHomeReaderPage(.inserted(first))
+        XCTAssertEqual(model.status, .unavailable)
+        XCTAssertEqual(model.homeReaderPage, .saved(ana))
+        model.status = ready
+        let queued = model.signItems.map(\.id)
+        await model.signAll()
+        XCTAssertEqual(model.signItems.map(\.id), queued)
+        XCTAssertTrue(model.lastSigned.isEmpty)
+
+        model.selectHomeReaderPage(.inserted(first))
+        XCTAssertEqual(model.documentCertificate, ion)
+        XCTAssertFalse(model.waitingForHomeCard)
+        XCTAssertTrue(model.canSignDocuments)
+        model.selectHomeReaderPage(.saved(ana))
+        XCTAssertTrue(model.forgetCard(certID: ana.sha1Hex))
+        model.selectHomeReaderPage(.saved(ana)) // Late pager callback after removal.
+        XCTAssertEqual(model.homeReaderPages, [.inserted(first)])
+        XCTAssertEqual(model.homeReaderPage, .inserted(first))
+        XCTAssertTrue(model.canSignDocuments)
+    }
+
+    @MainActor func testHomeReaderChoiceWaitsForTheMatchingCardToReturn() async throws {
+        let model = try wallet()
+        let first = try XCTUnwrap(model.cards.first)
+        let second = try XCTUnwrap(model.cards.last)
+        let saved = try XCTUnwrap(second.certificate)
+        model.addDemoInputs()
+        model.selectHomeReaderPage(.inserted(second))
+        model.cards = [first]
+        XCTAssertEqual(model.homeReaderPage, .saved(saved))
+        XCTAssertFalse(model.canSignDocuments)
+
+        // A reader name can be reused. Keep both live slots, even for identical certificates.
+        let other = CardSlot(reader: second.reader, generation: second.generation + 1, certificate: first.certificate)
+        model.cards = [first, other]
+        XCTAssertEqual(model.homeReaderPages, [.inserted(first), .inserted(other), .saved(saved)])
+        XCTAssertTrue(model.waitingForHomeCard)
+        XCTAssertFalse(model.canSignDocuments)
+        let returned = CardSlot(reader: second.reader, generation: other.generation + 1, certificate: saved)
+        model.cards = [first, returned]
+        XCTAssertEqual(model.homeReaderPages, [.inserted(first), .inserted(returned)])
+        XCTAssertEqual(model.homeReaderPage, .inserted(returned))
+        XCTAssertEqual(model.selectedCard, returned)
+        XCTAssertFalse(model.waitingForHomeCard)
+        XCTAssertTrue(model.canSignDocuments)
+    }
+
+    #if os(iOS)
+    @MainActor func testHomeNFCChoiceOnlyAffectsDocumentSigningAndKeepsTheDefault() async throws {
+        let model = try wallet()
+        let first = try XCTUnwrap(model.cards.first?.certificate)
+        let second = try XCTUnwrap(model.cards.last)
+        let other = try XCTUnwrap(second.certificate)
+        XCTAssertTrue(model.setDefaultSigningCard(first))
+        model.selectHomeReaderPage(.inserted(second))
+        XCTAssertEqual(model.documentCertificate, other)
+        XCTAssertEqual(model.defaultSigningCertificate, first)
+        model.selectHomeNFCCard(other)
+        XCTAssertFalse(model.hasHomeNFCChoice)
+        model.selectSigningMethod(.nfc)
+        XCTAssertEqual(model.documentCertificate, first)
+
+        model.selectHomeNFCCard(other)
+        XCTAssertEqual(model.documentCertificate, other)
+        XCTAssertEqual(model.signingCertificate, first)
+        XCTAssertEqual(model.defaultSigningCertificate, first)
+        model.selectHomeNFCCard(nil)
+        XCTAssertNil(model.documentCertificate)
+        XCTAssertTrue(model.documentUsesAnotherCard)
+        XCTAssertFalse(model.usingAnotherNFCCard)
+        XCTAssertEqual(model.nfcCertificate, first)
+
+        model.selectHomeNFCCard(other)
+        XCTAssertTrue(model.forgetCard(certID: other.sha1Hex))
+        model.selectHomeNFCCard(other)
+        XCTAssertFalse(model.hasHomeNFCChoice)
+        XCTAssertEqual(model.documentCertificate, first)
+        XCTAssertEqual(model.defaultSigningCertificate, first)
+    }
+    #endif
+
     @MainActor func testReaderChoiceAndDocumentExpiryOnCardFace() async throws {
         let model = try wallet()
         let first = try XCTUnwrap(model.cards.first)
@@ -150,6 +313,25 @@ final class SharedScreenTests: XCTestCase {
             pdf.insert(page, at: pdf.pageCount)
         }
         return try XCTUnwrap(pdf.dataRepresentation())
+    }
+
+    @MainActor func testLegacyXAdESCannotEarnATrustedVerdictFromTheChainAlone() async throws {
+        let trusted = try XCTUnwrap(ScreenshotFixtures.reports("verify-valid").first)
+        guard case .valid(count: 1) = Verdict([trusted]) else { return XCTFail("Trusted fixture must verify") }
+        var legacy = trusted
+        legacy.kind = "XAdES"
+        legacy.level = "XAdES-BES"
+        legacy.usesLegacySHA1 = true
+        XCTAssertTrue(legacy.chainTrusted)
+        let verdict = Verdict([trusted, legacy])
+        guard case .untrusted = verdict else { return XCTFail("Legacy SHA-1 must remain unconfirmed") }
+        XCTAssertEqual(verdict.subtitle, L10n.text(.verify_legacy_sha1))
+
+        legacy.contentIntact = false
+        legacy.missingDetachedReferences = ["document.pdf"]
+        guard case .incomplete = Verdict([legacy]) else { return XCTFail("Missing original must take priority") }
+        legacy.signatureValid = false
+        guard case .invalid = Verdict([legacy]) else { return XCTFail("A bad signature must take priority") }
     }
 
     @MainActor func testDemoVerificationReplacesInputAndNeverRecordsAVerdict() async throws {

@@ -7,6 +7,7 @@ enum L10n {
         case ui_next_card
         case ui_add_documents_first
         case ui_trust_this_site_for_10_minutes
+        case bridge_output_path
         case ui_choose_files
         case ui_choose_files_2
         case ui_choose_file
@@ -31,7 +32,7 @@ enum L10n {
         case ui_signed_and_verified_documents_and_browser_requests_appear_here
         case ui_the_document_has_been_modified_or_the_signature_does_not_match
         case ui_the_document_has_not_been_modified_since_signing
-        case ui_after_3_incorrect_attempts_the_card_is_blocked
+        case ui_too_many_incorrect_attempts_block_the_card
         case ui_the_browser_connection_remains_active_after_closing_the_window
         case ui_issued_by_mdqsign_anchored_in_mdtrustca
         case ui_signed_files_must_be_in_the_same_folder_as_the_xml_signature
@@ -148,6 +149,32 @@ enum L10n {
         case ui_dark
         case ui_delete
         case ui_delete_the_saved_pin
+        case pin_change_title
+        case pin_change_intro
+        case pin_change_current
+        case pin_change_new
+        case pin_change_repeat
+        case pin_change_new_format
+        case pin_change_mismatch
+        case pin_change_same
+        case pin_change_current_length
+        case pin_change_step_card
+        case pin_change_step_current
+        case pin_change_step_changing
+        case pin_change_done
+        case pin_change_attempts
+        case pin_change_saved_replaced
+        case pin_change_saved_deleted
+        case pin_change_wrong
+        case pin_change_blocked
+        case pin_change_incomplete
+        case pin_change_still_current
+        case pin_change_blocked_other
+        case pin_change_main_unknown
+        case pin_change_different
+        case pin_change_refused
+        case pin_change_interrupted
+        case pin_change_reader_only
         case ui_delete_all_pins
         case ui_delete_all_saved_pins
         case ui_remember_pin
@@ -733,6 +760,8 @@ enum L10n {
         case linux_scan_missing
         case identity_unlock_every_time
         case identity_unlock_until_lock
+        case linux_wallet_saved
+        case linux_wallet_insert
     }
     static var language: String?
     static func text(_ key: Key) -> String {
@@ -761,6 +790,11 @@ enum L10n {
     "ro": "Ai încredere în site 10 minute",
     "en": "Trust this site for 10 minutes",
     "ru": "Доверять сайту 10 минут"
+  },
+  "bridge_output_path": {
+    "ro": "Fișier de ieșire",
+    "en": "Output file",
+    "ru": "Выходной файл"
   },
   "ui_choose_files": {
     "ro": "Alege fișiere",
@@ -882,10 +916,10 @@ enum L10n {
     "en": "The document has not been modified since signing",
     "ru": "Документ не изменялся после подписания"
   },
-  "ui_after_3_incorrect_attempts_the_card_is_blocked": {
-    "ro": "După 3 încercări greșite cardul se blochează.",
-    "en": "After 3 incorrect attempts, the card is blocked.",
-    "ru": "После 3 неверных попыток карта блокируется."
+  "ui_too_many_incorrect_attempts_block_the_card": {
+    "ro": "Prea multe încercări greșite blochează cardul.",
+    "en": "Too many incorrect attempts block the card.",
+    "ru": "Слишком много неверных попыток блокируют карту."
   },
   "ui_the_browser_connection_remains_active_after_closing_the_window": {
     "ro": "După închiderea ferestrei, conexiunea browser rămâne activă",
@@ -1466,6 +1500,136 @@ enum L10n {
     "ro": "Șterge PIN-ul salvat",
     "en": "Delete the saved PIN",
     "ru": "Удалить сохранённый PIN-код"
+  },
+  "pin_change_title": {
+    "ro": "Schimbă PIN-ul",
+    "en": "Change PIN",
+    "ru": "Сменить PIN-код"
+  },
+  "pin_change_intro": {
+    "ro": "PIN-ul nou înlocuiește PIN-ul actual al cardului din cititor. Ține cardul în cititor până la final.",
+    "en": "The new PIN replaces the current PIN of the card in the reader. Keep the card in the reader until the end.",
+    "ru": "Новый PIN-код заменяет текущий PIN-код карты в считывателе. Не вынимайте карту до окончания."
+  },
+  "pin_change_current": {
+    "ro": "PIN-ul actual",
+    "en": "Current PIN",
+    "ru": "Текущий PIN-код"
+  },
+  "pin_change_new": {
+    "ro": "PIN-ul nou (8 cifre)",
+    "en": "New PIN (8 digits)",
+    "ru": "Новый PIN-код (8 цифр)"
+  },
+  "pin_change_repeat": {
+    "ro": "Repetă PIN-ul nou",
+    "en": "Repeat the new PIN",
+    "ru": "Повторите новый PIN-код"
+  },
+  "pin_change_new_format": {
+    "ro": "PIN-ul nou trebuie să aibă exact 8 cifre.",
+    "en": "The new PIN must be exactly 8 digits.",
+    "ru": "Новый PIN-код должен состоять ровно из 8 цифр."
+  },
+  "pin_change_mismatch": {
+    "ro": "PIN-ul nou nu a fost repetat la fel.",
+    "en": "The new PIN was not repeated identically.",
+    "ru": "Новый PIN-код повторён неверно."
+  },
+  "pin_change_same": {
+    "ro": "PIN-ul nou este același cu cel actual.",
+    "en": "The new PIN is the same as the current one.",
+    "ru": "Новый PIN-код совпадает с текущим."
+  },
+  "pin_change_current_length": {
+    "ro": "Aici se poate schimba doar un PIN de 8 caractere.",
+    "en": "Only a PIN of 8 characters can be changed here.",
+    "ru": "Здесь можно сменить только PIN-код из 8 символов."
+  },
+  "pin_change_step_card": {
+    "ro": "Se verifică cardul…",
+    "en": "Checking the card…",
+    "ru": "Проверка карты…"
+  },
+  "pin_change_step_current": {
+    "ro": "Se verifică PIN-ul actual…",
+    "en": "Checking the current PIN…",
+    "ru": "Проверка текущего PIN-кода…"
+  },
+  "pin_change_step_changing": {
+    "ro": "Se schimbă PIN-ul, pasul %1$s din 3…",
+    "en": "Changing the PIN, step %1$s of 3…",
+    "ru": "Смена PIN-кода, шаг %1$s из 3…"
+  },
+  "pin_change_done": {
+    "ro": "PIN-ul a fost schimbat.",
+    "en": "The PIN was changed.",
+    "ru": "PIN-код изменён."
+  },
+  "pin_change_attempts": {
+    "ro": "Încercări PIN rămase: %1$s din %2$s",
+    "en": "PIN attempts left: %1$s of %2$s",
+    "ru": "Осталось попыток PIN-кода: %1$s из %2$s"
+  },
+  "pin_change_saved_replaced": {
+    "ro": "PIN-ul salvat a fost înlocuit cu cel nou.",
+    "en": "The saved PIN was replaced with the new one.",
+    "ru": "Сохранённый PIN-код заменён новым."
+  },
+  "pin_change_saved_deleted": {
+    "ro": "PIN-ul salvat a fost șters.",
+    "en": "The saved PIN was deleted.",
+    "ru": "Сохранённый PIN-код удалён."
+  },
+  "pin_change_wrong": {
+    "ro": "PIN actual incorect. Nu s-a schimbat nimic. Încercări rămase: %1$s",
+    "en": "Incorrect current PIN. Nothing was changed. Attempts left: %1$s",
+    "ru": "Неверный текущий PIN-код. Ничего не изменено. Осталось попыток: %1$s"
+  },
+  "pin_change_blocked": {
+    "ro": "PIN-ul este blocat. Nu s-a schimbat nimic. Deblochează-l la CEV.",
+    "en": "The PIN is blocked. Nothing was changed. Unblock it at CEV.",
+    "ru": "PIN-код заблокирован. Ничего не изменено. Разблокируйте его в CEV."
+  },
+  "pin_change_incomplete": {
+    "ro": "Schimbarea nu s-a încheiat. Ține cardul în cititor și schimbă PIN-ul din nou, cu același PIN actual și același PIN nou.",
+    "en": "The change was not finished. Keep the card in the reader and change the PIN again, with the same current PIN and the same new PIN.",
+    "ru": "Смена не завершена. Оставьте карту в считывателе и смените PIN-код ещё раз, с тем же текущим и тем же новым PIN-кодом."
+  },
+  "pin_change_still_current": {
+    "ro": "Semnarea folosește în continuare PIN-ul actual.",
+    "en": "Signing still uses the current PIN.",
+    "ru": "Для подписи по-прежнему действует текущий PIN-код."
+  },
+  "pin_change_blocked_other": {
+    "ro": "Unul dintre PIN-urile cardului este blocat, așa că schimbarea s-a oprit. Deblochează PIN-ul la CEV.",
+    "en": "One of the card's PINs is blocked, so the change stopped. Unblock the PIN at CEV.",
+    "ru": "Один из PIN-кодов карты заблокирован, поэтому смена остановлена. Разблокируйте PIN-код в CEV."
+  },
+  "pin_change_main_unknown": {
+    "ro": "PIN-ul pentru semnare poate fi deja cel nou. Încearcă mai întâi PIN-ul nou.",
+    "en": "The PIN for signing may already be the new one. Try the new PIN first.",
+    "ru": "PIN-код для подписи, возможно, уже новый. Сначала попробуйте новый PIN-код."
+  },
+  "pin_change_different": {
+    "ro": "PIN-urile cardului nu sunt toate la fel, așa că schimbarea s-a oprit. Încercări rămase: %1$s. Schimbă-le cu aplicația emitentului cardului.",
+    "en": "The card's PINs are not all the same, so the change stopped. Attempts left: %1$s. Change them with the software of the card's issuer.",
+    "ru": "PIN-коды карты не одинаковы, поэтому смена остановлена. Осталось попыток: %1$s. Смените их в приложении издателя карты."
+  },
+  "pin_change_refused": {
+    "ro": "Cardul a refuzat schimbarea (%1$s).",
+    "en": "The card refused the change (%1$s).",
+    "ru": "Карта отклонила смену (%1$s)."
+  },
+  "pin_change_interrupted": {
+    "ro": "Cardul nu a mai răspuns în timpul schimbării.",
+    "en": "The card stopped answering during the change.",
+    "ru": "Карта перестала отвечать во время смены."
+  },
+  "pin_change_reader_only": {
+    "ro": "PIN-ul se schimbă doar cu cardul într-un cititor conectat la acest dispozitiv.",
+    "en": "The PIN can be changed only with the card in a reader connected to this device.",
+    "ru": "PIN-код можно сменить только с картой в считывателе, подключённом к этому устройству."
   },
   "ui_delete_all_pins": {
     "ro": "Șterge toate PIN-urile",
@@ -4391,6 +4555,16 @@ enum L10n {
     "ro": "Până la blocarea ecranului",
     "en": "Until screen locks",
     "ru": "До блокировки экрана"
+  },
+  "linux_wallet_saved": {
+    "ro": "Card salvat",
+    "en": "Saved card",
+    "ru": "Сохранённая карта"
+  },
+  "linux_wallet_insert": {
+    "ro": "Introdu acest card în cititor",
+    "en": "Insert this card into the reader",
+    "ru": "Вставьте эту карту в считыватель"
   }
 }
 """#.utf8)

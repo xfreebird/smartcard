@@ -108,6 +108,22 @@ final class DomainTests: GnomeTestCase {
         XCTAssertFalse(Verdict([]).isValid)
     }
 
+    func testLegacySHA1CannotConfirmTrustEvenWithAMatchingSignatureAndChain() {
+        var legacy = Fixtures.report(kind: "XAdES")
+        legacy.usesLegacySHA1 = true
+        for reports in [[legacy], [Fixtures.report(), legacy]] {
+            let verdict = Verdict(reports)
+            XCTAssertFalse(verdict.isValid)
+            XCTAssertEqual(verdict.title, L10n.text(.ui_cannot_be_confirmed))
+            XCTAssertTrue(verdict.subtitle.contains("SHA-1"))
+            XCTAssertEqual(verdict.styleClass, "warning")
+        }
+        legacy.contentIntact = false
+        guard case .invalid = Verdict([legacy]) else { return XCTFail("A digest mismatch is still invalid") }
+        legacy.missingDetachedReferences = ["original.txt"]
+        guard case .incomplete = Verdict([legacy]) else { return XCTFail("The original is still needed") }
+    }
+
     func testFormatterOutputs() {
         let now = Date(timeIntervalSince1970: 1_800_000_000)
         XCTAssertEqual(Format.relative(now.addingTimeInterval(-10), now: now), L10n.text(.ui_now))

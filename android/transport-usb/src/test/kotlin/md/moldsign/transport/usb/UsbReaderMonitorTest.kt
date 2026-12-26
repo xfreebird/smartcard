@@ -6,6 +6,7 @@ import kotlinx.coroutines.cancel
 import kotlinx.coroutines.test.StandardTestDispatcher
 import kotlinx.coroutines.test.TestCoroutineScheduler
 import md.moldsign.core.CardError
+import md.moldsign.core.LocalReaderTransport
 import md.moldsign.core.ReaderSlot
 import md.moldsign.core.ReaderState
 import md.moldsign.core.decodeHex
@@ -43,7 +44,7 @@ class UsbReaderMonitorTest {
         override fun hasPermission(reader: UsbHost.Reader) = reader.id in permitted
         override fun open(reader: UsbHost.Reader): CcidTransport {
             if (reader.id in failOpen) throw CardError.NoReader("Cannot open ${reader.name}")
-            return CcidTransport(requireNotNull(simulated[reader.id]), null, reader.name, SimulatedCcidReader.SHORT_APDU, 100)
+            return CcidTransport(requireNotNull(simulated[reader.id]), null, reader.name, SimulatedCcidReader.SHORT_APDU, 100, reader.id)
         }
         override fun requestPermission(reader: UsbHost.Reader) { requests += reader.id }
         override fun listen(events: UsbHost.Events) { this.events = events; listening = true }
@@ -187,6 +188,8 @@ class UsbReaderMonitorTest {
         settle()
 
         val session = monitor.transportProvider.open("r2")
+        assertEquals("r2", (session as LocalReaderTransport).readerId)
+        assertEquals(monitor.readers.value.single { it.id == "r2" }.generation, session.generation)
         assertEquals("miniLector EVO", session.readerName)
         assertArrayEquals(second.atr, session.answerToReset())
         assertEquals(ReaderState.Busy, monitor.state.value)

@@ -69,8 +69,9 @@ Requires:       gdk-pixbuf2
 %description cli
 The esemnbun command signs PDF (PAdES-T) and other files (XAdES), verifies signatures offline,
 reads the card certificate, and runs the browser bridge (MoldSign Server protocol on localhost)
-for msign.gov.md. Ships the systemd user unit esemnbun-server.service, not enabled by default:
-systemctl --user enable --now esemnbun-server.service
+for msign.gov.md. The optional esemnbun-server.service systemd user unit signs automatically
+for authorized local clients. It is disabled by default and requires client token digests,
+the card certificate and its PIN as systemd credentials.
 
 %prep
 

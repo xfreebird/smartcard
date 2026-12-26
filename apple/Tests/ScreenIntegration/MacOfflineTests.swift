@@ -23,7 +23,7 @@ final class MacOfflineTests: XCTestCase {
         var id: String { certificate.sha1Hex }
     }
 
-    private func makeFixture() throws -> Fixture {
+    private func makeFixture(monitor: MockReaderMonitor = MockReaderMonitor()) throws -> Fixture {
         try MacScreenFixture.prepare(demo: false)
         let defaults = AppPreferencesStore.defaults
         for key in ["registeredCardCertificates.v2", "savedPINCardCertificates", "phoneSignerPeers", "macLocalMCP.v1"] {
@@ -38,7 +38,7 @@ final class MacOfflineTests: XCTestCase {
         // No DG11 personal number. The fixture certificate and TD1 are independent.
         let document = try IdentityDocument(dg1: sample.dg1, dg2: sample.dg2, dg11: nil)
         let access = MemoryPinVault(), previews = MemoryPinVault()
-        let model = AppModel(service: SigningService(), monitor: MockReaderMonitor(), vault: MemoryPinVault(),
+        let model = AppModel(service: SigningService(), monitor: monitor, vault: MemoryPinVault(),
                              documentVault: access, previewVault: previews, activityStore: MemoryActivityStore(),
                              transportFactory: { _ in throw CardError.noReader })
         guard !model.demoMode, !model.bridgeEnabled, model.phoneSigner.phones.isEmpty else {
@@ -52,6 +52,22 @@ final class MacOfflineTests: XCTestCase {
         model.status = .ready(reader: slot.reader, holder: certificate.holder, validUntil: certificate.notAfter)
         return Fixture(model: model, slot: slot, certificate: certificate, document: document,
                        access: access, previews: previews)
+    }
+
+    func testSelectingPhoneBlocksPINChangeEvenWhenTheReaderRemainsReady() async throws {
+        let monitor = MockReaderMonitor()
+        let f = try makeFixture(monitor: monitor)
+        monitor.send(.init(slots: [.init(name: f.slot.reader, state: .card, generation: f.slot.generation)]))
+        XCTAssertTrue(f.model.canChangeCardPIN(for: f.slot))
+        f.model.selectSigningSource(.phone)
+        XCTAssertTrue(f.model.cardIsOnPhone)
+        XCTAssertNil(f.model.pinChangeCard)
+        let current = String(repeating: "x", count: CardPINRules.length)
+        let new = String(repeating: "7", count: CardPINRules.length)
+        let result = await f.model.changeCardPIN(for: f.slot, current: current, new: new)
+        XCTAssertEqual(result, .unavailable)
+        f.model.selectSigningSource(.reader)
+        XCTAssertTrue(f.model.canChangeCardPIN(for: f.slot))
     }
 
     func testIdentityIntroductionOffersAllThreeMethodsWhileCameraSetupIsBlocked() async throws {

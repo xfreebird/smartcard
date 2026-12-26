@@ -120,10 +120,20 @@ struct CMSSigners {
         let signature = try signer.value(0x04)
         let extra = signer.tag == 0xa1 ? try signer.value(0xa1) : Data()
         try signer.finish()
-        let timestamp = Validator.timestampMetadata(extra)
         return Validator.CMSParts(messageDigest: values.messageDigest, signingTime: values.time,
                                   attrsContent: attributes, signature: signature, cert: certificate,
-                                  hasTimestamp: timestamp.present, tstGenTime: timestamp.time)
+                                  hasTimestamp: Self.hasTimestampAttribute(extra))
+    }
+
+    /// Detect only the attribute type. Its unsigned value cannot establish a time.
+    static func hasTimestampAttribute(_ bytes: Data) -> Bool {
+        var attributes = CMSCursor(bytes)
+        while !attributes.range.isEmpty, var attribute = try? attributes.enter(0x30) {
+            if let type = try? attribute.take(0x06), bytes[type.content].elementsEqual(PAdESSigner.oidTimeStampToken) {
+                return true
+            }
+        }
+        return false
     }
 
     private func resolve(_ sid: Data, expectedHash: Data?) throws -> Data {

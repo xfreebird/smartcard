@@ -62,17 +62,16 @@ final class MCPVerificationTests: XCTestCase {
         XCTAssertEqual(result["status"] as? String, "invalid")
     }
 
-    func testTimestampFollowsTheTokenStructureAndSkipsUnrelatedAttributes() throws {
+    func testTimestampDetectionOnlyRecognizesTopLevelUnsignedAttributes() throws {
         let token = try Fixtures.data("tstoken.der")
         let oid = DER.tlv(0x06, PAdESSigner.oidTimeStampToken)
         let stamp = DER.seq(oid + DER.tlv(0x31, token))
         let unrelated = DER.seq(DER.tlv(0x06, Data([0x55, 0x04, 0x03])) + DER.tlv(0x31, stamp))
-        XCTAssertFalse(Validator.timestampMetadata(unrelated).present)
-        XCTAssertEqual(Validator.timestampMetadata(unrelated + stamp).time, "20261024195032Z")
+        XCTAssertFalse(CMSSigners.hasTimestampAttribute(unrelated))
+        XCTAssertTrue(CMSSigners.hasTimestampAttribute(unrelated + stamp))
         for size in [0, 1, 4, 51, 77, token.count - 1] {
             let truncated = DER.seq(oid + DER.tlv(0x31, Data(token.prefix(size))))
-            XCTAssertTrue(Validator.timestampMetadata(truncated).present)
-            XCTAssertNil(Validator.timestampMetadata(truncated).time)
+            XCTAssertTrue(CMSSigners.hasTimestampAttribute(truncated))
         }
     }
 
@@ -98,13 +97,14 @@ final class MCPVerificationTests: XCTestCase {
         XCTAssertEqual(signatures.compactMap { $0["signer_name"] as? String }, ["Example One", "Example Two"])
         for (index, row) in signatures.enumerated() {
             XCTAssertEqual(row["index"] as? Int, index + 1)
+            XCTAssertEqual(row["covers_prior_revision"] as? Bool ?? false, index == 0)
             XCTAssertEqual(row["signature_valid"] as? Bool, true)
             XCTAssertEqual(row["content_intact"] as? Bool, true)
             XCTAssertEqual(row["chain_trusted"] as? Bool, false)
             XCTAssertEqual(row["status"] as? String, "unconfirmed")
-            XCTAssertEqual(row["level"] as? String, "PAdES-B-T")
+            XCTAssertEqual(row["level"] as? String, "PAdES-B-B")
             XCTAssertNotNil(ISO8601DateFormatter().date(from: try XCTUnwrap(row["signing_time"] as? String)))
-            XCTAssertEqual(row["timestamp_time"] as? String, "2026-10-24T19:50:32Z")
+            XCTAssertNil(row["timestamp_time"], "A reused fixture token cannot establish a time for either signer")
             let cert = try XCTUnwrap(row["certificate"] as? [String: String])
             XCTAssertEqual(cert["serial_number"], "74565")
             XCTAssertEqual(cert["sha256"], [first, second][index].certDER.sha256().hexString.uppercased())

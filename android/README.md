@@ -158,8 +158,14 @@ Android 14 or older when changing compatibility behavior.
   notAfter) and Emitent/Issuer, and a status strip (green "Pregătit pentru semnare", amber "Se citește cardul…" with
   placeholder bars, red problem text; reader caption on large sizes). Surname / given names come from the
   certificate's SN / GN (`CertificateSummary.nameParts`), else the CN split at the first space (first word = surname).
-  No photo, no document number, no MRZ, no IDNP. Fixed colors in light and dark, hairline border and shadow.
-* **Horizontal wallet carousel (ADJ-02)**: a native Compose pager keeps the selected card centered, shows adjacent-card peeks and commits selection when a swipe settles. Keyboard and TalkBack selection actions use the same reader identity. A numbered position label replaces the old vertical disclosure list. Empty states remain native connection cards. The card uses a golden-ratio landscape aspect and the avatar frame uses3:5 width:height; the chip is vertically centered on the right and text reserves its space.
+  The Sign screen adds a portrait and document expiry only for an unlocked, matching identity.
+* **Horizontal wallet carousel (ADJ-02).** Swipe to a card or use its position dot. Wide layouts also have
+  arrow buttons. The Sign screen merges saved profiles and live USB cards by exact certificate bytes.
+  A saved card without a reader can be viewed, but signing waits for that card. An active USB connection
+  is required to change its PIN. NFC starts the list with **Another card**, followed by registered profiles.
+  Swiping changes the temporary Sign selection when the gesture settles. It leaves the preferred card and
+  browser and computer selections unchanged. Empty wallets keep the connection guide.
+  Use the Debug `saved-cards` scenario in reader mode to preview one connected and two saved identities.
 
 * **Documents and formats.** Empty: the large "Alege documentele" tile; with documents, the list and a smaller
   "Adaugă documente" tile under it. Every row has a format chip: a PDF offers PAdES-T (default), XAdES-BES, XAdES-T

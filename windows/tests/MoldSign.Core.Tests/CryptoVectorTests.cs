@@ -161,7 +161,8 @@ public class CryptoVectorTests
 
         var hexFields = Walk(Root, "$")
             .Where(f => !f.Path.EndsWith(".comment") && !f.Path.EndsWith(".description") &&
-                        !f.Path.EndsWith(".name") && !f.Path.EndsWith("_ascii"))
+                        !f.Path.EndsWith(".name") && !f.Path.EndsWith("_ascii") &&
+                        !f.Path.StartsWith("$.pin_change.sequence[")) // command summaries "INS P1 P2 length", not bytes
             .ToList();
         Assert.NotEmpty(hexFields);
         foreach (var (path, value) in hexFields)

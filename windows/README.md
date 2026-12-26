@@ -262,6 +262,10 @@ The [`esemnbun` CLI](../spec/cli.md) uses an attached WinSCard reader. Run `capa
 
 Use `--reader NAME` to choose a reader. PIN order is `--pin-stdin`, `MSIGN_PIN`, then a hidden prompt. `--verbose` or `--debug` writes progress metadata to stderr. `--silent` or `--quiet` suppresses prompts and progress while preserving results and errors. See the CLI contract for redirected input and exit codes.
 
+Both PIN commands require a local PC/SC reader. When supplying `--reader`, use the exact name shown by `readers`.
+
+`pin status` reads the remaining attempts without sending a PIN. Both PIN commands require the full name shown by `esemnbun readers` when you supply `--reader`. `pin change` exits with code 7 if the change is incomplete after the current PIN was accepted. eSemnBun PIN changes have only been tested with simulated cards. See [phase PIN](../PLAN.md) before using a real card.
+
 ```powershell
 dotnet publish src/MoldSign.Cli -c Release -r win-x64 -p:PublishAot=true     # must run ON Windows
 dotnet publish src/MoldSign.Cli -c Release -r win-x64 --self-contained -p:PublishSingleFile=true   # from macOS/Linux
@@ -414,6 +418,10 @@ neighbor slivers. The Card page scrolls vertically, including wheel input over t
 Home, End, Page Up and Page Down. `scripts/test-card-page-scroll.ps1` checks real wheel and keyboard access to the final
 saved-PIN action/help at 1100 × 720 and 900 × 580, with the second card fully visible and centered after resizing. PIN dialogs use a480px content column and a larger,
 centered input. Portraits use the shared circular-head/short-shoulder geometry; chips contain exactly eight contact regions.
+
+`scripts/test-pin-change.ps1` opens Change PIN from the Card page with fictional cards, checks that an empty or
+mismatched form cannot be sent, follows the simulated change to its result and closes the dialog. It sends nothing to a
+reader. The run, the field rules and the saved PIN are covered without WinUI by `DesktopPinChangeTests`.
 
 Ordinary launches show the main window, including later manual launches after setup, unless the user turned off
 **Show the window when the app starts**. `--autostart` keeps subsequent login launches in the tray. A current-user/session named-pipe broker forwards window activation and selected document paths; it never
