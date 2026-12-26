@@ -19,6 +19,7 @@ public sealed class PhoneSignerBatch(IReadOnlyList<string> documents)
     }
 }
 
+#if !LEGACY
 /// <summary>
 /// Builds each document on the computer and asks the connected phone for the card signature
 /// (spec/phone-signer.md §7). The consent callback of <see cref="IDocumentSigner"/> is never used: approval and
@@ -64,3 +65,4 @@ public sealed class PhoneDocumentSigner(SigningService service, PhoneSignerCompu
         }, placement, reason);
     }
 }
+#endif

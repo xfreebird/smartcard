@@ -64,9 +64,9 @@ public sealed class IdentityDocument
         Sex = Ascii(bytes[37..38]);
         BirthDate = Ascii(bytes[30..36]);
         ExpiryDate = Ascii(bytes[38..44]);
-        var names = Ascii(bytes[60..90]).Split("<<");
+        var names = Ascii(bytes[60..90]).Split(["<<"], StringSplitOptions.None);
         Surname = Words(names[0]);
-        GivenNames = Words(string.Join('<', names.Skip(1)));
+        GivenNames = Words(string.Join("<", names.Skip(1)));
         if (Surname.Length == 0 || IssuingState.Length == 0 || Nationality.Length == 0
             || !ValidDate(BirthDate) || !ValidDate(ExpiryDate)) throw Invalid();
 

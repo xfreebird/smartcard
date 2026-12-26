@@ -68,7 +68,11 @@ internal static class AppMcpVerification
         // Serial numbers in the display dictionary are big-endian hex. Bound nonstandard values before conversion.
         if (details.GetValueOrDefault("Serial number") is { Length: > 0 and <= 256 } serial &&
             serial.Length % 2 == 0 && serial.All(char.IsAsciiHexDigit))
+#if NETFRAMEWORK
+            certificate["serial_number"] = new BigInteger([.. Enumerable.Reverse(Convert.FromHexString(serial)), (byte)0])
+#else
             certificate["serial_number"] = new BigInteger(Convert.FromHexString(serial), isUnsigned: true, isBigEndian: true)
+#endif
                 .ToString(CultureInfo.InvariantCulture);
         if (details.GetValueOrDefault("SHA-256 fingerprint") is { Length: 64 } hash && hash.All(char.IsAsciiHexDigit))
             certificate["sha256"] = hash.ToUpperInvariant();
@@ -89,7 +93,7 @@ internal static class AppMcpVerification
         var name = new StringBuilder();
         var digits = 0;
         var count = 0;
-        foreach (var rune in value.EnumerateRunes())
+        foreach (var rune in value!.EnumerateRunes())
         {
             if (Rune.GetUnicodeCategory(rune) is UnicodeCategory.Control or UnicodeCategory.Format or
                 UnicodeCategory.LineSeparator or UnicodeCategory.ParagraphSeparator || AppMcpText.IsIgnorable(rune)) continue;

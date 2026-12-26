@@ -9,7 +9,9 @@ internal interface IUsbSigningToken
 {
     TokenFamily Family { get; }
     IReadOnlyList<byte[]> Certificates { get; }
+#if !NETFRAMEWORK
     bool UsesSignaturePin(byte[] der) => false;
+#endif
     byte[] Sign(byte[] digestInfo, string pin, byte[] expectedCertificate, Action ensureEnabled);
 }
 
@@ -26,19 +28,25 @@ internal sealed class UsbTokenTrust(byte[] issuerDer, byte[] rootDer)
             using var root = SigningAsn.Certificate(_root);
             using var issuer = SigningAsn.Certificate(_issuer);
             using var leaf = SigningAsn.Certificate(certificate);
+#if !LEGACY
             using var chain = new X509Chain();
             chain.ChainPolicy.TrustMode = X509ChainTrustMode.CustomRootTrust;
             chain.ChainPolicy.CustomTrustStore.Add(root);
             chain.ChainPolicy.ExtraStore.Add(issuer);
             chain.ChainPolicy.DisableCertificateDownloads = true;
             chain.ChainPolicy.RevocationMode = X509RevocationMode.NoCheck;
+#endif
             var now = DateTime.UtcNow;
             if (now < leaf.NotBefore.ToUniversalTime() || now > leaf.NotAfter.ToUniversalTime() ||
                 leaf.Extensions.OfType<X509BasicConstraintsExtension>().Any(x => x.CertificateAuthority))
                 return false;
+#if LEGACY
+            if (PinnedPath.Validate(certificate, _issuer, _root)) return true;
+#else
             if (chain.Build(leaf) && chain.ChainElements.Count == 3 &&
                 chain.ChainElements[1].Certificate.RawDataMemory.Span.SequenceEqual(_issuer) &&
                 chain.ChainElements[2].Certificate.RawDataMemory.Span.SequenceEqual(_root)) return true;
+#endif
             // A foreign credential can coexist with ours. A failed check for our own issuer is fatal.
             if (!leaf.IssuerName.RawData.AsSpan().SequenceEqual(issuer.SubjectName.RawData)) return false;
         }

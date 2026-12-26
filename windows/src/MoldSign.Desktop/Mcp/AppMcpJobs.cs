@@ -1,3 +1,6 @@
+#if NETFRAMEWORK
+using Environment = MoldSign.Desktop.Mcp.FrameworkMcp;
+#endif
 using System.Security.Cryptography;
 using System.Text.Json.Nodes;
 using MoldSign.Core;
@@ -228,7 +231,11 @@ public sealed class AppMcpJob
         Task callbacks;
         lock (_lock) callbacks = _withdrawal;
         // A failing UI callback must not change a recorded result or prevent the next request.
+#if NETFRAMEWORK
+        await FrameworkMcp.IgnoreErrors(callbacks).ConfigureAwait(false);
+#else
         await callbacks.ConfigureAwait(ConfigureAwaitOptions.SuppressThrowing);
+#endif
         _withdrawn.Dispose();
     }
 

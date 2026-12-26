@@ -79,6 +79,9 @@ public sealed class CosmoXCard
     /// <summary>One raw exchange, split into data and SW.</summary>
     public ApduResponse Transmit(byte[] apdu)
     {
+#if LEGACY
+        return ApduResponse.FromRaw(_transport.Transmit(apdu));
+#else
         var log = DiagnosticLog.Shared;
         if (!log.IsEnabled) return ApduResponse.FromRaw(_transport.Transmit(apdu));
         // The diagnostic log gets the kind of command and the answer's status and size, never their bytes.
@@ -100,6 +103,7 @@ public sealed class CosmoXCard
                 ("error", DiagnosticValue.Code(DiagnosticLog.CodeFor(error))), ("ms", Elapsed()));
             throw;
         }
+#endif
     }
 
     /// <summary>Transmit, then GET RESPONSE (<c>00 C0 00 00 xx</c>) while the card answers <c>61xx</c>.</summary>
@@ -165,13 +169,16 @@ public sealed class CosmoXCard
     // MARK: - Mutual authentication
 
     /// <summary>
-    /// IAS/ECC device authentication; on success the SM session is live. A card that an earlier session left in a
-    /// state it refuses to leave (<c>6985</c>, <c>6988</c>, a response that fails its MAC) gets one power cycle and
-    /// one more attempt where the transport can switch its power (<see cref="CardRecovery"/>, X-06). No PIN has
-    /// been sent at this point; the second answer is final.
+    /// IAS/ECC device authentication. On success the SM session is live. The legacy app makes one attempt.
+    /// On modern builds, a card stuck after an earlier session (<c>6985</c>, <c>6988</c>, a bad MAC) may get
+    /// one power cycle and one final attempt before any PIN is sent (CardRecovery, X-06).
     /// </summary>
     public void Authenticate()
     {
+#if LEGACY
+        // The legacy app never power-cycles or retries, even before PIN entry.
+        AuthenticateExclusively();
+#else
         var log = DiagnosticLog.Shared;
         try
         {
@@ -198,6 +205,7 @@ public sealed class CosmoXCard
             log.Record("card.recovered");
             _trace?.Invoke("Card recovered");
         }
+#endif
     }
 
     private void AuthenticateExclusively()
@@ -234,7 +242,7 @@ public sealed class CosmoXCard
         // 3. Serial (EF D003): skip the 2-byte tag/length, keep 16 ASCII bytes.
         Checked([0x00, 0xA4, 0x02, 0x04, 0x02, 0xD0, 0x03, 0x00]);
         // Read exactly 18 bytes, skipping two without assuming their value.
-        SerialNumber = Checked([0x00, 0xB0, 0x00, 0x00, 0x12],18)[2..];
+        SerialNumber = Checked([0x00, 0xB0, 0x00, 0x00, 0x12],18).AsSpan(2).ToArray();
 
         // 4. Seed (EF D004): first 16 bytes.
         Checked([0x00, 0xA4, 0x02, 0x04, 0x02, 0xD0, 0x04, 0x00]);
@@ -252,7 +260,7 @@ public sealed class CosmoXCard
             var rndIcc = Checked([0x00, 0x84, 0x00, 0x00, 0x10],16);
 
             // 8. EXTERNAL AUTHENTICATE
-            var snIcc = SerialNumber.Length > 8 ? SerialNumber[^8..] : SerialNumber;
+            var snIcc = SerialNumber.Length > 8 ? SerialNumber.AsSpan(^8) : SerialNumber.AsSpan();
             var payload = IasEcc.BuildExternalAuthenticateData(kenc, kmac, rndIcc, snIcc);
             var ea = TransmitFull([0x00, 0x82, 0x00, 0x00, 0x60, .. payload]);
             CheckSw(ea, "EXTERNAL AUTHENTICATE");
@@ -326,13 +334,17 @@ public sealed class CosmoXCard
             var response = SmTransmit(apdu);
             if (response.Sw.Length != 2)
                 throw new CardException(CardErrorKind.UnexpectedResponse, "Bad VERIFY response");
+#if !LEGACY
             var log = DiagnosticLog.Shared;
             if (response.Sw[0] == 0x63)
                 log.Record("card.pin", ("result", DiagnosticValue.Code("wrong")), ("left", DiagnosticValue.Int(response.Sw[1] & 0x0F)));
             else if (response.StatusWord == 0x6983)
                 log.Record("card.pin", ("result", DiagnosticValue.Code("blocked")));
+#endif
             CheckSw(response, "VERIFY"); // 63Cx → WrongPin(x), 6983 → PinBlocked
+#if !LEGACY
             log.Record("card.pin", ("result", DiagnosticValue.Code("accepted")));
+#endif
         }
         finally
         {
@@ -377,7 +389,7 @@ public sealed class CosmoXCard
             throw new CardException(CardErrorKind.UnexpectedResponse,
                 $"Certificate truncated: {file.Length} of {totalLength} bytes");
         _trace?.Invoke($"Certificate read: {totalLength} bytes");
-        return file[..totalLength];
+        return file.AsSpan(0, totalLength).ToArray();
     }
 
     /// <summary>The proven signing sequence after the certificate was read: re-select the ADF, VERIFY, sign.</summary>

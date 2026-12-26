@@ -73,7 +73,7 @@ public static class IdentityDocumentRows
             {
                 if (i == j) continue;
                 cancellation.ThrowIfCancellationRequested();
-                byte[] composite = [.. a[5..30], .. b[0..7], .. b[8..15], .. b[18..29]];
+                byte[] composite = [.. a.AsSpan(5, 25), .. b.AsSpan(0, 7), .. b.AsSpan(8, 7), .. b.AsSpan(18, 11)];
                 if (IdentityDocument.Check(composite) != (fast ? CompositeDigit(b[29]) : b[29])) continue;
                 // Strip right padding only after the checks over the exact printed field.
                 var result = new IdentityDocumentFields(Encoding.ASCII.GetString(a, 5, 9).TrimEnd('<'), Encoding.ASCII.GetString(b, 0, 6),

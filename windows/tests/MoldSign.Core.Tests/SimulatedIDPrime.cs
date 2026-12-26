@@ -8,6 +8,7 @@ namespace MoldSign.Core.Tests;
 /// <summary>Offline IDPrime fixture. Sparse slots, a reversed key map and compressed renewal certificate.</summary>
 internal sealed class SimulatedIDPrime : ICardTransport
 {
+    internal const string UserPin = "0000", SignaturePin = "000000"; // Simulated roles only.
     internal const string Name = "Simulated SafeNet IDPrime";
     private readonly TestIdentity _identity;
     private readonly IDPrimeProfile _profile;
@@ -148,7 +149,7 @@ internal sealed class SimulatedIDPrime : ICardTransport
             PinReference = command[3];
             if (LosePinAnswer) throw new IOException("Simulated disconnect");
             if (Blocked) return [0x69, 0x83];
-            var pin = PinReference == 0x83 ? IDPrimeTests.SignaturePin : IDPrimeTests.UserPin;
+            var pin = PinReference == 0x83 ? SignaturePin : UserPin;
             var expected = _profile == IDPrimeProfile.Md940 ? pin.PadRight(16, '\0') : pin;
             if (command[4] != expected.Length || !command.AsSpan(5).SequenceEqual(Encoding.ASCII.GetBytes(expected)))
                 return [0x63, 0xC2];

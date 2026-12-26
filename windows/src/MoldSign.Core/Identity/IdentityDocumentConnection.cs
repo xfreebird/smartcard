@@ -19,33 +19,55 @@ public sealed class ReaderBusyException() : Exception("Another program is using 
 internal static class IdentityDocumentConnection
 {
     public static IdentityDocument Read(Func<string?, ICardTransport> connect, string reader,
-                                        byte[] expectedCertificateDer, string documentNumber, string birthDate, string expiryDate,
+#if LEGACY
+                                        Func<byte[], bool> matchesCertificate,
+#else
+                                        byte[] expectedCertificateDer,
+#endif
+                                        string documentNumber, string birthDate, string expiryDate,
                                         CancellationToken cancellation)
     {
         cancellation.ThrowIfCancellationRequested();
         try
         {
             using var transport = connect(reader);
+#if LEGACY
+            void ResetApplication()
+            {
+                var connection = LegacySigningService.RequireIdentityCard(transport, reader, cancellation);
+                connection.Reset();
+                LegacySigningService.RequireIdentityCard(transport, reader, cancellation);
+            }
+#else
             if (TokenRecognizer.Family(transport.Atr) is not null)
                 throw Fail(TravelDocumentFailure.WrongCard);
             cancellation.ThrowIfCancellationRequested();
             if (transport.ReaderName != reader) throw Fail(TravelDocumentFailure.WrongCard);
+            var resettable = transport as IResettableCardTransport;
+            void ResetApplication() => resettable?.Reset();
+#endif
 
             // Discard stale secure messaging, then read the public EF 0001 on this same handle: a cached
             // certificate cannot tell whether the card in the reader changed.
-            var resettable = transport as IResettableCardTransport;
-            resettable?.Reset();
+            ResetApplication();
             var card = new Checked(transport, cancellation);
             if (card.Transmit([0x00, 0xA4, 0x04, 0x00, (byte)CosmoXCard.IasAid.Length, .. CosmoXCard.IasAid, 0x00]) is not [.., 0x90, 0x00])
                 throw Fail(TravelDocumentFailure.ApplicationUnavailable);
             var certificate = PublicCertificate(card);
+#if LEGACY
+            if (!matchesCertificate(certificate)) throw Fail(TravelDocumentFailure.WrongCard);
+#else
             if (!certificate.AsSpan().SequenceEqual(expectedCertificateDer)) throw Fail(TravelDocumentFailure.WrongCard);
+#endif
 
             cancellation.ThrowIfCancellationRequested();
-            resettable?.Reset();
+            ResetApplication();
             var document = TravelDocumentReader.Read(card, documentNumber, birthDate, expiryDate, cancellation);
             cancellation.ThrowIfCancellationRequested();
             CheckHolder(document.IssuingState, document.PersonalNumber, certificate);
+#if LEGACY
+            LegacySigningService.RequireIdentityCard(transport, reader, cancellation);
+#endif
             return document;
         }
         catch (Exception e) when (e is not OperationCanceledException and not TravelDocumentException)
@@ -121,6 +143,16 @@ internal static class IdentityDocumentConnection
     private sealed class Checked(ICardTransport transport, CancellationToken cancellation) : ICardTransport
     {
         public string ReaderName => transport.ReaderName;
+
+#if NETFRAMEWORK
+        public byte[]? Atr => transport.Atr;
+        public bool UsesT0 => transport.UsesT0;
+        public bool PowerCycle() => false;
+        public void BeginExclusive() => throw new NotSupportedException();
+        public void BeginExclusive(bool required) => throw new NotSupportedException();
+        public void EndExclusive() => throw new NotSupportedException();
+        public void EndExclusive(bool unpower) => throw new NotSupportedException();
+#endif
 
         public byte[] Transmit(byte[] apdu)
         {

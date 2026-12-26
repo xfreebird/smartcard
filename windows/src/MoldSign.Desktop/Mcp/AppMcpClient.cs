@@ -1,3 +1,6 @@
+#if NETFRAMEWORK
+using MoldSign.Core;
+#endif
 using System.Globalization;
 using System.Security.Cryptography;
 using System.Text;

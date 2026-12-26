@@ -8,6 +8,19 @@ public interface ICardTransport : IDisposable
 {
     string ReaderName { get; }
 
+#if NETFRAMEWORK
+    // CLR 4 has no default interface methods. The real transport supplies every member.
+    /// <summary>Only an attached reader may manage the PIN.</summary>
+    bool IsLocalReader { get; }
+    byte[]? Atr { get; }
+    bool UsesT0 { get; }
+    byte[] Transmit(byte[] apdu);
+    bool PowerCycle();
+    void BeginExclusive();
+    void BeginExclusive(bool required);
+    void EndExclusive();
+    void EndExclusive(bool unpower);
+#else
     /// <summary>Only an attached reader may manage the PIN. Unknown, remote and NFC transports default to false.</summary>
     bool IsLocalReader => false;
 
@@ -42,4 +55,5 @@ public interface ICardTransport : IDisposable
 
     /// <summary>Drop an authenticated token session before returning control to other PC/SC clients.</summary>
     void EndExclusive(bool unpower) => EndExclusive();
+#endif
 }

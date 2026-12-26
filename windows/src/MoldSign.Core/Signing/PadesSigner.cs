@@ -26,9 +26,8 @@ public sealed class PadesSigner
     /// Signs <paramref name="pdf"/> (or counter-signs it when it already carries signatures). The original
     /// bytes are never changed: one incremental update is appended.
     /// <paramref name="signDigestInfo"/> receives the DigestInfo(SHA-256) of the signed attributes and
-    /// returns the card's 512-byte RSA signature; it is where consent + VERIFY happen.
-    /// <paramref name="reason"/> is written to the signature and shown on the stamp; a stamp that names its
-    /// own reason overrides it. Mirrors Swift <c>PAdESSigner.signPDF</c>.
+    /// returns the card's RSA signature; it is where consent + VERIFY happen. A stamp that names its
+    /// own reason overrides the document reason. Mirrors Swift <c>PAdESSigner.signPDF</c>.
     /// </summary>
     public byte[] Sign(byte[] pdf, byte[] certificateDer, Func<byte[], byte[]> signDigestInfo,
                        PdfStampPlacement? placement = null, PdfSignatureReason? reason = null)
@@ -39,7 +38,12 @@ public sealed class PadesSigner
         placement?.Validate(pdf);
         using var processing = DocumentRegex.BeginProcessing();
         var signingDate = DateTimeOffset.Now;
+#if LEGACY
+        using var stampCertificate = placement is null ? null : SigningAsn.Certificate(certificateDer);
+        var holder = stampCertificate?.GetNameInfo(X509NameType.SimpleName, false) ?? "";
+#else
         var holder = placement is null ? "" : CertificateSummary.FromDer(certificateDer).CommonName;
+#endif
         byte[] result;
         int hexStart;
         try
@@ -52,10 +56,19 @@ public sealed class PadesSigner
             throw PdfStructure.Damaged();
         }
         var hexEnd = hexStart + Reserve;
+#if LEGACY
+        // Framework lacks IncrementalHash. TransformFinalBlock copies its input, so give it an empty final block.
+        using var hash = SHA256.Create();
+        hash.TransformBlock(result, 0, hexStart - 1, null, 0);
+        hash.TransformBlock(result, hexEnd + 1, result.Length - hexEnd - 1, null, 0);
+        hash.TransformFinalBlock([], 0, 0);
+        var cms = BuildCms(hash.Hash!, certificateDer, signDigestInfo, signingDate);
+#else
         using var hash = IncrementalHash.CreateHash(HashAlgorithmName.SHA256);
         hash.AppendData(result.AsSpan(0, hexStart - 1));
         hash.AppendData(result.AsSpan(hexEnd + 1));
         var cms = BuildCms(hash.GetHashAndReset(), certificateDer, signDigestInfo, signingDate);
+#endif
         var hex = Convert.ToHexString(cms).ToLowerInvariant();
         if (hex.Length > Reserve) throw Format("CMS too large for placeholder");
         Encoding.ASCII.GetBytes(hex).CopyTo(result, hexStart);
@@ -71,11 +84,13 @@ public sealed class PadesSigner
         if (document.IsEncrypted) throw Format(PdfSigningFailure.Encrypted);
         var root = document.Root();
         var catalog = document.Catalog();
+#if !LEGACY
         // For a report about a file that would not sign or open: how it is built, never what it holds.
         DiagnosticLog.Shared.Record("pdf.sign",
             ("bytes", DiagnosticValue.Int(pdf.Length)), ("xref", DiagnosticValue.Code(document.UsesXRefStream ? "stream" : "table")),
             ("rebuilt", DiagnosticValue.Bool(document.Rebuilt)), ("before-header", DiagnosticValue.Int(document.Origin)),
             ("stamp", DiagnosticValue.Bool(placement is not null)));
+#endif
 
         var update = new PdfIncrement(document);
         long sigNum = update.Allocate(), acroNum = update.Allocate(), fieldNum = update.Allocate();

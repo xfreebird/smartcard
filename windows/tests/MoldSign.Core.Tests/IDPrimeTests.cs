@@ -7,7 +7,7 @@ namespace MoldSign.Core.Tests;
 
 public sealed class IDPrimeTests
 {
-    internal const string UserPin = "0000", SignaturePin = "000000"; // Simulated roles only.
+    internal const string UserPin = SimulatedIDPrime.UserPin, SignaturePin = SimulatedIDPrime.SignaturePin;
     private const string Reader = SimulatedIDPrime.Name;
     private static byte[] Info => DigestInfo.Sha256("synthetic IDPrime test"u8);
 

@@ -1,3 +1,6 @@
+#if NETFRAMEWORK
+using MoldSign.Core;
+#endif
 using System.Buffers;
 using System.ComponentModel;
 using System.Globalization;
@@ -19,11 +22,15 @@ public sealed record AppMcpFolderSelection(string Path, string Identity);
 /// replaced while the server uses them (Explorer says that the folder is in use). On other systems, where only the tests
 /// run, paths are checked and not held.
 /// </summary>
-public sealed class AppMcpFolder : IDisposable
+public sealed partial class AppMcpFolder : IDisposable
 {
     public const int InputLimit = 32 * 1024 * 1024;
     private const string Unavailable = "The folder is not available";
+#if NETFRAMEWORK
+    private static readonly char[] InvalidNameCharacters = "/\\:*?\"<>|".ToCharArray();
+#else
     private static readonly SearchValues<char> InvalidNameCharacters = SearchValues.Create("/\\:*?\"<>|");
+#endif
     private readonly List<SafeFileHandle> _pinned = [];
     private readonly string _root;
 
@@ -70,10 +77,14 @@ public sealed class AppMcpFolder : IDisposable
     private static string Checked(string path)
     {
         ArgumentNullException.ThrowIfNull(path);
+#if NETFRAMEWORK
+        return FrameworkFolder.Checked(path);
+#else
         if (!System.IO.Path.IsPathFullyQualified(path) || path.Contains('\0')) throw new IOException(Unavailable);
         // Device and network namespaces have other path rules and are left out on purpose.
         if (OperatingSystem.IsWindows() && (path.Length < 3 || !char.IsAsciiLetter(path[0]) || path[1] != ':')) throw new IOException(Unavailable);
         return System.IO.Path.TrimEndingDirectorySeparator(System.IO.Path.GetFullPath(path));
+#endif
     }
 
     internal sealed record Output(string Name, string Identity, long Size);
@@ -99,6 +110,9 @@ public sealed class AppMcpFolder : IDisposable
 
     private string Pin(bool strict = false)
     {
+#if LEGACY
+        strict = true;
+#endif
         if (OperatingSystem.IsWindows())
         {
             var current = _root[..7]; // \\?\C:\
@@ -111,19 +125,41 @@ public sealed class AppMcpFolder : IDisposable
             }
             return string.Create(CultureInfo.InvariantCulture, $"{info.Volume:x8}-{info.IndexHigh:x8}{info.IndexLow:x8}");
         }
+#if NETFRAMEWORK
+        throw new PlatformNotSupportedException();
+#else
         for (var current = new DirectoryInfo(Path); current is not null; current = current.Parent)
             if (!current.Exists || current.LinkTarget is not null) throw new IOException(Unavailable);
         return Directory.GetCreationTimeUtc(Path).Ticks.ToString(CultureInfo.InvariantCulture);
+#endif
     }
 
     /// <summary>A visible PDF name without a path that Windows also stores as it is written.</summary>
     public static bool IsPdfName(string name)
     {
         ArgumentNullException.ThrowIfNull(name);
+#if LEGACY
+        return name.EndsWith(".pdf", StringComparison.OrdinalIgnoreCase) && IsDocumentName(name);
+    }
+
+    internal static bool IsDocumentName(string name)
+    {
+        if (name.Length == 0 || name.StartsWith('.') || name.EndsWith(' ') || name.EndsWith('.') || AppMcpText.HasForbiddenScalar(name) ||
+#else
         if (name.StartsWith('.') || !name.EndsWith(".pdf", StringComparison.OrdinalIgnoreCase) || AppMcpText.HasForbiddenScalar(name) ||
+#endif
+#if NETFRAMEWORK
+            name.IndexOfAny(InvalidNameCharacters) >= 0 || Encoding.UTF8.GetByteCount(name) > 255) return false;
+#else
             name.AsSpan().ContainsAny(InvalidNameCharacters) || Encoding.UTF8.GetByteCount(name) > 255) return false;
+#endif
         // CON.pdf, COM1.old.pdf and the like name a device.
+#if LEGACY
+        var end = name.IndexOf('.');
+        var stem = (end >= 0 ? name[..end] : name).TrimEnd(' ').ToUpperInvariant();
+#else
         var stem = name[..name.IndexOf('.')].TrimEnd(' ').ToUpperInvariant();
+#endif
         return !(stem is "CON" or "PRN" or "AUX" or "NUL" or "CONIN$" or "CONOUT$" ||
                  stem.Length == 4 && (stem.StartsWith("COM", StringComparison.Ordinal) || stem.StartsWith("LPT", StringComparison.Ordinal)) &&
                  stem[3] is (>= '0' and <= '9') or '\u00B9' or '\u00B2' or '\u00B3');
@@ -135,7 +171,11 @@ public sealed class AppMcpFolder : IDisposable
         get
         {
             if (OperatingSystem.IsWindows()) return Native.CanAddFiles(_root);
+#if NETFRAMEWORK
+            return false;
+#else
             return File.GetUnixFileMode(Path).HasFlag(UnixFileMode.UserWrite | UnixFileMode.UserExecute);
+#endif
         }
     }
 
@@ -155,6 +195,9 @@ public sealed class AppMcpFolder : IDisposable
 
     private FileStream OpenInput(string name, bool strict = false)
     {
+#if LEGACY
+        strict = true;
+#endif
         var path = System.IO.Path.Combine(_root, name);
         if (OperatingSystem.IsWindows())
         {
@@ -167,10 +210,14 @@ public sealed class AppMcpFolder : IDisposable
             }
             catch { handle.Dispose(); throw; }
         }
+#if NETFRAMEWORK
+        throw new PlatformNotSupportedException();
+#else
         // The names on disk, so that another case or normalization does not match.
         var file = new DirectoryInfo(Path).EnumerateFiles().FirstOrDefault(entry => entry.Name == name);
         if (file is null || file.LinkTarget is not null || file.UnixFileMode == UnixFileMode.None) throw Invalid();
         return new FileStream(path, FileMode.Open, FileAccess.Read, FileShare.Read);
+#endif
     }
 
     /// <summary>
@@ -186,11 +233,21 @@ public sealed class AppMcpFolder : IDisposable
         if (!IsPdfName(originalName) || !IsPdf(signed)) throw Invalid();
         var suffix = $"-semnat-{id.ToString("D").ToUpperInvariant()}.pdf";
         var stem = originalName[..^4];
+#if LEGACY
+        return Publish(signed, stem, suffix);
+    }
+
+    private Output Publish(byte[] signed, string stem, string suffix)
+    {
+#endif
         var name = (Encoding.UTF8.GetByteCount(stem) + suffix.Length <= 255 ? stem : "document") + suffix;
         var temporary = System.IO.Path.Combine(_root, $".esemnbun-{Guid.NewGuid():D}.tmp");
         var target = System.IO.Path.Combine(_root, name);
         if (OperatingSystem.IsWindows())
             return new Output(name, Native.Save(temporary, target, signed), signed.LongLength);
+#if NETFRAMEWORK
+        throw new PlatformNotSupportedException();
+#else
         string identity;
         try
         {
@@ -210,16 +267,23 @@ public sealed class AppMcpFolder : IDisposable
         }
         finally { File.Delete(temporary); }
         return new Output(name, identity, signed.LongLength);
+#endif
     }
 
     private static string OutputIdentity(SafeFileHandle handle) => OperatingSystem.IsWindows()
         ? Native.OutputIdentity(handle)
+#if NETFRAMEWORK
+        : throw new PlatformNotSupportedException();
+#else
         : File.GetCreationTimeUtc(handle).Ticks.ToString(CultureInfo.InvariantCulture);
+#endif
 
     private static bool IsPdf(byte[] bytes) => bytes.AsSpan().StartsWith("%PDF-"u8);
     private static IOException Invalid() => new("The PDF is not available");
 
+#if !NETFRAMEWORK
     [SupportedOSPlatform("windows")]
+#endif
     private static class Native
     {
         private const uint GenericRead = 0x80000000, AddFile = 2, ShareRead = 1, ShareWrite = 2, ShareDelete = 4, OpenExisting = 3;
@@ -291,9 +355,13 @@ public sealed class AppMcpFolder : IDisposable
             foreach (var account in new[] { owner, new SecurityIdentifier(WellKnownSidType.LocalSystemSid, null),
                                             new SecurityIdentifier(WellKnownSidType.BuiltinAdministratorsSid, null) })
                 security.AddAccessRule(new FileSystemAccessRule(account, FileSystemRights.FullControl, AccessControlType.Allow));
+#if NETFRAMEWORK
+            using var stream = FrameworkFolder.CreateOutput(temporary, security);
+#else
             using var stream = new FileInfo(temporary).Create(FileMode.CreateNew,
                 FileSystemRights.Write | FileSystemRights.Delete | FileSystemRights.ReadAttributes | FileSystemRights.Synchronize,
                 FileShare.None, 4096, FileOptions.WriteThrough, security);
+#endif
             var published = false;
             try
             {
@@ -303,7 +371,11 @@ public sealed class AppMcpFolder : IDisposable
                 // Renames the open file itself, whatever stands at its temporary name now, and fails if the target exists.
                 var rename = RenameRequest(target);
                 if (!SetFileInformationByHandle(stream.SafeFileHandle, RenameInfo, rename, (uint)rename.Length))
+#if NETFRAMEWORK
+                    throw new IOException("The signed file was not saved", new Win32Exception(Marshal.GetLastWin32Error()));
+#else
                     throw new IOException("The signed file was not saved", new Win32Exception(Marshal.GetLastPInvokeError()));
+#endif
                 published = true;
                 return savedIdentity;
             }
@@ -319,7 +391,11 @@ public sealed class AppMcpFolder : IDisposable
             var name = Encoding.Unicode.GetBytes(target);
             var lengthAt = 2 * IntPtr.Size;
             var request = new byte[lengthAt + 4 + name.Length + 4];
+#if NETFRAMEWORK
+            BitConverter.GetBytes((uint)name.Length).CopyTo(request, lengthAt);
+#else
             BitConverter.TryWriteBytes(request.AsSpan(lengthAt), (uint)name.Length);
+#endif
             name.CopyTo(request, lengthAt + 4);
             return request;
         }

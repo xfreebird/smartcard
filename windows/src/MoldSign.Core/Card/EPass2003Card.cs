@@ -7,7 +7,7 @@ namespace MoldSign.Core;
 /// One ePass2003 selection and at most one login. The caller owns the transport. Windows can reset a card
 /// after five idle seconds, so discovery and signing use separate transactions with a fresh identity check.
 /// </summary>
-internal sealed class EPass2003Card : IUsbSigningToken
+internal sealed partial class EPass2003Card : IUsbSigningToken
 {
     private static readonly byte[] s_atr = Hex.Decode("3B9F958131FE9F006646530540081871DF000000000053");
     private static readonly byte[] s_application = Hex.Decode("6F2882023800830220038410454E544552534146452D4553504B00008502007F86089090FF96FFFFFFFF");

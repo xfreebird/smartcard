@@ -3,6 +3,9 @@ using System.Runtime.CompilerServices;
 using System.Runtime.InteropServices;
 using System.Security.Cryptography;
 using System.Text;
+#if LEGACY
+using NativeLibrary = MoldSign.Core.WindowsLibraries;
+#endif
 
 namespace MoldSign.Core;
 
@@ -97,9 +100,11 @@ internal sealed partial class SafeNetClientProvider : ISafeNetClientProvider
         if (result != Ok) throw new CardException(CardErrorKind.CardNotResponding, "PKCS#11 client operation failed.");
     }
 
+#if !LEGACY
     [LibraryImport("kernel32.dll", EntryPoint = "LoadLibraryExW", StringMarshalling = StringMarshalling.Utf16)]
     [DefaultDllImportSearchPaths(DllImportSearchPath.System32)]
     private static partial nint LoadLibraryEx(string path, nint reserved, uint flags);
+#endif
 
     // Windows constructs the PC/SC name from vendor, device type and unit. A removable
     // ACOS5-64 smart card in another ACS reader can present the same token metadata.
@@ -107,23 +112,27 @@ internal sealed partial class SafeNetClientProvider : ISafeNetClientProvider
     {
         const string prefix = "ACS CryptoMate64 ";
         return reader.StartsWith(prefix, StringComparison.Ordinal) &&
-            uint.TryParse(reader.AsSpan(prefix.Length), NumberStyles.None, CultureInfo.InvariantCulture, out _);
+            uint.TryParse(reader.Substring(prefix.Length), NumberStyles.None, CultureInfo.InvariantCulture, out _);
     }
 
     private T WithSession<T>(string reader, Func<Session, T> operation)
     {
-        if (string.IsNullOrWhiteSpace(reader) || reader.Contains('\0') || Encoding.UTF8.GetByteCount(reader) > 64)
+        if (string.IsNullOrWhiteSpace(reader) || reader.IndexOf('\0') >= 0 || Encoding.UTF8.GetByteCount(reader) > 64)
             throw Changed();
         if (_isCryptoMate && !IsCryptoMateReader(reader)) throw Unsupported();
         lock (s_gate)
         {
             if (_testFunctions != 0) return Run(_testFunctions, reader, operation);
+#if LEGACY
+            var module = WindowsLibraries.LoadClient(ModuleName);
+#else
             if (!OperatingSystem.IsWindows()) throw Unsupported();
             // Use the OS system directory even if PATH, SystemRoot or the working directory is untrusted.
             const uint LoadLibrarySearchSystem32 = 0x800;
             var directory = Environment.SystemDirectory;
             if (!Path.IsPathFullyQualified(directory)) throw Unsupported();
             var module = LoadLibraryEx(Path.Combine(directory, ModuleName), 0, LoadLibrarySearchSystem32);
+#endif
             if (module == 0) throw Unsupported();
             try
             {
@@ -165,8 +174,12 @@ internal sealed partial class SafeNetClientProvider : ISafeNetClientProvider
         return result;
     }
 
-    private static ReadOnlySpan<byte> Field(ReadOnlySpan<byte> data) =>
-        data.TrimEnd(" \0"u8);
+    private static ReadOnlySpan<byte> Field(ReadOnlySpan<byte> data)
+    {
+        var length = data.Length;
+        while (length > 0 && data[length - 1] is 0 or 32) length--;
+        return data.Slice(0, length);
+    }
 
     private uint ReaderSlot(Functions api, string reader)
     {
@@ -307,7 +320,7 @@ internal sealed partial class SafeNetClientProvider : ISafeNetClientProvider
             Check(status);
             var length = attribute.Items[0].Length;
             if (length > capacity) throw Changed();
-            return buffer.Items[..(int)length];
+            return buffer.Items.AsSpan(0, (int)length).ToArray();
         }
 
         private uint SigningKey(byte[] id)
@@ -321,7 +334,7 @@ internal sealed partial class SafeNetClientProvider : ISafeNetClientProvider
             if (keys.Count != 1) throw Changed();
             var key = keys[0];
             var type = Read(key, KeyType, 4);
-            if (type.Length != 4 || BitConverter.ToUInt32(type) != Rsa ||
+            if (type.Length != 4 || BitConverter.ToUInt32(type, 0) != Rsa ||
                 Read(key, Private, 1) is not [1] || Read(key, CanSign, 1) is not [1]) throw Changed();
             return key;
         }
@@ -343,7 +356,7 @@ internal sealed partial class SafeNetClientProvider : ISafeNetClientProvider
             uint result;
             try
             {
-                Encoding.ASCII.GetBytes(pin, encoded.Items);
+                Encoding.ASCII.GetBytes(pin, 0, pin.Length, encoded.Items, 0);
                 result = api.Login(handle, User, encoded.Address, (uint)encoded.Items.Length);
             }
             finally { CryptographicOperations.ZeroMemory(encoded.Items); }
@@ -373,7 +386,7 @@ internal sealed partial class SafeNetClientProvider : ISafeNetClientProvider
             }
             finally { logout = api.Logout(handle); }
             Check(logout);
-            return signature[..(int)length];
+            return signature.AsSpan(0, (int)length).ToArray();
         }
     }
 
@@ -390,9 +403,11 @@ internal sealed partial class SafeNetClientProvider : ISafeNetClientProvider
         }
     }
 
+#if !LEGACY
     [InlineArray(16)] private struct Bytes16 { private byte _element; }
     [InlineArray(32)] private struct Bytes32 { private byte _element; }
     [InlineArray(64)] private struct Bytes64 { private byte _element; }
+#endif
 
     // OASIS Cryptoki 2.40 §§2–3, CK_FUNCTION_LIST through C_Sign. On Windows CK_ULONG is
     // always 32 bits and structures use one-byte packing, including the function table.
@@ -458,7 +473,7 @@ internal sealed partial class SafeNetClientProvider : ISafeNetClientProvider
         private static T Bind<T>(nint table, int index) where T : Delegate
         {
             var address = Marshal.ReadIntPtr(table, 2 + index * IntPtr.Size);
-            if (address == 0) throw new CardException(CardErrorKind.UnsupportedToken, "Incomplete PKCS#11 client.");
+            if (address == IntPtr.Zero) throw new CardException(CardErrorKind.UnsupportedToken, "Incomplete PKCS#11 client.");
             return Marshal.GetDelegateForFunctionPointer<T>(address);
         }
 

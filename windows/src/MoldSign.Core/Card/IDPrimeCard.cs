@@ -11,7 +11,7 @@ internal enum IDPrimeProfile { Md930, Md930Plus, Md940 }
 /// The SafeNet IDPrime RSA signing profiles. Discovery and signing are separate short transactions.
 /// Only the public files are read before consent. No PIN probe, login fallback or signing retry.
 /// </summary>
-internal sealed class IDPrimeCard : IUsbSigningToken
+internal sealed partial class IDPrimeCard : IUsbSigningToken
 {
     private readonly ICardTransport _transport;
     private readonly byte[] _atr;
@@ -60,7 +60,7 @@ internal sealed class IDPrimeCard : IUsbSigningToken
             throw new CardException(CardErrorKind.InvalidPinFormat, "Invalid SafeNet IDPrime PIN format.");
         var info = (byte[])digestInfo.Clone();
         UsbTokenTrust.ValidateDigestInfo(info, sha256Only: true);
-        var digest = info[^32..];
+        var digest = info.AsSpan(^32);
         _transport.BeginExclusive(required: true);
         try
         {
@@ -88,7 +88,7 @@ internal sealed class IDPrimeCard : IUsbSigningToken
         command[1] = 0x20;
         command[3] = reference;
         command[4] = (byte)length;
-        Encoding.ASCII.GetBytes(pin, command.AsSpan(5));
+        Encoding.ASCII.GetBytes(pin, 0, pin.Length, command, 5);
         byte[] response;
         try { response = _transport.Transmit(command); }
         catch (Exception) { throw PinOutcomeUnknown(); }
@@ -169,7 +169,8 @@ internal sealed class IDPrimeCard : IUsbSigningToken
     }
 
     // T=0 sends the data first and collects its reply via 61xx. Case 2 and 3 stay intact.
-    private byte[] Case4(byte[] command, int limit) => Exchange(_transport.UsesT0 ? command[..^1] : command, limit);
+    private byte[] Case4(byte[] command, int limit) =>
+        Exchange(_transport.UsesT0 ? command.AsSpan(..^1).ToArray() : command, limit);
 
     // 61xx fetches the continuation of the same response. Never repeat the original command.
     private byte[] Exchange(byte[] command, int limit)

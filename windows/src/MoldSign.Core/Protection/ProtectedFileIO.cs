@@ -10,13 +10,35 @@ public static partial class ProtectedFileIO
 {
     public static byte[] Read(string path) {
         using var stream=OpenExisting(path,false);
-        if(stream.Length>PasswordFileProtection.MaximumSize+8192) throw new IOException("Choose a file smaller than 64 MB.");
+        var length = stream.Length;
+        if(length>PasswordFileProtection.MaximumSize+8192) throw new IOException("Choose a file smaller than 64 MB.");
+#if LEGACY
+        // Avoid a second plaintext copy in a MemoryStream. The caller clears the returned snapshot.
+        var bytes = new byte[checked((int)length)];
+        try
+        {
+            for (var offset = 0; offset < bytes.Length;)
+            {
+                var read = stream.Read(bytes, offset, bytes.Length - offset);
+                if (read == 0) throw new EndOfStreamException();
+                offset += read;
+            }
+            if (stream.ReadByte() != -1) throw new IOException("Document changed while reading.");
+            return bytes;
+        }
+        catch
+        {
+            CryptographicOperations.ZeroMemory(bytes);
+            throw;
+        }
+#else
         using var output=new MemoryStream();var buffer=new byte[65536];int count;
         while((count=stream.Read(buffer))>0) {
             if(output.Length+count>PasswordFileProtection.MaximumSize+8192) throw new IOException("File exceeds size limit.");
             output.Write(buffer,0,count);
         }
         return output.ToArray();
+#endif
     }
     public static void SaveNew(string path,byte[] bytes) {
         // Exclusive creation refuses existing files, including links. Partial output is
@@ -63,6 +85,7 @@ public static partial class ProtectedFileIO
     private struct FileInfo {
         public uint Attributes,CreationLow,CreationHigh,AccessLow,AccessHigh,WriteLow,WriteHigh,VolumeSerial,SizeHigh,SizeLow,Links,IndexHigh,IndexLow;
     }
+#if !NETFRAMEWORK
     [LibraryImport("kernel32.dll",EntryPoint="CreateFileW",SetLastError=true,StringMarshalling=StringMarshalling.Utf16)]
     private static partial SafeFileHandle CreateFileW(string path,uint access,uint share,nint security,uint disposition,uint flags,nint template);
     [LibraryImport("kernel32.dll",SetLastError=true)]
@@ -73,4 +96,5 @@ public static partial class ProtectedFileIO
     [LibraryImport("kernel32.dll",SetLastError=true)]
     [return:MarshalAs(UnmanagedType.Bool)]
     private static partial bool SetFileInformationByHandle(SafeFileHandle file,int infoClass,ref byte info,uint size);
+#endif
 }

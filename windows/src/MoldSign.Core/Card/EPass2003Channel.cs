@@ -12,7 +12,7 @@ internal static class EPass2003Crypto
     {
         if (key.Length != 16 || iv.Length != 16 || message.Length >= 4096) throw Invalid();
         var blocks = AesPrimitives.EncryptCbc(key, iv, Iso9797.Pad(message));
-        return blocks[^16..^8];
+        return blocks.AsSpan(^16..^8).ToArray();
     }
 
     internal static CardException Invalid() =>
@@ -173,7 +173,7 @@ internal sealed class EPass2003Channel : IDisposable
             var end = plain.Length - 1;
             while (end >= 0 && plain[end] == 0) end--;
             if (end < 0 || plain[end] != 0x80 || plain.Length - end > 16) throw EPass2003Crypto.Invalid();
-            return plain[..end];
+            return plain.AsSpan(0, end).ToArray();
         }
         finally { CryptographicOperations.ZeroMemory(plain); }
     }

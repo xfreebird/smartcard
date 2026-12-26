@@ -1,3 +1,6 @@
+#if NETFRAMEWORK
+using MoldSign.Core;
+#endif
 using System.Globalization;
 using System.Text;
 
@@ -28,10 +31,21 @@ public sealed class AppMcpHttp(int port)
         _buffer.AddRange(chunk);
         if (_head is null)
         {
+#if NETFRAMEWORK
+            // A client can split the header one byte at a time. Copy it only once.
+            for (; start + 3 < _buffer.Count; start++)
+                if (_buffer[start] == '\r' && _buffer[start + 1] == '\n' &&
+                    _buffer[start + 2] == '\r' && _buffer[start + 3] == '\n') break;
+            if (start + 3 >= _buffer.Count)
+                return _buffer.Count >= MaximumHead ? throw new AppMcpHttpException(431) : null;
+            var end = start;
+            var bytes = _buffer.ToArray().AsSpan();
+#else
             var bytes = System.Runtime.InteropServices.CollectionsMarshal.AsSpan(_buffer);
             var end = bytes[start..].IndexOf("\r\n\r\n"u8);
             if (end < 0) return _buffer.Count >= MaximumHead ? throw new AppMcpHttpException(431) : null;
             end += start;
+#endif
             if (end + 4 > MaximumHead) throw new AppMcpHttpException(431);
             _head = ParseHead(bytes[..end]);
             _buffer.RemoveRange(0, end + 4);

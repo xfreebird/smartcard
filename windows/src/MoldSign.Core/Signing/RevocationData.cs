@@ -1,5 +1,6 @@
 using System.Formats.Asn1;
 using System.Security.Cryptography;
+using System.Security.Cryptography.X509Certificates;
 using System.Text;
 
 namespace MoldSign.Core;
@@ -63,7 +64,7 @@ internal static class RevocationData
     internal static Uri? CrlUri(byte[] certificate)
     {
         using var cert = SigningAsn.Certificate(certificate);
-        var extension = cert.Extensions.FirstOrDefault(e => e.Oid?.Value == "2.5.29.31");
+        var extension = cert.Extensions.Cast<X509Extension>().FirstOrDefault(e => e.Oid?.Value == "2.5.29.31");
         if (extension is null) return null;
         return FindUri(SigningAsn.Read(extension.RawData));
     }

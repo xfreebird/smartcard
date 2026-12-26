@@ -7,7 +7,7 @@ namespace MoldSign.Core;
 /// Explicitly enabled installed-client path for original SafeNet eTokens and ACS CryptoMate64. PC/SC establishes the
 /// reader and ATR. Bind the installed provider's token serial and chosen DER across its separate sessions.
 /// </summary>
-internal sealed class InstalledClientToken : IUsbSigningToken, IDisposable
+internal sealed partial class InstalledClientToken : IUsbSigningToken, IDisposable
 {
     private readonly string _reader;
     private readonly byte[] _atr;
@@ -22,7 +22,7 @@ internal sealed class InstalledClientToken : IUsbSigningToken, IDisposable
         ISafeNetClientProvider provider, UsbTokenTrust trust)
     {
         if (family is not (TokenFamily.SafeNetJava or TokenFamily.CryptoMate64) ||
-            string.IsNullOrWhiteSpace(reader) || reader.Contains('\0') || TokenRecognizer.Family(atr) != family)
+            string.IsNullOrWhiteSpace(reader) || reader.IndexOf('\0') >= 0 || TokenRecognizer.Family(atr) != family)
             throw Changed();
         Family = family;
         _reader = reader;

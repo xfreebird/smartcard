@@ -120,7 +120,7 @@ internal static class PhoneSignerKdf
     public static byte[] Seal(ReadOnlySpan<byte> plaintext, byte[] key, byte[] associatedData) =>
         PhoneSignerPrimitives.Seal(plaintext, key, s_zeroNonce, associatedData);
 
-    public static byte[] Open(ReadOnlySpan<byte> sealedBytes, byte[] key, byte[] associatedData) =>
+    public static byte[] Open(ReadOnlySpan<byte> sealedBytes, ReadOnlySpan<byte> key, byte[] associatedData) =>
         PhoneSignerPrimitives.Open(sealedBytes, key, s_zeroNonce, associatedData);
 
     public static byte[] Commitment(byte[] point, byte[] nonce) =>
@@ -192,7 +192,7 @@ public sealed class PhoneSignerComputerHandshake
         var ee = _ephemeral.Agree(phonePoint);
         var se = _identity.Key.Agree(phonePoint);
         var keys = PhoneSignerKdf.Derive(PhoneSignerPrimitives.Concat(_es, ss, ee, se), transcript, "session", 96);
-        _ = PhoneSignerKdf.Open(answer[^16..], keys[..32], transcript);
+        _ = PhoneSignerKdf.Open(answer[^16..], keys.AsSpan(0, 32), transcript);
         return PhoneSignerKdf.ComputerChannel(keys.AsSpan(32), transcript);
     }
 }
@@ -251,7 +251,7 @@ public sealed class PhoneSignerComputerPairing
         var k = PhoneSignerKdf.Derive(shared, transcript, "pair-m2", 32);
         var plain = PhoneSignerKdf.Open(sealedBytes, k, transcript);
         if (plain.Length <= 33) throw new PhoneSignerHandshakeException(PhoneSignerHandshakeFailure.Malformed);
-        var phoneKey = plain[..33];
+        var phoneKey = plain.AsSpan(0, 33).ToArray();
         string name;
         try
         {

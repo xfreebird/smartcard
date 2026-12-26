@@ -1,3 +1,6 @@
+#if NETFRAMEWORK
+using MoldSign.Core;
+#endif
 using System.Net;
 using System.Net.Sockets;
 
@@ -92,7 +95,11 @@ public sealed class AppMcpListener
             Stop();
             connections.Add(_cancellation!);
             // Handler and callback failures must not escape shutdown or disclose request details.
+#if NETFRAMEWORK
+            await FrameworkMcp.IgnoreErrors(Task.WhenAll(connections)).ConfigureAwait(false);
+#else
             await Task.WhenAll(connections).ConfigureAwait(ConfigureAwaitOptions.SuppressThrowing);
+#endif
             _stopping.Dispose();
         }
     }

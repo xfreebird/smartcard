@@ -1,0 +1,33 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <TargetFramework>net10.0</TargetFramework>
+    <IsPackable>false</IsPackable>
+    <IsTestProject>true</IsTestProject>
+    <TreatWarningsAsErrors>true</TreatWarningsAsErrors>
+    <Fixtures>../../tests/MoldSign.Core.Tests</Fixtures>
+  </PropertyGroup>
+  <ItemGroup>
+    <ProjectReference Include="../Cli/MoldSign.Legacy.Cli.csproj" />
+    <ProjectReference Include="../Core/MoldSign.Legacy.Core.csproj" />
+    <PackageReference Include="Microsoft.NET.Test.Sdk" Version="18.13.0" />
+    <PackageReference Include="xunit" Version="2.9.3" />
+    <PackageReference Include="xunit.runner.visualstudio" Version="4.0.2" PrivateAssets="all" />
+    <Using Include="Xunit" />
+  </ItemGroup>
+  <ItemGroup>
+    <!-- Test the actual legacy sources. All transports and PKI responses are local fixtures. -->
+    <Compile Include="$(Fixtures)/VectorFile.cs;$(Fixtures)/CryptoVectorTests.cs;$(Fixtures)/SecureChannelVectorTests.cs" />
+    <Compile Include="$(Fixtures)/ExtendedSecureChannelTests.cs;$(Fixtures)/SecureResponseValidationTests.cs" />
+    <Compile Include="$(Fixtures)/CosmoXCardTests.Fixtures.cs;$(Fixtures)/SigningCoreTests.Fixtures.cs" />
+    <Compile Include="$(Fixtures)/SimulatedEPass2003.cs;$(Fixtures)/SimulatedIDPrime.cs" />
+    <Compile Include="$(Fixtures)/InstalledClientProviderFixture.cs;$(Fixtures)/SafeNetClientProviderTests.cs" />
+    <Compile Include="$(Fixtures)/BrowserBookmarksTests.cs" />
+    <Compile Include="$(Fixtures)/AppMcp*.cs;$(Fixtures)/TestPdf.cs" />
+    <Compile Include="$(Fixtures)/PhoneSignerTestSupport.cs;$(Fixtures)/PhoneSignerVectorTests.cs" />
+    <Compile Include="$(Fixtures)/PhoneSignerPreviewTests.cs" />
+    <Compile Include="$(Fixtures)/IdentityTestSupport.cs;$(Fixtures)/TravelDocumentReaderTests.cs" />
+    <Compile Include="$(Fixtures)/IdentityDocumentTests.cs;$(Fixtures)/IdentityDocumentIntegrityTests.cs" />
+    <Compile Include="$(Fixtures)/IdentityPreviewVectorTests.cs;$(Fixtures)/PortraitPageTests.cs" />
+    <Compile Include="$(Fixtures)/IdentityEntryTests.cs" />
+  </ItemGroup>
+</Project>

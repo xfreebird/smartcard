@@ -1,3 +1,6 @@
+#if NETFRAMEWORK
+using MoldSign.Core;
+#endif
 using System.Net.Sockets;
 using System.Text.Json;
 using System.Text.Json.Nodes;

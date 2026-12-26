@@ -1,0 +1,30 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+    <TargetFrameworks>net461;net10.0</TargetFrameworks>
+    <Platforms>x86;x64</Platforms>
+    <PlatformTarget Condition="'$(TargetFramework)' == 'net461'">$(Platform)</PlatformTarget>
+    <PlatformTarget Condition="'$(TargetFramework)' == 'net461' and ('$(Platform)' == 'AnyCPU' or '$(Platform)' == '')">x86</PlatformTarget>
+    <AssemblyName>esemnbun</AssemblyName>
+    <AssemblyTitle>eSemnBun CLI</AssemblyTitle>
+    <RootNamespace>MoldSign.Cli</RootNamespace>
+    <AutoGenerateBindingRedirects>true</AutoGenerateBindingRedirects>
+    <IsPackable>false</IsPackable>
+    <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
+    <ApplicationManifest>../App/app.manifest</ApplicationManifest>
+  </PropertyGroup>
+  <ItemGroup>
+    <Compile Remove="Shared/**/*.cs" />
+    <ProjectReference Include="../Core/MoldSign.Legacy.Core.csproj" />
+    <InternalsVisibleTo Include="MoldSign.Legacy.Tests" />
+  </ItemGroup>
+  <ItemGroup Condition="'$(TargetFramework)' == 'net461'">
+    <PackageReference Include="PolySharp" Version="1.15.0" PrivateAssets="all" />
+    <Reference Include="System.Net.Http" />
+    <Reference Include="System.Security" />
+    <Reference Include="System.Numerics" />
+    <Reference Include="System.Runtime.Serialization" />
+    <Reference Include="PresentationCore" />
+    <Reference Include="WindowsBase" />
+  </ItemGroup>
+</Project>

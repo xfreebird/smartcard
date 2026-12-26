@@ -42,12 +42,20 @@ public sealed class XadesSigner
     /// </summary>
     public byte[] Sign(IReadOnlyList<string> files, XadesFormat format, XadesPackaging packaging,
                        byte[] certificateDer, IReadOnlyList<byte[]> chainDer, Func<byte[], byte[]> signDigestInfo,
+#if LEGACY
+                       string? digestAlgorithm = null, IReadOnlyList<byte[]>? capturedFiles = null)
+#else
                        string? digestAlgorithm = null)
+#endif
     {
         ArgumentNullException.ThrowIfNull(files);
         ArgumentNullException.ThrowIfNull(chainDer);
         ArgumentNullException.ThrowIfNull(signDigestInfo);
         if (files.Count == 0) throw new ArgumentException("Nothing to sign", nameof(files));
+#if LEGACY
+        if (capturedFiles is not null && capturedFiles.Count != files.Count)
+            throw new ArgumentException("Document selection changed", nameof(capturedFiles));
+#endif
         if (!Enum.IsDefined(format) || !Enum.IsDefined(packaging)) throw new ArgumentOutOfRangeException(nameof(format));
         if (files.Select(Path.GetFileName).Distinct(StringComparer.Ordinal).Count() != files.Count)
             throw new ArgumentException("Detached names must be unique", nameof(files));
@@ -90,7 +98,13 @@ public sealed class XadesSigner
             var path = files[index];
             var basename = Path.GetFileName(path);
             var id = $"SignedFile-Reference-{u}-{basename}";
+#if LEGACY
+            // Only the selected path's metadata enters the XML. Hash the same snapshot that was approved.
+            var bytes = capturedFiles is null ? LegacyVerification.ReadFile(path) : capturedFiles[index];
+            DocumentRegex.CheckLength(bytes.Length);
+#else
             var bytes = File.ReadAllBytes(path);
+#endif
             string uri;
             byte[] dataDigest;
             if (packaging == XadesPackaging.Enveloping)

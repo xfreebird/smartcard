@@ -1,3 +1,6 @@
+#if NETFRAMEWORK
+using MoldSign.Core;
+#endif
 using System.Text;
 using System.Text.Encodings.Web;
 using System.Text.Json;
@@ -85,7 +88,12 @@ public static class AppMcpRpc
         // MCP messages must be UTF-8.
         if (body.Contains((byte)0)) return (Error(-32700, "Parse error"), null, null);
         _ = Strict.GetCharCount(body);
+#if NETFRAMEWORK
+        using var document = JsonDocument.Parse(body);
+        FrameworkMcp.UniqueNames(document.RootElement);
+#else
         using var document = JsonDocument.Parse(body, new JsonDocumentOptions { AllowDuplicateProperties = false });
+#endif
         if (AppMcpJson.Fields(document.RootElement) is not { } request || Text(request, "jsonrpc") != "2.0" ||
             Text(request, "method") is not { Length: > 0 } method ||
             request.Keys.Any(key => key is not ("jsonrpc" or "method" or "id" or "params")))
@@ -93,7 +101,12 @@ public static class AppMcpRpc
         // Includes notifications/initialized. Even a tools/call without an id has no side effects.
         if (!request.TryGetValue("id", out var rawId)) return (new AppMcpReply(202), null, null);
         JsonNode id;
-        if (rawId.ValueKind == JsonValueKind.String && rawId.GetString() is { } name && Encoding.UTF8.GetByteCount(name) <= 128) id = name;
+        if (rawId.ValueKind == JsonValueKind.String && rawId.GetString() is { } name && Encoding.UTF8.GetByteCount(name) <= 128)
+#if NETFRAMEWORK
+            id = JsonValue.Create(name)!;
+#else
+            id = name;
+#endif
         else if (AppMcpJson.Integer(rawId) is { } number) id = number;
         else return (Error(-32600, "Invalid request ID"), null, null);
 

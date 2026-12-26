@@ -1,0 +1,45 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+    <StartupObject>MoldSign.Legacy.FrameworkSmoke.Program</StartupObject>
+    <ApplicationManifest>../App/app.manifest</ApplicationManifest>
+    <ApplicationIcon>../../src/MoldSign.App/Assets/AppIcon.ico</ApplicationIcon>
+    <TargetFramework>net461</TargetFramework>
+    <Platforms>x86;x64</Platforms>
+    <PlatformTarget>$(Platform)</PlatformTarget>
+    <PlatformTarget Condition="'$(Platform)' == 'AnyCPU' or '$(Platform)' == ''">x86</PlatformTarget>
+    <LegacyPdfium>$(MoldSignRepoRoot)/.local/pdfium/$(PlatformTarget)</LegacyPdfium>
+    <AutoGenerateBindingRedirects>true</AutoGenerateBindingRedirects>
+    <IsPackable>false</IsPackable>
+  </PropertyGroup>
+  <ItemGroup>
+    <Reference Include="System.Web.Extensions" />
+    <Reference Include="System.Drawing" />
+    <Reference Include="System.Windows.Forms" />
+    <Reference Include="WindowsBase" />
+    <Reference Include="PresentationCore" />
+    <Reference Include="PresentationFramework" />
+    <Reference Include="System.Xaml" />
+    <Reference Include="System.Xml.Linq" />
+    <Compile Include="../App/**/*.cs" Exclude="../App/bin/**;../App/obj/**" Link="App/%(RecursiveDir)%(Filename)%(Extension)" />
+    <Reference Include="System.Net.Http" />
+    <Reference Include="System.Numerics" />
+    <Reference Include="System.Security" />
+    <ProjectReference Include="../Core/MoldSign.Legacy.Core.csproj" />
+    <EmbeddedResource Include="$(MoldSignRepoRoot)/spec/pdf/corpus/manifest.json" LogicalName="manifest.json" />
+    <EmbeddedResource Include="$(MoldSignRepoRoot)/spec/vectors/phone-signer.json" LogicalName="phone-signer.json" />
+    <EmbeddedResource Include="$(MoldSignRepoRoot)/spec/vectors/card-crypto.json;$(MoldSignRepoRoot)/spec/vectors/epass2003.json;$(MoldSignRepoRoot)/spec/vectors/idprime.json"
+                      LogicalName="%(Filename)%(Extension)" />
+  </ItemGroup>
+  <ItemGroup>
+    <EmbeddedResource Include="../../src/MoldSign.App/Strings/ro-RO/Resources.resw" LogicalName="Strings.ro-RO.resw" />
+    <EmbeddedResource Include="../../src/MoldSign.App/Strings/en-US/Resources.resw" LogicalName="Strings.en-US.resw" />
+    <EmbeddedResource Include="../../src/MoldSign.App/Strings/ru-RU/Resources.resw" LogicalName="Strings.ru-RU.resw" />
+    <EmbeddedResource Include="$(MoldSignRepoRoot)/spec/browser/icons/*.png" LogicalName="BrowserIcons.%(Filename)%(Extension)" />
+    <EmbeddedResource Include="../../src/MoldSign.App/Assets/EPass2003.png;../../src/MoldSign.App/Assets/SafeNet.png" LogicalName="CardArt.%(Filename)%(Extension)" />
+  </ItemGroup>
+  <ItemGroup Condition="Exists('$(LegacyPdfium)/native/pdfium.dll') and Exists('$(LegacyPdfium)/licenses/LICENSE') and Exists('$(LegacyPdfium)/licenses/pdfium.txt')">
+    <Content Include="$(LegacyPdfium)/native/pdfium.dll" Link="native/pdfium.dll" CopyToOutputDirectory="PreserveNewest" />
+    <Content Include="$(LegacyPdfium)/licenses/*" Link="licenses/%(Filename)%(Extension)" CopyToOutputDirectory="PreserveNewest" />
+  </ItemGroup>
+</Project>

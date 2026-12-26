@@ -1,0 +1,163 @@
+<?xml version="1.0" encoding="utf-8"?>
+<Wix xmlns="http://schemas.microsoft.com/wix/2006/wi">
+  <Product Id="$(var.ProductCode)" Name="eSemnBun" Language="1033" Version="$(var.ProductVersion)"
+           Manufacturer="eSemnBun" UpgradeCode="$(var.UpgradeCode)">
+    <Package Id="*" InstallerVersion="500" Compressed="yes" InstallScope="perUser" InstallPrivileges="limited"
+             Description="eSemnBun for Windows 7 SP1, 8 and 8.1 Update ($(var.Arch))" />
+    <MediaTemplate EmbedCab="yes" CompressionLevel="mszip" />
+    <!-- The two architectures share this upgrade family. The modern app has its own identity. -->
+    <MajorUpgrade Schedule="afterInstallInitialize" DowngradeErrorMessage="A newer version of eSemnBun is installed." />
+    <Upgrade Id="$(var.UpgradeCode)">
+      <UpgradeVersion Minimum="$(var.ProductVersion)" Maximum="$(var.ProductVersion)"
+                      IncludeMinimum="yes" IncludeMaximum="yes" OnlyDetect="yes" Property="SAMEVERSION" />
+    </Upgrade>
+    <Condition Message="Remove the other architecture of this version of eSemnBun before switching.">
+      Installed OR NOT SAMEVERSION
+    </Condition>
+    <Condition Message="Install eSemnBun for the current user only.">Installed OR NOT ALLUSERS</Condition>
+
+    <!-- VersionNT can report 603 on later systems. Bound the kernel versions too.
+         Use one less for MSI's MinVersion language comparison. Win7 has GDR and LDR branches. -->
+    <?if $(var.Arch) = x64 ?>
+      <?define SysDir = "[System64Folder]" ?>
+    <?else?>
+      <?define SysDir = "[SystemFolder]" ?>
+    <?endif?>
+    <Property Id="WIN7GDR" Secure="yes">
+      <DirectorySearch Id="Win7GdrFolder" Path="$(var.SysDir)" Depth="0">
+        <FileSearch Id="Win7GdrFile" Name="kernel32.dll" MinVersion="6.1.7601.17616" MaxVersion="6.1.7601.19999" />
+      </DirectorySearch>
+    </Property>
+    <Property Id="WIN7LDR" Secure="yes">
+      <DirectorySearch Id="Win7LdrFolder" Path="$(var.SysDir)" Depth="0">
+        <FileSearch Id="Win7LdrFile" Name="kernel32.dll" MinVersion="6.1.7601.21727" MaxVersion="6.1.7601.65535" />
+      </DirectorySearch>
+    </Property>
+    <Property Id="WIN81UPDATE" Secure="yes">
+      <DirectorySearch Id="Win81Folder" Path="$(var.SysDir)" Depth="0">
+        <FileSearch Id="Win81File" Name="kernel32.dll" MinVersion="6.3.9600.17030" MaxVersion="6.3.9600.65535" />
+      </DirectorySearch>
+    </Property>
+    <Condition Message="Requires Windows 7 SP1 with KB2533623 or a superseding update, Windows 8, or Windows 8.1 Update (KB2919355 or later).">
+      Installed OR (MsiNTProductType = 1 AND ((VersionNT = 601 AND ServicePackLevel &gt;= 1 AND (WIN7GDR OR WIN7LDR))
+      OR VersionNT = 602 OR (VersionNT = 603 AND WIN81UPDATE)))
+    </Condition>
+    <Property Id="NETRELEASE" Secure="yes">
+      <RegistrySearch Id="NetReleaseKey" Root="HKLM" Key="SOFTWARE\Microsoft\NET Framework Setup\NDP\v4\Full"
+                      Name="Release" Type="raw" Win64="no" />
+    </Property>
+    <Condition Message="Install Microsoft .NET Framework 4.6.1 or later before setup. Windows 8.0 requires 4.6.1.">
+      Installed OR (NETRELEASE AND NETRELEASE &gt;= "#394271")
+    </Condition>
+    <Icon Id="AppIcon.ico" SourceFile="AppIcon.ico" />
+    <Property Id="ARPPRODUCTICON" Value="AppIcon.ico" />
+    <Property Id="ARPNOMODIFY" Value="1" />
+    <Property Id="ARPCOMMENTS" Value="Document signing for Windows 7 SP1, 8 and 8.1 Update ($(var.Arch))" />
+
+    <Property Id="DESKTOPSHORTCUT" Secure="yes" />
+    <Property Id="PREVIOUSDESKTOP" Secure="yes">
+      <RegistrySearch Id="DesktopChoice" Root="HKCU" Key="Software\MoldSign\Legacy\Installer"
+                      Name="Desktop" Type="raw" Win64="no" />
+    </Property>
+    <SetProperty Id="DESKTOPSHORTCUT" After="AppSearch" Sequence="first" Value="1">
+      NOT DESKTOPSHORTCUT AND PREVIOUSDESKTOP = "1"
+    </SetProperty>
+
+    <Directory Id="TARGETDIR" Name="SourceDir">
+      <Directory Id="LocalAppDataFolder">
+        <Directory Id="LegacyPrograms" Name="Programs">
+          <Directory Id="LegacyDir" Name="eSemnBun Compatibility">
+            <?include Payload-$(var.Arch).wxi?>
+          </Directory>
+        </Directory>
+      </Directory>
+      <Directory Id="ProgramMenuFolder">
+        <Directory Id="LegacyMenu" Name="eSemnBun Compatibility">
+          <Component Id="MenuLinks" Guid="8738B362-8B2A-48CE-8C0B-25B6898CB628" Win64="no">
+            <Shortcut Id="MenuApp" Name="eSemnBun" Target="[#LegacyExe]" WorkingDirectory="LegacyDir"
+                      Icon="AppIcon.ico" />
+            <Shortcut Id="MenuSettings" Name="eSemnBun Settings" Target="[#LegacyExe]" Arguments="--settings"
+                      WorkingDirectory="LegacyDir" Icon="AppIcon.ico" />
+            <RegistryValue Root="HKCU" Key="Software\MoldSign\Legacy\Installer" Name="Menu"
+                           Type="string" Value="1" KeyPath="yes" />
+            <RemoveFolder Id="RemoveMenu" On="uninstall" />
+            <RemoveFolder Id="RemoveEmptyPrograms" Directory="LegacyPrograms" On="uninstall" />
+          </Component>
+        </Directory>
+      </Directory>
+      <Directory Id="DesktopFolder">
+        <Component Id="DesktopLink" Guid="DFBDD88F-4788-43E1-AD7B-844AA164A012" Win64="no">
+          <Condition>DESKTOPSHORTCUT = "1"</Condition>
+          <Shortcut Id="DesktopApp" Name="eSemnBun (Windows 7-8.1)" Target="[#LegacyExe]"
+                    WorkingDirectory="LegacyDir" Icon="AppIcon.ico" />
+          <RegistryValue Root="HKCU" Key="Software\MoldSign\Legacy\Installer" Name="Desktop"
+                         Type="string" Value="1" KeyPath="yes" />
+        </Component>
+      </Directory>
+    </Directory>
+    <Feature Id="Main" Title="eSemnBun" Level="1" Absent="disallow">
+      <ComponentRef Id="AppFiles" />
+      <ComponentRef Id="CliFiles" />
+      <ComponentRef Id="PdfiumFiles" />
+      <ComponentRef Id="NoticeFiles" />
+      <ComponentRef Id="MenuLinks" />
+      <ComponentRef Id="DesktopLink" />
+    </Feature>
+
+    <!-- Unregister only exact HKCU commands created by this copy of the app.
+         No setup action reads preferences, runs the app or enables sign-in. -->
+    <Binary Id="Unregister" SourceFile="work\ShellCleanup-$(var.Arch).exe" />
+    <CustomAction Id="RemoveOwnedCommands" BinaryKey="Unregister" ExeCommand="" Execute="commit"
+                  Return="ignore" Impersonate="yes" HideTarget="yes" />
+    <InstallExecuteSequence>
+      <AppSearch Before="LaunchConditions" />
+      <Custom Action="RemoveOwnedCommands" Before="InstallFinalize">
+        Installed AND REMOVE~="ALL" AND NOT UPGRADINGPRODUCTCODE
+      </Custom>
+    </InstallExecuteSequence>
+
+    <UIRef Id="WixUI_Common" />
+    <UI>
+      <TextStyle Id="WixUI_Font_Normal" FaceName="Segoe UI" Size="9" />
+      <TextStyle Id="WixUI_Font_Bigger" FaceName="Segoe UI" Size="12" />
+      <TextStyle Id="WixUI_Font_Title" FaceName="Segoe UI" Size="9" Bold="yes" />
+      <Property Id="DefaultUIFont" Value="WixUI_Font_Normal" />
+      <Property Id="WixUI_Mode" Value="Minimal" />
+      <Dialog Id="InstallChoice" Width="370" Height="240" Title="eSemnBun Setup">
+        <Control Id="Heading" Type="Text" X="20" Y="17" Width="330" Height="25"
+                 Text="{\WixUI_Font_Bigger}Install eSemnBun [ProductVersion] ($(var.Arch))" />
+        <Control Id="Summary" Type="Text" X="20" Y="49" Width="330" Height="36"
+                 Text="Setup installs the desktop app and command line for your account. Exit eSemnBun from the notification area before continuing." />
+        <Control Id="Details" Type="Text" X="20" Y="96" Width="330" Height="40"
+                 Text="Open eSemnBun Settings from the Start menu to choose Explorer actions, sign-in options and the background card monitor." />
+        <Control Id="Desktop" Type="CheckBox" X="20" Y="153" Width="320" Height="20"
+                 Property="DESKTOPSHORTCUT" CheckBoxValue="1" Text="Create a desktop shortcut" />
+        <Control Id="Divider" Type="Line" X="0" Y="194" Width="370" Height="1" />
+        <Control Id="Install" Type="PushButton" X="194" Y="205" Width="72" Height="20" Default="yes" Text="Install">
+          <Publish Event="EndDialog" Value="Return">1</Publish>
+        </Control>
+        <Control Id="Cancel" Type="PushButton" X="277" Y="205" Width="72" Height="20" Cancel="yes" Text="Cancel">
+          <Publish Event="EndDialog" Value="Exit">1</Publish>
+        </Control>
+      </Dialog>
+      <DialogRef Id="PrepareDlg" />
+      <DialogRef Id="ProgressDlg" />
+      <DialogRef Id="ErrorDlg" />
+      <DialogRef Id="FatalError" />
+      <DialogRef Id="FilesInUse" />
+      <DialogRef Id="MsiRMFilesInUse" />
+      <DialogRef Id="ResumeDlg" />
+      <DialogRef Id="UserExit" />
+      <Publish Dialog="MaintenanceWelcomeDlg" Control="Next" Event="NewDialog" Value="MaintenanceTypeDlg">1</Publish>
+      <Publish Dialog="MaintenanceTypeDlg" Control="RepairButton" Event="NewDialog" Value="VerifyReadyDlg">1</Publish>
+      <Publish Dialog="MaintenanceTypeDlg" Control="RemoveButton" Event="NewDialog" Value="VerifyReadyDlg">1</Publish>
+      <Publish Dialog="MaintenanceTypeDlg" Control="Back" Event="NewDialog" Value="MaintenanceWelcomeDlg">1</Publish>
+      <Publish Dialog="VerifyReadyDlg" Control="Back" Event="NewDialog" Value="MaintenanceTypeDlg">1</Publish>
+      <Publish Dialog="ExitDialog" Control="Finish" Event="EndDialog" Value="Return" Order="999">1</Publish>
+      <InstallUISequence>
+        <AppSearch Before="LaunchConditions" />
+        <Show Dialog="InstallChoice" Before="ProgressDlg">NOT Installed</Show>
+      </InstallUISequence>
+    </UI>
+  </Product>
+</Wix>

@@ -193,7 +193,11 @@ internal sealed class PdfValue
         {
             var output = new List<byte>();
             Write(output);
+#if NETFRAMEWORK
+            return Encoding.Latin1.GetString(output.ToArray());
+#else
             return PdfParser.Latin1(System.Runtime.InteropServices.CollectionsMarshal.AsSpan(output));
+#endif
         }
     }
 
@@ -424,7 +428,7 @@ internal sealed class PdfParser(byte[] bytes, int position = 0)
                 }
                 if (Position >= Bytes.Length) return null;
                 Position++;
-                return PdfValue.String(Bytes[hexStart..Position]);
+                return PdfValue.String(Bytes.AsSpan(hexStart, Position - hexStart).ToArray());
             case (byte)'(':
                 var start = Position;
                 var open = 0;
@@ -433,7 +437,8 @@ internal sealed class PdfParser(byte[] bytes, int position = 0)
                     var current = Bytes[Position++];
                     if (current == (byte)'\\') Position++;
                     else if (current == (byte)'(') open++;
-                    else if (current == (byte)')' && --open == 0) return PdfValue.String(Bytes[start..Math.Min(Position, Bytes.Length)]);
+                    else if (current == (byte)')' && --open == 0)
+                        return PdfValue.String(Bytes.AsSpan(start, Math.Min(Position, Bytes.Length) - start).ToArray());
                 }
                 return null;
             case (byte)'/':
