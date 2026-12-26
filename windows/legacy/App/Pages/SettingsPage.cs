@@ -41,6 +41,7 @@ internal sealed class SettingsPage : StackPanel
     }
 
     internal Action? TokenSettingsChanged { get; set; }
+    internal Action<LegacyCertificate>? ManagePin { get; set; }
     internal Func<bool>? BridgeActive { get; set; }
     internal Func<LegacyBridgeHost?>? BridgeHost { get; set; }
     internal Func<bool>? StartBridge { get; set; }
@@ -406,6 +407,11 @@ internal sealed class SettingsPage : StackPanel
         });
     }
 
+    internal void RefreshCard()
+    {
+        if (_category == "settings_card_reader") Refresh();
+    }
+
     private void SelectedCard()
     {
         var selected = _selected();
@@ -445,6 +451,8 @@ internal sealed class SettingsPage : StackPanel
 
         ActionButton(T("Detalii certificat", "Certificate details", "Сведения о сертификате"),
             "SettingsViewCertificate", () => _showCard(entry, current != null));
+        if (!_preview && current != null && LegacySigningService.CanManagePin(current))
+            ActionButton(Get("PinChange_Title"), "ChangePinButton", () => ManagePin?.Invoke(current));
         if (current == null && !_preview)
             ActionButton(Get("card_forget"), "SettingsForgetCard", () => Forget(entry));
         else if (!_preview && current != null && current.Family == null && !_cards.Contains(entry.Sha256))

@@ -22,7 +22,7 @@ internal static partial class Program
 {
     // Make a temporary chain entirely in memory, without installing a certificate or importing a PFX.
     private static (AsymmetricCipherKeyPair Key, X509Certificate Cert) Issue(int serial, string name, bool ca,
-        (AsymmetricCipherKeyPair Key, X509Certificate Cert)? parent = null)
+        (AsymmetricCipherKeyPair Key, X509Certificate Cert)? parent = null, string? dns = null)
     {
         var generator = new RsaKeyPairGenerator();
         generator.Init(new KeyGenerationParameters(new SecureRandom(), 2048));
@@ -36,6 +36,9 @@ internal static partial class Program
         cert.SetNotBefore(DateTime.UtcNow.AddDays(-1));
         cert.SetNotAfter(DateTime.UtcNow.AddDays(1));
         cert.AddExtension(X509Extensions.BasicConstraints, true, new BasicConstraints(ca));
+        if (dns != null)
+            cert.AddExtension(X509Extensions.SubjectAlternativeName, false,
+                new GeneralNames(new GeneralName(GeneralName.DnsName, dns)));
         cert.AddExtension(X509Extensions.KeyUsage, true, new KeyUsage(ca ? KeyUsage.KeyCertSign : KeyUsage.DigitalSignature));
         return (key, cert.Generate(new Asn1SignatureFactory("SHA256WITHRSA", parent?.Key.Private ?? key.Private)));
     }
@@ -44,6 +47,7 @@ internal static partial class Program
     {
         public const string Name = "Fixture client 0";
         public string ReaderName => Name;
+        public bool IsLocalReader => false;
         public byte[] Atr => Hex.Decode("3BD518008131FE7D8073C82110F4");
         public bool UsesT0 => false;
         public byte[] Transmit(byte[] apdu) => throw new InvalidOperationException();
@@ -87,7 +91,7 @@ internal static partial class Program
         }
     }
 
-    private static byte[] CheckPdf(bool desktop)
+    private static byte[] CheckPdf(bool desktop, bool browser = false)
     {
         var root = Issue(1, "Root", true);
         var issuer = Issue(2, "Issuer", true, root);
@@ -103,6 +107,17 @@ internal static partial class Program
                 family == TokenFamily.SafeNetJava ? client : throw new InvalidOperationException());
         var files = (Fields)Load("manifest.json")["files"];
         var pdf = Convert.FromBase64String((string)((Fields)files["object-streams"])["pdfBase64"]);
+        if (browser)
+        {
+            service.ExperimentalTokens = service.SafeNetClientEnabled = true;
+            RunBrowser(service, pdf, result =>
+            {
+                Require(client.Calls == 1 && timestamp.Calls == 1 && result.Take(pdf.Length).SequenceEqual(pdf), "browser PDF update");
+                VerifyPdfSignature(result, signer.Cert);
+                CheckOfflineVerification(result);
+            });
+            return [];
+        }
         byte[] signed;
         if (desktop)
             signed = Desktop(service, pdf);
@@ -118,7 +133,13 @@ internal static partial class Program
             });
         }
         Require(client.Calls == 1 && timestamp.Calls == 1 && signed.Take(pdf.Length).SequenceEqual(pdf), "PDF update");
+        VerifyPdfSignature(signed, signer.Cert);
+        CheckImagePdf(pdf, signer.Cert.GetEncoded(), key, new Timestamp(tsa));
+        return signed;
+    }
 
+    private static void VerifyPdfSignature(byte[] signed, X509Certificate signer)
+    {
         var contents = Encoding.ASCII.GetString(signed);
         var match = Regex.Match(contents, @"/ByteRange \[0 (\d+) (\d+) (\d+) \]");
         var start = int.Parse(match.Groups[1].Value);
@@ -134,13 +155,11 @@ internal static partial class Program
         bool Verified()
         {
             var cms = new CmsSignedData(new CmsProcessableByteArray(detached), encoded);
-            return cms.GetSignerInfos().GetSigners().Single().Verify(signer.Cert);
+            return cms.GetSignerInfos().GetSigners().Single().Verify(signer);
         }
         Require(Verified(), "detached CMS signature");
         detached[0] ^= 1;
         try { Require(!Verified(), "changed PDF rejected"); }
         catch (CmsException) { /* Expected message-digest mismatch. */ }
-        CheckImagePdf(pdf, signer.Cert.GetEncoded(), key, new Timestamp(tsa));
-        return signed;
     }
 }

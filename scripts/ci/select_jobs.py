@@ -55,7 +55,7 @@ WORKFLOW = '.github/workflows/ci.yml'
 # CI job keys and what a change to that job alone needs to run. The others always run.
 WORKFLOW_JOBS = {'localization': ('localization',), 'swift-macos': ('swift',), 'apple-apps': ('macos',),
                  'ios-app': ('ios',), 'linux': ('linux',), 'android': ('android',), 'windows': ('windows',),
-                 'changes': (), 'automation': (), 'result': ()}
+                 'windows-legacy': ('windows',), 'changes': (), 'automation': (), 'result': ()}
 JOB_KEY = re.compile(r'  ([A-Za-z0-9_-]+):\s*')
 
 

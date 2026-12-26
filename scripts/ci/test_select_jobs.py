@@ -30,6 +30,7 @@ class SelectionTests(unittest.TestCase):
     def test_native_and_shared_changes(self):
         self.assertEqual(chosen('android/app/ui.kt'), {'android', 'localization'})
         self.assertEqual(chosen('windows/src/Job.cs'), {'windows', 'localization'})
+        self.assertEqual(chosen('windows/legacy/package.ps1'), {'windows', 'localization'})
         self.assertEqual(chosen('swift/MoldSignKit/Package.swift'), {'swift', 'macos', 'ios', 'linux'})
         self.assertTrue(all(select(['spec/mcp.md']).values()))
         self.assertTrue(all(select(['localization/catalog.json']).values()))
@@ -137,6 +138,8 @@ jobs:
     timeout-minutes: 65
   android:
     timeout-minutes: 60
+  windows-legacy:
+    timeout-minutes: 40
 """
 
 
@@ -163,6 +166,10 @@ class WorkflowChangeTests(unittest.TestCase):
             self.assertIsNone(workflow_jobs('old', 'new', self.shows(WORKFLOW, after)))
         def missing(*args, **kwargs): raise subprocess.CalledProcessError(128, 'git')
         self.assertIsNone(workflow_jobs('old', 'new', missing))
+
+    def test_legacy_job_change_keeps_windows_routing(self):
+        after = WORKFLOW.replace('timeout-minutes: 40', 'timeout-minutes: 45')
+        self.assertEqual(workflow_jobs('old', 'new', self.shows(WORKFLOW, after)), {'windows'})
 
     def test_selection_combines_the_workflow_jobs_with_other_paths(self):
         after = WORKFLOW.replace('timeout-minutes: 60', 'timeout-minutes: 61')

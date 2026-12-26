@@ -139,11 +139,13 @@ internal sealed class MainWindow : Window
         _browser = new BrowserPage(Notify, EnsureBridge, _preview, () => _bridge?.IsRunning == true && _bridge.HasTls);
         _sign = new SigningPage(this, _service, _readers, _preferences, _history, _cards, _preview,
             Notify, Status, SetBusy, VerifyFile, ShowSelectedCard);
+        _sign.ShowSavedCard = details => ShowCard(details, false);
         _sign.SignerChanged += SignerChanged;
         _settings = new SettingsPage(_preferences, _service, _cards, () => _sign.Selected,
             Notify, AppearanceChanged, ShowCard, _preview)
         {
             TokenSettingsChanged = _sign.ClearCards,
+            ManagePin = ManagePin,
             BridgeActive = () => _bridge?.IsRunning == true && _bridge.HasTls,
             BridgeHost = () => _bridge,
             StartBridge = EnsureBridge,
@@ -169,10 +171,12 @@ internal sealed class MainWindow : Window
     private void AppearanceChanged()
     {
         var queue = _sign.CaptureQueue();
+        var choice = _sign.SavedChoice;
         var phone = _sign.UsesPhone;
         _sign.Dispose();
         BuildShell();
         _sign.RestoreQueue(queue);
+        _sign.SavedChoice = choice;
         _sign.UsePhone(phone);
         _shell.Navigate("settings");
         _settings.ShowGeneral();
@@ -219,6 +223,7 @@ internal sealed class MainWindow : Window
     private void SignerChanged()
     {
         _service.PinVault?.ClearTrust();
+        if (_shell.Current == "settings" && !_busy) _settings.RefreshCard();
         if (_bridge == null || _preview) return;
         _bridge.PhoneSource = _sign.UsesPhone
             ? () => Dispatcher.HasShutdownStarted ? null : Dispatcher.Invoke(() => _sign.CapturePhone())
@@ -312,6 +317,7 @@ internal sealed class MainWindow : Window
                 _sign.Cancel();
                 _resumeBridge = _bridge?.IsRunning == true;
                 _bridge?.Stop();
+                _browser.RefreshConnection();
                 _mcp?.Stop();
             }
             else if (args.Reason is SessionSwitchReason.SessionUnlock or SessionSwitchReason.SessionLogon or
@@ -361,8 +367,27 @@ internal sealed class MainWindow : Window
 
         using var lifetime = new CancellationTokenSource();
         _readerIdentity = lifetime;
-        try { CardIdentityWindow.Show(this, _service, _sign, selected, lifetime.Token); }
+        var managePin = false;
+        try { CardIdentityWindow.Show(this, _service, _sign, selected, lifetime.Token, () => managePin = true); }
         finally { _readerIdentity = null; }
+        if (managePin && !lifetime.IsCancellationRequested) ManagePin(selected);
+    }
+
+    private void ManagePin(LegacyCertificate selected)
+    {
+        if (_preview || _busy || _approving || _quitting || _closed || _sessionLocked ||
+            _readerIdentity != null || _sign.UsesPhone || !ReferenceEquals(selected, _sign.Selected) ||
+            !LegacySigningService.CanManagePin(selected)) return;
+        using var lifetime = new CancellationTokenSource();
+        _readerIdentity = lifetime;
+        SetBusy(true);
+        try { ChangePinWindow.Show(this, _service, _sign, selected, lifetime.Token); }
+        finally
+        {
+            _readerIdentity = null;
+            SetBusy(false);
+            if (_shell.Current == "settings") _settings.RefreshCard();
+        }
     }
 
     private void ShowCard(LegacyCardDetails details, bool connected)
@@ -414,6 +439,7 @@ internal sealed class MainWindow : Window
             _bridge.Start();
             if (!_bridge.IsRunning || !_bridge.HasTls) throw new InvalidDataException();
             _shell.ShowMessage(Get("Bridge_On"), Ui.Success);
+            _browser.RefreshConnection();
             if (_tray != null) UpdateTrayMenu();
             if (_shell.Current == "settings") _settings.Refresh();
             return true;
@@ -440,6 +466,7 @@ internal sealed class MainWindow : Window
     private void StopBridge()
     {
         _bridge?.Stop();
+        _browser.RefreshConnection();
         _service.PinVault?.ClearTrust();
         if (_tray != null) UpdateTrayMenu();
         if (_shell.Current == "settings") _settings.Refresh();

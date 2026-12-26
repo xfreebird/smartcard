@@ -11,7 +11,7 @@ internal enum CliMode { Normal, Silent, Verbose }
 internal sealed record CliOptions
 {
     public static readonly string[] Commands =
-        ["readers", "cert", "card", "sign", "xades", "verify", "version", "sign-hex", "cms-for-hash", "probe", "help"];
+        ["readers", "cert", "card", "pin", "sign", "xades", "verify", "version", "sign-hex", "cms-for-hash", "probe", "help"];
 
     public static readonly string[] XadesFormats = ["XAdES-BES", "XAdES-T", "XAdES-C"];
 
@@ -153,11 +153,11 @@ internal sealed record CliOptions
                 case "--diagnostic-log":
                     diagnosticLog = inlineValue ?? Next(args, ref i, name);
                     break;
-                case "--pin" or "-p":
+                case "--pin" or "-p" or "--current-pin" or "--new-pin":
                     throw new UsageException(
                         "the PIN is never accepted on the command line; use --pin-stdin or the MSIGN_PIN variable");
                 default:
-                    throw new UsageException($"unknown option '{name}'");
+                    throw new UsageException("Unknown option. Run help for supported options. Secrets are never command-line arguments.");
             }
         }
 
@@ -217,11 +217,21 @@ internal sealed record CliOptions
             "sign" => (1, 2),
             "xades" => (3, 3),
             "verify" => (1, 2),
-            "sign-hex" or "cms-for-hash" => (1, 1),
+            "sign-hex" or "cms-for-hash" or "pin" => (1, 1),
             _ => (0, int.MaxValue),
         };
         if (Arguments.Count < min || Arguments.Count > max)
             throw new UsageException($"wrong number of arguments for '{Command}'");
+        if (Command == "pin")
+        {
+            if (Arguments[0] is not ("status" or "change"))
+                throw new UsageException("Use pin status or pin change.");
+            if (Reader != null && string.IsNullOrWhiteSpace(Reader))
+                throw new UsageException("Use the full name of a local card reader.");
+            if (IsUsbToken || ExperimentalTokens || SigningCertificate != null ||
+                Arguments[0] == "status" && PinStdin)
+                throw new UsageException("PIN management uses only a local eID reader. pin status never requests a PIN.");
+        }
         if (Out is not null && Command is not ("cert" or "probe"))
             throw new UsageException("--out only applies to 'cert' and 'probe'");
         if (Enveloping && Command != "xades")

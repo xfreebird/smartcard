@@ -136,6 +136,10 @@ public sealed partial class ParityBridgeTests : IDisposable
     {
         using var result = await Send(HttpMethod.Post, Endpoint(secure, "/sign/data"), content: content);
         Assert.Equal(HttpStatusCode.Created, result.StatusCode);
+        // MPass polls only for an empty 201. Both headers must be readable from the browser.
+        Assert.Empty(await result.Content.ReadAsByteArrayAsync());
+        Assert.Contains("sessionId", Header(result, "Access-Control-Expose-Headers"));
+        Assert.Contains("Location", Header(result, "Access-Control-Expose-Headers"));
         Assert.Equal(Portal, Header(result, "Access-Control-Allow-Origin"));
         var id = Header(result, "sessionId");
         Assert.True(Guid.TryParse(id, out _));
@@ -172,6 +176,74 @@ public sealed partial class ParityBridgeTests : IDisposable
         }
         Assert.Equal(0, _discoveries + _approvals + _pki.TimestampRequests);
         Assert.Empty(_tokens);
+    }
+
+    [Fact]
+    public async Task Browser_preflight_uses_the_exact_vendor_origins_and_bound_host()
+    {
+        var sign = Endpoint(false, "/sign/data");
+        foreach (var origin in new[] { "http://localhost", "http://dms", "http://service.gov.md", "https://service.maib.md" })
+        {
+            using var accepted = await Send(HttpMethod.Options, sign, origin);
+            Assert.Equal(HttpStatusCode.OK, accepted.StatusCode);
+            Assert.Equal(origin, Header(accepted, "Access-Control-Allow-Origin"));
+            Assert.Contains("content-type", Header(accepted, "Access-Control-Allow-Headers"));
+        }
+        foreach (var origin in new[] { "http://localhost:8080", "http://127.0.0.1", "http://service.maib.md",
+                     "https://msign.gov.md.invalid", "null" })
+        {
+            using var denied = await Send(HttpMethod.Options, sign, origin, desktop: true);
+            Assert.Equal(HttpStatusCode.Forbidden, denied.StatusCode);
+            Assert.False(denied.Headers.Contains("Access-Control-Allow-Origin"));
+        }
+        using var request = new HttpRequestMessage(HttpMethod.Options, sign);
+        request.Headers.Add("Origin", Portal);
+        request.Headers.Host = "unbound.invalid:" + sign.Port;
+        using var rebinding = await _client.SendAsync(request);
+        Assert.Equal(HttpStatusCode.Forbidden, rebinding.StatusCode);
+        Assert.False(rebinding.Headers.Contains("Access-Control-Allow-Origin"));
+        Assert.Equal(0, _discoveries + _approvals);
+    }
+
+    [Fact]
+    public async Task Browser_fixture_round_trips_the_full_chooser_and_refuses_header_only_browser_requests()
+    {
+        var uri = Endpoint(false, "/certificates?private_only=true");
+        const string origin = "http://localhost";
+        foreach (var name in new[] { "Sec-Fetch-Mode", "Referer" })
+        {
+            using var request = new HttpRequestMessage(HttpMethod.Get, uri);
+            request.Headers.Add("moldSign", "DesktopSuiteClient");
+            request.Headers.Add(name, name == "Referer" ? origin + "/" : "navigate");
+            using var refused = await _client.SendAsync(request);
+            Assert.Equal(HttpStatusCode.Forbidden, refused.StatusCode);
+            Assert.False(refused.Headers.Contains("Access-Control-Allow-Origin"));
+        }
+        Assert.Equal(0, _discoveries);
+        using var list = await Send(HttpMethod.Get, uri, origin);
+        Assert.Equal(HttpStatusCode.OK, list.StatusCode);
+        using var json = JsonDocument.Parse(await list.Content.ReadAsByteArrayAsync());
+        var card = json.RootElement.GetProperty("certificateModel").EnumerateArray()
+            .Single(entry => entry.GetProperty("certificateId").GetString() == Id(_signer));
+        var sign = Endpoint(false, "/sign/data");
+        StringContent Content(object certificate) => new(JsonSerializer.Serialize(new
+        {
+            contentType = "Pdf", signFormat = "PAdES-T", algorithm = "SHA-1", data = _document,
+            certificate, pin = "ignored-fixture-value"
+        }), Encoding.UTF8, "application/json");
+        using var weak = await Send(HttpMethod.Post, sign, origin, Content(new { certificateId = Id(_signer) }));
+        Assert.Equal(HttpStatusCode.BadRequest, weak.StatusCode);
+        Assert.Null(weak.Headers.Location);
+        Assert.Equal(0, _approvals);
+        _approve = (_, requester, _) => requester == origin ? SimulatedIDPrime.UserPin : null;
+        using var accepted = await Send(HttpMethod.Post, sign, origin, Content(card));
+        Assert.Equal(HttpStatusCode.Created, accepted.StatusCode);
+        var poll = Assert.IsType<Uri>(accepted.Headers.Location);
+        using var response = await Send(HttpMethod.Get, poll, origin);
+        Assert.Equal(HttpStatusCode.OK, response.StatusCode);
+        Assert.Equal(1, _approvals);
+        Assert.Equal(1, _tokens.Sum(token => token.PinAttempts));
+        Assert.Equal(1, _pki.TimestampRequests);
     }
 
     [Theory]

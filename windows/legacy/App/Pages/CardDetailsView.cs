@@ -13,7 +13,8 @@ internal sealed class CardDetailsView : StackPanel
 {
     private readonly TextBlock _notice = Ui.Text("", 13);
 
-    internal CardDetailsView(LegacyCardDetails details, bool connected, Action? save = null, Action? forget = null)
+    internal CardDetailsView(LegacyCardDetails details, bool connected, Action? save = null, Action? forget = null,
+        Action? managePin = null)
     {
         var state = connected ? Ui.Translate("Card conectat") : Ui.Translate("Card înregistrat");
         var fields = new StackPanel();
@@ -45,6 +46,7 @@ internal sealed class CardDetailsView : StackPanel
         }
         AddAction(Local("Exportă certificatul", "Export certificate", "Экспорт сертификата"),
             "ExportCertificate", () => Export(details));
+        if (connected && managePin != null) AddAction(TextCatalog.Get("PinChange_Title"), "ChangePinButton", managePin);
         if (connected && save != null)
             AddAction(Local("Salvează cardul", "Save card", "Сохранить карту"), "SaveCard", save);
         if (forget != null) AddAction("Uită cardul", "ForgetCard", forget);

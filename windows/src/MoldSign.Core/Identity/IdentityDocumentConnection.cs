@@ -91,7 +91,7 @@ internal static class IdentityDocumentConnection
     }
 
     /// <summary>EF 0001 under the Generic ADF, in the clear: no authentication and no PIN command is sent.</summary>
-    private static byte[] PublicCertificate(ICardTransport transport)
+    internal static byte[] PublicCertificate(ICardTransport transport)
     {
         static CardException Unusable() => new(CardErrorKind.CardNotResponding, "The public certificate could not be read");
         byte[] Exchange(byte[] command)
@@ -145,6 +145,7 @@ internal static class IdentityDocumentConnection
         public string ReaderName => transport.ReaderName;
 
 #if NETFRAMEWORK
+        public bool IsLocalReader => false;
         public byte[]? Atr => transport.Atr;
         public bool UsesT0 => transport.UsesT0;
         public bool PowerCycle() => false;

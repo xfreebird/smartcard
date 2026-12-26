@@ -20,7 +20,16 @@ public sealed partial class LegacySigningService
 #endif
     public LegacySigningService() : this(
         reader => WinSCardTransport.Connect(new WinSCardOptions { ReaderName = reader }),
-        new TrustServices(), ChainCertificates.MdqSign, ChainCertificates.MdTrustCa) { }
+        new TrustServices(), ChainCertificates.MdqSign, ChainCertificates.MdTrustCa)
+    {
+        // Hold the selected reader for the complete PIN operation, including the public check.
+        PinConnect = reader =>
+        {
+            reader ??= WinSCardTransport.GetReaderStates().FirstOrDefault(slot => slot.CardPresent)?.Name
+                ?? throw new CardException(CardErrorKind.NoCard, "No local card.");
+            return ConnectIdentity(reader);
+        };
+    }
 
     internal LegacySigningService(Func<string?, ICardTransport> connect, TrustServices trust,
         byte[] issuer, byte[] root, Func<TokenFamily, ISafeNetClientProvider>? provider = null)

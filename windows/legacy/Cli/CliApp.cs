@@ -10,11 +10,19 @@ namespace MoldSign.Cli;
 internal static class ExitCodes
 {
     public const int Success=0, UsageOrUnexpected=1, VerifyInvalid=2, WrongPin=3, PinBlocked=4, NoReaderOrCard=5, Network=6;
+    public const int PinChangeIncomplete = 7;
     public static int For(CardException error) => error.Kind switch
     {
         CardErrorKind.WrongPin=>WrongPin, CardErrorKind.PinBlocked=>PinBlocked,
         CardErrorKind.NoReader or CardErrorKind.NoCard=>NoReaderOrCard, CardErrorKind.Network=>Network,
         _=>UsageOrUnexpected
+    };
+    public static int For(PinChangeException error) => error.Failure switch
+    {
+        PinChangeFailure.NewPinFormat or PinChangeFailure.CurrentPinLength or PinChangeFailure.NewPinSameAsCurrent => UsageOrUnexpected,
+        PinChangeFailure.WrongPin when error.Changed.Count == 0 => WrongPin,
+        PinChangeFailure.Blocked when error.Changed.Count == 0 => PinBlocked,
+        _ => PinChangeIncomplete
     };
 }
 
@@ -33,6 +41,11 @@ internal static class CliApp
           esemnbun remove-file PATH --confirm-removal        Best-effort overwrite/removal
           esemnbun readers                                   List PC/SC readers and card presence
           esemnbun cert [--out NEW.der]                      Read the signing certificate (no PIN)
+          esemnbun pin status [--reader EXACT_NAME]          Read PIN/PUK attempt counters without sending a PIN
+          esemnbun pin change [--reader EXACT_NAME]          Change the local eID PIN; no automatic retries
+                    --pin-stdin reads current and new PIN on two redirected lines.
+                    Otherwise MSIGN_PIN and MSIGN_NEW_PIN, or hidden prompts (new PIN twice).
+                    Current PIN: 8 printable ASCII characters. New PIN: 8 ASCII digits.
           esemnbun card [--mrz-stdin] [--photo-out NEW_FILE] Read private chip details without a PIN
                     [--reader EXACT_NAME] [--signing-certificate SHA256]
                     Select the exact reader when several cards are inserted.
@@ -56,11 +69,11 @@ internal static class CliApp
           esemnbun <in.pdf> <out.pdf>                        Legacy form of 'sign'
 
         Options:
-          --reader <name>   Reader name or substring for eID signing. Use the exact name for card or USB tokens.
+          --reader <name>   Reader name or substring for eID signing. Use the exact name for card, pin or USB tokens.
           --verbose, --debug, -v   Show command, progress and exit status on stderr without private data
           --silent, --quiet, -q    No prompts or progress. Keep results and errors.
                             Pipe input with --pin-stdin, --mrz-stdin or --password-stdin as needed.
-          --pin-stdin       Read the PIN from the first line of stdin
+          --pin-stdin       Read the PIN from the first line of stdin; pin change takes the new PIN from line two
           --experimental-tokens   Recognize supported USB tokens
           --epass2003       Select Feitian ePass2003.
           --safenet         Select a supported SafeNet IDPrime token (SHA-256 only).
@@ -77,9 +90,10 @@ internal static class CliApp
                             (no PIN, name, document or file name is written)
 
         eID PIN: --pin-stdin, else the MSIGN_PIN variable, else a prompt without echo.
+             pin change also takes the new PIN from MSIGN_NEW_PIN, or asks for it twice.
              The PIN is never accepted as an argument.
         Exit codes: 0 ok, 1 usage/unexpected, 2 verify invalid, 3 wrong PIN, 4 PIN blocked,
-                    5 no reader/card, 6 network.
+                    5 no reader/card, 6 network, 7 PIN change incomplete or outcome unknown.
 
         """;
 
@@ -150,6 +164,7 @@ internal static class CliApp
                 "cms-for-hash" => CmsForHash(host, options, Signing()),
                 "probe" => Probe(host, options),
                 "card" => IdentityCommand.Run(host, options),
+                "pin" => PinCommand.Run(host, options),
                 _ => throw new UsageException("Unknown command.")
             };
         }
@@ -159,6 +174,7 @@ internal static class CliApp
             host.Error.WriteLine("error: " + error.Message);
         }
         catch (CardException error) { host.Error.WriteLine("error: " + Describe(error)); exit = ExitCodes.For(error); }
+        catch (PinChangeException error) { PinCommand.DescribeFailure(host, error); exit = ExitCodes.For(error); }
         catch (Exception error) when (error is IOException or UnauthorizedAccessException or ArgumentException or
             CryptographicException or FormatException or NotSupportedException or OperationCanceledException or
             System.Security.SecurityException)
@@ -377,7 +393,7 @@ internal static class CliApp
             host.Error.WriteLine("error: Use capabilities [--json].");
             return 1;
         }
-        var commands = new[] { "capabilities", "help", "version", "readers", "cert", "card", "sign", "xades", "verify", "sign-hex", "cms-for-hash", "encrypt", "decrypt", "encryption-certs", "remove-file", "probe" };
+        var commands = new[] { "capabilities", "help", "version", "readers", "cert", "card", "pin", "sign", "xades", "verify", "sign-hex", "cms-for-hash", "encrypt", "decrypt", "encryption-certs", "remove-file", "probe" };
         if (json) WriteJson(host, writer =>
         {
             writer.WriteBoolean("ok", true); writer.WriteStartObject("data");

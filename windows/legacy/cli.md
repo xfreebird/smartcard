@@ -12,6 +12,8 @@ esemnbun help
 esemnbun version
 esemnbun readers [--experimental-tokens]
 esemnbun cert [--reader NAME] [--out NEW.der]
+esemnbun pin status [--reader EXACT_NAME]
+esemnbun pin change [--reader EXACT_NAME] [--pin-stdin]
 esemnbun sign INPUT.pdf [NEW.pdf] [--reason REASON] [--stamp PAGES] [stamp options]
 esemnbun xades XAdES-BES|XAdES-T|XAdES-C INPUT NEW.xml [--enveloping] [--digest SHA-1|SHA-256]
 esemnbun verify [--json] INPUT.pdf|SIGNATURE.xml [DOCUMENTS_DIRECTORY]
@@ -47,6 +49,18 @@ For every USB signature also supply `--signing-certificate SHA256` from `cert`. 
 PIN input comes from redirected `--pin-stdin`, then `MSIGN_PIN` for the eID, then a terminal prompt without echo. USB tokens ignore `MSIGN_PIN`. `--pin` and desktop saved-PIN flags are rejected. `--pin-stdin` requires redirected input to prevent terminal echo. No authentication or PIN failure is retried automatically. Signature PINs remain distinct from user PINs.
 
 `--silent`, `--quiet` and `-q` disable prompts and progress. Pipe required secrets explicitly. `--verbose`, `--debug` and `-v` report only the command, progress step and exit status on stderr. Use one output mode.
+
+## PIN status and change
+
+`pin status` reads the main PIN and available unblocking-code attempt counters without sending a PIN or spending an attempt. It does not read stdin, prompt for a PIN or use saved credentials. `--pin-stdin` is rejected for this command.
+
+Both commands use a locally attached PC/SC reader and a known Moldovan eID. An explicit `--reader` must match its full name exactly. Without it, the first reader reporting a card is used. The shared PIN service reads the live public certificate before authentication and binds its exact DER to the protected read on that same exclusive connection. There is no preliminary discovery connection. USB selectors, paired phones, NFC, saved PINs, browser requests and MCP do not provide this operation.
+
+For `pin change`, the current PIN must contain exactly eight printable ASCII characters and the new PIN must contain exactly eight ASCII digits, different from the current PIN. Both values are checked before reader enumeration. A shorter existing PIN can still sign, but its representation for this change is not established and is refused here.
+
+With redirected `--pin-stdin`, supply the current and new PIN on the first two lines. Otherwise the CLI checks `MSIGN_PIN` and `MSIGN_NEW_PIN`; missing values require terminal prompts without echo, with the new PIN entered twice. Silent mode needs the two redirected lines or both environment variables. Neither PIN is accepted as an argument or loaded from the desktop vault.
+
+The command reuses the shared card implementation: signature, encryption, then main PIN, stopping at the first non-success without automatic retry. Exit 3 means a wrong current PIN before a change; exit 4 means blocked with no PIN changed. Exit 7 means a partial change or an unknown outcome. Its fixed error text names completed PIN roles and states when a step's outcome is unknown, without printing either PIN or a raw exception. An explicit repeat with the same current and new values can finish a partial change according to the shared protocol; the CLI never runs that repeat automatically.
 
 ## Stamps, XML and offline verification
 
@@ -85,4 +99,4 @@ dotnet build legacy/Cli -c Release -f net461 -p:Platform=x64
 
 The `net10.0` target is a portable offline test host, not the Windows 7 executable. The desktop source-kit workflow must compile this project into `out/cli/` and copy its managed dependencies there, keeping the console and GUI executable names separate.
 
-Exit codes remain 0 success, 1 usage/input/unexpected failure, 2 invalid or incomplete verification, 3 wrong PIN, 4 blocked PIN, 5 no reader/card and 6 required network failure. Verification can return 0 with unconfirmed certificate trust; inspect its report.
+Exit codes remain 0 success, 1 usage/input/unexpected failure, 2 invalid or incomplete verification, 3 wrong PIN, 4 blocked PIN, 5 no reader/card and 6 required network failure. Exit 7 is an incomplete PIN change or unknown change outcome. Verification can return 0 with unconfirmed certificate trust; inspect its report.

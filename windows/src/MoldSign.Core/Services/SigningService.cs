@@ -176,7 +176,7 @@ public sealed class SigningService : IDocumentSigner, IDocumentVerifier
     public CardPinStatus PinStatus(string? reader = null, string? expectedCertificateSha1 = null) =>
         WithCard(reader, card =>
         {
-            if (!string.IsNullOrEmpty(expectedCertificateSha1)) ReadCertificate(card, expectedCertificateSha1);
+            if (!string.IsNullOrEmpty(expectedCertificateSha1)) ReadCertificate(card, expectedCertificateSha1, expectedCertificateSha256: null);
             return card.Eid!.ReadPinStatus();
         }, eidOnly: true, localReaderOnly: true);
 

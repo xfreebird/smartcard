@@ -49,7 +49,7 @@ def main():
                             for p in sorted(target.iterdir()))
         (target / "SHA256SUMS").write_text(checksums, encoding="ascii")
         target.rename(out)
-    print("Collected both local unsigned packages, combined ZIP and SHA256SUMS.")
+    print("Collected both digest-checked MSI packages, combined ZIP and SHA256SUMS.")
 
 
 if __name__ == "__main__":

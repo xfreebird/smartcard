@@ -3,6 +3,6 @@
   <PropertyGroup>
     <!-- Separate local compatibility-package version so a revised MSI upgrades
          the earlier 0.2.21 package without changing the modern Windows product. -->
-    <Version>0.2.23</Version>
+    <Version>0.2.24</Version>
   </PropertyGroup>
 </Project>

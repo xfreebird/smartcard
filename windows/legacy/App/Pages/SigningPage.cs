@@ -64,6 +64,12 @@ internal sealed class SigningPage : StackPanel, IDisposable
     public PhoneController? Phone { get; private set; }
     public event Action? SignerChanged;
     public LegacyCertificate? Selected => UsesPhone ? null : _wallet.Selected;
+    internal Action<LegacyCardDetails>? ShowSavedCard { get; set; }
+    internal LegacyCardDetails? SavedChoice
+    {
+        get => _wallet.SavedChoice;
+        set => _wallet.SavedChoice = value;
+    }
     public LegacyPhoneSigner? CapturePhone() => UsesPhone && !_disposed ? Phone?.Capture() : null;
 
     internal SigningPage(Window owner, LegacySigningService service, Func<IReadOnlyList<ReaderStatus>> readers,
@@ -96,8 +102,13 @@ internal sealed class SigningPage : StackPanel, IDisposable
         _phoneChoice.Click += (_, _) => UsePhone(true);
         SourceAppearance();
 
-        void Details() { if (Selected is { } selection && !_running && !_scanning) details(selection); }
-        _wallet = new CardWalletView(async () => await RefreshReadersAsync(), Details, _ =>
+        void Details()
+        {
+            if (_running || _scanning || _disposed || UsesPhone) return;
+            if (Selected is { } selection) details(selection);
+            else if (_wallet?.SavedPreview is { } saved) ShowSavedCard?.Invoke(saved);
+        }
+        _wallet = new CardWalletView(async () => await RefreshReadersAsync(), Details, () =>
         {
             _service.PinVault?.ClearTrust();
             SignerChanged?.Invoke();
@@ -294,10 +305,16 @@ internal sealed class SigningPage : StackPanel, IDisposable
         Cancel();
         _scanning = false;
         _readerState = Get("Status_NoReader");
-        _wallet.Update([], _readerState);
+        if (UsesPhone) _wallet.Update([], _readerState, busy: true);
+        else ShowReaderCards([]);
         SignerChanged?.Invoke();
         UpdateStatus();
     }
+
+    // The sign carousel can display saved public data, but Selected (including
+    // for settings, PIN changes, file protection and MCP) is strictly live.
+    private void ShowReaderCards(IReadOnlyList<LegacyCertificate> connected) =>
+        _wallet.Update(connected, _readerState, saved: _preview ? [] : _cards.SavedCards());
 
     internal void WatchIdentity(Action? invalidate)
     {
@@ -399,7 +416,7 @@ internal sealed class SigningPage : StackPanel, IDisposable
             }
             var cards = active.SelectMany(name => _present[name]).ToArray();
             _readerState = active.Length == 0 ? empty : cards.Length == 0 ? Get("Wallet_MuteTitle") : Get("Status_Ready");
-            _wallet.Update(cards, _readerState);
+            ShowReaderCards(cards);
             if (!previous.SetEquals(cards.Select(Identity))) SignerChanged?.Invoke();
             if (failure != null) _notify(failure);
         }
@@ -413,7 +430,7 @@ internal sealed class SigningPage : StackPanel, IDisposable
             _presence.Clear();
             foreach (var key in _present.Keys.ToArray()) _present[key] = [];
             _readerState = Get("Wallet_MuteTitle");
-            _wallet.Update([], _readerState);
+            ShowReaderCards([]);
             if (hadReaders) SignerChanged?.Invoke();
         }
         finally
@@ -438,11 +455,13 @@ internal sealed class SigningPage : StackPanel, IDisposable
         var card = Selected;
         var details = UsesPhone ? Phone?.Current : card?.Details;
         var issue = details == null ? null : CardDetailsView.ValidityIssue(details);
-        var state = issue ?? (UsesPhone ? (_phoneWanted ? Phone?.Status ?? Get("phone_settings_none") : Get("phone_source_phone")) :
+        var previewing = !UsesPhone && _wallet.SavedPreview != null;
+        var state = previewing ? Get("HomeCardInsert") : issue ??
+            (UsesPhone ? (_phoneWanted ? Phone?.Status ?? Get("phone_settings_none") : Get("phone_source_phone")) :
             card != null ? Get("Status_Ready") :
             _readerState == Get("Status_Ready") ? Get("Token_ChooseCertificate") : _readerState);
         _status(state);
-        _details.Visibility = card == null ? Visibility.Collapsed : Visibility.Visible;
+        _details.Visibility = card != null || previewing ? Visibility.Visible : Visibility.Collapsed;
         Footer.Visibility = _files.Count == 0 ? Visibility.Collapsed : Visibility.Visible;
         _bar.Visibility = Visibility.Collapsed;
         _progress.Foreground = issue != null ? Ui.Danger : details != null ? Ui.Success : Ui.Muted;
@@ -463,8 +482,8 @@ internal sealed class SigningPage : StackPanel, IDisposable
         catch (Exception) { _notify(FileError()); }
     }
 
-    // A shell rebuild carries only paths and their editor options. It cannot transfer
-    // a reader selection, an approval session or any in-flight signing state.
+    // The queue holds only paths and editor options. A shell rebuild may also
+    // retain a public eID preference, never a live reader or an approval.
     public IReadOnlyList<LegacyBatchItem> CaptureQueue() =>
         Array.AsReadOnly(_files.Select(row => new LegacyBatchItem(row.Path, row.Options)).ToArray());
 
@@ -482,6 +501,14 @@ internal sealed class SigningPage : StackPanel, IDisposable
         _packaging = _preferences.EnvelopingXml ? XadesPackaging.Enveloping : XadesPackaging.Detached;
         _xml.SelectedIndex = _packaging == XadesPackaging.Enveloping ? 1 : 0;
         RefreshOutputDirectory();
+        if (!UsesPhone && !_scanning)
+        {
+            // Saving or forgetting in Settings needs no new card connection.
+            var previous = Selected;
+            ShowReaderCards(_present.Values.SelectMany(cards => cards).ToArray());
+            if (!ReferenceEquals(previous, Selected)) SignerChanged?.Invoke();
+            UpdateStatus();
+        }
     }
 
     private void RefreshOutputDirectory()
@@ -1001,7 +1028,7 @@ internal sealed class SigningPage : StackPanel, IDisposable
                         _present[selected.Reader] = [];
                         var remaining = _present.Values.SelectMany(choices => choices).ToArray();
                         _readerState = Get(remaining.Length == 0 ? "Wallet_MuteTitle" : "Status_Ready");
-                        _wallet.Update(remaining, _readerState);
+                        ShowReaderCards(remaining);
                         SignerChanged?.Invoke();
                     }
                     stopped = row.Error;

@@ -1,7 +1,7 @@
 import {test} from 'node:test';
 import assert from 'node:assert/strict';
 import {downloadPlatformFromHash, focusedDownloadPlatform} from '../src/components/downloadNavigation.mjs';
-import {platformAssets} from '../src/components/downloadAssets.mjs';
+import {downloadPlatforms, platformAssets} from '../src/components/downloadAssets.mjs';
 
 const section = (id, top, bottom) => ({id, top, bottom});
 const choose = (sections, currentId = 'macos', top = 150, bottom = 750) =>
@@ -15,6 +15,21 @@ test('downloads select the latest installer for each architecture and keep CLI p
   {name: 'esemnbun_0.2.11_arm64.deb', version: '0.2.11', platform: 'linux', format: 'DEB', architecture: 'ARM64'},
  ];
  assert.deepEqual(platformAssets(assets, 'linux'), [assets[2], assets[3], assets[1]]);
+});
+
+test('modern and compatibility Windows downloads never replace one another', () => {
+ const assets = [
+  {name: 'eSemnBun-1.4.0-x64.msi', platform: 'windows', version: '1.4.0', format: 'MSI', architecture: 'x64'},
+  {name: 'esemnbun-cli-1.4.0-windows-x64.zip', platform: 'windows', version: '1.4.0', format: 'ZIP', architecture: 'x64'},
+  ...['x86', 'x64'].map(architecture => ({name: `eSemnBun-Windows7-1.5.0-${architecture}.msi`, platform: 'windows-legacy', version: '1.5.0', format: 'MSI', architecture})),
+  {name: 'eSemnBun-Windows7-1.5.0.zip', platform: 'windows-legacy', version: '1.5.0', format: 'ZIP', architecture: 'x86 / x64'},
+ ];
+ assert.deepEqual(platformAssets(assets, 'windows'), assets.slice(0, 2));
+ assert.deepEqual(platformAssets(assets, 'windows-legacy'), assets.slice(2));
+ assert.deepEqual(platformAssets([assets[4], assets[2], assets[3]], 'windows-legacy'), assets.slice(2));
+ const platforms = [{id: 'windows'}, {id: 'windows-legacy'}, {id: 'linux-cli'}];
+ assert.deepEqual(downloadPlatforms({platforms, assets: assets.slice(0, 2)}), platforms.slice(0, 1));
+ assert.deepEqual(downloadPlatforms({platforms, assets}), platforms.slice(0, 2));
 });
 
 test('scrolling in either direction follows the card at the reading position', () => {

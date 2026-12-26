@@ -120,6 +120,34 @@ class DownloadsTests(TempCase):
         self.assertEqual(out.read_text(), target.read_text())
         self.assertEqual(self.asked, ['repos/xfreebird/smartcard/releases/tags/' + tag for tag in tags if tag != newest['tag_name']])
 
+    def test_compatibility_packages_have_their_own_family_and_architectures(self):
+        names = ['eSemnBun-1.5.0-x64.msi', 'esemnbun-cli-1.5.0-windows-x64.zip',
+                 'eSemnBun-Windows7-1.5.0-x86.msi', 'eSemnBun-Windows7-1.5.0-x64.msi',
+                 'eSemnBun-Windows7-1.5.0.zip', 'eSemnBun-Windows7-1.5.0-arm64.msi']
+        result, out = self.generate(published('v1.5.0', names), previous={'assets': []})
+        self.assertEqual(result.code, 0, result.stderr)
+        assets = {item['name']: item for item in json.loads(out.read_text())['assets']}
+        self.assertEqual(assets[names[0]]['platform'], 'windows')
+        self.assertEqual(assets[names[1]]['platform'], 'windows')
+        for name, architecture in zip(names[2:5], ['x86', 'x64', 'x86 / x64']):
+            self.assertEqual((assets[name]['platform'], assets[name]['architecture']), ('windows-legacy', architecture))
+        self.assertNotIn(names[5], assets, 'an unsupported compatibility name must not become a modern installer')
+        explicit = 'eSemnBun-Windows7-8-8.1-1.6.0-x86.msi'
+        result, out = self.generate(published('v1.6.0', [explicit]), previous={'assets': []})
+        self.assertEqual(result.code, 0, result.stderr)
+        self.assertEqual(json.loads(out.read_text())['assets'][0]['platform'], 'windows-legacy')
+
+    def test_each_windows_edition_is_carried_forward_independently(self):
+        modern = ['eSemnBun-1.4.0-x64.msi', 'esemnbun-cli-1.4.0-windows-x64.zip']
+        legacy = ['eSemnBun-Windows7-1.4.0-x86.msi', 'eSemnBun-Windows7-1.4.0-x64.msi', 'eSemnBun-Windows7-1.4.0.zip']
+        previous = {'assets': [kept('v1.4.0', name) for name in modern + legacy]}
+        earlier = [published('v1.4.0', modern + legacy)]
+        for current, carried in (([name.replace('1.4.0', '1.5.0') for name in legacy], modern),
+                                 ([name.replace('1.4.0', '1.5.0') for name in modern], legacy)):
+            result, out = self.generate(published('v1.5.0', current), previous=previous, earlier=earlier)
+            self.assertEqual(result.code, 0, result.stderr)
+            self.assertEqual({item['name'] for item in json.loads(out.read_text())['assets']}, set(current + carried))
+
     def test_default_output_seeds_from_the_published_snapshot(self):
         source = self.tmp / 'release.json'
         names = [item['name'].replace(item['version'], '9.0.0') if 'version' in item else item['name'] for item in
@@ -212,6 +240,24 @@ class DownloadsTests(TempCase):
 
 
 class UpdateManifestTests(TempCase):
+    def test_legacy_only_releases_keep_the_modern_windows_feed_unchanged(self):
+        data = self.tmp / 'release.json'
+        out = self.tmp / 'updates'
+        out.mkdir()
+        original = json.dumps({'version': '1.4.0', 'downloadURL': 'https://esemnbun.md/downloads/'}) + '\n'
+        (out / 'windows.json').write_text(original)
+        legacy = [{'name': 'eSemnBun-Windows7-1.6.0-x86.msi'},
+                  {'name': 'eSemnBun-Windows7-8-8.1-1.6.0-x64.msi', 'platform': 'windows-legacy'},
+                  {'name': 'other-1.9.0.msi', 'platform': 'windows-legacy'}]
+        data.write_text(json.dumps({'assets': legacy}))
+        result = run('website/scripts/generate-update-manifests.py', '--version', '1.6.0', '--release-data', data, '--out', out)
+        self.assertEqual(result.code, 0, result.stderr)
+        self.assertEqual((out / 'windows.json').read_text(), original)
+        data.write_text(json.dumps({'assets': legacy + [{'name': 'eSemnBun-1.5.0-x64.msi', 'platform': 'windows'}]}))
+        result = run('website/scripts/generate-update-manifests.py', '--version', '1.6.0', '--release-data', data, '--out', out)
+        self.assertEqual(result.code, 0, result.stderr)
+        self.assertEqual(json.loads((out / 'windows.json').read_text())['version'], '1.5.0')
+
     def test_published_channels_match_release_data(self):
         version = json.loads((REPO / 'website/src/data/release.json').read_text())['version']
         result = run('website/scripts/generate-update-manifests.py', '--version', 'v' + version,

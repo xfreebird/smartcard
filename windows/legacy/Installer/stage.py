@@ -244,7 +244,7 @@ def stage(args, kit):
         if ((kit / "payload/x86/app/localhost.p12").read_bytes() !=
                 (kit / "payload/x64/app/localhost.p12").read_bytes()):
             raise ValueError("The two staged bridge identities must match.")
-    for name in ("Package.wxs", "ShellCleanup.cs", "verify.vbs"):
+    for name in ("Package.wxs", "ShellCleanup.cs", "verify.vbs", "verify-signatures.ps1", "seal.py"):
         shutil.copyfile(HERE / name, kit / name)
     (kit / "build.cmd").write_bytes((HERE / "build.cmd").read_text().replace("\n", "\r\n").encode("ascii"))
     shutil.copyfile(LEGACY.parent / "src/MoldSign.App/Assets/AppIcon.ico", kit / "AppIcon.ico")

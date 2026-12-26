@@ -49,6 +49,7 @@ internal sealed class CliHost
     public required ICardAccess Cards { get; init; }
     public TrustServices? Trust { get; init; }
     internal Func<LegacySigningService>? ServiceFactory { get; init; }
+    internal Func<ICliPinService>? PinServiceFactory { get; init; }
 
     public static CliHost FromConsole() => new()
     {
@@ -79,6 +80,7 @@ internal sealed class CliHost
 internal static class PinSource
 {
     internal const string EnvironmentVariable = "MSIGN_PIN";
+    internal const string NewPinEnvironmentVariable = "MSIGN_NEW_PIN";
 
     public static void CheckSilentInput(CliHost host, CliMode mode, bool pinStdin)
     {

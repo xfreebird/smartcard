@@ -16,7 +16,7 @@ namespace MoldSign.Legacy;
 internal static class CardIdentityWindow
 {
     internal static void Show(Window owner, LegacySigningService service, SigningPage page,
-        LegacyCertificate selected, CancellationToken session)
+        LegacyCertificate selected, CancellationToken session, Action? requestPinChange = null)
     {
         if (!LegacySigningService.CanReadIdentityDocument(selected) ||
             page.SelectedReaderEvent(selected) is not { } readerEvent) return;
@@ -67,7 +67,12 @@ internal static class CardIdentityWindow
             Ui.Text(Get("identity_date_hint") + " · " + Get("identity_expiry_hint"), 13, Ui.Muted));
         var form = Ui.Card(Ui.Stack(entry, status));
         var panel = new Border { Child = form };
-        var details = new CardDetailsView(selected.Details, true);
+        var details = new CardDetailsView(selected.Details, true, managePin: requestPinChange == null ? null : () =>
+        {
+            if (!Live() || busy) return;
+            requestPinChange();
+            dialog.Close();
+        });
         var body = Ui.Stack(panel, details);
         PhoneController.Content(dialog, body, close, read);
 

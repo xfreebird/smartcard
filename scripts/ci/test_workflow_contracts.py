@@ -226,7 +226,8 @@ class WorkflowContracts(unittest.TestCase):
         runtime = ('swift/MoldSignKit/Sources/', 'apple/Apps/', 'apple/Helpers/', 'apple/ShareExtension/',
                    'apple/WidgetExtension/', 'linux/Sources/', 'android/core/src/main/', 'android/transport-usb/src/main/',
                    'android/app/src/main/', 'android/app/src/embeddedBrowser/',
-                   'android/app/src/release/', 'windows/src/', 'website/src/')
+                   'android/app/src/release/', 'windows/src/', 'windows/legacy/App/',
+                   'windows/legacy/Core/', 'windows/legacy/Cli/', 'website/src/')
         inclusions = settings['sonar.inclusions'].split(',')
         self.assertEqual(sorted(entry.removesuffix('**') for entry in inclusions), sorted(runtime))
         for entry in inclusions:
@@ -247,6 +248,9 @@ class WorkflowContracts(unittest.TestCase):
         for entry in settings['sonar.coverage.exclusions'].split(','):
             self.assertTrue((ROOT/entry).is_file(), entry)
             self.assertTrue(any(entry.startswith(path.removesuffix('**')) for path in inclusions), entry)
+            self.assertFalse(entry.startswith('windows/legacy/'), entry)
+        for folder in ('Tests', 'FrameworkSmoke', 'Installer'):
+            self.assertNotIn(f'windows/legacy/{folder}/**', inclusions)
         # Only runtime code is measured: no automation coverage report, website coverage of its pages only.
         self.assertNotIn('python.coverage', workflow)
         self.assertNotIn("--test-coverage-include='website/scripts", workflow)

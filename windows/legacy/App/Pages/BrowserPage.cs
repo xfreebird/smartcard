@@ -128,8 +128,11 @@ internal sealed class BrowserPage : StackPanel
     private static bool StorageError(Exception ex) => ex is IOException or UnauthorizedAccessException or
         InvalidDataException or SecurityException or SerializationException or ArgumentException or System.Xml.XmlException;
 
-    private void RefreshConnection() =>
-        _setup.Content = new BridgeSetupPanel(_connectionActive?.Invoke() == true, RefreshConnection);
+    internal void RefreshConnection()
+    {
+        if (!_preview && IsVisible && _startConnection != null)
+            _setup.Content = new BridgeSetupPanel(_connectionActive?.Invoke() == true, RefreshConnection);
+    }
 
     internal void FocusAddress()
     {
