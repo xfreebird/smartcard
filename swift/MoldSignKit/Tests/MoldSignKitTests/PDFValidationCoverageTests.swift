@@ -65,6 +65,72 @@ final class PDFValidationCoverageTests: XCTestCase {
         XCTAssertFalse(try XCTUnwrap(Validator.validatePDF(signed + Data("\n".utf8)).first).contentIntact)
     }
 
+    /// Appends objects to a signed file the way the vendor's application adds certificates and revocation data.
+    private func extending(_ pdf: Data, catalog: String = "", store: Bool = true,
+                           _ change: (inout PDFIncrement, PDFStructure) throws -> Void = { _, _ in }) throws -> Data {
+        let document = try PDFStructure(pdf)
+        var increment = PDFIncrement(document), root = try document.catalog()
+        if store {
+            let certificate = try increment.allocate(), list = try increment.allocate(), dss = try increment.allocate()
+            for number in [certificate, list] { increment.put(number, "<</Length 2>>\nstream\n0\0\nendstream") }
+            increment.put(dss, "<</Certs [\(certificate) 0 R] /OCSPs [] /CRLs [\(list) 0 R]>>")
+            root["/DSS"] = .ref(dss, 0)
+        }
+        try change(&increment, document)
+        let body = PDFValue.dict(root).serialized
+        increment.put(try document.root().number, String(body.dropLast(2)) + catalog + ">>")
+        return try pdf + Data(increment.finish(appendOffset: pdf.count))
+    }
+
+    func testValidationDataAddedAfterTheSignatureIsRecognizedAndStillNotCovered() throws {
+        let signed = try sign(try Fixtures.data("unsigned.pdf"))
+        XCTAssertNil(try XCTUnwrap(Validator.validatePDF(signed).first).unsignedAddition)
+        for file in [try extending(signed), try extending(try extending(signed, store: false))] {
+            let report = try XCTUnwrap(Validator.validatePDF(file).first)
+            XCTAssertFalse(report.contentIntact, "nobody signed the addition")
+            XCTAssertEqual(report.unsignedAddition, .validationData, report.summary)
+        }
+        let twice = Validator.validatePDF(try extending(try sign(try extending(signed))))
+        XCTAssertEqual(twice.map(\.unsignedAddition), [nil, .validationData])
+        XCTAssertEqual(twice.map(\.contentIntact), [true, false])
+    }
+
+    func testAnyOtherAdditionIsNotValidationData() throws {
+        let signed = try sign(try Fixtures.data("unsigned.pdf"))
+        let document = try PDFStructure(signed, allowRebuild: false)
+        let pages = try XCTUnwrap(document.catalog()["/Pages"]?.refValue).number
+        let files: [(String, Data)] = [
+            ("text after the file", signed + Data("unsigned data".utf8)),
+            ("a new catalog entry", try extending(signed, catalog: " /OpenAction [\(pages) 0 R /Fit]")),
+            ("a second store", try extending(signed, catalog: " /DSS <<>>")),
+            ("a replaced signed object", try extending(signed) { increment, document in
+                increment.put(pages, try document.object(pages).serialized)
+            }),
+            ("an object outside the store", try extending(signed) { increment, _ in
+                increment.put(try increment.allocate(), "<</Type /Page>>")
+            }),
+            ("an unknown store entry", try extending(signed, catalog: " /DSS <</Other []>>", store: false))
+        ]
+        for (name, file) in files {
+            let report = try XCTUnwrap(Validator.validatePDF(file).first, name)
+            XCTAssertFalse(report.contentIntact, name)
+            XCTAssertEqual(report.unsignedAddition, .other, name)
+        }
+        var changed = try extending(signed)
+        changed[20] ^= 0x01
+        XCTAssertNil(try XCTUnwrap(Validator.validatePDF(changed).first).unsignedAddition, "the signed bytes changed too")
+    }
+
+    func testASignedReferenceToAMissingObjectCannotBeFilledByTheStore() throws {
+        let original = try Fixtures.data("unsigned.pdf")
+        // Signing takes the next numbers. Point past them, at the first object of the addition.
+        let first = try PDFStructure(try sign(try extending(original, catalog: " /Shown 99999 0 R", store: false))).nextObjectNumber
+        let signed = try sign(try extending(original, catalog: " /Shown \(first) 0 R", store: false))
+        XCTAssertEqual(try PDFStructure(signed).nextObjectNumber, first)
+        let report = try XCTUnwrap(Validator.validatePDF(try extending(signed)).first)
+        XCTAssertEqual(report.unsignedAddition, .other)
+    }
+
     func testChangingASignedByteBreaksIntegrity() throws {
         var signed = try sign(try Fixtures.data("unsigned.pdf"))
         signed[20] ^= 0x01

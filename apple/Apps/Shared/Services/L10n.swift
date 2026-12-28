@@ -383,6 +383,9 @@ enum L10n {
         case format_xml
         case format_xml_time
         case format_xml_data
+        case file_signed_by
+        case file_extended_after_signing
+        case file_no_signature
         case file_remove
         case format_pdf_time
         case batch_files

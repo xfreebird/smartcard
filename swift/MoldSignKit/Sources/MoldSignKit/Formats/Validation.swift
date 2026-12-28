@@ -19,6 +19,10 @@ public enum Validator {
         public var contentIntact: Bool       // referenced content digest matches
         /// A counter-signature follows this signature. Its integrity applies only to the earlier revision.
         public var coversPriorRevision = false
+        /// What follows the last signature when the signed bytes themselves are unchanged. contentIntact stays
+        /// false in both cases, because nobody signed it.
+        public enum UnsignedAddition { case validationData, other }
+        public var unsignedAddition: UnsignedAddition?
         public var signatureValid: Bool      // RSA signature over attrs/SignedInfo valid
         public var chainTrusted: Bool        // chain builds to embedded mdtrustca root
         /// The provider's legacy XAdES profile can verify, but cannot establish a trusted verdict.
@@ -262,9 +266,13 @@ public enum Validator {
         }
         // The signature that reaches furthest answers for the whole file. Bytes after it are signed by nobody.
         let furthest = found.compactMap(\.end).max()
+        let addsOnlyValidationData = furthest.map { $0 < length && document.addsOnlyValidationData(to: pdf.prefix($0)) } ?? false
         for index in found.indices {
             guard let end = found[index].end, end < length else { continue }
             if end == furthest {
+                if found[index].report.contentIntact {
+                    found[index].report.unsignedAddition = addsOnlyValidationData ? .validationData : .other
+                }
                 found[index].report.contentIntact = false
                 found[index].report.details.append("\(length - end) bytes after the signed range are not covered")
             } else {

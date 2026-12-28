@@ -16,7 +16,7 @@ let package = Package(
                 path: "Apps/Shared/Services/Documents",
                 exclude: ["CoreCertificateReader.swift", "CoreDocumentSigner.swift", "DocumentWorkflows.swift"],
                 sources: ["DocumentVerifying.swift", "DocumentVerificationModel.swift", "CoreDocumentVerifier.swift",
-                          "DocumentStamps.swift"]),
+                          "DocumentStamps.swift", "ExistingSignaturesModel.swift"]),
         .target(name: "IdentityScan", dependencies: [.product(name: "MoldSignKit", package: "MoldSignKit")],
                 path: "Apps/Shared/Services/Identity", sources: ["IdentityDocumentScan.swift", "PhoneIdentityPreview.swift", "IdentityUnlockSession.swift"]),
         .testTarget(name: "VerificationPoliciesTests", dependencies: [

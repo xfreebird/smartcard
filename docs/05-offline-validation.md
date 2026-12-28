@@ -31,6 +31,9 @@ revision it covers while later changes remain outside that signer's approval.
    reference the same signature at the same byte location in that revision.
    - Every range reaching furthest must end exactly at the end of the file. Extra bytes, even a line
      ending or appended validation data, make `contentIntact` false for those reports.
+     The Swift report also says what followed in `unsignedAddition`: `validationData` when the update
+     only adds certificates, OCSP responses and CRLs through the catalog's `/DSS`, as the vendor's
+     application does after signing, or `other`. This never changes `contentIntact` or a verdict.
    - A shorter accepted range sets `coversPriorRevision` to `true` for its signers. The report gives
      the covered byte count in `details`. Integrity applies only to that prefix. The flag says nothing
      about the validity of any later signature.

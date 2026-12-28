@@ -11726,6 +11726,33 @@
     },
     {
       "platform": "apple",
+      "key": "file_signed_by",
+      "translations": {
+        "en": "Signed by %@",
+        "ro": "Semnat de %@",
+        "ru": "Подписано: %@"
+      }
+    },
+    {
+      "platform": "apple",
+      "key": "file_extended_after_signing",
+      "translations": {
+        "en": "data added after signing",
+        "ro": "date adăugate după semnare",
+        "ru": "данные добавлены после подписания"
+      }
+    },
+    {
+      "platform": "apple",
+      "key": "file_no_signature",
+      "translations": {
+        "en": "No signature found",
+        "ro": "Nicio semnătură găsită",
+        "ru": "Подпись не найдена"
+      }
+    },
+    {
+      "platform": "apple",
       "key": "file_remove",
       "translations": {
         "en": "Remove file",

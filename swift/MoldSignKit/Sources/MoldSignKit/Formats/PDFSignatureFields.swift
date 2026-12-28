@@ -98,4 +98,63 @@ extension PDFStructure {
               let fields = try? revision.signatureFields() else { return false }
         return fields.contains(field)
     }
+
+    /// The file adds nothing to this signed revision except certificates, OCSP responses and CRLs in the catalog's
+    /// /DSS (ISO 32000-2 §12.8.4.3), as the vendor's application does after signing. Nothing a reader displays can
+    /// differ: every signed object keeps its place, the catalog differs only in /DSS, each new object belongs to
+    /// the /DSS and no signed object refers to one. Anything unexpected answers false.
+    func addsOnlyValidationData(to pdf: Data) -> Bool {
+        guard hasCompleteTrailer, !isEncrypted,
+              let revision = try? PDFStructure(pdf, allowRebuild: false), revision.hasCompleteTrailer,
+              revision.origin == origin, let offset = revision.lastXRefOffset, revisionOffsets.contains(offset),
+              let root = try? root(), let signedRoot = try? revision.root(), root == signedRoot,
+              trailer["/Info"]?.serialized == revision.trailer["/Info"]?.serialized,
+              let current = try? catalog(), let signed = try? revision.catalog() else { return false }
+        let rest = { (catalog: PDFDict) in PDFDict(catalog.entries.filter { PDFDict.decodedName($0.key) != "/DSS" }) }
+        guard current.entries.count - rest(current).entries.count <= 1,
+              PDFValue.dict(rest(current)).serialized == PDFValue.dict(rest(signed)).serialized else { return false }
+
+        var added = Set<Int>()
+        for (number, location) in locations where location != revision.locations[number] && number != 0 && number != root.number {
+            guard number >= revision.nextObjectNumber, revision.locations[number] == nil else { return false }
+            // The cross-reference stream of the update is an object too.
+            if case .offset(let offset, _) = location, revisionOffsets.contains(offset) { continue }
+            added.insert(number)
+        }
+        var listed = Set<Int>()
+        if let reference = current["/DSS"] {
+            guard let store = (try? resolve(reference))?.dictValue else { return false }
+            if let number = reference.refValue?.number { listed.insert(number) }
+            for entry in store.entries {
+                switch PDFDict.decodedName(entry.key) {
+                case "/Type": continue
+                case "/Certs", "/OCSPs", "/CRLs":
+                    guard let items = (try? resolve(entry.value))?.arrayValue else { return false }
+                    if let number = entry.value.refValue?.number { listed.insert(number) }
+                    for item in items {
+                        guard let number = item.refValue?.number else { return false }
+                        listed.insert(number)
+                    }
+                default: return false
+                }
+            }
+        }
+        guard added.isSubset(of: listed) else { return false }
+        // A signed page could name an object that did not exist yet.
+        return revision.locations.keys.allSatisfy { number in
+            guard let value = try? revision.object(number) else { return false }
+            return !value.refers(to: added)
+        }
+    }
+}
+
+private extension PDFValue {
+    func refers(to numbers: Set<Int>) -> Bool {
+        switch self {
+        case .ref(let number, _): return numbers.contains(number)
+        case .array(let items): return items.contains { $0.refers(to: numbers) }
+        case .dict(let dict): return dict.entries.contains { $0.value.refers(to: numbers) }
+        default: return false
+        }
+    }
 }

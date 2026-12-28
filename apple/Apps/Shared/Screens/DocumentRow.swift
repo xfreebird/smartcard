@@ -93,6 +93,9 @@ struct DocumentRow: View {
             VStack(alignment: .leading, spacing: 1) {
                 Text(item.url.lastPathComponent).fixedSize(horizontal: false, vertical: true)
                 Text(item.sizeText).font(.caption).foregroundStyle(.secondary)
+                #if os(macOS)
+                existingSignatures
+                #endif
                 selectionTags.padding(.top, 4).frame(maxWidth: .infinity, alignment: .leading)
                 if let error = item.signingError {
                     Label(error, systemImage: "exclamationmark.triangle.fill")
@@ -106,6 +109,43 @@ struct DocumentRow: View {
 
         }
     }
+    #if os(macOS)
+    /// Who already signed this PDF, one line per signature (`Validator.Report.listStatus`).
+    @ViewBuilder private var existingSignatures: some View {
+        if let reports = model.existingSignatures.reports[item.id] {
+            VStack(alignment: .leading, spacing: 2) {
+                if reports.isEmpty {
+                    Label(L10n.text(.file_no_signature), systemImage: "seal").foregroundStyle(.secondary)
+                }
+                ForEach(reports.indices, id: \.self) { index in
+                    signatureLabel(reports[index])
+                }
+            }
+            .font(.caption).padding(.top, 2)
+            .accessibilityElement(children: .combine)
+            .accessibilityIdentifier("sign.existing." + item.url.lastPathComponent)
+        }
+    }
+    private func signatureLabel(_ report: Validator.Report) -> some View {
+        let verdict = Verdict([report]), signedBy = report.signerLabel.map { L10n.text(.file_signed_by, $0) }
+        let text: String, symbol: String, tint: Color
+        switch (report.listStatus, signedBy) {
+        case (.signed, let signedBy?):
+            (text, symbol, tint) = (signedBy, "checkmark.seal.fill", Theme.success)
+        case (.extended, let signedBy?):
+            text = signedBy + " · " + L10n.text(.file_extended_after_signing)
+            (symbol, tint) = ("exclamationmark.triangle.fill", Theme.warning)
+        default:
+            text = [verdict.title, report.signerLabel].compactMap { $0 }.joined(separator: " · ")
+            (symbol, tint) = (verdict.symbol, verdict.tint)
+        }
+        return Label {
+            Text(verbatim: text).fixedSize(horizontal: false, vertical: true)
+        } icon: {
+            Image(systemName: symbol).foregroundStyle(tint)
+        }
+    }
+    #endif
     private var stampSummary: String {
         item.stamp.map { stamp in
             if stamp.allPages { return L10n.text(.file_stamp_all) }
