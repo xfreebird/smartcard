@@ -3057,3 +3057,7 @@ Merged into `feature/pdf-stamp-logs-fixes` at the owner's request; the two pull 
 
 - Owner authorized preparing the next release and replacing unpublished versions, including the separately packaged Windows 7–8.1 installers; SimplySign is authenticated. Marketing versions and RO/EN/RU store notes advance to 0.2.27 with credit to asimionese. Existing public 0.2.26 files remain intact while the replacement is prepared.
 - Final source CI and signed packaging are pending. New store builds must exceed the live uploaded numbers; no review is withdrawn until its replacement artifact is validated and ready. The Huawei Chrome session is kept signed in for its required review-cancellation UI.
+
+- GNOME background results and refreshes use the existing GLib main-loop helpers (`onMain`/`every`), with a GTK regression for replacing a queued PDF. Dispatch's main queue is not drained by the Linux GTK loop. Added an ambiguity regression for duplicate DSS store keys.
+
+- The first final CI exposed a compatibility-only compile error: disconnected certificate details also need the company-aware signing label used by the WPF wallet and MCP review. Added that display property to `LegacyCardDetails`; the source remains a separate compatibility model, not the modern record.

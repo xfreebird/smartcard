@@ -129,6 +129,14 @@ final class PDFValidationCoverageTests: XCTestCase {
         XCTAssertNil(try XCTUnwrap(Validator.validatePDF(changed).first).unsignedAddition, "the signed bytes changed too")
     }
 
+    func testDuplicateValidationStoreKeysAreNotClassifiedAsValidationData() throws {
+        let signed = try sign(try Fixtures.data("unsigned.pdf"))
+        let file = try extending(signed, catalog: " /DSS << /Certs [] /C#65rts [] >>", store: false)
+        let report = try XCTUnwrap(Validator.validatePDF(file).first)
+        XCTAssertFalse(report.contentIntact)
+        XCTAssertEqual(report.unsignedAddition, .other)
+    }
+
     func testASignedReferenceToAMissingObjectCannotBeFilledByTheStore() throws {
         let original = try Fixtures.data("unsigned.pdf")
         // Signing takes the next numbers. Point past them, at the first object of the addition.

@@ -43,6 +43,7 @@ public sealed class LegacyCardDetails
     public string Holder { get; }
     public string? Organization { get; }
     public string? OrganizationName => CertificateOrganization.Display(Organization);
+    public string SigningHolder => string.Join(" · ", new[] { Holder, OrganizationName }.Where(x => !string.IsNullOrEmpty(x)));
     public string Surname { get; }
     public string GivenNames { get; }
     public string Subject { get; }

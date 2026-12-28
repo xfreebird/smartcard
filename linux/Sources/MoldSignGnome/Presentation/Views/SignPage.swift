@@ -32,7 +32,7 @@ final class SignPage {
     private var signaturePreviews: [UUID: SignaturePreview] = [:]
     private var signatureRevision = 0
     private var inspectingSignatures = false
-    private var signatureTimer: DispatchSourceTimer?
+    private var signatureTimer: guint = 0
     private var filesKey = ""
     private var resultKey = ""
 
@@ -115,14 +115,14 @@ final class SignPage {
         onSignal(choose, "clicked") { [weak self] in self?.pickFiles() }
         addFileDropTarget(root) { paths in controller.addFiles(paths) }
         controller.observe { [weak self] in self?.render() }
-        let timer = DispatchSource.makeTimerSource(queue: .main)
-        timer.schedule(deadline: .now() + 2, repeating: 2)
-        timer.setEventHandler { [weak self] in self?.renderFiles() }
-        timer.resume()
-        signatureTimer = timer
+        signatureTimer = every(seconds: 2) { [weak self] in
+            guard let self else { return false }
+            self.renderFiles()
+            return true
+        }
     }
 
-    deinit { signatureTimer?.cancel() }
+    deinit { if signatureTimer != 0 { g_source_remove(signatureTimer) } }
 
     private static func fileVersion(_ url: URL) -> String {
         guard let attributes = try? FileManager.default.attributesOfItem(atPath: url.path) else { return "unavailable" }
@@ -145,7 +145,7 @@ final class SignPage {
                 guard size <= 64 * 1024 * 1024 else { throw CocoaError(.fileReadTooLarge) }
                 reports = try PDFSignatureInspection.inspect(Data(contentsOf: item.url))
             } catch { reports = nil }
-            DispatchQueue.main.async { [weak self] in
+            onMain { [weak self] in
                 guard let self else { return }
                 self.inspectingSignatures = false
                 if self.controller.signItems.contains(where: { $0.id == item.id }), Self.fileVersion(item.url) == version {

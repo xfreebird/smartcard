@@ -139,6 +139,24 @@ final class PageTests: GnomeTestCase {
 
     // MARK: - Sign
 
+    func testQueueInspectionReturnsThroughGtkAndDropsAChangedFilePreview() throws {
+        let (h, main) = window(cards: 0)
+        let pdf = try Fixtures.pdf(pages: 1, in: folder, name: "queued.pdf")
+        h.controller.addFiles([pdf.path])
+        XCTAssertTrue(GTKTest.pump(until: {
+            GTKTest.contains(main.signPage.root, text: L10n.text(.file_no_signature))
+        }, timeout: 5))
+        let id = h.controller.signItems[0].id
+        try Data("unreadable replacement".utf8).write(to: pdf, options: .atomic)
+        XCTAssertTrue(GTKTest.pump(until: {
+            !GTKTest.contains(main.signPage.root, text: L10n.text(.file_no_signature))
+        }, timeout: 5))
+        XCTAssertEqual(h.controller.signItems[0].id, id)
+        h.controller.remove(id)
+        GTKTest.pump()
+        XCTAssertFalse(GTKTest.contains(main.signPage.root, text: L10n.text(.file_no_signature)))
+    }
+
     func testSignPageListsDocumentsAndChangesFormatsAndStamps() throws {
         let (h, main) = window()
         let page = main.signPage.root
