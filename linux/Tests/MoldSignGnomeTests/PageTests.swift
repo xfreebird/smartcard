@@ -139,6 +139,28 @@ final class PageTests: GnomeTestCase {
 
     // MARK: - Sign
 
+    private final class GtkCriticals { var messages: [String] = [] }
+
+    func testClosedQueuePageDoesNotRefreshDestroyedWidgets() throws {
+        _ = window(cards: 0)
+        let page = main!.signPage
+        let diagnostics = GtkCriticals()
+        let context = Unmanaged.passRetained(diagnostics).toOpaque()
+        // GLib's G_LOG_LEVEL_CRITICAL flag; flag-enum imports vary between supported GLib versions.
+        let handler = g_log_set_handler("Gtk", GLogLevelFlags(rawValue: 1 << 3), { _, _, message, data in
+            guard let message, let data else { return }
+            Unmanaged<GtkCriticals>.fromOpaque(data).takeUnretainedValue().messages.append(String(cString: message))
+        }, context)
+        defer {
+            g_log_remove_handler("Gtk", handler)
+            Unmanaged<GtkCriticals>.fromOpaque(context).release()
+        }
+        GTKTest.close(main!.window)
+        main = nil
+        GTKTest.pump(3.2) // GLib may align the first two-second timeout to a later second.
+        withExtendedLifetime(page) { XCTAssertTrue(diagnostics.messages.isEmpty, diagnostics.messages.joined(separator: "\n")) }
+    }
+
     func testQueueInspectionReturnsThroughGtkAndDropsAChangedFilePreview() throws {
         let (h, main) = window(cards: 0)
         let pdf = try Fixtures.pdf(pages: 1, in: folder, name: "queued.pdf")

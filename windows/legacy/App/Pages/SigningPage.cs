@@ -691,7 +691,9 @@ internal sealed class SigningPage : StackPanel, IDisposable
                 row.ExistingSignatures = [];
                 RenderQueue();
                 IReadOnlyList<VerificationReport>? reports = null;
-                try { reports = await Task.Run(() => PdfSignatureInspection.InspectFile(row.Path)); }
+                // Finish this bounded read before starting another; late results are discarded below.
+                // The signing operation's _stop token belongs to a different workflow.
+                try { reports = await Task.Run(() => PdfSignatureInspection.InspectFile(row.Path), CancellationToken.None); }
                 catch (Exception error) when (error is IOException or UnauthorizedAccessException or CardException or ArgumentException or System.Security.Cryptography.CryptographicException) { }
                 if (_disposed || !_files.Contains(row) || version != PdfSignatureInspection.Version(row.Path)) continue;
                 row.SignatureVersion = version;

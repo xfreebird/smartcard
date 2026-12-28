@@ -33,6 +33,7 @@ final class SignPage {
     private var signatureRevision = 0
     private var inspectingSignatures = false
     private var signatureTimer: guint = 0
+    private var rootAlive = true
     private var filesKey = ""
     private var resultKey = ""
 
@@ -115,10 +116,20 @@ final class SignPage {
         onSignal(choose, "clicked") { [weak self] in self?.pickFiles() }
         addFileDropTarget(root) { paths in controller.addFiles(paths) }
         controller.observe { [weak self] in self?.render() }
-        signatureTimer = every(seconds: 2) { [weak self] in
-            guard let self else { return false }
-            self.renderFiles()
-            return true
+        if !controller.isDemo {
+            signatureTimer = every(seconds: 2) { [weak self] in
+                guard let self, self.rootAlive else { return false }
+                self.renderFiles()
+                return self.rootAlive
+            }
+        }
+        onSignal(root, "destroy") { [weak self] in
+            guard let self else { return }
+            self.rootAlive = false
+            if self.signatureTimer != 0 {
+                g_source_remove(self.signatureTimer)
+                self.signatureTimer = 0
+            }
         }
     }
 
@@ -146,7 +157,7 @@ final class SignPage {
                 reports = try PDFSignatureInspection.inspect(Data(contentsOf: item.url))
             } catch { reports = nil }
             onMain { [weak self] in
-                guard let self else { return }
+                guard let self, self.rootAlive else { return }
                 self.inspectingSignatures = false
                 if self.controller.signItems.contains(where: { $0.id == item.id }), Self.fileVersion(item.url) == version {
                     self.signaturePreviews[item.id] = SignaturePreview(version: version, reports: reports)
@@ -180,6 +191,7 @@ final class SignPage {
     }
 
     private func render() {
+        guard rootAlive else { return }
         let c = controller
         let hasFiles = !c.signItems.isEmpty
 
@@ -231,6 +243,7 @@ final class SignPage {
     }
 
     private func renderFiles() {
+        guard rootAlive else { return }
         let c = controller
         refreshExistingSignatures()
         let key = String(signatureRevision) + c.signItems.map { "\($0.id)\($0.format.rawValue)\($0.error ?? "")\(String(describing: $0.stamp))" }.joined() + "\(c.isSigning)"

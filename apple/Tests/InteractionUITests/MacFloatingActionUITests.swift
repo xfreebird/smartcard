@@ -13,6 +13,14 @@ final class MacFloatingActionUITests: XCTestCase {
             let window = app.windows.firstMatch
             let sign = app.buttons["sign.submit"].firstMatch
             assertFloating(sign, in: window)
+            // The initial window can be 900 points wide. Leave room at the right of
+            // the hosted display before the first gesture grows it to 940.
+            let shift = 16 - window.frame.minX
+            if abs(shift) > 2 {
+                let title = window.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0))
+                    .withOffset(CGVector(dx: 0, dy: 12))
+                title.click(forDuration: 0.2, thenDragTo: title.withOffset(CGVector(dx: shift, dy: 0)))
+            }
             // Leave enough width above the content minimum to observe a real shrink
             // across native drag rounding and localized window chrome.
             resize(window, width: 940, height: 650)
@@ -121,7 +129,13 @@ final class MacFloatingActionUITests: XCTestCase {
 
     private func wait(_ message: String, in app: XCUIApplication, condition: @escaping () -> Bool) {
         let expectation = XCTNSPredicateExpectation(predicate: NSPredicate { _, _ in condition() }, object: nil)
-        XCTAssertEqual(XCTWaiter.wait(for: [expectation], timeout: 15), .completed, message)
+        let result = XCTWaiter.wait(for: [expectation], timeout: 15)
+        if result != .completed, app.windows.firstMatch.exists {
+            let window = app.windows.firstMatch
+            print("\(message): observed window frame \(window.frame)")
+            attach(window, name: "floating-action-failure")
+        }
+        XCTAssertEqual(result, .completed, message)
     }
 
     private func resize(_ window: XCUIElement, width: CGFloat, height: CGFloat) {
