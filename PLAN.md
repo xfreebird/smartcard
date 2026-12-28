@@ -3061,3 +3061,5 @@ Merged into `feature/pdf-stamp-logs-fixes` at the owner's request; the two pull 
 - GNOME background results and refreshes use the existing GLib main-loop helpers (`onMain`/`every`), with a GTK regression for replacing a queued PDF. Dispatch's main queue is not drained by the Linux GTK loop. Added an ambiguity regression for duplicate DSS store keys.
 
 - The first final CI exposed a compatibility-only compile error: disconnected certificate details also need the company-aware signing label used by the WPF wallet and MCP review. Added that display property to `LegacyCardDetails`; the source remains a separate compatibility model, not the modern record.
+
+- Follow-up CI passed the Windows 7–8.1 Framework x86/x64 builds and synthetic installers, Swift core on both backends, and GNOME integration. Apple app tests exposed a queue-inspection regression for signed PDFs with trailing bytes: preserve their existing invalid verification reports and require complete readable structure only before displaying the empty-signature label. Added cross-core and compatibility regressions. The unsigned app-policy fixture now has correct cross-reference offsets.

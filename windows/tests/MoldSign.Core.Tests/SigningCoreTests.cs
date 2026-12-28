@@ -202,6 +202,7 @@ public sealed partial class SigningCoreTests
         });
         var appended = twice.Concat(Encoding.ASCII.GetBytes("unsigned data")).ToArray();
         Assert.Equal(Verdict.Invalid, Validator.ValidatePdf(appended)[^1].Verdict);
+        Assert.Equal(Verdict.Invalid, PdfSignatureInspection.Inspect(appended)[^1].Verdict);
     }
 
     [Fact]

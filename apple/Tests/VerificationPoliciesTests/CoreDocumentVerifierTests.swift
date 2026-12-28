@@ -15,11 +15,20 @@ final class CoreDocumentVerifierTests: XCTestCase {
         try? FileManager.default.removeItem(at: directory)
     }
 
-    /// The core suite's public unsigned fixture, shared from this checkout.
+    /// A minimal PDF with correctly indexed objects. The old shared fixture has damaged offsets.
     private func unsignedPDF() throws -> Data {
-        let repository = URL(fileURLWithPath: #filePath).deletingLastPathComponent()
-            .deletingLastPathComponent().deletingLastPathComponent().deletingLastPathComponent()
-        return try Data(contentsOf: repository.appendingPathComponent("swift/MoldSignKit/Tests/MoldSignKitTests/Fixtures/unsigned.pdf"))
+        var pdf = "%PDF-1.7\n"
+        var offsets: [Int] = []
+        for body in ["<< /Type /Catalog /Pages 2 0 R >>", "<< /Type /Pages /Kids [3 0 R] /Count 1 >>",
+                     "<< /Type /Page /Parent 2 0 R /MediaBox [0 0 612 792] >>"] {
+            offsets.append(pdf.utf8.count)
+            pdf += "\(offsets.count) 0 obj\n\(body)\nendobj\n"
+        }
+        let xref = pdf.utf8.count
+        pdf += "xref\n0 4\n0000000000 65535 f \n"
+        for offset in offsets { pdf += String(format: "%010d 00000 n \n", offset) }
+        pdf += "trailer\n<< /Size 4 /Root 1 0 R >>\nstartxref\n\(xref)\n%%EOF\n"
+        return Data(pdf.utf8)
     }
 
     func testSignedPDFProducesOneReportAndUnsignedNone() async throws {

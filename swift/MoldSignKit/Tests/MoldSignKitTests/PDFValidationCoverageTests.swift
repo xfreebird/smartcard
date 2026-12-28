@@ -68,6 +68,9 @@ final class PDFValidationCoverageTests: XCTestCase {
         XCTAssertFalse(report.contentIntact, "the file is longer than what was signed")
         XCTAssertTrue(report.details.contains { $0.contains("20 bytes after the signed range are not covered") }, report.summary)
         XCTAssertTrue(report.summary.contains(": INVALID"), report.summary)
+        let preview = try XCTUnwrap(PDFSignatureInspection.inspect(extended).first)
+        XCTAssertFalse(preview.contentIntact)
+        XCTAssertEqual(preview.signer, report.signer)
         assertSignatureItselfVerifies(report)   // the signature is untouched: only the coverage fails
         // Not even a line end: the signed range ends where the file ends.
         XCTAssertFalse(try XCTUnwrap(Validator.validatePDF(signed + Data("\n".utf8)).first).contentIntact)

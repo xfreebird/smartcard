@@ -40,6 +40,7 @@ public sealed class PdfVerificationTests
         var suffix = Validator.ValidatePdf([.. twice, (byte)'\n']);
         Assert.True(suffix[0].ContentIntact);
         Assert.Equal(Verdict.Invalid, suffix[1].Verdict);
+        Assert.Equal(Verdict.Invalid, PdfSignatureInspection.Inspect([.. twice, (byte)'\n'])[1].Verdict);
         twice[input.Length / 2] ^= 1;
         Assert.All(Validator.ValidatePdf(twice), report =>
         {

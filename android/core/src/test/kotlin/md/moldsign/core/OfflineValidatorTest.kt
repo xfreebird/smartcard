@@ -106,6 +106,9 @@ class OfflineValidatorTest {
 
         assertFalse(r.integrityOk)
         assertTrue(r.details.toString(), r.details.any { "not covered" in it })
+        val preview = PdfSignatureInspection.inspect(signed).single()
+        assertFalse(preview.integrityOk)
+        assertEquals(r.signerName, preview.signerName)
     }
 
     @Test

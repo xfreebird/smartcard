@@ -9,9 +9,10 @@ public static class PdfSignatureInspection
     {
         DocumentRegex.CheckLength(pdf.Length);
         var document = new PdfStructure(pdf);
-        if (document.Rebuilt || document.IsEncrypted || document.LastXRefOffset is null ||
-            !Encoding.Latin1.GetString(pdf).TrimEnd().EndsWith("%%EOF", StringComparison.Ordinal)) throw PdfStructure.Damaged();
-        return Validator.ValidatePdf(pdf);
+        if (document.Rebuilt || document.IsEncrypted || document.LastXRefOffset is null) throw PdfStructure.Damaged();
+        var reports = Validator.ValidatePdf(pdf);
+        if (reports.Count == 0 && !Encoding.Latin1.GetString(pdf).TrimEnd().EndsWith("%%EOF", StringComparison.Ordinal)) throw PdfStructure.Damaged();
+        return reports;
     }
 
     public static IReadOnlyList<VerificationReport> InspectFile(string path)

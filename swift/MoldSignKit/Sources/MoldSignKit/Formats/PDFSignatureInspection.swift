@@ -11,9 +11,13 @@ public enum PDFSignatureInspection {
     }
 
     public static func inspect(_ pdf: Data) throws -> [Validator.Report] {
+        // Preserve the invalid-signature evidence when unsigned bytes follow a signed revision.
+        // Only an empty result needs proof that the complete document was readable.
+        let reports = Validator.validatePDF(pdf)
+        guard reports.isEmpty else { return reports }
         let document = try PDFStructure(Data(pdf), allowRebuild: false)
         guard document.hasCompleteTrailer, !document.isEncrypted else { throw PDFStructure.damaged() }
         _ = try document.signatureFields()
-        return Validator.validatePDF(pdf)
+        return reports
     }
 }
