@@ -3036,3 +3036,10 @@ Merged into `feature/pdf-stamp-logs-fixes` at the owner's request; the two pull 
 
 - Replaced the three desktop thumbnails with a [single zoomable banner](docs/media/platforms.png). The iPhone and Android phone sit together in front of the iPad, Android tablet, Mac and current and legacy Windows desktops. The terminal shows a CLI verification example beside the MCP signing review.
 - Used demo captures and kept the Linux guide alongside the other platform links. Checked the GitHub-rendered section at 860 and 358 pixels wide and verified all ten guide destinations.
+
+### 2026-12-28 — Integrate asimionese's ePass2003 contribution (TOK-07, TOK-08, TOK-10)
+
+- Original support and synthetic TDEA vectors: [asimionese, PR #41](https://github.com/xfreebird/smartcard/pull/41). The contributor reports PIN-free discovery on both COS generations and one verified PAdES signature on a physical COS `40 30 18` token on macOS. This is contributor hardware evidence; other platforms and formats still require physical acceptance.
+- Port the exact ATR/profile binding, cipher-specific padding/counter and protected replies to Kotlin and C#, including the shared Windows compatibility driver. Preserve certificate binding, experimental opt-out and one attempt with no recovery/retry after PIN submission.
+- Cascade subject organization to certificate displays, selection/consent and browser certificate names on Apple, Android, GNOME and modern/compatibility Windows. Preserve full issued O in details and wire output; shorten display names only.
+- Verification pending: shared AES/TDEA vectors, simulated discovery/signing/refusals, native apps and compatibility Framework builds. No physical token or PIN operations were performed.

@@ -8,30 +8,36 @@ final class EPass2003Tests: XCTestCase {
         let select, challenge, external, mse, pso: Pair
     }
 
-    private func vectors() throws -> Vectors {
-        let url = VectorTests.repoRoot.appendingPathComponent("spec/vectors/epass2003.json")
+    private func vectors(_ cipher: EPass2003Cipher = .aes128) throws -> Vectors {
+        let name = cipher == .aes128 ? "epass2003" : "epass2003-tdea"
+        let url = VectorTests.repoRoot.appendingPathComponent("spec/vectors/\(name).json")
         return try JSONDecoder().decode(Vectors.self, from: Data(contentsOf: url))
     }
 
     func testIndependentWireVectorsAndResponseAuthentication() throws {
-        let v = try vectors()
+        try checkWireVectors(.aes128)
+        try checkWireVectors(.tdea)
+    }
+
+    private func checkWireVectors(_ cipher: EPass2003Cipher) throws {
+        let v = try vectors(cipher)
         let host = Data(hex: v.host)
         let response = Data(hex: v.initializeResponse)
         var invalid = response
         invalid[21] ^= 1
-        XCTAssertThrowsError(try EPass2003Channel.handshake(host: host, response: invalid))
-        let setup = try EPass2003Channel.handshake(host: host, response: response)
+        XCTAssertThrowsError(try EPass2003Channel.handshake(host: host, response: invalid, cipher: cipher))
+        let setup = try EPass2003Channel.handshake(host: host, response: response, cipher: cipher)
         XCTAssertEqual(setup.command, Data(hex: v.authenticate))
-        var counter = Data(setup.command.suffix(8)) + Data(count: 8)
+        var counter = Data(setup.command.suffix(8)) + Data(count: cipher.blockSize - 8)
 
         func check(_ pair: Vectors.Pair, _ header: String, _ input: Data, _ le: UInt16?, _ output: Data) throws {
-            counter[15] += 1
+            counter[cipher.blockSize - 1] += 1
             let command = try EPass2003Channel.wrap(header: Data(hex: header), data: input,
-                                                   le: le, key: setup.key, counter: counter)
+                                                   le: le, key: setup.key, counter: counter, cipher: cipher)
             XCTAssertEqual(command, Data(hex: pair.command))
             let reply = Data(hex: pair.reply)
             func unwrap(_ data: Data) throws -> Data {
-                try EPass2003Channel.unwrap(data, key: setup.key, counter: counter)
+                try EPass2003Channel.unwrap(data, key: setup.key, counter: counter, cipher: cipher)
             }
             XCTAssertEqual(try unwrap((Data([0]) + reply).dropFirst()), output)
             for offset in [0, reply.count - 3, reply.count - 1] {
@@ -50,6 +56,23 @@ final class EPass2003Tests: XCTestCase {
         try check(v.mse, "0C2241B8", Data(hex: "8001848102A020"), nil, Data())
         let block = try EPass2003Card.signatureBlock(Data(hex: v.digestInfo))
         try check(v.pso, "0C2A8086", block, 0, Data(UInt8.min...UInt8.max))
+    }
+
+    func testProfileSelectsTheCipherAndRejectsOtherReplies() {
+        let aes = Data(hex: "80010181021234820100830200008401019000")
+        let tdea = Data(hex: "8001008102123482010083020000840101850A001122334455667788998601008701019000")
+        XCTAssertEqual(EPass2003Channel.cipher(profile: aes), .aes128)
+        XCTAssertEqual(EPass2003Channel.cipher(profile: tdea), .tdea)
+        for (profile, offsets) in [(aes, [0, 1, 2, 3, 7, 9, 16, 17]), (tdea, [0, 1, 2, 3, 7, 9, 16, 17, 18, 29, 31, 34, 35])] {
+            for offset in offsets {
+                var changed = profile
+                changed[offset] ^= 1
+                XCTAssertNil(EPass2003Channel.cipher(profile: changed), "byte \(offset)")
+            }
+            XCTAssertNil(EPass2003Channel.cipher(profile: Data(profile.dropLast(2))))
+        }
+        XCTAssertNil(EPass2003Channel.cipher(profile: Data()))
+        XCTAssertNil(EPass2003Channel.cipher(profile: Data(hex: "6A88")))
     }
 
     func testRejectsUnsupportedLoginAndRawBlocks() throws {
@@ -433,6 +456,51 @@ final class EPass2003Tests: XCTestCase {
         XCTAssertEqual(token.signatures, 1)
         XCTAssertTrue(token.disconnected)
         XCTAssertEqual(token.powerCycles, 0)
+    }
+
+    func testTDEAProfileReadsWithoutLoginAndSignsOnePDF() throws {
+        let discovery = try SimulatedEPass2003(cipher: .tdea)
+        let summary = try service(for: discovery).readCertificate(reader: discovery.readerName)
+        XCTAssertEqual(summary.der, certificate)
+        XCTAssertTrue(summary.isEPass2003)
+        XCTAssertEqual(discovery.pinAttempts, 0)
+
+        let token = try SimulatedEPass2003(cipher: .tdea)
+        let tsa = try LoopbackTimestampAuthority()
+        defer { tsa.stop() }
+        let signed = try service(for: token).signPDF(
+            Fixtures.data("unsigned.pdf"), pin: vectors(.tdea).syntheticPIN, reader: token.readerName,
+            expectedCertificate: summary)
+        let report = try XCTUnwrap(Validator.validatePDF(signed).first)
+        XCTAssertTrue(report.signatureValid && report.contentIntact)
+        XCTAssertEqual(token.pinAttempts, 1)
+        XCTAssertEqual(token.signatures, 1)
+        XCTAssertTrue(token.disconnected)
+
+        let wrong = try SimulatedEPass2003(cipher: .tdea)
+        let info = XAdESSigner.DigestAlgorithm.sha256.digestInfo(of: Data("test".utf8))
+        XCTAssertThrowsError(try service(for: wrong).signDigestInfo(info, pin: "wrong", reader: wrong.readerName,
+                                                                    expectedCertificateDER: certificate, expectedEPass2003: true)) {
+            guard case CardError.wrongPIN(2) = $0 else { return XCTFail("Expected one rejected attempt") }
+        }
+        XCTAssertEqual(wrong.pinAttempts, 1)
+        XCTAssertEqual(wrong.signatures, 0)
+    }
+
+    func testTDEAProfileStopsOnMismatchedModelOrInvalidMAC() throws {
+        for (cipher, atr) in [(EPass2003Cipher.tdea, EPass2003Channel.atr), (.aes128, EPass2003Channel.tdeaATR)] {
+            let mismatched = try SimulatedEPass2003(cipher: cipher)
+            mismatched.atr = atr
+            XCTAssertThrowsError(try EPass2003Card(transport: mismatched))
+            XCTAssertEqual(mismatched.calls, 1, "Stop before the handshake")
+        }
+        let token = try SimulatedEPass2003(cipher: .tdea)
+        token.tamperMAC = true
+        XCTAssertThrowsError(try EPass2003Card(transport: token)) { error in
+            guard case CardError.macVerificationFailed = error else { return XCTFail() }
+        }
+        XCTAssertEqual(token.calls, 4)
+        XCTAssertEqual(token.pinAttempts, 0)
     }
 
     func testOtherCOSAndInvalidSecureMessageStopBeforeLogin() throws {

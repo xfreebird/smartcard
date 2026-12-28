@@ -5,11 +5,11 @@
 #include <CommonCrypto/CommonCryptor.h>
 #endif
 
-// ICAO Doc 9303-11 BAC and ePass2003. One short APDU per call. The final block on decrypt
+// ICAO Doc 9303-11 BAC and ePass2003, whose protected messages can exceed one short APDU. The final block on decrypt
 // is checked and unpadded by the caller only after authenticating the message.
 int32_t c_bac_tdea_cbc(int32_t encrypt, const uint8_t *key, size_t key_len,
                        const uint8_t *input, size_t length, uint8_t *output) {
-    if (!key || key_len != 24 || !input || !output || !length || length > 264 || length % 8) return -1;
+    if (!key || key_len != 24 || !input || !output || !length || length > 4096 || length % 8) return -1;
     const uint8_t iv[8] = {0};
 #if !defined(__APPLE__) || defined(MOLDSIGN_OPENSSL)
     EVP_CIPHER_CTX *ctx = EVP_CIPHER_CTX_new();

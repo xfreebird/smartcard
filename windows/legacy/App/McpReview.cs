@@ -119,7 +119,7 @@ internal static class McpReview
 
         var header = Ui.Stack(
             Ui.Row(Ui.Text(Format("automation_mcp_from", job.Client.Name), 17, bold: true), Ui.Chip("MCP · PAdES-T")),
-            Ui.Text(Format("automation_mcp_sign_as", CardDetailsView.Display(signer.Holder)) +
+            Ui.Text(Format("automation_mcp_sign_as", CardDetailsView.Display(signer.SigningHolder)) +
                 " · " + CardDetailsView.Display(method), 14),
             Ui.Text(Get(count == 1 ? "automation_mcp_review" : "automation_mcp_batch_review"), 13, Ui.Muted),
             Ui.Row(name, position),

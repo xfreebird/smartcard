@@ -1,5 +1,6 @@
 package md.moldsign.core
 
+import md.moldsign.core.phonesigner.PhoneSignerDigestPolicy
 import kotlin.experimental.xor
 import kotlinx.coroutines.flow.MutableStateFlow
 import org.junit.Assert.assertArrayEquals
@@ -19,19 +20,25 @@ class EPass2003Test {
     private val expected = Sha.sha1(der).toHex()
 
     @Test fun sharedSecureMessagingVectors() {
+        for (cipher in EPass2003Cipher.entries) checkWireVectors(cipher)
+    }
+
+    private fun checkWireVectors(cipher: EPass2003Cipher) {
+        val vectors = MiniJson.parse(SpecFiles.read("spec/vectors/" +
+            (if (cipher == EPass2003Cipher.AES128) "epass2003" else "epass2003-tdea") + ".json"))
         val host = vectors.hex("host")
         val response = vectors.hex("initializeResponse")
-        assertThrows(CardError.SmOutOfSync::class.java) { EPass2003Channel.handshake(host, response.changed(21)) }
-        val setup = EPass2003Channel.handshake(host, response)
+        assertThrows(CardError.SmOutOfSync::class.java) { EPass2003Channel.handshake(host, response.changed(21), cipher) }
+        val setup = EPass2003Channel.handshake(host, response, cipher)
         assertArrayEquals(vectors.hex("authenticate"), setup.command)
-        val counter = setup.command.takeLast(8).toByteArray() + ByteArray(8)
+        val counter = setup.command.takeLast(8).toByteArray() + ByteArray(cipher.blockSize - 8)
         fun check(name: String, header: String, input: ByteArray, le: Int?, output: ByteArray) {
-            counter[15]++
+            counter[counter.lastIndex]++
             val pair = vectors.obj(name)
-            val command = EPass2003Channel.wrap(header.decodeHex(), input, le, setup.key, counter)
+            val command = EPass2003Channel.wrap(header.decodeHex(), input, le, setup.key, counter, cipher)
             assertArrayEquals(pair.hex("command"), command)
             val reply = pair.hex("reply")
-            fun unwrap(bytes: ByteArray) = EPass2003Channel.unwrap(bytes, setup.key, counter)
+            fun unwrap(bytes: ByteArray) = EPass2003Channel.unwrap(bytes, setup.key, counter, cipher)
             assertArrayEquals(output, unwrap(reply))
             for (i in listOf(0, reply.size - 14, reply.size - 3, reply.lastIndex)) {
                 assertThrows(CardError.SmOutOfSync::class.java) { unwrap(reply.changed(i)) }
@@ -47,6 +54,48 @@ class EPass2003Test {
         assertTrue(login.all { it == '\u0000' })
         check("mse", "0C2241B8", "8001848102A020".decodeHex(), null, empty)
         check("pso", "0C2A8086", EPass2003Card.signatureBlock(info), 0, ByteArray(256) { it.toByte() })
+    }
+
+    @Test fun tdeaReadsPublicMetadataSignsOnceAndDoesNotRetryFailures() {
+        val discovery = SimulatedEPass2003(cipher = EPass2003Cipher.TDEA)
+        assertEquals(1, service(discovery).certificates(discovery.readerName).size)
+        assertEquals(0, discovery.pinAttempts)
+        for (failure in listOf("none", "wrong", "lost", "mac")) {
+            val token = SimulatedEPass2003(cipher = EPass2003Cipher.TDEA).apply {
+                losePinResponse = failure == "lost"
+                if (failure == "mac") tamperMacOn = "0C820181"
+            }
+            EPass2003Card(token, issuer).use { card ->
+                if (failure == "none") {
+                    val signature = card.sign(info, der, pin)
+                    assertTrue(PhoneSignerDigestPolicy.verify(signature, info, der))
+                } else assertThrows(CardError::class.java) {
+                    card.sign(info, der, if (failure == "wrong") "wrong".toCharArray() else pin)
+                }
+                assertThrows(CardError::class.java) { card.sign(info, der, pin) }
+            }
+            assertEquals(1, token.pinAttempts)
+            assertEquals(if (failure == "none") 1 else 0, token.signatures)
+            assertEquals(0, token.powerCycles)
+        }
+    }
+
+    @Test fun companyKeepsTheIssuedOrganizationAndShortensOnlyDisplay() {
+        val summary = CertificateSummary.parse(der).copy(organization = "EXEMPLU 1234567890123")
+        assertEquals("EXEMPLU 1234567890123", summary.organization)
+        assertEquals("EXEMPLU", summary.organizationName)
+        assertTrue(summary.signingHolder.endsWith(" · EXEMPLU"))
+        assertEquals("Example 1234", summary.copy(organization = "Example 1234").organizationName)
+    }
+
+    @Test fun profilesMustMatchTheExactAtrBeforeTheHandshake() {
+        for (cipher in EPass2003Cipher.entries) {
+            val token = SimulatedEPass2003(cipher = cipher)
+            token.atr = if (cipher == EPass2003Cipher.AES128) EPass2003Card.TDEA_ATR else EPass2003Card.ATR
+            assertThrows(CardError::class.java) { EPass2003Card(token, issuer) }
+            assertEquals(1, token.calls)
+            assertEquals(0, token.pinAttempts)
+        }
     }
 
     @Test fun invalidDirectoryFailsBeforeAnyFileRead() {
@@ -332,7 +381,8 @@ class EPass2003Test {
     }
 
     @Test fun signsAndValidatesOnePdfWithTheTokenDisconnectedBeforeTimestamping() {
-        val token = SimulatedEPass2003()
+        for (cipher in EPass2003Cipher.entries) {
+        val token = SimulatedEPass2003(cipher = cipher)
         var timestamps = 0
         val app = service(token, tsa = OfflineValidatorTest.FakeTsa { imprint ->
             assertTrue(token.closed)
@@ -356,6 +406,7 @@ class EPass2003Test {
         assertEquals(false, report.chainOk)
         assertEquals("PAdES-B-T", report.level)
         assertFalse(OfflineValidator().verifyPdf(result.output.changed(10)).single().integrityOk)
+        }
     }
 
     @Test fun powerOffFailureStopsTimestampingAndPreservesEarlierLoginErrors() {
@@ -393,7 +444,8 @@ class EPass2003Test {
     }
 
     @Test fun portalXmlSignatureValidatesWithTheRequestedDigest() {
-        val token = SimulatedEPass2003()
+        for (cipher in EPass2003Cipher.entries) {
+        val token = SimulatedEPass2003(cipher = cipher)
         val xml = Document("test.xml", "<sample/>".toByteArray())
         val result = service(token).signXades(listOf(xml), XadesLevel.BES, XadesPackaging.Detached,
             Consent { ConsentResult.Pin(pin) }, reader = token.readerName,
@@ -403,6 +455,7 @@ class EPass2003Test {
         assertEquals("XAdES-BES", report.level)
         assertEquals(1, token.signatures)
         assertTrue(token.closed)
+        }
     }
 
     @Test fun rawRsaSignatureMatchesTheOriginalMessageForBothDigestFormats() {

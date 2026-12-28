@@ -291,7 +291,7 @@ final class CardWallet {
         if choiceKey != card.key || choices.map(\.der) != ders {
             choiceKey = card.key
             choices = card.certificateChoices.map {
-                CertificateChoice(der: $0.der, holder: $0.holder, expiry: $0.notAfter.map(Format.tokenDate),
+                CertificateChoice(der: $0.der, holder: [$0.holder, $0.organizationName].compactMap { $0 }.joined(separator: " · "), expiry: $0.notAfter.map(Format.tokenDate),
                                   fingerprint: card.fingerprint($0))
             }
             let labels = [L10n.text(.token_choose_certificate)] + card.certificateChoices.map(card.certificateLabel)

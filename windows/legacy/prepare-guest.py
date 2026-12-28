@@ -35,7 +35,7 @@ RESOURCES = {
     *(STAMP / name for name in ("LiberationSerif-Regular.ttf", "LICENSE.txt", "metrics.txt",
                                "coat-of-arms.txt", "coat-of-arms.svg")),
     SPEC / "pdf/corpus/manifest.json", SPEC / "vectors/card-crypto.json",
-    SPEC / "vectors/epass2003.json", SPEC / "vectors/idprime.json", SPEC / "vectors/phone-signer.json",
+    SPEC / "vectors/epass2003.json", SPEC / "vectors/epass2003-tdea.json", SPEC / "vectors/idprime.json", SPEC / "vectors/phone-signer.json",
 }
 
 

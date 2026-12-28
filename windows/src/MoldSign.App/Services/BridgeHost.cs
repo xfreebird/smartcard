@@ -227,7 +227,7 @@ public sealed class BridgeHost(
             Label = entry.Certificate.SigningLabel,
             ProviderId = $"PKCS11-{index}",
             Policy = "1.2.498.3.32.1.1",
-            CertificateName = $"{entry.Certificate.SigningLabel} (null) (1.2.498.3.32.1.1)",
+            CertificateName = $"{entry.Certificate.SigningLabel} ({entry.Certificate.Organization ?? "null"}) (1.2.498.3.32.1.1)",
             SubjectDN = BrowserDN(certificate.SubjectName),
             IssuerDN = BrowserDN(certificate.IssuerName),
             Authority = false,

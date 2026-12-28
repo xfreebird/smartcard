@@ -145,8 +145,10 @@ public sealed partial class LegacySigningTests
         Assert.Equal(0, connected.PinAttempts + identity.Second!.SignCalls + identity.SignCalls + pki.TimestampRequests);
     }
 
-    [Fact]
-    public void EPass_renewal_uses_the_exact_selected_key_and_the_vector_PIN()
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public void EPass_renewal_uses_the_exact_selected_key_and_the_vector_PIN(bool tdea)
     {
         using var identity = new TestIdentity(withSecond: true);
         using var pki = new FakePki(identity);
@@ -154,7 +156,7 @@ public sealed partial class LegacySigningTests
         var tokens = new List<SimulatedEPass2003>();
         var service = Service(identity, pki, () =>
         {
-            var token = new SimulatedEPass2003(identity);
+            var token = new SimulatedEPass2003(identity, tdea ? EPass2003Cipher.Tdea : EPass2003Cipher.Aes128);
             tokens.Add(token);
             return token;
         });

@@ -146,7 +146,7 @@ public enum ExperimentalTokens {
     public static func refuseRecognizedToken(on transport: CardTransport, enabled: Bool) throws {
         let atr = transport.atr
         guard let family = TokenRecognizer.family(atr: atr),
-              enabled || family.usesInstalledClient || atr == EPass2003Channel.atr || TokenRecognizer.idPrimeProfile(atr: atr) != nil else { return }
+              enabled || family.usesInstalledClient || EPass2003Channel.supports(atr: atr) || TokenRecognizer.idPrimeProfile(atr: atr) != nil else { return }
         transport.disconnect()
         throw UnsupportedTokenError(family: family)
     }
@@ -161,7 +161,7 @@ public enum ExperimentalTokens {
         if family == .safeNetJava { return "card present — USB token SafeNet eToken, try cert --safenet-client" }
         if family == .cryptoMate64 { return "card present — USB token ACS CryptoMate64, try cert --cryptomate-client" }
         #endif
-        if atr == EPass2003Channel.atr { return "card present — USB token Feitian ePass2003, try cert --epass2003" }
+        if EPass2003Channel.supports(atr: atr) { return "card present — USB token Feitian ePass2003, try cert --epass2003" }
         return "card present — USB token \(family.displayName), not supported yet"
     }
 }

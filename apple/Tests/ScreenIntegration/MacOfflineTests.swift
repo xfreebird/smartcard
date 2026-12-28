@@ -832,7 +832,8 @@ final class MacOfflineTests: XCTestCase {
             ("3BD518008131FE7D68BF81AA4547", "exact", "unsupported"),
             ("3BBE96000041052000A1B2C3D4E5F600009000", "masked", "unsupported"),
             ("3BFF1800008131804380318065B0A1B2C3D412021082900055", "masked", "unsupported"),
-            ("3B9F958131FE9F006646530540081871DF000000000053", "masked", "experimental")
+            ("3B9F958131FE9F006646530540081871DF000000000053", "masked", "experimental"),
+            ("3B9F958131FE9F006646530540301871DF00000000006B", "masked", "experimental")
         ] {
             let token = ProbeToken(atr: atr)
             model.service.transportFactory = { _ in token }

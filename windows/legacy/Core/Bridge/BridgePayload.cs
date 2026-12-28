@@ -208,7 +208,7 @@ internal sealed record BridgePayload(byte[] Data, LegacySigningOptions Options, 
             return new CertificateModel
             {
                 Id = card.Details.Sha1.ToLowerInvariant(), Label = label, Provider = $"PKCS11-{index}",
-                Name = $"{label} (null) ({Policy})", Subject = BrowserDN(certificate.SubjectName),
+                Name = $"{label} ({card.Organization ?? "null"}) ({Policy})", Subject = BrowserDN(certificate.SubjectName),
                 Issuer = BrowserDN(certificate.IssuerName), Der = Convert.ToBase64String(der)
             };
         }).ToArray();

@@ -2,10 +2,21 @@
 
 **Experimental, enabled by default in the apps.** The Swift, Kotlin and C# drivers support one or more signing
 certificates on the STISC CardFS profile described below. They use the system reader or Android USB connection
-directly, without loading a FEITIAN library. Simulators exercise the signing paths. We have
-not confirmed a login or signature with these drivers on a physical token. A failed login
+directly, without loading a FEITIAN library. Simulators exercise the signing paths. The Swift
+driver has signed one PDF with a physical `40 30 18` token on macOS. No login or signature is
+confirmed on a physical `40 08 18` token, or with the Kotlin and C# drivers. A failed login
 can consume a PIN attempt. Use a dedicated test unit with a known PIN and recovery process
 for hardware acceptance.
+
+| COS bytes in the ATR | Tag 80 of `0186` | Secure messaging | Drivers |
+|---|---|---|---|
+| `40 08 18` | `01` | AES-128 | Swift, Kotlin, C# |
+| `40 30 18` | `00` | Two-key TDEA with retail MAC | Swift, Kotlin, C# (including Windows compatibility) |
+
+The Swift driver has read the certificate from one physical token of each kind on macOS (Apple silicon),
+without a PIN and without a FEITIAN library. On 2026-12-28 a local macOS build signed a PDF with the `40 30 18`
+token. The app's validator and OpenSSL both accept the signature, which covers the whole file.
+The Kotlin and C# ports use the same synthetic vectors. Physical acceptance on those platforms remains open.
 
 ## Using a test token
 
@@ -68,7 +79,7 @@ counter pattern in place of the final RSA result. The simulator uses a locally g
 
 | Check | Result |
 |---|---|
-| Device report | FS USB Token, USB `096E:0807`. The existing ePass2003 mask matches. The single supported ATR is in [the shared table](../spec/tokens/token-families.json). |
+| Device report | FS USB Token, USB `096E:0807`. The existing ePass2003 mask matches. Both supported ATRs are in [the shared table](../spec/tokens/token-families.json). |
 | Session | The public AES profile reproduces both handshake cryptograms. All 45 unmasked protected replies authenticate, including responses after the omitted pair. |
 | CardFS | The initial Swift implementation reproduced all five public file reads, parsed the directory and three objects and found a byte-for-byte match with the PDF signer. The issuer and root in the PDF match the bundled MDQSign and mdtrustca certificates. |
 | Key and RSA input | Both the protected MSE command and PSO built from the PDF signed attributes match the trace. The 256-byte result equals the PDF signature and verifies with the certificate. |
@@ -127,8 +138,10 @@ The eID environment variable `MSIGN_PIN` is ignored for the token.
 
 ## Protocol for the observed profile
 
-1. Require the exact ATR. Before any SELECT, obtain `0186` with GET DATA. Require the 17-byte
-   AES profile with secure messaging enabled. The two bytes of tag 81 vary. Reject other profiles.
+1. Require an exact ATR. Before any SELECT, obtain `0186` with GET DATA. Require the 17-byte
+   AES profile with secure messaging enabled. The two bytes of tag 81 vary. For COS `40 30 18` require
+   the 35-byte TDEA profile: tag 80 is `00` and tags 85 (10 bytes), 86 and 87 follow. Reject other
+   profiles and a profile that does not belong to the ATR.
 2. Send INITIALIZE UPDATE with a fresh eight-byte host challenge. Require the 28-byte reply and
    verify the card cryptogram before host authentication. The transport profile follows the
    [OpenSC ePass2003 implementation](https://github.com/OpenSC/OpenSC/blob/0.27.1/src/libopensc/card-epass2003.c).
@@ -138,6 +151,10 @@ The eID environment variable `MSIGN_PIN` is ignored for the token.
    objects using the first eight bytes of the final AES-CBC block. Use zero IV for object encryption.
    Require protected status 99, matching outer status, valid MAC and strict padding before use.
    Reject bare status, truncation, a failed MAC or disagreement. Never reconnect or retry.
+   The TDEA profile uses eight-byte blocks and padding. Two ECB blocks derive the session key and the
+   cryptograms keep the last block of the full TDEA-CBC. The host MAC alone initializes the eight-byte
+   counter. Protected messages use the ISO 9797-1 algorithm 3 (retail) MAC with the counter as IV.
+   [Its vectors](../spec/vectors/epass2003-tdea.json) come from an independent implementation.
 4. SELECT `2003` directly, checking the DF name `ENTERSAFE-ESPK` and FCI. Read EF `6F01` (1,500
    bytes). Each 30-byte record has a little-endian FID, directory (10), filename (13), access byte
    and little-endian used and allocated lengths (2 each). Validate the whole directory before
@@ -188,3 +205,12 @@ The three test suites use [synthetic vectors](../spec/vectors/epass2003.json) an
 For Swift run `swift test --filter EPass2003` in `swift/MoldSignKit` and
 `scripts/test-portable-macos.sh --filter EPass2003` from the repository root. The Android
 core and Windows portable test suites cover the corresponding Kotlin and C# drivers.
+
+## Contribution and portability
+
+The COS `40 30 18` support, synthetic TDEA vectors and certificate company display originate
+from [asimionese, PR #41](https://github.com/xfreebird/smartcard/pull/41). The Kotlin and C# ports
+retain the same exact ATR/profile binding, one-attempt login policy and certificate selection.
+Windows 7–8.1 shares the C# transport driver but has its own certificate and bridge presentation.
+The full subject organization is retained for certificate details and the bridge; only display
+labels omit MDQSign's trailing 13-digit IDNO. Names never select a certificate or authorize a PIN.

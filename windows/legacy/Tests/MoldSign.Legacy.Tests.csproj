@@ -19,6 +19,7 @@
     <Compile Include="$(Fixtures)/VectorFile.cs;$(Fixtures)/CryptoVectorTests.cs;$(Fixtures)/SecureChannelVectorTests.cs" />
     <Compile Include="$(Fixtures)/ExtendedSecureChannelTests.cs;$(Fixtures)/SecureResponseValidationTests.cs" />
     <Compile Include="$(Fixtures)/CosmoXCardTests.Fixtures.cs;$(Fixtures)/SigningCoreTests.Fixtures.cs" />
+    <Compile Include="$(Fixtures)/EPass2003TransportTests.cs" />
     <Compile Include="$(Fixtures)/SimulatedEPass2003.cs;$(Fixtures)/SimulatedIDPrime.cs" />
     <Compile Include="$(Fixtures)/InstalledClientProviderFixture.cs;$(Fixtures)/SafeNetClientProviderTests.cs" />
     <Compile Include="$(Fixtures)/BrowserBookmarksTests.cs" />

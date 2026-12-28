@@ -6,7 +6,7 @@ import Foundation
 /// and signature keys are synthetic. Check both supported DigestInfo encodings independently.
 final class SimulatedEPass2003: CardTransport {
     let readerName = "Simulated ePass2003"
-    var atr: Data? = Data(hex: "3B9F958131FE9F006646530540081871DF000000000053")
+    var atr: Data?
     private(set) var calls = 0
     private(set) var pinAttempts = 0
     private(set) var signatures = 0
@@ -27,9 +27,13 @@ final class SimulatedEPass2003: CardTransport {
     private var selectedFile = Data()
     private let fixture: EPass2003Fixture
     private let signers: [UInt16: TestIdentity]
+    private let cipher: EPass2003Cipher
 
-    init(identities: [TestIdentity] = [.shared], includeMap: Bool = false,
+    init(identities: [TestIdentity] = [.shared], includeMap: Bool = false, cipher: EPass2003Cipher = .aes128,
          configure: (inout EPass2003Fixture) -> Void = { _ in }) throws {
+        self.cipher = cipher
+        atr = Data(hex: cipher == .aes128 ? "3B9F958131FE9F006646530540081871DF000000000053"
+                                          : "3B9F958131FE9F006646530540301871DF00000000006B")
         var files = try EPass2003Fixture(certificates: identities.map(\.certDER), includeMap: includeMap)
         signers = Dictionary(uniqueKeysWithValues: zip([UInt16(0xA020), 0xA040], identities))
         // Match the observed 2372-byte EF size so READ BINARY needs a second chunk.
@@ -45,9 +49,11 @@ final class SimulatedEPass2003: CardTransport {
     func disconnect() { disconnected = true }
     func powerCycle() -> Bool { powerCycles += 1; return false }
 
-    private func mac(_ input: Data, iv: Data = Data(count: 16)) throws -> Data {
-        let blocks = try EPass2003Crypto.crypt(AES.iso9797Pad(input), key: key, iv: iv)
-        return Data(blocks.suffix(16).prefix(8))
+    private func pad(_ input: Data) -> Data { AES.iso9797Pad(input, blockSize: cipher.blockSize) }
+
+    private func cryptogram(_ input: Data) throws -> Data {
+        let blocks = try EPass2003Crypto.crypt(pad(input), key: key, cipher: cipher)
+        return Data(blocks.suffix(cipher.blockSize).prefix(8))
     }
 
     func transmit(_ apdu: Data) throws -> Data {
@@ -59,7 +65,8 @@ final class SimulatedEPass2003: CardTransport {
         case .probe:
             guard command == Data(hex: "00CA018600") else { throw Failure.unexpectedCommand }
             phase = .initialize
-            return Data(hex: "80010181020000820100830200008401019000")
+            return Data(hex: cipher == .aes128 ? "80010181020000820100830200008401019000"
+                : "8001008102000082010083020000840101850A000000000000000000008601008701019000")
         case .initialize:
             guard command.count == 13, command.starts(with: Data(hex: "8050000008")) else {
                 throw Failure.unexpectedCommand
@@ -69,13 +76,17 @@ final class SimulatedEPass2003: CardTransport {
             input.append(host.prefix(4))
             input.append(card.prefix(4))
             input.append(host.suffix(4))
-            key = try EPass2003Crypto.crypt(input, key: Data(hex: "0102030405060708090A0B0C0D0E0F10"))
-            expectedHost = try Data(hex: "8482030010") + mac(card + host)
-            let seed = try mac(expectedHost)
+            key = Data()
+            for start in stride(from: 0, to: 16, by: cipher.blockSize) {
+                key += try EPass2003Crypto.crypt(Data(input.dropFirst(start).prefix(cipher.blockSize)),
+                                                 key: Data(hex: "0102030405060708090A0B0C0D0E0F10"), cipher: cipher)
+            }
+            expectedHost = try Data(hex: "8482030010") + cryptogram(card + host)
+            let seed = try cryptogram(expectedHost)
             expectedHost += seed
-            counter = seed + Data(count: 8)
+            counter = seed + Data(count: cipher.blockSize - 8)
             phase = .authenticate
-            return try Data(count: 12) + card + mac(host + card) + Data(hex: "9000")
+            return try Data(count: 12) + card + cryptogram(host + card) + Data(hex: "9000")
         case .authenticate:
             guard command == expectedHost else { throw Failure.unexpectedCommand }
             phase = .selectDF
@@ -99,7 +110,7 @@ final class SimulatedEPass2003: CardTransport {
         }
         let header = Data(command.prefix(4))
         let objects = command.subdata(in: start..<(end - 10))
-        let expected = try mac(AES.iso9797Pad(header) + objects, iv: counter)
+        let expected = try EPass2003Crypto.mac(pad(header) + objects, key: key, counter: counter, cipher: cipher)
         guard command[(end - 10)..<end] == DER.tlv(0x8E, expected) else { throw CardError.macVerificationFailed }
 
         var body = Data(), offset = 0, le = Data()
@@ -107,9 +118,9 @@ final class SimulatedEPass2003: CardTransport {
             let field = try DER.element(objects, at: offset)
             guard objects[field.content].first == 1 else { throw Failure.unexpectedCommand }
             let cryptogram = Data(objects[field.content].dropFirst())
-            let padded = try EPass2003Crypto.crypt(cryptogram, key: key, decrypt: true)
+            let padded = try EPass2003Crypto.crypt(cryptogram, key: key, cipher: cipher, decrypt: true)
             body = AES.iso9797Unpad(padded)
-            guard AES.iso9797Pad(body) == padded else { throw Failure.unexpectedCommand }
+            guard pad(body) == padded else { throw Failure.unexpectedCommand }
             offset = field.range.upperBound
         }
         if offset < objects.count {
@@ -123,12 +134,12 @@ final class SimulatedEPass2003: CardTransport {
         let (result, status) = try execute(header, body, length)
         var reply = Data()
         if !result.isEmpty {
-            let cipher = try EPass2003Crypto.crypt(AES.iso9797Pad(result), key: key)
-            reply = DER.tlv(0x87, Data([1]) + cipher)
+            let encrypted = try EPass2003Crypto.crypt(pad(result), key: key, cipher: cipher)
+            reply = DER.tlv(0x87, Data([1]) + encrypted)
         }
         let sw = Data([UInt8(status >> 8), UInt8(status & 255)])
         reply += DER.tlv(0x99, sw)
-        var tag = try mac(reply, iv: counter)
+        var tag = try EPass2003Crypto.mac(reply, key: key, counter: counter, cipher: cipher)
         if tamperMAC { tag[0] ^= 1; tamperMAC = false }
         return reply + DER.tlv(0x8E, tag) + sw
     }

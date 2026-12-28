@@ -70,6 +70,7 @@
     { "comment": "ePass2003 with other bytes where the mask is 00 (COS version, TCK)", "atr": "3B9F958131FE9F006646530501001171DF00000000005A", "family": "epass2003" },
     { "comment": "ePass2003 table entry itself", "atr": "3B9F958131FE9F006646530500000071DF000000000000", "family": "epass2003" },
     { "comment": "ePass2003 new COS, a real STISC token (2026-12), docs/reports/epass2003-new-cos-capture-2026-12-24.md", "atr": "3B9F958131FE9F006646530540081871DF000000000053", "family": "epass2003" },
+    { "comment": "ePass2003 with the TDEA transport profile, a real STISC token (2026-12)", "atr": "3B9F958131FE9F006646530540301871DF00000000006B", "family": "epass2003" },
     { "comment": "ePass2003 prefix with a changed historical byte", "atr": "3B9F958131FE9F006646530500000071DE000000000000", "family": null },
     { "comment": "eToken Java", "atr": "3BD5180081313A7D8073C8211030", "family": "safenet-etoken-java" },
     { "comment": "eToken Java ATR cut short", "atr": "3BD5180081313A7D8073C82110", "family": null },

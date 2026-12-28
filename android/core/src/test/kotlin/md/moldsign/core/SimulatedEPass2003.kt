@@ -15,9 +15,11 @@ import kotlin.experimental.xor
 internal class SimulatedEPass2003(
     private val credentials: List<Credential> = listOf(first),
     includeMap: Boolean = false,
+    private val cipher: EPass2003Cipher = EPass2003Cipher.AES128,
 ) : ApduTransport {
     override val readerName = "Simulated ePass2003"
-    override fun answerToReset() = "3B9F958131FE9F006646530540081871DF000000000053".decodeHex()
+    var atr: ByteArray = if (cipher == EPass2003Cipher.AES128) EPass2003Card.ATR.copyOf() else EPass2003Card.TDEA_ATR.copyOf()
+    override fun answerToReset() = atr
     override fun requirePowerOffOnClose() {
         check(pinAttempts == 0)
         confirmPowerOff = true
@@ -46,16 +48,15 @@ internal class SimulatedEPass2003(
 
     private enum class Phase { PROBE, INITIALIZE, AUTHENTICATE, SELECT_DF, READING, CHALLENGE, VERIFIED, SELECTED, DONE }
     private var phase = Phase.PROBE
-    private lateinit var aes: Aes
+    private lateinit var key: ByteArray
     private lateinit var counter: ByteArray
     private lateinit var expectedHost: ByteArray
     private lateinit var selected: ByteArray
     private lateinit var signer: Credential
 
-    private fun mac(data: ByteArray, iv: ByteArray = Aes.ZERO_IV): ByteArray {
-        val blocks = aes.cbcEncrypt(Iso9797.pad(data), iv)
-        return blocks.copyOfRange(blocks.size - 16, blocks.size - 8)
-    }
+    private fun mac(data: ByteArray, iv: ByteArray? = null): ByteArray =
+        if (iv == null) EPass2003Crypto.cryptogram(data, key, cipher)
+        else EPass2003Crypto.mac(data, key, iv, cipher)
 
     override fun transmit(apdu: ByteArray): ByteArray {
         calls++
@@ -65,18 +66,23 @@ internal class SimulatedEPass2003(
             Phase.PROBE -> {
                 check(apdu.toHex() == "00CA018600")
                 phase = Phase.INITIALIZE
-                "80010181020000820100830200008401019000".decodeHex()
+                (if (cipher == EPass2003Cipher.AES128) "80010181020000820100830200008401019000"
+                 else "8001008102000082010083020000840101850A001122334455667788998601008701019000").decodeHex()
             }
             Phase.INITIALIZE -> {
                 check(apdu.size == 13 && apdu.copyOf(5).toHex() == "8050000008")
                 val host = apdu.copyOfRange(5, 13)
                 val card = "1020304050607080".decodeHex()
                 val seed = card.copyOfRange(4, 8) + host.copyOf(4) + card.copyOf(4) + host.copyOfRange(4, 8)
-                aes = Aes(Aes(ByteArray(16) { (it + 1).toByte() }).cbcEncrypt(seed, Aes.ZERO_IV))
+                key = ByteArray(16)
+                for (start in 0 until 16 step cipher.blockSize) {
+                    EPass2003Crypto.crypt(seed.copyOfRange(start, start + cipher.blockSize),
+                        ByteArray(16) { (it + 1).toByte() }, cipher).copyInto(key, start)
+                }
                 val command = "8482030010".decodeHex() + mac(card + host)
                 val tag = mac(command)
                 expectedHost = command + tag
-                counter = tag + ByteArray(8)
+                counter = tag + ByteArray(cipher.blockSize - 8)
                 phase = Phase.AUTHENTICATE
                 ByteArray(12) + card + mac(host + card) + "9000".decodeHex()
             }
@@ -98,7 +104,7 @@ internal class SimulatedEPass2003(
         for (i in counter.indices.reversed()) if (++counter[i] != 0.toByte()) break
         val header = apdu.copyOf(4)
         val objects = apdu.copyOfRange(start, end - 10)
-        val tag = mac(Iso9797.pad(header) + objects, counter)
+        val tag = mac(Iso9797.pad(header, cipher.blockSize) + objects, counter)
         check(apdu.copyOfRange(end - 10, end).contentEquals(Der.tlv(0x8e, tag)))
 
         var offset = 0
@@ -106,9 +112,9 @@ internal class SimulatedEPass2003(
         if (objects.firstOrNull() == 0x87.toByte()) {
             val field = Der.read(objects)
             check(field.content.first() == 1.toByte())
-            val padded = aes.cbcDecrypt(objects.copyOfRange(field.contentOffset + 1, field.end), Aes.ZERO_IV)
+            val padded = EPass2003Crypto.crypt(objects.copyOfRange(field.contentOffset + 1, field.end), key, cipher, decrypt = true)
             data = Iso9797.unpad(padded)
-            check(Iso9797.pad(data).contentEquals(padded))
+            check(Iso9797.pad(data, cipher.blockSize).contentEquals(padded))
             offset = field.end
         }
         val le = apdu.copyOfRange(end, apdu.size)
@@ -116,7 +122,7 @@ internal class SimulatedEPass2003(
         check(le.size <= 2 && objects.copyOfRange(offset, objects.size).contentEquals(encodedLe))
         val (plain, status) = execute(header.toHex(), data, if (le.isEmpty()) null else number(le))
         val cipher = if (plain.isEmpty()) plain else
-            Der.tlv(0x87, byteArrayOf(1) + aes.cbcEncrypt(Iso9797.pad(plain), Aes.ZERO_IV))
+            Der.tlv(0x87, byteArrayOf(1) + EPass2003Crypto.crypt(Iso9797.pad(plain, cipher.blockSize), key, cipher))
         val sw = word(status)
         val reply = cipher + Der.tlv(0x99, sw)
         val replyTag = mac(reply, counter)

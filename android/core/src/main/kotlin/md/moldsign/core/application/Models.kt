@@ -51,7 +51,11 @@ data class CertificateSummary(
     val isIDPrime: Boolean = false,
     /** IDPrime 940 can require the signature PIN instead of the user PIN. */
     val usesSignaturePin: Boolean = false,
+    /** Subject O as issued; use organizationName for concise display only. */
+    val organization: String? = null,
 ) {
+    val organizationName: String? get() = organization?.replace(Regex("\\s+[0-9]{13}$"), "")
+    val signingHolder: String get() = listOfNotNull(commonName, organizationName).joinToString(" · ")
     val isUsbToken: Boolean get() = isEPass2003 || isIDPrime
 
     internal fun sameCard(live: CertificateSummary): Boolean =
@@ -89,6 +93,7 @@ data class CertificateSummary(
             val named = runCatching { cert.subjectX500Principal.getName(X500Principal.RFC2253, NAME_KEYWORDS) }.getOrNull()
             return CertificateSummary(
                 commonName = rdnValue(subject, "CN") ?: subject,
+                organization = rdnValue(subject, "O")?.trim()?.takeIf { it.isNotEmpty() },
                 subjectDn = subject,
                 issuerDn = issuer,
                 issuerCommonName = rdnValue(issuer, "CN"),

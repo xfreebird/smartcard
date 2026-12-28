@@ -12,7 +12,8 @@ final class TestIdentity {
     let certDER: Data
 
     init(commonName: String = "TEST SEMNATAR", encryption: Bool = false, keySize: Int = 2048,
-         subjectSerialNumber: String? = nil, expired: Bool = false, signing: Bool = false) throws {
+         subjectSerialNumber: String? = nil, organization: String? = nil, expired: Bool = false,
+         signing: Bool = false) throws {
         let attrs: [String: Any] = [kSecAttrKeyType as String: kSecAttrKeyTypeRSA, kSecAttrKeySizeInBits as String: keySize]
         var error: Unmanaged<CFError>?
         guard let key = SecKeyCreateRandomKey(attrs as CFDictionary, &error),
@@ -27,6 +28,9 @@ final class TestIdentity {
         var attributes = DER.tlv(0x31, DER.seq(DER.tlv(0x06, Data([0x55, 0x04, 0x03])) + DER.tlv(0x0C, Data(commonName.utf8))))
         if let subjectSerialNumber {
             attributes += DER.tlv(0x31, DER.seq(DER.tlv(0x06, Data([0x55, 0x04, 0x05])) + DER.tlv(0x13, Data(subjectSerialNumber.utf8))))
+        }
+        if let organization {
+            attributes += DER.tlv(0x31, DER.seq(DER.tlv(0x06, Data([0x55, 0x04, 0x0A])) + DER.tlv(0x0C, Data(organization.utf8))))
         }
         let name = DER.seq(attributes)
         let start = expired ? "150101000000Z" : "250101000000Z"

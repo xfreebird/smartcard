@@ -42,6 +42,8 @@ public enum SigningStep
 public sealed record CertificateSummary
 {
     public required string CommonName { get; init; }
+    public string? Organization { get; init; }
+    public string? OrganizationName => CertificateOrganization.Display(Organization);
     public required string Subject { get; init; }
     public required string Issuer { get; init; }
     public required DateTimeOffset NotBefore { get; init; }
@@ -67,7 +69,7 @@ public sealed record CertificateSummary
 
     /// <summary>Identify a specific token certificate even when a holder has renewed with the same name.</summary>
     public string SigningLabel => IsUsbToken
-        ? $"{CommonName} · {NotBefore:yyyy-MM-dd} – {NotAfter:yyyy-MM-dd} · SHA-256 {Sha256[..16]}"
+        ? $"{string.Join(" · ", new[] { CommonName, OrganizationName }.Where(x => !string.IsNullOrEmpty(x)))} · {NotBefore:yyyy-MM-dd} – {NotAfter:yyyy-MM-dd} · SHA-256 {Sha256[..16]}"
         : CommonName;
 
     /// <summary>Ensure a selected identity still refers to the same certificate and PIN policy.</summary>
@@ -108,6 +110,7 @@ public sealed record CertificateSummary
         using var cert = X509CertificateLoader.LoadCertificate(der);
         return new CertificateSummary
         {
+            Organization = CertificateOrganization.Read(cert.SubjectName),
             CommonName = cert.GetNameInfo(X509NameType.SimpleName, forIssuer: false),
             IssuerName = cert.GetNameInfo(X509NameType.SimpleName, forIssuer: true),
             Surname = SubjectAttribute(cert.SubjectName, "2.5.4.4"),

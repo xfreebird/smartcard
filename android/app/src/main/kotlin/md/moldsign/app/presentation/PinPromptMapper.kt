@@ -14,7 +14,7 @@ internal fun CertificateSummary.tokenFingerprint(): String =
 /** Match the picker and the native approval sheet, even for two certificates with the same name. */
 internal fun CertificateSummary.tokenDescription(): String {
     val date = DateFormat.getDateInstance(DateFormat.MEDIUM)
-    return "${date.format(notBefore)} – ${date.format(notAfter)}\n${tokenFingerprint()}"
+    return listOfNotNull(organizationName, "${date.format(notBefore)} – ${date.format(notAfter)}\n${tokenFingerprint()}").joinToString("\n")
 }
 
 private fun CertificateSummary.approvalName(): String =

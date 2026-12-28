@@ -12,33 +12,39 @@ public sealed partial class EPass2003Tests
     private static byte[] Bytes(string field) => Hex.Decode(Vectors.GetProperty(field).GetString()!);
     internal static string SyntheticPin => Vectors.GetProperty("syntheticPIN").GetString()!;
 
-    [Fact]
-    public void Shared_vectors_cover_handshake_both_directions_and_tamper_detection()
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public void Shared_vectors_cover_handshake_both_directions_and_tamper_detection(bool tdea)
     {
+        var cipher = tdea ? EPass2003Cipher.Tdea : EPass2003Cipher.Aes128;
+        var vectors = JsonDocument.Parse(File.ReadAllBytes(Path.Combine(VectorFile.RepoRoot, "spec", "vectors",
+            tdea ? "epass2003-tdea.json" : "epass2003.json"))).RootElement;
+        byte[] Bytes(string field) => Hex.Decode(vectors.GetProperty(field).GetString()!);
         var host = Bytes("host");
         var response = Bytes("initializeResponse");
         var invalid = response.ToArray();
         invalid[21] ^= 1;
-        Assert.Throws<CardException>(() => EPass2003Channel.Handshake(host, invalid));
-        var (command, key) = EPass2003Channel.Handshake(host, response);
+        Assert.Throws<CardException>(() => EPass2003Channel.Handshake(host, invalid, cipher));
+        var (command, key) = EPass2003Channel.Handshake(host, response, cipher);
         Assert.Equal(Bytes("authenticate"), command);
-        byte[] counter = [.. command[^8..], .. new byte[8]];
+        byte[] counter = [.. command[^8..], .. new byte[EPass2003Crypto.BlockSize(cipher) - 8]];
 
         void Check(string name, string header, byte[] input, ushort? le, byte[] output)
         {
-            var pair = Vectors.GetProperty(name);
+            var pair = vectors.GetProperty(name);
             counter[^1]++;
-            var actual = EPass2003Channel.Wrap(Hex.Decode(header), input, le, key, counter);
+            var actual = EPass2003Channel.Wrap(Hex.Decode(header), input, le, key, counter, cipher);
             Assert.Equal(Hex.Decode(pair.GetProperty("command").GetString()!), actual);
             var reply = Hex.Decode(pair.GetProperty("reply").GetString()!);
-            Assert.Equal(output, EPass2003Channel.Unwrap(reply, key, counter));
+            Assert.Equal(output, EPass2003Channel.Unwrap(reply, key, counter, cipher));
             foreach (var index in new[] { 0, reply.Length - 3, reply.Length - 1 })
             {
                 var modified = reply.ToArray();
                 modified[index] ^= 1;
-                Assert.Throws<CardException>(() => EPass2003Channel.Unwrap(modified, key, counter));
+                Assert.Throws<CardException>(() => EPass2003Channel.Unwrap(modified, key, counter, cipher));
             }
-            Assert.Throws<CardException>(() => EPass2003Channel.Unwrap(reply[^2..], key, counter));
+            Assert.Throws<CardException>(() => EPass2003Channel.Unwrap(reply[^2..], key, counter, cipher));
         }
 
         Check("select", "0CA40000", [0x20, 3], 0,
@@ -64,6 +70,25 @@ public sealed partial class EPass2003Tests
         Assert.Throws<CardException>(() => EPass2003Crypto.Answer(new byte[7], SyntheticPin));
         foreach (var input in new[] { new byte[256], new byte[51], new byte[35] })
             Assert.Throws<CardException>(() => EPass2003Card.SignatureBlock(input));
+    }
+
+    [Theory]
+    [InlineData("wrong")]
+    [InlineData("lost")]
+    [InlineData("mac")]
+    public void Tdea_login_failure_never_retries_or_power_cycles(string failure)
+    {
+        using var identity = new TestIdentity();
+        using var token = new SimulatedEPass2003(identity, EPass2003Cipher.Tdea)
+        {
+            LosePinResponse = failure == "lost",
+        };
+        var card = Open(token, identity);
+        token.TamperMacOn = failure == "mac" ? "0C820181" : null;
+        Assert.Throws<CardException>(() => card.Sign(Bytes("digestInfo"), failure == "wrong" ? "wrong" : SyntheticPin, identity.Certificate));
+        Assert.Throws<CardException>(() => card.Sign(Bytes("digestInfo"), SyntheticPin, identity.Certificate));
+        Assert.Equal(1, token.PinAttempts);
+        Assert.Equal(0, identity.SignCalls + token.PowerCycles);
     }
 
     private static byte[] Certificate(string name = "test-signing-only.der") =>
@@ -161,14 +186,16 @@ public sealed partial class EPass2003Tests
         };
 
     [Theory]
-    [InlineData("SHA-1")]
-    [InlineData("SHA-256")]
-    public void Signing_service_signs_detached_xml_after_consent_in_a_separate_transaction(string algorithm)
+    [InlineData("SHA-1", false)]
+    [InlineData("SHA-1", true)]
+    [InlineData("SHA-256", false)]
+    [InlineData("SHA-256", true)]
+    public void Signing_service_signs_detached_xml_after_consent_in_a_separate_transaction(string algorithm, bool tdea)
     {
         using var identity = new TestIdentity();
         using var pki = new FakePki(identity);
         using var files = new TestFiles();
-        using var token = new SimulatedEPass2003(identity);
+        using var token = new SimulatedEPass2003(identity, tdea ? EPass2003Cipher.Tdea : EPass2003Cipher.Aes128);
         var service = Service(token, identity, pki);
         var input = files.Write("document.txt", "synthetic document"u8.ToArray());
         var output = Path.Combine(files.DirectoryPath, "signed.xml");
@@ -279,12 +306,14 @@ public sealed partial class EPass2003Tests
         public ICardTransport Connect(string? readerName) => throw new InvalidOperationException();
     }
 
-    [Fact]
-    public void Discovery_issues_no_pin_then_one_verified_pdf_signature_is_timestamped()
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public void Discovery_issues_no_pin_then_one_verified_pdf_signature_is_timestamped(bool tdea)
     {
         using var identity = new TestIdentity();
         using var pki = new FakePki(identity);
-        using var token = new SimulatedEPass2003(identity);
+        using var token = new SimulatedEPass2003(identity, tdea ? EPass2003Cipher.Tdea : EPass2003Cipher.Aes128);
         var card = Open(token, identity);
         Assert.Equal(identity.Certificate, card.Certificate);
         Assert.Equal(0, token.PinAttempts);

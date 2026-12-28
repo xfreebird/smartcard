@@ -140,7 +140,7 @@ class SigningBridgeRoutes(
                 "label" to MiniJson.quote(label),
                 "providerId" to MiniJson.quote("libbit4xpki.so-$index"),
                 "policy" to MiniJson.quote("1.2.498.3.32.1.1"),
-                "certificateName" to MiniJson.quote("$name (null) (1.2.498.3.32.1.1)"),
+                "certificateName" to MiniJson.quote("$name (${c.organization ?: "null"}) (1.2.498.3.32.1.1)"),
                 "subjectDN" to MiniJson.quote(c.subjectDn),
                 "issuerDN" to MiniJson.quote(c.issuerDn),
                 "authority" to "false",

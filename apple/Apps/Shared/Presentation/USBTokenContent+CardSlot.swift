@@ -3,7 +3,7 @@ import MoldSignKit
 extension USBTokenContent {
     init(slot: CardSlot, busy: Bool = false) {
         let selection = slot.certificate.map { certificate in
-            Selection(holder: certificate.holder, issuerLabel: L10n.text(.ui_issuer),
+            Selection(holder: certificate.holder, organization: certificate.organizationName, issuerLabel: L10n.text(.ui_issuer),
                       issuerName: certificate.issuerName, expiry: certificate.signingExpiry,
                       expiryDate: certificate.signingExpiryDate,
                       status: L10n.text(busy ? .ui_signing : .ui_ready_to_sign), busy: busy)

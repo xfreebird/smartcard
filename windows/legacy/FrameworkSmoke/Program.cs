@@ -37,6 +37,7 @@ internal static partial class Program
             CheckEid(Load("card-crypto.json"));
             stage = "ePass2003";
             CheckEPass(Load("epass2003.json"));
+            CheckEPass(Load("epass2003-tdea.json"), EPass2003Cipher.Tdea);
             stage = "IDPrime";
             CheckIDPrime(Load("idprime.json"));
             stage = "File protection";
@@ -140,18 +141,18 @@ internal static partial class Program
         Match(digest, "digest_info", DigestInfo.Sha256(Ascii(digest, "message_ascii")));
     }
 
-    private static void CheckEPass(Fields vector)
+    private static void CheckEPass(Fields vector, EPass2003Cipher cipher = EPass2003Cipher.Aes128)
     {
-        var (auth, key) = EPass2003Channel.Handshake(Bytes(vector, "host"), Bytes(vector, "initializeResponse"));
+        var (auth, key) = EPass2003Channel.Handshake(Bytes(vector, "host"), Bytes(vector, "initializeResponse"), cipher);
         Match(vector, "authenticate", auth);
-        var counter = new byte[16];
+        var counter = new byte[EPass2003Crypto.BlockSize(cipher)];
         Array.Copy(auth, auth.Length - 8, counter, 0, 8);
         byte[] Exchange(string name, string header, byte[] input, ushort? le)
         {
             var pair = (Fields)vector[name];
-            counter[15]++;
-            Match(pair, "command", EPass2003Channel.Wrap(Hex.Decode(header), input, le, key, counter));
-            return EPass2003Channel.Unwrap(Bytes(pair, "reply"), key, counter);
+            counter[counter.Length - 1]++;
+            Match(pair, "command", EPass2003Channel.Wrap(Hex.Decode(header), input, le, key, counter, cipher));
+            return EPass2003Channel.Unwrap(Bytes(pair, "reply"), key, counter, cipher);
         }
         Exchange("select", "0CA40000", [0x20, 3], 0);
         var challenge = Exchange("challenge", "0C840000", [], 8);

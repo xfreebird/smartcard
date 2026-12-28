@@ -57,6 +57,7 @@ internal fun CardDetails(cert: md.moldsign.core.CertificateSummary?, problem: Th
             else -> {
                 val fmt = DateFormat.getDateInstance(DateFormat.MEDIUM)
                 row(R.string.card_holder, cert.commonName, divider = false)
+                cert.organization?.let { row(R.string.cert_label_organization, it) }
                 row(R.string.card_issuer, cert.issuerCommonName ?: cert.issuerDn)
                 row(R.string.card_validity, "${fmt.format(cert.notBefore)} – ${fmt.format(cert.notAfter)}")
                 row(R.string.card_serial, cert.serialHex)

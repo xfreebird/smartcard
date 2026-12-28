@@ -130,7 +130,7 @@ final class TokenRecognitionTests: XCTestCase {
     }
 
     func testProbeDistinguishesTheExactProfileFromFamilyRecognitionWithoutLogin() {
-        for (atr, status) in [(EPass2003Channel.atr, "experimental"),
+        for (atr, status) in [(EPass2003Channel.atr, "experimental"), (EPass2003Channel.tdeaATR, "experimental"),
                               (TokenRecognizer.patterns[0].pattern.atr, "unsupported")] {
             let token = RecordingTransport(atr: atr)
             let report = DeviceProbe.run(transport: token)

@@ -61,7 +61,7 @@ internal fun cardContent(reader: WalletCard?, cert: CertificateSummary?, index: 
         problem != null -> stringResource(R.string.wallet_problem_description, name, problem, index + 1, count)
         reader?.needsCertificateChoice == true -> "$tokenCount ${stringResource(R.string.token_signing_certificates)}. ${stringResource(R.string.token_choose_certificate)}"
         cert == null -> stringResource(R.string.wallet_reading_description, name, index + 1, count)
-        token != null -> listOf(cert.commonName, cert.issuerCommonName ?: "MDQSign",
+        token != null -> listOf(cert.signingHolder, cert.issuerCommonName ?: "MDQSign",
             "${stringResource(R.string.cert_label_valid_until)} $expiry",
             stringResource(if (tokenBusy) R.string.step_signing else R.string.card_ready_to_sign)).joinToString(". ")
         else -> stringResource(R.string.wallet_card_description, cert.commonName, expiry, index + 1, count)
@@ -71,7 +71,7 @@ internal fun cardContent(reader: WalletCard?, cert: CertificateSummary?, index: 
         token == UsbTokenBrand.SAFENET -> "${token.product} · $name"
         else -> "Feitian ${token.product} · $name"
     }
-    return IdentityCardContent(reader?.readerId.orEmpty(), readerName, cert?.commonName ?: name,
+    return IdentityCardContent(reader?.readerId.orEmpty(), readerName, cert?.let { if (token != null) it.signingHolder else it.commonName } ?: name,
         surname, given, expiry, cert?.issuerCommonName ?: "MDQSign", cert != null, problem,
         cardHueShift(cert?.sha1Hex), if (token != null) "$readerName. $description" else description,
         savedCopy = reader == null, tokenCertificateCount = tokenCount, tokenBusy = tokenBusy, tokenBrand = token, usbStatus = usbStatus)

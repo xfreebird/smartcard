@@ -67,6 +67,12 @@ final class EPass2003BridgeTests: XCTestCase {
             XCTAssertEqual(attempts, 0)
         }
 
+        func names() throws -> [String] {
+            let json = try XCTUnwrap(request("/certificates").components(separatedBy: "\r\n\r\n").last)
+            let models = try XCTUnwrap(BridgeWireFormat.parseJSON(Data(json.utf8))["certificateModel"] as? [[String: Any]])
+            return models.compactMap { $0["certificateName"] as? String }
+        }
+
         func sign(certificate der: Data?, websitePIN: String, reusing id: String? = nil) throws -> (session: String?, response: String) {
             try sign(selection: der.map { ["certificateBase64": $0.base64EncodedString()] },
                      websitePIN: websitePIN, reusing: id)
@@ -140,6 +146,23 @@ final class EPass2003BridgeTests: XCTestCase {
     }
 
     #if os(macOS)
+    func testListingNamesTheCompanyLikeTheVendorServer() throws {
+        let issued = "\"EXEMPLU\" S.R.L. 1234567890123"
+        let company = try TestIdentity(commonName: "TEST COMPANIE", organization: issued)
+        let summary = SigningService.CertificateSummary(der: company.certDER)
+        XCTAssertEqual(summary.organization, issued)
+        XCTAssertEqual(summary.organizationName, "\"EXEMPLU\" S.R.L.")
+        XCTAssertNil(SigningService.CertificateSummary(der: TestIdentity.shared.certDER).organization)
+
+        let portal = try Portal(identities: [company, .shared])
+        try start(portal)
+        let names = try portal.names()
+        XCTAssertEqual(names.count, 2)
+        XCTAssertTrue(names.contains { $0.hasPrefix("TEST COMPANIE") && $0.contains(" (\(issued)) (") })
+        XCTAssertTrue(names.contains { $0.hasPrefix("TEST SEMNATAR") && $0.contains(" (null) (") })
+        XCTAssertEqual(portal.attempts, 0)
+    }
+
     func testCryptoMateBridgeRequiresFreshNativeConsentForEachSHA256Signature() throws {
         final class Client: SafeNetClientProvider {
             let identity: TestIdentity

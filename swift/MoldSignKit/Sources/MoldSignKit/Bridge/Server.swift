@@ -601,7 +601,8 @@ public final class MoldSignServer {
                 "label": entry.isUSBToken ? cn : cn + UUID().uuidString.prefix(4).lowercased(),
                 "providerId": "libbit4xpki.dylib-\(index)",
                 "policy": "1.2.498.3.32.1.1",
-                "certificateName": "\(cn) (null) (1.2.498.3.32.1.1)",
+                // The vendor prints the subject's O here, and Java's "null" when a personal certificate has none.
+                "certificateName": "\(cn) (\(entry.organization ?? "null")) (1.2.498.3.32.1.1)",
                 // decoded names (Java's X500Principal gives Unicode too), not the XAdES \XX escapes
                 "subjectDN": entry.subjectDN,
                 "issuerDN": entry.issuer,

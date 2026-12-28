@@ -38,7 +38,7 @@ struct CardSlot: Equatable {
     /// Shared by the picker and approval prompts. Keep the distinguishing fields before long names.
     func certificateLabel(_ cert: SigningService.CertificateSummary) -> String {
         guard cert.isUSBToken else { return cert.holder }
-        return [cert.notAfter.map(Format.tokenDate), fingerprint(cert), cert.holder].compactMap { $0 }.joined(separator: " · ")
+        return [cert.notAfter.map(Format.tokenDate), fingerprint(cert), cert.holder, cert.organizationName].compactMap { $0 }.joined(separator: " · ")
     }
 
     /// Identity of this insertion (the wallet rebuilds its pages when the set of keys changes).

@@ -21,7 +21,7 @@ extension CardItemContent {
             state: state, reader: card.reader,
             hueShift: CardArt.hueShift(sha1Hex: cert?.sha1Hex, fallback: card.reader),
             showsReader: true, reservesDisclosure: false, chosen: selected && expanded, token: token,
-            tokenHolder: card.isUSBToken ? cert?.holder : nil,
+            tokenHolder: card.isUSBToken ? cert.map { [$0.holder, $0.organizationName].compactMap { $0 }.joined(separator: " · ") } : nil,
             tokenCertificateCount: card.isUSBToken ? card.availableCertificates.count : 0)
         self.selected = selected
         self.expanded = expanded

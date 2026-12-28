@@ -22,14 +22,14 @@ internal static class UsbTokenPresentation
             _ => throw new InvalidOperationException("Unknown USB token family."),
         };
         return new UsbTokenContent(Math.Max(1, card.Certificates.Count), text("Token_SigningCertificates"),
-            selected?.CommonName, selected?.IssuerName, selected is null ? null : Expiry(selected),
+            selected is null ? null : string.Join("\n", new[] { selected.CommonName, selected.OrganizationName }.Where(x => !string.IsNullOrEmpty(x))), selected?.IssuerName, selected is null ? null : Expiry(selected),
             text("Card_LabelIssuer"), text("Card_LabelValidUntil"), face.Brand, face.Product, face.Image);
     }
 
     internal static string Fingerprint(string sha256) => $"SHA-256 {sha256[..16]}";
 
     internal static string MenuLabel(CertificateSummary certificate) =>
-        $"{Expiry(certificate)} · {Fingerprint(certificate.Sha256)} · {certificate.CommonName}";
+        $"{Expiry(certificate)} · {Fingerprint(certificate.Sha256)} · {certificate.CommonName}" + (certificate.OrganizationName is { } company ? $" · {company}" : "");
 
     private static string Expiry(CertificateSummary certificate) =>
         certificate.NotAfter.ToLocalTime().ToString("dd.MM.yyyy", CultureInfo.InvariantCulture);

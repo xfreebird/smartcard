@@ -108,6 +108,9 @@ public sealed partial class CardPage : Page
         CertificateSummary? certificate = phone is not null ? phone.Certificate : State.Certificate;
         CertificateProperties.Visibility = certificate is null ? Visibility.Collapsed : Visibility.Visible;
         HolderText.Text = certificate?.CommonName ?? "—";
+        OrganizationLabel.Text = Loc.Get("cert_label_organization");
+        OrganizationText.Text = certificate?.Organization ?? "";
+        OrganizationText.Visibility = OrganizationLabel.Visibility = certificate?.Organization is null ? Visibility.Collapsed : Visibility.Visible;
         IssuerText.Text = certificate?.Issuer ?? "—";
         ValidityText.Text = certificate is null
             ? "—"

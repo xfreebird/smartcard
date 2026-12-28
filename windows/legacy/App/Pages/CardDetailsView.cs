@@ -20,6 +20,7 @@ internal sealed class CardDetailsView : StackPanel
         var fields = new StackPanel();
         fields.Children.Add(Ui.Row(Ui.Text("Detalii certificat", 16, bold: true), Ui.Chip(state)));
         fields.Children.Add(Field("Titular", details.Holder));
+        if (details.Organization is { } company) fields.Children.Add(Field(TextCatalog.Get("cert_label_organization"), company));
         fields.Children.Add(Field("Emitent", details.Issuer));
         var dates = string.Format(CultureInfo.InvariantCulture, "{0:dd.MM.yyyy} – {1:dd.MM.yyyy}",
             details.NotBefore, details.NotAfter);

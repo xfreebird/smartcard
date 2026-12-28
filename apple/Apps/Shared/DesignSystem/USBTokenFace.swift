@@ -4,6 +4,7 @@ import SwiftUI
 struct USBTokenContent {
     struct Selection {
         let holder: String
+        let organization: String?
         let issuerLabel: String
         let issuerName: String
         let expiry: String
@@ -69,7 +70,12 @@ struct USBTokenFace: View {
                 if let certificate = token.selection {
                     Text(verbatim: certificate.holder)
                         .font(.system(size: 24 * scale, weight: .semibold))
-                        .lineLimit(2).minimumScaleFactor(0.74)
+                        .lineLimit(certificate.organization == nil ? 2 : 1).minimumScaleFactor(0.74)
+                    if let organization = certificate.organization {
+                        Text(verbatim: organization)
+                            .font(.system(size: max(11, 15 * scale), weight: .medium))
+                            .lineLimit(2).minimumScaleFactor(0.85)
+                    }
                     HStack(spacing: 6 * scale) {
                         Text(verbatim: certificate.issuerLabel).foregroundStyle(secondaryInk)
                         Text(verbatim: certificate.issuerName).fontWeight(.medium)

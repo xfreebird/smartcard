@@ -312,7 +312,7 @@ internal static class ApprovalWindow
         };
         return Ui.Card(new StackPanel
         {
-            Children = { Field(Get("CardHolder.Text"), cert.Holder, "ApprovalHolder"), disclosure }
+            Children = { Field(Get("CardHolder.Text"), cert.SigningHolder, "ApprovalHolder"), disclosure }
         });
     }
 

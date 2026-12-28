@@ -40,6 +40,9 @@ public sealed class LegacyCertificate
     public bool UsesSignaturePin { get; }
     public string Sha256 { get; }
     public string Holder { get; }
+    public string? Organization => Details.Organization;
+    public string? OrganizationName => Details.OrganizationName;
+    public string SigningHolder => string.Join(" · ", new[] { Holder, OrganizationName }.Where(x => !string.IsNullOrEmpty(x)));
     public string Issuer { get; }
     public DateTime NotBefore { get; }
     public DateTime NotAfter { get; }

@@ -52,6 +52,12 @@ public enum X509Name {
         attributes(nameDER).last { $0.type == "CN" }?.value
     }
 
+    /// Subject O of a certificate issued to a person of a company. A personal certificate has none.
+    public static func organization(_ nameDER: Data) -> String? {
+        let value = attributes(nameDER).last { $0.type == "O" }?.value.trimmingCharacters(in: .whitespacesAndNewlines)
+        return value?.isEmpty == false ? value : nil
+    }
+
     /// DirectoryString → String. Unknown/invalid encodings fall back to Latin-1, never to escapes.
     static func decode(tag: UInt8, _ raw: Data) -> String {
         switch tag {

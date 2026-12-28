@@ -28,7 +28,7 @@
     <ProjectReference Include="../Core/MoldSign.Legacy.Core.csproj" />
     <EmbeddedResource Include="$(MoldSignRepoRoot)/spec/pdf/corpus/manifest.json" LogicalName="manifest.json" />
     <EmbeddedResource Include="$(MoldSignRepoRoot)/spec/vectors/phone-signer.json" LogicalName="phone-signer.json" />
-    <EmbeddedResource Include="$(MoldSignRepoRoot)/spec/vectors/card-crypto.json;$(MoldSignRepoRoot)/spec/vectors/epass2003.json;$(MoldSignRepoRoot)/spec/vectors/idprime.json"
+    <EmbeddedResource Include="$(MoldSignRepoRoot)/spec/vectors/card-crypto.json;$(MoldSignRepoRoot)/spec/vectors/epass2003.json;$(MoldSignRepoRoot)/spec/vectors/epass2003-tdea.json;$(MoldSignRepoRoot)/spec/vectors/idprime.json"
                       LogicalName="%(Filename)%(Extension)" />
   </ItemGroup>
   <ItemGroup>

@@ -64,7 +64,10 @@
                         <RowDefinition Height="Auto" />
                         <RowDefinition Height="Auto" />
                         <RowDefinition Height="Auto" />
+                        <RowDefinition Height="Auto" />
                     </Grid.RowDefinitions>
+                    <TextBlock x:Name="OrganizationLabel" Grid.Row="6" Style="{StaticResource MsCaptionTextStyle}" Text="Organizație" />
+                    <TextBlock x:Name="OrganizationText" Grid.Row="6" Grid.Column="1" IsTextSelectionEnabled="True" TextWrapping="Wrap" />
                     <TextBlock x:Uid="CardHolder" Style="{StaticResource MsCaptionTextStyle}" Text="Titular" />
                     <TextBlock x:Name="HolderText" Grid.Column="1" IsTextSelectionEnabled="True" TextWrapping="Wrap" />
                     <TextBlock x:Uid="CardIssuer" Grid.Row="1" Style="{StaticResource MsCaptionTextStyle}" Text="Emitent" />

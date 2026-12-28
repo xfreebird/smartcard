@@ -84,7 +84,7 @@ internal sealed class EPass2003Files
 }
 
 /// <summary>Independent token side of the synthetic AES profile. Accepts only the expected command sequence.</summary>
-internal sealed class SimulatedEPass2003(TestIdentity identity) : ICardTransport
+internal sealed class SimulatedEPass2003(TestIdentity identity, EPass2003Cipher cipher = EPass2003Cipher.Aes128) : ICardTransport
 {
     private enum Phase { Probe, Initialize, Authenticate, Application, Reading, Challenge, Verified, Selected, Done }
     private Phase _phase;
@@ -92,7 +92,8 @@ internal sealed class SimulatedEPass2003(TestIdentity identity) : ICardTransport
 
     internal const string Name = "Simulated ePass2003";
     public string ReaderName => Name;
-    public byte[] Atr { get; set; } = Hex.Decode("3B9F958131FE9F006646530540081871DF000000000053");
+    public byte[] Atr { get; set; } = cipher == EPass2003Cipher.Aes128
+        ? Hex.Decode("3B9F958131FE9F006646530540081871DF000000000053") : EPass2003Card.TdeaAtr.ToArray();
     internal EPass2003Files Objects { get; set; } = new(identity.Certificate, identity.Second?.Certificate);
     internal List<int> ReadOffsets { get; } = [];
     internal int Transactions { get; private set; }
@@ -106,6 +107,7 @@ internal sealed class SimulatedEPass2003(TestIdentity identity) : ICardTransport
     internal bool LosePinResponse { get; set; }
     internal bool BadSignature { get; set; }
     internal bool TamperMac { get; set; }
+    internal string? TamperMacOn { get; set; }
     internal bool Blocked { get; set; }
 
     public void BeginExclusive(bool required)
@@ -134,7 +136,7 @@ internal sealed class SimulatedEPass2003(TestIdentity identity) : ICardTransport
     public bool PowerCycle() { PowerCycles++; return false; }
 
     private byte[] Mac(byte[] message, byte[]? iv = null) =>
-        AesPrimitives.EncryptCbc(_key, iv ?? new byte[16], Iso9797.Pad(message))[^16..^8];
+        iv is null ? EPass2003Crypto.Cryptogram(message, _key, cipher) : EPass2003Crypto.Mac(message, _key, iv, cipher);
 
     public byte[] Transmit(byte[] apdu)
     {
@@ -147,16 +149,20 @@ internal sealed class SimulatedEPass2003(TestIdentity identity) : ICardTransport
             case Phase.Probe:
                 Assert.Equal(Hex.Decode("00CA018600"), apdu);
                 _phase = Phase.Initialize;
-                return Hex.Decode("80010181020000820100830200008401019000");
+                return Hex.Decode(cipher == EPass2003Cipher.Aes128 ? "80010181020000820100830200008401019000"
+                    : "8001008102000082010083020000840101850A001122334455667788998601008701019000");
             case Phase.Initialize:
                 Assert.Equal(Hex.Decode("8050000008"), apdu[..^8]);
                 var host = apdu[^8..];
                 var card = Hex.Decode("1020304050607080");
-                _key = AesPrimitives.EncryptCbc(Hex.Decode("0102030405060708090A0B0C0D0E0F10"), new byte[16],
-                    [.. card[4..], .. host[..4], .. card[..4], .. host[4..]]);
+                byte[] input = [.. card[4..], .. host[..4], .. card[..4], .. host[4..]];
+                _key = new byte[16];
+                var block = EPass2003Crypto.BlockSize(cipher);
+                for (var offset = 0; offset < 16; offset += block)
+                    EPass2003Crypto.Crypt(input.AsSpan(offset, block), Hex.Decode("0102030405060708090A0B0C0D0E0F10"), cipher).CopyTo(_key, offset);
                 byte[] start = [.. Hex.Decode("8482030010"), .. Mac([.. card, .. host])];
                 var seed = Mac(start);
-                _counter = [.. seed, .. new byte[8]];
+                _counter = [.. seed, .. new byte[EPass2003Crypto.BlockSize(cipher) - 8]];
                 _expectedHost = [.. start, .. seed];
                 _phase = Phase.Authenticate;
                 return [.. new byte[12], .. card, .. Mac([.. host, .. card]), 0x90, 0];
@@ -179,7 +185,7 @@ internal sealed class SimulatedEPass2003(TestIdentity identity) : ICardTransport
         var fields = command[start..(end - 10)];
         for (var i = _counter.Length - 1; i >= 0; i--)
             if (++_counter[i] != 0) break;
-        var mac = Mac([.. Iso9797.Pad(header), .. fields], _counter);
+        var mac = Mac([.. Iso9797.Pad(header, EPass2003Crypto.BlockSize(cipher)), .. fields], _counter);
         Assert.Equal(SecureChannel.BuildTlv(0x8E, mac), command[(end - 10)..end]);
 
         var reader = new AsnReader(fields, AsnEncodingRules.DER);
@@ -188,9 +194,9 @@ internal sealed class SimulatedEPass2003(TestIdentity identity) : ICardTransport
         {
             var encrypted = reader.ReadOctetString(new Asn1Tag(TagClass.ContextSpecific, 7));
             Assert.Equal(1, encrypted[0]);
-            var padded = AesPrimitives.DecryptCbc(_key, new byte[16], encrypted.AsSpan(1));
+            var padded = EPass2003Crypto.Crypt(encrypted.AsSpan(1), _key, cipher, decrypt: true);
             body = Iso9797.Unpad(padded);
-            Assert.Equal(padded, Iso9797.Pad(body));
+            Assert.Equal(padded, Iso9797.Pad(body, EPass2003Crypto.BlockSize(cipher)));
         }
         if (reader.HasData) le = reader.ReadOctetString(new Asn1Tag(TagClass.ContextSpecific, 0x17));
         reader.ThrowIfNotEmpty();
@@ -200,10 +206,10 @@ internal sealed class SimulatedEPass2003(TestIdentity identity) : ICardTransport
         var (plain, status) = Execute(Hex.Encode(header), body, count);
         byte[] sw = [(byte)(status >> 8), (byte)status];
         byte[] result = plain.Length == 0 ? [] : SecureChannel.BuildTlv(0x87,
-            [1, .. AesPrimitives.EncryptCbc(_key, new byte[16], Iso9797.Pad(plain))]);
+            [1, .. EPass2003Crypto.Crypt(Iso9797.Pad(plain, EPass2003Crypto.BlockSize(cipher)), _key, cipher)]);
         byte[] reply = [.. result, .. SecureChannel.BuildTlv(0x99, sw)];
         var tag = Mac(reply, _counter);
-        if (TamperMac) tag[0] ^= 1;
+        if (TamperMac || TamperMacOn == Hex.Encode(header)) tag[0] ^= 1;
         return [.. reply, .. SecureChannel.BuildTlv(0x8E, tag), .. sw];
     }
 

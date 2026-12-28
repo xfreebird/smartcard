@@ -15,6 +15,7 @@ final class CardPage {
     private let emptyRetry: Widget
     private let certGroup: Widget
     private let certificate = adw_expander_row_new()!
+    private let organizationRow: Widget
     private let issuerRow: Widget
     private let validRow: Widget
     private let serialRow: Widget
@@ -58,6 +59,7 @@ final class CardPage {
             }
             return actionRow(title: title, suffix: [copy], subtitleSelectable: true)
         }
+        organizationRow = field(.cert_label_organization) { controller.selectedCard?.certificate?.organization }
         issuerRow = field(.ui_issuer_2) { controller.selectedCard?.certificate?.issuerName }
         validRow = field(.ui_valid_until) { controller.selectedCard?.certificate?.notAfter.map(Format.longDate) }
         serialRow = field(.ui_serial_number) { controller.selectedCard?.certificate?.serialDecimal }
@@ -66,7 +68,7 @@ final class CardPage {
         readerRow = field(.ui_reader) { controller.selectedCard?.reader }
         addClasses(sha1Row, ["monospace-subtitle"])
         addClasses(sha256Row, ["monospace-subtitle"])
-        for row in [issuerRow, validRow, serialRow, sha1Row, sha256Row, readerRow] {
+        for row in [organizationRow, issuerRow, validRow, serialRow, sha1Row, sha256Row, readerRow] {
             addClasses(row, ["property"])
             adw_expander_row_add_row(certificate.cast(), row)
         }
@@ -153,6 +155,8 @@ final class CardPage {
         adw_preferences_group_set_title(certGroup.cast(), escapeMarkup(localized(.ui_certificate_for_value, cert.holder)))
         let summary = [cert.issuerName, cert.notAfter.map(Format.longDate)].compactMap { $0 }.joined(separator: " · ")
         adw_expander_row_set_subtitle(certificate.cast(), escapeMarkup(summary))
+        setVisible(organizationRow, cert.organization != nil)
+        adw_action_row_set_subtitle(organizationRow.cast(), escapeMarkup(cert.organization ?? ""))
         adw_action_row_set_subtitle(issuerRow.cast(), escapeMarkup(cert.issuerName))
         adw_action_row_set_subtitle(validRow.cast(), cert.notAfter.map(Format.longDate) ?? "—")
         adw_action_row_set_subtitle(serialRow.cast(), escapeMarkup(cert.serialDecimal))

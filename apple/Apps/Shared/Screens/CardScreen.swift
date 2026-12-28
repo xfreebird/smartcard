@@ -425,6 +425,7 @@ struct MobileCertificateFields: View {
 
     var body: some View {
         certificateRow(.ui_holder, cert.holder)
+        if let organization = cert.organization { certificateRow(.cert_label_organization, organization) }
         certificateRow(.ui_issuer, cert.issuerName)
         if let until = cert.notAfter {
             certificateRow(.ui_valid_until, until.formatted(date: .long, time: .omitted))
@@ -450,6 +451,9 @@ struct MacCertificateFields: View {
 
     var body: some View {
         LabeledContent(L10n.text(.ui_holder), value: cert.holder)
+        if let organization = cert.organization {
+            LabeledContent(L10n.text(.cert_label_organization), value: organization)
+        }
         LabeledContent(L10n.text(.ui_issuer), value: cert.issuerName)
         if let until = cert.notAfter {
             LabeledContent(L10n.text(.ui_valid_until), value: until.formatted(date: .long, time: .omitted))

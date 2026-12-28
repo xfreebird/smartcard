@@ -27,6 +27,7 @@ public sealed class LegacyCardDetails
         using var cert = SigningAsn.Certificate(der);
         if (!cert.RawDataMemory.Span.SequenceEqual(der)) throw Invalid();
         _der = der;
+        Organization = CertificateOrganization.Read(cert.SubjectName);
         Holder = cert.GetNameInfo(X509NameType.SimpleName, false);
         (Surname, GivenNames) = NameParts(cert.SubjectName, Holder);
         Subject = cert.Subject;
@@ -40,6 +41,8 @@ public sealed class LegacyCardDetails
     }
 
     public string Holder { get; }
+    public string? Organization { get; }
+    public string? OrganizationName => CertificateOrganization.Display(Organization);
     public string Surname { get; }
     public string GivenNames { get; }
     public string Subject { get; }

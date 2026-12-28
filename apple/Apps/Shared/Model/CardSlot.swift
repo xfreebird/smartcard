@@ -80,6 +80,6 @@ extension SigningService.CertificateSummary {
 
     var signingLabel: String {
         guard isUSBToken else { return holder }
-        return "\(holder) · \(signingExpiry) · \(signingFingerprint)"
+        return [holder, organizationName, signingExpiry, signingFingerprint].compactMap { $0 }.joined(separator: " · ")
     }
 }

@@ -83,7 +83,7 @@ internal sealed class CardWalletView : Grid
     {
         var c = page.Details;
         var source = page.Connected is { } card ? Display(card.Reader) : TextCatalog.Get("HomeCardSaved");
-        return $"{Display(c.Holder)} · {c.NotAfter:dd.MM.yyyy} · SHA-256 {c.Sha256.Substring(0, 16)} · {source}";
+        return $"{Display(c.SigningHolder)} · {c.NotAfter:dd.MM.yyyy} · SHA-256 {c.Sha256.Substring(0, 16)} · {source}";
     }
 
     private void Render()
@@ -461,7 +461,7 @@ internal sealed class CardWalletView : Grid
         }
         else
         {
-            var name = Label(Display(card.Holder), 24, white, 356, true);
+            var name = Label(Display(card.SigningHolder), 24, white, 356, true);
             name.TextWrapping = TextWrapping.Wrap;
             name.MaxHeight = 66;
             var issuer = Label($"{Ui.Translate("Emitent")}  {Display(card.Issuer)}", 14, secondary, 356);

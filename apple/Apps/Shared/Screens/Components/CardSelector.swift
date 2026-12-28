@@ -116,7 +116,8 @@ struct TokenCertificateMenu: View {
         Menu {
             ForEach(slot.tokenCertificates, id: \.der) { certificate in
                 // Native menus can truncate a long name. Put the identifying bytes first.
-                let title = "\(certificate.signingFingerprint) · \(certificate.signingExpiry) · \(certificate.holder)"
+                let title = [certificate.signingFingerprint, certificate.signingExpiry, certificate.holder,
+                             certificate.organizationName].compactMap { $0 }.joined(separator: " · ")
                 Button {
                     model.selectTokenCertificate(certificate, in: slot)
                 } label: {

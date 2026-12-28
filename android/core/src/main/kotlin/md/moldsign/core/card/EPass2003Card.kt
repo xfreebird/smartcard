@@ -120,8 +120,9 @@ internal class EPass2003Card private constructor(
     }
 
     companion object {
-        private val ATR = "3B9F958131FE9F006646530540081871DF000000000053".decodeHex()
-        fun matches(atr: ByteArray?): Boolean = ATR.contentEquals(atr)
+        internal val ATR = "3B9F958131FE9F006646530540081871DF000000000053".decodeHex()
+        internal val TDEA_ATR = "3B9F958131FE9F006646530540301871DF00000000006B".decodeHex()
+        fun matches(atr: ByteArray?): Boolean = ATR.contentEquals(atr) || TDEA_ATR.contentEquals(atr)
         fun acceptsPIN(pin: CharArray): Boolean = pin.size in 4..16 && pin.all { it.code in 0x20..0x7E }
 
         /** Only permit complete SHA-256 and legacy portal SHA-1 DigestInfo values. */

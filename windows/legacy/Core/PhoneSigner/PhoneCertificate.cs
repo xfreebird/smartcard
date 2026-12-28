@@ -7,6 +7,8 @@ public sealed class CertificateSummary
     private readonly LegacyCardDetails _details;
     private CertificateSummary(LegacyCardDetails details) => _details = details;
     public static CertificateSummary FromDer(byte[] der) => new(LegacyCardDetails.FromDer(der));
+    public string? Organization => _details.Organization;
+    public string? OrganizationName => _details.OrganizationName;
     public string CommonName => _details.Holder;
     public string Subject => _details.Subject;
     public string Issuer => _details.Issuer;

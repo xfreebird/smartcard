@@ -10,13 +10,15 @@ namespace MoldSign.Core;
 internal sealed partial class EPass2003Card : IUsbSigningToken
 {
     private static readonly byte[] s_atr = Hex.Decode("3B9F958131FE9F006646530540081871DF000000000053");
+    internal static readonly byte[] TdeaAtr = Hex.Decode("3B9F958131FE9F006646530540301871DF00000000006B");
+    internal static bool IsAes(byte[]? atr) => atr.AsSpan().SequenceEqual(s_atr);
     private static readonly byte[] s_application = Hex.Decode("6F2882023800830220038410454E544552534146452D4553504B00008502007F86089090FF96FFFFFFFF");
     private readonly ICardTransport _transport;
     private readonly IReadOnlyList<EPass2003Objects> _identities;
     private readonly UsbTokenTrust _trust;
     private int _consumed;
 
-    internal static bool Matches(byte[]? atr) => atr.AsSpan().SequenceEqual(s_atr);
+    internal static bool Matches(byte[]? atr) => IsAes(atr) || atr.AsSpan().SequenceEqual(TdeaAtr);
     internal static bool IsValidPin(string pin) =>
         pin is { Length: >= 4 and <= 16 } && pin.All(c => c is >= ' ' and <= '~');
 

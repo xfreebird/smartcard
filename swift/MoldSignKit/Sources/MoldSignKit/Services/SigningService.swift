@@ -22,6 +22,12 @@ public final class SigningService: @unchecked Sendable {
         public var isUSBToken: Bool { isEPass2003 || isIDPrime || isSafeNetClient || isCryptoMateClient }
         public let usesSignaturePIN: Bool
         public let holder: String
+        /// Subject O as issued. MDQSign appends the 13-digit IDNO of the company. nil on a personal certificate.
+        public let organization: String?
+        /// The company for display, without the IDNO.
+        public var organizationName: String? {
+            organization?.replacingOccurrences(of: #"\s+[0-9]{13}$"#, with: "", options: .regularExpression)
+        }
         public let subjectDN: String
         public let issuer: String
         /// Issuer CN for display ("MDQSign").
@@ -91,6 +97,7 @@ public final class SigningService: @unchecked Sendable {
             self.der = der
             holder = Validator.subjectCN(der) ?? "—"
             let subjectDER = try? XAdESSigner.nameDER(der, subject: true)
+            organization = subjectDER.flatMap(X509Name.organization)
             subjectDN = subjectDER.map(X509Name.displayString) ?? ""
             let subject = subjectDER.map(X509Name.attributes) ?? []
             (surname, givenNames) = Self.nameParts(holder: holder,
@@ -113,7 +120,7 @@ public final class SigningService: @unchecked Sendable {
         /// Explicit values (SwiftUI previews, debug demo cards, tests).
         public init(der: Data, holder: String, subjectDN: String, issuer: String, issuerName: String,
                     serialDecimal: String, sha1Hex: String, notAfter: Date?,
-                    surname: String? = nil, givenNames: String? = nil, isEPass2003: Bool = false,
+                    surname: String? = nil, givenNames: String? = nil, organization: String? = nil, isEPass2003: Bool = false,
                     isIDPrime: Bool = false, isSafeNetClient: Bool = false,
                     isCryptoMateClient: Bool = false, usesSignaturePIN: Bool = false) {
             self.isEPass2003 = isEPass2003
@@ -123,6 +130,7 @@ public final class SigningService: @unchecked Sendable {
             self.usesSignaturePIN = usesSignaturePIN
             self.der = der
             self.holder = holder
+            self.organization = organization
             self.subjectDN = subjectDN
             self.issuer = issuer
             self.issuerName = issuerName
@@ -261,7 +269,7 @@ public final class SigningService: @unchecked Sendable {
     }
 
     private static func supportedToken(atr: Data?) -> TokenFamily? {
-        if atr == EPass2003Channel.atr { return .ePass2003 }
+        if EPass2003Channel.supports(atr: atr) { return .ePass2003 }
         if IDPrimeCard.matches(atr) { return .idPrime }
         if let family = TokenRecognizer.family(atr: atr), family.usesInstalledClient { return family }
         return nil
@@ -349,7 +357,11 @@ public final class SigningService: @unchecked Sendable {
         defer { cardLock.unlock() }
         let transport = try PCSCTransport(readerName: reader, exclusive: !family.usesInstalledClient)
         defer { transport.disconnect() }
-        guard Self.supportedToken(atr: transport.atr) == family else { throw CardError.cardChanged }
+        guard Self.supportedToken(atr: transport.atr) == family else {
+            // Same product, another generation: nothing changed in the reader, the driver does not support it.
+            if TokenRecognizer.family(atr: transport.atr) == family { throw UnsupportedTokenError(family: family) }
+            throw CardError.cardChanged
+        }
         transport.unpowerOnDisconnect = !family.usesInstalledClient
         return try body(trustedToken(family, on: transport))
     }
