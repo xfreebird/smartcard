@@ -391,6 +391,9 @@ public sealed partial class SettingsPage : Page
             "about" => AboutCategoryLabel.Text, _ => Loc.Get("SettingsPageTitle/Text")
         };
         SettingsScroll.UpdateLayout();
+        // The selected row is now hidden. Move focus out of that scroll content before
+        // resetting its offset, so WinUI does not bring the old focused row back into view.
+        if (category is not null) SettingsBack.Focus(FocusState.Programmatic);
         SettingsScroll.ChangeView(null, 0, null, disableAnimation: true);
     }
 

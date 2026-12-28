@@ -42,6 +42,17 @@ function Find-Id($parent,[string]$id,[switch]$Visible,[switch]$Gone) {
         if(-not $Gone -and $null -ne $element -and (-not $Visible -or -not $element.Current.IsOffscreen)) {return $element}
         Start-Sleep -Milliseconds 100
     } while(-not $process.HasExited -and [DateTime]::UtcNow -lt $deadline)
+    # Keep the actual failed layout, including whether the control was absent or offscreen.
+    if ($null -ne $process -and -not $process.HasExited) {
+        try {
+            Capture $handle ('failure-' + $id)
+            $elements=$parent.FindAll([System.Windows.Automation.TreeScope]::Descendants,[System.Windows.Automation.Condition]::TrueCondition)
+            $rows=foreach($entry in $elements) {
+                try { @{Id=$entry.Current.AutomationId;Name=$entry.Current.Name;Offscreen=$entry.Current.IsOffscreen;Bounds=$entry.Current.BoundingRectangle.ToString()} } catch {}
+            }
+            $rows|ConvertTo-Json|Set-Content (Join-Path $Output ('failure-'+$id+'.json')) -Encoding UTF8
+        } catch { Write-Warning 'Unable to retain the failed Settings layout.' }
+    }
     throw "Unexpected native UI state for $id (visible=$Visible, dismissed=$Gone)"
 }
 function Capture([IntPtr]$window,[string]$name) {
