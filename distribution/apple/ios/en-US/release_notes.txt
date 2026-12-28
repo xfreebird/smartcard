@@ -1,1 +1,1 @@
-Unlock all available saved card photos and details with one Face ID or Touch ID check per session. Fixes date entry and clarifies card PIN changes versus PINs saved on this device. Experimental USB tokens are enabled by default, including upgrades.
+Adds experimental ePass2003 COS 40 30 18 support and certificate company names, thanks to asimionese. Shows existing PDF signers before signing, with the same checks as Verify. Improves saved-card access and PIN controls. USB token support remains experimental.

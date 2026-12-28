@@ -8407,22 +8407,22 @@
     },
     "file_no_signature": {
       "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "No signature found"
-          }
-        },
         "ro": {
           "stringUnit": {
             "state": "translated",
-            "value": "Nicio semnătură găsită"
+            "value": "Nicio semnătură recunoscută"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "No recognized signature"
           }
         },
         "ru": {
           "stringUnit": {
             "state": "translated",
-            "value": "Подпись не найдена"
+            "value": "Распознанная подпись не найдена"
           }
         }
       }

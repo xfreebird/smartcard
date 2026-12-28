@@ -822,4 +822,7 @@ eSemnBun</value></data>
   <data name="identity_scan_unavailable" xml:space="preserve"><value>Распознавание текста недоступно. Введите данные вручную.</value></data>
   <data name="HomeCardSaved" xml:space="preserve"><value>Сохранённая карта</value></data>
   <data name="HomeCardInsert" xml:space="preserve"><value>Вставьте эту карту в считыватель</value></data>
+  <data name="file_signed_by" xml:space="preserve"><value>Подписано: {0}</value></data>
+  <data name="file_extended_after_signing" xml:space="preserve"><value>данные добавлены после подписания</value></data>
+  <data name="file_no_signature" xml:space="preserve"><value>Распознанная подпись не найдена</value></data>
 </root>

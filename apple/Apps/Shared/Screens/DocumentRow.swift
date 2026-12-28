@@ -29,6 +29,7 @@ struct DocumentRow: View {
     #endif
 
     var body: some View {
+        Group {
         #if os(iOS)
         if dynamicTypeSize.isAccessibilitySize { accessibilityRow }
         else if sizeClass == .compact { compactRow }
@@ -36,6 +37,13 @@ struct DocumentRow: View {
         #else
         standardRow
         #endif
+        }
+        .task(id: item.id) {
+            while !Task.isCancelled {
+                await model.refreshExistingSignatures().value
+                try? await Task.sleep(for: .seconds(2))
+            }
+        }
     }
 
     #if os(iOS)
@@ -51,6 +59,7 @@ struct DocumentRow: View {
                 Spacer(minLength: 0)
                 rowOptions
             }
+            existingSignatures
             selectionTags
             if let error = item.signingError {
                 Label(error, systemImage: "exclamationmark.triangle.fill")
@@ -73,6 +82,7 @@ struct DocumentRow: View {
                 Text(item.sizeText).font(.caption2).foregroundStyle(.secondary).fixedSize()
                 rowOptions
             }
+            existingSignatures.padding(.leading, 28)
             selectionTags.padding(.leading, 28).padding(.bottom, 4)
                 .frame(maxWidth: .infinity, alignment: .leading)
             if let error = item.signingError {
@@ -93,9 +103,7 @@ struct DocumentRow: View {
             VStack(alignment: .leading, spacing: 1) {
                 Text(item.url.lastPathComponent).fixedSize(horizontal: false, vertical: true)
                 Text(item.sizeText).font(.caption).foregroundStyle(.secondary)
-                #if os(macOS)
                 existingSignatures
-                #endif
                 selectionTags.padding(.top, 4).frame(maxWidth: .infinity, alignment: .leading)
                 if let error = item.signingError {
                     Label(error, systemImage: "exclamationmark.triangle.fill")
@@ -109,7 +117,6 @@ struct DocumentRow: View {
 
         }
     }
-    #if os(macOS)
     /// Who already signed this PDF, one line per signature (`Validator.Report.listStatus`).
     @ViewBuilder private var existingSignatures: some View {
         if let reports = model.existingSignatures.reports[item.id] {
@@ -133,7 +140,7 @@ struct DocumentRow: View {
         case (.signed, let signedBy?):
             (text, symbol, tint) = (signedBy, "checkmark.seal.fill", Theme.success)
         case (.extended, let signedBy?):
-            text = signedBy + " · " + L10n.text(.file_extended_after_signing)
+            text = signedBy + " · " + verdict.title + " · " + L10n.text(.file_extended_after_signing)
             (symbol, tint) = ("exclamationmark.triangle.fill", Theme.warning)
         default:
             text = [verdict.title, report.signerLabel].compactMap { $0 }.joined(separator: " · ")
@@ -145,7 +152,6 @@ struct DocumentRow: View {
             Image(systemName: symbol).foregroundStyle(tint)
         }
     }
-    #endif
     private var stampSummary: String {
         item.stamp.map { stamp in
             if stamp.allPages { return L10n.text(.file_stamp_all) }

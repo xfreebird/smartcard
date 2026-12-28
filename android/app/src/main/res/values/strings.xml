@@ -779,4 +779,7 @@ eSemnBun</string>
   <string name="stamp_picture_photo">Alege fotografia…</string>
   <string name="home_card_saved">Card salvat</string>
   <string name="home_card_insert">Introdu acest card în cititor</string>
+  <string name="file_signed_by">Semnat de %1$s</string>
+  <string name="file_extended_after_signing">date adăugate după semnare</string>
+  <string name="file_no_signature">Nicio semnătură recunoscută</string>
 </resources>

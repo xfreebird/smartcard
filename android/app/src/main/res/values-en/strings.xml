@@ -776,4 +776,7 @@ eSemnBun</string>
   <string name="stamp_picture_photo">Choose photo…</string>
   <string name="home_card_saved">Saved card</string>
   <string name="home_card_insert">Insert this card into the reader</string>
+  <string name="file_signed_by">Signed by %1$s</string>
+  <string name="file_extended_after_signing">data added after signing</string>
+  <string name="file_no_signature">No recognized signature</string>
 </resources>

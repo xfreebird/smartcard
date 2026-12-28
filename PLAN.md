@@ -3044,3 +3044,16 @@ Merged into `feature/pdf-stamp-logs-fixes` at the owner's request; the two pull 
 - Port the exact ATR/profile binding, cipher-specific padding/counter and protected replies to Kotlin and C#, including the shared Windows compatibility driver. Preserve certificate binding, experimental opt-out and one attempt with no recovery/retry after PIN submission.
 - Cascade subject organization to certificate displays, selection/consent and browser certificate names on Apple, Android, GNOME and modern/compatibility Windows. Preserve full issued O in details and wire output; shorten display names only.
 - Verification pending: shared AES/TDEA vectors, simulated discovery/signing/refusals, native apps and compatibility Framework builds. No physical token or PIN operations were performed.
+
+### 2026-12-28 — Merge and complete asimionese's contributions
+
+- Squash-merged [#41](https://github.com/xfreebird/smartcard/pull/41) as `c3d87c86` and [#42](https://github.com/xfreebird/smartcard/pull/42) as `82baff1e`. GitHub attributes both verified commits to asimionese. Thanked the contributor on both PRs. The owner requested cancelling the fork CI gate and completing fixes directly on main; the intermediate merges skip CI so the completed integration can run once.
+- COS `40 30 18` now has Swift, Kotlin and C# implementations. The C# driver is shared by Windows 7–8.1; its Framework smoke resources and multi-certificate simulated signing also cover TDEA. Company metadata reaches the separate compatibility certificate, consent, wallet and bridge paths.
+- Propagate the existing-signature queue display to iPhone/iPad, Android, GNOME and both Windows UIs. Add explicit failed-inspection handling and changed-file invalidation; keep one background inspection at a time and retain the Verify verdict. Swift unsigned-addition metadata never promotes an unsigned revision to green.
+- Local checks so far: 42 Swift ePass tests on Apple and portable backends; 46 modern C# ePass tests; seven compatibility ePass checks; Kotlin ePass tests; Android app Kotlin compilation; six Apple queue-policy checks. Additional checks pass: 20 Swift PDF coverage cases, native macOS compilation, Android Kotlin compilation, nine compatibility inspection/ePass checks and 80 modern C# signing/ePass checks. Final native main CI remains pending. No real token or PIN operation was performed.
+- Owner requested a new release replacing unpublished versions and confirmed SimplySign is authenticated. Preserve the signed-in Huawei Chrome session while preparing delivery.
+
+### 2026-12-28 — Prepare eSemnBun 0.2.27
+
+- Owner authorized preparing the next release and replacing unpublished versions, including the separately packaged Windows 7–8.1 installers; SimplySign is authenticated. Marketing versions and RO/EN/RU store notes advance to 0.2.27 with credit to asimionese. Existing public 0.2.26 files remain intact while the replacement is prepared.
+- Final source CI and signed packaging are pending. New store builds must exceed the live uploaded numbers; no review is withdrawn until its replacement artifact is validated and ready. The Huawei Chrome session is kept signed in for its required review-cancellation UI.

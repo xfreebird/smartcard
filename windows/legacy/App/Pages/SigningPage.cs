@@ -20,6 +20,8 @@ internal sealed class SigningPage : StackPanel, IDisposable
         internal readonly long Size = size;
         internal LegacySigningOptions Options = options;
         internal string Error = "";
+        internal string SignatureVersion = "";
+        internal string[] ExistingSignatures = [];
     }
 
     private readonly Window _owner;
@@ -54,6 +56,7 @@ internal sealed class SigningPage : StackPanel, IDisposable
     private XadesPackaging _packaging;
     private PdfSignatureReason _reason = PdfSignatureReason.Standard;
     private string _readerState = Get("Status_NoReader");
+    private bool _inspectingSignatures;
     private bool _polling, _scanning, _refreshRequested, _running, _cancelled, _disposed;
     private CancellationTokenSource? _readerRefresh;
     private Action? _invalidateIdentity;
@@ -268,6 +271,7 @@ internal sealed class SigningPage : StackPanel, IDisposable
 
     private async void Poll(object? sender, EventArgs e)
     {
+        if (!_disposed) await RefreshSignaturePreviews();
         if (!_polling && !_running && !_disposed) await RefreshReadersAsync(false);
     }
 
@@ -671,8 +675,39 @@ internal sealed class SigningPage : StackPanel, IDisposable
         return frame;
     }
 
+    private async Task RefreshSignaturePreviews()
+    {
+        if (_preview || _disposed || _inspectingSignatures) return;
+        _inspectingSignatures = true;
+        var changed = false;
+        try
+        {
+            foreach (var row in _files.ToArray())
+            {
+                if (_disposed) return;
+                if (!string.Equals(Path.GetExtension(row.Path), ".pdf", StringComparison.OrdinalIgnoreCase)) continue;
+                var version = PdfSignatureInspection.Version(row.Path);
+                if (row.SignatureVersion == version) continue;
+                row.ExistingSignatures = [];
+                RenderQueue();
+                IReadOnlyList<VerificationReport>? reports = null;
+                try { reports = await Task.Run(() => PdfSignatureInspection.InspectFile(row.Path)); }
+                catch (Exception error) when (error is IOException or UnauthorizedAccessException or CardException or ArgumentException or System.Security.Cryptography.CryptographicException) { }
+                if (_disposed || !_files.Contains(row) || version != PdfSignatureInspection.Version(row.Path)) continue;
+                row.SignatureVersion = version;
+                if (reports is not null) row.ExistingSignatures = PdfSignatureInspection.Describe(reports,
+                    Get("file_no_signature"), signer => Format("file_signed_by", signer),
+                    verdict => Get(verdict == Verdict.Valid ? "Verdict_Valid" : verdict == Verdict.Invalid ? "Verdict_Invalid" : "Verdict_Unknown"));
+                changed = true;
+            }
+        }
+        finally { _inspectingSignatures = false; }
+        if (changed && !_disposed) RenderQueue();
+    }
+
     private void RenderQueue()
     {
+        _ = RefreshSignaturePreviews();
         _queue.Children.Clear();
         foreach (var row in _files) _queue.Children.Add(FileRow(row));
         _viewport.Visibility = _compact.Visibility = _files.Count != 0 ? Visibility.Visible : Visibility.Collapsed;
@@ -733,6 +768,12 @@ internal sealed class SigningPage : StackPanel, IDisposable
                 new WrapPanel { Margin = new Thickness(0, 5, 0, 0), Children = { chip, stamp } }
             }
         };
+        foreach (var signature in row.ExistingSignatures)
+        {
+            var text = Ui.Text(signature, 12, Ui.Muted);
+            AutomationProperties.SetAutomationId(text, "SignExistingSignatures");
+            body.Children.Add(text);
+        }
         if (row.Error.Length > 0)
         {
             var error = Ui.Text(row.Error, 13, Ui.Danger);

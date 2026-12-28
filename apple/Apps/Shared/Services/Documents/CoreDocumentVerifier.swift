@@ -19,7 +19,9 @@ struct CoreDocumentVerifier: DocumentVerifying {
         let reports = try await Task.detached {
             let data = try Data(contentsOf: url)
             let isPDF = url.pathExtension.lowercased() == "pdf"
-            let initial = service.verify(data, isPDF: isPDF, detached: [:])
+            let initial: [Validator.Report]
+            if isPDF { initial = try PDFSignatureInspection.inspect(data) }
+            else { initial = service.verify(data, isPDF: false, detached: [:]) }
             guard !isPDF else { return initial }
             let names = Set(initial.flatMap(\.missingDetachedReferences))
             let files = DetachedDocumentAccess.companions(named: names, near: url, selected: companions)

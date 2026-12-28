@@ -40,6 +40,14 @@ final class PDFValidationCoverageTests: XCTestCase {
         return try XCTUnwrap(text.replacingCharacters(in: start.upperBound..<end.lowerBound, with: written).data(using: .isoLatin1))
     }
 
+    func testQueueInspectionDoesNotCallUnreadableBytesUnsigned() throws {
+        XCTAssertThrowsError(try PDFSignatureInspection.inspect(Data("not a PDF".utf8)))
+        XCTAssertThrowsError(try PDFSignatureInspection.inspect(Data("%PDF-1.7\n%%EOF".utf8)))
+        let signed = try sign(try Fixtures.data("unsigned.pdf"))
+        XCTAssertEqual(try PDFSignatureInspection.inspect(signed).count, 1)
+        XCTAssertEqual(try PDFSignatureInspection.inspect(try extending(Fixtures.data("unsigned.pdf"), store: false)).count, 0)
+    }
+
     func testASignedFileIsIntactToItsLastByte() throws {
         let signed = try sign(try Fixtures.data("unsigned.pdf"))
         let report = try XCTUnwrap(Validator.validatePDF(signed).first)

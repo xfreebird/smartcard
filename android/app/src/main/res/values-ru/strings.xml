@@ -782,4 +782,7 @@ eSemnBun</string>
   <string name="stamp_picture_photo">Выбрать фото…</string>
   <string name="home_card_saved">Сохранённая карта</string>
   <string name="home_card_insert">Вставьте эту карту в считыватель</string>
+  <string name="file_signed_by">Подписано: %1$s</string>
+  <string name="file_extended_after_signing">данные добавлены после подписания</string>
+  <string name="file_no_signature">Распознанная подпись не найдена</string>
 </resources>

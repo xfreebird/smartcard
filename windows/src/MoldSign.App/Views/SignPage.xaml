@@ -85,7 +85,7 @@
                     <ListView.ItemTemplate>
                         <DataTemplate x:DataType="views:FileRow">
                             <Border BorderBrush="{ThemeResource CardStrokeColorDefaultBrush}" BorderThickness="1" CornerRadius="10" Padding="10" Margin="0,4"><Grid ColumnSpacing="12" RowSpacing="6">
-                                <Grid.RowDefinitions><RowDefinition Height="Auto" /><RowDefinition Height="Auto" /><RowDefinition Height="Auto" /></Grid.RowDefinitions>
+                                <Grid.RowDefinitions><RowDefinition Height="Auto" /><RowDefinition Height="Auto" /><RowDefinition Height="Auto" /><RowDefinition Height="Auto" /></Grid.RowDefinitions>
                                 <Grid.ColumnDefinitions>
                                     <ColumnDefinition Width="Auto" />
                                     <ColumnDefinition Width="*" />
@@ -93,7 +93,7 @@
                                     <ColumnDefinition Width="Auto" />
                                     <ColumnDefinition Width="Auto" />
                                 </Grid.ColumnDefinitions>
-                                <StackPanel Grid.Row="2" Grid.Column="1" Grid.ColumnSpan="4" Spacing="8"
+                                <StackPanel Grid.Row="3" Grid.Column="1" Grid.ColumnSpan="4" Spacing="8"
                                     Visibility="{x:Bind ErrorVisibility, Mode=OneWay}">
                                     <TextBlock AutomationProperties.AutomationId="SignFileError" Text="{x:Bind Error, Mode=OneWay}" TextWrapping="Wrap" Foreground="{ThemeResource DangerBrush}" />
                                 </StackPanel>
@@ -109,6 +109,7 @@
                                     VerticalAlignment="Center"
                                     Style="{StaticResource MsCaptionTextStyle}"
                                     Text="{x:Bind SizeText}" />
+                                <TextBlock Grid.Row="2" Grid.Column="1" Grid.ColumnSpan="4" Text="{x:Bind ExistingSignatures, Mode=OneWay}" TextWrapping="Wrap" Style="{StaticResource MsCaptionTextStyle}" AutomationProperties.AutomationId="SignExistingSignatures" />
                                 <StackPanel Grid.Row="1" Grid.Column="1" Grid.ColumnSpan="3" Orientation="Horizontal" Spacing="6" HorizontalAlignment="Left">
                                     <Border CornerRadius="6" Padding="6,3" Background="{ThemeResource BrandSoftBrush}">
                                         <StackPanel Orientation="Horizontal" Spacing="4"><FontIcon Glyph="&#xE8A5;" FontSize="11" Foreground="{ThemeResource BrandBrush}" /><TextBlock Text="{x:Bind TypeLabel, Mode=OneWay}" FontSize="11" Foreground="{ThemeResource BrandBrush}" /></StackPanel>

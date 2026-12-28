@@ -38,7 +38,7 @@ android {
             "BUILD_NUMBER must be a positive whole number no greater than 2100000000"
         }
         versionCode = buildNumber?.toInt() ?: 2
-        versionName = "0.2.26"
+        versionName = "0.2.27"
         manifestPlaceholders["appLabel"] = "@string/app_name"
     }
 

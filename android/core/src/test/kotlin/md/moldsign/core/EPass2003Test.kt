@@ -403,6 +403,7 @@ class EPass2003Test {
         assertArrayEquals(pdf, result.output.copyOf(pdf.size))
         val report = OfflineValidator().verifyPdf(result.output).single()
         assertTrue(report.signatureOk && report.integrityOk)
+        assertEquals(1, PdfSignatureInspection.inspect(result.output).size)
         assertEquals(false, report.chainOk)
         assertEquals("PAdES-B-T", report.level)
         assertFalse(OfflineValidator().verifyPdf(result.output.changed(10)).single().integrityOk)

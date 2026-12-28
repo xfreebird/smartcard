@@ -1,5 +1,6 @@
 import CAdwaita
 import Foundation
+import MoldSignKit
 
 /// docs/10 §4.2 + §0 "Semnează": card wallet on top (status first, the cards are the selector), drop →
 /// automatic format chips → one primary button; the action bar carries the status light (LNX-09, UX-01/02/07).
@@ -27,6 +28,11 @@ final class SignPage {
     /// In the wallet's place while the card is on a paired phone (PS-12).
     let phonePanel: PhonePanel
 
+    private struct SignaturePreview { let version: String; let reports: [Validator.Report]? }
+    private var signaturePreviews: [UUID: SignaturePreview] = [:]
+    private var signatureRevision = 0
+    private var inspectingSignatures = false
+    private var signatureTimer: DispatchSourceTimer?
     private var filesKey = ""
     private var resultKey = ""
 
@@ -109,6 +115,56 @@ final class SignPage {
         onSignal(choose, "clicked") { [weak self] in self?.pickFiles() }
         addFileDropTarget(root) { paths in controller.addFiles(paths) }
         controller.observe { [weak self] in self?.render() }
+        let timer = DispatchSource.makeTimerSource(queue: .main)
+        timer.schedule(deadline: .now() + 2, repeating: 2)
+        timer.setEventHandler { [weak self] in self?.renderFiles() }
+        timer.resume()
+        signatureTimer = timer
+    }
+
+    deinit { signatureTimer?.cancel() }
+
+    private static func fileVersion(_ url: URL) -> String {
+        guard let attributes = try? FileManager.default.attributesOfItem(atPath: url.path) else { return "unavailable" }
+        return [attributes[.size], attributes[.modificationDate], attributes[.systemFileNumber]].map { String(describing: $0) }.joined(separator: "|")
+    }
+
+    private func refreshExistingSignatures() {
+        let items = controller.isDemo ? [] : controller.signItems.filter { $0.url.pathExtension.lowercased() == "pdf" }
+        let ids = Set(items.map(\.id))
+        signaturePreviews = signaturePreviews.filter { ids.contains($0.key) }
+        guard !inspectingSignatures, let item = items.first(where: { signaturePreviews[$0.id]?.version != Self.fileVersion($0.url) }) else { return }
+        let version = Self.fileVersion(item.url)
+        signaturePreviews[item.id] = SignaturePreview(version: version, reports: nil)
+        signatureRevision += 1
+        inspectingSignatures = true
+        DispatchQueue.global(qos: .utility).async { [weak self] in
+            let reports: [Validator.Report]?
+            do {
+                let size = try item.url.resourceValues(forKeys: [.fileSizeKey]).fileSize ?? 0
+                guard size <= 64 * 1024 * 1024 else { throw CocoaError(.fileReadTooLarge) }
+                reports = try PDFSignatureInspection.inspect(Data(contentsOf: item.url))
+            } catch { reports = nil }
+            DispatchQueue.main.async { [weak self] in
+                guard let self else { return }
+                self.inspectingSignatures = false
+                if self.controller.signItems.contains(where: { $0.id == item.id }), Self.fileVersion(item.url) == version {
+                    self.signaturePreviews[item.id] = SignaturePreview(version: version, reports: reports)
+                    self.signatureRevision += 1
+                } else { self.signaturePreviews[item.id] = nil }
+                self.renderFiles()
+            }
+        }
+    }
+
+    private func existingSignatureLines(_ reports: [Validator.Report]) -> [String] {
+        if reports.isEmpty { return [L10n.text(.file_no_signature)] }
+        return reports.map { report in
+            let verdict = Verdict([SignatureReport(report)])
+            let status = verdict.title
+            guard let signer = PDFSignatureInspection.signerLabel(report) else { return status }
+            return localized(.file_signed_by, signer) + " · " + status
+        }
     }
 
     func setCompact(_ compact: Bool) {
@@ -176,7 +232,8 @@ final class SignPage {
 
     private func renderFiles() {
         let c = controller
-        let key = c.signItems.map { "\($0.id)\($0.format.rawValue)\($0.error ?? "")\(String(describing: $0.stamp))" }.joined() + "\(c.isSigning)"
+        refreshExistingSignatures()
+        let key = String(signatureRevision) + c.signItems.map { "\($0.id)\($0.format.rawValue)\($0.error ?? "")\(String(describing: $0.stamp))" }.joined() + "\(c.isSigning)"
         setVisible(filesGroup, !c.signItems.isEmpty)
         guard key != filesKey else { return }
         filesKey = key
@@ -228,6 +285,9 @@ final class SignPage {
             append(actions, button(L10n.text(.file_remove)) { [weak self] in gtk_popover_popdown(popover.cast()); self?.controller.remove(id) })
             let title = label(item.url.lastPathComponent, wrap: true)
             let details = vbox(spacing: 4, [title, tags]); gtk_widget_set_hexpand(details, 1)
+            if let reports = signaturePreviews[item.id]?.reports {
+                for line in existingSignatureLines(reports) { append(details, label(line, classes: ["dim-label"], wrap: true)) }
+            }
             if let error = item.error { append(details, label(error, classes: ["error"], wrap: true)) }
             let body = hbox(spacing: 8, [details, menu, remove]); margins(body, 12)
             let row = gtk_list_box_row_new()!; gtk_list_box_row_set_child(row.cast(), body)

@@ -780,6 +780,9 @@ enum L10n {
         case identity_unlock_until_lock
         case linux_wallet_saved
         case linux_wallet_insert
+        case file_signed_by
+        case file_extended_after_signing
+        case file_no_signature
     }
     static var language: String?
     static func text(_ key: Key) -> String {
@@ -4673,6 +4676,21 @@ enum L10n {
     "ro": "Introdu acest card în cititor",
     "en": "Insert this card into the reader",
     "ru": "Вставьте эту карту в считыватель"
+  },
+  "file_signed_by": {
+    "en": "Signed by %@",
+    "ro": "Semnat de %@",
+    "ru": "Подписано: %@"
+  },
+  "file_extended_after_signing": {
+    "en": "data added after signing",
+    "ro": "date adăugate după semnare",
+    "ru": "данные добавлены после подписания"
+  },
+  "file_no_signature": {
+    "ro": "Nicio semnătură recunoscută",
+    "en": "No recognized signature",
+    "ru": "Распознанная подпись не найдена"
   }
 }
 """#.utf8)

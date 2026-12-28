@@ -108,22 +108,25 @@ extension PDFStructure {
               let revision = try? PDFStructure(pdf, allowRebuild: false), revision.hasCompleteTrailer,
               revision.origin == origin, let offset = revision.lastXRefOffset, revisionOffsets.contains(offset),
               let root = try? root(), let signedRoot = try? revision.root(), root == signedRoot,
+              generation(of: root.number) == root.generation, revision.generation(of: root.number) == root.generation,
               trailer["/Info"]?.serialized == revision.trailer["/Info"]?.serialized,
               let current = try? catalog(), let signed = try? revision.catalog() else { return false }
         let rest = { (catalog: PDFDict) in PDFDict(catalog.entries.filter { PDFDict.decodedName($0.key) != "/DSS" }) }
         guard current.entries.count - rest(current).entries.count <= 1,
               PDFValue.dict(rest(current)).serialized == PDFValue.dict(rest(signed)).serialized else { return false }
 
-        var added = Set<Int>()
+        var added = Set<Int>(), introduced = Set<Int>()
         for (number, location) in locations where location != revision.locations[number] && number != 0 && number != root.number {
             guard number >= revision.nextObjectNumber, revision.locations[number] == nil else { return false }
+            introduced.insert(number)
             // The cross-reference stream of the update is an object too.
             if case .offset(let offset, _) = location, revisionOffsets.contains(offset) { continue }
             added.insert(number)
         }
         var listed = Set<Int>()
         if let reference = current["/DSS"] {
-            guard let store = (try? resolve(reference))?.dictValue else { return false }
+            guard let store = (try? resolve(reference))?.dictValue,
+                  (try? store.requireUniqueKeys(["/Type", "/Certs", "/OCSPs", "/CRLs"])) != nil else { return false }
             if let number = reference.refValue?.number { listed.insert(number) }
             for entry in store.entries {
                 switch PDFDict.decodedName(entry.key) {
@@ -143,7 +146,7 @@ extension PDFStructure {
         // A signed page could name an object that did not exist yet.
         return revision.locations.keys.allSatisfy { number in
             guard let value = try? revision.object(number) else { return false }
-            return !value.refers(to: added)
+            return !value.refers(to: introduced)
         }
     }
 }

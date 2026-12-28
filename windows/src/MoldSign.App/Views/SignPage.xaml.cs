@@ -32,9 +32,17 @@ public sealed partial class SignPage : Page
         {
             UpdateDocumentsArea();
             UpdateSignButton();
+            _ = RefreshSignaturePreviews();
         };
         Loaded += (_, _) =>
         {
+            _signaturePreviewsActive = true;
+            _signatureTimer ??= DispatcherQueue.CreateTimer();
+            _signatureTimer.Interval = TimeSpan.FromSeconds(2);
+            _signatureTimer.Tick -= OnSignatureTimer;
+            _signatureTimer.Tick += OnSignatureTimer;
+            _signatureTimer.Start();
+            _ = RefreshSignaturePreviews();
             State.PropertyChanged += OnStateChanged;
             Services.Phone.Changed += UpdateSource;
             Services.DetailsChanged += OnDetailsChanged;
@@ -57,6 +65,8 @@ public sealed partial class SignPage : Page
         };
         Unloaded += (_, _) =>
         {
+            _signaturePreviewsActive = false;
+            _signatureTimer?.Stop();
             State.PropertyChanged -= OnStateChanged;
             Services.Phone.Changed -= UpdateSource;
             Services.DetailsChanged -= OnDetailsChanged;
@@ -64,6 +74,36 @@ public sealed partial class SignPage : Page
             _autoUnlock?.Cancel();
             State.WalletChanged -= OnWalletChanged;
         };
+    }
+
+    private Microsoft.UI.Dispatching.DispatcherQueueTimer? _signatureTimer;
+    private bool _signaturePreviewsActive, _inspectingSignatures;
+    private void OnSignatureTimer(Microsoft.UI.Dispatching.DispatcherQueueTimer sender, object args) => _ = RefreshSignaturePreviews();
+
+    private async Task RefreshSignaturePreviews()
+    {
+        if (_inspectingSignatures || !_signaturePreviewsActive || Services.IsDemo) return;
+        _inspectingSignatures = true;
+        try
+        {
+            foreach (var row in Files.ToArray())
+            {
+                if (!_signaturePreviewsActive) return;
+                if (!string.Equals(Path.GetExtension(row.Path), ".pdf", StringComparison.OrdinalIgnoreCase)) continue;
+                var version = PdfSignatureInspection.Version(row.Path);
+                if (version == row.SignatureVersion) continue;
+                row.ExistingSignatures = "";
+                IReadOnlyList<VerificationReport>? reports = null;
+                try { reports = await Task.Run(() => PdfSignatureInspection.InspectFile(row.Path)); }
+                catch (Exception error) when (error is IOException or UnauthorizedAccessException or CardException or ArgumentException or System.Security.Cryptography.CryptographicException) { }
+                if (!_signaturePreviewsActive || !Files.Contains(row) || version != PdfSignatureInspection.Version(row.Path)) continue;
+                row.SignatureVersion = version;
+                if (reports is not null) row.ExistingSignatures = string.Join("\n", PdfSignatureInspection.Describe(reports,
+                    Loc.Get("file_no_signature"), signer => Loc.Format("file_signed_by", signer),
+                    verdict => Loc.Get(verdict == Verdict.Valid ? "Verdict_Valid" : verdict == Verdict.Invalid ? "Verdict_Invalid" : "Verdict_Unknown")));
+            }
+        }
+        finally { _inspectingSignatures = false; }
     }
 
     private static bool s_pairingPreviewShown;

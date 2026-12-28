@@ -36,13 +36,27 @@ final class ExistingSignaturesModelTests: XCTestCase {
         XCTAssertTrue(model.reports.isEmpty)
     }
 
+    func testReplacingAFileWithTheSameQueueIdentityInvalidatesItsPreview() async throws {
+        let url = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString + ".pdf")
+        defer { try? FileManager.default.removeItem(at: url) }
+        try Data("first".utf8).write(to: url)
+        let document = (id: UUID(), url: url)
+        let verifier = RecordingVerifier()
+        let model = ExistingSignaturesModel()
+        await model.update([document], using: verifier).value
+        try Data("replacement with another size".utf8).write(to: url, options: .atomic)
+        await model.update([document], using: verifier).value
+        let reads = await verifier.reads
+        XCTAssertEqual(reads, [url, url])
+    }
+
     func testOnlyATrustedSignatureIsKeptApartFromWhatWasAddedAfterIt() {
         var report = Validator.Report(kind: "PAdES", name: "Signature1", signer: "Test Semnatar",
                                       contentIntact: false, signatureValid: true, chainTrusted: true,
                                       signingTime: "-", timestampTime: nil, level: "PAdES-B-B")
         XCTAssertEqual(report.listStatus, .other, "changed content is not an addition")
         report.unsignedAddition = .validationData
-        XCTAssertEqual(report.listStatus, .signed)
+        XCTAssertEqual(report.listStatus, .extended)
         report.unsignedAddition = .other
         XCTAssertEqual(report.listStatus, .extended)
         report.chainTrusted = false

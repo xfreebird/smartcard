@@ -1,1 +1,1 @@
-Reuse one local authentication across saved card details within your selected unlock period. Change the physical card PIN from Saved cards when its reader is selected. Clearer saved-PIN labels and experimental USB tokens enabled by default on upgrade.
+Adds experimental ePass2003 COS 40 30 18 support and certificate company names, thanks to asimionese. Shows existing PDF signers before signing, with the same checks as Verify. Improves saved-card access and PIN controls. USB token support remains experimental.

@@ -822,4 +822,7 @@ eSemnBun</value></data>
   <data name="identity_scan_unavailable" xml:space="preserve"><value>Recunoașterea textului nu este disponibilă. Introdu datele manual.</value></data>
   <data name="HomeCardSaved" xml:space="preserve"><value>Card salvat</value></data>
   <data name="HomeCardInsert" xml:space="preserve"><value>Introdu acest card în cititor</value></data>
+  <data name="file_signed_by" xml:space="preserve"><value>Semnat de {0}</value></data>
+  <data name="file_extended_after_signing" xml:space="preserve"><value>date adăugate după semnare</value></data>
+  <data name="file_no_signature" xml:space="preserve"><value>Nicio semnătură recunoscută</value></data>
 </root>

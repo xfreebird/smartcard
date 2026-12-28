@@ -127,3 +127,21 @@ renders. A lack of recognized signatures cannot establish that a document was ne
 Swift regression coverage includes `PDFValidationCoverageTests`, `CMSSignerIdentityTests`,
 `OfflinePAdESTests`, `XMLSignatureValidatorTests` and `MCPVerificationTests`. The other cores have
 `OfflineValidatorTest` (Android) and `SigningCoreTests` (Windows).
+
+## Existing signatures in the signing queue
+
+The Sign list names each recognized PDF signer and the certificate company, on Apple, Android,
+GNOME and current/compatibility Windows. The company is display data and never selects a signing
+key. A queued file is inspected without a card or network access. Unreadable or unsupported PDFs
+show no preview; an empty successful inspection says **No recognized signature**, which is not a
+claim that a document was never signed.
+
+The list uses the same integrity/trust verdict as Verify. In particular, unsigned validation-data
+updates do not receive a green whole-file verdict. Swift's `unsignedAddition` remains supplemental
+structural information, not an acceptance exception for SEC-10. Changed-file metadata invalidates
+the cached preview; removed or superseded queue entries cannot receive late results. Providers
+without revision metadata are re-inspected periodically on Android. Signing independently reads
+and signs its actual input; preview results never authorize signing.
+
+The original queue feature and unsigned-addition explanation were contributed by
+[asimionese in PR #42](https://github.com/xfreebird/smartcard/pull/42).

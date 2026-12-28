@@ -325,6 +325,7 @@ fun DocumentRow(doc: PickedDocument, format: SignFormat?, onFormat: ((SignFormat
                         style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                     fileActions()
                 }
+                if (doc.isPdf) ExistingPdfSignatures(doc)
                 FlowRow(Modifier.padding(start = 28.dp, end = 4.dp), horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
                     SelectionTag(format.displayLabel(), if (format == SignFormat.PadesT) Icons.Outlined.PictureAsPdf else Icons.Outlined.Description)
                     stampSummary?.let { SelectionTag(it, Icons.Outlined.Draw, stamp = true, active = hasStamp) }
@@ -345,6 +346,7 @@ fun DocumentRow(doc: PickedDocument, format: SignFormat?, onFormat: ((SignFormat
         supportingContent = {
             Column {
                 if (doc.size >= 0) Text(Formatter.formatShortFileSize(context, doc.size))
+                if (format != null && doc.isPdf) ExistingPdfSignatures(doc)
                 if (format != null) FlowRow(horizontalArrangement=Arrangement.spacedBy(6.dp), verticalArrangement=Arrangement.spacedBy(4.dp)) {
                     SelectionTag(format.displayLabel(), if(format==SignFormat.PadesT) Icons.Outlined.PictureAsPdf else Icons.Outlined.Description)
                     stampSummary?.let { SelectionTag(it,Icons.Outlined.Draw,stamp=true,active=hasStamp) }

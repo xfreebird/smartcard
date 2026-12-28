@@ -13,6 +13,13 @@ namespace MoldSign.App.Views;
 public sealed class FileRow(string path) : INotifyPropertyChanged
 {
     public event PropertyChangedEventHandler? PropertyChanged;
+    internal string SignatureVersion = "";
+    private string _existingSignatures = "";
+    public string ExistingSignatures
+    {
+        get => _existingSignatures;
+        set { _existingSignatures = value; PropertyChanged?.Invoke(this, new(nameof(ExistingSignatures))); }
+    }
     private string _error = "";
     public string Error
     {

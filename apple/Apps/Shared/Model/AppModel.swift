@@ -1204,17 +1204,16 @@ final class AppModel {
         didSet {
             // A changed queue starts a new review context. Keep per-document errors on
             // remaining items, but never carry a previous attempt's banner to new files.
-            guard oldValue.map(\.id) != signItems.map(\.id) else { return }
-            lastError = nil
-            #if os(macOS)
+            if oldValue.map(\.id) != signItems.map(\.id) { lastError = nil }
             let pdfs = demoMode ? [] : signItems.filter { $0.url.pathExtension.lowercased() == "pdf" }
             existingSignatures.update(pdfs.map { ($0.id, $0.url) }, using: documentVerifier)
-            #endif
         }
     }
-    #if os(macOS)
     let existingSignatures = ExistingSignaturesModel()
-    #endif
+    func refreshExistingSignatures() -> Task<Void, Never> {
+        let pdfs = demoMode ? [] : signItems.filter { $0.url.pathExtension.lowercased() == "pdf" }
+        return existingSignatures.update(pdfs.map { ($0.id, $0.url) }, using: documentVerifier)
+    }
     var currentStep: SigningService.Step?
     #if os(macOS) && APP_STORE
     var exportErrors: [URL: String] = [:]
