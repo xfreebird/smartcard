@@ -51,7 +51,7 @@ public sealed class SavedCards(string folder, IPinVault pins, Func<byte[], byte[
     /// <summary>Every known card, those with a certificate first. Reads no PIN and opens no sealed copy.</summary>
     public IReadOnlyList<SavedCard> List()
     {
-        var savedPins = new HashSet<string>(pins.SavedCards(), StringComparer.OrdinalIgnoreCase);
+        var savedPins = new HashSet<string>(pins.SavedCards().Where(id => TokenPinIdentity.Parse(id) is null), StringComparer.OrdinalIgnoreCase);
         var details = new HashSet<string>(Files(DetailsExtension), StringComparer.OrdinalIgnoreCase);
         var ids = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
         var cards = new List<SavedCard>();

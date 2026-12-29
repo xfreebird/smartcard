@@ -474,6 +474,82 @@ class SigningBridgeRoutesTest {
     }
 
     @Test
+    fun mpassSafeNetSha1IsTypedBeforeConsentOrAnySigningSession() {
+        for (signaturePin in listOf(false, true)) {
+            val token = cert.copy(isIDPrime = true, usesSignaturePin = signaturePin)
+            val service = FakeService(token)
+            val asked = IntArray(1)
+            var opened = 0
+            var failure: Throwable? = null
+            val r = SigningBridgeRoutes(service, { listOf(BridgeCard("token", token)) }, askPin(counter = asked),
+                pollTimeoutMs = 10_000, errorMessage = { error ->
+                    failure = error
+                    "mobile signing unavailable; choose another MPass login method"
+                }, withSigningService = { _, _, _, _ -> opened++; error("No signing session may open") })
+                .also { closeables += it }
+            val origin = "https://mpass.gov.md"
+            val body = signBody(data = "fictional login challenge".toByteArray(), contentType = "Text")
+                .replace("PAdES-T", "XAdES-T").replace("SHA256", "SHA-1")
+            val id = sessionOf(r.handle(request("POST", "/sign/data", body = body, origin = origin)))
+            val done = r.handle(request("GET", "/sign/data/PKCS11/$id/Any", origin = origin))
+            assertEquals(400, done.status)
+            val typed = failure as UnsupportedTokenSignatureInput
+            assertEquals(TokenFamily.IDPRIME, typed.family)
+            assertEquals(XadesDigest.SHA1, typed.digest)
+            assertTrue(typed.mpass)
+            assertTrue(done.text().contains("choose another MPass login method"))
+            assertEquals(0, asked[0])
+            assertEquals(0, opened)
+            assertTrue(service.requesters.isEmpty())
+            assertTrue(service.xadesCalls.isEmpty())
+            assertTrue(service.pinsSeen.isEmpty())
+        }
+    }
+
+    @Test
+    fun mpassLimitationRequiresTheExactHttpsOrigin() {
+        val token = cert.copy(isIDPrime = true)
+        val origins = mapOf(
+            "https://mpass.gov.md" to true, "https://MPASS.GOV.MD:443" to true,
+            "http://mpass.gov.md" to false, "https://mpass.gov.md:444" to false,
+            "https://mpass.gov.md.evil.example" to false, "https://mpass.gov.md@evil.example" to false,
+            "https://user@mpass.gov.md" to false, "https://mpass.gov.md/login" to false,
+            "https://mpass.gov.md?login" to false, "https://mpass.gov.md#login" to false,
+            "https://msign.gov.md" to false, "not an origin" to false,
+        )
+        for ((origin, expected) in origins) {
+            var failure: Throwable? = null
+            val r = SigningBridgeRoutes(FakeService(token), { listOf(BridgeCard("token", token)) },
+                Consent { error("No PIN prompt for an unsupported digest") }, pollTimeoutMs = 10_000,
+                errorMessage = { failure = it; "unavailable" }).also { closeables += it }
+            val body = signBody(contentType = "Text").replace("SHA256", "SHA-1")
+            val id = sessionOf(r.handle(request("POST", "/sign/data", body = body, origin = origin)))
+            assertEquals(400, r.handle(request("GET", "/sign/data/PKCS11/$id/Any", origin = origin)).status)
+            assertEquals(origin, expected, (failure as UnsupportedTokenSignatureInput).mpass)
+        }
+    }
+
+    @Test
+    fun mpassEidEpassAndSupportedSafeNetRequestsKeepTheirNormalConsentAndDigest() {
+        val origin = "https://mpass.gov.md"
+        val identities = listOf(cert, cert.copy(isEPass2003 = true), cert.copy(isIDPrime = true),
+            cert.copy(isIDPrime = true, usesSignaturePin = true))
+        for (identity in identities) for (pdf in listOf(false, true)) for (sha1 in listOf(false, true)) {
+            if (identity.isIDPrime && !pdf && sha1) continue // The exact refused case is tested above.
+            val service = FakeService(identity)
+            val asked = IntArray(1)
+            val r = routes(askPin(counter = asked), listOf(BridgeCard("reader", identity)), service)
+            var body = signBody(contentType = if (pdf) "pdf" else "Text")
+            if (sha1) body = body.replace("SHA256", "SHA-1")
+            val id = sessionOf(r.handle(request("POST", "/sign/data", body = body, origin = origin)))
+            assertEquals(200, r.handle(request("GET", "/sign/data/PKCS11/$id/Any", origin = origin)).status)
+            assertEquals(1, asked[0])
+            if (pdf) assertEquals(listOf(origin), service.requesters)
+            else assertEquals(listOf("T/Enveloping/${if (sha1) "SHA1" else "SHA256"}/document.xml"), service.xadesCalls)
+        }
+    }
+
+    @Test
     fun badBodiesAndFilePathRoutes() {
         val r = routes(askPin())
         assertEquals(400, r.handle(request("POST", "/sign/data", body = "not json")).status)

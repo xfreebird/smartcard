@@ -1,7 +1,7 @@
 ---
 hide_table_of_contents: true
 title: Cititoare, tokenuri și adaptoare
-description: Vezi cititorul pentru noua carte de identitate electronică și cinci tokenuri USB experimentale, verifică compatibilitatea și driverele și alege un adaptor USB-C sau Lightning.
+description: Verifică cititorul eID, profilurile native ePass2003 și SafeNet IDPrime acceptate, clienții instalați experimentali și adaptoarele USB-C sau Lightning.
 ---
 
 import DevicesGuide from '@site/src/components/DevicesGuide';

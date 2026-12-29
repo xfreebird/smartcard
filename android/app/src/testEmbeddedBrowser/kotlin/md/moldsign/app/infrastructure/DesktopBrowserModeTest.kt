@@ -3,6 +3,8 @@ package md.moldsign.app.infrastructure
 import android.webkit.WebView
 import androidx.test.core.app.ApplicationProvider
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertTrue
+import org.junit.Assert.assertFalse
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
@@ -49,6 +51,37 @@ class DesktopBrowserModeTest {
             assertEquals("$part in $agent", false, agent.contains(part))
         }
         assertEquals(true, agent.contains("Chrome/142.0.0.0"))
+    }
+
+    @Test
+    fun aSyntheticMpassPageIncludesItsOwnElectronicSignatureChoiceOnlyForTheScopedDesktopRequest() {
+        val settings = WebView(ApplicationProvider.getApplicationContext()).settings
+        settings.userAgentString = "Mozilla/5.0 (Linux; Android 16; wv) Chrome/133.0.0.0 Mobile Safari/537.36"
+        val mode = DesktopBrowserMode(settings)
+        val policy = DesktopLoginPolicy()
+        val list = "https://mpass.gov.md/login/saml"
+        // Fake server fixture: current MPass omits these links from its mobile response.
+        fun serverPage(): String = if (mode.isOn)
+            "<a href='/moldsign/login?authenticationType=MoldSign'>Semnatura Electronica</a>" +
+                "<a href='/moldsign/login?authenticationType=IdCard'>Identity card</a>"
+            else "<a href='/password/login'>Password</a>"
+        assertFalse(serverPage().contains("authenticationType=MoldSign"))
+        policy.started(list)
+        val request = policy.finished(list)
+        assertEquals(DesktopLoginPolicy.Step.RequestDesktop(list), request)
+        mode.enter()
+        val response = serverPage()
+        assertTrue(response.contains("href='/moldsign/login?authenticationType=MoldSign'"))
+        policy.started(list)
+        assertEquals(DesktopLoginPolicy.Step.RestoreStock, policy.finished(list))
+        mode.leave()
+        assertFalse(mode.isOn)
+        // Rendering the received method list retains its genuine URL; no automatic method choice is made.
+        assertTrue(response.contains("Semnatura Electronica"))
+        assertFalse(response.contains("onclick"))
+        assertEquals(DesktopLoginPolicy.Step.None,
+            policy.finished("https://mpass.gov.md/moldsign/login?authenticationType=MoldSign"))
+        assertFalse(mode.isOn)
     }
 
     @Test

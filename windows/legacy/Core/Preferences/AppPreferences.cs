@@ -14,6 +14,12 @@ public sealed class AppPreferences
     [DataMember] public bool OpenOnCard { get; set; }
     [DataMember] public string OutputDirectory { get; set; } = DefaultOutput;
     private bool? _experimentalTokens;
+    private bool? _nativeTokensEnabled;
+    [DataMember] public bool NativeTokensEnabled
+    {
+        get => _nativeTokensEnabled ?? true;
+        set => _nativeTokensEnabled = value;
+    }
     [DataMember] public int NativeTokenDefaultsVersion { get; set; } = 1;
     [DataMember] public bool ExperimentalTokens
     {
@@ -21,14 +27,15 @@ public sealed class AppPreferences
         set => _experimentalTokens = value;
     }
     [DataMember] public bool SafeNetClient { get; set; }
+    [DataMember] public bool SafeNetMpass { get; set; }
     [DataMember] public bool CryptoMateClient { get; set; }
 
     [OnDeserialized]
     private void RestoreClientPermissions(StreamingContext _)
     {
+        _nativeTokensEnabled ??= _experimentalTokens ?? true;
         // DataContractSerializer skips initializers. A missing USB switch enables native drivers only.
         if (_experimentalTokens != true) SafeNetClient = CryptoMateClient = false;
-        if (NativeTokenDefaultsVersion < 1) ExperimentalTokens = true;
         NativeTokenDefaultsVersion = 1;
     }
 

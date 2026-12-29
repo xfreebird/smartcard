@@ -7,7 +7,6 @@ import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.text.TextAutoSize
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.outlined.CalendarToday
 import androidx.compose.material.icons.outlined.Usb
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
@@ -30,7 +29,7 @@ import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.text.rememberTextMeasurer
+import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import md.moldsign.app.R
@@ -87,54 +86,53 @@ fun UsbTokenFace(card: IdentityCardContent, modifier: Modifier = Modifier) {
             }
             Column(Modifier.fillMaxWidth().weight(1f), verticalArrangement = Arrangement.Center) {
                 if (card.hasIdentity) {
-                    Text(card.holder, maxLines = 2, overflow = TextOverflow.Ellipsis,
+                    Text(card.holder, modifier = Modifier.testTag("token.holder"), maxLines = 2, overflow = TextOverflow.Ellipsis,
                         style = TextStyle(color = Color.White, fontWeight = FontWeight.Bold),
-                        autoSize = TextAutoSize.StepBased(font(17), font(24)))
+                        autoSize = TextAutoSize.StepBased(font(17), font(if (card.tokenOrganization != null) 20 else 24)))
+                    card.tokenOrganization?.let { organization ->
+                        Spacer(Modifier.height(unit * 2))
+                        Text(organization, modifier = Modifier.testTag("token.organization"),
+                            style = secondary.copy(color = Color.White, fontWeight = FontWeight.Medium),
+                            maxLines = 1, overflow = TextOverflow.Ellipsis)
+                    }
                     Spacer(Modifier.height(unit * 5))
                     Row(horizontalArrangement = Arrangement.spacedBy(unit * 6), verticalAlignment = Alignment.CenterVertically) {
                         Text(stringResource(R.string.card_issuer), style = secondary, maxLines = 1)
-                        Text(card.issuer, style = secondary.copy(color = Color.White, fontWeight = FontWeight.Medium),
+                        Text(card.issuer, modifier = Modifier.testTag("token.issuer"),
+                            style = secondary.copy(color = Color.White, fontWeight = FontWeight.Medium),
                             maxLines = 1, overflow = TextOverflow.Ellipsis)
                     }
                 } else {
-                    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(unit * 10)) {
-                        Text(stringResource(R.string.token_signing_certificates), modifier = Modifier.weight(1f, fill = false),
-                            style = TextStyle(color = Color.White, fontWeight = FontWeight.Bold),
-                            autoSize = TextAutoSize.StepBased(font(16), font(21)), maxLines = 2)
-                        Box(Modifier.size(unit * 26).background(Color.White.copy(alpha = 0.17f), CircleShape),
-                            contentAlignment = Alignment.Center) {
-                            Text(card.tokenCertificateCount.toString(), style = TextStyle(color = Color.White,
-                                fontWeight = FontWeight.Bold, fontSize = font(15)), maxLines = 1)
-                        }
-                    }
+                    Text(stringResource(R.string.token_certificate_summary, card.tokenCertificateCount),
+                        modifier = Modifier.testTag("token.certificateSummary"),
+                        style = TextStyle(color = Color.White, fontWeight = FontWeight.Bold),
+                        autoSize = TextAutoSize.StepBased(font(16), font(21)), maxLines = 2)
                 }
             }
             Spacer(Modifier.fillMaxWidth().height(1.dp).background(Color.White.copy(alpha = 0.22f)))
             Spacer(Modifier.height(unit * 16))
-            Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+            Row(Modifier.fillMaxWidth().testTag("token.statusPanel"), verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(unit * 12)) {
                 if (card.hasIdentity) {
                     val status = stringResource(if (card.tokenBusy) R.string.step_signing else R.string.card_ready_to_sign)
                     val readyStyle = secondary.copy(color = Color.White, fontWeight = FontWeight.SemiBold)
-                    val expiry = "${stringResource(R.string.cert_label_valid_until)} ${card.validUntil}"
-                    val measure = rememberTextMeasurer()
-                    val fullWidth = measure.measure(status, readyStyle).size.width + measure.measure(expiry, secondary).size.width
-                    // Prefer the full localized label. On a narrow face use a calendar and the entire date.
-                    val fullLabel = fullWidth <= with(density) { (unit * 330).roundToPx() }
-                    Box(Modifier.size(unit * 9).background(if (card.tokenBusy) Color(0xFFFFD16B) else TokenMint, CircleShape))
-                    Spacer(Modifier.width(unit * 8))
-                    Text(status, modifier = Modifier.weight(1f), style = readyStyle,
-                        maxLines = 1, autoSize = TextAutoSize.StepBased(font(10), font(14)))
-                    Spacer(Modifier.width(unit * 6))
-                    if (!fullLabel) {
-                        Icon(Icons.Outlined.CalendarToday, null, modifier = Modifier.size(unit * 14), tint = TokenSecondary)
-                        Spacer(Modifier.width(unit * 5))
+                    Row(Modifier.weight(1f).testTag("token.status").semantics(mergeDescendants = true) {},
+                        verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(unit * 8)) {
+                        Box(Modifier.size(unit * 9).testTag("token.status.dot").clearAndSetSemantics {}
+                            .background(if (card.tokenBusy) Color(0xFFFFD16B) else TokenMint, CircleShape))
+                        Text(status, modifier = Modifier.weight(1f).testTag("token.status.label"), style = readyStyle,
+                            maxLines = 2, autoSize = TextAutoSize.StepBased(font(10), font(14)))
                     }
-                    Text(if (fullLabel) expiry else card.validUntil, style = secondary, maxLines = 1, softWrap = false)
+                    Column(Modifier.testTag("token.expiry"), horizontalAlignment = Alignment.End) {
+                        Text(stringResource(R.string.cert_label_valid_until), style = secondary.copy(fontSize = font(10)), maxLines = 1)
+                        Text(card.validUntil, modifier = Modifier.testTag("token.expiry.value"),
+                            style = secondary.copy(color = Color.White, fontWeight = FontWeight.Medium), maxLines = 1, softWrap = false)
+                    }
                 } else {
                     Icon(Icons.Outlined.Usb, null, modifier = Modifier.size(unit * 17), tint = Color.White)
-                    Spacer(Modifier.width(unit * 6))
-                    Text(card.readerName, style = secondary.copy(color = Color.White, fontWeight = FontWeight.Medium),
-                        maxLines = 1, overflow = TextOverflow.Ellipsis)
+                    Text(card.readerName, modifier = Modifier.weight(1f).testTag("token.deviceName"),
+                        style = secondary.copy(color = Color.White, fontWeight = FontWeight.Medium),
+                        maxLines = 2, overflow = TextOverflow.Ellipsis)
                 }
             }
         }

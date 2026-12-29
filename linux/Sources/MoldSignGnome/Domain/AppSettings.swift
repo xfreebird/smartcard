@@ -13,12 +13,15 @@ struct AppSettings: Codable, Equatable {
     /// A plain start shows the main window. Off: it starts in the background, where the app can run and be
     /// opened again without one (`LaunchWindowPolicy`).
     var showWindowAtLaunch = true
-    /// Native USB profiles are available unless the user disables them.
+    /// Stable native USB support is independent of optional installed token clients.
+    var nativeTokensEnabled = true
     var experimentalTokensEnabled = true
     var nativeTokenDefaultsVersion = 1
     /// Separate opt-ins for each installed desktop token client.
     var safeNetClientEnabled = false
     var cryptoMateClientEnabled = false
+    /// Separate default-off permission for the installed SAC MPass compatibility operation.
+    var safeNetMPassEnabled = false
     /// First-run onboarding (docs/10 §4.7): shown until any dismissal completes it.
     var onboardingCompleted = false
     var theme = "system"
@@ -36,7 +39,7 @@ struct AppSettings: Codable, Equatable {
     var diagnosticLogEnabled = false
 
     private enum CodingKeys: String, CodingKey {
-        case safeNetClientEnabled, cryptoMateClientEnabled, nativeTokenDefaultsVersion
+        case safeNetClientEnabled, cryptoMateClientEnabled, safeNetMPassEnabled, nativeTokenDefaultsVersion, nativeTokensEnabled
         case mcp, browserStampsEnabled, bridgeEnabled, legacyDesktopClientEnabled, runInBackground, showOnCardInsertion, launchAtLogin, showWindowAtLaunch, experimentalTokensEnabled, onboardingCompleted, theme, language, signWithPhone, browserExternal, signatureReason, stampPicture, stampShowsAppName, diagnosticLogEnabled
     }
 
@@ -54,11 +57,12 @@ struct AppSettings: Codable, Equatable {
         launchAtLogin = try values.decodeIfPresent(Bool.self, forKey: .launchAtLogin) ?? false
         showWindowAtLaunch = try values.decodeIfPresent(Bool.self, forKey: .showWindowAtLaunch) ?? true
         let savedTokens = try values.decodeIfPresent(Bool.self, forKey: .experimentalTokensEnabled)
-        let defaultsVersion = try values.decodeIfPresent(Int.self, forKey: .nativeTokenDefaultsVersion) ?? 0
-        experimentalTokensEnabled = defaultsVersion >= 1 ? savedTokens ?? true : true
+        nativeTokensEnabled = try values.decodeIfPresent(Bool.self, forKey: .nativeTokensEnabled) ?? savedTokens ?? true
+        experimentalTokensEnabled = savedTokens ?? true
         // A missing USB preference must never activate a previously dormant client.
         safeNetClientEnabled = try savedTokens == true && values.decodeIfPresent(Bool.self, forKey: .safeNetClientEnabled) == true
         cryptoMateClientEnabled = try savedTokens == true && values.decodeIfPresent(Bool.self, forKey: .cryptoMateClientEnabled) == true
+        safeNetMPassEnabled = try values.decodeIfPresent(Bool.self, forKey: .safeNetMPassEnabled) ?? false
         onboardingCompleted = try values.decodeIfPresent(Bool.self, forKey: .onboardingCompleted) ?? false
         theme = try values.decodeIfPresent(String.self, forKey: .theme) ?? "system"
         language = try values.decodeIfPresent(String.self, forKey: .language) ?? "system"

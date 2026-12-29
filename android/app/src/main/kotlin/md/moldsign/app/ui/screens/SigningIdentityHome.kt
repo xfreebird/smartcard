@@ -44,7 +44,8 @@ import md.moldsign.core.CertificateSummary
 
 /** Only the empty Sign page offers an optional preview. Signing never requests document data. */
 @Composable
-internal fun SigningIdentityHome(vm: MainViewModel, nfc: Boolean, idle: Boolean, onOpenCard: () -> Unit) {
+internal fun SigningIdentityHome(vm: MainViewModel, nfc: Boolean, idle: Boolean, onOpenCard: () -> Unit,
+                                 onOpenTokenPins: () -> Unit = {}) {
     val status by vm.status.collectAsStateWithLifecycle()
     val cards = vm.signCards.collectAsStateWithLifecycle().value
     val saved by vm.savedDetailIds.collectAsStateWithLifecycle()
@@ -68,6 +69,7 @@ internal fun SigningIdentityHome(vm: MainViewModel, nfc: Boolean, idle: Boolean,
     var showing by remember { mutableStateOf(false) }
     var requestedId by remember { mutableStateOf<String?>(null) }
     var publicDetails by remember { mutableStateOf<CertificateSummary?>(null) }
+    var tokenDetails by remember { mutableStateOf<CertificateSummary?>(null) }
     val certificateOnly = (cards.waitingForCard && !hasSaved) ||
         (!vm.identityPreviewAvailable && cards.selected.saved != null && sample == null)
     val canOffer = selected?.isUsbToken != true && (nfc || sample != null || certificateOnly || (vm.identityPreviewAvailable && id != null))
@@ -130,13 +132,15 @@ internal fun SigningIdentityHome(vm: MainViewModel, nfc: Boolean, idle: Boolean,
                 val label = if (face.savedCopy) face.description + ", " + stringResource(R.string.home_card_saved)
                     else face.description
                 val action = active && canOffer && certificate != null && face.tokenBrand == null && face.usbStatus == null
+                val reread = if (certificate?.isUsbToken == true || page.reader?.choices?.any { it.isUsbToken } == true)
+                    R.string.token_reread else R.string.action_reread
                 val tap = when {
                     !active -> Modifier.clickable(enabled = enabled) { choosePage(index) }
                     page.reader?.problem != null -> Modifier.clickable(enabled = enabled,
-                        onClickLabel = stringResource(R.string.action_reread), onClick = vm::rereadCards)
+                        onClickLabel = stringResource(reread), onClick = vm::rereadCards)
                     action -> Modifier.combinedClickable(enabled = eligible, onClick = open,
                         onLongClick = if (page.reader != null && !nfc) vm::rereadCards else null,
-                        onLongClickLabel = stringResource(R.string.action_reread))
+                        onLongClickLabel = stringResource(reread))
                     else -> Modifier
                 }
                 BoxWithConstraints(Modifier.fillMaxWidth()) {
@@ -166,7 +170,14 @@ internal fun SigningIdentityHome(vm: MainViewModel, nfc: Boolean, idle: Boolean,
                     modifier = Modifier.testTag("sign.insertCard"))
             }
         }
-        if (!nfc) CardPinChangeAction(vm, selected, enabled, "sign.changePin")
+        if (!nfc) SigningCardOptions(vm, selected, enabled, onOpenTokenPins) {
+            if (selected?.isUsbToken == true) tokenDetails = selected else open()
+        }
+    }
+    tokenDetails?.let { certificate ->
+        FocusedTaskSheet(stringResource(R.string.token_details), onDismiss = { tokenDetails = null }) {
+            CardDetails(certificate)
+        }
     }
     // Freeze the requested identity while the sheet is open, including while a reader is removed.
     if (showing) {

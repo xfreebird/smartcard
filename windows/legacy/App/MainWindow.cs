@@ -85,8 +85,10 @@ internal sealed partial class MainWindow : Window
             _service.PinVault ??= new LegacyPinVault();
             _service.PinVault.SaveFailed += PinSaveFailed;
         }
+        _service.NativeTokensEnabled = _preferences.NativeTokensEnabled;
         _service.ExperimentalTokens = _preferences.ExperimentalTokens;
         _service.SafeNetClientEnabled = _preferences.ExperimentalTokens && _preferences.SafeNetClient;
+        _service.SafeNetMpassEnabled = _preferences.SafeNetMpass;
         _service.CryptoMateClientEnabled = _preferences.ExperimentalTokens && _preferences.CryptoMateClient;
         Title = "eSemnBun";
         WindowStartupLocation = WindowStartupLocation.CenterScreen;
@@ -145,6 +147,8 @@ internal sealed partial class MainWindow : Window
         _sign = new SigningPage(this, _service, _readers, _preferences, _history, _cards, _preview,
             Notify, Status, SetBusy, VerifyFile, ShowSelectedCard);
         _sign.ShowSavedCard = details => ShowCard(details, false);
+        _sign.ManagePin = ManagePin;
+        _sign.TokenSettingsRequested = () => { _shell.Navigate("settings"); _settings.ShowUsbTokenPins(); };
         _sign.SignerChanged += SignerChanged;
         _settings = new SettingsPage(_preferences, _service, _cards, () => _sign.Selected,
             Notify, AppearanceChanged, ShowCard, _preview)
@@ -207,7 +211,7 @@ internal sealed partial class MainWindow : Window
     }
 
     private void Status(string text) =>
-        _shell.SetStatus(text, text == Get("Status_Ready") ? Ui.Success : Ui.Muted);
+        _shell.SetStatus(text, text == Get("Status_Ready") || text == Get("Wallet_StatusReady") ? Ui.Success : Ui.Muted);
 
     private void SetBusy(bool busy)
     {
@@ -441,6 +445,7 @@ internal sealed partial class MainWindow : Window
         {
             _bridge ??= new LegacyBridgeHost(_service, ApproveBrowser);
             _bridge.ApproveCancellable = ApproveBrowser;
+            _bridge.ApproveMpassSacCancellable = ApproveBrowser;
             _bridge.ApprovePhone = ApprovePhone;
             _bridge.ApprovePhoneCancellable = ApprovePhone;
             _bridge.TryBeginRequest = () => !Dispatcher.HasShutdownStarted &&
@@ -515,7 +520,8 @@ internal sealed partial class MainWindow : Window
                     (website.Scheme == "https" || website.Scheme == "http")
                     ? "web:" + website.GetLeftPart(UriPartial.Authority) : null;
                 return ApprovalWindow.Request(this, certificate, [item], destination, origin,
-                    vault: _service.PinVault, cancellation: cancellation, trustScope: scope);
+                    vault: _service.PinVault, cancellation: cancellation,
+                    trustScope: options.UsesMpassSac ? null : scope, usesMpassSac: options.UsesMpassSac);
             }
             finally { _approving = false; }
         });

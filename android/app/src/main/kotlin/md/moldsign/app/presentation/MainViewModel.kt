@@ -69,6 +69,8 @@ import md.moldsign.core.CardError
 import md.moldsign.core.ReaderSlot
 import md.moldsign.core.WalletCard
 import md.moldsign.core.savedPinAction
+import md.moldsign.app.pin.pinAccountId
+import md.moldsign.app.pin.invalidatesSavedPin
 import md.moldsign.core.Document
 import md.moldsign.core.SignFormat
 import md.moldsign.core.ValidationReport
@@ -211,8 +213,10 @@ class MainViewModel @JvmOverloads constructor(
     private val previewReader = CardPreviewReader(container)
     val savedPinIds = (if (container.isDemo) kotlinx.coroutines.flow.flowOf(emptySet()) else container.pinVault.accounts)
         .stateIn(viewModelScope, SharingStarted.Eagerly, emptySet())
+    internal val savedTokenCards = (if (container.isDemo) kotlinx.coroutines.flow.flowOf(emptyList()) else container.pinVault.tokens)
+        .stateIn(viewModelScope, SharingStarted.Eagerly, emptyList())
     private val identityChanges = kotlinx.coroutines.sync.Mutex()
-    private val _pendingPinSave = MutableStateFlow<md.moldsign.app.application.PinToSave?>(null)
+    private val _pendingPinSave = container.pendingPinSave
     val pendingPinSave = _pendingPinSave.asStateFlow()
     val browserNfc get() = container.browserNfc
     fun identifyBrowserCard() {
@@ -240,6 +244,13 @@ class MainViewModel @JvmOverloads constructor(
             container.browserNfc.setEnabled(method == SigningMethod.NFC)
             if (method == SigningMethod.Reader) defaultCardId.value?.let(::selectMatchingReader)
         }
+    }
+
+    /** A user-selected USB attach launch opens its signing workspace without interrupting a live operation. */
+    internal fun readerAttached() {
+        if (working.value || container.busy.value) return
+        selectSigningMethod(SigningMethod.Reader)
+        showSignEvents.trySend(Unit)
     }
 
     @Volatile private var choseAnotherCard = false
@@ -390,13 +401,17 @@ class MainViewModel @JvmOverloads constructor(
             document
         }
 
-    suspend fun setCardPin(activity: FragmentActivity, id: String, pin: CharArray): Boolean {
+    /** Call when opening a credential form, before it presents PIN input or waits for the owner. */
+    internal fun pinSaveAuthority(): (String) -> Boolean = container.pinVault.authorizeSave()
+
+    suspend fun setCardPin(activity: FragmentActivity, id: String, pin: CharArray,
+                           approval: (String) -> Boolean = pinSaveAuthority()): Boolean {
         try {
-            if (container.isDemo || pin.size !in 4..8 || pin.any { it !in '0'..'9' }) return false
+            if (!approval(id) || container.isDemo || pin.size !in 4..8 || pin.any { it !in '0'..'9' }) return false
             return identityChanges.withLock {
                 val card = findCertificate(id)?.takeUnless { it.isUsbToken } ?: return@withLock false
                 // Explicit setup only stores the PIN. It must never consume an attempt on the card.
-                if (!container.pinVault.save(activity, id, pin, text(R.string.pin_remember), card.commonName))
+                if (!container.pinVault.save(activity, id, pin, text(R.string.pin_remember), card.commonName, approval))
                     return@withLock false
                 directory.save(card)
             }
@@ -415,21 +430,24 @@ class MainViewModel @JvmOverloads constructor(
 
     fun forgetPin(id: String) {
         if (container.isDemo || container.busy.value) return
+        container.pinVault.revokeSave(id)
         runJob(busyLight = false) { identityChanges.withLock { deletePin(id) } }
     }
 
     suspend fun useSavedPin(activity: androidx.fragment.app.FragmentActivity, prompt: md.moldsign.app.application.ConsentBroker.PendingConsent) {
-        val certificate = prompt.request.certificate?.takeUnless { it.isUsbToken } ?: return
+        val certificate = prompt.request.certificate ?: return
         if (container.isDemo) return
-        val pin = runCatching { container.pinVault.load(activity, certificate.sha1Hex, text(R.string.pin_use_saved), certificate.commonName) }.getOrNull()
-        if (pin != null) prompt.answer(ConsentResult.Pin(pin))
+        val pin = runCatching { container.pinVault.load(activity, certificate, text(R.string.pin_use_saved),
+            certificate.commonName, prompt::permitsSavedPin) }.getOrNull()
+        if (pin != null) prompt.answerSaved(pin)
     }
     suspend fun savePin(activity: androidx.fragment.app.FragmentActivity, pending: md.moldsign.app.application.PinToSave) {
         try {
             identityChanges.withLock {
-                if (_pendingPinSave.value === pending && !container.isDemo && !pending.certificate.isUsbToken &&
-                    container.pinVault.save(activity, pending.certificate.sha1Hex, pending.pin,
-                        text(R.string.pin_remember), pending.certificate.commonName)) {
+                if (_pendingPinSave.value === pending && !container.isDemo &&
+                    container.pinVault.save(activity, pending.certificate, pending.pin,
+                        text(R.string.pin_remember), pending.certificate.commonName,
+                        { account -> _pendingPinSave.value === pending && pending.approval(account) })) {
                     directory.save(pending.certificate)
                 }
             }
@@ -467,7 +485,8 @@ class MainViewModel @JvmOverloads constructor(
      * the card must not leave between them. Nothing is retried. A PIN saved for this card follows the PIN that
      * signs: replaced after a confirmation, deleted when that is not possible. Both arrays are wiped.
      */
-    suspend fun changeCardPin(activity: FragmentActivity, card: WalletCard, current: CharArray, new: CharArray): PinChangeOutcome {
+    suspend fun changeCardPin(activity: FragmentActivity, card: WalletCard, current: CharArray, new: CharArray,
+                              approval: (String) -> Boolean = pinSaveAuthority()): PinChangeOutcome {
         val kept = new.copyOf() // the service wipes what it is given; a saved PIN needs the new one afterwards
         try {
             try {
@@ -485,9 +504,9 @@ class MainViewModel @JvmOverloads constructor(
                     if (!isCurrentPinChangeCard(card)) throw CardError.NoCard()
                     container.changeCardPin(current, new, card) { _pinChangeStep.value = it }
                 }
-                return PinChangeOutcome.Changed(status, followSavedPin(activity, md.moldsign.core.SavedPinAction.REPLACE, kept, certificate))
+                return PinChangeOutcome.Changed(status, followSavedPin(activity, md.moldsign.core.SavedPinAction.REPLACE, kept, certificate, approval))
             } catch (e: md.moldsign.core.PinChangeError) {
-                return PinChangeOutcome.Stopped(e, followSavedPin(activity, e.savedPinAction, kept, certificate))
+                return PinChangeOutcome.Stopped(e, followSavedPin(activity, e.savedPinAction, kept, certificate, approval))
             } catch (e: CancellationException) {
                 throw e
             } catch (e: Exception) {
@@ -510,21 +529,24 @@ class MainViewModel @JvmOverloads constructor(
 
     /** Only a card that already has a saved PIN gets the new one saved; a PIN that cannot be replaced is deleted. */
     private suspend fun followSavedPin(activity: androidx.fragment.app.FragmentActivity, action: md.moldsign.core.SavedPinAction,
-                                       new: CharArray, certificate: CertificateSummary): md.moldsign.core.SavedPinAction {
-        if (action == md.moldsign.core.SavedPinAction.KEEP || container.isDemo) return md.moldsign.core.SavedPinAction.KEEP
+                                       new: CharArray, certificate: CertificateSummary,
+                                       approval: (String) -> Boolean): md.moldsign.core.SavedPinAction {
+        if (!approval(certificate.sha1Hex) || action == md.moldsign.core.SavedPinAction.KEEP || container.isDemo) return md.moldsign.core.SavedPinAction.KEEP
         discardPendingPin(certificate.sha1Hex)
         if (certificate.sha1Hex !in savedPinIds.value) return md.moldsign.core.SavedPinAction.KEEP
         return identityChanges.withLock {
             val replaced = action == md.moldsign.core.SavedPinAction.REPLACE && runCatching {
-                container.pinVault.save(activity, certificate.sha1Hex, new, text(R.string.pin_remember), certificate.commonName)
+                container.pinVault.save(activity, certificate.sha1Hex, new, text(R.string.pin_remember), certificate.commonName, approval)
             }.getOrDefault(false)
-            if (replaced) md.moldsign.core.SavedPinAction.REPLACE
+            if (!approval(certificate.sha1Hex)) md.moldsign.core.SavedPinAction.KEEP
+            else if (replaced) md.moldsign.core.SavedPinAction.REPLACE
             else { container.pinVault.delete(certificate.sha1Hex); md.moldsign.core.SavedPinAction.DELETE }
         }
     }
 
     fun forgetCard(id: String) {
         if (container.isDemo || working.value || container.busy.value) return
+        container.pinVault.revokeSave(id)
         runJob(busyLight = false) {
             forgetIdentity(id)
             _message.value = UiMessage.Text(R.string.card_forgotten)
@@ -549,7 +571,7 @@ class MainViewModel @JvmOverloads constructor(
     }
 
     private fun discardPendingPin(id: String) {
-        _pendingPinSave.value?.takeIf { it.certificate.sha1Hex == id }?.let { pending ->
+        _pendingPinSave.value?.takeIf { it.certificate.pinAccountId == id }?.let { pending ->
             if (_pendingPinSave.compareAndSet(pending, null)) pending.pin.fill('\u0000')
         }
     }
@@ -559,9 +581,9 @@ class MainViewModel @JvmOverloads constructor(
     var browserStampsEnabled: Boolean
         get() = container.stampBroker.enabled
         set(value) { container.stampBroker.enabled = value }
-    var experimentalTokensEnabled: Boolean
-        get() = container.experimentalTokens
-        set(value) { container.experimentalTokens = value }
+    var nativeTokensEnabled: Boolean
+        get() = container.nativeTokensEnabled
+        set(value) { container.nativeTokensEnabled = value }
 
     /** Written into PDF signatures made in the app without a stamp; a stamp carries its own (Settings). */
     var signatureReason: md.moldsign.core.PdfSignatureReason
@@ -1036,12 +1058,13 @@ documents.copy(source, target)
                 else signDocuments.execute(items, card!!.readerId, certificate!!, consent, emit)
                 successfulCertificate?.let { cert ->
                     container.consentBroker.afterSuccess(cert)?.let { candidate ->
-                        _pendingPinSave.value?.pin?.fill('\u0000')
-                        _pendingPinSave.value = candidate
+                        container.offerPinSave(candidate)
                     }
                 }
-            } catch (error: CardError.WrongPin) {
-                attemptedCertificate?.takeUnless { it.isUsbToken }?.sha1Hex?.let { identityChanges.withLock { deletePin(it) } }
+            } catch (error: Exception) {
+                if (error.invalidatesSavedPin) attemptedCertificate?.pinAccountId?.let { account ->
+                    identityChanges.withLock { deletePin(account) }
+                }
                 throw error
             } finally { container.consentBroker.discardRemembered() }
             if (!container.isDemo && _signedResults.value.size == items.size && _signItems.value.isEmpty()) {
@@ -1211,7 +1234,7 @@ documents.copy(source, target)
         container.nfc.cancel()
         container.consentBroker.cancelPending()
         container.consentBroker.discardRemembered()
-        _pendingPinSave.value?.pin?.fill('\u0000')
+        container.discardPendingPinSave()
         super.onCleared()
     }
 

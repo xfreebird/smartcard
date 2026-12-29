@@ -18,7 +18,7 @@ Read and save a photo, manage your PIN or forget a card.
 
 Signing and reading your photo are separate actions. You can sign without scanning the back. Reading the photo and personal details never needs the signing PIN.
 
-Open **Preferences → Signing → Saved cards**. Choose a card you used for signing or select **Add card** with the card in a connected reader. Check the name and certificate before you continue.
+Open **Preferences → Cards and devices**. Choose a card you used for signing or select **Add card** with the card in a connected reader. Check the name and certificate before you continue.
 
 <GuideScreenshot src="/img/guide/linux/en/saved-pins.png" alt="Saved cards" caption="Saved cards" steps={[{"text": "Choose View details to unlock a saved photo.", "x": 18, "y": 28}]} />
 
@@ -47,3 +47,17 @@ You can unlock the saved copy without the card. Copy individual values or export
 Deleting the saved PIN leaves the card and photo in place. Deleting the saved copy removes the photo and personal details. Removing the entire card also clears its saved PIN and associated data on this device. Signed documents and exported photos stay where you saved them.
 
 To choose a preferred card, open its menu and set it as the default. If the system keyring is locked, unlock it before saving a PIN.
+
+### Saved USB token PINs
+
+When protected storage is available, saving a native token PIN is optional and off until you choose it. The saved credential belongs to the exact token, certificate and PIN role: **User PIN** and **Signature PIN** stay separate even if their values happen to match. Choose the correct role and certificate before approving. A dedicated signature PIN signs one document per operation. Manage or remove saved token PINs on the **USB tokens** settings page, including when the token is disconnected. Removing a saved PIN leaves the token PIN unchanged.
+
+The PIN is stored in Secret Service only after a successful signature. Reuse requires explicit local confirmation; it does not promise a separate operating-system unlock prompt.
+
+### Installed-client PINs
+
+Where protected storage is available, desktop installed-client prompts also offer a choice to save the PIN. It is stored only after a successful operation with a verified signature. These entries stay separate from native token PINs and roles. Reuse does not bypass request approval or protected retrieval. The SAC MPass candidate remains release-gated and has its own entry; every sign-in still needs fresh consent and protected retrieval.
+
+### Change the eID PIN
+
+For an eligible eID in a reader connected to this device, open the selected card’s **Card options → Change PIN**. This action is also available from its settings or details. Token PIN changes are not available in eSemnBun.

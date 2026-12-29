@@ -27,6 +27,7 @@ struct ChangePINView: View {
     @State private var repeated = ""
     @State private var running = false
     @State private var outcome: PINChangeOutcome?
+    @State private var saveAuthority: AppModel.PINSaveAuthority?
     @FocusState private var focus: Field?
     private enum Field { case current, new, repeated }
 
@@ -39,8 +40,12 @@ struct ChangePINView: View {
     }
 
     private var canSubmit: Bool {
-        !running && model.canChangeCardPIN(for: card) && CardPINRules.isChangeableCurrent(current) &&
+        !running && authorityIsCurrent && model.canChangeCardPIN(for: card) && CardPINRules.isChangeableCurrent(current) &&
             CardPINRules.isValidNew(new) && new == repeated && new != current
+    }
+
+    private var authorityIsCurrent: Bool {
+        saveAuthority.map { model.pinSaveAuthorityIsCurrent($0, for: card.certificate) } ?? false
     }
 
     var body: some View {
@@ -110,8 +115,11 @@ struct ChangePINView: View {
             }
         }
         .formStyle(.grouped)
-        .onAppear { focus = .current }
-        .onChange(of: !running && model.pinChangeCard != card, initial: true) { _, stale in
+        .onAppear {
+            if saveAuthority == nil { saveAuthority = model.pinSaveAuthority(for: card.certificate) }
+            focus = .current
+        }
+        .onChange(of: !running && (model.pinChangeCard != card || (saveAuthority != nil && !authorityIsCurrent)), initial: true) { _, stale in
             // The operation itself makes the reader busy. Keep its result visible.
             guard stale else { return }
             focus = nil
@@ -181,12 +189,13 @@ struct ChangePINView: View {
     }
 
     private func submit() {
-        guard canSubmit else { return }
+        guard canSubmit, let saveAuthority else { return }
         focus = nil
         running = true
         outcome = nil
         Task {
-            let result = await model.changeCardPIN(for: card, current: current, new: new)
+            let result = await model.changeCardPIN(for: card, current: current, new: new, authority: saveAuthority,
+                onPINStorageAuthorityChanged: { self.saveAuthority = $0 })
             running = false
             outcome = result
             if result.isFinal {

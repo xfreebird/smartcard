@@ -8,6 +8,7 @@ final class SimulatedIDPrime: CardTransport {
     let readerName = "Simulated IDPrime"
     var atr: Data?
     var usesPCSCT0 = false
+    var isLocalReader = false
     var files: [UInt16: Data] = [:]
     var fciOverride: Data?
     var allowIsolation = true

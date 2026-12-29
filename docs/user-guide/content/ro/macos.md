@@ -13,11 +13,17 @@ macOS 15+. Pentru semnare ai nevoie de cartea de identitate și de PIN-ul de sem
 
 Instalează eSemnBun din Mac App Store ori deschide [fișierul DMG](/downloads/), trage eSemnBun în Aplicații și deschide copia instalată. Ambele ediții includ MCP. Pentru comenzi în terminal, instalează [CLI separat](./macos-cli.md).
 
-Pentru a semna, ai nevoie de macOS 15 sau mai nou, de un act de identitate electronic acceptat și de PIN-ul său de semnare. Pentru **Cititor de carduri**, conectează la Mac un cititor USB compatibil, cu un adaptor USB-C dacă este necesar. Pentru **Telefon**, asociază un telefon care poate folosi cardul prin NFC sau printr-un cititor compatibil.
+Pentru a semna, ai nevoie de macOS 15 sau mai nou, de un act de identitate electronic acceptat și de PIN-ul său de semnare. Pentru **Cititor de carduri sau token USB**, conectează la Mac un cititor USB compatibil, cu un adaptor USB-C dacă este necesar. Pentru **Telefon**, asociază un telefon care poate folosi cardul prin NFC sau printr-un cititor compatibil.
 
 Atât ediția Mac App Store, cât și ediția independentă detectează cititoarele USB compatibile și cardurile introduse cât timp eSemnBun este pornit. Ediția Mac App Store permite și folosirea site-urilor compatibile într-un browser extern; Browser-ul integrat este opțional.
 
 <GuideScreenshot src="/img/guide/macos/ro/connect.png" alt="Instalează aplicația și conectează cititorul" steps={[{"x": 5, "y": 12, "text": "Deschide Semnează în bara laterală."}, {"x": 59, "y": 26, "text": "Conectează cititorul USB. Ecranul se schimbă după detectarea lui."}]} />
+
+### Tokenuri USB în 0.2.28
+
+Profilurile native ePass2003 și SafeNet eToken IDPrime compatibile, inclusiv dispozitivele Fusion compatibile, pot semna direct. Verifică [profilurile și limitele](/devices/); numele modelului nu confirmă suportul. În **Semnează**, alege **Cititor de carduri sau token USB**, conectează tokenul și selectează certificatul de semnare exact înainte de a continua.
+
+Dacă este ales **Telefon**, treci la **Cititor de carduri sau token USB** pentru un token conectat la acest calculator. Lasă tokenul conectat până la finalizarea semnării.
 
 ## Introdu cardul
 
@@ -27,7 +33,7 @@ Certificatul se citește fără PIN. Așteaptă afișarea titularului și a expi
 
 ## Alege identitatea și verifică certificatul
 
-Verifică numele și certificatul cardului ales pentru semnare. Pe card apare o siluetă până când citești sau deblochezi fotografia. În **Setări → Carduri salvate** poți consulta alt card fără a schimba selecția pentru semnare. Pentru a reciti cardul, așteaptă încheierea operațiunii curente și folosește butonul din dreapta sus sau meniul contextual al cardului.
+Verifică numele și certificatul cardului ales pentru semnare. Pe card apare o siluetă până când citești sau deblochezi fotografia. În **Setări → Carduri și tokenuri → Dispozitive conectate** poți consulta alt card sau token fără a schimba selecția pentru semnare. Pentru a reciti cardul, așteaptă încheierea operațiunii curente și folosește butonul din dreapta sus sau meniul contextual al cardului.
 
 <GuideScreenshot src="/img/guide/macos/ro/cards-current.png" alt="Deschide Card în bara laterală pentru a verifica titularul și certificatul de semnare." steps={[{"text": "Deschide Card în bara laterală pentru a verifica titularul și certificatul de semnare.", "x": 10, "y": 31}, {"text": "Deschide Certificat de semnare pentru a verifica data expirării.", "x": 63, "y": 22}]} />
 
@@ -157,19 +163,25 @@ Navighează la autentificarea/semnarea cu act electronic a serviciului. Citește
 
 <GuideScreenshot src="/img/guide/macos/ro/consent.png" alt="Verifică fiecare cerere de semnare de pe site" steps={[{"x": 51, "y": 20, "text": "Confirmă site-ul exact care cere semnătura."}, {"x": 49, "y": 54, "text": "Derulează toate documentele și confirmă cardul și formatul."}, {"x": 81, "y": 92, "text": "Alege Semnează numai pentru cererea așteptată sau Refuză pentru anulare."}]} />
 
+### Salvarea PIN-urilor tokenurilor USB
+
+În aplicațiile candidate de pe platformele acceptate, solicitarea de PIN din aplicație pentru cererile web ePass2003 native oferă salvare opțională când este disponibilă stocarea protejată, ca la semnarea PDF. Fiecare cerere web USB necesită în continuare consimțământ nou și acces protejat la PIN-ul salvat. Aplicația stochează un PIN nou introdus în browser doar după reușita operației corespunzătoare și verificarea semnăturii. Acceptanța dedicată pentru acest flux extins rămâne în așteptare.
+
+Calea desktop SafeNet MPass rămâne o integrare candidată, încă indisponibilă într-o versiune lansată. Când este disponibilă stocarea protejată, salvarea opțională folosește o înregistrare separată de PIN-urile și rolurile PDF native, doar după o operație reușită a cărei semnătură este verificată de eSemnBun. Fiecare autentificare necesită în continuare consimțământ nou și acces protejat. SAC compatibil rămâne o instalare separată, cu activare explicită. iOS și Android nu pot folosi această integrare desktop.
+
 ## Configurează limba, aspectul și descoperirea în sistem
 
 În **Setări → General**, activează **Mod demonstrativ** și confirmă pentru a încerca aplicația cu carduri fictive și documente de exemplu. Rezultatele sunt simulări și nu reprezintă semnături valide. Dezactivează-l înainte de a semna cu propriul card. Tot aici poți schimba limba și aspectul aplicației.
 
-În secțiunea **Semnare**, alege **Cititor de carduri** sau **Telefon** lângă **Carduri și cititoare**. Deschide **Carduri și cititoare** pentru a folosi același selector și a verifica starea conexiunii. Dacă alegi **Telefon** fără să ai încă un telefon asociat, fereastra se deschide automat pentru a putea conecta unul.
+Deschide **Setări → Carduri și tokenuri**. Alege **Dispozitive conectate** ca să vezi un card sau un token, să salvezi PIN-ul ori să asociezi un telefon. În **Tokenuri USB** gestionezi suportul și PIN-urile tokenurilor salvate. **Cărți de identitate salvate** conține actele păstrate pe acest Mac; folosește **Adaugă o carte de identitate** pentru a înregistra unul.
 
 În **Setări → Ștampilă** poți activa și **Arată ștampila la semnarea pe site-uri**. Semnarea pe site-uri folosește motivul standard.
 
 Pentru descoperirea Spotlight/Siri activează Găsește documentele semnate în Siri și Spotlight. Sunt expuse numai numele și datele PDF/XML-urilor semnate, lizibile și deținute de aplicație. Conținutul, identitatea din certificat și PIN-ul nu sunt indexate. În ediția independentă, fișierele arbitrare de lângă originale nu sunt eligibile; sunt eligibile numai importurile deținute de aplicație. Dezactivează opțiunea pentru eliminarea indexului.
 
-<GuideScreenshot src="/img/guide/macos/ro/settings.png" alt="Configurări generale" caption="Configurări generale" steps={[{"text": "Deschide Carduri și cititoare ca să verifici conexiunea.", "x": 14, "y": 15}]} />
+<GuideScreenshot src="/img/guide/macos/ro/settings.png" alt="Configurări generale" caption="Aspectul anterior al configurărilor generale" steps={[{"text": "Alege limba și aspectul în General.", "x": 92, "y": 34.6}]} />
 
-Alege un card în [**Configurări → Carduri salvate**](./macos/saved-cards.md) pentru a verifica certificatul, a adăuga fotografia sau a gestiona PIN-ul salvat. Poți sări peste fotografie și să semnezi imediat.
+Alege un card în [**Setări → Carduri și tokenuri → Cărți de identitate salvate**](./macos/saved-cards.md) pentru a verifica certificatul, a adăuga fotografia sau a gestiona datele salvate. Pentru a vedea un card sau token conectat, a salva PIN-ul ori a asocia un telefon, deschide **Dispozitive conectate** în aceeași filă.
 
 ### Personalizează ștampila
 
@@ -179,11 +191,17 @@ Deschide secțiunea **Ștampilă** din setări. Alege stema, opțiunea fără im
 
 ### Verifică cititorul
 
-În **Diagnosticare**, folosește raportul dispozitivului ca să verifici cititorul fără PIN. Recunoașterea experimentală identifică tokenurile USB, dar nu activează semnarea cu ele. Verifică raportul înainte de a-l trimite.
+În **Diagnosticare**, folosește raportul dispozitivului ca să verifici un cititor sau token fără PIN. Raportul identifică dispozitivele; semnarea necesită un profil acceptat și un certificat eligibil. Verifică raportul înainte de a-l trimite.
 
 Dacă problema apare doar uneori, activează **Jurnal de diagnosticare** în aceeași secțiune, reproduce problema o dată și oprește înregistrarea. Verifică jurnalul înainte să îl trimiți. Îl poți șterge tot aici.
 
 <GuideScreenshot src="/img/guide/macos/ro/diagnostics.png" alt="Diagnosticare în setările generale" caption="Diagnosticare în setările generale" steps={[{"text": "Verifică cititorul cu ajutorul raportului dispozitivului.", "x": 23, "y": 87}]} />
+
+### Tokenuri USB în 0.2.28
+
+Deschide **Setări → Carduri și tokenuri → Tokenuri USB**. Opțiunea stabilă **Tokenuri USB** controlează profilurile native separat de clienții instalați opționali. Este activă la o instalare nouă și păstrează o dezactivare explicită anterioară după actualizare. ePass2003 și IDPrime native nu necesită opțiunea experimentală.
+
+Pe edițiile desktop compatibile, **Software client instalat** conține activări experimentale separate pentru profilul original SafeNet Java și ACS CryptoMate64. Software-ul compatibil trebuie să fie deja instalat. Când este disponibilă stocarea protejată, aceste căi oferă alegerea de a salva PIN-ul. Acesta se stochează doar după o operație reușită cu semnătură verificată. PIN-urile clienților salvate rămân separate de PIN-urile și rolurile tokenurilor native.
 
 ## Folosește Scurtături și Siri
 
@@ -336,7 +354,7 @@ Telefonul asociat folosește cardul tău și transmite semnătura prin Bluetooth
 
 Activează Bluetooth pe ambele dispozitive. Pe iPhone sau pe telefonul Android ai nevoie de eSemnBun și de NFC sau de un cititor compatibil.
 
-1. Alege **Telefon** în bara de instrumente din **Semnează** sau în **Setări → General → Semnare**. Același selector apare și în **Carduri și cititoare**. Dacă nu ai un telefon asociat, alegerea din **General** deschide automat **Carduri și cititoare**. Apasă **Conectează un telefon…** și permite accesul la Bluetooth dacă ți se cere.
+1. Alege **Telefon** în bara de instrumente din **Semnează** sau deschide **Setări → Carduri și tokenuri → Dispozitive conectate** și alege **Telefon**. Apasă **Conectează un telefon…** și permite accesul la Bluetooth dacă ți se cere.
 2. Computerul afișează un cod de conectare. Pe iPhone, deschide Camera, îndreapt-o spre cod și deschide legătura eSemnBun. Pe Android, deschide eSemnBun, apoi **Setări → Semnează pe un computer → Conectează un computer** și scanează codul acolo. Codul este valabil cinci minute și poate fi folosit o singură dată.
 3. Confirmă pe telefon, apoi tastează pe telefon cele șase cifre pe care computerul le afișează acum. Conectează doar un telefon pe care îl ții în mână.
 4. Ține eSemnBun deschis pe telefon cât semnezi. Linia de stare de sub card trece de la **Deschide eSemnBun pe ‹telefon›** la **‹telefon› este conectat**. Cardul afișat este cel ales pe telefon.
@@ -358,9 +376,9 @@ Poți semna fără a scana versoul cardului. Pentru citirea fotografiei și a da
 
 ### Adaugă un card sau fotografia și datele sale
 
-După ce semnezi cu succes folosind un cititor conectat la acest Mac, cardul apare în **Setări → Carduri salvate**, chiar dacă nu salvezi PIN-ul. Semnarea prin telefon nu adaugă automat cardul pe Mac.
+După ce semnezi cu succes folosind un cititor conectat la acest Mac, cardul apare în **Setări → Carduri și tokenuri → Cărți de identitate salvate**, chiar dacă nu salvezi PIN-ul. Semnarea prin telefon nu adaugă automat cardul pe Mac.
 
-Pentru a înregistra un card fără să semnezi, apasă **Adaugă un card**. Dacă apare deja în listă și nu are fotografie, extinde-l și apasă **Adaugă date**. În ambele cazuri poți alege **Cititor de carduri** sau **Telefon**. Alegerea schimbă metoda de semnare în toată aplicația. Nu ai nevoie de PIN-ul de semnare.
+Pentru a înregistra un card fără să semnezi, apasă **Adaugă o carte de identitate**. Dacă apare deja în listă și nu are fotografie, extinde-l și apasă **Adaugă date**. În ambele cazuri poți alege **Cititor de carduri** sau **Telefon**. Alegerea schimbă metoda de semnare în toată aplicația. Nu ai nevoie de PIN-ul de semnare.
 
 **Cititor de carduri**
 
@@ -371,8 +389,8 @@ Pentru a înregistra un card fără să semnezi, apasă **Adaugă un card**. Dac
 **Telefon**
 
 1. Ține eSemnBun deschis pe telefonul asociat. Așteaptă stabilirea conexiunii și verifică ce card este selectat pe telefon. Mac-ul folosește certificatul de semnare transmis de telefon prin conexiunea activă.
-2. Pentru a înregistra un card nou, apasă **Adaugă un card**. Mac-ul salvează doar certificatul de semnare și închide fereastra. Fotografia și PIN-ul rămân pe telefon.
-3. Pentru a vedea apoi fotografia, extinde acel card în **Carduri salvate**. Dacă ai deja o copie pe Mac, alege **Previzualizare** și deblocheaz-o. În caz contrar, apasă **Adaugă date** și alege **Telefon**.
+2. Pentru a înregistra un card nou, apasă **Adaugă o carte de identitate**. Mac-ul salvează doar certificatul de semnare și închide fereastra. Fotografia și PIN-ul rămân pe telefon.
+3. Pentru a vedea apoi fotografia, extinde acel card în **Cărți de identitate salvate**. Dacă ai deja o copie pe Mac, alege **Previzualizare** și deblocheaz-o. În caz contrar, apasă **Adaugă date** și alege **Telefon**.
 4. Pentru a solicita copia salvată pe iPhone, alege **Preia datele de pe iPhone**. Pe iPhone, verifică numele Mac-ului, aprobă transferul și autentifică-te.
 
 Dacă ai citit cipul sau ai primit o copie de pe iPhone, verifică rezultatul. Alege **Salvează fotografia și datele** doar dacă vrei o copie protejată în Portchei pe acest Mac.
@@ -383,7 +401,7 @@ Dacă ai citit cipul sau ai primit o copie de pe iPhone, verifică rezultatul. A
 
 - La **Fotografie și date**, apasă **Previzualizare** pentru a deschide copia salvată fără a citi cipul. Folosește Touch ID sau parola Mac-ului când ți se cere. Poți deschide copia fără cardul fizic, chiar dacă aplicația afișează doar identificatorul cardului.
 - Pentru o nouă citire, introdu același card, deschide detaliile din fila **Card** și alege **Citește de pe cip**. Aplicația poate folosi numărul documentului, data nașterii și data expirării din copia deblocată, fără să mai scanezi spatele cardului.
-- Pentru a salva un **PIN pentru semnare** pe acest Mac, alege **Cititor de carduri**. Introdu cardul corespunzător, apasă **Salvează PIN-ul** și introdu PIN-ul de două ori. Când semnezi prin **Telefon**, PIN-ul rămâne pe telefon.
+- Pentru a salva un **PIN pentru semnare** pe acest Mac, deschide **Setări → Carduri și tokenuri → Dispozitive conectate**, selectează cardul corespunzător și apasă **Salvează PIN-ul**. Introdu PIN-ul de două ori. Când semnezi prin **Telefon**, PIN-ul rămâne pe telefon.
 
 Apasă **…** lângă numele cardului pentru a deschide **Opțiuni pentru card**. Alege ce vrei să ștergi și confirmă.
 
@@ -396,6 +414,20 @@ Dacă ai salvat mai multe PIN-uri, sub listă apare **Șterge toate PIN-urile**.
 
 ### Alege cât timp rămân deblocate datele
 
-În partea de jos a paginii **Setări → Carduri salvate**, la **Păstrează datele deblocate**, alege **Cere de fiecare dată**, 1, 5, 15, 30 sau 60 de minute ori **Până la blocarea Mac-ului**. Intervalul implicit este de 15 minute de la prima deblocare a fiecărui card. Redeschiderea copiei nu prelungește intervalul. **Blochează acum** blochează toate copiile salvate. Setarea nu deblochează PIN-ul de semnare.
+În partea de jos a paginii **Setări → Carduri și tokenuri → Cărți de identitate salvate**, la **Păstrează datele deblocate**, alege **Cere de fiecare dată**, 1, 5, 15, 30 sau 60 de minute ori **Până la blocarea Mac-ului**. Intervalul implicit este de 15 minute de la prima deblocare a fiecărui card. Redeschiderea copiei nu prelungește intervalul. **Blochează acum** blochează toate copiile salvate. Setarea nu deblochează PIN-ul de semnare.
 
 <GuideScreenshot src="/img/guide/macos/ro/identity.png" alt="Fotografia și datele documentului" caption="Fotografia și datele documentului" steps={[{"text": "Compară data expirării documentului cu data de pe card.", "x": 79, "y": 51}]} />
+
+### PIN-uri de token USB salvate
+
+Când este disponibilă stocarea protejată, salvarea PIN-ului unui token nativ este opțională și rămâne dezactivată până o alegi. Datele salvate aparțin tokenului, certificatului și rolului PIN exact: **PIN utilizator** și **PIN de semnare** rămân separate chiar dacă valorile coincid. Verifică rolul și certificatul înainte de aprobare. Un PIN separat de semnare permite un document per operație. Gestionează sau șterge PIN-urile tokenurilor din pagina **Tokenuri USB** a setărilor, inclusiv cu tokenul deconectat. Ștergerea unui PIN salvat nu schimbă PIN-ul tokenului.
+
+Deschide **Setări → Carduri și tokenuri → Dispozitive conectate** pentru a salva PIN-ul din detaliile tokenului conectat sau salvează-l după o semnare reușită. Un PIN salvat manual este marcat neverificat până este acceptat de token într-o semnătură reușită. Reutilizarea necesită autentificarea pe dispozitiv.
+
+### PIN-uri pentru clienți instalați
+
+Când este disponibilă stocarea protejată, solicitările clienților desktop instalați oferă și ele alegerea de a salva PIN-ul. Acesta se stochează doar după o operație reușită cu semnătură verificată. Înregistrările rămân separate de PIN-urile și rolurile tokenurilor native. Reutilizarea nu omite aprobarea cererii sau accesul protejat. Integrarea SAC MPass candidată nu este încă disponibilă într-o versiune lansată și are propria înregistrare; fiecare autentificare necesită consimțământ nou și acces protejat.
+
+### Schimbă PIN-ul eID
+
+Pentru un eID eligibil aflat într-un cititor conectat la acest dispozitiv, deschide **Opțiuni card → Schimbă PIN-ul** pentru cardul selectat. Acțiunea este disponibilă și din setările sau detaliile sale. Schimbarea PIN-ului tokenurilor nu este disponibilă în eSemnBun.

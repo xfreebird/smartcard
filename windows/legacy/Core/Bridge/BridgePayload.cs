@@ -11,10 +11,16 @@ namespace MoldSign.Core;
 internal sealed record BridgePayload(byte[] Data, LegacySigningOptions Options, byte[]? Certificate,
     string? CertificateId, string? CertificateSha256 = null, string XadesAlgorithm = "SHA-256")
 {
+    internal bool HasPinField { get; init; }
+    internal bool CanonicalMpassJson { get; init; }
+    internal string WireContentType { get; init; } = "";
+    internal string WirePackaging { get; init; } = "";
+    internal string WireFormat { get; init; } = "";
+    internal string WireAlgorithm { get; init; } = "";
     private const int BodyLimit = 64 * 1024 * 1024;
     private const string Policy = "1.2.498.3.32.1.1";
 
-    internal LegacyCertificate Select(IReadOnlyList<LegacyCertificate> cards)
+    internal LegacyCertificate Select(IReadOnlyList<LegacyCertificate> cards, bool allowMpassSac = false)
     {
         // Every supplied selector must agree. The vendor's SHA-1 ID can only confirm
         // an already unique choice, never resolve a duplicate or select on its own.
@@ -26,7 +32,8 @@ internal sealed record BridgePayload(byte[] Data, LegacySigningOptions Options, 
         if (matches.Length != 1 || (CertificateId != null &&
             !matches[0].Details.Sha1.Equals(CertificateId, StringComparison.OrdinalIgnoreCase)))
             throw new InvalidDataException("Select an available signing certificate.");
-        if (matches[0].Family != null && XadesAlgorithm != "SHA-256")
+        if (matches[0].Family is not (null or TokenFamily.EPass2003) && XadesAlgorithm != "SHA-256" &&
+            !(allowMpassSac && matches[0].Family == TokenFamily.IdPrime && !matches[0].UsesSignaturePin))
             throw new InvalidDataException("This token requires SHA-256.");
         return matches[0];
     }
@@ -53,7 +60,8 @@ internal sealed record BridgePayload(byte[] Data, LegacySigningOptions Options, 
                     MaxDepth = 4, MaxStringContentLength = BodyLimit, MaxNameTableCharCount = 4096
                 }, null);
             var fields = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
-            ReadFields(reader, xml, fields, certificate: false);
+            var hasPinField = false;
+            ReadFields(reader, xml, fields, ref hasPinField, certificate: false);
             if (reader.MoveToContent() != XmlNodeType.None) throw Invalid();
             fields.TryGetValue("contentType", out var type);
             var selector = CreateSelector(fields, string.Equals(type, "Pdf", StringComparison.OrdinalIgnoreCase) ||
@@ -61,7 +69,8 @@ internal sealed record BridgePayload(byte[] Data, LegacySigningOptions Options, 
             if (!fields.TryGetValue("data", out var document)) throw Invalid();
             var data = Convert.FromBase64String(document);
             if (data.Length == 0) throw Invalid();
-            return selector with { Data = data };
+            return selector with { Data = data, HasPinField = hasPinField,
+                CanonicalMpassJson = !xml && contentType.Split(';')[0].Trim().Equals("application/json", StringComparison.OrdinalIgnoreCase) };
         }
         catch (Exception e) when (e is XmlException or SerializationException or FormatException or
                                   ArgumentException or InvalidOperationException)
@@ -98,7 +107,11 @@ internal sealed record BridgePayload(byte[] Data, LegacySigningOptions Options, 
             "SHA-1" or "SHA1" => pdf ? "SHA-256" : "SHA-1",
             _ => throw Invalid()
         };
-        return new BridgePayload([], options, certificate, id, sha256, algorithm);
+        return new BridgePayload([], options, certificate, id, sha256, algorithm)
+        {
+            WireContentType = Field("contentType", ""), WirePackaging = Field("signatureType", ""),
+            WireFormat = Field("signFormat", ""), WireAlgorithm = Field("algorithm", "")
+        };
     }
 
     internal static bool IsMetadata(string key) => key is "label" or "providerid" or "policy" or
@@ -106,7 +119,7 @@ internal sealed record BridgePayload(byte[] Data, LegacySigningOptions Options, 
 
     // CLR 4's JSON reader exposes JSON as an XML stream. Restrict both encodings
     // to scalar fields and a single nested certificate object. No recursive tree load.
-    private static void ReadFields(XmlReader reader, bool xml, Dictionary<string, string> fields, bool certificate)
+    private static void ReadFields(XmlReader reader, bool xml, Dictionary<string, string> fields, ref bool hasPinField, bool certificate)
     {
         if (reader.MoveToContent() != XmlNodeType.Element || reader.IsEmptyElement ||
             (!xml && reader.GetAttribute("type") != "object")) throw Invalid();
@@ -120,12 +133,13 @@ internal sealed record BridgePayload(byte[] Data, LegacySigningOptions Options, 
             {
                 // A portal may leave its initially null object beside a flat selector.
                 if (xml ? reader.IsEmptyElement : reader.GetAttribute("type") == "null") reader.Skip();
-                else ReadFields(reader, xml, fields, certificate: true);
+                else ReadFields(reader, xml, fields, ref hasPinField, certificate: true);
                 continue;
             }
             var key = name.ToLowerInvariant();
             if (key is "pin" or "requester" or "signaturereference" || IsMetadata(key))
             {
+                if (key == "pin") hasPinField = true;
                 // Skip untrusted metadata, including any web-page PIN, without retaining the value.
                 if (reader.IsEmptyElement) reader.Read();
                 else

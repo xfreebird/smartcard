@@ -20,6 +20,22 @@ public final class SigningService: @unchecked Sendable {
         /// Used only to compare desktop selections across sessions. Never included in bridge responses.
         private(set) var tokenBinding: Int?
         public var isUSBToken: Bool { isEPass2003 || isIDPrime || isSafeNetClient || isCryptoMateClient }
+
+        /// A protected credential belongs to the complete certificate, native driver and PIN role.
+        /// Existing eID accounts remain shared by reader and NFC. Installed clients use separate app-managed accounts.
+        public var savedPINCredentialID: String? {
+            guard !isSafeNetClient, !isCryptoMateClient,
+                  !(isEPass2003 && isIDPrime), !usesSignaturePIN || isIDPrime else { return nil }
+            if !isUSBToken { return sha1Hex.isEmpty ? nil : sha1Hex }
+            guard !der.isEmpty else { return nil }
+            if isEPass2003 { return "token-v1:epass2003:user:" + der.sha256().hexString.lowercased() }
+            if isIDPrime {
+                return "token-v1:idprime:" + (usesSignaturePIN ? "signature:" : "user:") + der.sha256().hexString.lowercased()
+            }
+            return nil
+        }
+
+        public var supportsSavedPIN: Bool { savedPINCredentialID != nil }
         public let usesSignaturePIN: Bool
         public let holder: String
         /// Subject O as issued. MDQSign appends the 13-digit IDNO of the company. nil on a personal certificate.
@@ -172,12 +188,42 @@ public final class SigningService: @unchecked Sendable {
     private let cacheLock = NSLock()
     private let optionsLock = NSLock()
     private var tokensEnabled = false
+    private var nativeEnabled = true
+    private var mpassEnabled = false
+    private var mpassRevision: UInt64 = 0
+    // A provider cannot be swapped after the owner approves an operation.
+    let idPrimeMPassProvider: IDPrimeMPassProvider?
+
+    /// Explicit permission for a separate installed-client MPass operation.
+    /// This never enables the native USB driver or the original Java token driver.
+    public var safeNetMPassEnabled: Bool {
+        get { optionsLock.withLock { mpassEnabled } }
+        set {
+            optionsLock.withLock {
+                if newValue != mpassEnabled { mpassRevision &+= 1 }
+                mpassEnabled = newValue
+            }
+        }
+    }
+
+    var idPrimeMPassRevision: UInt64? {
+        optionsLock.withLock { nativeEnabled && mpassEnabled ? mpassRevision : nil }
+    }
     private var clientEnabled = false
     private var cryptoMateEnabled = false
 
-    /// The apps apply their native USB preference (on by default). The bare service and CLI require opt-in.
-    /// Only discovery and signing accept the supported STISC USB tokens. Other recognized
-    /// profiles never enter the eID authentication path while the switch is enabled.
+    /// Stable native USB support defaults on for API and CLI callers. Apps apply their saved choice.
+    public var nativeTokensEnabled: Bool {
+        get { optionsLock.withLock { nativeEnabled } }
+        set {
+            optionsLock.withLock {
+                if newValue != nativeEnabled { mpassRevision &+= 1 }
+                nativeEnabled = newValue
+            }
+        }
+    }
+
+    /// Opt-in for experimental profiles and installed clients, independent of the stable native setting.
     public var experimentalTokens: Bool {
         get { optionsLock.lock(); defer { optionsLock.unlock() }; return tokensEnabled }
         set { optionsLock.lock(); tokensEnabled = newValue; optionsLock.unlock() }
@@ -206,21 +252,32 @@ public final class SigningService: @unchecked Sendable {
 
     private func tokenEnabled(_ family: TokenFamily) -> Bool {
         optionsLock.withLock {
-            guard tokensEnabled else { return false }
             switch family {
-            case .safeNetJava: return clientEnabled
-            case .cryptoMate64: return cryptoMateEnabled
-            case .ePass2003, .idPrime: return true
+            case .safeNetJava: return tokensEnabled && clientEnabled
+            case .cryptoMate64: return tokensEnabled && cryptoMateEnabled
+            case .ePass2003, .idPrime: return nativeEnabled
             }
         }
     }
     private var certificatesByReader: [String: [CertificateSummary]] = [:]
 
     private let tokenIssuers: [Data]?
-    public init() { tokenIssuers = nil }
+    public init() {
+        tokenIssuers = nil
+        #if os(macOS)
+        idPrimeMPassProvider = MacIDPrimeMPassProvider()
+        #elseif os(Linux)
+        idPrimeMPassProvider = LinuxIDPrimeMPassProvider()
+        #else
+        idPrimeMPassProvider = nil
+        #endif
+    }
 
     /// Fixture issuers are internal. The shared service always uses the pinned MDQSign chain.
-    init(tokenIssuers: [Data]) { self.tokenIssuers = tokenIssuers }
+    init(tokenIssuers: [Data], mpassProvider: IDPrimeMPassProvider? = nil) {
+        self.tokenIssuers = tokenIssuers
+        idPrimeMPassProvider = mpassProvider
+    }
 
     #if os(macOS) || os(Linux)
     /// Keep synthetic client sessions off PC/SC and bind the fixture to its intended family.
@@ -282,7 +339,6 @@ public final class SigningService: @unchecked Sendable {
         progress?(.connecting)
         let log = DiagnosticLog.shared
         let started = Date()
-        let enabled = experimentalTokens
         do {
             let transport = try transportFactory(reader)
             defer { transport.disconnect() }
@@ -293,7 +349,7 @@ public final class SigningService: @unchecked Sendable {
             }
             let result: T
             if let family = Self.supportedToken(atr: atr) {
-                guard enabled, tokenEnabled(family), route != .eid else { throw UnsupportedTokenError(family: family) }
+                guard tokenEnabled(family), route != .eid else { throw UnsupportedTokenError(family: family) }
                 guard route == .automatic || route == .token(family) else { throw CardError.cardChanged }
                 if family.usesInstalledClient, let reader, !reader.utf8.elementsEqual(transport.readerName.utf8) {
                     throw CardError.cardChanged
@@ -302,7 +358,7 @@ public final class SigningService: @unchecked Sendable {
                 result = try body(trustedToken(family, on: transport))
             } else {
                 if case .token = route { throw CardError.cardChanged }
-                if enabled, let family = TokenRecognizer.family(atr: atr) {
+                if let family = TokenRecognizer.family(atr: atr) {
                     throw UnsupportedTokenError(family: family)
                 }
                 let card = CosmoXCard(transport: transport)
@@ -355,7 +411,15 @@ public final class SigningService: @unchecked Sendable {
         guard tokenEnabled(family), !reader.isEmpty else { throw UnsupportedTokenError(family: family) }
         cardLock.lock()
         defer { cardLock.unlock() }
-        let transport = try PCSCTransport(readerName: reader, exclusive: !family.usesInstalledClient)
+        // GNOME's monitor and the macOS SAC extension keep shared handles to IDPrime.
+        // Choose the mode up front. A shared native session requires the transaction
+        // checked by prepareForTokenSigning below, including before discovery.
+        #if os(Linux)
+        let exclusive = false
+        #else
+        let exclusive = !family.usesInstalledClient && family != .idPrime
+        #endif
+        let transport = try PCSCTransport(readerName: reader, exclusive: exclusive)
         defer { transport.disconnect() }
         guard Self.supportedToken(atr: transport.atr) == family else {
             // Same product, another generation: nothing changed in the reader, the driver does not support it.
@@ -363,11 +427,20 @@ public final class SigningService: @unchecked Sendable {
             throw CardError.cardChanged
         }
         transport.unpowerOnDisconnect = !family.usesInstalledClient
+        if !family.usesInstalledClient { try transport.prepareForTokenSigning() }
         return try body(trustedToken(family, on: transport))
     }
 
     public func usbTokenCertificates(reader: String, family: TokenFamily) throws -> [CertificateSummary] {
         try withUSBToken(reader: reader, family: family) { try $0.certificates() }
+    }
+
+    /// Explicit local operation only. Never part of reader enumeration, signing or the bridge.
+    func ePass2003UserPINLimit(reader: String, expectedCertificate: Data) throws -> TokenPINRetries {
+        try withUSBToken(reader: reader, family: .ePass2003) { token in
+            guard case let .ePass2003(card) = token else { throw CardError.cardChanged }
+            return try card.readUserPINLimit(reader: reader, certificate: expectedCertificate)
+        }
     }
 
     /// The live certificate selects the PIN prompt. A true value means the dedicated signature PIN.

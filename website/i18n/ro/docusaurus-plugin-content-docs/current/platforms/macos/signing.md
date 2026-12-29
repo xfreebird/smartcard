@@ -72,7 +72,7 @@ Telefonul asociat folosește cardul tău și transmite semnătura prin Bluetooth
 
 Activează Bluetooth pe ambele dispozitive. Pe iPhone sau pe telefonul Android ai nevoie de eSemnBun și de NFC sau de un cititor compatibil.
 
-1. Alege **Telefon** în bara de instrumente din **Semnează** sau în **Setări → General → Semnare**. Același selector apare și în **Carduri și cititoare**. Dacă nu ai un telefon asociat, alegerea din **General** deschide automat **Carduri și cititoare**. Apasă **Conectează un telefon…** și permite accesul la Bluetooth dacă ți se cere.
+1. Alege **Telefon** în bara de instrumente din **Semnează** sau deschide **Setări → Carduri și tokenuri → Dispozitive conectate** și alege **Telefon**. Apasă **Conectează un telefon…** și permite accesul la Bluetooth dacă ți se cere.
 2. Computerul afișează un cod de conectare. Pe iPhone, deschide Camera, îndreapt-o spre cod și deschide legătura eSemnBun. Pe Android, deschide eSemnBun, apoi **Setări → Semnează pe un computer → Conectează un computer** și scanează codul acolo. Codul este valabil cinci minute și poate fi folosit o singură dată.
 3. Confirmă pe telefon, apoi tastează pe telefon cele șase cifre pe care computerul le afișează acum. Conectează doar un telefon pe care îl ții în mână.
 4. Ține eSemnBun deschis pe telefon cât semnezi. Linia de stare de sub card trece de la **Deschide eSemnBun pe ‹telefon›** la **‹telefon› este conectat**. Cardul afișat este cel ales pe telefon.

@@ -137,7 +137,7 @@ struct SignScreen: View {
                     Button { presentedSetting = .details } label: {
                         Label(L10n.text(.ui_signing_certificate), systemImage: "checkmark.seal")
                     }
-                    .accessibilityLabel(L10n.text(.card_details_title))
+                    .accessibilityLabel(L10n.text(model.documentCertificate?.isUSBToken == true ? .token_details : .card_details_title))
                     .accessibilityIdentifier("sign.cardDetails")
                 }
             }

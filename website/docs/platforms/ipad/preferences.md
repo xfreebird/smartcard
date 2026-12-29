@@ -16,7 +16,7 @@ Choose how to sign, customize your stamp and find diagnostics.
 
 ## Change language, appearance and privacy preferences
 
-Select a card in [**Settings → Signing → Saved cards**](../ipad/saved-cards.md) to review its certificate, add a photo or manage the stored PIN. You can skip the photo and sign right away.
+Select a card in [**Settings → Cards and devices**](../ipad/saved-cards.md) to review its certificate, add a photo or manage the stored PIN. You can skip the photo and sign right away.
 
 <GuideScreenshot src="/img/guide/ipad/en/settings.png" alt="Signing settings" caption="Signing settings" steps={[{"text": "Find saved cards under Signing.", "x": 14, "y": 19}]} />
 
@@ -28,6 +28,10 @@ Open the **Stamp** section of settings. Choose the coat of arms, no picture or a
 
 ### Check a reader
 
-In **Diagnostics**, use the device report to check a reader without entering a PIN. Experimental USB token recognition helps identify devices. Detecting a token does not enable signing with it. Review the report before sharing it.
+In **Diagnostics**, use the device report to check a reader or token without entering a PIN. The report identifies devices; signing still requires a supported profile and eligible certificate. Review the report before sharing it.
 
 For an intermittent problem, turn on **Diagnostic log** in the same section, reproduce the issue once and switch logging off. Review the log before you share it. You can delete it here too.
+
+### USB tokens in 0.2.28
+
+Open **Settings → Cards and devices → USB tokens**. The stable **USB tokens** switch controls native profiles independently of optional installed clients. It starts on for a new installation and preserves an earlier explicit off choice after an update. Native ePass2003 and IDPrime do not require the experimental switch.

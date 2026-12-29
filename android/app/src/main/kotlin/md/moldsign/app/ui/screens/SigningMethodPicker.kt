@@ -41,7 +41,7 @@ import md.moldsign.core.WalletCard
 /** NFC stays compact; reader setup and connected cards are visible where the user needs them. */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-fun SigningMethodPicker(vm: MainViewModel, onOpenCard: () -> Unit, compact: Boolean = false) {
+fun SigningMethodPicker(vm: MainViewModel, onOpenCard: () -> Unit, compact: Boolean = false, onOpenTokenPins: () -> Unit = {}) {
     val method by vm.signingMethod.collectAsStateWithLifecycle()
     val status by vm.status.collectAsStateWithLifecycle()
     val working by vm.working.collectAsStateWithLifecycle()
@@ -53,7 +53,6 @@ fun SigningMethodPicker(vm: MainViewModel, onOpenCard: () -> Unit, compact: Bool
     val phoneHome = !compact && androidx.compose.ui.platform.LocalConfiguration.current.screenWidthDp < 600
     var choosing by remember { mutableStateOf(false) }
     var methods by remember { mutableStateOf(false) }
-    var readerCards by remember { mutableStateOf(false) }
     var help by remember { mutableStateOf(false) }
     var preview by remember { mutableStateOf<DemoIdentity?>(null) }
     preview?.let { sample -> DemoIdentityDialog(sample) { preview = null } }
@@ -61,9 +60,10 @@ fun SigningMethodPicker(vm: MainViewModel, onOpenCard: () -> Unit, compact: Bool
     val sideBySide = !compact && window.screenWidthDp >= 680 && window.screenHeightDp < 500
     // Move the existing card and its dialog between layouts. Recreating it would
     // discard a scan in progress or repeat the biometric prompt on rotation.
+    val openTokenPins by rememberUpdatedState(onOpenTokenPins)
     val identityHome = remember(vm) {
         movableContentOf { useNfc: Boolean, idle: Boolean, openCard: () -> Unit ->
-            SigningIdentityHome(vm, useNfc, idle, openCard)
+            SigningIdentityHome(vm, useNfc, idle, openCard, onOpenTokenPins = { openTokenPins() })
         }
     }
     val identityIdle = enabled && !help && !methods
@@ -95,14 +95,6 @@ fun SigningMethodPicker(vm: MainViewModel, onOpenCard: () -> Unit, compact: Bool
                         modifier = Modifier.heightIn(min = if (!compact) 88.dp else 0.dp).testTag("sign.method"), onClick = { methods = true })
                     SigningMethodMenu(vm, enabled, methods, "sign") { methods = false }
                 }
-                if (!nfc && compact && token == null) {
-                    HorizontalDivider(Modifier.padding(start = 56.dp), color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.3f))
-                    ChoiceRow(Icons.Outlined.PersonOutline,
-                        identity?.commonName
-                            ?: md.moldsign.app.presentation.statusLabel(androidx.compose.ui.platform.LocalContext.current, status),
-                        caption = if (signCards.waitingForCard) stringResource(R.string.home_card_saved) else signCards.selected.reader?.readerName,
-                        enabled = enabled, onClick = { readerCards = true }, modifier = Modifier.testTag("signing.reader.cards"))
-                }
                 if (nfc && compact && vm.demoMode) {
                     val certificate = identity
                     remember(certificate) { DemoIdentity.sample(certificate) }?.let { sample ->
@@ -133,18 +125,10 @@ fun SigningMethodPicker(vm: MainViewModel, onOpenCard: () -> Unit, compact: Bool
     } else {
         Column(bodyModifier, horizontalAlignment = Alignment.CenterHorizontally,
             verticalArrangement = Arrangement.spacedBy(if (compact) 12.dp else if (phoneHome) 8.dp else 24.dp)) {
-            if (!compact || (token != null && !readerCards)) previewPane()
+            // A swipe changes the selected credential, never the existence of its pager.
+            // Keep reader and saved-card pages reachable throughout document review.
+            if (!compact || !nfc) previewPane()
             controls()
-        }
-    }
-    if (readerCards) ModalBottomSheet(onDismissRequest = { readerCards = false },
-        sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)) {
-        Column(Modifier.verticalScroll(rememberScrollState()).navigationBarsPadding().padding(24.dp), verticalArrangement = Arrangement.spacedBy(20.dp)) {
-            Text(stringResource(R.string.settings_card_reader), style = MaterialTheme.typography.headlineSmall)
-            SigningIdentityHome(vm, nfc = false, idle = enabled, onOpenCard = onOpenCard)
-            if (token != null && token.choices.isNotEmpty()) TokenCertificatePicker(vm, token, enabled, signing = true)
-            if (signCards.pages.size > 1) Text(stringResource(R.string.guided_reader_swipe))
-            TextButton(onClick = { readerCards = false }, modifier = Modifier.fillMaxWidth()) { Text(stringResource(R.string.action_close)) }
         }
     }
     if (help) SigningHelpDialog(vm, nfc) { help = false }

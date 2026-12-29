@@ -1,0 +1,1485 @@
+{
+  "scenario": "native-support",
+  "phase": "before",
+  "fixture": "Robolectric native graphics; fictional certificate; empty PIN; synthetic biometric availability",
+  "limitations": "No physical token, native keyboard, TalkBack announcement or Android Keystore\/biometric prompt was exercised.",
+  "nodes": [
+    {
+      "id": 922,
+      "text": [],
+      "description": [],
+      "click": false,
+      "bounds": [
+        0,
+        0,
+        822,
+        1782
+      ]
+    },
+    {
+      "id": 923,
+      "text": [],
+      "description": [],
+      "click": false,
+      "bounds": [
+        0,
+        0,
+        822,
+        1782
+      ]
+    },
+    {
+      "id": 925,
+      "text": [],
+      "description": [],
+      "click": false,
+      "bounds": [
+        0,
+        0,
+        822,
+        1782
+      ]
+    },
+    {
+      "id": 1053,
+      "text": [],
+      "description": [],
+      "click": false,
+      "bounds": [
+        0,
+        128,
+        822,
+        1622
+      ]
+    },
+    {
+      "id": 1054,
+      "text": [],
+      "description": [],
+      "click": false,
+      "bounds": [
+        0,
+        128,
+        822,
+        1622
+      ]
+    },
+    {
+      "id": 1055,
+      "text": [],
+      "description": [],
+      "click": false,
+      "bounds": [
+        0,
+        128,
+        822,
+        1622
+      ]
+    },
+    {
+      "id": 1056,
+      "text": [],
+      "description": [],
+      "click": false,
+      "bounds": [
+        0,
+        0,
+        0,
+        0
+      ]
+    },
+    {
+      "id": 1058,
+      "text": [],
+      "description": [],
+      "click": false,
+      "bounds": [
+        0,
+        0,
+        0,
+        0
+      ]
+    },
+    {
+      "id": 1061,
+      "text": [
+        "Demo mode"
+      ],
+      "description": [],
+      "click": false,
+      "bounds": [
+        0,
+        0,
+        0,
+        0
+      ]
+    },
+    {
+      "id": 1064,
+      "text": [
+        "Explore with fictional cards and sample documents without hardware. No valid signatures are created."
+      ],
+      "description": [],
+      "click": false,
+      "bounds": [
+        0,
+        0,
+        0,
+        0
+      ]
+    },
+    {
+      "id": 1068,
+      "text": [],
+      "description": [],
+      "role": "Switch",
+      "toggle": "Off",
+      "click": true,
+      "bounds": [
+        0,
+        0,
+        0,
+        0
+      ]
+    },
+    {
+      "id": 1069,
+      "text": [],
+      "description": [],
+      "click": false,
+      "bounds": [
+        0,
+        0,
+        0,
+        0
+      ]
+    },
+    {
+      "id": 1071,
+      "text": [
+        "Signing"
+      ],
+      "description": [],
+      "click": false,
+      "bounds": [
+        0,
+        0,
+        0,
+        0
+      ]
+    },
+    {
+      "id": 1072,
+      "text": [],
+      "description": [],
+      "click": false,
+      "bounds": [
+        0,
+        0,
+        0,
+        0
+      ]
+    },
+    {
+      "id": 1075,
+      "text": [],
+      "description": [],
+      "click": true,
+      "bounds": [
+        0,
+        0,
+        0,
+        0
+      ]
+    },
+    {
+      "id": 1078,
+      "text": [
+        "Default method"
+      ],
+      "description": [],
+      "click": false,
+      "bounds": [
+        0,
+        0,
+        0,
+        0
+      ]
+    },
+    {
+      "id": 1087,
+      "text": [],
+      "description": [
+        "Card reader or USB token"
+      ],
+      "role": "Image",
+      "click": false,
+      "bounds": [
+        0,
+        0,
+        0,
+        0
+      ]
+    },
+    {
+      "id": 1089,
+      "text": [],
+      "description": [],
+      "click": true,
+      "bounds": [
+        0,
+        0,
+        0,
+        0
+      ]
+    },
+    {
+      "id": 1093,
+      "text": [
+        "Saved cards"
+      ],
+      "description": [],
+      "click": false,
+      "bounds": [
+        0,
+        0,
+        0,
+        0
+      ]
+    },
+    {
+      "id": 1096,
+      "text": [],
+      "description": [],
+      "click": true,
+      "bounds": [
+        0,
+        0,
+        0,
+        0
+      ]
+    },
+    {
+      "id": 1100,
+      "text": [
+        "Sign on a computer"
+      ],
+      "description": [],
+      "click": false,
+      "bounds": [
+        0,
+        0,
+        0,
+        0
+      ]
+    },
+    {
+      "id": 1103,
+      "text": [],
+      "description": [],
+      "click": true,
+      "bounds": [
+        0,
+        0,
+        0,
+        0
+      ]
+    },
+    {
+      "id": 1107,
+      "text": [
+        "How it works"
+      ],
+      "description": [],
+      "click": false,
+      "bounds": [
+        0,
+        0,
+        0,
+        0
+      ]
+    },
+    {
+      "id": 1110,
+      "text": [
+        "Visible stamp"
+      ],
+      "description": [],
+      "click": false,
+      "bounds": [
+        0,
+        0,
+        0,
+        0
+      ]
+    },
+    {
+      "id": 1111,
+      "text": [],
+      "description": [],
+      "click": false,
+      "bounds": [
+        0,
+        0,
+        0,
+        0
+      ]
+    },
+    {
+      "id": 1114,
+      "text": [],
+      "description": [],
+      "click": true,
+      "bounds": [
+        0,
+        0,
+        0,
+        0
+      ]
+    },
+    {
+      "id": 1117,
+      "text": [
+        "Reason"
+      ],
+      "description": [],
+      "click": false,
+      "bounds": [
+        0,
+        0,
+        0,
+        0
+      ]
+    },
+    {
+      "id": 1120,
+      "text": [
+        "MoldSign signature"
+      ],
+      "description": [],
+      "click": false,
+      "bounds": [
+        0,
+        0,
+        0,
+        0
+      ]
+    },
+    {
+      "id": 1123,
+      "text": [
+        "Written into PDF signatures made in the app and on the stamp. Signing on websites uses the standard reason."
+      ],
+      "description": [],
+      "click": false,
+      "bounds": [
+        0,
+        0,
+        0,
+        0
+      ]
+    },
+    {
+      "id": 1126,
+      "text": [],
+      "description": [],
+      "click": true,
+      "bounds": [
+        0,
+        0,
+        0,
+        0
+      ]
+    },
+    {
+      "id": 1129,
+      "text": [
+        "Picture"
+      ],
+      "description": [],
+      "click": false,
+      "bounds": [
+        0,
+        0,
+        0,
+        0
+      ]
+    },
+    {
+      "id": 1132,
+      "text": [
+        "Coat of arms of Moldova"
+      ],
+      "description": [],
+      "click": false,
+      "bounds": [
+        0,
+        0,
+        0,
+        0
+      ]
+    },
+    {
+      "id": 1135,
+      "text": [],
+      "description": [],
+      "click": false,
+      "bounds": [
+        0,
+        0,
+        0,
+        0
+      ]
+    },
+    {
+      "id": 1138,
+      "text": [
+        "The “Signed with eSemnBun” line"
+      ],
+      "description": [],
+      "click": false,
+      "bounds": [
+        0,
+        0,
+        0,
+        0
+      ]
+    },
+    {
+      "id": 1144,
+      "text": [],
+      "description": [],
+      "role": "Switch",
+      "toggle": "On",
+      "click": true,
+      "bounds": [
+        0,
+        0,
+        0,
+        0
+      ]
+    },
+    {
+      "id": 1145,
+      "text": [],
+      "description": [],
+      "click": false,
+      "bounds": [
+        0,
+        0,
+        0,
+        0
+      ]
+    },
+    {
+      "id": 1147,
+      "text": [],
+      "description": [],
+      "click": false,
+      "bounds": [
+        0,
+        0,
+        0,
+        0
+      ]
+    },
+    {
+      "id": 1150,
+      "text": [
+        "Visible stamps for website signing"
+      ],
+      "description": [],
+      "click": false,
+      "bounds": [
+        0,
+        0,
+        0,
+        0
+      ]
+    },
+    {
+      "id": 1153,
+      "text": [
+        "Optional. Choose a position once per batch; reuse it for the remaining PDFs."
+      ],
+      "description": [],
+      "click": false,
+      "bounds": [
+        0,
+        0,
+        0,
+        0
+      ]
+    },
+    {
+      "id": 1157,
+      "text": [],
+      "description": [],
+      "role": "Switch",
+      "toggle": "Off",
+      "click": true,
+      "bounds": [
+        0,
+        0,
+        0,
+        0
+      ]
+    },
+    {
+      "id": 1158,
+      "text": [],
+      "description": [],
+      "click": false,
+      "bounds": [
+        0,
+        0,
+        0,
+        0
+      ]
+    },
+    {
+      "id": 1160,
+      "text": [
+        "Appearance and language"
+      ],
+      "description": [],
+      "click": false,
+      "bounds": [
+        80,
+        128,
+        414,
+        158
+      ]
+    },
+    {
+      "id": 1161,
+      "text": [],
+      "description": [],
+      "click": false,
+      "bounds": [
+        48,
+        178,
+        774,
+        466
+      ]
+    },
+    {
+      "id": 1164,
+      "text": [],
+      "description": [],
+      "click": true,
+      "bounds": [
+        48,
+        178,
+        774,
+        322
+      ]
+    },
+    {
+      "id": 1167,
+      "text": [
+        "App language"
+      ],
+      "description": [],
+      "click": false,
+      "bounds": [
+        80,
+        206,
+        289,
+        254
+      ]
+    },
+    {
+      "id": 1170,
+      "text": [
+        "System"
+      ],
+      "description": [],
+      "click": false,
+      "bounds": [
+        80,
+        254,
+        177,
+        294
+      ]
+    },
+    {
+      "id": 1174,
+      "text": [],
+      "description": [],
+      "click": true,
+      "bounds": [
+        48,
+        322,
+        774,
+        466
+      ]
+    },
+    {
+      "id": 1177,
+      "text": [
+        "Theme"
+      ],
+      "description": [],
+      "click": false,
+      "bounds": [
+        80,
+        350,
+        185,
+        398
+      ]
+    },
+    {
+      "id": 1180,
+      "text": [
+        "System"
+      ],
+      "description": [],
+      "click": false,
+      "bounds": [
+        80,
+        398,
+        177,
+        438
+      ]
+    },
+    {
+      "id": 1184,
+      "text": [
+        "Documents"
+      ],
+      "description": [],
+      "click": false,
+      "bounds": [
+        80,
+        514,
+        226,
+        554
+      ]
+    },
+    {
+      "id": 1185,
+      "text": [],
+      "description": [],
+      "click": false,
+      "bounds": [
+        48,
+        574,
+        774,
+        750
+      ]
+    },
+    {
+      "id": 1187,
+      "text": [],
+      "description": [],
+      "click": false,
+      "bounds": [
+        48,
+        574,
+        774,
+        750
+      ]
+    },
+    {
+      "id": 1190,
+      "text": [
+        "Show recent documents in widget"
+      ],
+      "description": [],
+      "click": false,
+      "bounds": [
+        80,
+        598,
+        595,
+        646
+      ]
+    },
+    {
+      "id": 1193,
+      "text": [
+        "Displays signed filenames on your Home Screen. Off by default."
+      ],
+      "description": [],
+      "click": false,
+      "bounds": [
+        80,
+        646,
+        606,
+        726
+      ]
+    },
+    {
+      "id": 1197,
+      "text": [],
+      "description": [],
+      "role": "Switch",
+      "toggle": "Off",
+      "click": true,
+      "bounds": [
+        638,
+        614,
+        742,
+        678
+      ]
+    },
+    {
+      "id": 1198,
+      "text": [],
+      "description": [],
+      "click": false,
+      "bounds": [
+        654,
+        630,
+        686,
+        662
+      ]
+    },
+    {
+      "id": 1200,
+      "text": [
+        "Diagnostics"
+      ],
+      "description": [],
+      "click": false,
+      "bounds": [
+        80,
+        798,
+        231,
+        838
+      ]
+    },
+    {
+      "id": 1201,
+      "text": [],
+      "description": [],
+      "click": false,
+      "bounds": [
+        48,
+        858,
+        774,
+        1622
+      ]
+    },
+    {
+      "id": 1203,
+      "text": [],
+      "description": [],
+      "click": false,
+      "bounds": [
+        48,
+        858,
+        774,
+        1234
+      ]
+    },
+    {
+      "id": 1206,
+      "text": [
+        "Diagnostic log"
+      ],
+      "description": [],
+      "click": false,
+      "bounds": [
+        80,
+        882,
+        299,
+        930
+      ]
+    },
+    {
+      "id": 1209,
+      "text": [
+        "Records the app's technical steps: the kind of each card command and its answer, timings, error codes. It never contains your PIN, your name, your documents, file names or certificates. Nothing is sent: you choose whether to share the file."
+      ],
+      "description": [],
+      "click": false,
+      "bounds": [
+        80,
+        930,
+        606,
+        1210
+      ]
+    },
+    {
+      "id": 1213,
+      "text": [],
+      "description": [],
+      "role": "Switch",
+      "toggle": "Off",
+      "click": true,
+      "bounds": [
+        638,
+        898,
+        742,
+        962
+      ]
+    },
+    {
+      "id": 1214,
+      "text": [],
+      "description": [],
+      "click": false,
+      "bounds": [
+        654,
+        914,
+        686,
+        946
+      ]
+    },
+    {
+      "id": 1216,
+      "text": [],
+      "description": [],
+      "click": true,
+      "bounds": [
+        48,
+        1236,
+        774,
+        1364
+      ]
+    },
+    {
+      "id": 1220,
+      "text": [
+        "Device report…"
+      ],
+      "description": [],
+      "click": false,
+      "bounds": [
+        160,
+        1276,
+        389,
+        1324
+      ]
+    },
+    {
+      "id": 1223,
+      "text": [],
+      "description": [],
+      "click": false,
+      "bounds": [
+        48,
+        1366,
+        774,
+        1622
+      ]
+    },
+    {
+      "id": 1226,
+      "text": [
+        "USB tokens"
+      ],
+      "description": [],
+      "click": false,
+      "bounds": [
+        80,
+        1390,
+        255,
+        1438
+      ]
+    },
+    {
+      "id": 1229,
+      "text": [
+        "Enable direct support for compatible ePass2003 and SafeNet eToken IDPrime profiles. Choose the signing certificate before continuing."
+      ],
+      "description": [],
+      "click": false,
+      "bounds": [
+        80,
+        1438,
+        606,
+        1598
+      ]
+    },
+    {
+      "id": 1233,
+      "text": [],
+      "description": [],
+      "role": "Switch",
+      "toggle": "On",
+      "click": true,
+      "bounds": [
+        638,
+        1406,
+        742,
+        1470
+      ]
+    },
+    {
+      "id": 1234,
+      "text": [],
+      "description": [],
+      "click": false,
+      "bounds": [
+        686,
+        1414,
+        734,
+        1462
+      ]
+    },
+    {
+      "id": 1235,
+      "text": [],
+      "description": [],
+      "click": false,
+      "bounds": [
+        0,
+        0,
+        0,
+        0
+      ]
+    },
+    {
+      "id": 1237,
+      "text": [],
+      "description": [],
+      "click": true,
+      "bounds": [
+        0,
+        0,
+        0,
+        0
+      ]
+    },
+    {
+      "id": 1241,
+      "text": [
+        "About eSemnBun"
+      ],
+      "description": [],
+      "click": false,
+      "bounds": [
+        0,
+        0,
+        0,
+        0
+      ]
+    },
+    {
+      "id": 929,
+      "text": [],
+      "description": [],
+      "click": false,
+      "bounds": [
+        0,
+        0,
+        822,
+        128
+      ]
+    },
+    {
+      "id": 930,
+      "text": [],
+      "description": [],
+      "click": false,
+      "bounds": [
+        0,
+        0,
+        822,
+        128
+      ]
+    },
+    {
+      "id": 932,
+      "text": [],
+      "description": [],
+      "click": false,
+      "bounds": [
+        32,
+        36,
+        196,
+        92
+      ]
+    },
+    {
+      "id": 933,
+      "text": [
+        "Settings"
+      ],
+      "description": [],
+      "click": false,
+      "bounds": [
+        32,
+        36,
+        196,
+        92
+      ]
+    },
+    {
+      "id": 941,
+      "text": [],
+      "description": [],
+      "click": false,
+      "bounds": [
+        0,
+        1622,
+        822,
+        1782
+      ]
+    },
+    {
+      "id": 942,
+      "text": [],
+      "description": [],
+      "click": false,
+      "bounds": [
+        0,
+        1622,
+        822,
+        1782
+      ]
+    },
+    {
+      "id": 943,
+      "text": [],
+      "description": [],
+      "role": "Tab",
+      "click": true,
+      "bounds": [
+        0,
+        1622,
+        151,
+        1782
+      ]
+    },
+    {
+      "id": 946,
+      "text": [],
+      "description": [],
+      "click": false,
+      "bounds": [
+        0,
+        0,
+        0,
+        0
+      ]
+    },
+    {
+      "id": 950,
+      "text": [],
+      "description": [],
+      "click": false,
+      "bounds": [
+        0,
+        1718,
+        151,
+        1750
+      ]
+    },
+    {
+      "id": 951,
+      "text": [
+        "Sign"
+      ],
+      "description": [],
+      "click": false,
+      "bounds": [
+        0,
+        1718,
+        154,
+        1750
+      ]
+    },
+    {
+      "id": 948,
+      "text": [],
+      "description": [],
+      "click": false,
+      "bounds": [
+        51,
+        1654,
+        99,
+        1702
+      ]
+    },
+    {
+      "id": 949,
+      "text": [],
+      "description": [
+        "Sign"
+      ],
+      "role": "Image",
+      "click": false,
+      "bounds": [
+        51,
+        1654,
+        99,
+        1702
+      ]
+    },
+    {
+      "id": 945,
+      "text": [],
+      "description": [],
+      "click": false,
+      "bounds": [
+        19,
+        1646,
+        131,
+        1710
+      ]
+    },
+    {
+      "id": 952,
+      "text": [],
+      "description": [],
+      "role": "Tab",
+      "click": true,
+      "bounds": [
+        167,
+        1622,
+        318,
+        1782
+      ]
+    },
+    {
+      "id": 955,
+      "text": [],
+      "description": [],
+      "click": false,
+      "bounds": [
+        0,
+        0,
+        0,
+        0
+      ]
+    },
+    {
+      "id": 959,
+      "text": [],
+      "description": [],
+      "click": false,
+      "bounds": [
+        167,
+        1718,
+        318,
+        1750
+      ]
+    },
+    {
+      "id": 960,
+      "text": [
+        "Verify"
+      ],
+      "description": [],
+      "click": false,
+      "bounds": [
+        165,
+        1718,
+        321,
+        1750
+      ]
+    },
+    {
+      "id": 957,
+      "text": [],
+      "description": [],
+      "click": false,
+      "bounds": [
+        218,
+        1654,
+        266,
+        1702
+      ]
+    },
+    {
+      "id": 958,
+      "text": [],
+      "description": [
+        "Verify"
+      ],
+      "role": "Image",
+      "click": false,
+      "bounds": [
+        218,
+        1654,
+        266,
+        1702
+      ]
+    },
+    {
+      "id": 954,
+      "text": [],
+      "description": [],
+      "click": false,
+      "bounds": [
+        186,
+        1646,
+        298,
+        1710
+      ]
+    },
+    {
+      "id": 961,
+      "text": [],
+      "description": [],
+      "role": "Tab",
+      "click": true,
+      "bounds": [
+        334,
+        1622,
+        486,
+        1782
+      ]
+    },
+    {
+      "id": 964,
+      "text": [],
+      "description": [],
+      "click": false,
+      "bounds": [
+        0,
+        0,
+        0,
+        0
+      ]
+    },
+    {
+      "id": 968,
+      "text": [],
+      "description": [],
+      "click": false,
+      "bounds": [
+        334,
+        1718,
+        486,
+        1750
+      ]
+    },
+    {
+      "id": 969,
+      "text": [
+        "Files"
+      ],
+      "description": [],
+      "click": false,
+      "bounds": [
+        332,
+        1718,
+        488,
+        1750
+      ]
+    },
+    {
+      "id": 966,
+      "text": [],
+      "description": [],
+      "click": false,
+      "bounds": [
+        386,
+        1654,
+        434,
+        1702
+      ]
+    },
+    {
+      "id": 967,
+      "text": [],
+      "description": [
+        "Documents"
+      ],
+      "role": "Image",
+      "click": false,
+      "bounds": [
+        386,
+        1654,
+        434,
+        1702
+      ]
+    },
+    {
+      "id": 963,
+      "text": [],
+      "description": [],
+      "click": false,
+      "bounds": [
+        354,
+        1646,
+        466,
+        1710
+      ]
+    },
+    {
+      "id": 970,
+      "text": [],
+      "description": [],
+      "role": "Tab",
+      "click": true,
+      "bounds": [
+        502,
+        1622,
+        654,
+        1782
+      ]
+    },
+    {
+      "id": 973,
+      "text": [],
+      "description": [],
+      "click": false,
+      "bounds": [
+        0,
+        0,
+        0,
+        0
+      ]
+    },
+    {
+      "id": 977,
+      "text": [],
+      "description": [],
+      "click": false,
+      "bounds": [
+        502,
+        1718,
+        654,
+        1750
+      ]
+    },
+    {
+      "id": 978,
+      "text": [
+        "Browser"
+      ],
+      "description": [],
+      "click": false,
+      "bounds": [
+        500,
+        1718,
+        656,
+        1750
+      ]
+    },
+    {
+      "id": 975,
+      "text": [],
+      "description": [],
+      "click": false,
+      "bounds": [
+        554,
+        1654,
+        602,
+        1702
+      ]
+    },
+    {
+      "id": 976,
+      "text": [],
+      "description": [
+        "Browser"
+      ],
+      "role": "Image",
+      "click": false,
+      "bounds": [
+        554,
+        1654,
+        602,
+        1702
+      ]
+    },
+    {
+      "id": 972,
+      "text": [],
+      "description": [],
+      "click": false,
+      "bounds": [
+        522,
+        1646,
+        634,
+        1710
+      ]
+    },
+    {
+      "id": 979,
+      "text": [],
+      "description": [],
+      "role": "Tab",
+      "click": true,
+      "bounds": [
+        670,
+        1622,
+        822,
+        1782
+      ]
+    },
+    {
+      "id": 982,
+      "text": [],
+      "description": [],
+      "click": false,
+      "bounds": [
+        690,
+        1646,
+        802,
+        1710
+      ]
+    },
+    {
+      "id": 986,
+      "text": [],
+      "description": [],
+      "click": false,
+      "bounds": [
+        670,
+        1718,
+        822,
+        1750
+      ]
+    },
+    {
+      "id": 987,
+      "text": [
+        "Settings"
+      ],
+      "description": [],
+      "click": false,
+      "bounds": [
+        668,
+        1718,
+        822,
+        1750
+      ]
+    },
+    {
+      "id": 984,
+      "text": [],
+      "description": [],
+      "click": false,
+      "bounds": [
+        722,
+        1654,
+        770,
+        1702
+      ]
+    },
+    {
+      "id": 985,
+      "text": [],
+      "description": [
+        "Settings"
+      ],
+      "role": "Image",
+      "click": false,
+      "bounds": [
+        722,
+        1654,
+        770,
+        1702
+      ]
+    },
+    {
+      "id": 981,
+      "text": [],
+      "description": [],
+      "click": false,
+      "bounds": [
+        690,
+        1646,
+        802,
+        1710
+      ]
+    }
+  ]
+}

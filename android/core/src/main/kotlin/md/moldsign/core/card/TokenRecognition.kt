@@ -86,6 +86,11 @@ object TokenRecognizer {
         return patterns.firstOrNull { it.second.matches(atr) }?.first
     }
 
+    /** Recognition is a safety boundary, independent of any native or experimental signing setting. */
+    internal fun requireEid(atr: ByteArray?) {
+        family(atr)?.let { throw UnsupportedTokenException(it) }
+    }
+
     /** Mask IDPrime and CryptoMate64 identifiers. Preserve the ePass COS version. */
     fun diagnosticAtr(atr: ByteArray): ByteArray {
         val match = patterns.firstOrNull { (family, pattern) ->

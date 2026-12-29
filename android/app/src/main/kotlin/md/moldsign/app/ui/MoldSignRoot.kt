@@ -110,6 +110,7 @@ import androidx.navigation.compose.composable
 import androidx.navigation.compose.currentBackStackEntryAsState
 import androidx.navigation.compose.rememberNavController
 import md.moldsign.app.presentation.MainViewModel
+import md.moldsign.app.pin.pinAccountId
 import md.moldsign.app.R
 import md.moldsign.app.presentation.UiMessage
 import md.moldsign.app.presentation.messageText
@@ -280,11 +281,10 @@ fun MoldSignRoot(vm: MainViewModel = viewModel(), demoPage: String? = null, demo
             modifier = Modifier.nestedScroll(scrollBehavior.nestedScrollConnection),
             contentWindowInsets = WindowInsets.safeDrawing,
             topBar = {
-                // Saved cards supplies its own title. Reserve the system bar above
-                // the whole destination.
-                val savedCards = dest == Dest.Settings && settingsPage == "pins"
+                // Full Settings destinations supply their own back action and title.
+                val settingsDestination = dest == Dest.Settings && settingsPage in setOf("pins", "tokens")
                 // A short Sign window needs room for the card above the fixed document action.
-                val omitTitle = savedCards || (dest == Dest.Sign && shortLandscape)
+                val omitTitle = settingsDestination || (dest == Dest.Sign && shortLandscape)
                 Column(if (omitTitle) Modifier.windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Top)) else Modifier) {
                 if (dest != Dest.Browser && !omitTitle) TopAppBar(
                     // Home shows the public name (UX-12); the other destinations their own title.
@@ -349,7 +349,9 @@ fun MoldSignRoot(vm: MainViewModel = viewModel(), demoPage: String? = null, demo
                 // Scaffold insets are consumed once around the rail and destination, never once per pane.
                 NavHost(nav, startDestination = Dest.Sign.route, modifier = Modifier.weight(1f).fillMaxHeight()) {
                     composable(Dest.Sign.route) {
-                        SignScreen(vm, PaddingValues(0.dp), onOpenCard = { settingsPage = "pins"; nav.go(Dest.Settings) }, onOpenDocuments = { nav.go(Dest.Activity) }, expanded = expanded)
+                        SignScreen(vm, PaddingValues(0.dp), onOpenCard = { settingsPage = "pins"; nav.go(Dest.Settings) },
+                            onOpenDocuments = { nav.go(Dest.Activity) }, expanded = expanded,
+                            onOpenTokenPins = { settingsPage = "tokens"; nav.go(Dest.Settings) })
                     }
                     composable(Dest.Verify.route) { VerifyScreen(vm, PaddingValues(0.dp)) }
                     composable(Dest.Activity.route) { ActivityScreen(vm, PaddingValues(0.dp), onVerify = { uri -> nav.go(Dest.Verify); vm.pickForVerify(uri) }) }
@@ -411,11 +413,12 @@ fun MoldSignRoot(vm: MainViewModel = viewModel(), demoPage: String? = null, demo
             var loadingSaved by remember { mutableStateOf(false) }
             PinSheet(
                 request = p.request.toPinPromptContent(stringResource(R.string.nfc_another_card)),
-                rememberAvailable = !p.request.isUsbToken && vm.pinVaultAvailable && p.request.requester == null,
+                rememberAvailable = vm.pinVaultAvailable && p.rememberAvailable &&
+                    (p.request.certificate == null || p.request.certificate.pinAccountId != null),
                 onConfirm = { pin, remember -> p.answer(ConsentResult.Pin(pin), remember) },
                 onDismiss = { p.answer(ConsentResult.Cancelled) },
                 loadingSaved = loadingSaved,
-                onUseSaved = if (!p.request.isUsbToken && p.request.certificate?.sha1Hex in savedPinIds) ({
+                onUseSaved = if (p.request.certificate?.pinAccountId?.takeIf(p::permitsSavedPin) in savedPinIds) ({
                     pinScope.launch {
                         loadingSaved = true
                         try { (context.hostActivity() as? androidx.fragment.app.FragmentActivity)?.let { vm.useSavedPin(it, p) } }

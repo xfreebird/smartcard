@@ -45,7 +45,7 @@ class NfcSignDocuments(private val controller: NfcSigningController, private val
                         val service = CardSigningService(TransportProvider { live.shared() },
                             MutableStateFlow(ReaderState.CardPresent("NFC")), pades, xades, chainDer = ChainCerts.chain,
                             onCardSignature = { if (last) live.cardSigned() else live.cardSignedMoreFollow(index + 1, items.size) },
-                            onProgress = live::step)
+                            onProgress = live::step, nativeTokens = { false })
                         val consent = Consent { request ->
                             if (!request.certificate.der!!.contentEquals(certificate)) throw CardError.CardChanged(summary.sha1Hex, request.certificate.sha1Hex)
                             ConsentResult.Pin(pin.copyOf())

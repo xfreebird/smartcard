@@ -849,6 +849,7 @@ public final class MoldSignServer {
         var tokenFamily: TokenFamily?
         var tokenBinding: Int?
         var usesSignaturePIN = false
+        var idPrimeMPass: IDPrimeMPassSelection?
 
         // The legacy card ID routes requests. Match the actual certificate before reusing a PIN.
         func expectedDER(requested: Data?) throws -> Data? {
@@ -861,7 +862,7 @@ public final class MoldSignServer {
     /// Keep the approved card with this request through completion, even when the
     /// website omitted it or a later document reuses the same batch decision.
     private func authorization(for request: inout BridgeRequest, session: String?, requestPIN: String?,
-                               xadesAlgorithm: String? = nil) throws -> Authorization {
+                               xadesAlgorithm: String? = nil, mpassLogin: Bool = false) throws -> Authorization {
         if let service = unattended {
             guard request.operation == .signData, requestPIN == nil, request.origin == nil else { throw Denied() }
             return try service.authorization()
@@ -884,13 +885,26 @@ public final class MoldSignServer {
             request.batchSession = nil
             request.certificateHolder = token.holder
             let sha256 = xadesAlgorithm.map { ["SHA-256", "SHA256"].contains($0.uppercased()) } ?? true
-            try token.checkTokenSignature(sha256: sha256, documentCount: request.documentCount)
+            #if os(iOS)
+            // iOS has the native USB reader only. Never suggest installing a desktop extension.
+            if mpassLogin, family == .idPrime { throw IDPrimeMPassError.mobileUnsupported }
+            #endif
+            let selection: IDPrimeMPassSelection?
+            if mpassLogin, family == .idPrime, !token.usesSignaturePIN,
+               bridgeSigningService.idPrimeMPassProvider != nil {
+                guard bridgeSigningService.safeNetMPassEnabled else { throw IDPrimeMPassError.unavailable }
+                selection = try bridgeSigningService.prepareIDPrimeMPass(reader: entry.reader, certificate: token.der)
+                request.usesIDPrimeMPassProvider = true
+            } else {
+                try token.checkTokenSignature(sha256: sha256, documentCount: request.documentCount)
+                selection = nil
+            }
             guard case .allow(let pin?, let selected, nil) = authorize(request),
                   selected?.lowercased() == token.sha1Hex, family.acceptsPIN(pin)
             else { throw Denied() }
             return Authorization(pin: pin, certificateSHA1: token.sha1Hex, approvedDER: token.der,
                                  tokenFamily: family, tokenBinding: token.tokenBinding,
-                                 usesSignaturePIN: token.usesSignaturePIN)
+                                 usesSignaturePIN: token.usesSignaturePIN, idPrimeMPass: selection)
         }
         let auth: Authorization
         if !requiresFreshHostPIN, let origin = request.origin, let session,
@@ -988,8 +1002,12 @@ public final class MoldSignServer {
                     self.onSignResult?(request, nil)
                     return
                 }
+                let mpassLogin = m["pin"] == nil && IDPrimeMPassRequest.matches(request, contentType: contentType,
+                    requestedFormat: requestedFormat, signatureType: m["signatureType"] as? String,
+                    hasBatch: usePinSession != nil)
                 let auth = try self.authorization(for: &request, session: usePinSession, requestPIN: m["pin"] as? String,
-                                                  xadesAlgorithm: contentType.lowercased() == "pdf" ? nil : algorithm)
+                                                  xadesAlgorithm: contentType.lowercased() == "pdf" ? nil : algorithm,
+                                                  mpassLogin: mpassLogin)
                 let out: SignedOutput
                 if contentType.lowercased() == "pdf" {
                     out = try self.signPDFData(raw, certJSON: certDER, auth: auth,
@@ -1234,6 +1252,17 @@ public final class MoldSignServer {
     ) throws -> SignedOutput {
         if let family = auth.tokenFamily {
             guard let reader, let expectedDER, !auth.contactless else { throw CardError.cardChanged }
+            if let selection = auth.idPrimeMPass {
+                guard family == .idPrime, !auth.usesSignaturePIN,
+                      reader.utf8.elementsEqual(selection.reader.utf8), expectedDER == selection.identity.certificate,
+                      let fingerprint = auth.certificateSHA1?.lowercased() else { throw CardError.cardChanged }
+                return try body(expectedDER) { info in
+                    try self.bridgeSigningService.signIDPrimeMPass(info, selection: selection, pin: auth.pin) {
+                        self.readerCertificatesEnabled() &&
+                            self.batchLock.withLock { self.activeWork?.forgotten.contains(fingerprint) == false }
+                    }
+                }
+            }
             return try bridgeSigningService.withCredential(reader: reader, route: .token(family)) { credential in
                 try credential.withSignature(expectedSHA1: auth.certificateSHA1, expectedDER: expectedDER,
                                              expectedTokenBinding: auth.tokenBinding,
@@ -1260,7 +1289,9 @@ public final class MoldSignServer {
     private func completeLocalSignature(_ output: SignedOutput, auth: Authorization, session: String, request: BridgeRequest) {
         if auth.tokenFamily != nil {
             // No eID enrollment callback or reusable PIN session for a USB token.
-            onSignResult?(request, nil)
+            var completed = request
+            completed.signedCertificateDER = output.certificateDER
+            onSignResult?(completed, nil)
             return
         }
         let certificate = SigningService.CertificateSummary(der: output.certificateDER)
@@ -1276,8 +1307,12 @@ public final class MoldSignServer {
             }
             return true
         }
-        if retained { onLocalCardSigned?(output.certificateDER) }
-        onSignResult?(request, nil)
+        var completed = request
+        if retained {
+            completed.signedCertificateDER = output.certificateDER
+            onLocalCardSigned?(output.certificateDER)
+        }
+        onSignResult?(completed, nil)
     }
 
     @discardableResult

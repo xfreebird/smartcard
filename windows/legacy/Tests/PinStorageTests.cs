@@ -9,7 +9,7 @@ public sealed class PinStorageTests
     private const string Scope = "web:https://fixture.example";
     private const string SyntheticPin = "0000";
 
-    private sealed class Cipher : IDisposable
+    internal sealed class Cipher : IDisposable
     {
         private readonly byte[] _key = RandomNumberGenerator.GetBytes(32);
         internal int Opens;
@@ -32,7 +32,7 @@ public sealed class PinStorageTests
         public void Dispose() => CryptographicOperations.ZeroMemory(_key);
     }
 
-    private sealed class Fingerprint : IBiometricVerifier
+    internal sealed class Fingerprint : IBiometricVerifier
     {
         internal BiometricAvailability State = BiometricAvailability.Available;
         internal BiometricAvailability? NextState;
@@ -369,10 +369,179 @@ public sealed class PinStorageTests
         using var blocked = new LegacyPinVault(unreachable, Never, Never);
         Assert.False(blocked.Forget(cert));
     }
+
+    [Theory]
+    [InlineData("forget", false)]
+    [InlineData("forget", true)]
+    [InlineData("other", false)]
+    [InlineData("other", true)]
+    [InlineData("clear", false)]
+    [InlineData("clear", true)]
+    [InlineData("cancel", false)]
+    [InlineData("cancel", true)]
+    public async Task Prompt_authority_is_captured_before_delayed_manual_or_biometric_results(string action, bool biometric)
+    {
+        using var identity = new TestIdentity();
+        using var files = new TestFiles();
+        using var cipher = new Cipher();
+        using var cancellation = new CancellationTokenSource();
+        using var app = new LegacyPinVault(Folder(files), cipher.Seal, cipher.Open);
+        using var other = new LegacyPinVault(Folder(files), cipher.Seal, cipher.Open);
+        var cert = Eid(identity);
+        var result = new TaskCompletionSource<bool>(TaskCreationOptions.RunContinuationsAsynchronously);
+        var verifier = new Fingerprint { Pending = result };
+        async Task<bool> Request()
+        {
+            var authority = app.BeginApproval(cert, cancellation.Token)!;
+            // A manual PIN can wait on typing; manual ten-minute trust can wait on fingerprint authentication.
+            var accepted = await (biometric ? verifier.VerifyAsync(cancellation.Token) : result.Task);
+            return accepted && authority.Stage(SyntheticPin, remember: true, Scope, trustForTenMinutes: true);
+        }
+        var pending = Request();
+        Assert.False(pending.IsCompleted);
+        if (action == "forget") Assert.True(app.Forget(cert));
+        else if (action == "other") Assert.True(other.Forget(cert));
+        else if (action == "clear") app.ClearTrust();
+        else cancellation.Cancel();
+        result.SetResult(true);
+        Assert.False(await pending);
+        Assert.False(app.Confirm(cert, SyntheticPin));
+        Assert.False(app.HasSaved(cert));
+        Assert.False(app.IsTrusted(cert, Scope));
+        Assert.Empty(app.SavedPins());
+        Assert.Empty(Directory.GetFiles(Folder(files), "*.pin"));
+        Assert.True(app.BeginApproval(cert)!.Stage(SyntheticPin, remember: true, Scope, trustForTenMinutes: true));
+        Assert.True(app.Confirm(cert, SyntheticPin));
+        Assert.True(app.HasSaved(cert));
+        Assert.True(app.IsTrusted(cert, Scope));
+        Assert.Equal(0, cipher.Opens);
+    }
+
+    [Fact]
+    public void Cancellation_after_staging_cannot_confirm_a_saved_PIN_or_trust()
+    {
+        using var identity = new TestIdentity();
+        using var files = new TestFiles();
+        using var cipher = new Cipher();
+        using var cancellation = new CancellationTokenSource();
+        using var app = new LegacyPinVault(Folder(files), cipher.Seal, cipher.Open);
+        var cert = Eid(identity);
+        Assert.True(app.BeginApproval(cert, cancellation.Token)!.Stage(SyntheticPin, remember: true, Scope, trustForTenMinutes: true));
+        cancellation.Cancel();
+        Assert.False(app.Confirm(cert, SyntheticPin));
+        Assert.Empty(app.SavedPins());
+        Assert.False(app.IsTrusted(cert, Scope));
+        Assert.Empty(Directory.GetFiles(Folder(files), "*.pin"));
+    }
+
+    [Fact]
+    public async Task Cancellation_inside_the_protector_cannot_publish_a_PIN_record_or_lease()
+    {
+        using var identity = new TestIdentity();
+        using var files = new TestFiles();
+        using var cancellation = new CancellationTokenSource();
+        var cert = Eid(identity);
+        byte[] Protect(byte[] bytes, byte[] purpose) { cancellation.Cancel(); return (byte[])bytes.Clone(); }
+        using var app = new LegacyPinVault(Folder(files), Protect, (bytes, _) => bytes);
+        Assert.True(app.BeginApproval(cert, cancellation.Token)!.Stage(SyntheticPin, true, Scope, true));
+        Assert.False(app.Confirm(cert, SyntheticPin));
+        Assert.Empty(app.SavedPins());
+        Assert.Empty(Directory.GetFiles(Folder(files), "*.pin"));
+        Assert.False(app.IsTrusted(cert, Scope));
+        using var restarted = new LegacyPinVault(Folder(files), (bytes, _) => bytes, (bytes, _) => throw new InvalidOperationException());
+        Assert.False(restarted.HasSaved(cert));
+        Assert.Null(await restarted.UnlockForReviewAsync(cert, Scope, false, new Fingerprint()));
+    }
+
+    [Fact]
+    public async Task A_failed_credential_erase_is_blocked_after_restart_without_opening_the_PIN()
+    {
+        using var identity = new TestIdentity();
+        using var files = new TestFiles();
+        using var cipher = new Cipher();
+        var refuse = false;
+        using var app = new LegacyPinVault(Folder(files), cipher.Seal, cipher.Open, delete: path =>
+        { if (refuse) throw new IOException("Synthetic locked PIN file"); File.Delete(path); });
+        var cert = Eid(identity);
+        Assert.True(app.Stage(cert, SyntheticPin, true));
+        Assert.True(app.Confirm(cert, SyntheticPin));
+        refuse = true;
+        app.Failed(cert, pinMayHaveBeenSent: true);
+        Assert.Single(Directory.GetFiles(Folder(files), "*.pin"));
+        using var restarted = new LegacyPinVault(Folder(files), cipher.Seal, cipher.Open);
+        Assert.False(restarted.HasSaved(cert));
+        Assert.False(Assert.Single(restarted.SavedPins()).Available);
+        Assert.Null(await restarted.UnlockForReviewAsync(cert, Scope, false, new Fingerprint()));
+        Assert.Equal(0, cipher.Opens);
+    }
 }
 
 public sealed partial class LegacySigningTests
 {
+    [Fact]
+    public async Task A_dedicated_signature_PIN_cannot_create_a_plaintext_lease_and_requires_each_protected_lookup()
+    {
+        using var identity = new TestIdentity(withSecond: true);
+        using var pki = new FakePki(identity);
+        using var files = new TestFiles();
+        using var cipher = new PinStorageTests.Cipher();
+        using var vault = new LegacyPinVault(Path.Combine(files.DirectoryPath, "Pins"), cipher.Seal, cipher.Open);
+        var service = Service(identity, pki, () => new SimulatedIDPrime(identity));
+        var selected = Assert.Single(service.Certificates(SimulatedIDPrime.Name), cert => cert.UsesSignaturePin);
+        const string scope = "local:signature-fixture";
+        Assert.True(vault.Stage(selected, SimulatedIDPrime.SignaturePin, true, scope, trustForTenMinutes: true));
+        Assert.True(vault.Confirm(selected, SimulatedIDPrime.SignaturePin));
+        Assert.False(vault.IsTrusted(selected, scope));
+        Assert.Null(vault.TryGet(selected, scope));
+        var verifier = new PinStorageTests.Fingerprint();
+        Assert.Equal(SimulatedIDPrime.SignaturePin, await vault.UnlockForReviewAsync(selected, scope, true, verifier));
+        Assert.Equal(SimulatedIDPrime.SignaturePin, await vault.UnlockForReviewAsync(selected, scope, true, verifier));
+        Assert.Equal(2, verifier.Verifications);
+        Assert.Equal(2, cipher.Opens);
+        Assert.False(vault.IsTrusted(selected, scope));
+    }
+
+    [Fact]
+    public void Native_user_batch_forgetting_stops_the_next_document_before_another_PIN_attempt()
+    {
+        using var identity = new TestIdentity();
+        using var pki = new FakePki(identity);
+        using var files = new TestFiles();
+        using var vault = new LegacyPinVault(Path.Combine(files.DirectoryPath, "Pins"), (b, _) => (byte[])b.Clone(), (b, _) => (byte[])b.Clone());
+        var tokens = new List<SimulatedIDPrime>();
+        var service = Service(identity, pki, () => { var token = new SimulatedIDPrime(identity, IDPrimeProfile.Md930); tokens.Add(token); return token; });
+        service.PinVault = vault;
+        var selected = Assert.Single(service.Certificates(SimulatedIDPrime.Name));
+        var calls = 0;
+        using var batch = new LegacyBatchConsent(selected,
+            [new("first.pdf", new(), new string('A', 64)), new("second.pdf", new(), new string('B', 64))], (live, _) =>
+            { calls++; Assert.True(vault.Stage(live, SimulatedIDPrime.UserPin, true)); return SimulatedIDPrime.UserPin; }, vault);
+        Assert.NotEmpty(service.SignPdf(MinimalPdf(), selected, live => batch.Request(0, live)));
+        Assert.True(vault.Forget(selected));
+        var error = Assert.Throws<CardException>(() => service.SignPdf(MinimalPdf(), selected, live => batch.Request(1, live)));
+        Assert.Equal(CardErrorKind.Cancelled, error.Kind);
+        Assert.Equal(1, calls);
+        Assert.Equal(1, tokens.Sum(token => token.PinAttempts));
+    }
+
+    [Fact]
+    public void Native_revocation_between_consent_and_driver_login_is_checked_before_VERIFY()
+    {
+        using var identity = new TestIdentity();
+        using var pki = new FakePki(identity);
+        using var files = new TestFiles();
+        using var vault = new LegacyPinVault(Path.Combine(files.DirectoryPath, "Pins"), (b, _) => (byte[])b.Clone(), (b, _) => (byte[])b.Clone());
+        var tokens = new List<SimulatedIDPrime>();
+        var service = Service(identity, pki, () => { var token = new SimulatedIDPrime(identity, IDPrimeProfile.Md930); tokens.Add(token); return token; });
+        service.PinVault = vault;
+        var selected = Assert.Single(service.Certificates(SimulatedIDPrime.Name));
+        var error = Assert.Throws<CardException>(() => service.SignSnapshot("", MinimalPdf(), selected,
+            live => { Assert.True(vault.Stage(live, SimulatedIDPrime.UserPin, true)); return SimulatedIDPrime.UserPin; }, new(),
+            beforePin: () => Assert.True(vault.Forget(selected))));
+        Assert.Equal(CardErrorKind.Cancelled, error.Kind);
+        Assert.Equal(0, tokens.Sum(token => token.PinAttempts));
+    }
+
     [Theory]
     [InlineData("success")]
     [InlineData("wrong")]
@@ -415,7 +584,7 @@ public sealed partial class LegacySigningTests
     }
 
     [Fact]
-    public void A_dedicated_signature_PIN_is_never_saved_or_trusted()
+    public void A_dedicated_signature_PIN_is_saved_in_its_own_role_and_still_needs_per_document_approval()
     {
         using var identity = new TestIdentity(withSecond: true);
         using var pki = new FakePki(identity);
@@ -424,17 +593,92 @@ public sealed partial class LegacySigningTests
             (data, _) => (byte[])data.Clone(), (data, _) => (byte[])data.Clone());
         var service = Service(identity, pki, () => new SimulatedIDPrime(identity));
         service.ExperimentalTokens = true;
+        service.PinVault = vault;
         var signature = Assert.Single(service.Certificates(SimulatedIDPrime.Name), cert => cert.UsesSignaturePin);
-        Assert.False(LegacyPinVault.IsEligible(signature));
-        Assert.False(vault.Stage(signature, SimulatedIDPrime.SignaturePin, true, "local:sign", true));
-        Assert.False(vault.Confirm(signature, SimulatedIDPrime.SignaturePin));
+        var user = Assert.Single(service.Certificates(SimulatedIDPrime.Name), cert => !cert.UsesSignaturePin);
+        Assert.True(LegacyPinVault.IsEligible(signature));
+        Assert.StartsWith("token-v1:idprime:signature:", LegacyPinVault.Account(signature));
+        var approvals = 0;
+        var items = new[] { new LegacyBatchItem("first.pdf", new(), new string('A', 64)), new LegacyBatchItem("second.pdf", new(), new string('B', 64)) };
+        using var batch = new LegacyBatchConsent(signature, items, (live, shown) =>
+        {
+            approvals++;
+            Assert.Single(shown);
+            Assert.True(vault.Stage(live, SimulatedIDPrime.SignaturePin, remember: true));
+            return SimulatedIDPrime.SignaturePin;
+        }, vault);
+        for (var index = 0; index < 2; index++)
+        {
+            var current = index;
+            Assert.NotEmpty(service.SignPdf(MinimalPdf(), signature, live => batch.Request(current, live)));
+        }
+        Assert.Equal(2, approvals);
+        Assert.True(vault.HasSaved(signature));
+        Assert.False(vault.HasSaved(user));
+        Assert.True(Assert.Single(vault.SavedPins()).UsesSignaturePin);
+    }
+
+    [Fact]
+    public async Task Previous_native_user_records_keep_their_DPAPI_purpose_and_migrate_only_after_a_verified_signature()
+    {
+        using var identity = new TestIdentity(withSecond: true);
+        using var pki = new FakePki(identity);
+        using var files = new TestFiles();
+        using var cipher = new PinStorageTests.Cipher();
+        var folder = Path.Combine(files.DirectoryPath, "Pins");
+        Directory.CreateDirectory(folder);
+        using var vault = new LegacyPinVault(folder, cipher.Seal, cipher.Open);
+        var service = Service(identity, pki, () => new SimulatedIDPrime(identity));
+        service.ExperimentalTokens = true;
+        service.PinVault = vault;
+        var choices = service.Certificates(SimulatedIDPrime.Name);
+        var user = Assert.Single(choices, cert => !cert.UsesSignaturePin);
+        var signature = Assert.Single(choices, cert => cert.UsesSignaturePin);
+        var der = user.CopyDer();
+        var oldAccount = Hex.Encode(SHA256.HashData([2, .. der]));
+        byte[] plain;
+        using (var stream = new MemoryStream())
+        {
+            using (var writer = new BinaryWriter(stream, Encoding.ASCII, leaveOpen: true))
+            {
+                writer.Write(0x314E4950); writer.Write((byte)1); writer.Write((byte)2);
+                writer.Write(der.Length); writer.Write(der);
+                var bytes = Encoding.ASCII.GetBytes(SimulatedIDPrime.UserPin);
+                writer.Write(bytes.Length); writer.Write(bytes);
+            }
+            plain = stream.ToArray();
+        }
+        var sealedPin = cipher.Seal(plain, Encoding.ASCII.GetBytes("eSemnBun signing PIN v1:" + oldAccount));
+        var oldPath = Path.Combine(folder, oldAccount + ".pin");
+        using (var stream = File.Create(oldPath))
+        using (var writer = new BinaryWriter(stream))
+        {
+            writer.Write(0x314E4950); writer.Write((byte)1); writer.Write((byte)2);
+            writer.Write(DateTime.UtcNow.Ticks); writer.Write(der.Length); writer.Write(der);
+            writer.Write(sealedPin.Length); writer.Write(sealedPin);
+        }
+        Assert.True(vault.HasSaved(user));
+        Assert.False(vault.HasSaved(signature));
+        Assert.StartsWith("token-v1:idprime:user:", Assert.Single(vault.SavedPins()).Account);
+        Assert.Equal(SimulatedIDPrime.UserPin, await vault.UnlockForReviewAsync(user, null, false, new PinStorageTests.Fingerprint()));
+        Assert.True(File.Exists(oldPath));
+        Assert.NotEmpty(service.SignPdf(MinimalPdf(), user, live =>
+        {
+            Assert.True(vault.Stage(live, SimulatedIDPrime.UserPin, remember: true));
+            return SimulatedIDPrime.UserPin;
+        }));
+        Assert.False(File.Exists(oldPath));
+        Assert.True(vault.HasSaved(user));
+        Assert.False(vault.HasSaved(signature));
+        Assert.Equal(SimulatedIDPrime.UserPin, await vault.UnlockForReviewAsync(user, null, false, new PinStorageTests.Fingerprint()));
+        Assert.True(vault.Forget(user));
         Assert.Empty(vault.SavedPins());
     }
 
     [Theory]
     [InlineData(TokenFamily.SafeNetJava, "Fixture Java", "3BD518008131FE7D8073C82110F4")]
     [InlineData(TokenFamily.CryptoMate64, "Fixture ACS", "3BBE18000041052000A1B2C3D4E5F600009000")]
-    public void Installed_client_PINs_remain_manual_even_with_a_desktop_vault(TokenFamily family, string reader, string atr)
+    public async Task Installed_client_PINs_save_after_verification_and_require_each_protected_lookup(TokenFamily family, string reader, string atr)
     {
         using var identity = new TestIdentity();
         using var pki = new FakePki(identity);
@@ -443,12 +687,85 @@ public sealed partial class LegacySigningTests
             (data, _) => (byte[])data.Clone(), (data, _) => (byte[])data.Clone());
         var provider = new Provider(identity, reader);
         var service = Service(identity, pki, () => new ReadOnlyTransport(reader, atr), _ => provider);
+        service.PinVault = vault;
         service.ExperimentalTokens = service.SafeNetClientEnabled = service.CryptoMateClientEnabled = true;
         var selected = Assert.Single(service.Certificates(reader));
         Assert.Equal(family, selected.Family);
-        Assert.False(LegacyPinVault.IsEligible(selected));
-        Assert.False(vault.Stage(selected, FixturePin, true, "local:sign", true));
+        Assert.True(LegacyPinVault.IsEligible(selected));
         Assert.Empty(vault.SavedPins());
-        Assert.Equal(0, provider.LoginCount);
+        Assert.NotEmpty(service.SignPdf(MinimalPdf(), selected, live =>
+        {
+            Assert.True(vault.Stage(live, FixturePin, true, "local:sign", true));
+            Assert.Empty(vault.SavedPins());
+            return FixturePin;
+        }));
+        var saved = Assert.Single(vault.SavedPins());
+        Assert.StartsWith(family == TokenFamily.SafeNetJava ? "token-v1:safenet-client:user:" : "token-v1:cryptomate-client:user:", saved.Account);
+        var verifier = new PinStorageTests.Fingerprint();
+        Assert.Equal(FixturePin, await vault.UnlockForReviewAsync(selected, "local:sign", true, verifier));
+        Assert.Equal(FixturePin, await vault.UnlockForReviewAsync(selected, "local:sign", true, verifier));
+        Assert.Equal(2, verifier.Verifications);
+        Assert.False(vault.IsTrusted(selected, "local:sign"));
+        Assert.Null(vault.TryGet(selected, "local:sign"));
+        Assert.Equal(1, provider.LoginCount);
+    }
+
+    [Theory]
+    [InlineData("success")]
+    [InlineData("invalid")]
+    [InlineData("unknown")]
+    [InlineData("wrong")]
+    [InlineData("blocked")]
+    public async Task Mpass_saved_PIN_has_a_separate_profile_and_only_verified_success_can_commit(string mode)
+    {
+        using var identity = new TestIdentity();
+        using var pki = new FakePki(identity);
+        using var files = new TestFiles();
+        using var cipher = new PinStorageTests.Cipher();
+        using var vault = new LegacyPinVault(Path.Combine(files.DirectoryPath, "Pins"), cipher.Seal, cipher.Open);
+        var service = Service(identity, pki, () => new SimulatedIDPrime(identity));
+        service.PinVault = vault;
+        var native = Assert.Single(service.Certificates(SimulatedIDPrime.Name), cert => !cert.UsesSignaturePin);
+        var provider = native.ForMpassCredential();
+        Assert.False(native.UsesMpassSacPin);
+        Assert.StartsWith("token-v1:sac-mpass:user:", LegacyPinVault.Account(provider));
+        Assert.NotEqual(LegacyPinVault.Account(native), LegacyPinVault.Account(provider));
+        Assert.True(vault.Stage(native, SimulatedIDPrime.UserPin, true));
+        Assert.True(vault.Confirm(native, SimulatedIDPrime.UserPin));
+        Assert.False(vault.HasSaved(provider));
+        if (mode != "success")
+        {
+            Assert.True(vault.Stage(provider, "0000", true));
+            Assert.True(vault.Confirm(provider, "0000"));
+        }
+        var backend = new MpassSacOperationTests.Backend(identity, native.Reader) { Outcome = mode };
+        service.SyntheticMpassSac = _ => backend;
+        service.SafeNetMpassEnabled = true;
+        var request = new MpassSacRequest("https://mpass.gov.md", "/sign/data", "Text", "Embedded", "XAdES-T", "SHA-1",
+            native.Reader, identity.Certificate, [1, 2, 3], true, true);
+        byte[] Sign() => service.SignMpassSac(request, native, shown =>
+        {
+            Assert.True(shown.UsesMpassSacPin);
+            Assert.Equal(mode != "success", vault.HasSaved(shown));
+            Assert.True(vault.Stage(shown, "0000", true, "web:https://mpass.gov.md", true));
+            return "0000";
+        }, CancellationToken.None);
+        if (mode == "success")
+        {
+            Assert.NotEmpty(Sign());
+            Assert.True(vault.HasSaved(provider));
+            var verifier = new PinStorageTests.Fingerprint();
+            Assert.Equal("0000", await vault.UnlockForReviewAsync(provider, "web:https://mpass.gov.md", true, verifier));
+            Assert.Equal("0000", await vault.UnlockForReviewAsync(provider, "web:https://mpass.gov.md", true, verifier));
+            Assert.Equal(2, verifier.Verifications);
+            Assert.False(vault.IsTrusted(provider, "web:https://mpass.gov.md"));
+            Assert.Null(vault.TryGet(provider, "web:https://mpass.gov.md"));
+            Assert.True(Assert.Single(vault.SavedPins(), entry => entry.UsesMpassSacPin).Available);
+            Assert.True(vault.Forget(provider));
+        }
+        else { Assert.Throws<CardException>(Sign); Assert.False(vault.HasSaved(provider)); }
+        Assert.True(vault.HasSaved(native));
+        Assert.Equal(1, backend.SignCalls);
+        Assert.False(vault.Confirm(provider, "0000"));
     }
 }

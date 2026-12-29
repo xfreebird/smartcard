@@ -79,7 +79,7 @@ public sealed class UsbTokenPresentationTests
         Assert.NotNull(selected);
         Assert.Equal(s_renewal.CommonName, selected.Holder);
         Assert.Equal(s_renewal.IssuerName, selected.Issuer);
-        Assert.Equal("23.09.2031", selected.ExpiryDate);
+        Assert.Equal("23 09 2031", selected.ExpiryDate);
         Assert.Equal(strings["Card_LabelIssuer"], selected.IssuerLabel);
         Assert.Equal(strings["Card_LabelValidUntil"], selected.ValidUntilLabel);
         Assert.Equal(StatusLight.Ready, wallet.Light(busy: false));
@@ -159,7 +159,7 @@ public sealed class UsbTokenPresentationTests
             Assert.Equal($"SHA-256 {certificate.Sha256[..16]}", compact);
             var menu = UsbTokenPresentation.MenuLabel(certificate);
             Assert.Contains(certificate.CommonName, menu);
-            Assert.Contains(certificate == s_first ? "23.09.2030" : "23.09.2031", menu);
+            Assert.Contains(certificate == s_first ? "23 09 2030" : "23 09 2031", menu);
             Assert.Contains(compact, menu);
         }
     }
@@ -182,5 +182,20 @@ public sealed class UsbTokenPresentationTests
         Assert.Null(UsbTokenPresentation.Face(wallet.Selected, key => key));
         Assert.True(wallet.Select("USB"));
         Assert.Equal(token, UsbTokenPresentation.Face(wallet.Selected, key => key));
+    }
+
+    [Fact]
+    public void Token_expiry_uses_the_identity_card_formatter_and_ready_text_preserves_long_holder_names()
+    {
+        var wallet = new CardWallet();
+        var card = Assert.Single(wallet.Apply([new("USB", SlotState.Card, 1)]));
+        Assert.True(wallet.CompleteRead(card, s_first));
+        var face = UsbTokenPresentation.Face(wallet.Selected, key => key)!;
+        Assert.Equal(CardExpiry.Of(s_first, null).Date, face.ExpiryDate);
+        Assert.StartsWith(face.ExpiryDate!, UsbTokenPresentation.MenuLabel(s_first));
+        var ready = UsbTokenPresentation.ReadyLabel(s_first, key => key == "Wallet_StatusReady" ? "Ready to sign" : throw new InvalidOperationException());
+        Assert.Equal("Ready to sign · " + s_first.CommonName, ready);
+        Assert.DoesNotContain("card", ready, StringComparison.OrdinalIgnoreCase);
+        Assert.Equal("Ready to sign", UsbTokenPresentation.ReadyLabel(s_first with { CommonName = " " }, _ => "Ready to sign"));
     }
 }

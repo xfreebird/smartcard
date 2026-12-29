@@ -17,6 +17,7 @@ final class ReaderSession {
     private var lastSnapshot = ReaderSnapshot()
     private var hasReceivedSnapshot = false
     private var pendingReads = [String: UUID]()
+    private var storedPINRevision = 0
     private(set) var tokenSettingsRevision = 0
     private var tokenReloadPending = false
     private let service: SigningService
@@ -97,13 +98,15 @@ final class ReaderSession {
     /// PIN-less certificate read so the UI can greet the holder (MAC-02 equivalent). Ignored if the card changed meanwhile.
     func readCertificate(of card: CardSlot) {
         let id = UUID()
+        let pinRevision = storedPINRevision
         pendingReads[card.reader] = id
         cardData.read(reader: card.reader) { [weak self] result in
             guard let self, self.pendingReads[card.reader] == id else { return }
             self.pendingReads[card.reader] = nil
             guard let index = self.cards.firstIndex(where: { $0.key == card.key }) else { return }
             let disabled = result.certificates.first {
-                ($0.isSafeNetClient && !self.service.safeNetClientEnabled)
+                (($0.isEPass2003 || $0.isIDPrime) && !self.service.nativeTokensEnabled)
+                    || ($0.isSafeNetClient && !self.service.safeNetClientEnabled)
                     || ($0.isCryptoMateClient && !self.service.cryptoMateClientEnabled)
             }
             if let family = disabled?.tokenFamily {
@@ -114,7 +117,13 @@ final class ReaderSession {
             self.cards[index].certificate = result.certificate
             self.cards[index].certificateChoices = result.certificates.count > 1 ? result.certificates : []
             self.cards[index].problem = result.problem
-            self.cards[index].hasStoredPIN = result.certificate?.isUSBToken == false && result.hasStoredPIN
+            if self.storedPINRevision == pinRevision {
+                self.cards[index].storedPINCredentialIDs = result.storedPINCredentialIDs
+            }
+            self.cards[index].hasStoredPIN = result.certificate?.linuxPINCredentialID.map {
+                self.cards[index].storedPINCredentialIDs.contains($0) ||
+                    (self.storedPINRevision == pinRevision && result.hasStoredPIN)
+            } ?? false
             self.recomputeStatus()
         }
     }
@@ -157,13 +166,25 @@ final class ReaderSession {
         let choice = cards[index].certificateChoices.first { $0.der == der }
         guard der == nil || choice != nil else { return }
         cards[index].certificate = choice
+        cards[index].hasStoredPIN = choice?.linuxPINCredentialID.map { cards[index].storedPINCredentialIDs.contains($0) } ?? false
         onSelection?()
         recomputeStatus()
     }
 
     func setStoredPIN(_ stored: Bool, certID: String) {
-        for index in cards.indices where cards[index].certificate?.sha1Hex == certID {
-            cards[index].hasStoredPIN = stored && cards[index].certificate?.isUSBToken != true
+        storedPINRevision += 1
+        for index in cards.indices where cards[index].availableCertificates.contains(where: { $0.linuxPINCredentialIDs.contains(certID) }) {
+            if stored { cards[index].storedPINCredentialIDs.insert(certID) }
+            else { cards[index].storedPINCredentialIDs.remove(certID) }
+            cards[index].hasStoredPIN = cards[index].certificate?.linuxPINCredentialID.map { cards[index].storedPINCredentialIDs.contains($0) } ?? false
+        }
+    }
+
+    func clearStoredPINs() {
+        storedPINRevision += 1
+        for index in cards.indices {
+            cards[index].hasStoredPIN = false
+            cards[index].storedPINCredentialIDs.removeAll()
         }
     }
 

@@ -77,6 +77,13 @@ public sealed partial class MainWindow : Window
         Navigate(PageFor(tag));
     }
 
+    public void ShowTokenSettings()
+    {
+        SettingsPage.RequestedCategory = "tokens";
+        ShowSection("settings");
+        (ContentFrame.Content as SettingsPage)?.ShowSavedTokenPins();
+    }
+
     public void ResetForServices()
     {
         Nav.SelectedItem = Nav.SettingsItem;

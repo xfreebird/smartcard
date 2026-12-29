@@ -1,0 +1,184 @@
+{
+  "capturedOn": "2026-12-29",
+  "configuration": "Debug",
+  "baseCommit": "e6b85987b5f06220ae5b7aa52cbd7ead1754707b",
+  "sourceState": "Uncommitted integration implementation supplied by Android owner",
+  "versionName": "0.2.27",
+  "versionCode": 2,
+  "target": {
+    "serial": "emulator-5560",
+    "avd": "LightOfHuedot_Phone",
+    "androidApi": 36
+  },
+  "language": "en",
+  "apkHashes": {
+    "01-04": "29cd9876289c5ddd9dcce9bb09d54ca0a63c98e2480b100e6a65c75908ad318c",
+    "05-09": "4045754ddd46238de40f8da5cd39b3f3f36e3c736913a1a918a4354c413ecbb2"
+  },
+  "screenshots": [
+    {
+      "step": 1,
+      "file": "01-phone-safenet.png",
+      "dimensions": [
+        1080,
+        2424
+      ],
+      "theme": "dark",
+      "visuallyInspected": true
+    },
+    {
+      "step": 2,
+      "file": "02-phone-saved-after-swipe.png",
+      "dimensions": [
+        1080,
+        2424
+      ],
+      "theme": "dark",
+      "visuallyInspected": true
+    },
+    {
+      "step": 3,
+      "file": "03-phone-safenet-return.png",
+      "dimensions": [
+        1080,
+        2424
+      ],
+      "theme": "dark",
+      "visuallyInspected": true
+    },
+    {
+      "step": 4,
+      "file": "04-phone-eid-entry.png",
+      "dimensions": [
+        1080,
+        2424
+      ],
+      "theme": "dark",
+      "visuallyInspected": true
+    },
+    {
+      "step": 5,
+      "file": "05-phone-eid-options.png",
+      "dimensions": [
+        1080,
+        2424
+      ],
+      "theme": "dark",
+      "visuallyInspected": true
+    },
+    {
+      "step": 6,
+      "file": "06-tablet-safenet.png",
+      "dimensions": [
+        2560,
+        1600
+      ],
+      "theme": "light",
+      "visuallyInspected": true
+    },
+    {
+      "step": 7,
+      "file": "07-tablet-saved-after-swipe.png",
+      "dimensions": [
+        2560,
+        1600
+      ],
+      "theme": "light",
+      "visuallyInspected": true
+    },
+    {
+      "step": 8,
+      "file": "08-tablet-safenet-return.png",
+      "dimensions": [
+        2560,
+        1600
+      ],
+      "theme": "light",
+      "visuallyInspected": true
+    },
+    {
+      "step": 9,
+      "file": "09-phone-token-pin-demo.png",
+      "dimensions": [
+        1080,
+        2424
+      ],
+      "theme": "dark",
+      "visuallyInspected": true
+    }
+  ],
+  "actions": [
+    {
+      "step": 2,
+      "action": "native left swipe",
+      "coordinates": [
+        820,
+        1450,
+        230,
+        1450
+      ],
+      "durationMs": 500
+    },
+    {
+      "step": 3,
+      "action": "native right swipe",
+      "coordinates": [
+        230,
+        1450,
+        820,
+        1450
+      ],
+      "durationMs": 500
+    },
+    {
+      "step": 5,
+      "action": "native tap on current sign.cardOptions bounds; menu inspected only; no PIN-change action invoked"
+    },
+    {
+      "step": 7,
+      "action": "native left swipe from current pager bounds",
+      "coordinates": [
+        1551,
+        849,
+        1153,
+        849
+      ],
+      "durationMs": 500
+    },
+    {
+      "step": 8,
+      "action": "native right swipe from current pager bounds",
+      "coordinates": [
+        1153,
+        849,
+        1551,
+        849
+      ],
+      "durationMs": 500
+    },
+    {
+      "step": 9,
+      "action": "Debug-only token-pin fictional request; no PIN value entered; Cancel/force-stop after capture"
+    }
+  ],
+  "checks": {
+    "phonePagerForwardAndBack": true,
+    "tabletPagerForwardAndBack": true,
+    "queuedDocumentPreserved": true,
+    "savedSelectionContinueDisabled": true,
+    "tokenReturnContinueEnabled": true,
+    "eidOptionsMenuContainsChangePin": true,
+    "noStandaloneChangePinOnEntry": true,
+    "commonReaderTokenMethodLabelVisible": true,
+    "nativeTokenPinHeadingVisible": true
+  },
+  "limits": [
+    "Demo vault deliberately disabled: no native Save PIN visual proof",
+    "No PIN value entered or stored",
+    "No physical device, signing, biometric, persistence or insertion-launch acceptance",
+    "No TalkBack/focus/contrast compliance claim",
+    "No post-fix ePass-specific native capture"
+  ],
+  "captureRecovery": "Dedicated AVD required restart; blank/software-rendered frames and null-root/stale hierarchy were rejected. Accepted post-recovery captures used accelerated rendering and fresh hierarchy output.",
+  "cleanup": "Dedicated AVD stopped; adb inventory empty and QEMU process absent after QA."
+}

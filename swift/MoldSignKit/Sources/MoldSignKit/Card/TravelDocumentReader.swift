@@ -62,6 +62,7 @@ public enum TravelDocumentReader {
     private static func read(transport: CardTransport, documentNumber: String, birthDate: String,
                              expiryDate: String, selection: BACSession.Selection) throws -> IdentityDocument {
         guard let access = BACAccess(documentNumber, birthDate, expiryDate) else { throw Failure.invalidInput }
+        guard TokenRecognizer.family(atr: transport.atr) == nil else { throw Failure.wrongCard }
         var generator = SystemRandomNumberGenerator()
         let random = Data((0..<24).map { _ in UInt8.random(in: .min ... .max, using: &generator) })
         var session = try BACSession.open(transport, access: access, random: random, selection: selection)

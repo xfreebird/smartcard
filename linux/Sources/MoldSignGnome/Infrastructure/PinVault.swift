@@ -4,8 +4,9 @@ import Foundation
 /// PIN storage on the freedesktop Secret Service through libsecret (docs/09 §3.5, LNX-10):
 /// GNOME Keyring on GNOME, KWallet / KeePassXC elsewhere; in Flatpak via `org.freedesktop.secrets`.
 ///
-/// Keyed by the card certificate's SHA-1 (attribute `cert`), so a different card never receives
-/// another card's PIN. Saved on explicit request; deleted on a wrong PIN.
+/// eID accounts retain the certificate SHA-1. Native token accounts bind the full certificate
+/// SHA-256, family and PIN role (`token-v1:…`). Saved after explicit request and accepted signing;
+/// deleted on a refused or uncertain PIN outcome.
 /// Every call blocks on D-Bus: call from a background queue, never the GTK main thread.
 ///
 /// Gate: unlike Touch ID / Windows Hello, the Secret Service has no per-read user-presence check;
@@ -33,7 +34,7 @@ final class PinVault: PINStoring {
 
     func save(_ pin: String, certID: String, holder: String) throws {
         var error: UnsafeMutablePointer<GError>?
-        let label = previews ? "eSemnBun • \(certID.suffix(8))" : "eSemnBun PIN QSCD — \(holder)"
+        let label = previews ? "eSemnBun • \(certID.suffix(8))" : "eSemnBun PIN — \(holder)"
         let ok = withAttributes(certID) { attrs in
             // nil collection = the default keyring ("login" on GNOME)
             secret_password_storev_sync(schema, attrs, nil, label, pin, nil, &error)
@@ -60,8 +61,8 @@ final class PinVault: PINStoring {
     }
 
     func hasPIN(certID: String) -> Bool {
-        if case .found = load(certID: certID) { return true }
-        return false
+        // Presence is public metadata. Discovery must never unlock/read a stored credential.
+        accounts()?.contains(certID.lowercased()) == true
     }
 
     @discardableResult

@@ -1,0 +1,114 @@
+{
+  "status": "current static component evidence; supersedes previous SAC PIN/consent wording frames",
+  "test_result": "12 passed:11 NativeTokenPINTests +1 temporary pure-component fixture",
+  "source_hashes": {
+    "apple/Apps/Shared/Model/AppModel.swift": "414f7869eaffee3363619349ed522d7f69a88d8942b5c889994ec90f88a042cb",
+    "apple/Apps/Shared/Model/PinRequest.swift": "dd1181ab5fa9b7c35b5db612bf4c9a9c48d56f03f0f5386e48e17f7d1aeab56d",
+    "apple/Apps/Shared/Screens/AuthSheets.swift": "52dcd8c0c78877fbd11ecb23ab2d097f20b105f01ecf4073fd217cb53b9ab6cd",
+    "apple/Apps/Shared/Services/L10n.swift": "635c986317e438fd6839cd4e338759116fa2abf66aca84aaedac47b545f2ea4c",
+    "apple/Apps/Shared/Resources/Localizable.xcstrings": "41a7a6e3aaddd21fe5c1fdfc5d7d5127a501087c678c0138a615653d214dd5a3",
+    "apple/Tests/ScreenIntegration/NativeTokenPINTests.swift": "49dc5a244eea8cc682ade29e639c85efb66786f7bdb8aeec1a46e60ffd52ccf8",
+    "swift/MoldSignKit/Sources/MoldSignKit/Card/IDPrimeMPass.swift": "54d20e6bf9a722f8699835afdbfaace54e870878f61ecaff94d726f525a38236",
+    "swift/MoldSignKit/Sources/MoldSignKit/Card/SafeNetClientMac.swift": "db061d8cb5987019d4fedd345b6646881e72f8f26a2c807a14f4ca06a94ee677"
+  },
+  "harness_sha256": "f8f82927b7c6a3774195c0c4477d19c33f45fa4ef9755017d48e3cfbbe0880ea",
+  "source_unchanged_during_run": true,
+  "locale": "English/light",
+  "isolation": "MSIGN_QA_NO_HARDWARE=1, md.esemnbun.qa.* preferences, activationPolicy prohibited, no model/service/provider/transport/vault constructed by component fixture",
+  "captures": {
+    "compact-mpass-pin-bottom.png": {
+      "sha256": "a13a04b2dddbc64ab3804d3edb3b2fbc4e90dbb595b52cdca03774780c9d71c0",
+      "pixels": [
+        760,
+        880
+      ]
+    },
+    "compact-mpass-pin-top.png": {
+      "sha256": "a13a04b2dddbc64ab3804d3edb3b2fbc4e90dbb595b52cdca03774780c9d71c0",
+      "pixels": [
+        760,
+        880
+      ]
+    },
+    "full-mpass-pin.png": {
+      "sha256": "f91fe15506b9be7c295315885780ce19f320fc5e76d89dc0a09f49f31f403221",
+      "pixels": [
+        880,
+        1520
+      ]
+    },
+    "mpass-consent.png": {
+      "sha256": "d52ef8cca7f2f0cc294dfaeafb78aa237da25bf77c9d7df9f0c7df37db18cb55",
+      "pixels": [
+        880,
+        1520
+      ]
+    }
+  },
+  "accessibility": {
+    "compact-mpass-pin-top": {
+      "nodeCount": 1,
+      "scope": "Only hosting root exposed; native SwiftUI accessibility subtree unavailable offscreen. No runtime AX acceptance.",
+      "scroll": {
+        "available": true,
+        "clipY": 0,
+        "documentFlipped": true,
+        "documentHeight": 415,
+        "requestedBottom": false,
+        "viewportHeight": 440
+      }
+    },
+    "compact-mpass-pin-bottom": {
+      "nodeCount": 1,
+      "scope": "Only hosting root exposed; native SwiftUI accessibility subtree unavailable offscreen. No runtime AX acceptance.",
+      "scroll": {
+        "available": true,
+        "clipY": 0,
+        "documentFlipped": true,
+        "documentHeight": 415,
+        "requestedBottom": true,
+        "viewportHeight": 440
+      }
+    },
+    "full-mpass-pin": {
+      "nodeCount": 1,
+      "scope": "Only hosting root exposed; native SwiftUI accessibility subtree unavailable offscreen. No runtime AX acceptance.",
+      "scroll": {
+        "available": true,
+        "clipY": 0,
+        "documentFlipped": true,
+        "documentHeight": 400,
+        "requestedBottom": false,
+        "viewportHeight": 760
+      }
+    },
+    "mpass-consent": {
+      "nodeCount": 1,
+      "scope": "Only hosting root exposed; native SwiftUI accessibility subtree unavailable offscreen. No runtime AX acceptance.",
+      "scroll": {
+        "available": true,
+        "clipY": 0,
+        "documentFlipped": true,
+        "documentHeight": 14,
+        "requestedBottom": false,
+        "viewportHeight": 34
+      }
+    }
+  },
+  "layout_observation": "Compact PIN content415pt fits440pt viewport; both top/bottom exports intentionally identical because no scrolling is needed. Full pin/consent warning, empty input and actions are visible.",
+  "limitations": [
+    "Hosted offscreen static components only; no provider/PIN/keyboard/biometric/Keychain/browser acceptance",
+    "Actual SwiftUI AX subtree did not expose nodes; labels/hints/identifiers checked in source only, no focus/announcement/actions acceptance",
+    "User apps, hardware app, real credentials and live UI sessions untouched; no repository source edits"
+  ],
+  "sourceHashMatchedAtInspection": {
+    "apple/Apps/Shared/Model/AppModel.swift": true,
+    "apple/Apps/Shared/Model/PinRequest.swift": true,
+    "apple/Apps/Shared/Screens/AuthSheets.swift": true,
+    "apple/Apps/Shared/Services/L10n.swift": true,
+    "apple/Apps/Shared/Resources/Localizable.xcstrings": true,
+    "apple/Tests/ScreenIntegration/NativeTokenPINTests.swift": true,
+    "swift/MoldSignKit/Sources/MoldSignKit/Card/IDPrimeMPass.swift": true,
+    "swift/MoldSignKit/Sources/MoldSignKit/Card/SafeNetClientMac.swift": true
+  }
+}

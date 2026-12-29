@@ -1,4 +1,3 @@
-#if canImport(Security)
 import Foundation
 @testable import MoldSignKit
 
@@ -6,6 +5,7 @@ import Foundation
 /// and signature keys are synthetic. Check both supported DigestInfo encodings independently.
 final class SimulatedEPass2003: CardTransport {
     let readerName = "Simulated ePass2003"
+    var isLocalReader = false
     var atr: Data?
     private(set) var calls = 0
     private(set) var pinAttempts = 0
@@ -26,16 +26,29 @@ final class SimulatedEPass2003: CardTransport {
     private var key = Data(), counter = Data(), expectedHost = Data()
     private var selectedFile = Data()
     private let fixture: EPass2003Fixture
-    private let signers: [UInt16: TestIdentity]
+    private let signers: [UInt16: (Data) -> Data]
     private let cipher: EPass2003Cipher
 
-    init(identities: [TestIdentity] = [.shared], includeMap: Bool = false, cipher: EPass2003Cipher = .aes128,
-         configure: (inout EPass2003Fixture) -> Void = { _ in }) throws {
+    #if canImport(Security)
+    convenience init(identities: [TestIdentity] = [.shared], includeMap: Bool = false, cipher: EPass2003Cipher = .aes128,
+                     configure: (inout EPass2003Fixture) -> Void = { _ in }) throws {
+        let signers: [UInt16: (Data) -> Data] = Dictionary(uniqueKeysWithValues:
+            zip([UInt16(0xA020), 0xA040], identities).map { handle, identity in
+                (handle, { identity.sign(digestInfo: $0) })
+            })
+        try self.init(certificates: identities.map(\.certDER), includeMap: includeMap, cipher: cipher,
+                      signers: signers, configure: configure)
+    }
+    #endif
+
+    /// Public-certificate-only operations use the same fixture on Linux and Apple, without a signing key.
+    init(certificates: [Data], includeMap: Bool = false, cipher: EPass2003Cipher = .aes128,
+         signers: [UInt16: (Data) -> Data] = [:], configure: (inout EPass2003Fixture) -> Void = { _ in }) throws {
         self.cipher = cipher
         atr = Data(hex: cipher == .aes128 ? "3B9F958131FE9F006646530540081871DF000000000053"
                                           : "3B9F958131FE9F006646530540301871DF00000000006B")
-        var files = try EPass2003Fixture(certificates: identities.map(\.certDER), includeMap: includeMap)
-        signers = Dictionary(uniqueKeysWithValues: zip([UInt16(0xA020), 0xA040], identities))
+        var files = try EPass2003Fixture(certificates: certificates, includeMap: includeMap)
+        self.signers = signers
         // Match the observed 2372-byte EF size so READ BINARY needs a second chunk.
         guard var cert = files.files[0x24C0], cert.count <= 2372 - 8 else { throw Failure.unexpectedCommand }
         let filler = 2372 - 8 - cert.count
@@ -193,7 +206,7 @@ final class SimulatedEPass2003: CardTransport {
             guard let selectedHandle, let signer = signers[selectedHandle] else { throw Failure.unexpectedCommand }
             phase = .done
             signatures += 1
-            var signature = signer.sign(digestInfo: info)
+            var signature = signer(info)
             if incorrectSignature { signature[0] ^= 1 }
             return (signature, 0x9000)
         default:
@@ -201,4 +214,3 @@ final class SimulatedEPass2003: CardTransport {
         }
     }
 }
-#endif

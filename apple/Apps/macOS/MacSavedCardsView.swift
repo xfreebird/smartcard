@@ -5,6 +5,8 @@ import MoldSignKit
 /// sheet captures its own account, independent of subsequent reader selection.
 struct MacSavedCardsView: View {
     @Environment(AppModel.self) private var model
+    @State private var showsConnected = false
+    @State private var showsTokens = false
     @State private var expanded: String?
     @State private var removal: SavedCardRemoval?
     @State private var readerRequest: ReaderRequest?
@@ -13,49 +15,70 @@ struct MacSavedCardsView: View {
 
     var body: some View {
         let cards = model.registeredCards
-        let pins = cards.filter(\.hasPIN).map(\.id)
-        VStack(spacing: 14) {
-            HStack {
-                Text(L10n.text(.card_on_mac)).font(.title3.weight(.semibold))
-                Spacer()
-                Button { readerRequest = ReaderRequest() } label: {
-                    Label(L10n.text(.card_add), systemImage: "plus")
+        let pins = cards.filter(\.hasPIN).map(\.id) + model.savedTokenEntries.map(\.id)
+        ScrollView {
+            VStack(alignment: .leading, spacing: 12) {
+                VStack(spacing: 0) {
+                    deviceRow(.settings_connected, detail: .settings_connected_hint,
+                              icon: "cable.connector", id: "settings.card") { showsConnected = true }
+                    Divider().padding(.leading, 40)
+                    deviceRow(.token_native_title, detail: .token_settings_detail,
+                              icon: "key.horizontal", id: "settings.tokens") { showsTokens = true }
+                    if model.phoneSigner.phone != nil {
+                        Divider()
+                        PhoneSignerSettingsRow().padding(.vertical, 12)
+                    }
+                }.padding(.horizontal, 14).cardPanel()
+
+                HStack {
+                    Text(L10n.text(.settings_saved_ids)).font(.title3.weight(.semibold))
+                    Spacer()
+                    Button { readerRequest = ReaderRequest() } label: {
+                        Label(L10n.text(.settings_add_id), systemImage: "plus")
+                    }
+                    .buttonStyle(.bordered).controlSize(.regular)
+                    .disabled(!model.canChangeSigningMethod || (model.demoMode && model.demoIdentity.documents.isEmpty))
+                    .accessibilityIdentifier("savedCard.read")
+                }.padding(.top, 10)
+                if cards.isEmpty {
+                    HStack(spacing: 14) {
+                        Image(systemName: "person.text.rectangle")
+                            .font(.title).foregroundStyle(Theme.brand).accessibilityHidden(true)
+                        Text(L10n.text(.settings_saved_ids_hint))
+                            .foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
+                    }
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                    .padding(18).cardPanel()
                 }
-                .buttonStyle(.bordered).controlSize(.regular)
-                .disabled(!model.canChangeSigningMethod || (model.demoMode && model.demoIdentity.documents.isEmpty))
-                .accessibilityIdentifier("savedCard.read")
-            }
-            .padding(.horizontal, 3)
-            ScrollView {
-                VStack(spacing: 12) {
-                    if cards.isEmpty {
-                        VStack(spacing: 10) {
-                            Image(systemName: "person.text.rectangle").font(.largeTitle).foregroundStyle(Theme.brand)
-                            Text(L10n.text(.card_saved_empty)).font(.headline)
-                            Text(L10n.text(.card_sources_hint)).foregroundStyle(.secondary)
-                        }
-                        .multilineTextAlignment(.center)
-                        .frame(maxWidth: .infinity).padding(.vertical, 32).cardPanel()
-                    }
-                    ForEach(cards) { card in
-                        MacCardRow(record: card, expanded: $expanded, removal: $removal,
-                                   readerRequest: $readerRequest, preview: $preview, changingPIN: $changingPIN)
-                    }
-                    if pins.count > 1 {
-                        Button(L10n.text(.ui_delete_all_pins), role: .destructive) { removal = .allPINs(pins) }
-                            .disabled(!model.canChangeSigningMethod)
-                    }
-                    if !model.demoMode { IdentityUnlockSettings().padding(.top, 6) }
+                ForEach(cards) { card in
+                    MacCardRow(record: card, expanded: $expanded, removal: $removal,
+                               readerRequest: $readerRequest, preview: $preview, changingPIN: $changingPIN)
                 }
-                .padding(.bottom, 4)
+                if !model.demoMode && !cards.isEmpty { IdentityUnlockSettings().padding(.top, 6) }
+                if pins.count > 1 {
+                    Divider().padding(.top, 8)
+                    Button(L10n.text(.ui_delete_all_pins), role: .destructive) { removal = .allPINs(pins) }
+                        .disabled(!model.canChangeSigningMethod)
+                        .frame(maxWidth: .infinity).padding(.top, 6)
+                }
             }
+            .padding(18)
         }
-        .padding(18)
         .background(Color(nsColor: .windowBackgroundColor))
         .onAppear { model.restoreSavedCards() }
         .onChange(of: cards.map(\.id), initial: true) { _, current in
             if let expanded, current.contains(expanded) { return }
             expanded = current.first { $0 == model.certificate?.sha1Hex } ?? current.first
+        }
+        .sheet(isPresented: $showsConnected) { ConnectedDevicesSheet() }
+        .sheet(isPresented: $showsTokens) {
+            NavigationStack {
+                USBTokenSettingsView()
+                    .toolbar { ToolbarItem(placement: .confirmationAction) {
+                        Button(L10n.text(.ui_done)) { showsTokens = false }
+                            .accessibilityIdentifier("settings.tokens.done")
+                    } }
+            }.frame(width: 560, height: 600)
         }
         .sheet(item: $readerRequest) { ReaderRequestSheet(request: $0) }
         .sheet(item: $changingPIN) { ChangePINView(card: $0).environment(model).appPreferences() }
@@ -64,6 +87,39 @@ struct MacSavedCardsView: View {
             else { RegisteredCopySheet(record: record) }
         }
         .modifier(SavedCardRemovalAlert(removal: $removal))
+    }
+
+    private func deviceRow(_ title: L10n.Key, detail: L10n.Key, icon: String,
+                           id: String, action: @escaping () -> Void) -> some View {
+        Button(action: action) {
+            HStack(spacing: 12) {
+                Image(systemName: icon).font(.title2).foregroundStyle(Theme.brand)
+                    .frame(width: 28).accessibilityHidden(true)
+                VStack(alignment: .leading, spacing: 3) {
+                    Text(L10n.text(title)).font(.headline)
+                    Text(L10n.text(detail)).font(.callout).foregroundStyle(.secondary)
+                        .fixedSize(horizontal: false, vertical: true)
+                }
+                Spacer(minLength: 4)
+                Image(systemName: "chevron.right").foregroundStyle(.secondary).accessibilityHidden(true)
+            }
+            .padding(.vertical, 13).contentShape(Rectangle())
+        }
+        .buttonStyle(.plain).accessibilityIdentifier(id)
+    }
+}
+
+private struct ConnectedDevicesSheet: View {
+    @Environment(\.dismiss) private var dismiss
+
+    var body: some View {
+        NavigationStack {
+            CardScreen(inSettings: true)
+                .toolbar { ToolbarItem(placement: .confirmationAction) {
+                    Button(L10n.text(.ui_done)) { dismiss() }
+                        .accessibilityIdentifier("settings.cards.done")
+                } }
+        }.frame(width: 560, height: 600)
     }
 }
 
@@ -276,30 +332,37 @@ private struct IdentityUnlockSettings: View {
     }
 }
 
-private struct ReaderRequest: Identifiable {
+struct ReaderRequest: Identifiable {
     let id = UUID()
     var record: CardRecord?
     var savePIN = false
+
+    func matches(_ certificate: SigningService.CertificateSummary) -> Bool {
+        guard !certificate.isUSBToken else { return false }
+        guard let record else { return true }
+        return certificate.sha1Hex == record.id && (record.certificateDER.map { $0 == certificate.der } ?? true)
+    }
+
+    // A token may be waiting for a certificate choice. It still belongs in Connected devices.
+    func identityCards(in cards: [CardSlot]) -> [CardSlot] {
+        cards.filter { !$0.isToken && $0.certificate.map(matches) == true }
+    }
 }
 
 /// Selecting a source is explicit even if a local card was already inserted.
 /// Once a read starts, keep its original slot through camera removal and reinsertion.
-private struct ReaderRequestSheet: View {
+struct ReaderRequestSheet: View {
     let request: ReaderRequest
     @Environment(AppModel.self) private var model
     @Environment(\.dismiss) private var dismiss
     @State private var slot: CardSlot?
     @State private var phoneDetails: (card: PhoneIdentityPreview.Card, action: CardDetailsAction)?
     @State private var registrationFailed = false
-
-    private func matches(_ certificate: SigningService.CertificateSummary) -> Bool {
-        guard let record = request.record else { return true }
-        return certificate.sha1Hex == record.id && (record.certificateDER.map { $0 == certificate.der } ?? true)
-    }
+    @State private var showsConnected = false
 
     private var ready: CardSlot? {
-        guard !model.cardIsOnPhone, let card = model.selectedCard, let cert = card.certificate,
-              matches(cert) else { return nil }
+        guard !model.cardIsOnPhone, let card = model.selectedCard, !card.isToken, let cert = card.certificate,
+              request.matches(cert) else { return nil }
         if model.demoMode {
             guard !request.savePIN, model.demoIdentity.documents[cert.sha1Hex] != nil else { return nil }
         } else if !model.canReadIdentityDocument(for: card) { return nil }
@@ -308,7 +371,7 @@ private struct ReaderRequestSheet: View {
 
     private var title: L10n.Key {
         if request.savePIN { return .card_pin_save }
-        return request.record == nil ? .card_add : .card_add_details
+        return request.record == nil ? .settings_add_id : .card_add_details
     }
 
     var body: some View {
@@ -322,10 +385,10 @@ private struct ReaderRequestSheet: View {
                 IdentityDocumentSheet(card: card, phoneCard: phoneDetails.card, phoneAction: phoneDetails.action)
             } else {
                 VStack(alignment: .leading, spacing: 18) {
-                    HStack {
-                        Text(L10n.text(title)).font(.title2.bold())
-                        Spacer()
-                        if !request.savePIN && model.offersSigningSource { SigningSourcePicker() }
+                    Text(L10n.text(title)).font(.title2.bold())
+                        .fixedSize(horizontal: false, vertical: true)
+                    if !request.savePIN && model.offersSigningSource {
+                        SigningSourcePicker(identityOnly: true).frame(maxWidth: .infinity)
                     }
                     if model.cardIsOnPhone && request.savePIN {
                         hint(.card_reader_pin)
@@ -349,10 +412,11 @@ private struct ReaderRequestSheet: View {
         }
         .onAppear {
             if model.demoMode, let id = request.record?.id {
-                slot = model.cards.first { $0.certificate?.sha1Hex == id }
+                slot = model.cards.first { !$0.isToken && $0.certificate?.sha1Hex == id }
             }
         }
         .onChange(of: model.demoMode) { _, _ in dismiss() }
+        .sheet(isPresented: $showsConnected) { ConnectedDevicesSheet() }
     }
 
     private var cancel: some View {
@@ -371,10 +435,28 @@ private struct ReaderRequestSheet: View {
     }
 
     @ViewBuilder private var readerChoice: some View {
-        CardSelector(size: .compact).frame(maxWidth: .infinity)
-        if ready == nil {
-            if request.record != nil { hint(.card_insert_same) }
-            else { hint(model.readers.isEmpty ? .guided_reader_wait : .card_reader_wait_insert) }
+        let candidates = request.identityCards(in: model.cards)
+        if candidates.isEmpty {
+            VStack(spacing: 12) {
+                Image(systemName: "person.text.rectangle").font(.largeTitle)
+                    .foregroundStyle(Theme.brand).accessibilityHidden(true)
+                hint(request.record == nil ? .settings_insert_id : .card_insert_same)
+                if request.record == nil, model.selectedCard?.isToken == true {
+                    Divider()
+                    Text(L10n.text(.settings_usb_detected)).font(.callout)
+                        .fixedSize(horizontal: false, vertical: true).multilineTextAlignment(.center)
+                    Button(L10n.text(.settings_view_token)) { showsConnected = true }
+                        .accessibilityIdentifier("savedCard.viewToken")
+                }
+            }.padding(18).cardPanel()
+        } else {
+            ViewThatFits(in: .vertical) {
+                identityChoices(candidates).fixedSize(horizontal: false, vertical: true)
+                ScrollView { identityChoices(candidates) }
+            }.frame(maxHeight: 246).fixedSize(horizontal: false, vertical: true)
+            if let selected = model.selectedCard, candidates.contains(selected), let problem = selected.problem {
+                Text(problem).foregroundStyle(Theme.danger).fixedSize(horizontal: false, vertical: true)
+            }
         }
         HStack {
             cancel
@@ -389,9 +471,34 @@ private struct ReaderRequestSheet: View {
         }
     }
 
+    private func identityChoices(_ candidates: [CardSlot]) -> some View {
+        VStack(spacing: 8) {
+            ForEach(candidates) { card in
+                let selected = model.selectedCard == card
+                Button {
+                    guard model.canChangeSigningMethod, request.identityCards(in: model.cards).contains(card) else { return }
+                    model.selectCard(card.reader)
+                } label: {
+                    HStack(spacing: 12) {
+                        Image(systemName: "person.text.rectangle").font(.title2).foregroundStyle(Theme.brand)
+                        VStack(alignment: .leading, spacing: 3) {
+                            Text(card.certificate?.holder ?? L10n.text(.ui_identity_card)).font(.headline)
+                            Text(card.reader).foregroundStyle(.secondary).font(.callout)
+                        }
+                        Spacer()
+                        Image(systemName: selected ? "checkmark.circle.fill" : "circle")
+                            .foregroundStyle(selected ? Theme.brand : Color.secondary)
+                    }.padding(14).cardPanel().contentShape(Rectangle())
+                }
+                .buttonStyle(.plain).disabled(!model.canChangeSigningMethod)
+                .accessibilityAddTraits(selected ? .isSelected : [])
+            }
+        }
+    }
+
     @ViewBuilder private var phoneChoice: some View {
         PhoneSignerPanel(cardWidth: CardSelector.Size.compact.faceWidth(available: 288), placement: .addCard).frame(maxWidth: .infinity)
-        if let card = model.livePhoneCard, matches(card.certificate) {
+        if let card = model.livePhoneCard, request.matches(card.certificate) {
             let canRegister = request.record == nil && !model.knownSigningCertificates.contains { $0.der == card.certificate.der }
             let action = model.phoneDetailsAction(for: card)
             if registrationFailed { hint(.card_phone_failed) }
@@ -410,7 +517,7 @@ private struct ReaderRequestSheet: View {
                 }
                 cancel
                 if canRegister {
-                    Button(L10n.text(.card_add)) {
+                    Button(L10n.text(.settings_add_id)) {
                         if model.registerPhoneCard(card) { dismiss() }
                         else { registrationFailed = true }
                     }

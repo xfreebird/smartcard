@@ -21,18 +21,24 @@ internal sealed class SavedCardsPanel : StackPanel
     private readonly InfoBar _status = new() { IsClosable = true };
     private readonly HashSet<string> _open = [];
     private bool _busy;
+    private readonly bool _tokensOnly;
 
-    internal SavedCardsPanel()
+    internal SavedCardsPanel(bool tokensOnly = false)
     {
+        _tokensOnly = tokensOnly;
         Spacing = 16;
+        AutomationProperties.SetAutomationId(this, tokensOnly ? "SavedTokenPinsPanel" : "SavedCardsPanel");
         AutomationProperties.SetAutomationId(_status, "SavedCardsStatus");
-        var heading = Text(Loc.Get("card_on_pc"), caption: true);
+        var heading = Text(Loc.Get(tokensOnly ? "Token_SavedPinsTitle" : "card_on_pc"), caption: true);
         AutomationProperties.SetHeadingLevel(heading, Microsoft.UI.Xaml.Automation.Peers.AutomationHeadingLevel.Level2);
         Children.Add(heading);
         Children.Add(_status);
         Children.Add(_cards);
-        Children.Add(AddButton());
-        Children.Add(UnlockTime());
+        if (!tokensOnly)
+        {
+            Children.Add(AddButton());
+            Children.Add(UnlockTime());
+        }
         Loaded += (_, _) =>
         {
             _services.DetailsChanged += Show;
@@ -57,26 +63,54 @@ internal sealed class SavedCardsPanel : StackPanel
     {
         _cards.Children.Clear();
         // The fictional cards stand for saved ones; a person's own are not shown beside them.
-        var cards = _services.IsDemo ? [.. DemoCertificates().Select(found => new SavedCard(found.Sha1, null, HasPin: false, HasDetails: true))] : _services.Cards.List();
-        if (cards.Count == 0)
+        IReadOnlyList<SavedCard> cards = _tokensOnly ? [] : _services.IsDemo
+            ? [.. DemoCertificates().Select(found => new SavedCard(found.Sha1, null, HasPin: false, HasDetails: true))] : _services.Cards.List();
+        IReadOnlyList<SavedTokenPin> tokens = !_tokensOnly ? [] : _services.IsDemo ? DemoMode.SavedTokenPins : _services.TokenPins.List();
+        if (cards.Count == 0 && tokens.Count == 0)
         {
-            var empty = Text(Loc.Get("card_saved_empty"));
-            AutomationProperties.SetAutomationId(empty, "SavedCardsEmpty");
+            var empty = Text(Loc.Get(_tokensOnly ? "Token_SavedPinsEmpty" : "card_saved_empty"));
+            AutomationProperties.SetAutomationId(empty, _tokensOnly ? "SavedTokenPinsEmpty" : "SavedCardsEmpty");
             _cards.Children.Add(empty);
             return;
         }
         foreach (var card in cards) _cards.Children.Add(Row(card));
-        if (cards.Count(card => card.HasPin) > 1)
+        foreach (var token in tokens) _cards.Children.Add(TokenRow(token));
+        if (!_tokensOnly && cards.Count(card => card.HasPin) > 1)
         {
             var all = new Button { Content = Loc.Get("ui_delete_all_pins"), Margin = new Thickness(0, 8, 0, 0) };
             AutomationProperties.SetAutomationId(all, "SavedCardsDeleteAllPins");
             all.Click += async (_, _) => await RemoveAsync("ui_delete_all_pins", "card_remove_all_pins_info", "ui_delete_all_pins", () =>
             {
-                _services.Pins.DeleteAll();
-                return _services.Pins.SavedCards().Count == 0;
+                return _services.TokenPins.ForgetAll();
             }, "Error_Generic");
             _cards.Children.Add(all);
         }
+    }
+
+    private Expander TokenRow(SavedTokenPin token)
+    {
+        var identity = token.Identity;
+        var role = $"{identity.Product} · {Loc.Get(identity.RoleKey)}";
+        var header = new StackPanel { Spacing = 4, Padding = new Thickness(0, 12, 0, 12) };
+        var title = Text(token.Certificate?.CommonName ?? role);
+        title.FontWeight = FontWeights.SemiBold;
+        header.Children.Add(title);
+        header.Children.Add(Text(token.Certificate is null ? Loc.Get("Token_SavedPin") : role, caption: true));
+        var content = new StackPanel { Spacing = 14 };
+        content.Children.Add(Text(Loc.Format("Token_SavedPinReference", identity.CertificateSha256), caption: true));
+        if (token.Certificate is { } certificate) content.Children.Add(Certificate(certificate));
+        var delete = new Button { Content = Loc.Get("card_pin_remove"), IsEnabled = !_services.IsDemo };
+        AutomationProperties.SetAutomationId(delete, "SavedTokenPinDelete");
+        AutomationProperties.SetName(delete, $"{Loc.Get("card_pin_remove")} · {role}");
+        delete.Click += async (_, _) => await RemoveAsync("card_remove_pin_question", "card_remove_pin_info", "ui_delete",
+            () => _services.TokenPins.Forget(identity), "Error_Generic",
+            $"{token.Certificate?.CommonName ?? identity.Product}\n{role}\nSHA-256  {identity.CertificateSha256[..16]}");
+        content.Children.Add(delete);
+        var row = new Expander { Header = header, Content = content, HorizontalAlignment = HorizontalAlignment.Stretch,
+            HorizontalContentAlignment = HorizontalAlignment.Stretch };
+        AutomationProperties.SetAutomationId(row, "SavedTokenPin");
+        AutomationProperties.SetName(row, $"{token.Certificate?.CommonName} · {role}");
+        return row;
     }
 
     private static IEnumerable<CertificateSummary> DemoCertificates() =>
@@ -233,7 +267,7 @@ internal sealed class SavedCardsPanel : StackPanel
             if (_services.Phone.Preview.Selected is { } phone) found = found.Append((phone.Certificate, "\uE8EA"));
             foreach (var (certificate, glyph) in found)
             {
-                // Only eID cards support stored PINs and saved chip details.
+                // ID-card registration is separate from USB-token saved PIN management.
                 if (certificate is not { Der.Length: > 0, IsUsbToken: false } || !known.Add(certificate.Sha1)) continue;
                 var item = new MenuFlyoutItem { Text = certificate.CommonName, Icon = new FontIcon { Glyph = glyph } };
                 item.Click += (_, _) =>
@@ -297,7 +331,8 @@ internal sealed class SavedCardsPanel : StackPanel
     private Task DeletePinAsync(SavedCard card) => RemoveAsync("card_remove_pin_question", "card_remove_pin_info", "ui_delete",
         () => _services.Cards.DeletePin(card.Id), "Error_Generic");
 
-    private async Task RemoveAsync(string title, string explanation, string action, Func<bool> remove, string failure)
+    private async Task RemoveAsync(string title, string explanation, string action, Func<bool> remove, string failure,
+        string? context = null)
     {
         if (_busy || _services.IsDemo) return;
         _busy = true;
@@ -305,7 +340,8 @@ internal sealed class SavedCardsPanel : StackPanel
         {
             var dialog = new ContentDialog
             {
-                XamlRoot = XamlRoot, RequestedTheme = ActualTheme, Title = Loc.Get(title), Content = Text(Loc.Get(explanation)),
+                XamlRoot = XamlRoot, RequestedTheme = ActualTheme, Title = Loc.Get(title),
+                Content = Text(context is null ? Loc.Get(explanation) : context + "\n\n" + Loc.Get(explanation)),
                 PrimaryButtonText = Loc.Get(action), CloseButtonText = Loc.Get("Action_Cancel"), DefaultButton = ContentDialogButton.Close,
             };
             AutomationProperties.SetAutomationId(dialog, "SavedCardsConfirmation");

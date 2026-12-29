@@ -171,7 +171,10 @@ class MainActivity : AppCompatActivity() {
      */
     private fun handleIntent(intent: Intent?) {
         val container = (application as MoldSignApp).container
-        if (intent?.action == UsbManager.ACTION_USB_DEVICE_ATTACHED) container.readerMonitor.rescan()
+        if (intent?.action == UsbManager.ACTION_USB_DEVICE_ATTACHED) {
+            container.readerMonitor.rescan()
+            viewModel.readerAttached()
+        }
         AppShortcuts.destination(intent)?.let { destination ->
             viewModel.receiveShortcut(destination, if (destination == AppShortcuts.Destination.Documents)
                 intent?.getStringExtra(md.moldsign.app.widget.DocumentsWidget.DOCUMENT_ID) else null)

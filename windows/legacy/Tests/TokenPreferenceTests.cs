@@ -9,12 +9,15 @@ public sealed class TokenPreferenceTests
     public void Native_usb_defaults_on_and_only_explicit_choices_restore_client_permissions()
     {
         var settings = new AppPreferences();
+        Assert.True(settings.NativeTokensEnabled);
         Assert.True(settings.ExperimentalTokens);
         Assert.False(settings.SafeNetClient);
         Assert.False(settings.CryptoMateClient);
+        Assert.True(Reload(settings, omitUsbSwitch: true, omitNative: true).NativeTokensEnabled);
 
         settings.ExperimentalTokens = false;
         Assert.False(Reload(settings).ExperimentalTokens);
+        Assert.False(Reload(settings, omitNative: true).NativeTokensEnabled);
         settings.ExperimentalTokens = true;
         settings.CryptoMateClient = true;
         var enabled = Reload(settings);
@@ -29,12 +32,25 @@ public sealed class TokenPreferenceTests
         Assert.False(older.CryptoMateClient);
         settings.ExperimentalTokens = false;
         var beforeDefaultChange = Reload(settings, omitMigration: true);
-        Assert.True(beforeDefaultChange.ExperimentalTokens);
+        Assert.False(beforeDefaultChange.ExperimentalTokens);
         Assert.False(beforeDefaultChange.SafeNetClient);
         Assert.False(Reload(new AppPreferences { ExperimentalTokens = false }).ExperimentalTokens);
     }
 
-    private static AppPreferences Reload(AppPreferences settings, bool omitUsbSwitch = false, bool omitMigration = false)
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public void Stable_native_support_is_persisted_independently_of_installed_clients(bool native)
+    {
+        var settings = new AppPreferences { NativeTokensEnabled = native, ExperimentalTokens = true, SafeNetClient = true };
+        var restored = Reload(settings);
+        Assert.Equal(native, restored.NativeTokensEnabled);
+        Assert.True(restored.SafeNetClient);
+        settings.ExperimentalTokens = false;
+        Assert.Equal(native, Reload(settings).NativeTokensEnabled);
+    }
+
+    private static AppPreferences Reload(AppPreferences settings, bool omitUsbSwitch = false, bool omitMigration = false, bool omitNative = false)
     {
         var serializer = new DataContractSerializer(typeof(AppPreferences));
         using var data = new MemoryStream();
@@ -43,6 +59,7 @@ public sealed class TokenPreferenceTests
         var root = XElement.Load(data);
         if (omitUsbSwitch) root.Element(root.Name.Namespace + nameof(AppPreferences.ExperimentalTokens))!.Remove();
         if (omitMigration) root.Element(root.Name.Namespace + nameof(AppPreferences.NativeTokenDefaultsVersion))!.Remove();
+        if (omitNative) root.Element(root.Name.Namespace + nameof(AppPreferences.NativeTokensEnabled))!.Remove();
         using var reader = root.CreateReader();
         return (AppPreferences)serializer.ReadObject(reader)!;
     }

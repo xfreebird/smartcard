@@ -63,6 +63,13 @@ test('guides use the current localized card, stamp and settings labels', () => {
    };
    check('signing', source === 'windows' ? 'Stamp_SamePlace' : 'stamp_same_place');
    check('preferences', source === 'windows' ? 'Diag_Log' : 'diag_log');
+   check('preferences', app.id === 'macos' ? 'settings_cards_tokens' : 'settings_card_reader');
+   if (app.id === 'macos') {
+    check('preferences', 'settings_connected');
+    check('preferences', 'settings_saved_ids');
+    check('saved-cards', 'settings_add_id');
+   }
+   check('preferences', source === 'windows' ? 'Token_NativeTitle' : 'token_native_title');
    check('preferences', source === 'linux' ? 'linux_demo_mode' : 'demo_mode_title');
    if (['macos', 'windows', 'linux'].includes(app.id)) {
     check(app.id === 'macos' ? 'automation' : 'approval', 'automation_title');

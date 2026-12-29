@@ -137,7 +137,7 @@ public sealed class CliRemainingWorkflowTests
         LegacySigningService Service() => LegacySigningTests.Service(signer, pki, () =>
         { var device = new SimulatedIDPrime(signer); devices.Add(device); return device; });
         var host = new RemainingCliHost(); host.Access.Readers = [new(SimulatedIDPrime.Name, true)];
-        string[] options = ["--safenet", "--experimental-tokens", "--reader", SimulatedIDPrime.Name];
+        string[] options = ["--safenet", "--reader", SimulatedIDPrime.Name];
         Assert.Equal(0, CliApp.Run(["cert", .. options], host.Value(service: Service)));
         Assert.Contains("Certificate 1 of 2", host.Out.ToString()); Assert.Contains("Certificate 2 of 2", host.Out.ToString());
         Assert.Contains("User PIN", host.Out.ToString()); Assert.Contains("Signature PIN", host.Out.ToString());
@@ -175,7 +175,7 @@ public sealed class CliRemainingWorkflowTests
         var info = DigestInfo.Sha256("explicit USB raw signature"u8);
         var fingerprint = Convert.ToHexString(SHA256.HashData(signer.Second!.Certificate));
         var pin = outcome == "wrong" ? "999999" : SimulatedIDPrime.SignaturePin;
-        Assert.Equal(exit, CliApp.Run(["sign-hex", Hex.Encode(info), "--safenet", "--experimental-tokens", "--reader", SimulatedIDPrime.Name,
+        Assert.Equal(exit, CliApp.Run(["sign-hex", Hex.Encode(info), "--safenet", "--reader", SimulatedIDPrime.Name,
             "--signing-certificate", fingerprint, "--pin-stdin"], host.Value(pin + "\n", service: Service)));
         Assert.Equal(1, devices.Sum(device => device.PinAttempts));
         Assert.Equal((byte)0x83, Assert.Single(devices, device => device.PinAttempts != 0).PinReference);

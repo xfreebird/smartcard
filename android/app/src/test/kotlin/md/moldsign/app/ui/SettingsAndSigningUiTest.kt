@@ -19,13 +19,15 @@ import org.junit.Test
 
 /** Settings pages, the signing-method choices and the card sheets, driven like a user would. */
 class SettingsAndSigningUiTest : AppUiTest() {
-    @Test fun changeCardPinIsAvailableDirectlyOnSignOnlyForAReader() {
+    @Test fun changeCardPinLivesInTheSelectedReaderCardsOptions() {
         launch("cards", "sign").use { scenario ->
             scenario.onActivity { vm(it).selectSigningMethod(MainViewModel.SigningMethod.NFC) }
             compose.waitForIdle()
             assertFalse(showsTag("sign.changePin"))
             clickTag("sign.method")
             clickTag("sign.reader")
+            assertFalse(showsTag("sign.changePin"))
+            clickTag("sign.cardOptions")
             clickTag("sign.changePin")
             awaitTag("pinChange.current")
             assertTrue(shows(string(R.string.pin_change_intro)))
@@ -100,19 +102,18 @@ class SettingsAndSigningUiTest : AppUiTest() {
 
     @Test fun appearanceAndDocumentPreferences() {
         launchRecreatable("cards", "settings").let { scenario ->
-            assertTrue(showsTag("settings.experimentalTokens"))
-            val preferences = app.getSharedPreferences("settings", Context.MODE_PRIVATE)
-            assertTrue(preferences.getBoolean("experimentalTokens", false))
-            assertTrue(app.container.experimentalTokens)
-            scenario.onActivity { activity ->
-                val model = vm(activity)
-                model.experimentalTokensEnabled = false
-                assertFalse(preferences.getBoolean("experimentalTokens", true))
-                assertFalse(model.experimentalTokensEnabled)
-                model.experimentalTokensEnabled = true
-                assertTrue(app.container.experimentalTokens)
-                model.experimentalTokensEnabled = false
+            assertFalse(showsTag("settings.experimentalTokens"))
+            assertFalse(showsTag("settings.nativeTokens"))
+            clickTag("settings.usbTokens")
+            awaitTag("usb_tokens")
+            assertTrue(showsTag("settings.nativeTokens"))
+            scenario.onActivity {
+                val model = vm(it)
+                model.nativeTokensEnabled = false
+                assertFalse(app.container.nativeTokensEnabled)
+                model.nativeTokensEnabled = true
             }
+            clickTag("usb_tokens_back")
             clickTag("settings.recents")
             assertTrue(md.moldsign.app.widget.DocumentsWidget.showsRecents(app))
             clickTag("settings.browserStamps")
@@ -124,7 +125,6 @@ class SettingsAndSigningUiTest : AppUiTest() {
             compose.waitForIdle()
             assertEquals("ru", app.getSharedPreferences("settings", Context.MODE_PRIVATE).getString("widget_language", null))
             scenario.onActivity {
-                assertFalse(vm(it).experimentalTokensEnabled)
                 it.changeAppLanguage("invalid")
                 it.changeAppTheme("invalid")
                 it.changeAppTheme("dark")

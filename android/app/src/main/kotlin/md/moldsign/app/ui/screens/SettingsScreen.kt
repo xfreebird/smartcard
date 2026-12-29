@@ -24,7 +24,6 @@ import md.moldsign.app.presentation.MainViewModel
 import md.moldsign.app.ui.components.*
 import md.moldsign.app.ui.features.AppearanceSettings
 import md.moldsign.app.ui.features.BrowserSigningSettings
-import md.moldsign.app.ui.features.ExperimentalTokenSettings
 import md.moldsign.app.ui.features.DocumentSettings
 import md.moldsign.app.ui.features.SignatureReasonSettings
 import md.moldsign.app.ui.features.DefaultMethodSettings
@@ -38,6 +37,10 @@ fun SettingsScreen(vm: MainViewModel, enabled: Boolean, page: String, onPageChan
         SavedCardsScreen(vm) { onPageChange("settings") }
         return
     }
+    if (page == "tokens") {
+        UsbTokensScreen(vm, enabled) { onPageChange("settings") }
+        return
+    }
     Column(Modifier.fillMaxSize().testTag("settings.screen"), horizontalAlignment = Alignment.CenterHorizontally) {
         Column(Modifier.widthIn(max = 640.dp).fillMaxWidth().verticalScroll(scroll).padding(24.dp),
             verticalArrangement = Arrangement.spacedBy(24.dp)) {
@@ -47,11 +50,15 @@ fun SettingsScreen(vm: MainViewModel, enabled: Boolean, page: String, onPageChan
                     supportingContent = { Text(stringResource(R.string.demo_mode_description)) },
                     trailingContent = { Switch(checked = vm.demoMode, enabled = enabled, onCheckedChange = onDemoChange) })
             }
-            SettingsSection(stringResource(R.string.settings_signing)) {
+            SettingsSection(stringResource(R.string.settings_card_reader)) {
                 DefaultMethodSettings(vm, enabled)
                 SettingsDivider()
                 ChoiceRow(Icons.Outlined.Badge, stringResource(R.string.home_card_saved_identities_title),
                     onClick = { onPageChange("pins") }, modifier = Modifier.testTag("card.savedPins"))
+                SettingsDivider()
+                ChoiceRow(Icons.Outlined.Usb, stringResource(R.string.token_native_title),
+                    caption = stringResource(R.string.token_settings_detail),
+                    onClick = { onPageChange("tokens") }, modifier = Modifier.testTag("settings.usbTokens"))
                 if (!vm.demoMode) {
                     SettingsDivider()
                     ChoiceRow(Icons.Outlined.Computer, stringResource(R.string.computer_title),
@@ -72,8 +79,6 @@ fun SettingsScreen(vm: MainViewModel, enabled: Boolean, page: String, onPageChan
             SettingsSection(stringResource(R.string.nav_activity)) { DocumentSettings(enabled) }
             SettingsSection(stringResource(R.string.diag_title)) {
                 DiagnosticsSettings(vm, enabled) { onPageChange("report") }
-                SettingsDivider()
-                ExperimentalTokenSettings(vm, enabled && !vm.demoMode)
             }
             SettingsGroup {
                 ChoiceRow(Icons.Outlined.Info, stringResource(R.string.about_title),
@@ -106,7 +111,7 @@ fun SettingsScreen(vm: MainViewModel, enabled: Boolean, page: String, onPageChan
 }
 
 @Composable
-private fun SettingsSection(title: String, content: @Composable ColumnScope.() -> Unit) {
+internal fun SettingsSection(title: String, content: @Composable ColumnScope.() -> Unit) {
     Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
         Text(title, style = MaterialTheme.typography.titleSmall, modifier = Modifier.padding(horizontal = 16.dp))
         SettingsGroup(content)

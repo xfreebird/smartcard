@@ -82,7 +82,8 @@ import md.moldsign.core.SigningStep
 /** A document-first journey with one persistent next action and secondary method selection. */
 @OptIn(androidx.compose.ui.ExperimentalComposeUiApi::class)
 @Composable
-fun SignScreen(vm: MainViewModel, padding: PaddingValues, onOpenCard: () -> Unit, onOpenDocuments: () -> Unit, expanded: Boolean = false) {
+fun SignScreen(vm: MainViewModel, padding: PaddingValues, onOpenCard: () -> Unit, onOpenDocuments: () -> Unit, expanded: Boolean = false,
+               onOpenTokenPins: () -> Unit = {}) {
     val context = LocalContext.current
     val signDropTarget = remember(vm) {
         object : DragAndDropTarget {
@@ -211,7 +212,7 @@ fun SignScreen(vm: MainViewModel, padding: PaddingValues, onOpenCard: () -> Unit
             if (working) StepCard(progress, modifier = Modifier)
             resultContent()
             if (items.isEmpty()) {
-                if (signedResults.isEmpty()) SigningMethodPicker(vm, onOpenCard = onOpenCard)
+                if (signedResults.isEmpty()) SigningMethodPicker(vm, onOpenCard = onOpenCard, onOpenTokenPins = onOpenTokenPins)
             } else {
                 Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                     Text(stringResource(R.string.guided_ready), style = MaterialTheme.typography.headlineLarge,
@@ -220,7 +221,7 @@ fun SignScreen(vm: MainViewModel, padding: PaddingValues, onOpenCard: () -> Unit
                         color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.testTag("sign.nextStep"))
                 }
                 documentContent()
-                SigningMethodPicker(vm, onOpenCard = onOpenCard, compact = true)
+                SigningMethodPicker(vm, onOpenCard = onOpenCard, compact = true, onOpenTokenPins = onOpenTokenPins)
             }
         }
         androidx.compose.material3.Surface(color = MaterialTheme.colorScheme.surface.copy(alpha = 0.96f)) {

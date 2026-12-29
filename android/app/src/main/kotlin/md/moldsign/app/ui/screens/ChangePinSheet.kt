@@ -59,6 +59,7 @@ fun ChangePinSheet(vm: MainViewModel, card: WalletCard, selected: Boolean, idle:
     val step by vm.pinChangeStep.collectAsStateWithLifecycle()
     val activity = LocalContext.current.hostActivity() as? FragmentActivity
     val scope = rememberCoroutineScope()
+    val approval = remember(vm, card.readerId, card.generation) { vm.pinSaveAuthority() }
     var current by remember { mutableStateOf("") }
     var new by remember { mutableStateOf("") }
     var repeated by remember { mutableStateOf("") }
@@ -115,7 +116,7 @@ fun ChangePinSheet(vm: MainViewModel, card: WalletCard, selected: Boolean, idle:
                         running = true
                         outcome = null
                         scope.launch {
-                            val result = vm.changeCardPin(host, card, current.toCharArray(), new.toCharArray())
+                            val result = vm.changeCardPin(host, card, current.toCharArray(), new.toCharArray(), approval)
                             running = false
                             outcome = result
                             if (result.isFinal) { current = ""; new = ""; repeated = "" }

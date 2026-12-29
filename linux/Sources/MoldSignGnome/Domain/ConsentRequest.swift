@@ -15,6 +15,7 @@ struct ConsentRequest {
         guard let localCertificateID, !localCertificateID.isEmpty,
               request.certificateSHA1 == nil || request.certificateSHA1 == localCertificateID,
               !request.requiresNativePIN, !request.remoteCard, !request.contactlessCard, !request.isUSBToken,
+              !request.usesIDPrimeMPassProvider,
               request.operation == .signData, request.batchSession == nil,
               request.inputPaths.isEmpty, request.outputPath == nil,
               let origin = request.origin,
@@ -33,6 +34,7 @@ struct ConsentRequest {
     }
 
     var usesPagePIN: Bool {
-        request.pinIncluded && !request.remoteCard && !request.requiresNativePIN && !request.isUSBToken && request.inputPaths.isEmpty
+        request.pinIncluded && !request.remoteCard && !request.requiresNativePIN && !request.isUSBToken &&
+            !request.usesIDPrimeMPassProvider && request.inputPaths.isEmpty
     }
 }

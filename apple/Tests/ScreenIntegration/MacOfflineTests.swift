@@ -23,52 +23,81 @@ final class MacOfflineTests: XCTestCase {
         var id: String { certificate.sha1Hex }
     }
 
-    func testNativeUSBDefaultsOnAndRememberingOffDoesNotGrantClientAccess() throws {
+    func testNativeUSBDefaultsOnAndMigratesAnExplicitOldOptOutWithoutGrantingClients() throws {
         try MacScreenFixture.prepare(demo: false)
         let defaults = AppPreferencesStore.defaults
-        let keys = ["experimentalTokensEnabled", "safeNetClientEnabled", "cryptoMateClientEnabled", "nativeTokenDefaultsVersion"]
+        let keys = ["nativeTokensEnabled", "experimentalTokensEnabled", "safeNetClientEnabled", "safeNetMPassEnabled", "cryptoMateClientEnabled", "nativeTokenDefaultsVersion"]
         for key in keys { defaults.removeObject(forKey: key) }
-        defaults.set(false, forKey: "experimentalTokensEnabled")
-        defaults.set(true, forKey: "safeNetClientEnabled")
-        defaults.set(true, forKey: "cryptoMateClientEnabled")
         defer { for key in keys { defaults.removeObject(forKey: key) } }
         func launch() -> AppModel {
             AppModel(service: SigningService(), monitor: MockReaderMonitor(), vault: MemoryPinVault(),
                      documentVault: MemoryPinVault(), previewVault: MemoryPinVault(),
                      activityStore: MemoryActivityStore(), transportFactory: { _ in throw CardError.noReader })
         }
-        let model = launch()
-        XCTAssertTrue(model.experimentalTokens)
-        XCTAssertTrue(model.service.experimentalTokens)
-        XCTAssertFalse(model.service.safeNetClientEnabled)
-        XCTAssertFalse(model.service.cryptoMateClientEnabled)
+        let fresh = launch()
+        XCTAssertTrue(fresh.nativeTokensEnabled && fresh.service.nativeTokensEnabled)
+        XCTAssertFalse(fresh.experimentalTokens)
+        XCTAssertFalse(fresh.safeNetMPassEnabled || fresh.service.safeNetMPassEnabled)
+        XCTAssertFalse(fresh.service.safeNetClientEnabled || fresh.service.cryptoMateClientEnabled)
+        defaults.removeObject(forKey: "nativeTokensEnabled")
+        defaults.set(false, forKey: "experimentalTokensEnabled")
         defaults.set(true, forKey: "safeNetClientEnabled")
         defaults.set(true, forKey: "cryptoMateClientEnabled")
-        defaults.removeObject(forKey: "experimentalTokensEnabled")
-        let orphaned = launch()
-        XCTAssertFalse(orphaned.service.safeNetClientEnabled)
-        XCTAssertFalse(orphaned.service.cryptoMateClientEnabled)
-        model.experimentalTokens = false
-        XCTAssertEqual(defaults.object(forKey: "experimentalTokensEnabled") as? Bool, false)
-        defaults.set(true, forKey: "safeNetClientEnabled")
-        defaults.set(true, forKey: "cryptoMateClientEnabled")
+        let migrated = launch()
+        XCTAssertFalse(migrated.nativeTokensEnabled || migrated.service.nativeTokensEnabled)
+        XCTAssertFalse(migrated.service.safeNetClientEnabled || migrated.service.cryptoMateClientEnabled)
+        migrated.nativeTokensEnabled = true
         let restored = launch()
+        XCTAssertTrue(restored.nativeTokensEnabled && restored.service.nativeTokensEnabled)
         XCTAssertFalse(restored.experimentalTokens)
-        XCTAssertFalse(restored.service.experimentalTokens)
-        XCTAssertFalse(restored.service.safeNetClientEnabled)
-        XCTAssertFalse(restored.service.cryptoMateClientEnabled)
         restored.experimentalTokens = true
-        let enabled = launch()
-        XCTAssertTrue(enabled.service.experimentalTokens)
-        XCTAssertFalse(enabled.service.safeNetClientEnabled)
-        XCTAssertFalse(enabled.service.cryptoMateClientEnabled)
+        restored.safeNetClientEnabled = true
+        restored.nativeTokensEnabled = false
+        XCTAssertTrue(restored.service.safeNetClientEnabled, "Native opt-out is independent of an explicit installed-client grant")
+        let independent = launch()
+        XCTAssertFalse(independent.nativeTokensEnabled)
+        XCTAssertTrue(independent.service.safeNetClientEnabled)
+        independent.experimentalTokens = false
+        XCTAssertFalse(independent.service.safeNetClientEnabled || independent.service.cryptoMateClientEnabled)
+        XCTAssertFalse(independent.nativeTokensEnabled)
+    }
+
+    func testMPassOptInDefaultsOffAndSurvivesNativeOptOutWithoutGrantingOtherClients() throws {
+        try MacScreenFixture.prepare(demo: false)
+        let defaults = AppPreferencesStore.defaults
+        let keys = ["nativeTokensEnabled", "experimentalTokensEnabled", "safeNetClientEnabled", "safeNetMPassEnabled", "cryptoMateClientEnabled"]
+        for key in keys { defaults.removeObject(forKey: key) }
+        defer { for key in keys { defaults.removeObject(forKey: key) } }
+        func launch() -> AppModel {
+            AppModel(service: SigningService(), monitor: MockReaderMonitor(), vault: MemoryPinVault(),
+                     documentVault: MemoryPinVault(), previewVault: MemoryPinVault(),
+                     activityStore: MemoryActivityStore(), transportFactory: { _ in throw CardError.noReader })
+        }
+        let first = launch()
+        XCTAssertFalse(first.safeNetMPassEnabled || first.service.safeNetMPassEnabled)
+        first.safeNetMPassEnabled = true
+        XCTAssertTrue(first.safeNetMPassEnabled && first.service.safeNetMPassEnabled)
+        XCTAssertFalse(first.experimentalTokens || first.service.safeNetClientEnabled || first.service.cryptoMateClientEnabled)
+        first.nativeTokensEnabled = false
+        XCTAssertTrue(first.safeNetMPassEnabled)
+        XCTAssertFalse(first.service.safeNetMPassEnabled)
+        let restored = launch()
+        XCTAssertTrue(restored.safeNetMPassEnabled)
+        XCTAssertFalse(restored.nativeTokensEnabled || restored.service.safeNetMPassEnabled)
+        restored.nativeTokensEnabled = true
+        XCTAssertTrue(restored.service.safeNetMPassEnabled)
+        restored.experimentalTokens = true
+        restored.experimentalTokens = false
+        XCTAssertTrue(restored.safeNetMPassEnabled && restored.service.safeNetMPassEnabled)
+        XCTAssertFalse(restored.service.safeNetClientEnabled || restored.service.cryptoMateClientEnabled)
     }
 
     private func makeFixture(tokenSigner: TokenSigner? = nil, monitor: MockReaderMonitor = MockReaderMonitor(),
-                             certificateReader: (any CertificateReading)? = nil) throws -> Fixture {
+                             certificateReader: (any CertificateReading)? = nil,
+                             pinVault: (any PinStoring)? = nil) throws -> Fixture {
         try MacScreenFixture.prepare(demo: false)
         let defaults = AppPreferencesStore.defaults
-        for key in ["registeredCardCertificates.v2", "savedPINCardCertificates", "phoneSignerPeers", "macLocalMCP.v1"] {
+        for key in ["registeredCardCertificates.v2", "savedPINCardCertificates", "savedNativeTokenCertificates.v1", "phoneSignerPeers", "macLocalMCP.v1"] {
             defaults.removeObject(forKey: key)
         }
         let root = (0..<4).reduce(URL(fileURLWithPath: #filePath)) { url, _ in url.deletingLastPathComponent() }
@@ -89,15 +118,19 @@ final class MacOfflineTests: XCTestCase {
         // No DG11 personal number. The fixture certificate and TD1 are independent.
         let document = try IdentityDocument(dg1: sample.dg1, dg2: sample.dg2, dg11: nil)
         let access = MemoryPinVault(), previews = MemoryPinVault()
+        defaults.set(true, forKey: "nativeTokensEnabled")
         defaults.set(tokenSigner != nil, forKey: "experimentalTokensEnabled")
         defaults.set(tokenSigner?.kind == .safeNetClient, forKey: "safeNetClientEnabled")
+        defaults.set(false, forKey: "safeNetMPassEnabled")
         defaults.set(cryptoMate, forKey: "cryptoMateClientEnabled")
         defer {
+            defaults.removeObject(forKey: "nativeTokensEnabled")
             defaults.removeObject(forKey: "experimentalTokensEnabled")
             defaults.removeObject(forKey: "safeNetClientEnabled")
+            defaults.removeObject(forKey: "safeNetMPassEnabled")
             defaults.removeObject(forKey: "cryptoMateClientEnabled")
         }
-        let model = AppModel(service: SigningService(), monitor: monitor, vault: MemoryPinVault(),
+        let model = AppModel(service: SigningService(), monitor: monitor, vault: pinVault ?? MemoryPinVault(),
                              documentVault: access, previewVault: previews, certificateReader: certificateReader,
                              documentSigner: tokenSigner,
                              activityStore: MemoryActivityStore(),
@@ -115,6 +148,368 @@ final class MacOfflineTests: XCTestCase {
                        access: access, previews: previews)
     }
 
+    private final class BrowserPINVault: OfflinePINFixture {
+        var values: [String: String] = [:]
+        var loads: [String] = []
+        var loadReasons: [String] = []
+        var cancelLoad = false
+        var beforeLoadReturns: (() -> Void)?
+        func savedAccounts() -> [String] { values.keys.sorted() }
+        func hasPIN(certID: String) -> Bool { values[certID] != nil }
+        func save(_ pin: String, certID: String) { values[certID] = pin }
+        func load(certID: String, reason: String) async -> String? {
+            loads.append(certID)
+            loadReasons.append(reason)
+            let captured = values[certID]
+            beforeLoadReturns?()
+            return cancelLoad ? nil : captured
+        }
+        func delete(certID: String) -> Bool { values[certID] = nil; return true }
+    }
+
+    private func browserRequest(_ fixture: Fixture, mpass: Bool = false, ePassMPass: Bool = false) -> BridgeRequest {
+        let certificate = fixture.certificate
+        let portalLogin = mpass || ePassMPass
+        var request = BridgeRequest(origin: portalLogin ? "https://mpass.gov.md" : "https://msign.gov.md",
+                                    operation: .signData, documentName: portalLogin ? "MPass login" : "fixture.pdf",
+                                    contentBytes: 64, format: "XAdES-T", pinIncluded: false,
+                                    algorithm: portalLogin ? "SHA-1" : "SHA-256",
+                                    isEPass2003: certificate.isEPass2003, isIDPrime: certificate.isIDPrime,
+                                    isSafeNetClient: certificate.isSafeNetClient,
+                                    isCryptoMateClient: certificate.isCryptoMateClient,
+                                    usesSignaturePIN: certificate.usesSignaturePIN)
+        request.tokenReader = fixture.slot.reader
+        request.tokenCertificateDER = certificate.der
+        request.certificateSHA1 = fixture.id
+        request.usesIDPrimeMPassProvider = mpass
+        return request
+    }
+
+    private func mpassFixture(pinVault: (any PinStoring)? = nil) throws -> (Fixture, CardSlot, BridgeRequest) {
+        let fixture = try makeFixture(tokenSigner: TokenSigner(kind: .safeNetUser), pinVault: pinVault)
+        let model = fixture.model
+        var slot = fixture.slot
+        try slot.setCertificates([fixture.certificate])
+        model.cards = [slot]
+        model.safeNetMPassEnabled = true
+        return (fixture, slot, browserRequest(fixture, mpass: true))
+    }
+
+    func testMPassOptInSavesOnlyAfterExactVerifiedSuccessInItsOwnAccount() async throws {
+        for remember in [false, true] {
+            for resultIdentity in 0..<3 {
+                let (fixture, slot, request) = try mpassFixture(), model = fixture.model
+                let account = try XCTUnwrap(fixture.certificate.pinAccount(mpass: true))
+                let nativeAccount = try XCTUnwrap(fixture.certificate.pinAccount())
+                XCTAssertTrue(account.hasPrefix("token-v1:sac-mpass:user:"))
+                XCTAssertEqual(String(account.suffix(64)), fixture.certificate.sha256Hex.lowercased())
+                XCTAssertNotEqual(account, nativeAccount)
+                try model.saveSigningPIN("001234", for: slot, authority: model.pinSaveAuthority(for: fixture.certificate))
+                try model.vault.save("unrelated-eid-fixture", certID: fixture.id)
+                var approvals = 0, manualPrompts = 0
+                model.presentAuthUI = { [weak model] in
+                    defer {
+                        model?.cancelPIN()
+                        if let pending = model?.consentRequest { model?.answerConsent(pending, approved: false) }
+                    }
+                    if let consent = model?.consentRequest {
+                        approvals += 1
+                        XCTAssertTrue(consent.request.usesIDPrimeMPassProvider)
+                        XCTAssertFalse(consent.canTrust || consent.hasStoredPIN)
+                        model?.answerConsent(consent, approved: true, trust: true)
+                    } else if let prompt = model?.pinRequest {
+                        manualPrompts += 1
+                        XCTAssertTrue(prompt.usesIDPrimeMPassProvider)
+                        XCTAssertTrue(prompt.canRemember)
+                        XCTAssertFalse(prompt.savePINSelectedByDefault)
+                        model?.submitPIN("00001", remember: remember, for: prompt)
+                    } else { XCTFail("Expected provider approval or manual PIN") }
+                }
+                guard case .allow(let pin, _, let trust) = await model.authorize(request) else { return XCTFail("Expected manual provider approval") }
+                XCTAssertEqual(pin, "00001")
+                XCTAssertNil(trust)
+                XCTAssertEqual(approvals, 1)
+                XCTAssertEqual(manualPrompts, 1, "The native PDF account cannot supply an installed-provider PIN")
+                XCTAssertFalse(model.vault.hasPIN(certID: account), "An approved PIN is not yet a verified signature")
+                var result = request
+                if resultIdentity == 1 { result.signedCertificateDER = Data([0]) }
+                if resultIdentity == 2 { result.signedCertificateDER = fixture.certificate.der }
+                model.handleBrowserTokenResult(result, error: nil)
+                let shouldSave = remember && resultIdentity == 2
+                XCTAssertEqual(model.vault.hasPIN(certID: account), shouldSave)
+                XCTAssertEqual(model.savedTokenEntries.contains { $0.id == account && $0.verified }, shouldSave)
+                if shouldSave {
+                    let saved = try await model.vault.load(certID: account, reason: "Memory fixture assertion")
+                    XCTAssertEqual(saved, "00001")
+                }
+                XCTAssertFalse(model.savedTokenPINIsVerified(for: fixture.certificate))
+                let unchanged = try await model.vault.load(certID: nativeAccount, reason: "Memory fixture assertion")
+                XCTAssertEqual(unchanged, "001234")
+                XCTAssertTrue(model.vault.hasPIN(certID: fixture.id))
+            }
+        }
+    }
+
+    func testFailedMPassResultsNeverSavePendingOptInOrChangeNativePDFPIN() async throws {
+        let outcomes: [Error] = [CardError.wrongPIN(remaining: 2), CardError.pinBlocked,
+            CardError.signFailed("SafeNet PIN outcome unknown"), IDPrimeMPassError.unavailable,
+            IDPrimeMPassError.authenticationFailed, IDPrimeMPassError.outcomeUnknown,
+            IDPrimeMPassError.invalidSignature, CancellationError()]
+        for error in outcomes {
+            let (fixture, slot, request) = try mpassFixture(), model = fixture.model
+            let providerAccount = try XCTUnwrap(fixture.certificate.pinAccount(mpass: true))
+            let nativeAccount = try XCTUnwrap(fixture.certificate.pinAccount())
+            try model.saveSigningPIN("001234", for: slot, authority: model.pinSaveAuthority(for: fixture.certificate))
+            model.presentAuthUI = { [weak model] in
+                defer {
+                    model?.cancelPIN()
+                    if let pending = model?.consentRequest { model?.answerConsent(pending, approved: false) }
+                }
+                if let consent = model?.consentRequest { model?.answerConsent(consent, approved: true) }
+                else if let prompt = model?.pinRequest { model?.submitPIN("00001", remember: true, for: prompt) }
+                else { XCTFail("Expected provider approval or PIN") }
+            }
+            guard case .allow = await model.authorize(request) else { return XCTFail("Expected approval") }
+            var result = request
+            result.signedCertificateDER = fixture.certificate.der
+            model.handleBrowserTokenResult(result, error: error)
+            XCTAssertFalse(model.vault.hasPIN(certID: providerAccount))
+            XCTAssertFalse(model.savedTokenEntries.contains { $0.id == providerAccount })
+            let native = try await model.vault.load(certID: nativeAccount, reason: "Memory fixture assertion")
+            XCTAssertEqual(native, "001234", "A provider outcome cannot invalidate a native PDF PIN")
+        }
+    }
+
+    func testMPassSavedUnlockIsSeparateFromNativePDFAndEveryOperationRequiresApproval() async throws {
+        let vault = BrowserPINVault()
+        let (fixture, slot, first) = try mpassFixture(pinVault: vault), model = fixture.model
+        let providerAccount = try XCTUnwrap(fixture.certificate.pinAccount(mpass: true))
+        let nativeAccount = try XCTUnwrap(fixture.certificate.pinAccount())
+        try model.saveSigningPIN("001234", for: slot, authority: model.pinSaveAuthority(for: fixture.certificate))
+        var consents = 0, manualEntries = 0
+        model.presentAuthUI = { [weak model] in
+            defer {
+                model?.cancelPIN()
+                if let pending = model?.consentRequest { model?.answerConsent(pending, approved: false) }
+            }
+            if let consent = model?.consentRequest {
+                consents += 1
+                XCTAssertFalse(consent.canTrust)
+                XCTAssertEqual(consent.hasStoredPIN, consents > 1)
+                model?.answerConsent(consent, approved: true, trust: true)
+            } else if let prompt = model?.pinRequest {
+                manualEntries += 1
+                model?.submitPIN("00001", remember: true, for: prompt)
+            } else { XCTFail("Expected provider approval or manual PIN") }
+        }
+        guard case .allow(let manual, _, let trust) = await model.authorize(first) else { return XCTFail("Expected approval") }
+        XCTAssertEqual(manual, "00001")
+        XCTAssertNil(trust)
+        XCTAssertTrue(vault.loads.isEmpty, "A native PDF account must never be unlocked for MPass")
+        var result = first
+        result.signedCertificateDER = fixture.certificate.der
+        model.handleBrowserTokenResult(result, error: nil)
+        let second = browserRequest(fixture, mpass: true)
+        XCTAssertNotEqual(first.approvalID, second.approvalID)
+        guard case .allow(let reused, _, let secondTrust) = await model.authorize(second) else { return XCTFail("Expected fresh approval and protected reuse") }
+        XCTAssertEqual(reused, "00001")
+        XCTAssertNil(secondTrust)
+        XCTAssertEqual(consents, 2)
+        XCTAssertEqual(manualEntries, 1)
+        XCTAssertEqual(vault.loads, [providerAccount])
+        XCTAssertTrue(vault.loadReasons.first?.contains(L10n.text(.token_safenet_mpass_pin_context)) == true)
+        var secondResult = second
+        secondResult.signedCertificateDER = fixture.certificate.der
+        model.handleBrowserTokenResult(secondResult, error: nil)
+        model.presentAuthUI = { [weak model] in model?.cancelPIN(); XCTFail("The local PDF uses its own protected native account") }
+        model.signItems = [SignItem(url: URL(fileURLWithPath: "/fixture/native.pdf"))]
+        await model.signAll()
+        XCTAssertEqual(vault.loads, [providerAccount, nativeAccount])
+        XCTAssertEqual(model.lastSigned.count, 1)
+        XCTAssertEqual(vault.values[providerAccount], "00001")
+        XCTAssertEqual(vault.values[nativeAccount], "001234")
+    }
+
+    func testMPassConsentPINAndProtectedUnlockCancellationNeverStartAnotherPromptOrSave() async throws {
+        for stage in 0..<3 {
+            let vault = BrowserPINVault()
+            let (fixture, _, request) = try mpassFixture(pinVault: vault), model = fixture.model
+            let account = try XCTUnwrap(fixture.certificate.pinAccount(mpass: true))
+            if stage == 2 { vault.values[account] = "00001"; vault.cancelLoad = true }
+            var consents = 0, pinPrompts = 0
+            model.presentAuthUI = { [weak model] in
+                defer {
+                    model?.cancelPIN()
+                    if let pending = model?.consentRequest { model?.answerConsent(pending, approved: false) }
+                }
+                if let consent = model?.consentRequest {
+                    consents += 1
+                    model?.answerConsent(consent, approved: stage != 0)
+                } else if let prompt = model?.pinRequest {
+                    pinPrompts += 1
+                    XCTAssertEqual(stage, 1)
+                    model?.cancelPIN(for: prompt)
+                } else { XCTFail("Expected pending consent or PIN") }
+            }
+            guard case .deny = await model.authorize(request) else { return XCTFail("Cancellation must deny the operation") }
+            var result = request
+            result.signedCertificateDER = fixture.certificate.der
+            model.handleBrowserTokenResult(result, error: nil)
+            XCTAssertEqual(consents, 1)
+            XCTAssertEqual(pinPrompts, stage == 1 ? 1 : 0)
+            XCTAssertEqual(vault.loads, stage == 2 ? [account] : [])
+            XCTAssertEqual(vault.values[account], stage == 2 ? "00001" : nil)
+            XCTAssertTrue(model.savedTokenEntries.isEmpty)
+            XCTAssertNil(model.pinRequest)
+            XCTAssertNil(model.consentRequest)
+        }
+    }
+
+    func testMPassLateSuccessCannotConsumeANewerApprovalWithTheSameCertificate() async throws {
+        let (fixture, _, first) = try mpassFixture(), model = fixture.model
+        let account = try XCTUnwrap(fixture.certificate.pinAccount(mpass: true))
+        var entries = 0
+        model.presentAuthUI = { [weak model] in
+            defer {
+                model?.cancelPIN()
+                if let pending = model?.consentRequest { model?.answerConsent(pending, approved: false) }
+            }
+            if let consent = model?.consentRequest { model?.answerConsent(consent, approved: true) }
+            else if let prompt = model?.pinRequest {
+                entries += 1
+                model?.submitPIN(entries == 1 ? "00001" : "00002", remember: true, for: prompt)
+            } else { XCTFail("Expected approval or PIN") }
+        }
+        guard case .allow = await model.authorize(first) else { return XCTFail("Expected first approval") }
+        let second = browserRequest(fixture, mpass: true)
+        guard case .allow = await model.authorize(second) else { return XCTFail("Expected second approval") }
+        var oldResult = first
+        oldResult.signedCertificateDER = fixture.certificate.der
+        model.handleBrowserTokenResult(oldResult, error: nil)
+        XCTAssertFalse(model.vault.hasPIN(certID: account))
+        var currentResult = second
+        currentResult.signedCertificateDER = fixture.certificate.der
+        model.handleBrowserTokenResult(currentResult, error: nil)
+        let saved = try await model.vault.load(certID: account, reason: "Memory fixture assertion")
+        XCTAssertEqual(saved, "00002", "The stale result must not consume the current request's pending Save")
+    }
+
+    func testMPassForgetOrDeleteAllRevokesPendingOptInBeforeLateSuccess() async throws {
+        for deleteAll in [false, true] {
+            let (fixture, _, request) = try mpassFixture(), model = fixture.model
+            let account = try XCTUnwrap(fixture.certificate.pinAccount(mpass: true))
+            model.presentAuthUI = { [weak model] in
+                defer {
+                    model?.cancelPIN()
+                    if let pending = model?.consentRequest { model?.answerConsent(pending, approved: false) }
+                }
+                if let consent = model?.consentRequest { model?.answerConsent(consent, approved: true) }
+                else if let prompt = model?.pinRequest { model?.submitPIN("00001", remember: true, for: prompt) }
+                else { XCTFail("Expected approval or PIN") }
+            }
+            guard case .allow = await model.authorize(request) else { return XCTFail("Expected approval") }
+            if deleteAll { XCTAssertTrue(model.deleteAllSavedPINs(certIDs: [])) }
+            else { XCTAssertTrue(model.deleteSavedPIN(certID: account)) }
+            try model.vault.save("new-independent-fixture", certID: account)
+            var result = request
+            result.signedCertificateDER = fixture.certificate.der
+            model.handleBrowserTokenResult(result, error: nil)
+            let saved = try await model.vault.load(certID: account, reason: "Memory fixture assertion")
+            XCTAssertEqual(saved, "new-independent-fixture")
+            XCTAssertTrue(model.savedTokenEntries.isEmpty)
+        }
+    }
+
+    func testDeletingProviderPINWhileProtectedUnlockIsPendingRejectsItsLateValue() async throws {
+        let vault = BrowserPINVault()
+        let (fixture, _, request) = try mpassFixture(pinVault: vault), model = fixture.model
+        let account = try XCTUnwrap(fixture.certificate.pinAccount(mpass: true))
+        vault.values[account] = "00001"
+        vault.beforeLoadReturns = { [weak model, weak vault] in
+            XCTAssertTrue(model?.deleteSavedPIN(certID: account) == true)
+            vault?.values[account] = "new-independent-fixture"
+        }
+        model.presentAuthUI = { [weak model] in
+            defer {
+                model?.cancelPIN()
+                if let pending = model?.consentRequest { model?.answerConsent(pending, approved: false) }
+            }
+            guard let consent = model?.consentRequest else {
+                model?.cancelPIN()
+                return XCTFail("No fallback PIN after protected unlock revocation")
+            }
+            model?.answerConsent(consent, approved: true)
+        }
+        guard case .deny = await model.authorize(request) else { return XCTFail("The revoked unlock must be denied") }
+        var result = request
+        result.signedCertificateDER = fixture.certificate.der
+        model.handleBrowserTokenResult(result, error: nil)
+        XCTAssertEqual(vault.loads, [account])
+        XCTAssertEqual(vault.values[account], "new-independent-fixture")
+        XCTAssertTrue(model.savedTokenEntries.isEmpty)
+    }
+
+    func testMPassOptOutAndBackOnRejectsThePendingOldConsentWithoutPIN() async throws {
+        let (fixture, _, request) = try mpassFixture(), model = fixture.model
+        var prompts = 0
+        model.presentAuthUI = { [weak model] in
+            defer {
+                model?.cancelPIN()
+                if let pending = model?.consentRequest { model?.answerConsent(pending, approved: false) }
+            }
+            guard let consent = model?.consentRequest else { return XCTFail("No PIN after revoked consent") }
+            prompts += 1
+            model?.safeNetMPassEnabled = false
+            model?.safeNetMPassEnabled = true
+            model?.answerConsent(consent, approved: true)
+        }
+        guard case .deny = await model.authorize(request) else { return XCTFail("Old consent must remain revoked") }
+        XCTAssertEqual(prompts, 1)
+        XCTAssertNil(model.pinRequest)
+    }
+
+    func testMPassPreapprovalUnavailableIsPresentedWithoutPINOrStoredCredentialChanges() async throws {
+        let (fixture, _, original) = try mpassFixture(), model = fixture.model
+        var request = original
+        request.usesIDPrimeMPassProvider = false // Availability failed before the core could set the approval flag.
+        let account = try XCTUnwrap(fixture.certificate.pinAccount(mpass: true))
+        try model.vault.save("existing-fixture-value", certID: account)
+        model.presentAuthUI = { [weak model] in model?.cancelPIN(); XCTFail("Unavailable provider must stop before consent and PIN") }
+        model.handleBrowserTokenResult(request, error: IDPrimeMPassError.unavailable)
+        XCTAssertEqual(model.lastError?.message, L10n.text(.token_mpass_unavailable))
+        XCTAssertTrue(model.lastError?.recovery.isEmpty == true)
+        XCTAssertNil(model.pinRequest)
+        XCTAssertNil(model.consentRequest)
+        let unchanged = try await model.vault.load(certID: account, reason: "Memory fixture assertion")
+        XCTAssertEqual(unchanged, "existing-fixture-value")
+    }
+
+    func testDeleteAllDuringMPassManualPINRejectsLateReplyAndPreservesANewSavedChoice() async throws {
+        let (fixture, _, request) = try mpassFixture(), model = fixture.model
+        let account = try XCTUnwrap(fixture.certificate.pinAccount(mpass: true))
+        var manualPrompts = 0
+        model.presentAuthUI = { [weak model] in
+            defer {
+                model?.cancelPIN()
+                if let pending = model?.consentRequest { model?.answerConsent(pending, approved: false) }
+            }
+            if let consent = model?.consentRequest {
+                model?.answerConsent(consent, approved: true)
+            } else if let prompt = model?.pinRequest {
+                manualPrompts += 1
+                XCTAssertTrue(model?.deleteAllSavedPINs(certIDs: []) == true)
+                // A later independent saved choice cannot be replaced by this old prompt.
+                try? model?.vault.save("new-independent-fixture", certID: account)
+                model?.submitPIN("00001", remember: true, for: prompt)
+            } else { XCTFail("Expected provider approval or manual PIN") }
+        }
+        guard case .deny = await model.authorize(request) else { return XCTFail("Revoked manual PIN must be denied") }
+        XCTAssertEqual(manualPrompts, 1)
+        let unchanged = try await model.vault.load(certID: account, reason: "Memory fixture assertion")
+        XCTAssertEqual(unchanged, "new-independent-fixture")
+        XCTAssertNil(model.pinRequest)
+    }
+
     func testSelectingPhoneBlocksPINChangeEvenWhenTheReaderRemainsReady() async throws {
         let monitor = MockReaderMonitor()
         let f = try makeFixture(monitor: monitor)
@@ -125,7 +520,8 @@ final class MacOfflineTests: XCTestCase {
         XCTAssertNil(f.model.pinChangeCard)
         let current = String(repeating: "x", count: CardPINRules.length)
         let new = String(repeating: "7", count: CardPINRules.length)
-        let result = await f.model.changeCardPIN(for: f.slot, current: current, new: new)
+        let result = await f.model.changeCardPIN(for: f.slot, current: current, new: new,
+                                               authority: f.model.pinSaveAuthority(for: f.certificate))
         XCTAssertEqual(result, .unavailable)
         f.model.selectSigningSource(.reader)
         XCTAssertTrue(f.model.canChangeCardPIN(for: f.slot))
@@ -134,29 +530,46 @@ final class MacOfflineTests: XCTestCase {
     private actor TokenSigner: DocumentSigning {
         let failure: CardError?
         nonisolated let kind: USBTokenPIN
+        let expectedPIN: String?
         var attempts: [String] = []
-        init(_ failure: CardError? = nil, kind: USBTokenPIN = .ePass2003) {
+        let pausesSigning: Bool
+        private(set) var isPaused = false
+        private var continuation: CheckedContinuation<Void, Never>?
+        private var resumeRequested = false
+        init(_ failure: CardError? = nil, kind: USBTokenPIN = .ePass2003, pausesSigning: Bool = false,
+             expectedPIN: String? = nil) {
             self.failure = failure
             self.kind = kind
+            self.pausesSigning = pausesSigning
+            self.expectedPIN = expectedPIN
         }
         func sign(_ item: SignItem, pin: String, reader: String, expectedCertificate: SigningService.CertificateSummary?,
                   progress: @escaping @Sendable (SigningService.Step) -> Void) async throws -> URL {
             let certificate = try XCTUnwrap(expectedCertificate)
             XCTAssertEqual(certificate.tokenPIN, kind)
             attempts.append(certificate.sha1Hex)
-            switch kind {
-            case .ePass2003: XCTAssertEqual(pin, "Test!7")
-            case .safeNetUser: XCTAssertEqual(pin, "001234")
-            case .safeNetSignature: XCTAssertEqual(pin, "0000\(attempts.count)")
-            case .safeNetClient: XCTAssertEqual(pin, "Client #\(attempts.count)")
-            #if !APP_STORE
-            case .cryptoMateClient: XCTAssertEqual(pin, "Client #\(attempts.count)")
-            #endif
+            if let expectedPIN {
+                XCTAssertEqual(pin, expectedPIN)
+            } else {
+                switch kind {
+                case .ePass2003: XCTAssertEqual(pin, "Test!7")
+                case .safeNetUser: XCTAssertEqual(pin, "001234")
+                case .safeNetSignature: XCTAssertEqual(pin, "0000\(attempts.count)")
+                case .safeNetClient: XCTAssertEqual(pin, "Client #\(attempts.count)")
+                #if !APP_STORE
+                case .cryptoMateClient: XCTAssertEqual(pin, "Client #\(attempts.count)")
+                #endif
+                }
             }
             XCTAssertEqual(reader, "Fixture reader")
+            if pausesSigning && !resumeRequested {
+                await withCheckedContinuation { continuation = $0; isPaused = true }
+                isPaused = false
+            }
             if let failure { throw failure }
             return item.url.deletingPathExtension().appendingPathExtension("signed")
         }
+        func resumeSigning() { resumeRequested = true; continuation?.resume(); continuation = nil }
     }
 
     private struct TokenReader: CertificateReading {
@@ -363,7 +776,8 @@ final class MacOfflineTests: XCTestCase {
 
     func testSafeNetClientPINPolicy() {
         let request = PinRequest(holder: "Fixture", attemptsLeft: nil, canRemember: true, tokenPIN: .safeNetClient)
-        XCTAssertFalse(request.canRemember)
+        XCTAssertTrue(request.canRemember)
+        XCTAssertFalse(request.savePINSelectedByDefault)
         XCTAssertEqual(request.tokenPIN?.hint, .token_safenet_client_pin_hint)
         XCTAssertEqual(request.tokenPIN?.instructions, .token_safenet_client_pin_description)
         XCTAssertTrue(request.accepts("A! 0"))
@@ -449,7 +863,8 @@ final class MacOfflineTests: XCTestCase {
         request.isCryptoMateClient = false
         XCTAssertNil(slot.browserToken(request))
         let entry = PinRequest(holder: "Fixture", attemptsLeft: nil, canRemember: true, tokenPIN: acs.tokenPIN)
-        XCTAssertFalse(entry.canRemember)
+        XCTAssertTrue(entry.canRemember)
+        XCTAssertFalse(entry.savePINSelectedByDefault)
         XCTAssertEqual(entry.tokenPIN?.hint, .token_cryptomate_client_pin_hint)
         XCTAssertEqual(entry.tokenPIN?.instructions, .token_cryptomate_client_pin_description)
         let rejected = AppModel.describe(CardError.signFailed("CryptoMate64 PIN rejected"))
@@ -502,9 +917,9 @@ final class MacOfflineTests: XCTestCase {
         XCTAssertTrue(model.canSignDocuments)
         model.presentAuthUI = { [weak model] in
             defer { model?.cancelPIN() }
-            XCTAssertEqual(model?.pinRequest?.holder, options[1].signingLabel)
-            if let request = model?.pinRequest { model?.submitPIN("Test!7", remember: false, for: request) }
-        }
+                XCTAssertEqual(model?.pinRequest?.holder, options[1].signingLabel)
+                if let request = model?.pinRequest { model?.submitPIN("Test!7", remember: false, for: request) }
+            }
         await model.signAll()
         let attempts = await signer.attempts
         XCTAssertEqual(attempts, [options[1].sha1Hex])
@@ -587,16 +1002,18 @@ final class MacOfflineTests: XCTestCase {
             }
             guard case .allow = await model.authorize(request) else { return XCTFail("Expected approval") }
             XCTAssertEqual(prompts, 1)
-            model.handleBrowserTokenResult(request, error: result)
+            var completed = request
+            if result == nil { completed.signedCertificateDER = certificate.der }
+            model.handleBrowserTokenResult(completed, error: result)
             XCTAssertEqual(model.signingCertificate, options[1])
         }
         try insert(2)
         await browser(0, expecting: nil, result: .wrongPIN(remaining: 2))
         model.presentAuthUI = { [weak model] in
             defer { model?.cancelPIN() }
-            XCTAssertEqual(model?.pinRequest?.attemptsLeft, idPrime ? nil : 2)
-            if let request = model?.pinRequest {
-                model?.submitPIN(idPrime ? "00001" : "Test!7", remember: false, for: request)
+                XCTAssertEqual(model?.pinRequest?.attemptsLeft, idPrime ? nil : 2)
+                if let request = model?.pinRequest {
+            model?.submitPIN(idPrime ? "00001" : "Test!7", remember: false, for: request)
             }
         }
         model.signItems = [SignItem(url: URL(fileURLWithPath: "/fixture/local.pdf"))]
@@ -622,12 +1039,12 @@ final class MacOfflineTests: XCTestCase {
             var prompts: [[String]] = []
             model.presentAuthUI = { [weak model] in
                 defer { model?.cancelPIN() }
-                guard let request = model?.pinRequest else { return XCTFail("Expected token PIN") }
-                prompts.append(request.documentNames)
+                    guard let request = model?.pinRequest else { return XCTFail("Expected token PIN") }
+                    prompts.append(request.documentNames)
                 XCTAssertEqual(request.tokenPIN, kind)
-                XCTAssertFalse(request.canRemember)
+                XCTAssertTrue(request.canRemember)
                 let pin = kind == .safeNetSignature ? "0000\(prompts.count)" : "Client #\(prompts.count)"
-                model?.submitPIN(kind == .safeNetUser ? "001234" : pin, remember: true, for: request)
+                model?.submitPIN(kind == .safeNetUser ? "001234" : pin, remember: false, for: request)
             }
             await model.signAll()
             let attempts = await signer.attempts
@@ -641,7 +1058,7 @@ final class MacOfflineTests: XCTestCase {
         }
     }
 
-    func testTokenBatchUsesOneManualPINWithoutRegisteringIdentityOrSavingPIN() async throws {
+    func testTokenBatchSavesANamespacedPINWithoutRegisteringAnNFCIdentity() async throws {
         let signer = TokenSigner()
         let f = try makeFixture(tokenSigner: signer)
         let model = f.model
@@ -649,8 +1066,8 @@ final class MacOfflineTests: XCTestCase {
         var prompts = 0
         model.presentAuthUI = { [weak model] in
             defer { model?.cancelPIN() }
-            prompts += 1
-            XCTAssertEqual(model?.pinRequest?.documentNames, ["first.pdf", "second.xml"])
+                prompts += 1
+                XCTAssertEqual(model?.pinRequest?.documentNames, ["first.pdf", "second.xml"])
             if let request = model?.pinRequest { model?.submitPIN("Test!7", remember: true, for: request) }
         }
         await model.signAll()
@@ -660,12 +1077,432 @@ final class MacOfflineTests: XCTestCase {
         XCTAssertTrue(model.signItems.isEmpty)
         XCTAssertTrue(model.knownSigningCertificates.isEmpty)
         XCTAssertFalse(model.vault.hasPIN(certID: f.id))
+        let account = try XCTUnwrap(f.certificate.savedPINCredentialID)
+        XCTAssertTrue(model.vault.hasPIN(certID: account))
+        XCTAssertEqual(model.savedTokenCertificates, [f.certificate])
+        XCTAssertTrue(model.registeredCards.isEmpty)
+        XCTAssertTrue(model.deleteSavedPIN(certID: account))
+        XCTAssertTrue(model.savedTokenCertificates.isEmpty)
+        XCTAssertFalse(model.vault.hasPIN(certID: account))
+    }
+
+    func testEPassAndInstalledClientWebPromptsOfferOptInSaveThenProtectedReuseAfterApproval() async throws {
+        for kind in USBTokenPIN.allCases where kind == .ePass2003 || !kind.isNative {
+            try await checkBrowserTokenPINSaveReuse(kind)
+        }
+    }
+
+    func testEPassMPassExactSHA1RequestOffersSaveAndReusesOnlyAfterFreshApproval() async throws {
+        try await checkBrowserTokenPINSaveReuse(.ePass2003, ePassMPass: true)
+    }
+
+    private func checkBrowserTokenPINSaveReuse(_ kind: USBTokenPIN, ePassMPass: Bool = false) async throws {
+        let vault = BrowserPINVault()
+        let fixture = try makeFixture(tokenSigner: TokenSigner(kind: kind), pinVault: vault), model = fixture.model
+        let certificate = fixture.certificate
+        var slot = fixture.slot
+        try slot.setCertificates([certificate])
+        model.cards = [slot]
+        let account = try XCTUnwrap(certificate.pinAccount())
+        let expectedPIN = kind == .ePass2003 ? "Test!7" : "Client #1"
+        let first = browserRequest(fixture, ePassMPass: ePassMPass)
+        if ePassMPass {
+            XCTAssertTrue(first.isEPass2003)
+            XCTAssertFalse(first.usesIDPrimeMPassProvider)
+            XCTAssertEqual(first.origin, "https://mpass.gov.md")
+            XCTAssertEqual(first.operation, .signData)
+            XCTAssertEqual(first.format, "XAdES-T")
+            XCTAssertEqual(first.algorithm, "SHA-1")
+        }
+        var consents = 0, pinPrompts = 0
+        model.presentAuthUI = { [weak model] in
+            defer {
+                model?.cancelPIN()
+                if let pending = model?.consentRequest { model?.answerConsent(pending, approved: false) }
+            }
+            if let consent = model?.consentRequest {
+                consents += 1
+                XCTAssertFalse(consent.canTrust)
+                XCTAssertEqual(consent.hasStoredPIN, consents > 1)
+                model?.answerConsent(consent, approved: true, trust: true)
+            } else if let prompt = model?.pinRequest {
+                pinPrompts += 1
+                XCTAssertEqual(prompt.tokenPIN, kind)
+                XCTAssertTrue(prompt.canRemember)
+                XCTAssertFalse(prompt.savePINSelectedByDefault)
+                model?.submitPIN(expectedPIN, remember: true, for: prompt)
+            } else { XCTFail("Expected web consent or PIN") }
+        }
+        guard case .allow(let manual, _, let trust) = await model.authorize(first) else { return XCTFail("Expected web approval") }
+        XCTAssertEqual(manual, expectedPIN)
+        XCTAssertNil(trust)
+        XCTAssertFalse(vault.hasPIN(certID: account), "Opt-in is pending until the verified signing result")
+        var result = first
+        result.signedCertificateDER = certificate.der
+        model.handleBrowserTokenResult(result, error: nil)
+        XCTAssertEqual(vault.values[account], expectedPIN)
+        XCTAssertTrue(model.savedTokenEntries.contains { $0.id == account && $0.verified })
+        XCTAssertEqual(model.savedTokenCertificates, [certificate])
+        let second = browserRequest(fixture, ePassMPass: ePassMPass)
+        guard case .allow(let reused, _, let nextTrust) = await model.authorize(second) else { return XCTFail("Expected fresh approval and protected reuse") }
+        XCTAssertEqual(reused, expectedPIN)
+        XCTAssertNil(nextTrust)
+        XCTAssertEqual(consents, 2)
+        XCTAssertEqual(pinPrompts, 1)
+        XCTAssertEqual(vault.loads, [account])
+        XCTAssertTrue(model.registeredCards.isEmpty, "Saved USB credentials never become NFC identities")
+    }
+
+    func testInstalledClientSignTimeSaveIsIsolatedAndDoesNotEnableStandaloneManualSave() async throws {
+        for kind in USBTokenPIN.allCases where !kind.isNative {
+            let vault = BrowserPINVault(), signer = TokenSigner(kind: kind, expectedPIN: "Client #1")
+            let monitor = MockReaderMonitor()
+            let fixture = try makeFixture(tokenSigner: signer, monitor: monitor, pinVault: vault), model = fixture.model
+            monitor.send(.init(slots: [.init(name: fixture.slot.reader, state: .card, generation: fixture.slot.generation)]))
+            let account = try XCTUnwrap(fixture.certificate.pinAccount())
+            XCTAssertNotNil(fixture.certificate.pinAccount())
+            XCTAssertFalse(model.canSaveSigningPIN(for: fixture.slot), "Connected clients cannot store an unverified manual entry")
+            XCTAssertThrowsError(try model.saveSigningPIN("Client #1", for: fixture.slot,
+                                                        authority: model.pinSaveAuthority(for: fixture.certificate)))
+            let native = SigningService.CertificateSummary(der: fixture.certificate.der, isEPass2003: true)
+            let nativeAccount = try XCTUnwrap(native.pinAccount())
+            XCTAssertNotEqual(account, nativeAccount)
+            vault.values[nativeAccount] = "Test!7"
+            var prompts = 0
+            model.presentAuthUI = { [weak model] in
+                defer {
+                    model?.cancelPIN()
+                    if let pending = model?.consentRequest { model?.answerConsent(pending, approved: false) }
+                }
+                prompts += 1
+                guard let prompt = model?.pinRequest else { return XCTFail("Expected installed-client PIN") }
+                XCTAssertTrue(prompt.canRemember)
+                XCTAssertFalse(prompt.savePINSelectedByDefault)
+                model?.submitPIN("Client #1", remember: true, for: prompt)
+            }
+            model.signItems = [SignItem(url: URL(fileURLWithPath: "/fixture/client-first.pdf"))]
+            await model.signAll()
+            XCTAssertEqual(prompts, 1)
+            XCTAssertTrue(vault.loads.isEmpty, "The native account cannot supply an installed-client PIN")
+            XCTAssertEqual(vault.values[account], "Client #1")
+            XCTAssertEqual(model.savedTokenCertificates, [fixture.certificate])
+            XCTAssertTrue(model.savedTokenPINIsVerified(for: fixture.certificate))
+            model.presentAuthUI = { [weak model] in model?.cancelPIN(); XCTFail("The successful installed-client account is unlocked through the protected vault") }
+            model.signItems = ["client-second.pdf", "client-third.pdf"].map {
+                SignItem(url: URL(fileURLWithPath: "/fixture/" + $0))
+            }
+            await model.signAll()
+            XCTAssertEqual(vault.loads, [account, account], "Each installed-client document requires a fresh protected unlock")
+            XCTAssertEqual(vault.values[nativeAccount], "Test!7")
+            let attempts = await signer.attempts
+            XCTAssertEqual(attempts, [fixture.id, fixture.id, fixture.id])
+            XCTAssertEqual(model.lastSigned.count, 2)
+            XCTAssertTrue(model.knownSigningCertificates.isEmpty)
+        }
     }
 
     func testTokenFailureEndsBatchWithoutTouchingTheSavedEIDCredential() async throws {
         for kind in USBTokenPIN.allCases {
             try await checkTokenFailure(kind)
         }
+    }
+
+    func testRejectedOrUncertainSavedTokenPINIsInvalidatedWithoutRetry() async throws {
+        for kind in [USBTokenPIN.ePass2003, .safeNetUser, .safeNetSignature] {
+            let family = kind == .ePass2003 ? "ePass2003" : "SafeNet"
+            for failure in [CardError.wrongPIN(remaining: 2), .pinBlocked,
+                            .signFailed("\(family) PIN outcome unknown"), .cardNotResponding] {
+                let signer = TokenSigner(failure, kind: kind)
+                let fixture = try makeFixture(tokenSigner: signer), model = fixture.model
+                let account = try XCTUnwrap(fixture.certificate.savedPINCredentialID)
+                let pin = kind == .ePass2003 ? "Test!7" : kind == .safeNetUser ? "001234" : "00001"
+                try model.vault.save(pin, certID: account)
+                try model.vault.save("4321", certID: fixture.id)
+                model.presentAuthUI = { XCTFail("The fake protected vault supplies the selected token PIN") }
+                model.signItems = ["first.pdf", "second.pdf"].map { SignItem(url: URL(fileURLWithPath: "/fixture/" + $0)) }
+                await model.signAll()
+                let attempts = await signer.attempts
+                XCTAssertEqual(attempts, [fixture.id], "No failure may retry the token or continue the batch")
+                XCTAssertEqual(model.vault.hasPIN(certID: account), !AppModel.invalidatesSavedTokenPIN(failure))
+                XCTAssertTrue(model.vault.hasPIN(certID: fixture.id), "Native token failure must preserve an eID account")
+            }
+        }
+    }
+
+    func testBrowserUnknownPINOutcomeRemovesSavedCredentialAfterTokenRemoval() async throws {
+        let fixture = try makeFixture(tokenSigner: TokenSigner()), model = fixture.model
+        var slot = fixture.slot
+        try slot.setCertificates([fixture.certificate])
+        model.cards = [slot]
+        let account = try XCTUnwrap(fixture.certificate.savedPINCredentialID)
+        try model.vault.save("Test!7", certID: account)
+        var request = BridgeRequest(origin: "https://msign.gov.md", operation: .signData, documentName: "fixture.pdf",
+                                    format: "PAdES-T", pinIncluded: false, isEPass2003: true)
+        request.tokenReader = slot.reader
+        request.tokenCertificateDER = fixture.certificate.der
+        request.certificateSHA1 = fixture.id
+        var approvals = 0
+        model.presentAuthUI = { [weak model] in
+            guard let consent = model?.consentRequest else { return XCTFail("Only native approval should be presented") }
+            approvals += 1
+            model?.answerConsent(consent, approved: true)
+        }
+        guard case .allow = await model.authorize(request) else { return XCTFail("Expected explicit approval") }
+        XCTAssertEqual(approvals, 1)
+        model.cards = []
+        model.handleBrowserTokenResult(request, error: CardError.signFailed("ePass2003 PIN outcome unknown"))
+        XCTAssertFalse(model.vault.hasPIN(certID: account))
+    }
+
+    func testManualTokenPINSaveDoesNotContactTheTokenAndFirstUseConfirmsIt() async throws {
+        let signer = TokenSigner(), fixture = try makeFixture(tokenSigner: signer), model = fixture.model
+        model.service.transportFactory = { _ in XCTFail("Saving a PIN must not contact the token"); throw CardError.noReader }
+        try model.saveSigningPIN("Test!7", for: fixture.slot, authority: model.pinSaveAuthority(for: fixture.certificate))
+        XCTAssertFalse(model.savedTokenPINIsVerified(for: fixture.certificate))
+        let before = await signer.attempts
+        XCTAssertTrue(before.isEmpty)
+        model.presentAuthUI = { XCTFail("The fake protected vault supplies the manually saved PIN") }
+        model.signItems = [SignItem(url: URL(fileURLWithPath: "/fixture/first.pdf"))]
+        await model.signAll()
+        XCTAssertTrue(model.savedTokenPINIsVerified(for: fixture.certificate))
+        let attempts = await signer.attempts
+        XCTAssertEqual(attempts, [fixture.id])
+    }
+
+    func testLateSuccessCannotRememberAPINRevokedByAnEarlierBrowserResult() async throws {
+        let signer = TokenSigner(pausesSigning: true), fixture = try makeFixture(tokenSigner: signer), model = fixture.model
+        var slot = fixture.slot
+        try slot.setCertificates([fixture.certificate])
+        model.cards = [slot]
+        let account = try XCTUnwrap(fixture.certificate.savedPINCredentialID)
+        var request = BridgeRequest(origin: "https://msign.gov.md", operation: .signData, documentName: "browser.pdf",
+                                    format: "PAdES-T", pinIncluded: false, isEPass2003: true)
+        request.tokenReader = slot.reader
+        request.tokenCertificateDER = fixture.certificate.der
+        request.certificateSHA1 = fixture.id
+        model.presentAuthUI = { [weak model] in
+            if let consent = model?.consentRequest { model?.answerConsent(consent, approved: true) }
+            else if let prompt = model?.pinRequest { model?.submitPIN("Test!7", remember: false, for: prompt) }
+        }
+        guard case .allow = await model.authorize(request) else { return XCTFail("Expected explicit browser approval") }
+        model.presentAuthUI = { [weak model] in
+            guard let prompt = model?.pinRequest else { return XCTFail("Expected local PIN entry") }
+            model?.submitPIN("Test!7", remember: true, for: prompt)
+        }
+        model.signItems = [SignItem(url: URL(fileURLWithPath: "/fixture/local.pdf"))]
+        let signing = Task { await model.signAll() }
+        let deadline = ContinuousClock.now + .seconds(3)
+        while !(await signer.isPaused), ContinuousClock.now < deadline { try await Task.sleep(for: .milliseconds(10)) }
+        let paused = await signer.isPaused
+        XCTAssertTrue(paused)
+        XCTAssertTrue(model.deleteSavedPIN(certID: account), "An already-confirmed deletion revokes the pending save")
+        model.handleBrowserTokenResult(request, error: CardError.wrongPIN(remaining: 2))
+        await signer.resumeSigning()
+        await signing.value
+        XCTAssertFalse(model.vault.hasPIN(certID: account), "A later success must not resurrect the revoked PIN")
+        XCTAssertTrue(model.savedTokenCertificates.isEmpty)
+        XCTAssertEqual(model.lastSigned.count, 1)
+    }
+
+    func testCancelledLateTokenSuccessCannotSaveOrVerifyThePIN() async throws {
+        for existingUnverifiedPIN in [false, true] {
+            let signer = TokenSigner(pausesSigning: true), fixture = try makeFixture(tokenSigner: signer), model = fixture.model
+            let account = try XCTUnwrap(fixture.certificate.savedPINCredentialID)
+            if existingUnverifiedPIN {
+                try model.saveSigningPIN("Test!7", for: fixture.slot, authority: model.pinSaveAuthority(for: fixture.certificate))
+                XCTAssertFalse(model.savedTokenPINIsVerified(for: fixture.certificate))
+            }
+            model.presentAuthUI = { [weak model] in
+                guard let prompt = model?.pinRequest else { return XCTFail("Expected token PIN") }
+                model?.submitPIN("Test!7", remember: true, for: prompt)
+            }
+            model.signItems = [SignItem(url: URL(fileURLWithPath: "/fixture/cancelled.pdf"))]
+            let operation = Task { await model.signAll() }
+            let deadline = ContinuousClock.now + .seconds(3)
+            while !(await signer.isPaused), ContinuousClock.now < deadline { try await Task.sleep(for: .milliseconds(10)) }
+            let paused = await signer.isPaused
+            XCTAssertTrue(paused)
+            operation.cancel()
+            await signer.resumeSigning()
+            await operation.value
+            XCTAssertEqual(model.vault.hasPIN(certID: account), existingUnverifiedPIN)
+            XCTAssertFalse(model.savedTokenPINIsVerified(for: fixture.certificate))
+            XCTAssertTrue(model.lastSigned.isEmpty)
+            XCTAssertEqual(model.signItems.count, 1)
+            let attempts = await signer.attempts
+            XCTAssertEqual(attempts, [fixture.id])
+        }
+    }
+
+    func testLaterSignatureApprovalCanChooseToSaveItsVerifiedPIN() async throws {
+        let signer = TokenSigner(kind: .safeNetSignature), fixture = try makeFixture(tokenSigner: signer), model = fixture.model
+        let account = try XCTUnwrap(fixture.certificate.savedPINCredentialID)
+        var approvals = 0
+        model.presentAuthUI = { [weak model] in
+            guard let prompt = model?.pinRequest else { return XCTFail("Expected a separate signature PIN approval") }
+            approvals += 1
+            model?.submitPIN("0000\(approvals)", remember: approvals == 2, for: prompt)
+        }
+        model.signItems = ["first.pdf", "second.pdf"].map { SignItem(url: URL(fileURLWithPath: "/fixture/" + $0)) }
+        await model.signAll()
+        XCTAssertEqual(approvals, 2)
+        let pin = try await model.vault.load(certID: account, reason: "Synthetic fixture")
+        XCTAssertEqual(pin, "00002", "The later explicit Save choice belongs to its successful approval")
+        XCTAssertTrue(model.savedTokenPINIsVerified(for: fixture.certificate))
+        XCTAssertEqual(model.lastSigned.count, 2)
+    }
+
+    func testStalePINChangeFormCannotStartAfterDeleteAllAndANewSavedChoice() async throws {
+        let monitor = MockReaderMonitor(), fixture = try makeFixture(monitor: monitor), model = fixture.model
+        monitor.send(.init(slots: [.init(name: fixture.slot.reader, state: .card, generation: fixture.slot.generation)]))
+        XCTAssertTrue(model.canChangeCardPIN(for: fixture.slot))
+        let formAuthority = model.pinSaveAuthority(for: fixture.certificate)
+        try model.vault.save("12345678", certID: fixture.id)
+        XCTAssertTrue(SavedCardRemoval.allPINs([fixture.id]).apply(to: model))
+        try model.vault.save("54321098", certID: fixture.id)
+        var transportCalls = 0
+        model.service.transportFactory = { _ in transportCalls += 1; throw CardError.noReader }
+        let result = await model.changeCardPIN(for: fixture.slot, current: "12345678", new: "87654321", authority: formAuthority)
+        XCTAssertEqual(result, .unavailable)
+        XCTAssertEqual(transportCalls, 0, "A withdrawn form must stop before any card command")
+        let latest = try await model.vault.load(certID: fixture.id, reason: "Synthetic fixture")
+        XCTAssertEqual(latest, "54321098")
+    }
+
+    func testLatePINChangeStorageCannotReplaceOrDeleteANewerSavedChoice() async throws {
+        for action in [SavedPINAction.replace, .delete] {
+            let fixture = try makeFixture(), model = fixture.model
+            try model.vault.save("12345678", certID: fixture.id)
+            let formAuthority = model.pinSaveAuthority(for: fixture.certificate)
+            XCTAssertTrue(SavedCardRemoval.allPINs([fixture.id]).apply(to: model))
+            try model.vault.save("54321098", certID: fixture.id)
+            let storage = model.updateSavedPINAfterChange(action, new: "87654321", certificate: fixture.certificate,
+                authority: formAuthority, onAuthorityChanged: { _ in XCTFail("A withdrawn request cannot regain authority") })
+            XCTAssertEqual(storage, .keep)
+            let latest = try await model.vault.load(certID: fixture.id, reason: "Synthetic fixture")
+            XCTAssertEqual(latest, "54321098")
+        }
+    }
+
+    func testCurrentPINChangeStorageAdvancesOnlyItsOwnFormAuthority() async throws {
+        let fixture = try makeFixture(), model = fixture.model
+        try model.vault.save("12345678", certID: fixture.id)
+        let formAuthority = model.pinSaveAuthority(for: fixture.certificate)
+        var completionAuthority: AppModel.PINSaveAuthority?
+        let storage = model.updateSavedPINAfterChange(.replace, new: "87654321", certificate: fixture.certificate,
+            authority: formAuthority, onAuthorityChanged: { completionAuthority = $0 })
+        XCTAssertEqual(storage, .replace)
+        XCTAssertFalse(model.pinSaveAuthorityIsCurrent(formAuthority, for: fixture.certificate))
+        XCTAssertTrue(model.pinSaveAuthorityIsCurrent(try XCTUnwrap(completionAuthority), for: fixture.certificate))
+        let saved = try await model.vault.load(certID: fixture.id, reason: "Synthetic fixture")
+        XCTAssertEqual(saved, "87654321")
+    }
+
+    func testDeleteAllRevokesManualTokenConfirmationForAnAccountNotYetStored() async throws {
+        let signer = TokenSigner(), fixture = try makeFixture(tokenSigner: signer), model = fixture.model
+        let pending = model.pinSaveAuthority(for: fixture.certificate) // Captured when the double-entry sheet opens.
+        let otherAccounts = [String(repeating: "b", count: 40), String(repeating: "c", count: 40)]
+        for account in otherAccounts { try model.vault.save("Fixture only", certID: account) }
+        XCTAssertTrue(SavedCardRemoval.allPINs(otherAccounts).apply(to: model))
+        XCTAssertThrowsError(try model.saveSigningPIN("Test!7", for: fixture.slot, authority: pending))
+        XCTAssertTrue(model.savedPINAccounts.isEmpty)
+        XCTAssertTrue(model.savedTokenCertificates.isEmpty)
+        let attempts = await signer.attempts
+        XCTAssertTrue(attempts.isEmpty, "Revoking a manual save must not contact the token")
+        let renewed = model.pinSaveAuthority(for: fixture.certificate)
+        try model.saveSigningPIN("Test!7", for: fixture.slot, authority: renewed)
+        XCTAssertTrue(model.hasStoredPIN, "A new deliberate save after deletion is allowed")
+    }
+
+    func testDeleteAllWhileNewTokenPINPromptIsPendingIgnoresLateRemember() async throws {
+        let signer = TokenSigner(), fixture = try makeFixture(tokenSigner: signer), model = fixture.model
+        let otherAccounts = [String(repeating: "b", count: 40), String(repeating: "c", count: 40)]
+        for account in otherAccounts { try model.vault.save("Fixture only", certID: account) }
+        var captured: PinRequest?
+        model.presentAuthUI = { [weak model] in captured = model?.pinRequest }
+        model.signItems = [SignItem(url: URL(fileURLWithPath: "/fixture/pending.pdf"))]
+        let signing = Task { await model.signAll() }
+        let deadline = ContinuousClock.now + .seconds(3)
+        while captured == nil, ContinuousClock.now < deadline { await Task.yield() }
+        guard let prompt = captured else {
+            XCTFail("Expected a pending PIN sheet"); model.cancelPIN(); await signing.value; return
+        }
+        XCTAssertTrue(SavedCardRemoval.allPINs(otherAccounts).apply(to: model))
+        model.submitPIN("Test!7", remember: true, for: prompt) // A delayed UI response from the revoked sheet.
+        await signing.value
+        let attempts = await signer.attempts
+        XCTAssertTrue(attempts.isEmpty, "No PIN or signature may reach the token after revocation")
+        XCTAssertTrue(model.savedPINAccounts.isEmpty)
+        XCTAssertTrue(model.savedTokenCertificates.isEmpty)
+    }
+
+    func testDeleteAllDuringBrowserConsentPreventsLateApprovalAndPINLookup() async throws {
+        let fixture = try makeFixture(tokenSigner: TokenSigner()), model = fixture.model
+        var slot = fixture.slot
+        try slot.setCertificates([fixture.certificate])
+        model.cards = [slot]
+        var request = BridgeRequest(origin: "https://msign.gov.md", operation: .signData, documentName: "pending.pdf",
+                                    format: "PAdES-T", pinIncluded: false, isEPass2003: true)
+        request.tokenReader = slot.reader
+        request.tokenCertificateDER = fixture.certificate.der
+        request.certificateSHA1 = fixture.id
+        var captured: ConsentRequest?
+        model.presentAuthUI = { [weak model] in
+            if let consent = model?.consentRequest { captured = consent }
+            else { XCTFail("A revoked consent must stop before a PIN prompt"); model?.cancelPIN() }
+        }
+        let approval = Task { await model.authorize(request) }
+        let deadline = ContinuousClock.now + .seconds(3)
+        while captured == nil, ContinuousClock.now < deadline { await Task.yield() }
+        guard let consent = captured else { XCTFail("Expected consent"); approval.cancel(); _ = await approval.value; return }
+        XCTAssertTrue(model.deleteAllSavedPINs(certIDs: []))
+        model.answerConsent(consent, approved: true)
+        guard case .deny = await approval.value else { return XCTFail("Late approval cannot revive a revoked request") }
+        XCTAssertNil(model.pinRequest)
+        XCTAssertTrue(model.savedPINAccounts.isEmpty)
+    }
+
+    func testDeleteAllWhileSignatureIsPendingCannotSaveANewTokenPIN() async throws {
+        let signer = TokenSigner(pausesSigning: true), fixture = try makeFixture(tokenSigner: signer), model = fixture.model
+        let otherAccounts = [String(repeating: "b", count: 40), String(repeating: "c", count: 40)]
+        for account in otherAccounts { try model.vault.save("Fixture only", certID: account) }
+        model.presentAuthUI = { [weak model] in
+            guard let prompt = model?.pinRequest else { return XCTFail("Expected PIN entry") }
+            model?.submitPIN("Test!7", remember: true, for: prompt)
+        }
+        model.signItems = [SignItem(url: URL(fileURLWithPath: "/fixture/in-flight.pdf"))]
+        let signing = Task { await model.signAll() }
+        let deadline = ContinuousClock.now + .seconds(3)
+        while !(await signer.isPaused), ContinuousClock.now < deadline { await Task.yield() }
+        let paused = await signer.isPaused
+        XCTAssertTrue(paused)
+        XCTAssertTrue(SavedCardRemoval.allPINs(otherAccounts).apply(to: model))
+        await signer.resumeSigning()
+        await signing.value
+        XCTAssertEqual(model.lastSigned.count, 1, "A completed signature remains available")
+        XCTAssertTrue(model.savedPINAccounts.isEmpty, "The success callback must not create the pending credential")
+        XCTAssertTrue(model.savedTokenCertificates.isEmpty)
+    }
+
+    func testDeleteAllAfterPINSubmitBeforeAcquisitionResumesRejectsTheLateEntry() async throws {
+        let signer = TokenSigner(), fixture = try makeFixture(tokenSigner: signer), model = fixture.model
+        let otherAccounts = [String(repeating: "b", count: 40), String(repeating: "c", count: 40)]
+        for account in otherAccounts { try model.vault.save("Fixture only", certID: account) }
+        var submitted = false
+        model.presentAuthUI = { [weak model] in
+            guard let model, let prompt = model.pinRequest else { return XCTFail("Expected PIN entry") }
+            model.submitPIN("Test!7", remember: true, for: prompt)
+            submitted = true
+            // The PIN dialog resolved, but its suspended caller has not resumed on the main actor.
+            XCTAssertTrue(SavedCardRemoval.allPINs(otherAccounts).apply(to: model))
+        }
+        model.signItems = [SignItem(url: URL(fileURLWithPath: "/fixture/submitted.pdf"))]
+        await model.signAll()
+        XCTAssertTrue(submitted)
+        let attempts = await signer.attempts
+        XCTAssertTrue(attempts.isEmpty)
+        XCTAssertTrue(model.savedPINAccounts.isEmpty)
+        XCTAssertTrue(model.savedTokenCertificates.isEmpty)
     }
 
     private func checkTokenFailure(_ kind: USBTokenPIN) async throws {
@@ -683,13 +1520,13 @@ final class MacOfflineTests: XCTestCase {
             let model = f.model
             try model.vault.save("1234", certID: f.id)
             XCTAssertFalse(model.hasStoredPIN)
-            XCTAssertFalse(model.canSaveSigningPIN(for: f.slot))
+            XCTAssertEqual(model.canSaveSigningPIN(for: f.slot), kind.isNative)
             XCTAssertFalse(model.canReadIdentityDocument(for: f.slot))
             model.signItems = ["first.pdf", "second.xml"].map { SignItem(url: URL(fileURLWithPath: "/fixture/" + $0)) }
             model.presentAuthUI = { [weak model] in
                 defer { model?.cancelPIN() }
-                XCTAssertEqual(model?.pinRequest?.tokenPIN, kind)
-                XCTAssertEqual(model?.pinRequest?.canRemember, false)
+                    XCTAssertEqual(model?.pinRequest?.tokenPIN, kind)
+                    XCTAssertEqual(model?.pinRequest?.canRemember, true)
                 guard let request = model?.pinRequest else { return XCTFail("Expected token PIN") }
                 switch kind {
                 case .ePass2003: model?.submitPIN("Test!7", remember: true, for: request)
@@ -832,8 +1669,8 @@ final class MacOfflineTests: XCTestCase {
             ("3BD518008131FE7D68BF81AA4547", "exact", "unsupported"),
             ("3BBE96000041052000A1B2C3D4E5F600009000", "masked", "unsupported"),
             ("3BFF1800008131804380318065B0A1B2C3D412021082900055", "masked", "unsupported"),
-            ("3B9F958131FE9F006646530540081871DF000000000053", "masked", "experimental"),
-            ("3B9F958131FE9F006646530540301871DF00000000006B", "masked", "experimental")
+            ("3B9F958131FE9F006646530540081871DF000000000053", "masked", "supported"),
+            ("3B9F958131FE9F006646530540301871DF00000000006B", "masked", "supported")
         ] {
             let token = ProbeToken(atr: atr)
             model.service.transportFactory = { _ in token }
@@ -1031,8 +1868,8 @@ final class MacOfflineTests: XCTestCase {
         let model = f.model
         MacScreenFixture.render(CardScreen(), model: model, width: 640, height: 560)
         XCTAssertTrue(model.canSaveSigningPIN(for: f.slot))
-        XCTAssertThrowsError(try model.saveSigningPIN("x", for: f.slot))
-        try model.saveSigningPIN(String(Int.random(in: 1000...9999)), for: f.slot)
+        XCTAssertThrowsError(try model.saveSigningPIN("x", for: f.slot, authority: model.pinSaveAuthority(for: f.certificate)))
+        try model.saveSigningPIN(String(Int.random(in: 1000...9999)), for: f.slot, authority: model.pinSaveAuthority(for: f.certificate))
         XCTAssertTrue(model.hasStoredPIN)
         XCTAssertFalse(model.canSaveSigningPIN(for: f.slot))
         XCTAssertTrue(model.savedPreviewAccounts.isEmpty)
@@ -1116,7 +1953,7 @@ final class MacOfflineTests: XCTestCase {
         model.presentAuthUI = { [weak model] in
             prompts += 1
             XCTAssertEqual(model?.pinRequest?.documentNames, names)
-            XCTAssertEqual(model?.pinRequest?.canRemember, false)
+            XCTAssertEqual(model?.pinRequest?.canRemember, true)
             if let cancel { cancel() } else { XCTFail("Missing cancellation handler"); model?.cancelPIN() }
         }
         defer { model.presentAuthUI = nil }

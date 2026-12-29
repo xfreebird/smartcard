@@ -36,6 +36,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.viewinterop.AndroidView
 import md.moldsign.app.R
 import md.moldsign.app.application.BookmarkUrl
+import md.moldsign.app.infrastructure.BrowserTokenCapability
 import md.moldsign.app.infrastructure.DesktopBrowserMode
 import md.moldsign.app.infrastructure.DesktopLoginPolicy
 import md.moldsign.app.infrastructure.PortalBrowserProxy
@@ -63,6 +64,11 @@ internal fun InAppBrowser(
     }
     val nfcCard by vm.browserNfc.certificate.collectAsState()
     val nfcEnabled by vm.browserNfc.enabled.collectAsState()
+    val status by vm.status.collectAsState()
+    val method by vm.signingMethod.collectAsState()
+    val nativeTokenAvailable = BrowserTokenCapability.available(status.wallet,
+        readerMethod = method == md.moldsign.app.presentation.MainViewModel.SigningMethod.Reader,
+        nativeEnabled = vm.nativeTokensEnabled, demo = !vm.identityPreviewAvailable)
     DisposableEffect(vm) {
         onDispose { vm.cancelNfc() }
     }
@@ -94,6 +100,7 @@ internal fun InAppBrowser(
     // Set by the current web view: the person went somewhere themselves, so a desktop page still on its way
     // is given up and the web view is itself again (DesktopLoginPolicy).
     val startOver = remember { arrayOfNulls<() -> Unit>(1) }
+    val tokenCompatibility = remember { arrayOfNulls<(Boolean) -> Unit>(1) }
     val pageGeneration = remember { intArrayOf(0) }
     val uploadGeneration = remember { intArrayOf(-1) }
     val filePicker = rememberLauncherForActivityResult(ActivityResultContracts.StartActivityForResult()) { result ->
@@ -138,6 +145,9 @@ internal fun InAppBrowser(
                 }
             }
             startOver[0] = { follow(this, loginPolicy.userNavigated()) }
+            tokenCompatibility[0] = { available ->
+                follow(this, loginPolicy.tokenAvailabilityChanged(url.orEmpty(), available))
+            }
             settings.javaScriptEnabled = true
             settings.domStorageEnabled = true
             // Cloudflare's human check runs in a frame of its own site and needs its cookies there: without
@@ -255,10 +265,13 @@ internal fun InAppBrowser(
             fileCallback?.onReceiveValue(null)
             fileCallback = null
             webView.stopLoading()
-            if (uploadView[0] === webView) { uploadView[0] = null; startOver[0] = null }
+            if (uploadView[0] === webView) {
+                uploadView[0] = null; startOver[0] = null; tokenCompatibility[0] = null
+            }
             webView.destroy()
         }
     }
+    LaunchedEffect(nativeTokenAvailable, webView) { tokenCompatibility[0]?.invoke(nativeTokenAvailable) }
     BackHandler { if (webView.canGoBack()) { startOver[0]?.invoke(); webView.goBack() } else onClose() }
     LaunchedEffect(navigationRevision, webView) {
         if (lastNavigation != navigationRevision) {

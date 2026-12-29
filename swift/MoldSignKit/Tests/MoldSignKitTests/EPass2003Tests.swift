@@ -122,9 +122,9 @@ final class EPass2003Tests: XCTestCase {
     }
 
     #if os(macOS) || os(Linux)
-    func testNoImplicitHardwareAccess() {
+    func testMissingReaderStopsBeforeHardwareAccess() {
         let service = SigningService()
-        XCTAssertThrowsError(try service.ePass2003Certificate(reader: "test")) { error in
+        XCTAssertThrowsError(try service.ePass2003Certificate(reader: "")) { error in
             XCTAssertEqual((error as? UnsupportedTokenError)?.family, .ePass2003)
         }
     }
@@ -149,12 +149,12 @@ final class EPass2003Tests: XCTestCase {
         return service
     }
 
-    func testDiscoveryRequiresOptInAndThePinnedIssuer() throws {
+    func testNativeDiscoveryNeedsNoExperimentalOptInAndRequiresThePinnedIssuer() throws {
         let disabled = try SimulatedEPass2003()
         let off = service(for: disabled)
         off.experimentalTokens = false
-        XCTAssertTrue(off.listCards().isEmpty)
-        XCTAssertTrue(disabled.readOffsets.isEmpty)
+        XCTAssertEqual(off.listCards().map(\.certificate.der), [certificate])
+        XCTAssertFalse(disabled.readOffsets.isEmpty)
         XCTAssertEqual(disabled.pinAttempts, 0)
 
         let untrusted = try SimulatedEPass2003()
@@ -311,9 +311,9 @@ final class EPass2003Tests: XCTestCase {
         .init(der: certificate, isEPass2003: true)
     }
 
-    func testServiceRefusesWrongProfileAndDisabledTokenBeforeAnyCommand() throws {
+    func testServiceRefusesWrongProfileBeforeAnyPINCommand() throws {
         let pdf = try Fixtures.data("unsigned.pdf")
-        for selected in [nil, SigningService.CertificateSummary(der: certificate), selectedToken] {
+        for selected in [nil, SigningService.CertificateSummary(der: certificate)] {
             let token = try SimulatedEPass2003()
             let service = service(for: token)
             service.experimentalTokens = selected?.isEPass2003 != true
@@ -331,12 +331,26 @@ final class EPass2003Tests: XCTestCase {
         XCTAssertEqual(token.calls, 0)
     }
 
-    func testOptingOutWhilePromptingStopsBeforeLogin() throws {
+    func testExperimentalSettingDoesNotDisableTheSupportedNativeProfile() throws {
         let token = try SimulatedEPass2003()
         let service = service(for: token)
         let pdf = try Fixtures.data("unsigned.pdf")
-        XCTAssertThrowsError(try service.signPDF(pdf, askingPIN: {
+        let tsa = try LoopbackTimestampAuthority()
+        defer { tsa.stop() }
+        let output = try service.signPDF(pdf, askingPIN: {
             service.experimentalTokens = false
+            return try self.vectors().syntheticPIN
+        }, reader: token.readerName, expectedCertificate: selectedToken)
+        XCTAssertFalse(output.isEmpty)
+        XCTAssertEqual(token.pinAttempts, 1)
+        XCTAssertEqual(token.signatures, 1)
+        XCTAssertTrue(token.disconnected)
+    }
+
+    func testStableNativeOptOutWhilePromptingStopsBeforeLogin() throws {
+        let token = try SimulatedEPass2003(), service = service(for: token)
+        XCTAssertThrowsError(try service.signPDF(Fixtures.data("unsigned.pdf"), askingPIN: {
+            service.nativeTokensEnabled = false
             return try self.vectors().syntheticPIN
         }, reader: token.readerName, expectedCertificate: selectedToken)) {
             XCTAssertEqual($0 as? UnsupportedTokenError, .init(family: .ePass2003))
@@ -457,6 +471,62 @@ final class EPass2003Tests: XCTestCase {
         }
     }
 
+    #endif
+
+    private func pinLimitCertificate() throws -> Data {
+        try Data(contentsOf: VectorTests.repoRoot.appendingPathComponent("spec/vectors/encryption/test-signing-only.der"))
+    }
+
+    func testUserPINLimitNeverClaimsRemainingOrContinuesToSigning() throws {
+        let cert = try pinLimitCertificate()
+        for other in [UInt8(0), 1, 255] {
+            let token = try SimulatedEPass2003(certificates: [cert]) { $0.files[0x9F00] = Data([7, other]) }
+            token.isLocalReader = true
+            let card = try EPass2003Card(transport: token, eligible: { $0 == cert }, signingEnabled: { true })
+            let status = try card.readUserPINLimit(reader: token.readerName, certificate: cert)
+            XCTAssertEqual(status, TokenPINRetries(maximum: 7))
+            XCTAssertFalse(status.hasExactRemaining)
+            XCTAssertTrue(token.disconnected)
+            let calls = token.calls
+            XCTAssertThrowsError(try card.readUserPINLimit(reader: token.readerName, certificate: cert))
+            XCTAssertThrowsError(try card.sign(Data(), certificate: cert, askingPIN: { XCTFail(); return "" }))
+            XCTAssertEqual(token.calls, calls)
+            XCTAssertEqual(token.pinAttempts, 0)
+            XCTAssertEqual(token.signatures, 0)
+        }
+    }
+
+    func testUserPINLimitRejectsMismatchedTargetBeforeReading() throws {
+        let cert = try pinLimitCertificate()
+        for mismatch in ["reader", "remote", "certificate", "profile", "disabled"] {
+            let token = try SimulatedEPass2003(certificates: [cert], cipher: mismatch == "profile" ? .tdea : .aes128) {
+                $0.files[0x9F00] = Data([7, 1])
+            }
+            token.isLocalReader = mismatch != "remote"
+            let card = try EPass2003Card(transport: token, eligible: { _ in true }, signingEnabled: { mismatch != "disabled" })
+            let calls = token.calls
+            XCTAssertThrowsError(try card.readUserPINLimit(reader: mismatch == "reader" ? "other" : token.readerName,
+                certificate: mismatch == "certificate" ? Data() : cert))
+            XCTAssertEqual(token.calls, calls)
+            XCTAssertEqual(token.pinAttempts, 0)
+            XCTAssertTrue(token.disconnected)
+        }
+    }
+
+    func testUserPINLimitFailsClosedForUnusableMetadata() throws {
+        let cert = try pinLimitCertificate()
+        for file in [nil, Data([5]), Data([0, 9]), Data([16, 9]), Data([5, 9, 0])] {
+            let token = try SimulatedEPass2003(certificates: [cert]) { $0.files[0x9F00] = file }
+            token.isLocalReader = true
+            let card = try EPass2003Card(transport: token, eligible: { $0 == cert }, signingEnabled: { true })
+            XCTAssertThrowsError(try card.readUserPINLimit(reader: token.readerName, certificate: cert))
+            XCTAssertTrue(token.disconnected)
+            XCTAssertEqual(token.pinAttempts, 0)
+            XCTAssertEqual(token.powerCycles, 0)
+        }
+    }
+
+    #if canImport(Security)
     func testReadsCertificateWithoutLoginAndSignsOnePDF() throws {
         let token = try SimulatedEPass2003()
         let card = try EPass2003Card(transport: token)

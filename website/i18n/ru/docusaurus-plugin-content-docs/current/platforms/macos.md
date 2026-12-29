@@ -12,7 +12,7 @@ import GuideAnchorRedirect from '@site/src/components/GuideAnchorRedirect';
 
 # Альтернатива MoldSign для Mac — электронная подпись на macOS
 
-**eSemnBun — независимая альтернатива MoldSign для Mac.** Подписывайте через считыватель или [сопряжённый телефон](./macos/signing.md). В разделе [сохранённых карт](./macos/saved-cards.md) можно проверить сертификат или добавить фотографию. [Запросы MCP](../integrations/mcp-agents.md) принимает настольное приложение. Для терминала отдельно установите [CLI для Mac](./macos-cli.md). eSemnBun не связан со STISC.
+**eSemnBun — независимая альтернатива MoldSign для Mac.** Подписывайте через считыватель или [сопряжённый телефон](./macos/signing.md). В разделе [сохранённых удостоверений](./macos/saved-cards.md) можно проверить сертификат или добавить фотографию. [Запросы MCP](../integrations/mcp-agents.md) принимает настольное приложение. Для терминала отдельно установите [CLI для Mac](./macos-cli.md). eSemnBun не связан со STISC.
 
 Выберите задачу. Для каждой есть отдельное краткое иллюстрированное руководство.
 

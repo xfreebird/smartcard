@@ -107,9 +107,12 @@ struct SavedCardPINsView: View {
                         .accessibilityIdentifier("savedCard.identity.\(card.id)")
                     }
                 }
-            } else {
+            } else if model.savedTokenCertificates.isEmpty {
                 Label(L10n.text(.card_saved_empty), systemImage: "person.text.rectangle")
                     .foregroundStyle(.secondary)
+            }
+            if !model.savedTokenCertificates.isEmpty {
+                Section(L10n.text(.token_native_title)) { SavedTokenPINRows() }
             }
             if !model.demoMode && (windowSize != .regular || cards.isEmpty) {
                 Section {
@@ -329,16 +332,12 @@ enum SavedCardRemoval {
     }
 
     @MainActor func apply(to model: AppModel) -> Bool {
-        guard model.canChangeSigningMethod else { return false }
         switch self {
         case let .pin(id): return model.deleteSavedPIN(certID: id)
         case let .card(id): return model.forgetCard(certID: id)
         #if os(macOS)
-        case let .preview(id): return model.forgetIdentityPreview(certID: id)
-        case let .allPINs(ids):
-            var success = true
-            for id in ids where !model.deleteSavedPIN(certID: id) { success = false }
-            return success
+        case let .preview(id): return model.canChangeSigningMethod && model.forgetIdentityPreview(certID: id)
+        case let .allPINs(ids): return model.deleteAllSavedPINs(certIDs: ids)
         #endif
         }
     }

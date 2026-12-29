@@ -32,6 +32,7 @@ internal class SimulatedEPass2003(
     override fun powerCycle(): Boolean { powerCycles++; return false }
 
     var calls = 0
+    val commandHeaders = mutableListOf<String>()
     var powerCycles = 0
     var failPowerOff = false
     var closed = false
@@ -60,6 +61,7 @@ internal class SimulatedEPass2003(
 
     override fun transmit(apdu: ByteArray): ByteArray {
         calls++
+        commandHeaders += apdu.copyOf(4).toHex()
         check(!closed)
         if (apdu.copyOf(4).toHex() == "0C820181") pinAttempts++
         return when (phase) {
@@ -143,7 +145,7 @@ internal class SimulatedEPass2003(
             }
             phase == Phase.READING && header == "0CA40000" -> {
                 check(data.size == 2 && le == 0)
-                selected = files.getValue(number(data))
+                selected = files[number(data)] ?: return empty to 0x6A82
                 "6F168002".decodeHex() + word(selected.size) + "820201008302".decodeHex() +
                     data + "86089096FF96FFFFFFFF".decodeHex()
             }

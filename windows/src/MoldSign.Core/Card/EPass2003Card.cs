@@ -56,26 +56,64 @@ internal sealed partial class EPass2003Card : IUsbSigningToken
         if (!df.AsSpan().SequenceEqual(s_application))
             throw new CardException(CardErrorKind.UnsupportedToken, "Unsupported ePass2003 application.");
 
-        byte[] Read(ushort fid, int size)
+        return EPass2003Objects.LoadAll(ReadFile(channel, 0x6F01, 1500), (fid, size) => ReadFile(channel, fid, size));
+    }
+
+    private static byte[] ReadFile(EPass2003Channel channel, ushort fid, int size)
+    {
+        if (size is < 1 or > 4096) throw Invalid();
+        byte[] file = [(byte)(fid >> 8), (byte)fid];
+        var fci = channel.Send(0xA4, 0, 0, file, le: 0);
+        byte[] expected = [0x6F, 0x16, 0x80, 2, (byte)(size >> 8), (byte)size, 0x82, 2, 1, 0,
+            0x83, 2, .. file, 0x86, 8, 0x90, 0x96, 0xFF, 0x96, 0xFF, 0xFF, 0xFF, 0xFF];
+        if (!fci.AsSpan().SequenceEqual(expected)) throw Invalid();
+        var result = new byte[size];
+        for (var offset = 0; offset < size;)
         {
-            if (size is < 1 or > 4096) throw Invalid();
-            byte[] file = [(byte)(fid >> 8), (byte)fid];
-            var fci = channel.Send(0xA4, 0, 0, file, le: 0);
-            byte[] expected = [0x6F, 0x16, 0x80, 2, (byte)(size >> 8), (byte)size, 0x82, 2, 1, 0,
-                0x83, 2, .. file, 0x86, 8, 0x90, 0x96, 0xFF, 0x96, 0xFF, 0xFF, 0xFF, 0xFF];
-            if (!fci.AsSpan().SequenceEqual(expected)) throw Invalid();
-            var result = new byte[size];
-            for (var offset = 0; offset < size;)
-            {
-                var count = Math.Min(0x738, size - offset);
-                var chunk = channel.Send(0xB0, (byte)(offset >> 8), (byte)offset, le: (ushort)count);
-                if (chunk.Length != count) throw Invalid();
-                chunk.CopyTo(result, offset);
-                offset += count;
-            }
-            return result;
+            var count = Math.Min(0x738, size - offset);
+            var chunk = channel.Send(0xB0, (byte)(offset >> 8), (byte)offset, le: (ushort)count);
+            if (chunk.Length != count) throw Invalid();
+            chunk.CopyTo(result, offset);
+            offset += count;
         }
-        return EPass2003Objects.LoadAll(Read(0x6F01, 1500), Read);
+        return result;
+    }
+
+    /// <summary>
+    /// Read the configured user-PIN ceiling from DF2003/EF9F00 on the exact local COS400818 profile.
+    /// Neither byte establishes remaining attempts. This consumes the selection without a PIN operation.
+    /// </summary>
+    internal TokenPinRetries ReadUserPinLimit(string reader, byte[] expectedCertificate, Action? ensureEnabled = null)
+    {
+        if (Interlocked.Exchange(ref _consumed, 1) != 0 || expectedCertificate is not { Length: > 0 and <= 4096 })
+            throw Changed();
+        var expected = (byte[])expectedCertificate.Clone();
+        var selected = _identities.Where(identity => identity.Matches(expected)).ToArray();
+        if (selected.Length != 1) throw Changed();
+
+        void CheckTarget()
+        {
+            ensureEnabled?.Invoke();
+            if (!_transport.IsLocalReader || string.IsNullOrEmpty(reader) ||
+                !string.Equals(reader, _transport.ReaderName, StringComparison.Ordinal) || !IsAes(_transport.Atr) ||
+                !_trust.IsEligible(expected)) throw Changed();
+        }
+
+        CheckTarget();
+        _transport.BeginExclusive(required: true);
+        try
+        {
+            using var channel = new EPass2003Channel(_transport);
+            // Discovery and this read have separate transactions. Rebind before the metadata read.
+            if (ReadObjects(channel).Count(selected[0].SameBinding) != 1) throw Changed();
+            CheckTarget();
+            var file = ReadFile(channel, 0x9F00, 2);
+            CheckTarget();
+            var maximum = file[0];
+            if (maximum is < 1 or > 15) throw Invalid();
+            return new TokenPinRetries(Maximum: maximum);
+        }
+        finally { _transport.EndExclusive(unpower: true); }
     }
 
     /// <summary>Keep raw RSA private to this driver. Assemble only EMSA-PKCS1-v1_5 signature blocks.</summary>

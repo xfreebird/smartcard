@@ -24,6 +24,12 @@ With several cards connected, select the correct holder in the carousel. Check t
 
 <GuideScreenshot src="/img/guide/windows/en/cards-current.png" alt="Open Settings and choose Cards and readers to inspect the selected holder, certificate and connected reader." steps={[{"text": "Open Settings and choose Cards and readers to inspect the selected holder, certificate and connected reader.", "x": 49, "y": 40}, {"text": "Use the card carousel to choose the intended holder before signing.", "x": 30, "y": 56}]} />
 
+### USB tokens in 0.2.28
+
+Compatible native ePass2003 and SafeNet eToken IDPrime profiles, including compatible Fusion devices, can sign directly. Check the [profiles and limits](/devices/); a model name alone does not establish support. In **Sign**, choose **Card reader or USB token**, connect the token and select its exact signing certificate before continuing.
+
+If **Phone** is selected, switch to **Card reader or USB token** for a token connected to this computer. Keep the token connected until signing finishes.
+
 ## Sign documents from the app or Explorer
 
 In **Sign**, drag documents to the dashed drop zone or choose **Choose files…**. Where the installed edition provides an Explorer context-menu integration, you can send selected files into eSemnBun from Explorer as well.
@@ -77,7 +83,7 @@ Open **Verify** and choose or drop in a signed PDF/XML file. A detached XML sign
 
 ## Settings, PINs, and tray controls
 
-Select a card in [**Settings → Saved cards**](./windows/saved-cards.md) to review its certificate, add a photo or manage the stored PIN. You can skip the photo and sign right away.
+Select a card in [**Settings → Cards and devices**](./windows/saved-cards.md) to review its certificate, add a photo or manage the stored PIN. You can skip the photo and sign right away.
 
 The tray icon gives access to the app and its actions. Closing the main window can leave eSemnBun running; use **Quit** when you intend to stop it. In Settings, configure whether to open at sign-in or when a reader/card is inserted. Enable the relevant option first, then reconnect the reader to check the behavior.
 
@@ -103,9 +109,15 @@ Open the **Stamp** section of settings. Choose the coat of arms, no picture or a
 
 ### Check a reader
 
-In **Diagnostics**, use the device report to check a reader without entering a PIN. Experimental USB token recognition helps identify devices. Detecting a token does not enable signing with it. Review the report before sharing it.
+In **Diagnostics**, use the device report to check a reader or token without entering a PIN. The report identifies devices; signing still requires a supported profile and eligible certificate. Review the report before sharing it.
 
 For an intermittent problem, turn on **Diagnostic log** in the same section, reproduce the issue once and switch logging off. Review the log before you share it. You can delete it here too.
+
+### USB tokens in 0.2.28
+
+Open **Settings → Cards and devices → USB tokens**. The stable **USB tokens** switch controls native profiles independently of optional installed clients. It starts on for a new installation and preserves an earlier explicit off choice after an update. Native ePass2003 and IDPrime do not require the experimental switch.
+
+On supported desktop editions, **Installed client software** contains separate experimental opt-ins for the original SafeNet Java profile and ACS CryptoMate64. Compatible client software must already be installed. Where protected storage is available, these paths offer a choice to save the PIN. It is stored only after a successful operation with a verified signature. Saved client PINs stay separate from native token PINs and roles.
 
 ## Use the browser bridge
 
@@ -116,6 +128,12 @@ Enable **Browser connection** in Settings. Open a supported service in a browser
 If another MoldSign server owns the ports, finish active vendor operations and use the offered conflict-resolution action where available. Only one bridge can use ports 18480/18443 at a time. If the browser asks for local-network access, grant it for the intended service so it can contact the local bridge. See [browser services](/docs/browser).
 
 <GuideScreenshot src="/img/guide/windows/en/lower.png" alt="Browser connection" steps={[{"x": 25.138, "y": 18, "text": "Enable Browser connection only while using a supported website."}, {"text": "To add a website stamp, open Stamp in Settings and enable the option for website signing."}]} />
+
+### USB token PIN saving
+
+In the candidate apps on supported platforms, the app’s PIN prompt for native ePass2003 browser requests offers optional saving whenever protected storage is available, just as PDF signing does. Each USB website request still needs fresh consent and protected retrieval of a saved PIN. The app stores a newly entered browser PIN only after the matching operation succeeds and its signature is verified. This expanded saving flow in the browser remains pending focused acceptance.
+
+The desktop SafeNet MPass route remains a release-gated candidate. With protected storage available, optional PIN saving uses a separate entry from native PDF PINs and roles, only after a successful operation whose signature eSemnBun verifies. Every sign-in still requires fresh consent and protected retrieval. Compatible SAC remains a separate installation and explicit opt-in. iOS and Android cannot use this desktop integration.
 
 ## Update or resolve a problem
 
@@ -234,7 +252,7 @@ To remove a phone, use **Phone options** next to the choice or **Settings → Ph
 
 Signing and reading your photo are separate actions. You can sign without scanning the back. Reading the photo and personal details never needs the signing PIN.
 
-Open **Settings → Saved cards**. Choose a card you used for signing or select **Add card** with the card in a connected reader. Check the name and certificate before you continue.
+Open **Settings → Cards and devices**. Choose a card you used for signing or select **Add card** with the card in a connected reader. Check the name and certificate before you continue.
 
 <GuideScreenshot src="/img/guide/windows/en/saved-cards.png" alt="Saved cards" caption="Saved cards" steps={[{"text": "Select Preview to open your saved copy.", "x": 84, "y": 31}]} />
 
@@ -259,3 +277,17 @@ After updating, look for your existing card first. If you see only a saved PIN o
 You can unlock the saved copy without the card. Copy individual values or export the photo to a file. Set the unlock duration below the card list, or lock the details immediately when finished. The signing PIN is protected separately. To save it on this computer, insert the matching card, choose the PIN action and enter the existing signing PIN.
 
 Deleting the saved PIN leaves the card and photo in place. Deleting the saved copy removes the photo and personal details. Removing the entire card also clears its saved PIN and associated data on this device. Signed documents and exported photos stay where you saved them.
+
+### Saved USB token PINs
+
+When protected storage is available, saving a native token PIN is optional and off until you choose it. The saved credential belongs to the exact token, certificate and PIN role: **User PIN** and **Signature PIN** stay separate even if their values happen to match. Choose the correct role and certificate before approving. A dedicated signature PIN signs one document per operation. Manage or remove saved token PINs on the **USB tokens** settings page, including when the token is disconnected. Removing a saved PIN leaves the token PIN unchanged.
+
+The PIN is stored only after a successful signature. Reuse requires device authentication when available.
+
+### Installed-client PINs
+
+Where protected storage is available, desktop installed-client prompts also offer a choice to save the PIN. It is stored only after a successful operation with a verified signature. These entries stay separate from native token PINs and roles. Reuse does not bypass request approval or protected retrieval. The SAC MPass candidate remains release-gated and has its own entry; every sign-in still needs fresh consent and protected retrieval.
+
+### Change the eID PIN
+
+For an eligible eID in a reader connected to this device, open the selected card’s **Card options → Change PIN**. This action is also available from its settings or details. Token PIN changes are not available in eSemnBun.

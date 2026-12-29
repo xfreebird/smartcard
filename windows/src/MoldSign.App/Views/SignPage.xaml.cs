@@ -191,14 +191,59 @@ public sealed partial class SignPage : Page
     private void ShowCardDetailsAction()
     {
         var target = UsePhone || ShowingSaved ? null : CardDetailsTarget.Current(Services);
-        CardDetailsButton.Visibility = target is null ? Visibility.Collapsed : Visibility.Visible;
+        var selected = UsePhone || ShowingSaved ? null : State.SelectedCard;
+        var certificate = selected?.Certificate;
+        CardDetailsButton.Visibility = certificate is null ? Visibility.Collapsed : Visibility.Visible;
         CardDetailsButton.IsEnabled = !State.IsBusy;
-        if (target is not null) CardDetailsLabel.Text = CardDetailsDialog.ActionLabel(Services, target.Certificate.Sha1);
-    }
-
-    private async void OnCardDetails(object sender, RoutedEventArgs e)
-    {
-        if (!UsePhone && !ShowingSaved) await ShowDetailsAsync(CardDetailsTarget.Current(Services));
+        CardDetailsLabel.Text = Loc.Get(certificate?.IsUsbToken == true ? "token_options" : "card_actions");
+        Microsoft.UI.Xaml.Automation.AutomationProperties.SetName(CardDetailsButton, CardDetailsLabel.Text);
+        var menu = new MenuFlyout();
+        if (certificate is null) { CardDetailsButton.Flyout = menu; return; }
+        bool Current() => !UsePhone && !ShowingSaved && !State.IsBusy && ReferenceEquals(selected, State.SelectedCard) &&
+            State.Certificate is { } live && live.Der.AsSpan().SequenceEqual(certificate.Der) &&
+            live.UsesSignaturePin == certificate.UsesSignaturePin;
+        var details = new MenuFlyoutItem { Text = target is null ? Loc.Get("cert_label_certificate_details")
+            : CardDetailsDialog.ActionLabel(Services, certificate.Sha1) };
+        Microsoft.UI.Xaml.Automation.AutomationProperties.SetAutomationId(details, "SignCardDetails");
+        details.Click += async (_, _) =>
+        {
+            if (!Current()) return;
+            if (target is not null) await ShowDetailsAsync(target);
+            else await new ContentDialog
+            {
+                XamlRoot = XamlRoot, Title = Loc.Get("cert_label_certificate_details"), CloseButtonText = Loc.Get("saved_close"),
+                Content = new TextBlock { Text = $"{certificate.SigningLabel}\n{certificate.IssuerName}\nSHA-256 {certificate.Sha256}",
+                    TextWrapping = TextWrapping.Wrap, IsTextSelectionEnabled = true },
+            }.ShowAsync();
+        };
+        menu.Items.Add(details);
+        if (TokenPinIdentity.FromCertificate(certificate) is not null)
+        {
+            var help = new MenuFlyoutItem { Text = Loc.Get("Token_PinChangeHelpTitle") };
+            Microsoft.UI.Xaml.Automation.AutomationProperties.SetAutomationId(help, "SignTokenPinHelp");
+            help.Click += async (_, _) =>
+            {
+                if (Current() && await TokenPinHelpDialog.ShowAsync(this, certificate))
+                    App.Current.EnsureMainWindow(activate: true).ShowTokenSettings();
+            };
+            menu.Items.Add(help);
+        }
+        var pinTarget = CardPinChangeTarget.Capture(selected, UsePhone, Services.IsDemo);
+        if (pinTarget is not null)
+        {
+            var change = new MenuFlyoutItem { Text = Loc.Get("PinChange_Title") };
+            Microsoft.UI.Xaml.Automation.AutomationProperties.SetAutomationId(change, "SignCardChangePin");
+            change.Click += async (_, _) =>
+            {
+                if (Current() && pinTarget.Matches(State.SelectedCard, UsePhone, Services.IsDemo))
+                    await ChangePinDialog.ShowAsync(this, pinTarget);
+            };
+            menu.Items.Add(change);
+        }
+        var reread = new MenuFlyoutItem { Text = Loc.Get("Wallet_Reread") };
+        reread.Click += (_, _) => { if (Current()) Services.RereadCards(selected!.Reader); };
+        menu.Items.Add(reread);
+        CardDetailsButton.Flyout = menu;
     }
 
     private async Task ShowDetailsAsync(CardDetailsTarget? target)

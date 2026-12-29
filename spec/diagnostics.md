@@ -91,7 +91,9 @@ the device where it can.
    (PKCS#15, PIV, OpenPGP, GIDS, IDPrime, the GlobalPlatform manager, IAS-ECC, and four owners' prefixes).
 5. `# summary` lists the ATR match, token signing status, application statuses and probe result.
    `atr-match` describes the family table pattern. A masked family match can still be the exact
-   [STISC ePass2003](../docs/epass2003.md) ATR. That ATR and the eligible native [SafeNet IDPrime](../docs/safenet.md) profiles report `token-signing experimental`.
+   [STISC ePass2003](../docs/epass2003.md) ATR. The exact supported AES and TDEA ePass2003 ATRs and
+   eligible native [SafeNet IDPrime](../docs/safenet.md) profiles report `token-signing supported`,
+   independently of the experimental-token setting. A family-only match is not sufficient.
    Other recognized profiles report `unsupported`, including the original eToken Java profile and CryptoMate64.
    This field describes native drivers only. The probe never loads an installed client.
    Other devices report `not-tested`.

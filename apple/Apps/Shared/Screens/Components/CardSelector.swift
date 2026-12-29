@@ -197,6 +197,8 @@ struct CardSelector: View {
     var homeDetails: MobileIdentityDisclosure?
     #endif
     @State private var showGuide = false
+    @State private var changingPINFor: CardSlot?
+    @State private var tokenPINHelp: TokenPINHelpContext?
     @State private var width: CGFloat = 288
     @State private var visibleReader: String?
     @State private var userIsScrolling = false
@@ -348,6 +350,18 @@ struct CardSelector: View {
                 }
                 #endif
             }
+            if let selected = model.selectedCard, !home || !model.waitingForHomeCard {
+                HStack {
+                    Spacer()
+                    Menu { cardOptions(selected) } label: {
+                        Label(L10n.text(selected.isToken ? .token_options : .card_actions), systemImage: "ellipsis.circle")
+                            .font(.subheadline)
+                    }
+                    .accessibilityLabel(L10n.text(selected.isToken ? .token_options : .card_actions))
+                    .accessibilityIdentifier("reader.options")
+                    .disabled(!model.canChangeSigningMethod)
+                }.frame(maxWidth: cardWidth)
+            }
             if let selected = model.selectedCard, selected.tokenCertificates.count > 1,
                !home || !model.waitingForHomeCard {
                 #if os(iOS)
@@ -358,8 +372,10 @@ struct CardSelector: View {
             }
         }
         #if os(iOS)
+        .pinChangeDestination($changingPINFor)
         .sheet(isPresented: $showGuide) { ConnectionGuideView() }
         #elseif os(macOS)
+        .sheet(item: $changingPINFor) { ChangePINView(card: $0).environment(model).appPreferences() }
         .sheet(item: $savedCopy) { record in
             if model.demoMode { MacDemoDocumentSheet(account: record.id) }
             else { RegisteredCopySheet(record: record) }
@@ -383,6 +399,7 @@ struct CardSelector: View {
             }
         }
         #endif
+        .sheet(item: $tokenPINHelp) { TokenPINHelpSheet(context: $0) }
         .frame(maxWidth: selectorMaxWidth ?? .infinity)
         .onGeometryChange(for: CGFloat.self) { $0.size.width } action: { width = $0 }
         .frame(maxWidth: .infinity)
@@ -471,9 +488,7 @@ struct CardSelector: View {
             let selected = card.reader == model.selectedCard?.reader
             USBTokenFace(token: .init(slot: card, busy: selected && model.currentStep != nil), width: cardWidth)
                 .accessibilityAddTraits(selected ? .isSelected : [])
-                .contextMenu {
-                    Button { model.rereadCards() } label: { Label(L10n.text(.ui_read_the_card_again), systemImage: "arrow.clockwise") }
-                }
+                .contextMenu { cardOptions(card) }
         } else {
             identityFace(card, cardWidth: cardWidth)
         }
@@ -507,9 +522,7 @@ struct CardSelector: View {
             .accessibilityElement(children: .ignore)
             .accessibilityLabel(content.accessibilityLabel)
             .accessibilityAddTraits(card.reader == model.selectedCard?.reader ? .isSelected : [])
-            .contextMenu {
-                Button { model.rereadCards() } label: { Label(L10n.text(.ui_read_the_card_again), systemImage: "arrow.clockwise") }
-            }
+            .contextMenu { cardOptions(card) }
             #if os(iOS)
             .privacySensitive(document != nil)
             .overlay {
@@ -537,6 +550,25 @@ struct CardSelector: View {
                 }
             }
             #endif
+    }
+
+    @ViewBuilder private func cardOptions(_ card: CardSlot) -> some View {
+        Button { model.rereadCards() } label: {
+            Label(L10n.text(card.isToken ? .token_reread : .ui_read_the_card_again), systemImage: "arrow.clockwise")
+        }
+        if model.pinChangeCard == card {
+            Button { changingPINFor = card } label: {
+                Label(L10n.text(.pin_change_title), systemImage: "rectangle.and.pencil.and.ellipsis")
+            }
+            .disabled(!model.canChangeCardPIN(for: card))
+            .accessibilityIdentifier("reader.changePIN")
+        }
+        if let certificate = card.certificate, let context = TokenPINHelpContext(certificate: certificate) {
+            Button { tokenPINHelp = context } label: {
+                Label(L10n.text(.token_pin_change_help_title), systemImage: "questionmark.circle")
+            }
+            .accessibilityIdentifier("reader.tokenPINHelp")
+        }
     }
 
     #if os(macOS)

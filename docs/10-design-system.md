@@ -9,7 +9,7 @@ rules supersede the older mobile configuration layout and floating-action guidan
   The selected file becomes the focus after import; the large illustration collapses away.
 - NFC is the default where supported. On Sign, swipe to a saved identity or the blue
   illustration for another card. Choosing a document keeps the selection in the compact
-  review controls. Selecting Reader reveals the connected and saved cards with inline
+  review controls. Selecting **Card reader or USB token** reveals the connected devices and saved cards with inline
   guidance for the selected card. Both methods remain available with a reader attached.
 - Both methods share neutral surfaces, rounded rows and spacing. Android uses the brand
   palette by default. The Continue hint reflects a missing reader or card.
@@ -18,6 +18,59 @@ rules supersede the older mobile configuration layout and floating-action guidan
 - The primary action remains above the bottom navigation, including larger text sizes.
   Transitions respect reduced-motion preferences. Do not change authentication/PIN policy
   to implement a presentation change.
+
+## Native USB signing tokens
+
+Supported ePass2003 and SafeNet IDPrime profiles are part of the normal signing method, labelled
+**Card reader or USB token**. The separate stable **USB tokens** setting defaults on and preserves
+an earlier explicit off choice on upgrade. It is independent of experimental recognition and optional
+installed-client settings. Unknown profiles remain unavailable.
+
+Use the ID card's day, month and year format for USB certificate expiry, for example **29 12 2027**.
+Keep the status dot with its label. Give the holder and the number of connected devices separate
+space in a narrow sidebar. Count connected devices once per slot, even with multiple certificates.
+A mixed list must not describe all devices as ID cards.
+
+On desktops, let users open the SafeNet download page and CryptoMate64 resources without granting
+client access. macOS and Linux distinguish permission to use external signing software from the
+individual client choices. Windows exposes the choices directly. These controls are independent
+of built-in USB support and the separate SafeNet MPass option. Opening a link changes no settings.
+The original eToken 5110 Java uses the SafeNet client option. Supported IDPrime profiles sign PDFs
+directly. The ACS page describes the client kit. Only point Windows users to the STISC download
+for CryptoMate64.
+On Android, **Settings → Cards and devices → USB tokens** contains the support switch and
+**Saved token PINs**. Disconnected entries remain removable when token support is off.
+
+Keep Sign as a stable pager containing the connected devices and saved eIDs. Preserve the selection
+as documents are added, the layout resizes or reader status changes. A saved eID outside a reader
+shows its own connection/insertion guidance; it does not become a different signer when a token
+arrives. Token cards show family, holder, certificate expiry and the selected certificate, with an
+explicit certificate choice when several qualify. User and dedicated signature PIN roles must be
+distinguishable in PIN prompts and saved entries.
+
+Put secondary actions in the selected device's **…** options menu. **Change PIN** appears there
+only for an eligible local eID and remains tied to the selected insertion and certificate. It does not
+appear as a standalone Sign action or as a native token feature. Existing details and Settings entry
+points may remain. Token PIN changes are not implemented.
+
+Offer **Remember PIN** on supported signing and browser PIN prompts. Save only after the selected
+certificate verifies the signature. Where an explicit **Save PIN** action exists, it accepts a repeated value through the
+existing protected-vault policy without testing the token. Do not label that local save as verified.
+Show saved native token entries separately from eID photos/details and NFC choices, including when
+disconnected. Keep deletion available. Native token entries retain family, role and public certificate
+metadata; they do not become default NFC cards or acquire an eID portrait.
+
+Use the platform's existing protected lookup and confirmation controls. Apple, Android and modern
+Windows retain their current authentication flows. Windows compatibility uses DPAPI with confirmation;
+Linux uses Secret Service with confirmation. Browser approval remains explicit before a token's
+protected lookup. A dedicated signature PIN still requires a separate approval and lookup for every
+document. A rejected, blocked or uncertain authentication removes the exact saved credential and
+ends the operation without retry.
+
+Token insertion uses the existing desktop reader-monitor and startup/background preferences.
+Android can offer the app in the OS USB-device choice where supported, retaining permission and
+busy-state checks. Attachment never approves or starts a signature. Do not promise automatic launch
+on iOS.
 
 ## Previous adjustments (12 November 2026)
 
@@ -29,7 +82,8 @@ These decisions supersede earlier vertical expand/collapse wallet descriptions b
 - Place the contact chip at the right edge, vertically centered. Reserve field width so text never crosses it.
   Draw eight contacts: three left, three right, two central pads; avoid an additional center island that creates extra regions.
 - Draw a compact head-and-shoulders bust inside the 3:5 portrait frame, without long vertical torso sides.
-  PIN entry is larger, bounded to available width and centered with its heading and document context.
+  Put the signer and document above the PIN field. Keep its role and accepted format visible while
+  the user types. Align context and field labels to the leading edge.
 - Keep nonzero native content gutters and intercomponent spacing throughout; backgrounds may extend to window edges. Windows Sign stacks the card above the document drop zone.
 - Keep one hierarchy across platforms with native controls: card selection, document workspace, primary action,
   then outcomes/history. Desktop preferences expose language, appearance, stored PIN management and optional
@@ -162,7 +216,7 @@ an iPhone is a separate action. The iPhone names the receiving Mac and requires 
 for each transfer. Closing the connection or changing the certificate clears the phone preview.
 Saving the copy on this Mac is optional.
 
-Under **Settings → Saved cards**, **Keep details unlocked** offers **Ask every time**,
+Under **Settings → Cards & tokens**, **Keep details unlocked** offers **Ask every time**,
 1, 5, 15, 30 or 60 minutes, or **Until Mac locks**. The default is 15 minutes from each card's first
 unlock. Reinserting the card or reconnecting a phone with the same signing certificate can reopen the
 local copy without another prompt. **Lock now** ends access for all cards. **Clear preview** ends
@@ -172,9 +226,15 @@ Switching to Phone hides the reader preview. Switching back restores it for the 
 certificate. A card change, removal, screen lock or sleep clears the open result. **Clear preview** leaves
 the Keychain copy intact. **Delete saved copy** closes any view restored from that copy and removes
 the photo, document fields and any older access details for that card.
-**Settings → Saved cards** lists registered cards even without a saved PIN or a connected reader.
+**Settings → Cards & tokens** lists registered cards even without a saved PIN or a connected reader.
 Keep this tab inside Settings. The main sidebar retains its existing **Card** destination.
-Place **Add card** above the list. Expand one card at a time to show its reference, photo and details,
+**Connected devices** opens the live card, USB token or paired phone. **USB tokens** manages
+support and saved token PINs, including disconnected tokens. Keep signing method selection on Sign
+and in the live device view. General has no second device picker.
+Place **Add ID card** above **Saved ID cards**. Give the title and **Card reader / Phone**
+selector their own rows. Show only identity cards eligible for the requested read. If only a USB
+token is selected, offer **View USB token** and explain that registering an ID is optional.
+Show the unlock timer when a registered card exists. Expand one card at a time to show its reference, photo and details,
 signing PIN and available certificate. **Preview** opens a local copy without reading the chip or
 changing the signer. Show a short reference when no certificate name is available. If the app has no certificate
 metadata, authenticate the local copy for Settings only. Offer **Add details** when there is no copy,
@@ -218,15 +278,16 @@ with no wraparound. A single card uses its full width without navigation control
 
 | State on Sign | What the user sees | What selection does |
 | --- | --- | --- |
-| Card in a reader | Live reader status, including reading or failure | A ready card can sign. A registered card appears once when connected. |
+| Card or USB token in a reader | Live device status, including reading or failure | A ready device can sign. A registered eID appears once when connected. |
 | Saved card outside the reader | A saved label and an instruction to connect or insert the card | The user can prepare a document. Signing waits for the matching card. |
 | NFC on mobile | Registered signing cards and an option to use another card | Select a certificate for document signing or require a new presentation. Swiping never starts a scan. |
 
 Only public certificate metadata or the existing account reference belongs on a locked card.
 A saved photo still follows the platform's unlock rules. The Linux directory keeps account references,
 so a locked copy can show its short reference. Selecting a saved card does not expose a PIN, change
-a default in Settings, or give a browser or automation client permission to sign. Keep reader-only
-PIN changes tied to the current insertion. A paired phone remains a separate signing method.
+a default in Settings, or give a browser or automation client permission to sign. Keep the local eID's
+**Change PIN** inside the selected device's options menu and tied to the current insertion. A paired
+phone remains a separate signing method.
 
 **Tray / menu bar (UX-11).** The glyph follows the menu-bar convention (GitHub's, for one): a **solid disc with the
 signature cut out**, so the bar shows through the signature; macOS draws it in `labelColor` with SF Symbol
@@ -248,7 +309,7 @@ window is closed, so the hint to open the app on the phone is left out there and
 The richer five-state light (§0.1) stays inside the popover/flyout/window header. GNOME has no tray: the Background
 portal status text carries the same wording. Android: the bridge notification's accent color is green/gray the same way.
 
-**The source is visible wherever a card is used (macOS, PS-13).** The "Card reader | Phone" switch sits in the toolbar
+**The source is visible wherever a card is used (macOS, PS-13).** The "Card reader or USB token | Phone" switch sits in the toolbar
 of Sign and of Card and in the popover's header; the foot of the sidebar and the Browser toolbar carry the same
 choice as a pull-down that always names the source in use. With "Phone" chosen, Card and the popover show the phone's
 card and its status line instead of the readers' cards, and Card says that the PIN is typed on the phone.
@@ -395,27 +456,24 @@ primary **Semnează 3 documente** (⌘↩) on the right.
 *Card*: large card art, holder, issuer (MDQSign), validity, serial, reader name. Toggles: **Ține minte
 PIN-ul** (Touch ID / Windows Hello) and **Șterge PIN-ul salvat**. Card troubleshooting tips.
 
-*Settings*: General (Pornește la autentificare, Limba: Română / Русский / English),
-Semnare (default formats, output policy), Conexiune browser (on/off, port status, allowed sites list,
-"site-uri de încredere temporar"), Avansat (diagnostics export, reset).
+*Settings* has General, Cards & tokens, Stamp, Browser connection and About eSemnBun.
 
 ### 4.3 PIN and consent sheets (MAC-04, MAC-07)
 
-```
-┌──────────────────────────────────┐   ┌──────────────────────────────────────┐
-│          🔒  PIN QSCD            │   │  🌐 msign.gov.md                      │
-│   pentru ION POPESCU             │   │  solicită o semnătură                 │
-│  ┌─┐┌─┐┌─┐┌─┐┌─┐┌─┐┌─┐┌─┐        │   │  📄 contract.pdf · 245 KB · PAdES-T   │
-│  │•││•││•││•││ ││ ││ ││ │        │   │  🪪 ION POPESCU — MDQSign             │
-│  └─┘└─┘└─┘└─┘└─┘└─┘└─┘└─┘        │   │  ☐ Ai încredere în site 10 minute     │
-│  ☑ Ține minte (Touch ID)         │   │                                      │
-│  ⚠ Încercări rămase: 2           │   │      [ Refuză ]  [ Semnează  ⌁ ]      │
-│      [ Anulează ] [ Semnează ]   │   └──────────────────────────────────────┘
-└──────────────────────────────────┘
-```
+Show the selected certificate holder, expiry and short reference together. Use the certificate
+fields directly. Show one filename without a count and make the full list available for a batch.
+Keep the origin and provider visible for web requests. Consent remains an explicit step.
 
-With a stored PIN, the consent sheet's **Semnează** goes straight to Touch ID. Without one, it opens
-the PIN sheet. On wrong PIN the stored PIN is deleted and the sheet shows the remaining attempts.
+Give each secure input one persistent label. A SafeNet user PIN, a separate signature PIN and
+a provider PIN have different purposes. Explain any separate role and keep format guidance
+visible during editing. Preserve typed or pasted input exactly, including valid ePass2003 spaces.
+If the format is invalid, keep the input masked, show the correction and prevent submission.
+Keep the eID digit boxes and never silently truncate a long entry.
+
+Size the Mac panel to the content. Keep Cancel and Sign outside scrolling content and label
+optional storage **Save PIN on this Mac**. Manual saving requires matching entries. Show a
+saved value as unverified until signing succeeds. The SafeNet MPass prompt offers saving in a dedicated
+provider account. Require explicit approval and device authentication for every saved-PIN lookup. A failed attempt must never cause an automatic retry.
 
 ### 4.4 iOS (IOS-03…06)
 
@@ -509,7 +567,7 @@ keep the same native style while disabled. Scrolling and window resizing must pr
 
 ### Settings and the document workspace in 0.2.21
 
-Mobile navigation is Sign, Verify, Documents, Browser and Settings. In Settings, group **Saved cards** with the signing method. Changing the method or default card in Browser also updates the signing preference. Use an icon for the selected method in compact space and pair icons with labels in the menu. Keep the default indicator in a stable position beside the card name. Put stamp options together and experimental USB tokens with diagnostics.
+Mobile navigation is Sign, Verify, Documents, Browser and Settings. In Settings, group saved cards and tokens with the signing method. Changing the method or default eID in Browser also updates the signing preference. Use an icon for the selected method in compact space and pair icons with labels in the menu. Keep the default indicator in a stable position beside the card name. Put stamp options together and optional installed-token clients with Diagnostics. Native ePass2003 and supported IDPrime use the separate stable **USB tokens** setting, enabled by default with earlier explicit opt-outs preserved.
 
 **Add a card** opens the same flow from Saved cards and the computer connection settings. Keep one entry per eID when its records can be matched. A saved document can exist without a signing certificate. Let the owner link it later. Save the first card as the default. A card used for signing needs no photo scan, and reading a portrait needs no signing PIN. Deleting a PIN keeps the card. Removing a card removes its linked items and leaves signed documents alone.
 
@@ -525,7 +583,7 @@ Use centered readable content on tablets/foldable windows and native tab/rail ad
 
 Desktop Sign retains its original layout. macOS offers Card in the main sidebar as well as card management in Settings. Linux and Windows expose Cards and readers through Settings/Preferences. macOS retains its native Settings tabs; Linux retains its Preferences dialog; Windows uses full-width category rows for General, Browser and Advanced, with fixed Back/title navigation; focused card, saved-PIN and About tasks use dialogs. Demo mode is first. Linux opens an isolated, clearly labelled preview window, with in-memory settings/activity/PIN storage and no real card, bridge or automation access.
 
-On macOS, use expandable rows in **Settings → Saved cards**. Keep the card artwork and troubleshooting help on the **Card** tab.
+On macOS, use expandable rows in **Settings → Cards & tokens**. Keep the card artwork and troubleshooting help on the **Card** tab.
 
 ### iPhone and iPad card photo and details
 

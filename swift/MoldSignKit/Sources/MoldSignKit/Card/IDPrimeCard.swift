@@ -68,6 +68,24 @@ final class IDPrimeCard {
         return signature
     }
 
+    /// Read-only handoff. The installed client must own its own connection and credentials.
+    /// This native session can neither verify a PIN nor sign after it has been handed off.
+    func releaseForMPass(reader: String, certificate: Data) throws -> IDPrimeIdentity {
+        try stateLock.withLock {
+            guard !consumed else { throw CardError.cardChanged }
+            consumed = true
+        }
+        defer { session.transport.disconnect() }
+        try checkEnabled()
+        guard session.profile == .md940, session.transport.isLocalReader, !reader.isEmpty,
+              !reader.utf8.contains(0), session.transport.readerName.utf8.elementsEqual(reader.utf8),
+              identities.count == 1, let identity = identities.first,
+              identity.certificate == certificate, !identity.usesSignaturePIN else {
+            throw UnsupportedTokenError(family: .idPrime)
+        }
+        return identity
+    }
+
     private func checkEnabled() throws {
         try Task.checkCancellation()
         guard signingEnabled() else { throw UnsupportedTokenError(family: .idPrime) }

@@ -139,4 +139,71 @@ final class SigningBatchRunnerTests: XCTestCase {
         XCTAssertEqual(signed, [1])
         XCTAssertEqual(queue, [2, 3, 99])
     }
+
+    func testCancellationRejectsAnAuthorizationThatReturnsLate() async {
+        let runner = SigningBatchRunner()
+        let pending = expectation(description: "authorization pending")
+        var continuation: CheckedContinuation<String?, Never>?
+        var signs = 0
+        let operation = Task {
+            await runner.run(items: [1], context: (), authorize: { _, _ in
+                await withCheckedContinuation { continuation = $0; pending.fulfill() }
+            }, sign: { item, _, _ in signs += 1; return item },
+            didSign: { _, _, _ in XCTFail("Cancelled authorization cannot commit success") },
+            didFail: { _, _ in XCTFail("No signing operation should start") })
+        }
+        await fulfillment(of: [pending], timeout: 2)
+        operation.cancel()
+        continuation?.resume(returning: "synthetic credential")
+        let outcome = await operation.value
+        XCTAssertEqual(outcome, .cancelled)
+        XCTAssertEqual(signs, 0)
+        XCTAssertFalse(runner.isRunning)
+    }
+
+    func testCancellationRejectsLateSuccessfulSigningBeforePersistenceCallback() async {
+        let runner = SigningBatchRunner()
+        let pending = expectation(description: "signing pending")
+        var continuation: CheckedContinuation<Int, Never>?
+        var attempts: [Int] = []
+        var committed: [Int] = []
+        let operation = Task {
+            await runner.run(items: [1, 2], context: (), authorize: { _, _ in "synthetic credential" },
+                sign: { item, _, _ in
+                    attempts.append(item)
+                    return await withCheckedContinuation { continuation = $0; pending.fulfill() }
+                }, didSign: { item, _, _ in committed.append(item) },
+                didFail: { _, _ in XCTFail("The non-cooperative signer returns success") })
+        }
+        await fulfillment(of: [pending], timeout: 2)
+        operation.cancel()
+        continuation?.resume(returning: 1)
+        let outcome = await operation.value
+        XCTAssertEqual(outcome, .cancelled)
+        XCTAssertEqual(attempts, [1])
+        XCTAssertTrue(committed.isEmpty, "Late success cannot save a PIN or verify metadata")
+        XCTAssertFalse(runner.isRunning)
+    }
+
+    func testCancellationStillDeliversAKnownPINFailureForInvalidation() async {
+        let runner = SigningBatchRunner()
+        let pending = expectation(description: "PIN operation pending")
+        var continuation: CheckedContinuation<Void, Never>?
+        var failures: [Int] = []
+        let operation = Task {
+            await runner.run(items: [1, 2], context: (), authorize: { _, _ in "synthetic credential" },
+                sign: { _, _, _ -> Int in
+                    await withCheckedContinuation { continuation = $0; pending.fulfill() }
+                    throw Failure.rejectedPIN
+                }, didSign: { _, _, _ in XCTFail("A refused PIN cannot succeed") },
+                didFail: { item, _ in failures.append(item) })
+        }
+        await fulfillment(of: [pending], timeout: 2)
+        operation.cancel()
+        continuation?.resume()
+        let outcome = await operation.value
+        XCTAssertEqual(outcome, .failed)
+        XCTAssertEqual(failures, [1], "Cancellation cannot suppress a known failure's credential invalidation")
+        XCTAssertFalse(runner.isRunning)
+    }
 }

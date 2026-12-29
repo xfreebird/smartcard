@@ -17,7 +17,7 @@ You can sign without saving a PIN, taking a photo or reading personal details. T
 
 On a compatible iPhone or Android device, choose **NFC** and hold the card near the antenna when prompted. On iPad, use a compatible USB reader. A [USB reader and adapter](/devices/) also work on phones.
 
-On Mac, Windows or Linux, choose **Card reader** for an inserted card or **Phone** to use a paired device. With Phone, check the computer name and approve on the phone. The signing PIN stays on the phone.
+On Mac, Windows or Linux, choose **Card reader or USB token** for a connected card or token or **Phone** to use a paired device. With Phone, check the computer name and approve on the phone. The signing PIN stays on the phone.
 
 ## Sign your first document
 

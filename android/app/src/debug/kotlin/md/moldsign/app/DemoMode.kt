@@ -30,7 +30,7 @@ import java.util.TimeZone
  * ```
  * adb shell am start -n md.moldsign.app/.MainActivity --es demo cards
  * ```
- * Scenarios: `cards` (2 ready cards, default for any other value), `saved-cards` (one ready and two saved), `one`, `reading`, `error`, `empty`
+ * Scenarios: `token-saved-documents` / `epass-saved-documents` (fictional USB token, saved eID and document), `cards` (2 ready cards, default for any other value), `saved-cards` (one ready and two saved), `one`, `reading`, `error`, `empty`
  * (reader without card), `permission` (USB access), `noreader`. The demo stops following the USB monitor until
  * the process restarts. "Recitește cardul" re-reads the fake cards with a short delay.
  */
@@ -57,13 +57,20 @@ internal object DemoMode {
             cancelFakePin(container)
             return
         }
-        if (scenario != "pin" && scenario != "pin-warning") cancelFakePin(container)
+        if (scenario !in setOf("pin", "pin-warning", "token-pin", "token-signature-pin", "epass-pin")) cancelFakePin(container)
         Log.i(TAG, "demo scenario: $scenario")
         val r1 = ReaderSlot("demo-1", "miniLector EVO", ReaderSlot.State.Card, generation = 1)
         val r2 = ReaderSlot("demo-2", "miniLector EVO #2", ReaderSlot.State.Card, generation = 2)
         val c1 = WalletCard(r1.id, r1.name, r1.generation, ionPopescu)
         val c2 = WalletCard(r2.id, r2.name, r2.generation, anaRusu)
+        // Fictional mixed-wallet regression: the token and saved eID have no DER and never touch hardware/vaults.
+        val mixedToken = scenario in setOf("token-saved-documents", "epass-saved-documents", "token-pin", "token-signature-pin", "epass-pin")
+        val safeNet = scenario in setOf("token-saved-documents", "token-pin", "token-signature-pin")
+        val tokenReader = r1.copy(name = if (safeNet) "SafeNet eToken Fusion" else "ePass2003", dedicatedToken = true)
+        val tokenCertificate = ionPopescu.copy(isIDPrime = safeNet, isEPass2003 = !safeNet, usesSignaturePin = scenario == "token-signature-pin", sha1Hex = "7".repeat(40))
+        val demoToken = WalletCard(tokenReader.id, tokenReader.name, tokenReader.generation, tokenCertificate)
         val state = when (scenario) {
+            "token-saved-documents", "epass-saved-documents", "token-pin", "token-signature-pin", "epass-pin" -> WalletState(listOf(tokenReader), listOf(demoToken), tokenReader.id)
             "one", "saved-cards" -> WalletState(listOf(r1), listOf(c1), r1.id)
             "reading" -> WalletState(listOf(r1), listOf(c1.copy(certificate = null)), r1.id)
             "error" -> WalletState(listOf(r1, r2), listOf(c1.copy(certificate = null, problem = CardError.CardStateStuck()), c2), r1.id)
@@ -72,12 +79,12 @@ internal object DemoMode {
             "noreader" -> WalletState()
             else -> WalletState(listOf(r1, r2), listOf(c1, c2), r1.id)
         }
-        val saved = if (scenario == "saved-cards") listOf(anaRusu,
+        val saved = if (mixedToken) listOf(anaRusu) else if (scenario == "saved-cards") listOf(anaRusu,
             certificate("DAN MUNTEANU", "MUNTEANU", "DAN", "3".repeat(40), notAfterYear = 2035, month = 7)
         ) else emptyList()
         container.showDemo(state, saved) { card ->
             Thread.sleep(1_200)
-            if (card.readerId == r2.id) anaRusu else ionPopescu
+            if (mixedToken) tokenCertificate else if (card.readerId == r2.id) anaRusu else ionPopescu
         }
         if (screenshotCapture(intent)) {
             if (intent?.getStringExtra("capture_dialog") == "browser-authentication") {
@@ -108,11 +115,15 @@ internal object DemoMode {
                 )
                 viewModel.previewVerification(if (scenario == "verify-review") "Municipal-library-renovation-agreement-final-signed.pdf" else if (scenario.contains("xml")) "contract-semnat.xml" else "contract-semnat.pdf", if (scenario == "verify-none") emptyList() else listOf(report))
             }
-            "documents" -> seedSigningDocuments(container, viewModel, batch = false)
+            "documents", "token-saved-documents", "epass-saved-documents" -> seedSigningDocuments(container, viewModel, batch = false)
             "batch" -> seedSigningDocuments(container, viewModel, batch = true)
             "sign-failure" -> {
                 seedSigningDocuments(container, viewModel, batch = true)
                 viewModel.previewSigningFailure()
+            }
+            "token-pin", "token-signature-pin", "epass-pin" -> {
+                seedSigningDocuments(container, viewModel, batch = false)
+                showFakePin(container, certificate = tokenCertificate)
             }
             "pin", "pin-warning" -> {
                 seedSigningDocuments(container, viewModel, batch = true)
@@ -123,13 +134,13 @@ internal object DemoMode {
     }
 
     /** Publishes a fictional consent request for UI evidence; no signing service or PIN vault is called. */
-    private fun showFakePin(container: AppContainer, attemptsLeft: Int? = null) {
+    private fun showFakePin(container: AppContainer, attemptsLeft: Int? = null, certificate: CertificateSummary = ionPopescu) {
         val previous = cancelFakePin(container)
         val request = PinRequest(
             requester = null,
-            documentNames = listOf("contract.pdf", "request.txt", "invoice.pdf"),
-            format = "PAdES-T / XAdES-T",
-            certificate = ionPopescu,
+            documentNames = if (certificate.isUsbToken) listOf("contract.pdf") else listOf("contract.pdf", "request.txt", "invoice.pdf"),
+            format = if (certificate.isUsbToken) "PAdES-T" else "PAdES-T / XAdES-T",
+            certificate = certificate,
             attemptsLeft = attemptsLeft,
         )
         fakePinRequest = request

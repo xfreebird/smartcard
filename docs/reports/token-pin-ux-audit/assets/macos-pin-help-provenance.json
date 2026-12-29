@@ -1,0 +1,34 @@
+{
+  "kind": "Hosted offscreen AppKit guidance fixture",
+  "checks": "50 hardware-free hosted tests passed (42 MacOffline, 7 NativeTokenPIN, 1 fixture)",
+  "preferences": "isolated md.esemnbun.qa.* suite",
+  "hardware": "MSIGN_QA_NO_HARDWARE=1; MockReaderMonitor; MemoryPinVault; transport throws",
+  "application_activation": "CaptureHost NSApplication activationPolicy prohibited",
+  "limits": [
+    "Static hosted content only; native window toolbar/title/Done not rendered by offscreen NSHostingView capture",
+    "Manage navigation and Back/Done interaction not exercised",
+    "No keyboard, provider, physical token, protected Keychain or PIN-change acceptance"
+  ],
+  "sources": {
+    "apple/Apps/Shared/Presentation/TokenPINHelpContext.swift": "47a99b50e8604cd53e3d998bbee1763c3879c8b841342fa82f911a1c1af14ffc",
+    "apple/Apps/Shared/Screens/TokenPINHelpView.swift": "c9408ec7bfdca865b4e596eb93af213e502bd10e74d35878df15e48539bf0614",
+    "apple/Apps/Shared/Screens/Components/CardSelector.swift": "820588ec6f737a805b6b321d72d1d359ce7ccc60c6193b6afc6ef7841fb40214",
+    "apple/Apps/Shared/Screens/USBTokenSettingsView.swift": "2b742dfdb38743f91b3ba32bd7c7ef69b1d94bdc4a5b4e65ccd97c715995e520",
+    "apple/Tests/ScreenIntegration/TokenSettingsFixtureTests.swift": "f8614f7f2107643f279174a27ab74fdc5c9fcca9f6530522048b345c00602ebb"
+  },
+  "captures": {
+    "hosted-usb-settings-after-remove-fixture.png": "f451d6d3f86d6780b3802d9e0e6068b549a5c4d67b59e491da137a01e56aa765",
+    "hosted-pin-change-help-settings-fixture.png": "eeecfd703df8d8ad1a2660ce30fc7effe1116b7c7641b76b716aa9facc153dee",
+    "hosted-pin-change-help-safeNetSignature-fixture.png": "d9ffa5e3f83f82de16ade37f375d4ded71c5a78b25ea573406a019a9234c9c7a",
+    "hosted-pin-change-help-safeNetUser-fixture.png": "fe75a5839d1098a5af0a066d5b2a020a2865e696f7323188ee783f9a0bcec056",
+    "hosted-pin-change-help-ePass2003-fixture.png": "a0cbd0bcedfc8102a5f69a4724521a6f63c375dd5c3eff500a39c49e2884c5d9",
+    "hosted-usb-settings-disconnected-unverified-fixture.png": "6277824a471700100219b042a52e0af59d765f6bc35ab4ce446925c67b3af8db"
+  },
+  "sourceHashMatchedAtInspection": {
+    "apple/Apps/Shared/Presentation/TokenPINHelpContext.swift": true,
+    "apple/Apps/Shared/Screens/TokenPINHelpView.swift": true,
+    "apple/Apps/Shared/Screens/Components/CardSelector.swift": true,
+    "apple/Apps/Shared/Screens/USBTokenSettingsView.swift": true,
+    "apple/Tests/ScreenIntegration/TokenSettingsFixtureTests.swift": true
+  }
+}

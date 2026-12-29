@@ -1,0 +1,1033 @@
+{
+  "scenario": "native-support",
+  "phase": "after",
+  "fixture": "Robolectric native graphics; fictional certificate; empty PIN; synthetic biometric availability",
+  "limitations": "No physical token, native keyboard, TalkBack announcement or Android Keystore\/biometric prompt was exercised.",
+  "nodes": [
+    {
+      "id": 2072,
+      "text": [],
+      "description": [],
+      "click": false,
+      "bounds": [
+        0,
+        0,
+        822,
+        1782
+      ]
+    },
+    {
+      "id": 2073,
+      "tag": "app.window",
+      "text": [],
+      "description": [],
+      "click": false,
+      "bounds": [
+        0,
+        0,
+        822,
+        1782
+      ]
+    },
+    {
+      "id": 2075,
+      "text": [],
+      "description": [],
+      "click": false,
+      "bounds": [
+        0,
+        0,
+        822,
+        1782
+      ]
+    },
+    {
+      "id": 2203,
+      "text": [],
+      "description": [],
+      "click": false,
+      "bounds": [
+        0,
+        0,
+        822,
+        1622
+      ]
+    },
+    {
+      "id": 2388,
+      "tag": "usb_tokens",
+      "text": [],
+      "description": [],
+      "click": false,
+      "bounds": [
+        0,
+        0,
+        822,
+        1622
+      ]
+    },
+    {
+      "id": 2390,
+      "tag": "usb_tokens_back",
+      "text": [],
+      "description": [],
+      "role": "Button",
+      "click": true,
+      "bounds": [
+        24,
+        24,
+        104,
+        104
+      ]
+    },
+    {
+      "id": 2391,
+      "text": [],
+      "description": [
+        "Back"
+      ],
+      "role": "Image",
+      "click": false,
+      "bounds": [
+        40,
+        40,
+        88,
+        88
+      ]
+    },
+    {
+      "id": 2392,
+      "text": [
+        "USB tokens"
+      ],
+      "description": [],
+      "click": false,
+      "bounds": [
+        112,
+        36,
+        342,
+        92
+      ]
+    },
+    {
+      "id": 2393,
+      "text": [],
+      "description": [],
+      "click": false,
+      "bounds": [
+        0,
+        128,
+        822,
+        792
+      ]
+    },
+    {
+      "id": 2395,
+      "text": [
+        "USB token support"
+      ],
+      "description": [],
+      "click": false,
+      "bounds": [
+        80,
+        176,
+        320,
+        216
+      ]
+    },
+    {
+      "id": 2396,
+      "text": [],
+      "description": [],
+      "click": false,
+      "bounds": [
+        48,
+        236,
+        774,
+        492
+      ]
+    },
+    {
+      "id": 2398,
+      "tag": "settings.nativeTokens",
+      "text": [],
+      "description": [],
+      "role": "Switch",
+      "toggle": "On",
+      "click": true,
+      "bounds": [
+        48,
+        236,
+        774,
+        492
+      ]
+    },
+    {
+      "id": 2401,
+      "text": [
+        "USB tokens"
+      ],
+      "description": [],
+      "click": false,
+      "bounds": [
+        80,
+        260,
+        255,
+        308
+      ]
+    },
+    {
+      "id": 2404,
+      "text": [
+        "Enable direct support for compatible ePass2003 and SafeNet eToken IDPrime profiles. Choose the signing certificate before continuing."
+      ],
+      "description": [],
+      "click": false,
+      "bounds": [
+        80,
+        308,
+        606,
+        468
+      ]
+    },
+    {
+      "id": 2408,
+      "text": [],
+      "description": [],
+      "click": false,
+      "bounds": [
+        638,
+        260,
+        742,
+        324
+      ]
+    },
+    {
+      "id": 2409,
+      "text": [],
+      "description": [],
+      "click": false,
+      "bounds": [
+        686,
+        268,
+        734,
+        316
+      ]
+    },
+    {
+      "id": 2411,
+      "text": [
+        "Saved token PINs"
+      ],
+      "description": [],
+      "click": false,
+      "bounds": [
+        80,
+        540,
+        306,
+        580
+      ]
+    },
+    {
+      "id": 2412,
+      "text": [],
+      "description": [],
+      "click": false,
+      "bounds": [
+        48,
+        600,
+        774,
+        744
+      ]
+    },
+    {
+      "id": 2414,
+      "tag": "usb_tokens_empty",
+      "text": [
+        "No saved token PINs. Save a PIN after successful signing."
+      ],
+      "description": [],
+      "click": false,
+      "bounds": [
+        80,
+        632,
+        742,
+        712
+      ]
+    },
+    {
+      "id": 2091,
+      "text": [],
+      "description": [],
+      "click": false,
+      "bounds": [
+        0,
+        1622,
+        822,
+        1782
+      ]
+    },
+    {
+      "id": 2092,
+      "text": [],
+      "description": [],
+      "click": false,
+      "bounds": [
+        0,
+        1622,
+        822,
+        1782
+      ]
+    },
+    {
+      "id": 2093,
+      "tag": "nav.sign",
+      "text": [],
+      "description": [],
+      "role": "Tab",
+      "click": true,
+      "bounds": [
+        0,
+        1622,
+        151,
+        1782
+      ]
+    },
+    {
+      "id": 2096,
+      "text": [],
+      "description": [],
+      "click": false,
+      "bounds": [
+        0,
+        0,
+        0,
+        0
+      ]
+    },
+    {
+      "id": 2100,
+      "text": [],
+      "description": [],
+      "click": false,
+      "bounds": [
+        0,
+        1718,
+        151,
+        1750
+      ]
+    },
+    {
+      "id": 2101,
+      "text": [
+        "Sign"
+      ],
+      "description": [],
+      "click": false,
+      "bounds": [
+        0,
+        1718,
+        154,
+        1750
+      ]
+    },
+    {
+      "id": 2098,
+      "text": [],
+      "description": [],
+      "click": false,
+      "bounds": [
+        51,
+        1654,
+        99,
+        1702
+      ]
+    },
+    {
+      "id": 2099,
+      "text": [],
+      "description": [
+        "Sign"
+      ],
+      "role": "Image",
+      "click": false,
+      "bounds": [
+        51,
+        1654,
+        99,
+        1702
+      ]
+    },
+    {
+      "id": 2095,
+      "text": [],
+      "description": [],
+      "click": false,
+      "bounds": [
+        19,
+        1646,
+        131,
+        1710
+      ]
+    },
+    {
+      "id": 2102,
+      "tag": "nav.verify",
+      "text": [],
+      "description": [],
+      "role": "Tab",
+      "click": true,
+      "bounds": [
+        167,
+        1622,
+        318,
+        1782
+      ]
+    },
+    {
+      "id": 2105,
+      "text": [],
+      "description": [],
+      "click": false,
+      "bounds": [
+        0,
+        0,
+        0,
+        0
+      ]
+    },
+    {
+      "id": 2109,
+      "text": [],
+      "description": [],
+      "click": false,
+      "bounds": [
+        167,
+        1718,
+        318,
+        1750
+      ]
+    },
+    {
+      "id": 2110,
+      "text": [
+        "Verify"
+      ],
+      "description": [],
+      "click": false,
+      "bounds": [
+        165,
+        1718,
+        321,
+        1750
+      ]
+    },
+    {
+      "id": 2107,
+      "text": [],
+      "description": [],
+      "click": false,
+      "bounds": [
+        218,
+        1654,
+        266,
+        1702
+      ]
+    },
+    {
+      "id": 2108,
+      "text": [],
+      "description": [
+        "Verify"
+      ],
+      "role": "Image",
+      "click": false,
+      "bounds": [
+        218,
+        1654,
+        266,
+        1702
+      ]
+    },
+    {
+      "id": 2104,
+      "text": [],
+      "description": [],
+      "click": false,
+      "bounds": [
+        186,
+        1646,
+        298,
+        1710
+      ]
+    },
+    {
+      "id": 2111,
+      "tag": "nav.activity",
+      "text": [],
+      "description": [],
+      "role": "Tab",
+      "click": true,
+      "bounds": [
+        334,
+        1622,
+        486,
+        1782
+      ]
+    },
+    {
+      "id": 2114,
+      "text": [],
+      "description": [],
+      "click": false,
+      "bounds": [
+        0,
+        0,
+        0,
+        0
+      ]
+    },
+    {
+      "id": 2118,
+      "text": [],
+      "description": [],
+      "click": false,
+      "bounds": [
+        334,
+        1718,
+        486,
+        1750
+      ]
+    },
+    {
+      "id": 2119,
+      "text": [
+        "Files"
+      ],
+      "description": [],
+      "click": false,
+      "bounds": [
+        332,
+        1718,
+        488,
+        1750
+      ]
+    },
+    {
+      "id": 2116,
+      "text": [],
+      "description": [],
+      "click": false,
+      "bounds": [
+        386,
+        1654,
+        434,
+        1702
+      ]
+    },
+    {
+      "id": 2117,
+      "text": [],
+      "description": [
+        "Documents"
+      ],
+      "role": "Image",
+      "click": false,
+      "bounds": [
+        386,
+        1654,
+        434,
+        1702
+      ]
+    },
+    {
+      "id": 2113,
+      "text": [],
+      "description": [],
+      "click": false,
+      "bounds": [
+        354,
+        1646,
+        466,
+        1710
+      ]
+    },
+    {
+      "id": 2120,
+      "tag": "nav.browser",
+      "text": [],
+      "description": [],
+      "role": "Tab",
+      "click": true,
+      "bounds": [
+        502,
+        1622,
+        654,
+        1782
+      ]
+    },
+    {
+      "id": 2123,
+      "text": [],
+      "description": [],
+      "click": false,
+      "bounds": [
+        0,
+        0,
+        0,
+        0
+      ]
+    },
+    {
+      "id": 2127,
+      "text": [],
+      "description": [],
+      "click": false,
+      "bounds": [
+        502,
+        1718,
+        654,
+        1750
+      ]
+    },
+    {
+      "id": 2128,
+      "text": [
+        "Browser"
+      ],
+      "description": [],
+      "click": false,
+      "bounds": [
+        500,
+        1718,
+        656,
+        1750
+      ]
+    },
+    {
+      "id": 2125,
+      "text": [],
+      "description": [],
+      "click": false,
+      "bounds": [
+        554,
+        1654,
+        602,
+        1702
+      ]
+    },
+    {
+      "id": 2126,
+      "text": [],
+      "description": [
+        "Browser"
+      ],
+      "role": "Image",
+      "click": false,
+      "bounds": [
+        554,
+        1654,
+        602,
+        1702
+      ]
+    },
+    {
+      "id": 2122,
+      "text": [],
+      "description": [],
+      "click": false,
+      "bounds": [
+        522,
+        1646,
+        634,
+        1710
+      ]
+    },
+    {
+      "id": 2129,
+      "tag": "nav.settings",
+      "text": [],
+      "description": [],
+      "role": "Tab",
+      "click": true,
+      "bounds": [
+        670,
+        1622,
+        822,
+        1782
+      ]
+    },
+    {
+      "id": 2132,
+      "text": [],
+      "description": [],
+      "click": false,
+      "bounds": [
+        690,
+        1646,
+        802,
+        1710
+      ]
+    },
+    {
+      "id": 2136,
+      "text": [],
+      "description": [],
+      "click": false,
+      "bounds": [
+        670,
+        1718,
+        822,
+        1750
+      ]
+    },
+    {
+      "id": 2137,
+      "text": [
+        "Settings"
+      ],
+      "description": [],
+      "click": false,
+      "bounds": [
+        668,
+        1718,
+        822,
+        1750
+      ]
+    },
+    {
+      "id": 2134,
+      "text": [],
+      "description": [],
+      "click": false,
+      "bounds": [
+        722,
+        1654,
+        770,
+        1702
+      ]
+    },
+    {
+      "id": 2135,
+      "text": [],
+      "description": [
+        "Settings"
+      ],
+      "role": "Image",
+      "click": false,
+      "bounds": [
+        722,
+        1654,
+        770,
+        1702
+      ]
+    },
+    {
+      "id": 2131,
+      "text": [],
+      "description": [],
+      "click": false,
+      "bounds": [
+        690,
+        1646,
+        802,
+        1710
+      ]
+    }
+  ],
+  "mergedNodes": [
+    {
+      "id": 2072,
+      "text": [],
+      "description": [],
+      "click": false,
+      "bounds": [
+        0,
+        0,
+        822,
+        1782
+      ]
+    },
+    {
+      "id": 2073,
+      "tag": "app.window",
+      "text": [],
+      "description": [],
+      "click": false,
+      "bounds": [
+        0,
+        0,
+        822,
+        1782
+      ]
+    },
+    {
+      "id": 2075,
+      "text": [],
+      "description": [],
+      "click": false,
+      "bounds": [
+        0,
+        0,
+        822,
+        1782
+      ]
+    },
+    {
+      "id": 2203,
+      "text": [],
+      "description": [],
+      "click": false,
+      "bounds": [
+        0,
+        0,
+        822,
+        1622
+      ]
+    },
+    {
+      "id": 2388,
+      "tag": "usb_tokens",
+      "text": [],
+      "description": [],
+      "click": false,
+      "bounds": [
+        0,
+        0,
+        822,
+        1622
+      ]
+    },
+    {
+      "id": 2390,
+      "tag": "usb_tokens_back",
+      "text": [],
+      "description": [
+        "Back"
+      ],
+      "role": "Button",
+      "click": true,
+      "bounds": [
+        24,
+        24,
+        104,
+        104
+      ]
+    },
+    {
+      "id": 2392,
+      "text": [
+        "USB tokens"
+      ],
+      "description": [],
+      "click": false,
+      "bounds": [
+        112,
+        36,
+        342,
+        92
+      ]
+    },
+    {
+      "id": 2393,
+      "text": [],
+      "description": [],
+      "click": false,
+      "bounds": [
+        0,
+        128,
+        822,
+        792
+      ]
+    },
+    {
+      "id": 2395,
+      "text": [
+        "USB token support"
+      ],
+      "description": [],
+      "click": false,
+      "bounds": [
+        80,
+        176,
+        320,
+        216
+      ]
+    },
+    {
+      "id": 2396,
+      "text": [],
+      "description": [],
+      "click": false,
+      "bounds": [
+        48,
+        236,
+        774,
+        492
+      ]
+    },
+    {
+      "id": 2398,
+      "tag": "settings.nativeTokens",
+      "text": [
+        "USB tokens",
+        "Enable direct support for compatible ePass2003 and SafeNet eToken IDPrime profiles. Choose the signing certificate before continuing."
+      ],
+      "description": [],
+      "role": "Switch",
+      "toggle": "On",
+      "click": true,
+      "bounds": [
+        48,
+        236,
+        774,
+        492
+      ]
+    },
+    {
+      "id": 2411,
+      "text": [
+        "Saved token PINs"
+      ],
+      "description": [],
+      "click": false,
+      "bounds": [
+        80,
+        540,
+        306,
+        580
+      ]
+    },
+    {
+      "id": 2412,
+      "text": [],
+      "description": [],
+      "click": false,
+      "bounds": [
+        48,
+        600,
+        774,
+        744
+      ]
+    },
+    {
+      "id": 2414,
+      "tag": "usb_tokens_empty",
+      "text": [
+        "No saved token PINs. Save a PIN after successful signing."
+      ],
+      "description": [],
+      "click": false,
+      "bounds": [
+        80,
+        632,
+        742,
+        712
+      ]
+    },
+    {
+      "id": 2091,
+      "text": [],
+      "description": [],
+      "click": false,
+      "bounds": [
+        0,
+        1622,
+        822,
+        1782
+      ]
+    },
+    {
+      "id": 2092,
+      "text": [],
+      "description": [],
+      "click": false,
+      "bounds": [
+        0,
+        1622,
+        822,
+        1782
+      ]
+    },
+    {
+      "id": 2093,
+      "tag": "nav.sign",
+      "text": [
+        "Sign"
+      ],
+      "description": [],
+      "role": "Tab",
+      "click": true,
+      "bounds": [
+        0,
+        1622,
+        151,
+        1782
+      ]
+    },
+    {
+      "id": 2102,
+      "tag": "nav.verify",
+      "text": [
+        "Verify"
+      ],
+      "description": [],
+      "role": "Tab",
+      "click": true,
+      "bounds": [
+        167,
+        1622,
+        318,
+        1782
+      ]
+    },
+    {
+      "id": 2111,
+      "tag": "nav.activity",
+      "text": [
+        "Files"
+      ],
+      "description": [],
+      "role": "Tab",
+      "click": true,
+      "bounds": [
+        334,
+        1622,
+        486,
+        1782
+      ]
+    },
+    {
+      "id": 2120,
+      "tag": "nav.browser",
+      "text": [
+        "Browser"
+      ],
+      "description": [],
+      "role": "Tab",
+      "click": true,
+      "bounds": [
+        502,
+        1622,
+        654,
+        1782
+      ]
+    },
+    {
+      "id": 2129,
+      "tag": "nav.settings",
+      "text": [
+        "Settings"
+      ],
+      "description": [],
+      "role": "Tab",
+      "click": true,
+      "bounds": [
+        670,
+        1622,
+        822,
+        1782
+      ]
+    }
+  ]
+}

@@ -151,7 +151,9 @@ final class CardPage {
             return
         }
         setVisible(certGroup, true)
-        setVisible(pinGroup, !cert.isUSBToken)
+        setVisible(pinGroup, cert.supportsLinuxSavedPIN)
+        adw_preferences_group_set_title(pinGroup.cast(), L10n.text(cert.isIDPrime
+            ? (cert.usesSignaturePIN ? .token_safenet_signature_pin_hint : .token_safenet_pin_hint) : .ui_pin))
         adw_preferences_group_set_title(certGroup.cast(), escapeMarkup(localized(.ui_certificate_for_value, cert.holder)))
         let summary = [cert.issuerName, cert.notAfter.map(Format.longDate)].compactMap { $0 }.joined(separator: " · ")
         adw_expander_row_set_subtitle(certificate.cast(), escapeMarkup(summary))
@@ -174,8 +176,9 @@ final class CardPage {
             pinText = c.hasStoredPIN ? L10n.text(.ui_the_pin_is_saved_in_gnome_keyring) : L10n.text(.linux_pin_not_saved)
         }
         adw_preferences_row_set_title(pinRow.cast(), escapeMarkup(pinText))
+        adw_action_row_set_subtitle(pinRow.cast(), cert.isUSBToken && !c.hasStoredPIN ? escapeMarkup(L10n.text(.token_save_on_sign_detail)) : "")
         setVisible(forget, c.hasStoredPIN)
-        setVisible(setPIN, !c.isDemo && !c.hasStoredPIN && c.vaultProblem == nil)
+        setVisible(setPIN, !cert.isUSBToken && !c.isDemo && !c.hasStoredPIN && c.vaultProblem == nil)
         setSensitive(setPIN, !c.isSigning && !c.bridgeSigning && !c.identityCards.busy)
     }
 }

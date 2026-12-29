@@ -16,7 +16,7 @@ Alege cum semnezi, personalizează ștampila și găsește opțiunile de diagnos
 
 ## Alege limba și aspectul
 
-Alege un card în [**Preferințe → Semnare → Carduri salvate**](../linux/saved-cards.md) pentru a verifica certificatul, a adăuga fotografia sau a gestiona PIN-ul salvat. Poți sări peste fotografie și să semnezi imediat.
+Alege un card în [**Preferințe → Carduri și dispozitive**](../linux/saved-cards.md) pentru a verifica certificatul, a adăuga fotografia sau a gestiona PIN-ul salvat. Poți sări peste fotografie și să semnezi imediat.
 
 În **Preferințe → General**, activează **Mod demonstrativ** și confirmă pentru a încerca aplicația cu carduri fictive și documente de exemplu. Rezultatele sunt simulări și nu reprezintă semnături valide. Revino la fereastra inițială pentru a semna cu propriul card.
 
@@ -30,7 +30,7 @@ Deschide secțiunea **Ștampilă** din setări. Alege stema, opțiunea fără im
 
 ### Verifică cititorul
 
-În **Diagnosticare**, folosește raportul dispozitivului ca să verifici cititorul fără PIN. Recunoașterea experimentală identifică tokenurile USB, dar nu activează semnarea cu ele. Verifică raportul înainte de a-l trimite.
+În **Diagnosticare**, folosește raportul dispozitivului ca să verifici un cititor sau token fără PIN. Raportul identifică dispozitivele; semnarea necesită un profil acceptat și un certificat eligibil. Verifică raportul înainte de a-l trimite.
 
 Dacă problema apare doar uneori, activează **Jurnal de diagnosticare** în aceeași secțiune, reproduce problema o dată și oprește înregistrarea. Verifică jurnalul înainte să îl trimiți. Îl poți șterge tot aici.
 
@@ -39,6 +39,12 @@ Dacă problema apare doar uneori, activează **Jurnal de diagnosticare** în ace
 Deblochează portcheiul sistemului când ți se cere. Salvează PIN-ul doar în contul propriu. Pentru semnarea pe site-uri verifică conexiunea pentru browser în Preferințe și lasă aplicația deschisă.
 
 <GuideScreenshot src="/img/guide/linux/ro/settings.png" alt="Preferințe" caption="Preferințe" steps={[{"text": "Deschide raportul dispozitivului din Diagnosticare.", "x": 16, "y": 46}]} />
+
+### Tokenuri USB în 0.2.28
+
+Deschide **Preferințe → Carduri și dispozitive → Tokenuri USB**. Opțiunea stabilă **Tokenuri USB** controlează profilurile native separat de clienții instalați opționali. Este activă la o instalare nouă și păstrează o dezactivare explicită anterioară după actualizare. ePass2003 și IDPrime native nu necesită opțiunea experimentală.
+
+Pe edițiile desktop compatibile, **Software client instalat** conține activări experimentale separate pentru profilul original SafeNet Java și ACS CryptoMate64. Software-ul compatibil trebuie să fie deja instalat. Când este disponibilă stocarea protejată, aceste căi oferă alegerea de a salva PIN-ul. Acesta se stochează doar după o operație reușită cu semnătură verificată. PIN-urile clienților salvate rămân separate de PIN-urile și rolurile tokenurilor native.
 
 ## Păstrează aplicația disponibilă în fundal
 

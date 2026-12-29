@@ -8,12 +8,12 @@ public sealed class SafeNetCliTests
     private const string Reader = "Test USB reader";
     private static readonly CertificateSummary s_user = DemoIdentity.Certificate() with { IsIDPrime = true, Der = [1] };
     private static readonly CertificateSummary s_signature = s_user with { UsesSignaturePin = true, Der = [2] };
-    private static readonly string[] s_flags = ["--experimental-tokens", "--safenet", "--reader", Reader];
+    private static readonly string[] s_flags = ["--safenet", "--reader", Reader];
     private static readonly string[] s_clientFlags = ["--experimental-tokens", "--safenet-client", "--reader", Reader];
     private static readonly string[] s_acsFlags = ["--experimental-tokens", "--cryptomate-client", "--reader", Reader];
 
     [Fact]
-    public void Token_selection_is_exclusive_and_signing_requires_an_explicit_gate_and_fingerprint()
+    public void Native_selection_requires_the_full_certificate_and_installed_clients_keep_their_explicit_gate()
     {
         Assert.True(CliOptions.Parse(["cert", .. s_flags]).SafeNet);
         Assert.True(CliOptions.Parse(["cert", "--safenet", "--reader", Reader]).SafeNet);
@@ -40,8 +40,8 @@ public sealed class SafeNetCliTests
             Assert.Throws<UsageException>(() => CliOptions.Parse(
                 [.. command, "--cryptomate-client", "--reader", Reader, "--signing-certificate", s_user.Sha256]));
             Assert.Throws<UsageException>(() => CliOptions.Parse([.. command, .. s_flags]));
-            Assert.Throws<UsageException>(() => CliOptions.Parse(
-                [.. command, "--safenet", "--reader", Reader, "--signing-certificate", s_user.Sha256]));
+            Assert.True(CliOptions.Parse(
+                [.. command, "--safenet", "--reader", Reader, "--signing-certificate", s_user.Sha256]).SafeNet);
         }
         foreach (var args in new string[][]
         {

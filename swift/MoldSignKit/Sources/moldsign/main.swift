@@ -207,12 +207,12 @@ if let i = args.firstIndex(of: "--diagnostic-log") {
         outputMode.finish(1)
     }
 }
-/// Experimental USB token recognition (Phase TOK): `--experimental-tokens` or MSIGN_EXPERIMENTAL_TOKENS=1.
+/// Additional experimental profiles and installed clients retain their explicit opt-in.
 let experimentalTokens = ExperimentalTokens.enabled(arguments: &args, environment: ProcessInfo.processInfo.environment)
 SigningService.shared.experimentalTokens = experimentalTokens
 
 // An explicit selector is required even when both an eID and a token are present.
-// The environment switch alone may enable discovery and certificate reads, never a token login.
+// A native selector, reader and exact certificate are required before token login.
 let tokenSelectors: [String: TokenFamily] = [
     "--epass2003": .ePass2003, "--safenet": .idPrime, "--safenet-client": .safeNetJava,
     "--cryptomate-client": .cryptoMate64,
@@ -225,15 +225,17 @@ if let i = args.firstIndex(where: { tokenSelectors[$0] != nil }) {
     }
     let optInCount = rawArguments.filter { $0 == ExperimentalTokens.argument }.count
     let usesClient = family == .safeNetJava || family == .cryptoMate64
-    guard experimentalTokens, optInCount <= 1, !usesClient || optInCount == 1,
+    guard optInCount <= 1, !usesClient || (experimentalTokens && optInCount == 1),
           let readerName, !readerName.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty, args.count >= 2 else {
-        commandFailure("INVALID_ARGUMENT", "Use \(selector) with --experimental-tokens and --reader NAME.")
+        commandFailure("INVALID_ARGUMENT", usesClient
+            ? "Use \(selector) with --experimental-tokens and --reader NAME."
+            : "Use \(selector) with --reader NAME.")
     }
     switch args[1] {
     case "cert" where !pinFromStdin: break
     case "sign", "xades", "sign-hex", "cms-for-hash":
-        guard optInCount == 1, args.contains("--signing-certificate") else {
-            commandFailure("INVALID_ARGUMENT", "USB token signing requires --experimental-tokens and --signing-certificate SHA256.")
+        guard args.contains("--signing-certificate") else {
+            commandFailure("INVALID_ARGUMENT", "USB token signing requires --signing-certificate SHA256.")
         }
         let terminal = isatty(STDIN_FILENO) == 1
         guard pinFromStdin ? !terminal : (terminal && outputMode != .silent) else {
@@ -260,7 +262,8 @@ struct USBTokenSelection {
         case .safeNetJava: "SafeNet user PIN"
         case .idPrime: usesSignaturePIN ? "SafeNet signature PIN" : "SafeNet user PIN"
         }
-        FileHandle.standardError.write(Data("Experimental signing with \(label). A failed login can cost a PIN attempt.\n".utf8))
+        let action = family == .safeNetJava || family == .cryptoMate64 ? "Experimental signing" : "Signing"
+        FileHandle.standardError.write(Data("\(action) with \(label). A failed login can cost a PIN attempt.\n".utf8))
         if pinFromStdin {
             guard let line = readLine(strippingNewline: true), !line.isEmpty else { throw NoPINProvided() }
             return line
@@ -434,11 +437,12 @@ func usage(_ status: Int32 = 1) -> Never {
                                                redirect private input with --pin-stdin, --password-stdin
                                                or --mrz-stdin as required, or use MSIGN_PIN for signing
              --diagnostic-log <file>           append a diagnostic report without personal data
-             --experimental-tokens             recognize USB tokens
+             --experimental-tokens             enable additional experimental token profiles
              --epass2003 | --safenet           choose Feitian ePass2003 or SafeNet IDPrime
              --safenet-client                  installed SafeNet client for eToken Java only
              --cryptomate-client               installed ACS client for CryptoMate64 only
-                                               Use one selector with --experimental-tokens and --reader NAME.
+                                               Use one selector with --reader NAME. Installed clients also
+                                               require --experimental-tokens.
                                                cert lists eligible certificates without a PIN. Select one
                                                with --signing-certificate SHA256 to export when several exist.
                                                The selector is required for sign, xades, sign-hex and cms-for-hash.
@@ -549,7 +553,7 @@ case "readers":
     for name in names {
         let state: String
         if let t = try? PCSCTransport(readerName: name) {
-            state = ExperimentalTokens.cardState(atr: experimentalTokens ? t.atr : nil, enabled: experimentalTokens)
+            state = ExperimentalTokens.cardState(atr: t.atr, enabled: experimentalTokens)
             t.disconnect()
         } else { state = "no card" }
         print("\(name) — \(state)")

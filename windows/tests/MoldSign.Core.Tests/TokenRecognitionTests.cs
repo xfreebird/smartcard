@@ -65,16 +65,16 @@ public class TokenRecognitionTests
     }
 
     [Fact]
-    public void Disabled_keeps_the_eid_path()
+    public void Disabled_native_support_refuses_a_known_token_before_any_APDU()
     {
         var token = new RecordingTransport(Hex.Decode(EPass2003Atr));
-        var service = new SigningService(() => token);
+        var service = new SigningService(() => token) { NativeTokensEnabled = false };
 
         Assert.False(service.ExperimentalTokens);
         var e = Assert.Throws<CardException>(() => service.Certificate());
 
-        Assert.NotEqual(CardErrorKind.UnsupportedToken, e.Kind);
-        Assert.NotEmpty(token.Sent);
+        Assert.Equal(CardErrorKind.UnsupportedToken, e.Kind);
+        Assert.Empty(token.Sent);
     }
 
     [Fact]
@@ -123,23 +123,27 @@ public class TokenRecognitionTests
         {
             var store = new DesktopPreferenceStore(path);
             var fresh = store.Load<AppLikePreferences>();
+            Assert.True(fresh.NativeTokensEnabled);
             Assert.True(fresh.ExperimentalTokensEnabled);
             Assert.False(fresh.SafeNetClientEnabled);
             Assert.False(fresh.CryptoMateClientEnabled);
             File.WriteAllText(path, """{"ExperimentalTokensEnabled":false,"SafeNetClientEnabled":true,"CryptoMateClientEnabled":true}""");
             var older = store.Load<AppLikePreferences>();
-            Assert.True(older.ExperimentalTokensEnabled);
+            Assert.False(older.ExperimentalTokensEnabled);
+            Assert.False(older.NativeTokensEnabled);
             Assert.False(older.SafeNetClientEnabled);
             Assert.False(older.CryptoMateClientEnabled);
             older.ExperimentalTokensEnabled = false;
             store.Save(older);
             Assert.False(store.Load<AppLikePreferences>().ExperimentalTokensEnabled);
             Assert.False(store.Load<DesktopPreferences>().ExperimentalTokensEnabled);
+            Assert.False(store.Load<DesktopPreferences>().NativeTokensEnabled);
             older.ExperimentalTokensEnabled = true;
             older.SafeNetClientEnabled = true;
             store.Save(older);
             var enabled = store.Load<AppLikePreferences>();
             Assert.True(enabled.ExperimentalTokensEnabled);
+            Assert.False(enabled.NativeTokensEnabled); // changing a client permission does not turn native USB back on
             Assert.True(enabled.SafeNetClientEnabled);
             Assert.False(enabled.CryptoMateClientEnabled);
         }
@@ -147,6 +151,25 @@ public class TokenRecognitionTests
         {
             File.Delete(path);
         }
+    }
+
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public void An_explicit_stable_native_choice_is_independent_of_the_old_client_gate(bool native)
+    {
+        var path = Path.Combine(Path.GetTempPath(), $"esemnbun-prefs-{Guid.NewGuid():N}.json");
+        try
+        {
+            File.WriteAllText(path, $$"""{"NativeTokensEnabled":{{native.ToString().ToLowerInvariant()}},"ExperimentalTokensEnabled":true,"SafeNetClientEnabled":true}""");
+            var settings = new DesktopPreferenceStore(path).Load<DesktopPreferences>();
+            Assert.Equal(native, settings.NativeTokensEnabled);
+            Assert.True(settings.SafeNetClientEnabled);
+            settings.NativeTokensEnabled = !native;
+            new DesktopPreferenceStore(path).Save(settings);
+            Assert.Equal(!native, new DesktopPreferenceStore(path).Load<DesktopPreferences>().NativeTokensEnabled);
+        }
+        finally { File.Delete(path); }
     }
 
     private sealed class AppLikePreferences : DesktopPreferences { }

@@ -12,7 +12,7 @@ extension USBTokenContent {
         if slot.isCryptoMate {
             (brand, title, artwork, name) = ("ACS", "CryptoMate64", nil, TokenFamily.cryptoMate64.displayName)
         } else if slot.isSafeNet {
-            (brand, title, artwork, name) = ("THALES", "SafeNet eToken", "SafeNet", "Thales SafeNet eToken")
+            (brand, title, artwork, name) = ("THALES", "SafeNet eToken", "SafeNet", "SafeNet eToken")
         } else {
             (brand, title, artwork, name) = ("FEITIAN", "ePass2003", "EPass2003", TokenFamily.ePass2003.displayName)
         }

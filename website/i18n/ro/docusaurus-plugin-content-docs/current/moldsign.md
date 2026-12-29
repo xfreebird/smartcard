@@ -46,7 +46,7 @@ Poți semna fără să salvezi PIN-ul, să fotografiezi cardul sau să citești 
 
 ## Semnătură electronică pe macOS, Windows și Linux
 
-Pe Mac, Windows sau Linux alege **Cititor de carduri** pentru cardul introdus în cititor ori **Telefon** pentru un dispozitiv asociat. Verifică numele computerului și aprobă cererea pe telefon. PIN-ul de semnare rămâne pe telefon.
+Pe Mac, Windows sau Linux alege **Cititor de carduri sau token USB** pentru un card sau token conectat ori **Telefon** pentru un dispozitiv asociat. Verifică numele computerului și aprobă cererea pe telefon. PIN-ul de semnare rămâne pe telefon.
 
 În aplicația desktop poți conecta browserul, asocia telefonul și verifica [cereri MCP](./integrations/mcp-agents.md). Pachetul separat pentru linia de comandă folosește un cititor local. [Alege platforma](./platforms.md) pentru instalare și capturi de ecran.
 

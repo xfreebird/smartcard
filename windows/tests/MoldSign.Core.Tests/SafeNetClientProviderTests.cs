@@ -1,5 +1,6 @@
 using System.Runtime.InteropServices;
 using System.Text;
+using System.Security.Cryptography;
 using static MoldSign.Core.SafeNetClientProvider.Cryptoki;
 
 namespace MoldSign.Core.Tests;
@@ -14,6 +15,74 @@ public sealed class SafeNetClientProviderTests
     private const string TestPin = "Unit-test!";
     private static byte[] Info => DigestInfo.Sha256("test only"u8);
     private static byte[] TestSerial => Encoding.ASCII.GetBytes("test 1".PadRight(16));
+    private static byte[] MpassInfo => [.. Hex.Decode("3021300906052B0E03021A05000414"), .. SHA1.HashData("test only"u8)];
+
+    [Fact]
+    public void Explicit_MPass_provider_uses_only_the_prepared_binary_key_id_and_one_manual_login_sign()
+    {
+        using var module = new Module { Mpass = true };
+        var provider = module.MpassProvider;
+        using var selected = provider.MpassBinding(module.ReaderName, module.Certificate(2));
+        Assert.Equal(0, module.Logins);
+        var signature = provider.SignMpassOnce(selected, MpassInfo, "0000", () => { });
+        Assert.Equal(module.Signature, signature);
+        Assert.Equal(1, module.Logins);
+        Assert.Equal(1, module.Signs);
+        Assert.Equal(1, module.Logouts);
+        Assert.Throws<CardException>(() => provider.Sign(Info, module.Certificate(2), "0000", module.ReaderName, selected.Serial));
+        Assert.Throws<CardException>(() => provider.SignMpassOnce(selected, Info, "0000", () => { }));
+        Assert.Equal(1, module.Logins);
+    }
+
+    [Fact]
+    public void MPass_provider_rejects_key_id_swap_or_revoked_manual_authority_before_login()
+    {
+        using var module = new Module { Mpass = true };
+        var provider = module.MpassProvider;
+        using var selected = provider.MpassBinding(module.ReaderName, module.Certificate(2));
+        using var changed = new MpassSacProviderBinding(selected.Reader, selected.Certificate, selected.Serial, [9]);
+        Assert.Throws<CardException>(() => provider.SignMpassOnce(changed, MpassInfo, "0000", () => { }));
+        Assert.Throws<OperationCanceledException>(() => provider.SignMpassOnce(selected, MpassInfo, "0000", () => throw new OperationCanceledException()));
+        Assert.Equal(0, module.Logins + module.Signs);
+    }
+
+    [Fact]
+    public void MPass_low_provider_attempts_block_initial_discovery_before_a_session_or_PIN_dispatch()
+    {
+        using var module = new Module { Mpass = true, LowAtQuery = 1 };
+        var error = Assert.Throws<CardException>(() => module.MpassProvider.MpassBinding(module.ReaderName, module.Certificate(2)));
+        Assert.Equal(CardErrorKind.TokenPinAttemptsLow, error.Kind);
+        Assert.Equal(MpassSacOperation.LowAttempts, error.Message);
+        Assert.Equal(0, module.Opens + module.Logins + module.Signs);
+        Assert.Equal(1, module.Finalizes);
+    }
+
+    [Fact]
+    public void MPass_low_provider_attempts_on_the_final_recheck_block_C_Login()
+    {
+        using var module = new Module { Mpass = true };
+        var provider = module.MpassProvider;
+        using var prepared = provider.MpassBinding(module.ReaderName, module.Certificate(2));
+        module.LowAtQuery = module.TokenQueries + 2; // New session read, then Login's RecheckPublicToken.
+        var pinBoundaryVisits = 0;
+        var error = Assert.Throws<CardException>(() => provider.SignMpassOnce(prepared, MpassInfo, "0000", () => pinBoundaryVisits++));
+        Assert.Equal(CardErrorKind.TokenPinAttemptsLow, error.Kind);
+        Assert.Equal(module.LowAtQuery, module.TokenQueries);
+        Assert.Equal(0, module.Logins + module.Signs + pinBoundaryVisits);
+        Assert.Equal(2, module.Opens);
+        Assert.Equal(2, module.Closes);
+    }
+
+    [Fact]
+    public void Low_count_flag_does_not_change_the_existing_non_MPass_client_policy()
+    {
+        using var module = new Module { LowAtQuery = 1 };
+        var provider = module.Provider;
+        using var prepared = provider.Certificates(module.ReaderName);
+        Assert.Equal(module.Signature, provider.Sign(Info, prepared.Certificates[1], module.ExpectedPin, module.ReaderName, prepared.Serial));
+        Assert.Equal(1, module.Logins);
+        Assert.Equal(1, module.Signs);
+    }
 
     [Theory]
     [InlineData(1, true)]
@@ -317,6 +386,7 @@ public sealed class SafeNetClientProviderTests
 
     private sealed class Module : IDisposable
     {
+        internal bool Mpass { get; init; }
         internal TokenFamily Family { get; init; } = TokenFamily.SafeNetJava;
         internal string TokenSerial { get; set; } = "test 1";
         private bool IsCryptoMate => Family == TokenFamily.CryptoMate64;
@@ -325,18 +395,21 @@ public sealed class SafeNetClientProviderTests
         internal bool FullFields { get; init; }
         internal string ReaderName => IsCryptoMate ? "ACS CryptoMate64 0" :
             FullFields ? new string('R', 62) + "ș" : Reader;
-        internal string ExpectedPin => IsCryptoMate ? "TestOnly" : FullFields ? TestPin.PadRight(64, '!') : TestPin;
+        internal string ExpectedPin => Mpass ? "0000" : IsCryptoMate ? "TestOnly" : FullFields ? TestPin.PadRight(64, '!') : TestPin;
         internal int SignatureSize { get; init; } = 256;
         internal uint? ReturnedSize { get; init; }
         internal byte[] Signature => Pattern(SignatureSize, 0xA5);
         internal int Initializes, Finalizes, Opens, Closes, Logins, Logouts, Signs, EndSearches;
         internal SafeNetClientProvider Provider => new(_table, Family);
+        internal SafeNetClientProvider MpassProvider => SafeNetClientProvider.ForMpassTest(_table);
         private static readonly int s_tableSize = 2 + 44 * IntPtr.Size;
         private readonly nint _table = Marshal.AllocHGlobal(s_tableSize);
         private readonly List<Delegate> _callbacks = [];
         private readonly Queue<int> _matches = [];
         private bool _loggedIn;
         private int _tokenQueries;
+        internal int TokenQueries => _tokenQueries;
+        internal int? LowAtQuery { get; set; }
 
         // Binary values have embedded NULs and differ at the last byte, even at maximum width.
         private static byte[] Pattern(int length, byte last)
@@ -407,6 +480,7 @@ public sealed class SafeNetClientProviderTests
                 var acs = Scenario == "foreign token" ? !IsCryptoMate : IsCryptoMate;
                 var manufacturer = acs ? "Advanced Card Systems Ltd." : "SafeNet, Inc.";
                 var model = acs ? "ACOS5-64" : "eToken 5110";
+                if (Mpass) { manufacturer = "Gemalto"; model = "ID Prime MD"; }
                 if (Scenario == "different vendor") manufacturer = "Other";
                 if (Scenario == "different model") model = "Other";
                 var serial = Scenario == "serial changed" && _tokenQueries != 0 ? "test 2" : TokenSerial;
@@ -424,6 +498,7 @@ public sealed class SafeNetClientProviderTests
                     "protected login" => 0x100,
                     _ => 0,
                 };
+                if (LowAtQuery is { } low && _tokenQueries >= low) flags |= 0x10000;
                 Marshal.WriteInt32(data, 96, 0x40C | flags);
                 Marshal.WriteInt32(data, 116, IsCryptoMate ? 8 : 64);
                 Marshal.WriteInt32(data, 120, 4);
@@ -530,7 +605,7 @@ public sealed class SafeNetClientProviderTests
             {
                 Signs++;
                 if (session != 123 || output == 0 || size < SignatureSize || Scenario == "sign failed" ||
-                    !Matches(data, length, Info)) return 5;
+                    !Matches(data, length, Mpass ? MpassInfo : Info)) return 5;
                 Marshal.Copy(Signature, 0, output, SignatureSize);
                 size = ReturnedSize ?? (uint)SignatureSize;
                 return 0;

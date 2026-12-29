@@ -53,6 +53,26 @@ final class EPass2003Card {
         return output
     }
 
+    /// Public CardFS metadata for holder-change preparation. The first byte of
+    /// DF 2003 / EF 9F00 describes the configured ceiling on the MSCP layout.
+    /// Neither byte establishes remaining attempts. Never query by trying a PIN.
+    func readUserPINLimit(reader: String, certificate: Data) throws -> TokenPINRetries {
+        guard !consumed else { throw CardError.cardChanged }
+        consumed = true
+        defer { transport.disconnect() }
+        try checkSigningEnabled()
+        guard transport.isLocalReader, !reader.isEmpty, reader == transport.readerName,
+              transport.atr == EPass2003Channel.atr,
+              identities.filter({ $0.certificate == certificate }).count == 1,
+              try X509Validity(certificate).isCurrent else { throw CardError.cardChanged }
+        let file = try Self.readFile(channel, fid: 0x9F00, size: 2)
+        try checkSigningEnabled()
+        guard let maximum = file.first, (1...15).contains(maximum) else {
+            throw CardError.signFailed("Unsupported ePass2003 PIN limit")
+        }
+        return TokenPINRetries(maximum: Int(maximum))
+    }
+
     /// One verified certificate and one signature per secure session. Release the reader
     /// before the caller can contact the timestamp authority, including on failure.
     func sign(_ info: Data, certificate: Data, askingPIN: () throws -> String,

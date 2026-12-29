@@ -43,7 +43,7 @@ final class TokenRecognitionTests: XCTestCase {
             let eligible = vector["profile"] is String
             let probe = RecordingTransport(atr: atr)
             let report = DeviceProbe.run(transport: probe)
-            XCTAssertTrue(report.contains("token-signing " + (eligible ? "experimental" : "unsupported")))
+            XCTAssertTrue(report.contains("token-signing " + (eligible ? "supported" : "unsupported")))
             XCTAssertFalse(report.contains("A1B2C3"))
             XCTAssertTrue(probe.sent.allSatisfy(DeviceProbe.allows))
             XCTAssertEqual(ExperimentalTokens.cardState(atr: atr, enabled: true).contains("--safenet"), eligible)
@@ -52,7 +52,7 @@ final class TokenRecognitionTests: XCTestCase {
             let service = SigningService()
             service.transportFactory = { _ in disabled }
             XCTAssertThrowsError(try service.readCertificate(reader: "disabled"))
-            XCTAssertTrue(disabled.sent.isEmpty)
+            XCTAssertFalse(disabled.sent.isEmpty, "Supported native profiles attempt discovery without the experimental flag")
             XCTAssertThrowsError(try ExperimentalTokens.refuseRecognizedToken(on: disabled, enabled: false))
         }
     }
@@ -130,7 +130,7 @@ final class TokenRecognitionTests: XCTestCase {
     }
 
     func testProbeDistinguishesTheExactProfileFromFamilyRecognitionWithoutLogin() {
-        for (atr, status) in [(EPass2003Channel.atr, "experimental"), (EPass2003Channel.tdeaATR, "experimental"),
+        for (atr, status) in [(EPass2003Channel.atr, "supported"), (EPass2003Channel.tdeaATR, "supported"),
                               (TokenRecognizer.patterns[0].pattern.atr, "unsupported")] {
             let token = RecordingTransport(atr: atr)
             let report = DeviceProbe.run(transport: token)
@@ -141,15 +141,60 @@ final class TokenRecognitionTests: XCTestCase {
         }
     }
 
-    func testDisabledKeepsTheEIDPath() {
-        let token = RecordingTransport(atr: Data(hex: "3B9F958131FE9F006646530500000071DF000000000000"))
-        let service = SigningService()
-        service.transportFactory = { _ in token }
-        XCTAssertFalse(service.experimentalTokens, "off by default")
-        XCTAssertThrowsError(try service.readCertificate(reader: "token")) { error in
-            XCTAssertNil(error as? UnsupportedTokenError)
+    func testRecognitionOnlyProfilesNeverReceiveEIDCommands() {
+        let examples: [(TokenFamily, String)] = [
+            (.ePass2003, "3B9F958131FE9F006646530500000071DF000000000000"),
+            (.idPrime, "3B7F96000080318065B0850300EF120FFE829000"),
+            (.safeNetJava, "3BD5180081313A7D8073C8211030")
+        ]
+        for (family, hex) in examples {
+            for native in [false, true] {
+                for experimental in [false, true] {
+                    let token = RecordingTransport(atr: Data(hex: hex))
+                    let service = SigningService()
+                    service.transportFactory = { _ in token }
+                    service.nativeTokensEnabled = native
+                    service.experimentalTokens = experimental
+                    XCTAssertThrowsError(try service.readCertificate(reader: "token")) { error in
+                        XCTAssertEqual(error as? UnsupportedTokenError, UnsupportedTokenError(family: family))
+                    }
+                    XCTAssertTrue(token.sent.isEmpty && token.disconnected)
+                }
+            }
         }
-        XCTAssertFalse(token.sent.isEmpty, "off: the card is treated as an eID, as before")
+    }
+
+    func testDirectEIDAuthenticationAndCLIGuardRejectEveryRecognizedFamily() {
+        for (family, pattern) in TokenRecognizer.patterns {
+            let direct = RecordingTransport(atr: pattern.atr)
+            XCTAssertThrowsError(try CosmoXCard(transport: direct).authenticate()) { error in
+                XCTAssertEqual((error as? UnsupportedTokenError)?.family, family)
+            }
+            XCTAssertTrue(direct.sent.isEmpty)
+            XCTAssertEqual(direct.cycles, 0)
+            for enabled in [false, true] {
+                let token = RecordingTransport(atr: pattern.atr)
+                XCTAssertThrowsError(try ExperimentalTokens.refuseRecognizedToken(on: token, enabled: enabled)) {
+                    XCTAssertEqual(($0 as? UnsupportedTokenError)?.family, family)
+                }
+                XCTAssertTrue(token.sent.isEmpty && token.disconnected)
+            }
+        }
+    }
+
+    func testDirectCertificateAndTravelReadersStopBeforeTokenCommands() {
+        for (family, pattern) in TokenRecognizer.patterns {
+            let token = RecordingTransport(atr: pattern.atr)
+            XCTAssertThrowsError(try ContactlessCertificateReader.read(using: token)) {
+                XCTAssertEqual(($0 as? UnsupportedTokenError)?.family, family)
+            }
+            XCTAssertThrowsError(try TravelDocumentReader.read(transport: token, documentNumber: "TEST00001",
+                                                                birthDate: "900101", expiryDate: "301231")) {
+                XCTAssertEqual($0 as? TravelDocumentReader.Failure, .wrongCard)
+            }
+            XCTAssertTrue(token.sent.isEmpty)
+            XCTAssertEqual(token.cycles, 0)
+        }
     }
 
     func testErrorNamesTheToken() {

@@ -42,6 +42,10 @@ public enum CardErrorKind
     /// The USB token, its profile or the requested operation is unsupported or disabled.
     /// </summary>
     UnsupportedToken,
+    /// <summary>An installed token client may have consumed the PIN; stop without an automatic retry.</summary>
+    TokenPinOutcomeUnknown,
+    /// <summary>The installed provider reports low attempts; this request must not dispatch a PIN.</summary>
+    TokenPinAttemptsLow,
 }
 
 /// <summary>Every failure surfaced by the card stack and the signing facade.</summary>

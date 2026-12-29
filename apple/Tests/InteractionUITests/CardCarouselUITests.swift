@@ -55,9 +55,9 @@ final class CardCarouselUITests: XCTestCase {
         app.launch()
         XCTAssertTrue(pager.waitForPresence(timeout: 20))
         let insert = app.staticTexts["home.card.insert"]
-        let changePIN = app.buttons["reader.changePIN"]
+        let options = app.buttons["reader.options"]
         assertPage(1, holder: holders[0])
-        XCTAssertTrue(changePIN.waitForPresence(timeout: 5))
+        XCTAssertTrue(options.waitForPresence(timeout: 5))
         XCTAssertFalse(insert.exists)
         attach("reader-before-swipe-ion-connected")
 
@@ -65,17 +65,17 @@ final class CardCarouselUITests: XCTestCase {
         assertPage(2, holder: holders[1])
         XCTAssertTrue(insert.waitForPresence(timeout: 5))
         XCTAssertTrue(insert.isHittable)
-        XCTAssertTrue(changePIN.waitForNonExistence(timeout: 5))
+        XCTAssertTrue(options.waitForNonExistence(timeout: 5))
         attach("reader-after-swipe-ana-insert-card")
 
         swipeCard(forward: false)
         assertPage(1, holder: holders[0])
-        XCTAssertTrue(changePIN.waitForPresence(timeout: 5))
+        XCTAssertTrue(options.waitForPresence(timeout: 5))
         XCTAssertTrue(insert.waitForNonExistence(timeout: 5))
         attach("reader-returned-ion-connected")
 
         app.selectSigningMethod("nfc")
-        XCTAssertTrue(changePIN.waitForNonExistence(timeout: 5))
+        XCTAssertTrue(options.waitForNonExistence(timeout: 5))
         // NFC starts with “another card” ahead of the two known cards. Reset
         // to that page whether the reader choice carried over or not.
         app.buttons["home.card.page.1"].tapWhenReady()

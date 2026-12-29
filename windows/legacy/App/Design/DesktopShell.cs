@@ -29,7 +29,8 @@ internal sealed class DesktopShell : Grid
     private readonly StackPanel _items = new();
     private readonly DockPanel _side = new() { Width = 220, HorizontalAlignment = HorizontalAlignment.Left, Background = Ui.Pane };
     private readonly Border _shade = new() { Background = new SolidColorBrush(Color.FromArgb(28, 0, 0, 0)), Visibility = Visibility.Collapsed };
-    private readonly Ellipse _dot = new() { Width = 8, Height = 8, Margin = new Thickness(0, 0, 6, 0), Visibility = Visibility.Collapsed };
+    private readonly Ellipse _dot = new() { Width = 8, Height = 8, VerticalAlignment = VerticalAlignment.Top,
+        Margin = new Thickness(0, 5, 6, 0), Visibility = Visibility.Collapsed };
     private readonly TextBlock _status = Ui.Text("", 12, Ui.Muted);
     private readonly ProgressBar _progress = new()
     {
@@ -74,24 +75,36 @@ internal sealed class DesktopShell : Grid
         RowDefinitions.Add(new RowDefinition { Height = new GridLength(48) });
         RowDefinitions.Add(new RowDefinition());
 
-        var top = new DockPanel { Margin = new Thickness(16, 0, 16, 0) };
+        var top = new Grid { Margin = new Thickness(16, 0, 16, 0), VerticalAlignment = VerticalAlignment.Center };
+        top.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
+        top.ColumnDefinitions.Add(new ColumnDefinition());
+        top.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
         var mark = new Border { Child = Ui.Logo(), Margin = new Thickness(0, 0, 10, 0) };
         Loaded += (_, _) =>
         {
             if (Window.GetWindow(this)?.Icon is { } icon)
                 mark.Child = new Image { Source = icon, Width = 16, Height = 16 };
         };
-        top.Children.Add(mark);
         var brand = Ui.Text("eSemnBun", 12);
         brand.Margin = new Thickness(0, 0, 16, 0);
-        top.Children.Add(brand);
-        top.Children.Add(_dot);
-        DockPanel.SetDock(_progress, Dock.Right);
+        top.Children.Add(new StackPanel { Orientation = Orientation.Horizontal, VerticalAlignment = VerticalAlignment.Center,
+            Children = { mark, brand } });
+        var status = new Grid { VerticalAlignment = VerticalAlignment.Center };
+        status.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
+        status.ColumnDefinitions.Add(new ColumnDefinition());
+        status.Children.Add(_dot);
+        SetColumn(_status, 1);
+        status.Children.Add(_status);
+        SetColumn(status, 1);
+        top.Children.Add(status);
+        SetColumn(_progress, 2);
         top.Children.Add(_progress);
-        _status.TextWrapping = TextWrapping.NoWrap;
+        _status.TextWrapping = TextWrapping.Wrap;
+        _status.LineHeight = 18;
+        _status.MaxHeight = 36;
+        _status.LineStackingStrategy = LineStackingStrategy.BlockLineHeight;
         _status.TextTrimming = TextTrimming.CharacterEllipsis;
         AutomationProperties.SetAutomationId(_status, "ReaderStatus");
-        top.Children.Add(_status);
         SetColumnSpan(top, 2);
         Children.Add(top);
 

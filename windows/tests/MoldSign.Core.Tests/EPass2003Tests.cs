@@ -274,7 +274,7 @@ public sealed partial class EPass2003Tests
             else
             {
                 Assert.Equal("disabled", scenario);
-                service.ExperimentalTokens = false;
+                service.NativeTokensEnabled = false;
             }
             return ConsentResult.WithPin(SyntheticPin);
         }, reader: token.ReaderName, expectedCertificateSha1: sha1));
@@ -292,7 +292,7 @@ public sealed partial class EPass2003Tests
         using var other = new SimulatedEPass2003(identity);
         using var similar = new SimulatedEPass2003(identity);
         using var encryption = new SimulatedEPass2003(identity);
-        var disabledService = new SigningService(() => disabled);
+        var disabledService = new SigningService(() => disabled) { NativeTokensEnabled = false };
         var wrongReader = new SigningService(() => other) { ExperimentalTokens = true, RequiredEPass2003Reader = "Simulated" };
         var wallet = new SigningService(() => similar) { ExperimentalTokens = true };
         var encryptService = new SigningService(() => encryption) { ExperimentalTokens = true };
@@ -317,7 +317,7 @@ public sealed partial class EPass2003Tests
             PromptHidden = _ => { prompts++; return SyntheticPin; },
             Cards = new NoHardware(),
         };
-        string[] arguments = ["sign", "example.pdf", "--experimental-tokens", "--epass2003", "--reader", "Test reader"];
+        string[] arguments = ["sign", "example.pdf", "--epass2003", "--reader", "Test reader"];
         Assert.Throws<UsageException>(() => CliOptions.Parse(arguments));
         Assert.Throws<UsageException>(() => CliOptions.Parse(["cert", "--experimental-tokens", "--epass2003"]));
         Assert.Throws<UsageException>(() => CliOptions.Parse(["cert", "--epass2003", "--reader", "Test reader", "--pin-stdin"]));

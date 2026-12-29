@@ -9,7 +9,11 @@ Poți semna fără să salvezi PIN-ul, să fotografiezi cardul sau să citești 
 
 Pe iPhone ori Android compatibil, selectează **NFC** și apropie cardul de antenă când ți se cere. Pe iPad, folosește un cititor USB compatibil. Poți folosi un [cititor USB și un adaptor](/devices/) și pe telefon.
 
-Pe Mac, Windows sau Linux alege **Cititor de carduri** pentru cardul introdus în cititor ori **Telefon** pentru un dispozitiv asociat. Verifică numele computerului și aprobă cererea pe telefon. PIN-ul de semnare rămâne pe telefon.
+Pe Mac, Windows sau Linux alege **Cititor de carduri sau token USB** pentru un card sau token conectat ori **Telefon** pentru un dispozitiv asociat. Verifică numele computerului și aprobă cererea pe telefon. PIN-ul de semnare rămâne pe telefon.
+
+### Tokenuri USB în 0.2.28
+
+Pentru un profil nativ ePass2003 sau SafeNet eToken IDPrime compatibil, alege **Cititor de carduri sau token USB**, conectează tokenul și selectează certificatul exact. Variantele Fusion și 5110 IDPrime compatibile folosesc această cale. Verifică [profilurile și limitele dispozitivelor](/devices/). Gestionează suportul nativ în **Setări → Carduri și dispozitive → Tokenuri USB**; căile opționale cu client instalat rămân experimentale și se activează separat. Pe iPhone și Android, tokenurile USB folosesc opțiunea pentru cititor; NFC rămâne disponibil pentru un eID compatibil.
 
 ## Pregătește documentele
 
@@ -26,6 +30,12 @@ Pentru o ștampilă vizibilă în PDF, alege imaginea și motivul în secțiunea
 ## Aprobă un document sau un lot
 
 Verifică lista și introdu PIN-ul ori deblochează PIN-ul salvat. Aprobarea se aplică doar documentelor afișate și cardului ales. Cheia privată rămâne pe card. La NFC ține cardul nemișcat până la finalul citirii. Cu un cititor lasă cardul introdus. Semnarea cu marcă temporală necesită internet.
+
+Salvarea PIN-ului unui token nativ este opțională, locală acestui dispozitiv, pentru tokenul, certificatul și rolul PIN exact. PIN-ul utilizatorului și cel de semnare rămân separate. Un PIN separat de semnare permite un document per operație. Când este disponibilă stocarea protejată, solicitările clienților instalați oferă salvarea opțională a PIN-ului. Acesta se stochează doar după succes verificat, separat de PIN-urile și rolurile tokenurilor native. Gestionează PIN-urile salvate în **Tokenuri USB**. Salvarea sau ștergerea unui PIN salvat nu schimbă PIN-ul tokenului; schimbarea PIN-ului tokenurilor nu este disponibilă în eSemnBun. SafeNet nativ acceptă SHA-256 și refuză cererile web SHA-1, inclusiv fluxul MPass testat.
+
+În aplicațiile candidate de pe platformele acceptate, solicitarea de PIN din aplicație pentru cererile web ePass2003 native oferă salvare opțională când este disponibilă stocarea protejată, ca la semnarea PDF. Fiecare cerere web USB necesită în continuare consimțământ nou și acces protejat la PIN-ul salvat. Aplicația stochează un PIN nou introdus în browser doar după reușita operației corespunzătoare și verificarea semnăturii. Acceptanța dedicată pentru acest flux extins rămâne în așteptare.
+
+Pentru dispozitive Fusion IDPrime MD 940 selectate, cu PIN utilizator, **integrarea desktop MPass candidată, încă indisponibilă într-o versiune lansată**, necesită **SafeNet Authentication Client compatibil instalat separat**, suport USB nativ activat și activarea explicită a MPass din **Tokenuri USB**. Când este disponibilă stocarea protejată, salvarea opțională folosește o înregistrare PIN separată doar după o operație reușită cu semnătură verificată. Fiecare autentificare necesită consimțământ nou și acces protejat. eSemnBun nu include, nu descarcă și nu instalează SAC; folosește [descărcările oficiale STISC](https://semnatura.md/productsdownloads), secțiunea SafeNet, pentru software compatibil aprobat de emitent. iOS și Android nu pot folosi această integrare desktop. Semnarea PDF nativă și ePass2003 nu necesită SAC. Acceptanța candidatului rămâne în așteptare.
 
 ## Găsește și distribuie fișierele semnate
 
@@ -50,6 +60,6 @@ Deschide **Verifică** și selectează PDF-ul sau XML-ul. Pentru o semnătură d
 
 ## Carduri salvate și modul demonstrativ
 
-Deschide **Carduri salvate** în setări pentru a vedea certificatul de semnare, a salva PIN-ul existent sau a adăuga fotografia. Pe mobil găsești lista în **Semnare**. Pentru fotografie scanează cele trei rânduri de pe verso, compară valorile cu cele de pe fața cardului, citește cipul și salvează rezultatul. Folosește data expirării înscrisă pe card. Nu ai nevoie de PIN pentru citire.
+Deschide **Carduri și dispozitive** în setări și alege un card salvat pentru a vedea certificatul de semnare, a salva PIN-ul existent sau a adăuga fotografia. Pentru fotografie scanează cele trei rânduri de pe verso, compară valorile cu cele de pe fața cardului, citește cipul și salvează rezultatul. Folosește data expirării înscrisă pe card. Nu ai nevoie de PIN pentru citire.
 
 În setările aplicației, activează **Mod demonstrativ** și confirmă pentru a încerca aplicația cu carduri fictive și exemple de documente. Rezultatele simulării nu sunt semnături valide. Ieși din modul demonstrativ pentru a semna cu propriul card. [Alege dispozitivul pentru instrucțiuni detaliate](./platforms.md).

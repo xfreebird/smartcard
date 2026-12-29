@@ -64,6 +64,16 @@ enum UserFacingError {
 
     static func describe(_ error: Error) -> (message: String, recovery: String) {
         switch error {
+        case IDPrimeMPassError.unavailable:
+            return (L10n.text(.token_mpass_sac_unavailable), "")
+        case IDPrimeMPassError.outcomeUnknown:
+            return (L10n.text(.token_mpass_sac_unknown), "")
+        case IDPrimeMPassError.invalidSignature:
+            return (L10n.text(.token_mpass_sac_invalid_signature), "")
+        #if os(Linux)
+        case IDPrimeMPassError.pinCountLow:
+            return (L10n.text(.token_mpass_sac_pin_count_low), "")
+        #endif
         case CardError.wrongPIN(let remaining):
             return (L10n.text(.ui_incorrect_pin), localized(.ui_attempts_remaining_value, String(remaining)))
         case CardError.pinBlocked:

@@ -5,7 +5,7 @@ namespace MoldSign.App.Services;
 
 /// <summary>
 /// PinVault (docs/09 §3.5, WIN-05, SEC-05): Credential Locker (<see cref="PasswordVault"/>) keyed by the
-/// card certificate SHA-1, so a different card never receives another card's PIN. Every read is gated by
+/// eID certificate SHA-1 or token credential-source/role/full-certificate account. Every read is gated by
 /// Windows Hello / device PIN through <see cref="UserConsentVerifier"/>. Deleted on a wrong PIN.
 /// Never logged.
 /// </summary>
@@ -17,7 +17,7 @@ public sealed class PinVault(Func<nint> ownerWindow, bool isolated = false) : IP
 
     private readonly PasswordVault _vault = new();
 
-    /// <summary>Stores (or replaces) the PIN for the card identified by <paramref name="certSha1"/>.</summary>
+    /// <summary>Stores (or replaces) the PIN for the exact credential account.</summary>
     public void Save(string pin, string certSha1)
     {
         if (isolated) return;

@@ -10,7 +10,15 @@ import androidx.compose.ui.test.assertTextEquals
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performSemanticsAction
 import androidx.compose.ui.test.performTextReplacement
+import androidx.compose.ui.test.performTouchInput
+import androidx.compose.ui.test.swipeLeft
+import androidx.compose.ui.test.swipeRight
 import androidx.compose.ui.text.TextLayoutResult
+import androidx.datastore.preferences.core.edit
+import androidx.datastore.preferences.core.stringPreferencesKey
+import kotlinx.coroutines.runBlocking
+import md.moldsign.app.pin.pinStore
+import md.moldsign.app.pin.pinAccountId
 import androidx.lifecycle.ViewModelProvider
 import md.moldsign.app.R
 import md.moldsign.app.application.AppContainer
@@ -69,7 +77,7 @@ class TokenWalletUiTest : AppUiTest() {
         assertTokenFace(certificate.isIDPrime)
         assertTrue(shows(certificate.commonName))
         val issuer = requireNotNull(certificate.issuerCommonName)
-        val expiry = SimpleDateFormat("dd.MM.yyyy", Locale.ROOT).format(certificate.notAfter)
+        val expiry = SimpleDateFormat("dd MM yyyy", Locale.ROOT).format(certificate.notAfter)
         assertTrue(shows(issuer))
         assertTrue(shows(expiry))
         assertTrue(shows(string(R.string.card_ready_to_sign)))
@@ -105,10 +113,10 @@ class TokenWalletUiTest : AppUiTest() {
             awaitTag("token.certificate.choose")
             drawAll()
             assertTokenFace(safeNet)
-            assertTrue(shows(string(R.string.token_signing_certificates)))
-            assertTrue(shows("2", substring = false))
+            assertTrue(shows(string(R.string.token_certificate_summary, 2)))
             assertFalse(shows(string(R.string.card_ready_to_sign)))
             assertNull(app.container.wallet.value.selectedCard?.certificate)
+            assertTrue(showsDescription(string(R.string.token_options)))
             var selected: Int? = null
             for (index in listOf(1, 0)) {
                 clickTag("token.certificate.choose")
@@ -134,6 +142,13 @@ class TokenWalletUiTest : AppUiTest() {
                 assertFalse(layouts.single().isLineEllipsized(0))
                 assertFalse(layouts.single().hasVisualOverflow)
             }
+            clickTag("sign.cardOptions")
+            assertTrue(shows(string(R.string.token_details)))
+            assertTrue(shows(string(R.string.token_reread)))
+            assertFalse(shows(string(R.string.card_details_title)))
+            clickTag("sign.cardDetails")
+            assertTrue(shows(string(R.string.token_details)))
+            clickTag("settings.close")
         }
     }
 
@@ -188,9 +203,15 @@ class TokenWalletUiTest : AppUiTest() {
         }
     }
 
-    @Test fun safeNetSignaturePinIsExplicitAndCannotBeSavedOrSilentlyEdited() {
+    @Test fun safeNetSignaturePinIsExplicitAndCanBeSavedWithoutSilentlyEditingInput() {
         val selected = token(2029, safeNet = true, signaturePin = true)
         present(listOf(selected), askPin = true)
+        val biometrics = org.robolectric.shadow.api.Shadow.extract<org.robolectric.shadows.ShadowBiometricManager>(
+            app.getSystemService(android.hardware.biometrics.BiometricManager::class.java)!!)
+        biometrics.setCanAuthenticate(true)
+        val userAccount = requireNotNull(selected.copy(usesSignaturePin = false).pinAccountId)
+        val signatureAccount = requireNotNull(selected.pinAccountId)
+        runBlocking { app.pinStore.edit { it[stringPreferencesKey("pin_v2_$userAccount")] = "opaque" } }
         launch(capture = false).use { scenario ->
             awaitTag("reader.cards")
             drawAll()
@@ -204,8 +225,11 @@ class TokenWalletUiTest : AppUiTest() {
             drawAll()
             assertTrue(showsDescription(string(R.string.token_safenet_signature_pin_hint)))
             assertTrue(shows(string(R.string.token_safenet_signature_pin_description)))
-            assertFalse(shows(string(R.string.pin_remember)))
-            assertFalse(showsTag("pin.useSaved"))
+            assertTrue(shows(string(R.string.token_pin_title)))
+            assertTrue(shows(string(R.string.pin_remember)))
+            assertFalse("A saved user PIN cannot be offered for the signature PIN", showsTag("pin.useSaved"))
+            runBlocking { app.pinStore.edit { it[stringPreferencesKey("pin_v2_$signatureAccount")] = "opaque" } }
+            until("the matching signature PIN is available through biometrics") { showsTag("pin.useSaved") }
             tag("pin.field").performTextReplacement("1".repeat(16))
             settle()
             tag("pin.confirm").assertIsEnabled()
@@ -215,6 +239,43 @@ class TokenWalletUiTest : AppUiTest() {
             clickTag("pin.cancel")
             compose.mainClock.autoAdvance = true
             until("cancelled signing") { app.container.consentBroker.pending.value == null && !app.container.busy.value }
+        }
+        runBlocking { app.pinStore.edit { it.clear() } }
+    }
+
+    @Test fun safeNetReviewPagerSurvivesASwipeToASavedCardAndBack() = mixedTokenPager("token-saved-documents")
+
+    @Config(qualifiers = "en-rUS-w800dp-h1120dp-night-mdpi")
+    @Test fun epassReviewPagerSurvivesASwipeOnATablet() = mixedTokenPager("epass-saved-documents")
+
+    private fun mixedTokenPager(fixture: String) {
+        launch(fixture, "sign") { putExtra("capture_method", "reader") }.use { scenario ->
+            lateinit var vm: MainViewModel
+            scenario.onActivity { vm = ViewModelProvider(it)[MainViewModel::class.java] }
+            awaitTag("sign.cardPager")
+            awaitTag("sign.submit")
+            assertTrue(vm.signCards.value.selected.certificate?.isUsbToken == true)
+            tag("sign.submit").assertIsEnabled()
+            assertFalse(showsTag("sign.changePin"))
+            tag("sign.cardPager").performTouchInput { swipeLeft() }
+            until("saved eID selected without unmounting the review pager") {
+                vm.signCards.value.waitingForCard && showsTag("sign.savedFace") && showsTag("sign.cardPager")
+            }
+            assertTrue(showsTag("sign.insertCard"))
+            tag("sign.submit").assertIsNotEnabled()
+            assertNull(app.container.consentBroker.pending.value)
+            tag("sign.cardPager").performTouchInput { swipeRight() }
+            until("USB token selected again") {
+                vm.signCards.value.selected.certificate?.isUsbToken == true && showsTag("signing.token.face")
+            }
+            tag("sign.submit").assertIsEnabled()
+            clickTag("sign.cardOptions")
+            assertTrue(showsTag("sign.cardDetails"))
+            assertTrue(shows(string(R.string.token_details)))
+            assertTrue(shows(string(R.string.token_reread)))
+            assertFalse(showsTag("sign.changePin"))
+            assertTrue(vm.signItems.value.isNotEmpty())
+            assertNull(app.container.consentBroker.pending.value)
         }
     }
 
@@ -226,6 +287,12 @@ class TokenWalletUiTest : AppUiTest() {
             assertFalse(showsTag("signing.token.face"))
             assertFalse(showsTag("token.certificate.choose"))
             assertTrue(showsTag("sign.identity"))
+            assertTrue(showsDescription(string(R.string.card_options)))
+            clickTag("sign.cardOptions")
+            assertTrue(shows(string(R.string.card_details_title)))
+            assertTrue(shows(string(R.string.action_reread)))
+            assertFalse(shows(string(R.string.token_details)))
+            assertFalse(shows(string(R.string.token_reread)))
         }
     }
 }

@@ -72,7 +72,7 @@ A paired phone uses your card and returns the signature over Bluetooth. Your doc
 
 Turn on Bluetooth on both devices. Your iPhone or Android phone needs eSemnBun and either NFC or a compatible reader.
 
-1. Choose **Phone** in the **Sign** toolbar or under **Settings → General → Signing**. You can also choose it inside **Cards and readers**. If you have no paired phone, **Cards and readers** opens automatically from General. Click **Connect a phone…** and allow Bluetooth access if asked.
+1. Choose **Phone** in the **Sign** toolbar, or open **Settings → Cards & tokens → Connected devices** and choose **Phone**. Click **Connect a phone…** and allow Bluetooth access if asked.
 2. The computer shows a connection code. On an iPhone, open the Camera, point it at the code and open the eSemnBun link. On Android, open eSemnBun, then **Settings → Sign on a computer → Connect a computer**, and scan the code there. The code is valid for five minutes and works once.
 3. Confirm on the phone, then type on the phone the six digits that the computer now shows. Connect only a phone you are holding.
 4. Keep eSemnBun open on the phone while you sign. The status line under the card changes from **Open eSemnBun on ‹phone›** to **‹phone› is connected**. The card shown is the one chosen on the phone.

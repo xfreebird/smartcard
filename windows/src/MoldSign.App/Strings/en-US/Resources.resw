@@ -224,7 +224,7 @@
   <data name="SignFileList.[using:Microsoft.UI.Xaml.Automation]AutomationProperties.Name" xml:space="preserve"><value>Documents to sign</value></data>
   <data name="Wallet_Previous" xml:space="preserve"><value>Previous card</value></data>
   <data name="Wallet_Next" xml:space="preserve"><value>Next card</value></data>
-  <data name="SettingsOpenOnInsertion.Header" xml:space="preserve"><value>Open app when a card is inserted</value></data>
+  <data name="SettingsOpenOnInsertion.Header" xml:space="preserve"><value>Open when a card or USB token is inserted</value></data>
   <data name="SettingsLanguageRestart.Text" xml:space="preserve"><value>Language applies after restarting the app.</value></data>
   <data name="SettingsTheme.Header" xml:space="preserve"><value>Appearance</value></data>
   <data name="SettingsThemeSystem.Content" xml:space="preserve"><value>System</value></data>
@@ -236,7 +236,7 @@
   <data name="Settings_PinsDeleted" xml:space="preserve"><value>Saved PINs deleted.</value></data>
   <data name="Demo_NoSigning" xml:space="preserve"><value>Demo mode: signing is disabled.</value></data>
   <data name="Action_ForgetPin" xml:space="preserve"><value>Delete saved PIN</value></data>
-  <data name="SettingsOpenOnReaderInsertion.Header" xml:space="preserve"><value>Open when a reader is connected</value></data>
+  <data name="SettingsOpenOnReaderInsertion.Header" xml:space="preserve"><value>Open when a card reader or USB token is connected</value></data>
   <data name="Settings_HelperInstalled" xml:space="preserve"><value>The insertion helper runs separately and can open the app after it is closed.</value></data>
   <data name="Settings_HelperUnavailable" xml:space="preserve"><value>The helper is not installed. Install the full desktop edition.</value></data>
   <data name="Settings_HelperPackaged" xml:space="preserve"><value>The helper starts separately at sign-in, subject to Windows startup permission.</value></data>
@@ -444,7 +444,8 @@ eSemnBun</value></data>
   <data name="protect_encrypted_hint" xml:space="preserve"><value>Choose Decrypt in Documents. Use the file password or the recipient’s card, depending on how the file was encrypted.</value></data>
   <data name="protect_save_file" xml:space="preserve"><value>Save file</value></data>
   <data name="settings_signing" xml:space="preserve"><value>Signing</value></data>
-  <data name="settings_card_reader" xml:space="preserve"><value>Cards and readers</value></data>
+  <data name="settings_card_reader" xml:space="preserve"><value>Cards and devices</value></data>
+  <data name="Settings_ConnectedDevices" xml:space="preserve"><value>Connected cards and devices</value></data>
   <data name="file_open_document" xml:space="preserve"><value>Open</value></data>
   <data name="protect_key_size" xml:space="preserve"><value>AES key size</value></data>
   <data name="protect_rsa_recipient" xml:space="preserve"><value>RSA certificate</value></data>
@@ -492,7 +493,7 @@ eSemnBun</value></data>
   <data name="browser_load_error" xml:space="preserve"><value>Could not load this page. Check the address and connection.</value></data>
   <data name="ui_remove" xml:space="preserve"><value>Remove</value></data>
   <data name="phone_source_label" xml:space="preserve"><value>Where the card is</value></data>
-  <data name="phone_source_reader" xml:space="preserve"><value>Card reader</value></data>
+  <data name="phone_source_reader" xml:space="preserve"><value>Card reader or USB token</value></data>
   <data name="phone_source_phone" xml:space="preserve"><value>Phone</value></data>
   <data name="phone_pin_on_phone" xml:space="preserve"><value>You enter the PIN on the phone; it never reaches this computer.</value></data>
   <data name="automation_approve_phone" xml:space="preserve"><value>The card is on the phone: next, confirm on {0} and enter the PIN there.</value></data>
@@ -544,8 +545,25 @@ eSemnBun</value></data>
   <data name="phone_error_card_changed" xml:space="preserve"><value>Another card was held to the phone. Use the card shown here.</value></data>
   <data name="phone_open_settings" xml:space="preserve"><value>Open Settings</value></data>
   <data name="phone_settings_paired" xml:space="preserve"><value>Connected on {0}</value></data>
-  <data name="Token_ExperimentalTitle" xml:space="preserve"><value>USB tokens (experimental)</value></data>
-  <data name="Token_ExperimentalDetail" xml:space="preserve"><value>Sign with a compatible STISC ePass2003 or SafeNet eToken with IDPrime. Enter the PIN for each request. It won’t be saved. Other models may only be recognized.</value></data>
+  <data name="Token_ExperimentalTitle" xml:space="preserve"><value>Allow external signing software</value></data>
+  <data name="Token_ExperimentalDetail" xml:space="preserve"><value>Turn on to choose a client below. Turning off clears those choices. Built-in USB support and MPass are separate.</value></data>
+  <data name="Token_NativeTitle" xml:space="preserve"><value>USB tokens</value></data>
+  <data name="Token_NativeDetail" xml:space="preserve"><value>Enable direct support for compatible ePass2003 and SafeNet eToken IDPrime profiles. Choose the signing certificate before continuing.</value></data>
+  <data name="Token_SettingsDetail" xml:space="preserve"><value>Manage USB token support and saved PINs.</value></data>
+  <data name="Token_PinChangeHelpTitle" xml:space="preserve"><value>How to change the PIN</value></data>
+  <data name="Token_PinChangeHelpDetail" xml:space="preserve"><value>Use the issuer-approved desktop token manager and follow the issuer’s PIN policy. eSemnBun does not change USB token PINs. In-app PIN change is available for supported eID cards.</value></data>
+  <data name="Token_PinChangeHelpSettingsDetail" xml:space="preserve"><value>Use issuer-approved desktop software and update saved PINs on every device.</value></data>
+  <data name="Token_PinChangeHelpEpass" xml:space="preserve"><value>For ePass2003, follow your issuer’s instructions for changing the user PIN.</value></data>
+  <data name="Token_PinChangeHelpSafenet" xml:space="preserve"><value>For SafeNet, confirm which PIN role your certificate uses before changing it: user PIN or signature PIN.</value></data>
+  <data name="Token_PinChangeHelpSafenetUser" xml:space="preserve"><value>This certificate uses the SafeNet user PIN. Follow your issuer’s instructions for changing that PIN.</value></data>
+  <data name="Token_PinChangeHelpSafenetSignature" xml:space="preserve"><value>This certificate uses the SafeNet signature PIN. Follow your issuer’s instructions for changing that PIN.</value></data>
+  <data name="Token_PinChangeHelpLinked" xml:space="preserve"><value>Some SafeNet profiles link the user and signature PINs. Confirm with the issuer which PINs will change.</value></data>
+  <data name="Token_PinChangeHelpSaved" xml:space="preserve"><value>After the change, remove affected entries in Settings → Cards and devices → USB tokens → Saved token PINs. Do this on every device where you saved the PIN. Enter the new PIN when signing and save it again if you choose.</value></data>
+  <data name="Token_ManageSavedPins" xml:space="preserve"><value>Manage saved token PINs</value></data>
+  <data name="Token_SupportSection" xml:space="preserve"><value>USB token support</value></data>
+  <data name="Token_SavedPinsTitle" xml:space="preserve"><value>Saved token PINs</value></data>
+  <data name="Token_SavedPinsEmpty" xml:space="preserve"><value>No saved token PINs. Save a PIN after successful signing.</value></data>
+  <data name="Token_InstalledClientsSection" xml:space="preserve"><value>Installed client software</value></data>
   <data name="Token_SigningCertificates" xml:space="preserve"><value>Signing certificates</value></data>
   <data name="Token_ChooseCertificate" xml:space="preserve"><value>Choose a signing certificate</value></data>
   <data name="Token_EpassPinHint" xml:space="preserve"><value>ePass2003 PIN (4–16 characters)</value></data>
@@ -554,15 +572,24 @@ eSemnBun</value></data>
   <data name="Token_SafenetPinDescription" xml:space="preserve"><value>Enter your SafeNet user PIN using 4–16 digits. An incorrect PIN costs one attempt.</value></data>
   <data name="Token_SafenetSignaturePinHint" xml:space="preserve"><value>SafeNet signature PIN (4–16 digits)</value></data>
   <data name="Token_SafenetSignaturePinDescription" xml:space="preserve"><value>This certificate uses a separate PIN for signing. Enter your 4–16 digit SafeNet signature PIN. An incorrect PIN costs one attempt.</value></data>
-  <data name="Token_SafenetSignaturePinSingle" xml:space="preserve"><value>This key requires a fresh PIN for each document. Sign one document at a time.</value></data>
-  <data name="Token_SafenetClientTitle" xml:space="preserve"><value>Use SafeNet Authentication Client</value></data>
-  <data name="Token_SafenetClientDetail" xml:space="preserve"><value>Use the installed SafeNet client for the original eToken 5110. This setting installs nothing. Compatible IDPrime tokens still work directly.</value></data>
+  <data name="Token_SafenetSignaturePinSingle" xml:space="preserve"><value>This key signs one document at a time.</value></data>
+  <data name="Token_SafenetClientTitle" xml:space="preserve"><value>SafeNet Authentication Client</value></data>
+  <data name="Token_SafenetClientDetail" xml:space="preserve"><value>For the original eToken 5110 Java. For IDPrime, use built-in USB support.</value></data>
+  <data name="Token_MpassSacTitle" xml:space="preserve"><value>MPass with installed SafeNet software</value></data>
+  <data name="Token_MpassSacDetail" xml:space="preserve"><value>To sign in to MPass with a supported IDPrime MD 940, install the SafeNet Authentication Client recommended by your issuer and enable USB tokens. You can save the client PIN separately after a verified signature. Each sign-in still needs approval and protected unlocking. PDF signing stays native.</value></data>
+  <data name="Token_MpassSacPinSource" xml:space="preserve"><value>MPass uses SafeNet Authentication Client. Confirm which PIN the client requires before continuing. Its saved PIN is separate from native signing PINs. Each sign-in needs a new approval and protected unlocking when using a saved PIN. Website trust does not apply.</value></data>
+  <data name="Token_MpassSacPinLabel" xml:space="preserve"><value>SafeNet Authentication Client PIN</value></data>
+  <data name="Token_MpassSacPinHint" xml:space="preserve"><value>Enter 4–16 digits. This PIN may differ from the one you use to sign PDFs. If unsure, cancel. An incorrect PIN costs one attempt.</value></data>
+  <data name="Token_MpassSacUnavailable" xml:space="preserve"><value>A compatible SafeNet provider is unavailable. Use issuer-approved SafeNet Authentication Client for this app’s architecture and enable the MPass option under USB tokens. No PIN attempt was made.</value></data>
+  <data name="Token_MpassSacPinAttemptsLow" xml:space="preserve"><value>SafeNet reported a low PIN attempt count. No PIN was sent. Check with the issuer before trying again.</value></data>
+  <data name="Token_MpassSacUnknown" xml:space="preserve"><value>The token may have received the PIN. Stop and check the token before another attempt.</value></data>
   <data name="Token_SafenetClientPinHint" xml:space="preserve"><value>SafeNet Token Password (4–64 characters)</value></data>
   <data name="Token_SafenetClientPinDescription" xml:space="preserve"><value>Enter your SafeNet user PIN (Token Password) using 4–64 printable ASCII characters. An incorrect PIN costs one attempt.</value></data>
-  <data name="Token_CryptoMateClientTitle" xml:space="preserve"><value>Use the ACS client for CryptoMate64</value></data>
-  <data name="Token_CryptoMateClientDetail" xml:space="preserve"><value>Signing requires a compatible ACS client already installed on this computer. Enter your token PIN for each document.</value></data>
+  <data name="Token_CryptoMateClientTitle" xml:space="preserve"><value>ACS client for CryptoMate64</value></data>
+  <data name="Token_CryptoMateClientDetail" xml:space="preserve"><value>Requires a compatible ACOS5-64 client from your issuer.</value></data>
   <data name="Token_CryptoMateClientPinHint" xml:space="preserve"><value>CryptoMate64 user PIN</value></data>
-  <data name="Token_CryptoMateClientPinDescription" xml:space="preserve"><value>Enter the CryptoMate64 user PIN specified by your issuer. An incorrect PIN costs one attempt.</value></data>
+  <data name="Token_CryptoMateClientPinDescription" xml:space="preserve"><value>Enter the CryptoMate64 client PIN specified by your issuer using 4–64 printable ASCII characters. An incorrect PIN costs one attempt.</value></data>
+  <data name="Token_ClientPinNoSave" xml:space="preserve"><value>Enter the PIN for each document. It won’t be saved.</value></data>
   <data name="Token_EpassPinUnknown" xml:space="preserve"><value>Communication with the token was lost. If you entered a PIN, an attempt may have been used. Check the token before trying again.</value></data>
   <data name="Error_UnsupportedToken" xml:space="preserve"><value>USB token recognized. This operation is unavailable for this token.</value></data>
   <data name="BridgeName_Blocked" xml:space="preserve"><value>The router’s DNS Rebind Protection blocks browsers</value></data>
@@ -629,11 +656,11 @@ eSemnBun</value></data>
   <data name="card_pin_saved" xml:space="preserve"><value>Saved</value></data>
   <data name="card_pin_not_saved" xml:space="preserve"><value>Not saved</value></data>
   <data name="card_add" xml:space="preserve"><value>Add card</value></data>
-  <data name="card_sources_hint" xml:space="preserve"><value>Use a card reader or your phone.</value></data>
+  <data name="card_sources_hint" xml:space="preserve"><value>Use a card reader, USB token or your phone.</value></data>
   <data name="card_phone_match" xml:space="preserve"><value>Select this same card in eSemnBun on your phone.</value></data>
   <data name="card_phone_no_import" xml:space="preserve"><value>This phone can’t share card details. Use a card reader instead.</value></data>
   <data name="card_phone_failed" xml:space="preserve"><value>Couldn’t add the card. Check your phone connection and try again.</value></data>
-  <data name="card_switch_reader" xml:space="preserve"><value>Use card reader</value></data>
+  <data name="card_switch_reader" xml:space="preserve"><value>Use a reader or USB token</value></data>
   <data name="card_reader_wait_insert" xml:space="preserve"><value>Leave the card in the reader until it appears here.</value></data>
   <data name="card_preview" xml:space="preserve"><value>Preview</value></data>
   <data name="card_add_details" xml:space="preserve"><value>Add details</value></data>
@@ -825,4 +852,17 @@ eSemnBun</value></data>
   <data name="file_signed_by" xml:space="preserve"><value>Signed by {0}</value></data>
   <data name="file_extended_after_signing" xml:space="preserve"><value>data added after signing</value></data>
   <data name="file_no_signature" xml:space="preserve"><value>No recognized signature</value></data>
+  <data name="Token_UserPin" xml:space="preserve"><value>User PIN</value></data>
+  <data name="Token_SignaturePin" xml:space="preserve"><value>Signature PIN</value></data>
+  <data name="Token_SavedPin" xml:space="preserve"><value>Saved PIN · Windows Hello</value></data>
+  <data name="Token_SavedPinReference" xml:space="preserve"><value>Certificate SHA-256 {0}</value></data>
+  <data name="Token_PinSaveHint" xml:space="preserve"><value>Enter this token’s existing PIN. It is saved on this device only after a verified signature and requires Windows Hello when signing. This does not change the token PIN.</value></data>
+  <data name="Pin_Description" xml:space="preserve"><value>Enter 4–8 digits. An incorrect PIN costs one attempt.</value></data>
+  <data name="Pin_FormatError" xml:space="preserve"><value>Check the PIN format above. No PIN was sent.</value></data>
+  <data name="token_options" xml:space="preserve"><value>Token options</value></data>
+  <data name="Token_ProviderPinRole" xml:space="preserve"><value>Installed client PIN</value></data>
+  <data name="Token_ProviderPinSaveHint" xml:space="preserve"><value>Save this client PIN only after a verified signature. Reuse requires a new approval and Windows Hello. It is separate from native token PINs and does not change the token PIN.</value></data>
+  <data name="Token_PinStorageUnavailable" xml:space="preserve"><value>Secure PIN storage is unavailable. Enter the PIN for this request; it will not be saved.</value></data>
+  <data name="Token_DownloadSafeNet" xml:space="preserve"><value>SafeNet downloads · GlobalSign</value></data>
+  <data name="Token_DownloadCryptoMate" xml:space="preserve"><value>CryptoMate64 downloads · STISC</value></data>
 </root>

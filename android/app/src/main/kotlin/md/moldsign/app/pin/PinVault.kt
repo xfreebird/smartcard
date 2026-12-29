@@ -9,6 +9,9 @@ import androidx.datastore.preferences.preferencesDataStore
 import androidx.fragment.app.FragmentActivity
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
+import md.moldsign.core.CertificateSummary
 import java.nio.ByteBuffer
 import java.nio.CharBuffer
 import javax.crypto.Cipher
@@ -18,20 +21,26 @@ import javax.crypto.spec.GCMParameterSpec
 internal val Context.pinStore by preferencesDataStore(name = "pin_vault")
 
 /**
- * PinVault (docs/09 §3.5, AND-06): the PIN QSCD encrypted with an AES-256-GCM key that lives in the
+ * PinVault (docs/09 §3.5, AND-06): the selected credential’s PIN encrypted with an AES-256-GCM key that lives in the
  * Android Keystore and needs user authentication for EVERY use (BiometricPrompt + CryptoObject).
- * Only the ciphertext (IV ‖ ct, Base64) is stored, in DataStore, keyed by the card certificate SHA-1,
- * so another card never receives this card's PIN. The PIN is never logged.
+ * Only the ciphertext (IV ‖ ct, Base64) is stored in DataStore. eID accounts keep the certificate SHA-1;
+ * native USB accounts bind the full certificate SHA-256, family and PIN role. The PIN is never logged.
  *
  * Local reader/NFC signing uses [save] after a successful document signature, [load] from the shared
- * consent dialog and [delete] on CardError.WrongPin. Device-credential fallback remains future work.
+ * consent dialog and [delete] after a rejected, blocked or uncertain PIN outcome. Device-credential fallback remains future work.
  */
 class PinVault(context: Context) {
     private val appContext = context.applicationContext
 
     private val key = AuthenticatedKey(appContext, KEY_ALIAS)
+    private val tokenIdentities = SavedTokenIdentities(appContext)
+    internal val tokens = tokenIdentities.cards
 
     fun isAvailable(): Boolean = key.isAvailable()
+
+    /** Capture before presenting a PIN/biometric prompt or awaiting any credential operation. */
+    internal fun authorizeSave(): (String) -> Boolean = saves.authorize()
+    internal fun revokeSave(account: String) = saves.revoke(account)
 
     /** Account keys are available even if the reader is unplugged or older certificate metadata is missing. */
     val accounts = appContext.pinStore.data.map { records ->
@@ -40,70 +49,148 @@ class PinVault(context: Context) {
         }.toSet()
     }
 
-    /** Encrypts and stores [pin] after a biometric confirmation. Returns false if the user cancelled. */
-    suspend fun save(activity: FragmentActivity, certId: String, pin: CharArray, title: String, subtitle: String): Boolean {
+    /** Store USB public metadata separately from the eID/NFC directory, only after authenticated saving. */
+    internal suspend fun save(activity: FragmentActivity, certificate: CertificateSummary, pin: CharArray,
+                              title: String, subtitle: String, approval: (String) -> Boolean = { true }): Boolean {
+        val account = certificate.pinAccountId ?: return false
+        return saveRecord(activity, account, pin, title, subtitle, approval, certificate)
+    }
+
+    internal suspend fun load(activity: FragmentActivity, certificate: CertificateSummary,
+                              title: String, subtitle: String, approval: (String) -> Boolean = { true }): CharArray? =
+        certificate.pinAccountId?.let { loadRecord(activity, it, title, subtitle, approval) }
+
+    /** Encrypts and stores [pin] after a biometric confirmation. Returns false if cancelled or revoked. */
+    suspend fun save(activity: FragmentActivity, certId: String, pin: CharArray, title: String, subtitle: String,
+                     approval: (String) -> Boolean = { true }): Boolean =
+        saveRecord(activity, certId, pin, title, subtitle, approval)
+
+    private suspend fun saveRecord(activity: FragmentActivity, account: String, pin: CharArray, title: String,
+                                   subtitle: String, approval: (String) -> Boolean = { true },
+                                   certificate: CertificateSummary? = null): Boolean {
+        val started = authorizeSave()
+        if (!started(account) || !approval(account)) return false
         val cipher = Cipher.getInstance(TRANSFORMATION).apply { init(Cipher.ENCRYPT_MODE, key.getOrCreate()) }
+        if (!started(account) || !approval(account)) return false
         val authed = key.authenticate(activity, cipher, title, subtitle) ?: return false
-        authed.updateAAD(pinRecordBinding(certId))
+        if (!started(account) || !approval(account)) return false
+        authed.updateAAD(pinRecordBinding(account))
         val plain = encodeUtf8(pin)
         try {
             val ct = authed.doFinal(plain)
             val blob = authed.iv + ct
-            appContext.pinStore.edit {
-                it[prefKey(certId)] = Base64.encodeToString(blob, Base64.NO_WRAP)
-                it.remove(stringPreferencesKey("pin_$certId"))
+            return mutations.withLock {
+                if (!started(account) || !approval(account)) return@withLock false
+                appContext.pinStore.edit {
+                    it[prefKey(account)] = Base64.encodeToString(blob, Base64.NO_WRAP)
+                    it.remove(stringPreferencesKey("pin_$account"))
+                }
+                // Deletion can be requested while DataStore suspends. It takes effect before any late metadata save.
+                if (!started(account) || !approval(account)) {
+                    appContext.pinStore.edit { it.remove(prefKey(account)) }
+                    return@withLock false
+                }
+                certificate?.let(tokenIdentities::save)
+                true
             }
-            return true
         } finally {
             plain.fill(0)
         }
     }
 
     /** Decrypts the stored PIN after a biometric confirmation; null if none, cancelled, or the key was invalidated. */
-    suspend fun load(activity: FragmentActivity, certId: String, title: String, subtitle: String): CharArray? {
+    suspend fun load(activity: FragmentActivity, certId: String, title: String, subtitle: String): CharArray? =
+        loadRecord(activity, certId, title, subtitle)
+
+    private suspend fun loadRecord(activity: FragmentActivity, certId: String, title: String, subtitle: String,
+                                   approval: (String) -> Boolean = { true }): CharArray? {
+        val started = authorizeSave()
+        val current = { account: String -> started(account) && approval(account) }
+        if (!current(certId)) return null
         val stored = appContext.pinStore.data.first()[prefKey(certId)] ?: return null
+        if (!current(certId)) return null
         val blob = try { Base64.decode(stored, Base64.NO_WRAP) } catch (_: IllegalArgumentException) {
-            delete(certId)
+            discardInvalidRecord(certId, stored, current)
             return null
         }
         if (blob.size < IV_SIZE + 16) {
-            delete(certId)
+            discardInvalidRecord(certId, stored, current)
             return null
         }
         val cipher = Cipher.getInstance(TRANSFORMATION)
         try {
             cipher.init(Cipher.DECRYPT_MODE, key.getOrCreate(), GCMParameterSpec(128, blob, 0, IV_SIZE))
         } catch (e: KeyPermanentlyInvalidatedException) {
-            // New biometric enrolled: the key is gone for good, so are the stored PINs.
-            deleteAll()
+            // New biometric enrolled: clear only if this lookup still owns authority over the current key.
+            mutations.withLock { if (current(certId)) clearAllRecordsAndKey() }
             return null
         }
+        if (!current(certId)) return null
         val authed = key.authenticate(activity, cipher, title, subtitle) ?: return null
+        if (!current(certId)) return null
         authed.updateAAD(pinRecordBinding(certId))
         val plain = try {
             authed.doFinal(blob, IV_SIZE, blob.size - IV_SIZE)
         } catch (_: javax.crypto.AEADBadTagException) {
             // Corrupted or moved records must never become a PIN attempt on another card.
-            delete(certId)
+            discardInvalidRecord(certId, stored, current)
             return null
         }
         return try {
-            decodeUtf8(plain)
+            if (current(certId)) decodeUtf8(plain) else null
         } finally {
             plain.fill(0)
         }
     }
 
+    /** A stale failed lookup must not erase a newer encrypted record or its public token metadata. */
+    internal suspend fun discardInvalidRecord(account: String, expected: String,
+                                             approval: (String) -> Boolean): Boolean = mutations.withLock {
+        if (!approval(account)) return@withLock false
+        var removed = false
+        appContext.pinStore.edit { records ->
+            if (approval(account) && records[prefKey(account)] == expected) {
+                records.remove(prefKey(account))
+                records.remove(stringPreferencesKey("pin_$account"))
+                removed = true
+            }
+        }
+        if (removed) {
+            tokenIdentities.delete(account)
+            revokeSave(account)
+        }
+        removed
+    }
+
     suspend fun delete(certId: String) {
-        appContext.pinStore.edit {
-            it.remove(prefKey(certId))
-            it.remove(stringPreferencesKey("pin_$certId"))
+        revokeSave(certId)
+        mutations.withLock {
+            tokenIdentities.delete(certId)
+            appContext.pinStore.edit {
+                it.remove(prefKey(certId))
+                it.remove(stringPreferencesKey("pin_$certId"))
+            }
+            // Also reject approvals issued while deletion was waiting for the store.
+            revokeSave(certId)
         }
     }
 
     suspend fun deleteAll() {
-        appContext.pinStore.edit { it.clear() }
-        key.delete()
+        saves.revokeAll()
+        mutations.withLock { clearAllRecordsAndKey() }
+    }
+
+    /** Caller holds [mutations]; key invalidation and explicit DeleteAll use the same serialized cleanup. */
+    private suspend fun clearAllRecordsAndKey() {
+        saves.revokeAll()
+        tokenIdentities.deleteAll()
+        try {
+            appContext.pinStore.edit { it.clear() }
+            key.delete()
+        } finally {
+            // A save waiting on biometrics may have acquired the former key during deletion.
+            saves.revokeAll()
+        }
     }
 
     // V1 records are unbound. Only replace them after signing or explicit PIN setup.
@@ -120,6 +207,9 @@ class PinVault(context: Context) {
     }
 
     private companion object {
+        // Multiple app compositions still share the one DataStore and its revocation boundary in this process.
+        val saves = PinSaveRevocations()
+        val mutations = Mutex()
         const val PIN_PREFIX = "pin_v2_"
         const val KEY_ALIAS = "moldsign.pinvault.v1"
         const val TRANSFORMATION = "AES/GCM/NoPadding"

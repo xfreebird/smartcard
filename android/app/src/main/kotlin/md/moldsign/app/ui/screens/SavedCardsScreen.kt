@@ -39,6 +39,7 @@ import kotlinx.coroutines.launch
 import md.moldsign.app.R
 import md.moldsign.app.hostActivity
 import md.moldsign.app.presentation.MainViewModel
+import md.moldsign.app.pin.TokenPinIdentity
 import md.moldsign.core.CertificateSummary
 
 @Composable
@@ -52,8 +53,9 @@ internal fun SavedCardsScreen(vm: MainViewModel, onBack: () -> Unit) {
     val primary = if (demo) cards.firstOrNull()?.sha1Hex else vm.defaultCardId.collectAsStateWithLifecycle().value
     val pins = if (demo) emptySet() else vm.savedPinIds.collectAsStateWithLifecycle().value
     val photos = if (demo) cards.map { it.sha1Hex }.toSet() else vm.savedDetailIds.collectAsStateWithLifecycle().value
-    val unmatched = (pins + photos) - cards.map { it.sha1Hex }.toSet()
-    val empty = cards.isEmpty() && unmatched.isEmpty()
+    val tokenAccounts = pins.filter { TokenPinIdentity.parse(it) != null }.toSet()
+    val unmatched = (pins + photos) - cards.map { it.sha1Hex }.toSet() - tokenAccounts
+    val empty = cards.isEmpty() && tokenAccounts.isEmpty() && unmatched.isEmpty()
     var removeUnmatched by remember { mutableStateOf<String?>(null) }
     var selected by remember { mutableStateOf<String?>(null) }
     var open by remember { mutableStateOf(false) }
@@ -112,6 +114,7 @@ internal fun SavedCardsScreen(vm: MainViewModel, onBack: () -> Unit) {
                     }
                 }
             }
+            if (!demo) SavedTokenPinRows(vm)
             // Older versions could save a PIN before the public certificate was recorded.
             // Keep it manageable until that same certificate is read through either transport.
             unmatched.forEach { id ->
@@ -195,7 +198,7 @@ private fun CardDialog(vm: MainViewModel, initialId: String?, startReading: Bool
     }
 }
 
-private enum class Removal(val label: Int, val hint: Int) {
+internal enum class Removal(val label: Int, val hint: Int) {
     Card(R.string.eidui_remove, R.string.eidui_remove_hint),
     Photo(R.string.eidui_preview_delete, R.string.eidui_delete),
     Pin(R.string.eidui_pin_remove, R.string.eidui_pin_remove_hint),
@@ -219,13 +222,13 @@ private fun ColumnScope.ManageCard(vm: MainViewModel, card: CertificateSummary, 
     val enabled = !busy && !status.busy && !vm.demoMode
     val scope = rememberCoroutineScope()
 
-    fun authenticate(pin: CharArray? = null) {
+    fun authenticate(pin: CharArray? = null, approval: (String) -> Boolean = { false }) {
         error = 0
         busy = true
         scope.launch {
             try {
                 val ok = activity != null && if (pin == null) vm.unlockDetails(activity, id)
-                    else vm.setCardPin(activity, id, pin)
+                    else vm.setCardPin(activity, id, pin, approval)
                 if (!ok) error = if (pin == null) R.string.eidui_preview_failed else R.string.eidui_failed_save
             } catch (e: CancellationException) {
                 throw e
@@ -319,9 +322,12 @@ private fun ColumnScope.ManageCard(vm: MainViewModel, card: CertificateSummary, 
         Spacer(Modifier.width(8.dp))
         Text(stringResource(R.string.eidui_remove), textAlign = TextAlign.Center)
     }
-    if (pinPrompt) SavePinDialog(onDismiss = { pinPrompt = false }) { pin ->
-        pinPrompt = false
-        authenticate(pin)
+    if (pinPrompt) {
+        val approval = remember(vm, id) { vm.pinSaveAuthority() }
+        SavePinDialog(onDismiss = { pinPrompt = false }) { pin ->
+            pinPrompt = false
+            authenticate(pin, approval)
+        }
     }
     confirm?.let { action ->
         ConfirmRemoval(action, enabled, onDismiss = { confirm = null }) {
@@ -335,11 +341,17 @@ private fun ColumnScope.ManageCard(vm: MainViewModel, card: CertificateSummary, 
 }
 
 @Composable
-private fun ConfirmRemoval(action: Removal, enabled: Boolean, onDismiss: () -> Unit, onConfirm: () -> Unit) {
+internal fun ConfirmRemoval(action: Removal, enabled: Boolean, detail: String? = null, hint: Int = action.hint,
+                            onDismiss: () -> Unit, onConfirm: () -> Unit) {
     AlertDialog(
         onDismissRequest = onDismiss,
         title = { Text(stringResource(action.label)) },
-        text = { Text(stringResource(action.hint)) },
+        text = {
+            Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                detail?.let { Text(it) }
+                Text(stringResource(hint))
+            }
+        },
         confirmButton = {
             TextButton(onClick = {
                 onDismiss()

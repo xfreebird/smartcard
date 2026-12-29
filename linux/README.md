@@ -58,12 +58,14 @@ Plan items: LNX-06…LNX-15, UX-01, UX-02, UX-07, UX-09…UX-12 in [`../PLAN.md`
   (`AdwAlertDialog`, destructive); signed documents stay on disk.
 * GNOME HIG: `AdwToast` for outcomes ("Document semnat" · "Arată"), one suggested-action pill (Semnează),
   `AdwPreferencesDialog`, `AdwAlertDialog` for PIN and consent, `AdwBanner` only for the bridge's busy ports.
-* **Preferences.** Demo mode comes first. Signing groups Cards and readers (with live connection or holder
-  status) with Saved PINs. Both open focused native dialogs; closing returns to the same Preferences
+* **Preferences.** Demo mode comes first. Cards and devices groups Card (with live connection or holder
+  status), USB tokens and Saved cards. These open focused native dialogs; closing returns to the same Preferences
   position. Card management keeps the actual card artwork and carousel, puts the selected card's PIN
   status before its certificate, and folds troubleshooting into a disclosure. Saved PINs shows connected
   identities with individual trash actions plus the existing confirmed delete-all action; deleting another
-  card's saved PIN does not change the signing selection. Signature reason follows (the text written into PDF
+  card's saved PIN does not change the signing selection. USB tokens has the canonical native support switch,
+  saved token PINs (including disconnected entries) and a separate experimental installed-client section;
+  it contains no eID photo-preview unlock controls. Signature reason follows (the text written into PDF
   signatures made in the app). Appearance and background behavior remain inline; browser compatibility and
   HTTPS identity import are under Technical details. Diagnostics (the log switch, "Save log…", "Delete log",
   "Device report…") comes before About, which opens the native dialog.
@@ -430,15 +432,25 @@ Swift imports the GTK headers directly. The helper layer only fills the gaps the
   queues; UI state lives on the GTK thread. The core serializes card access (one card operation at a time).
 * **Reader monitor (LNX-08).** Polls `PCSCTransport.readerStates()` every second without connecting.
   When a card appears, it reads the certificate without a PIN so the UI can greet the holder.
-* **USB tokens (experimental).** Native support starts on. Switch it off or back on in **Preferences → Diagnostics**.
-  The app keeps your choice. The installed SafeNet and ACS clients each require a separate opt-in.
-  Choose **Card reader** on the Sign page.
-  A compatible STISC ePass2003 appears by name with a USB key illustration. If it holds several eligible
-  signing certificates, choose one under the token using its expiry and SHA-256 fingerprint. A single eligible
-  certificate is selected automatically. Review the certificate and enter
-  the token PIN in eSemnBun for each request. The entry accepts 4–16 printable ASCII characters and never
-  uses GNOME Keyring. A local batch prompts once and stops at the first error. A lost connection can still
-  cost an attempt. Check the device before starting a new request. See [the supported profile and limitations](../docs/epass2003.md).
+* **USB tokens.** Compatible STISC ePass2003 and SafeNet IDPrime tokens work directly, independently of
+  the optional installed-client switches in **Preferences → Cards and devices → USB tokens**. The stable **USB tokens** switch
+  starts on for a new installation and preserves an existing disabled USB-token choice on upgrade. Choose **Card reader or USB token**
+  on Sign. A supported token appears by name with a USB-key illustration. If it holds several eligible signing
+  certificates, choose one using its expiry and SHA-256 fingerprint. A single eligible certificate is selected
+  automatically. ePass2003 accepts 4–16 printable ASCII characters; native SafeNet accepts 4–16 ASCII digits and
+  distinguishes the user PIN from the dedicated signature PIN. A local batch prompts once and stops at the
+  first token error. The SafeNet signature-PIN role permits only one document per operation.
+  **Remember PIN** saves the PIN in Secret Service only after a successful signature. Every reuse needs the
+  existing local confirmation or browser/agent approval. Token accounts bind the full certificate SHA-256,
+  native family and PIN role, never an eID account. A refused PIN or uncertain authentication outcome clears
+  that token credential. Deleting one PIN or all PINs revokes pending Remember choices, including a signature
+  that is still completing; a late result cannot restore its keyring entry or display metadata. A native token
+  command already underway may finish, but remaining local or agent batch documents cannot reuse its cached PIN
+  after deletion. A lost connection
+  can still cost an attempt; no token operation is retried automatically.
+  Public display metadata is separate in `token-pins.json`; the PIN stays in Secret Service. **USB tokens** and **Saved cards** can
+  remove entries for disconnected tokens too. Installed SafeNet/ACS clients retain separate opt-ins and fresh
+  manual PIN entry. See [ePass2003](../docs/epass2003.md) and [SafeNet](../docs/safenet.md) for supported profiles.
 * **eID PIN (LNX-10).** The PIN dialog takes 4–8 digits and shows the remaining attempts. "Ține minte PIN-ul"
   stores the PIN in the Secret Service, keyed by the certificate SHA-1, and only after the card accepted it.
   A wrong or blocked PIN deletes the stored one. The app never retries it automatically.
@@ -447,8 +459,8 @@ Swift imports the GTK headers directly. The helper layer only fills the gaps the
   another consent dialog. An unlocked keyring can therefore allow silent signing. If neither
   source supplies the PIN, GNOME asks for it. A portal can continue a batch only after a successful
   first poll with `keep_pin_session=1` for the same origin and card. A batch lasts at most five
-  minutes and cannot extend a trust window. Each USB token request needs fresh consent and
-  a PIN entered in eSemnBun, even from a trusted site. A page PIN or browser batch cannot
+  minutes and cannot extend a trust window. Each USB token request needs fresh local consent,
+  even when its bound PIN is saved. Installed clients still require fresh manual PIN entry. A page PIN or browser batch cannot
   authorize a USB token. For a paired phone, the phone handles web
   approval and PIN entry. When the vendor suite holds 18480/18443, a banner offers "Reîncearcă".
 * **Background (LNX-12).** With the bridge running and "Rulează în fundal" on, closing the window hides it,
@@ -517,16 +529,18 @@ Use `get_job` to obtain the absolute `output_path` for each saved file when avai
 
 Preferences now include system/light/dark appearance, Romanian/English/Russian language selection
 (restart to rebuild the window in the selected language), deleting this application's saved PINs
-including absent cards, and showing the window after a card insertion. Insertion activation requires
+including absent cards and native tokens, and showing the window after a card or USB-token insertion. Insertion activation requires
 the app to remain running; enable background mode before closing the window. It never verifies a PIN.
-The default does not bring the app forward when a card is inserted.
+The default does not bring the app forward when a card or token is inserted.
 
 Enable **Start at login** to keep the utility available after signing in. It starts quietly with
-`--background`; **Show application on card insertion** controls whether an insertion presents the
+`--background`; **Show application on card or USB token insertion** controls whether an insertion presents the
 window. Both options default off. Login registration uses an XDG user autostart entry on native Linux
 and the Background portal inside Flatpak. A denied portal request leaves the option off; disabling it
 removes only this app's login registration. The app never runs a privileged daemon or stores a PIN in
-the startup entry. Enabling login startup also enables background mode.
+the startup entry. Enabling login startup also enables background mode. Once the process has quit, attachment alone
+does not start it: the current native and Flatpak paths provide user-session login startup and a running-app
+PC/SC monitor, rather than an OS device-activation service.
 
 **Show the window when the app starts** (on by default) decides what a plain start does. Off, the app starts
 in the background, with the same notification as after closing the window, and starting it again shows the

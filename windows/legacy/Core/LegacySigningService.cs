@@ -17,6 +17,7 @@ public sealed partial class LegacySigningService
     private readonly byte[] _issuer;
     private readonly byte[] _root;
     private volatile bool _tokens, _safeNet, _acs;
+    private volatile bool _nativeTokens = true;
 
 #if NET10_0_OR_GREATER
     [System.Runtime.Versioning.SupportedOSPlatform("windows")]
@@ -46,6 +47,7 @@ public sealed partial class LegacySigningService
     }
 
     public bool ExperimentalTokens { get => _tokens; set => _tokens = value; }
+    public bool NativeTokensEnabled { get => _nativeTokens; set => _nativeTokens = value; }
     public bool SafeNetClientEnabled { get => _safeNet; set => _safeNet = value; }
     public bool CryptoMateClientEnabled { get => _acs; set => _acs = value; }
     public Action<SigningStep>? Progress { get; set; }
@@ -79,7 +81,11 @@ public sealed partial class LegacySigningService
     private void RequireEnabled(TokenFamily? family)
     {
         if (family is null) return;
-        if (!_tokens || (family == TokenFamily.SafeNetJava && !_safeNet) ||
+        if (family is TokenFamily.EPass2003 or TokenFamily.IdPrime)
+        {
+            if (!_nativeTokens) throw Unsupported();
+        }
+        else if (!_tokens || (family == TokenFamily.SafeNetJava && !_safeNet) ||
             (family == TokenFamily.CryptoMate64 && !_acs)) throw Unsupported();
     }
 
@@ -131,10 +137,10 @@ public sealed partial class LegacySigningService
                 switch (family)
                 {
                     case TokenFamily.EPass2003 when EPass2003Card.Matches(atr):
-                        token = new EPass2003Card(transport, _tokens, _issuer, _root);
+                        token = new EPass2003Card(transport, _nativeTokens, _issuer, _root);
                         break;
                     case TokenFamily.IdPrime when IDPrimeCard.Matches(atr):
-                        token = new IDPrimeCard(transport, _tokens, _issuer, _root);
+                        token = new IDPrimeCard(transport, _nativeTokens, _issuer, _root);
                         break;
                     case TokenFamily.SafeNetJava:
                     case TokenFamily.CryptoMate64:
@@ -172,8 +178,8 @@ public sealed partial class LegacySigningService
         ArgumentNullException.ThrowIfNull(selected);
         ArgumentNullException.ThrowIfNull(consent);
         cancellation.ThrowIfCancellationRequested();
-        // Only explicit portal XAdES requests on the eID may use its legacy XML algorithm.
-        var legacyXml = xadesAlgorithm == "SHA-1" && selected.Family is null &&
+        // The portal's legacy XML algorithm is supported by eID and native ePass2003 only.
+        var legacyXml = xadesAlgorithm == "SHA-1" && selected.Family is (null or TokenFamily.EPass2003) &&
             options.Format is LegacySignatureFormat.XadesBes or LegacySignatureFormat.XadesT or LegacySignatureFormat.XadesC;
         if (!legacyXml && xadesAlgorithm != "SHA-256")
             throw new CardException(CardErrorKind.Format, "Unsupported signing algorithm.");
@@ -188,14 +194,18 @@ public sealed partial class LegacySigningService
             byte[] SignDigest(byte[] info)
             {
                 UsbTokenTrust.ValidateDigestInfo(info, sha256Only: !legacyXml);
-                if (legacyXml && (eid is null || token != null ||
+                if (legacyXml && (!(eid != null && token == null || token?.Family == TokenFamily.EPass2003) ||
                     PhoneSigner.PhoneSignerDigestPolicy.Algorithm(info) != HashAlgorithmName.SHA1))
                     throw new CardException(CardErrorKind.Format, "Unexpected signing algorithm.");
+                var approvalVault = PinVault is { } availableVault && LegacyPinVault.IsEligible(current) ? availableVault : null;
+                var approvalEpoch = approvalVault?.BatchEpoch(current, create: true);
                 void RequireCurrent()
                 {
                     cancellation.ThrowIfCancellationRequested();
                     RequireEnabled(current.Family);
                     if (!IsCurrentlyValid(current)) throw Changed();
+                    if (approvalVault != null && (approvalEpoch == null || approvalVault.BatchEpoch(current, create: false) != approvalEpoch))
+                        throw new CardException(CardErrorKind.Cancelled, "The PIN approval was revoked.");
                 }
                 RequireCurrent();
                 string? pin;

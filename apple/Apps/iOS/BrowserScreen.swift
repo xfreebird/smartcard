@@ -80,7 +80,12 @@ struct BrowserScreen: View {
                 showHome()
             }
             .onChange(of: authentication) { _, _ in refreshAuthentication() }
-            .onDisappear { model.browserNFC.visible = false; model.browserNFC.cancel() }
+            .onChange(of: model.browserElectronicSignatureAvailable) { _, _ in synchronizeLoginAvailability() }
+            .onDisappear {
+                browser.synchronizeElectronicSignature(available: false, refresh: false)
+                model.browserNFC.visible = false
+                model.browserNFC.cancel()
+            }
             .onAppear {
                 model.browserNFC.visible = true
                 browser.synchronizeLanguage()
@@ -301,7 +306,7 @@ struct BrowserScreen: View {
                 Button { editAddress("") } label: { controlIcon(.ui_clear, "xmark.circle.fill") }
                     .accessibilityIdentifier("browser.clearAddress")
             } else if pageOpen && !addressFocused {
-                Button { browser.webView.reload() } label: { controlIcon(.ui_reload, "arrow.clockwise") }
+                Button { browser.reload() } label: { controlIcon(.ui_reload, "arrow.clockwise") }
             }
         }
         .padding(.leading, 14).padding(.trailing, pageOpen || addressFocused ? 2 : 14)
@@ -338,19 +343,19 @@ struct BrowserScreen: View {
     }
 
     private var backButton: some View {
-        Button { browser.webView.goBack() } label: { controlIcon(.ui_back, "chevron.left") }
+        Button { browser.goBack() } label: { controlIcon(.ui_back, "chevron.left") }
             .disabled(model.demoMode || !pageOpen || !browser.canGoBack).accessibilityIdentifier("browser.back")
     }
 
     private var forwardButton: some View {
-        Button { browser.webView.goForward() } label: { controlIcon(.ui_forward, "chevron.right") }
+        Button { browser.goForward() } label: { controlIcon(.ui_forward, "chevron.right") }
             .disabled(model.demoMode || !pageOpen || !browser.canGoForward).accessibilityIdentifier("browser.forward")
     }
 
     private func pageMenu(includeForward: Bool) -> some View {
         Menu {
             if includeForward {
-                Button { browser.webView.goForward() } label: { Label(L10n.text(.ui_forward), systemImage: "chevron.right") }
+                Button { browser.goForward() } label: { Label(L10n.text(.ui_forward), systemImage: "chevron.right") }
                     .disabled(!browser.canGoForward)
             }
             if let url = browser.url {
@@ -418,6 +423,7 @@ struct BrowserScreen: View {
 
     private func openInApp(_ url: URL) {
         guard BrowserNavigationPolicy.allows(url), url.host != nil else { return }
+        synchronizeLoginAvailability()
         pageOpen = true
         browser.open(url)
     }
@@ -447,12 +453,18 @@ struct BrowserScreen: View {
 
     private func refreshAuthentication() {
         guard model.browserNFC.visible, !model.demoMode else { return }
+        synchronizeLoginAvailability(allowRefresh: false)
         let selection = authentication
         guard displayedAuthentication != selection else { return }
         let wasDisplayed = displayedAuthentication != nil
         displayedAuthentication = selection
         // Settings can change while this tab is hidden. Refresh once on return, using GET.
-        if wasDisplayed, pageOpen, let url = browser.webView.url { browser.webView.load(URLRequest(url: url)) }
+        if wasDisplayed, pageOpen { browser.refreshCurrentPage() }
+    }
+
+    private func synchronizeLoginAvailability(allowRefresh: Bool = true) {
+        browser.synchronizeElectronicSignature(available: model.browserElectronicSignatureAvailable,
+            refresh: allowRefresh && model.canChangeSigningMethod && model.pinRequest == nil && model.consentRequest == nil)
     }
 
     @MainActor
@@ -515,7 +527,9 @@ private final class PortalBrowser: NSObject, WKNavigationDelegate, WKUIDelegate 
     var loading = false
     var error: String?
     @ObservationIgnored private var navigationObservations: [NSKeyValueObservation] = []
-    private let mpassHosts: Set<String> = ["mpass.gov.md", "testmpass.gov.md", "mpass.staging.egov.md"]
+    @ObservationIgnored private var loginPolicy = MobilePortalLoginPolicy()
+    @ObservationIgnored private var electronicSignatureAvailable = false
+    private static let desktopUserAgent = "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/17.0 Safari/605.1.15"
 
     override convenience init() { self.init(configuration: WKWebViewConfiguration()) }
 
@@ -524,9 +538,6 @@ private final class PortalBrowser: NSObject, WKNavigationDelegate, WKUIDelegate 
         BrowserLocale.install(in: configuration, language: BrowserLocale.language)
         webView = WKWebView(frame: .zero, configuration: configuration)
         super.init()
-        // A redirect or POST may reach MPass before navigation preferences are applied.
-        // Set a desktop user agent from the first request so its login preserves SSO state.
-        webView.customUserAgent = "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/17.0 Safari/605.1.15"
         webView.navigationDelegate = self
         webView.uiDelegate = self
         webView.allowsBackForwardNavigationGestures = true
@@ -555,6 +566,7 @@ private final class PortalBrowser: NSObject, WKNavigationDelegate, WKUIDelegate 
         BrowserLocale.install(in: webView.configuration, language: selected)
         // Use a new GET for the visible page; never replay a form's POST body.
         if reload, let url = webView.url, ["https", "http"].contains(url.scheme?.lowercased() ?? "") {
+            restoreMobileBrowser()
             webView.load(BrowserLocale.request(URLRequest(url: url), language: selected))
         }
     }
@@ -562,17 +574,55 @@ private final class PortalBrowser: NSObject, WKNavigationDelegate, WKUIDelegate 
     func open(_ url: URL) {
         synchronizeLanguage(reload: false)
         guard BrowserNavigationPolicy.allows(url), webView.url != url else { return }
+        restoreMobileBrowser()
         self.url = url
         webView.load(BrowserLocale.request(URLRequest(url: url), language: BrowserLocale.language))
     }
 
-    /// MPass's server omits the identity-card option for mobile user agents. Request its
-    /// desktop page before navigation; unrelated sites retain WebKit's recommended mobile mode.
+    func synchronizeElectronicSignature(available: Bool, refresh: Bool) {
+        guard electronicSignatureAvailable != available else { return }
+        electronicSignatureAvailable = available
+        if !available { restoreMobileBrowser() }
+        else if refresh, !loading, let url = webView.url {
+            apply(loginPolicy.finished(url, available: true))
+        }
+    }
+
+    func reload() { restoreMobileBrowser(); webView.reload() }
+    func goBack() { restoreMobileBrowser(); webView.goBack() }
+    func goForward() { restoreMobileBrowser(); webView.goForward() }
+    func refreshCurrentPage() {
+        guard let url = webView.url else { return }
+        restoreMobileBrowser()
+        webView.load(BrowserLocale.request(URLRequest(url: url), language: language))
+    }
+
+    private func restoreMobileBrowser() {
+        loginPolicy.reset()
+        webView.customUserAgent = nil
+    }
+
+    private func apply(_ step: MobilePortalLoginPolicy.Step) {
+        switch step {
+        case .none: break
+        case .restoreStock: webView.customUserAgent = nil
+        case .requestDesktop(let url):
+            webView.customUserAgent = Self.desktopUserAgent
+            // A GET uses MPass's existing session. Never repeat the portal's POST or rewrite its challenge.
+            webView.load(BrowserLocale.request(URLRequest(url: url), language: language))
+        }
+    }
+
+    /// Only the MPass method-list refresh uses desktop mode. Its instrument page, third-party
+    /// portals and human-verification pages keep the browser's normal mobile configuration.
     func webView(_ webView: WKWebView, decidePolicyFor navigationAction: WKNavigationAction,
                  preferences: WKWebpagePreferences,
                  decisionHandler: @escaping (WKNavigationActionPolicy, WKWebpagePreferences) -> Void) {
-        let host = navigationAction.request.url?.host?.lowercased()
-        preferences.preferredContentMode = host.map(mpassHosts.contains) == true ? .desktop : .recommended
+        if navigationAction.targetFrame?.isMainFrame != false {
+            let desktop = electronicSignatureAvailable && loginPolicy.usesDesktop(for: navigationAction.request.url)
+            preferences.preferredContentMode = desktop ? .desktop : .recommended
+            webView.customUserAgent = desktop ? Self.desktopUserAgent : nil
+        }
         decisionHandler(BrowserNavigationPolicy.allows(navigationAction.request.url) ? .allow : .cancel, preferences)
     }
 
@@ -584,14 +634,21 @@ private final class PortalBrowser: NSObject, WKNavigationDelegate, WKUIDelegate 
     func webView(_ webView: WKWebView, didStartProvisionalNavigation navigation: WKNavigation!) {
         loading = true
         error = nil
+        loginPolicy.started()
     }
-    func webView(_ webView: WKWebView, didFinish navigation: WKNavigation!) { loading = false; updateNavigation() }
+    func webView(_ webView: WKWebView, didFinish navigation: WKNavigation!) {
+        loading = false
+        updateNavigation()
+        if let url = webView.url { apply(loginPolicy.finished(url, available: electronicSignatureAvailable)) }
+    }
     func webView(_ webView: WKWebView, didFail navigation: WKNavigation!, withError error: Error) {
         loading = false
+        restoreMobileBrowser()
         self.error = (error as NSError).code == NSURLErrorCancelled ? nil : L10n.text(.browser_page_unavailable)
     }
     func webView(_ webView: WKWebView, didFailProvisionalNavigation navigation: WKNavigation!, withError error: Error) {
         loading = false
+        restoreMobileBrowser()
         self.error = (error as NSError).code == NSURLErrorCancelled ? nil : L10n.text(.browser_page_unavailable)
     }
     func webView(_ webView: WKWebView, didCommit navigation: WKNavigation!) { updateNavigation() }
@@ -606,7 +663,10 @@ private final class PortalBrowser: NSObject, WKNavigationDelegate, WKUIDelegate 
     /// A portal's target=_blank links stay inside the foreground app.
     func webView(_ webView: WKWebView, createWebViewWith configuration: WKWebViewConfiguration,
                  for navigationAction: WKNavigationAction, windowFeatures: WKWindowFeatures) -> WKWebView? {
-        if navigationAction.targetFrame == nil, BrowserNavigationPolicy.allows(navigationAction.request.url) { webView.load(BrowserLocale.request(navigationAction.request, language: BrowserLocale.language)) }
+        if navigationAction.targetFrame == nil, BrowserNavigationPolicy.allows(navigationAction.request.url) {
+            restoreMobileBrowser()
+            webView.load(BrowserLocale.request(navigationAction.request, language: BrowserLocale.language))
+        }
         return nil
     }
 }

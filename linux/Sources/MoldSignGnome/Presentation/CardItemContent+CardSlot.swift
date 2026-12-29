@@ -2,6 +2,15 @@ import Foundation
 import MoldSignKit
 
 extension CardItemContent {
+    /// Each field occupies at most one paragraph. Embedded line breaks in a
+    /// certificate must not push the issuer or the validity date off the face.
+    static func tokenIdentity(holder: String, organization: String?) -> String {
+        [holder, organization].compactMap { $0 }
+            .map { $0.split(whereSeparator: \.isNewline).joined(separator: " ") }
+            .filter { !$0.isEmpty }
+            .joined(separator: "\n")
+    }
+
     init(card: CardSlot, index: Int, count: Int, busy: Bool, selected: Bool, expanded: Bool) {
         let cert = card.certificate
         let token: CardArt.USBToken? = card.tokenFamily.map { family in
@@ -17,11 +26,11 @@ extension CardItemContent {
         else if let problem = card.problem { state = .problem(problem) }
         else { state = .reading }
         face = CardArt.Face(surname: cert?.surname, givenNames: cert?.givenNames,
-            validUntil: cert?.notAfter.map(card.isUSBToken ? Format.tokenDate : Format.cardDate), issuer: cert?.issuerName,
+            validUntil: cert?.notAfter.map(Format.cardDate), issuer: cert?.issuerName,
             state: state, reader: card.reader,
             hueShift: CardArt.hueShift(sha1Hex: cert?.sha1Hex, fallback: card.reader),
             showsReader: true, reservesDisclosure: false, chosen: selected && expanded, token: token,
-            tokenHolder: card.isUSBToken ? cert.map { [$0.holder, $0.organizationName].compactMap { $0 }.joined(separator: " · ") } : nil,
+            tokenHolder: card.isUSBToken ? cert.map { Self.tokenIdentity(holder: $0.holder, organization: $0.organizationName) } : nil,
             tokenCertificateCount: card.isUSBToken ? card.availableCertificates.count : 0)
         self.selected = selected
         self.expanded = expanded

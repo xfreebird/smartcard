@@ -2,6 +2,9 @@ import Foundation
 
 /// What a bridge caller asks for: shown in the consent UI (SEC-02).
 public struct BridgeRequest: Sendable {
+    /// Local only. A delayed result cannot complete a different prompt with the same certificate.
+    public let approvalID = UUID()
+    public internal(set) var signedCertificateDER: Data?
     public enum Operation: String, Sendable { case signData, signPDF, signFile }
     public let origin: String?
     public let operation: Operation
@@ -27,6 +30,9 @@ public struct BridgeRequest: Sendable {
     /// Set from a locally discovered certificate. The website cannot opt itself into a token PIN.
     public internal(set) var isEPass2003 = false
     public internal(set) var isIDPrime = false
+    /// The local host must name the installed client and require fresh, manual consent.
+    /// Only an exact MPass login can set this. Never decoded from caller-supplied fields.
+    public internal(set) var usesIDPrimeMPassProvider = false
     public internal(set) var isSafeNetClient = false
     public internal(set) var isCryptoMateClient = false
     public var isUSBToken: Bool { isEPass2003 || isIDPrime || isSafeNetClient || isCryptoMateClient }

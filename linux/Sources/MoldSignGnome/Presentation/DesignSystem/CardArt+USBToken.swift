@@ -152,7 +152,9 @@ extension CardArt {
                                  letterSpacing: 0, maxWidth: usable, font: font) {
                 defer { g_object_unref(name.raw) }
                 pango_layout_set_wrap(name, PANGO_WRAP_WORD_CHAR)
-                pango_layout_set_height(name, -2)
+                // Pango's negative limit applies to each paragraph. Give a lone
+                // holder two lines, or reserve one each for holder and organization.
+                pango_layout_set_height(name, holder.contains("\n") ? -1 : -2)
                 var nameHeight: Int32 = 0
                 pango_layout_get_pixel_size(name, nil, &nameHeight)
                 let gap = w * 0.011

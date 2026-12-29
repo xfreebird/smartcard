@@ -24,15 +24,21 @@ In **Sign**, choose **NFC** to sign with a contactless card. Choose the document
 
 ### Sign with a USB card reader
 
-For USB, connect the reader with the appropriate [adapter](/devices), select **With a card reader** in **Sign**, and insert the card. When several cards are connected, select the intended holder before continuing.
+For USB, connect the reader with the appropriate [adapter](/devices), select **Card reader or USB token** in **Sign**, and insert the card. When several cards are connected, select the intended holder before continuing.
 
 <GuideScreenshot src="/img/guide/iphone/en/reader-sign.png" alt="The Sign screen with a USB card reader selected" steps={[{"text": "Check that the cardholder’s name appears after you insert the card.", "x": 38, "y": 24}]} />
+
+### USB tokens in 0.2.28
+
+Compatible native ePass2003 and SafeNet eToken IDPrime profiles, including compatible Fusion devices, can sign directly. Check the [profiles and limits](/devices/); a model name alone does not establish support. In **Sign**, choose **Card reader or USB token**, connect the token and select its exact signing certificate before continuing.
+
+USB tokens use this USB choice, not NFC. On iPhone or Android, NFC remains available for a compatible eID; on iPad use a compatible USB connection. Keep the token connected until signing finishes.
 
 ## Choose the identity that will sign
 
 The first card you register with a signing certificate becomes your default. Adding more cards leaves that choice unchanged. **Sign** and **Browser** use the same signing method and card.
 
-If **Sign** shows a card, check the cardholder’s name before signing. To check whether a PIN is saved or view the signing certificate, open **Settings → Signing → Saved cards** and tap a registered card. Viewing a card keeps your signing selection unchanged. NFC and USB use the same saved PIN for the same card.
+If **Sign** shows a card, check the cardholder’s name before signing. To check whether a PIN is saved or view the signing certificate, open **Settings → Cards and devices** and tap a registered card. Viewing a card keeps your signing selection unchanged. NFC and USB use the same saved PIN for the same card.
 
 <GuideScreenshot src="/img/guide/iphone/en/cards-current.png" alt="Select a connected card for signing" caption="Select a connected card for signing" steps={[{"text": "Check the signing card before continuing.", "x": 18, "y": 23}]} />
 

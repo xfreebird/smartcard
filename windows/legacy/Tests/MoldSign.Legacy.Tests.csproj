@@ -23,6 +23,10 @@
     <Compile Include="$(Fixtures)/SimulatedEPass2003.cs;$(Fixtures)/SimulatedIDPrime.cs" />
     <Compile Include="$(Fixtures)/InstalledClientProviderFixture.cs;$(Fixtures)/SafeNetClientProviderTests.cs" />
     <Compile Include="$(Fixtures)/BrowserBookmarksTests.cs" />
+    <Compile Include="$(Fixtures)/TokenPinManagementTests.cs" />
+    <Compile Include="$(Fixtures)/EidEntryPointTokenGuardsTests.cs" />
+    <Compile Include="$(Fixtures)/MpassSacOperationTests.cs" />
+    <Compile Include="$(Fixtures)/MpassSacNativeBindingTests.cs" />
     <Compile Include="$(Fixtures)/AppMcp*.cs;$(Fixtures)/TestPdf.cs" />
     <Compile Include="$(Fixtures)/PhoneSignerTestSupport.cs;$(Fixtures)/PhoneSignerVectorTests.cs" />
     <Compile Include="$(Fixtures)/PhoneSignerPreviewTests.cs" />

@@ -3,7 +3,7 @@ import SwiftUI
 
 struct MobilePINRequest: Identifiable {
     let certificate: SigningService.CertificateSummary
-    var id: String { certificate.sha1Hex }
+    var id: String { certificate.savedPINCredentialID ?? certificate.sha1Hex }
 }
 
 /// Save against the certificate shown here, independent of the current signing selection.
@@ -16,66 +16,46 @@ struct MobileSavePINSheet: View {
     @State private var confirmation = ""
     @State private var saveFailed = false
     @State private var closing = false
-    @FocusState private var focus: Field?
-
-    private enum Field { case pin, confirmation }
+    @State private var saveAuthority: AppModel.PINSaveAuthority?
+    @FocusState private var focus: PINSaveField?
 
     private var available: Bool {
         phase == .active && UIApplication.shared.isProtectedDataAvailable &&
-        model.canSaveMobilePIN(for: certificate)
+        model.canSaveMobilePIN(for: certificate) &&
+        (saveAuthority.map { model.pinSaveAuthorityIsCurrent($0, for: certificate) } ?? true)
     }
 
     private var validPIN: Bool {
-        (4...8).contains(pin.utf8.count) && pin.utf8.allSatisfy { (48...57).contains($0) }
+        certificate.acceptsSigningPIN(pin)
     }
 
     var body: some View {
         NavigationStack {
             Form {
                 Section {
-                    Label {
-                        VStack(alignment: .leading, spacing: 3) {
-                            Text(verbatim: certificate.holder).font(.headline)
-                            Text(L10n.text(.card_reference, String(certificate.sha1Hex.suffix(8)).uppercased()))
-                                .font(.subheadline).foregroundStyle(.secondary)
-                        }.padding(.vertical, 4)
-                    } icon: {
-                        Image(systemName: "person.text.rectangle").font(.title2).foregroundStyle(Theme.brand)
+                    if certificate.isUSBToken {
+                        PINIdentityHeader(holder: certificate.holder, identity: certificate.pinPromptIdentity)
+                    } else {
+                        Label {
+                            VStack(alignment: .leading, spacing: 3) {
+                                Text(verbatim: certificate.holder).font(.headline)
+                                Text(L10n.text(.card_reference, String(certificate.sha1Hex.suffix(8)).uppercased()))
+                                    .font(.subheadline).foregroundStyle(.secondary)
+                            }
+                        } icon: {
+                            Image(systemName: "person.text.rectangle").font(.title2).foregroundStyle(Theme.brand)
+                        }
                     }
                 } footer: {
-                    Text(L10n.text(.mobile_pin_save_hint))
+                    Text(L10n.text(certificate.isUSBToken ? .token_pin_save_hint : .mobile_pin_save_hint))
                 }
                 Section {
-                    SecureField(L10n.text(.ui_pin), text: $pin)
-                        .focused($focus, equals: .pin)
-                        .accessibilityHint(L10n.text(.card_pin_format))
-                        .accessibilityIdentifier("card.pin.input")
-                        .submitLabel(.next)
-                        .onSubmit { if validPIN { focus = .confirmation } }
-                        .onChange(of: pin) { _, value in
-                            confirmation = ""
-                            if !value.isEmpty { saveFailed = false }
-                        }
-                    SecureField(L10n.text(.card_pin_confirm), text: $confirmation)
-                        .focused($focus, equals: .confirmation)
-                        .accessibilityIdentifier("card.pin.confirm")
-                        .onSubmit { save() }
-                } footer: {
-                    if saveFailed {
-                        warning(.card_pin_save_failed)
-                    } else if !pin.isEmpty && !validPIN && (pin.utf8.count >= 4 || focus != .pin) {
-                        warning(.card_pin_format)
-                    } else if validPIN && !confirmation.isEmpty && confirmation != pin &&
-                                (confirmation.utf8.count >= pin.utf8.count || focus != .confirmation) {
-                        warning(.card_pin_mismatch)
-                    } else {
-                        Text(L10n.text(.card_pin_format))
-                    }
+                    PINSaveFields(kind: certificate.tokenPIN, pin: $pin, confirmation: $confirmation,
+                                  saveFailed: $saveFailed, validPIN: validPIN, focus: $focus, save: save)
                 }
-                .keyboardType(.asciiCapableNumberPad)
             }
             .scrollDismissesKeyboard(.interactively)
-            .navigationTitle(L10n.text(.ui_pin))
+            .navigationTitle(L10n.text(.card_pin_save))
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) {
@@ -105,7 +85,10 @@ struct MobileSavePINSheet: View {
         .appPreferences()
         .privacySensitive()
         .opacity(phase == .active ? 1 : 0)
-        .onAppear { if available { focus = .pin } }
+        .onAppear {
+            if saveAuthority == nil { saveAuthority = model.pinSaveAuthority(for: certificate) }
+            if available { focus = .pin }
+        }
         .onChange(of: certificate.der) { _, _ in close() }
         .onChange(of: available, initial: true) { _, ready in if !ready { close() } }
         .onReceive(NotificationCenter.default.publisher(for: UIApplication.protectedDataWillBecomeUnavailableNotification)) { _ in
@@ -114,15 +97,11 @@ struct MobileSavePINSheet: View {
         .onDisappear { clear() }
     }
 
-    private func warning(_ key: L10n.Key) -> some View {
-        Label(L10n.text(key), systemImage: "exclamationmark.triangle").foregroundStyle(Theme.danger)
-    }
-
     private func save() {
-        guard !closing, available else { return close() }
+        guard !closing, available, let saveAuthority else { return close() }
         guard validPIN, pin == confirmation else { return }
         do {
-            try model.saveMobilePIN(pin, for: certificate)
+            try model.saveMobilePIN(pin, for: certificate, authority: saveAuthority)
             close()
         } catch {
             clear()

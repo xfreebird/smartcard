@@ -7,7 +7,23 @@ namespace MoldSign.Core;
 
 /// <summary>Public metadata about an account-sealed PIN. This object never contains the PIN.</summary>
 public sealed record LegacySavedPin(string Account, string Sha256, TokenFamily? Family,
-    LegacyCardDetails? Certificate, DateTime SavedAtUtc, bool Available);
+    LegacyCardDetails? Certificate, DateTime SavedAtUtc, bool Available, bool UsesSignaturePin = false, bool UsesMpassSacPin = false);
+
+/// <summary>An immutable authority captured before manual PIN entry or device authentication starts.</summary>
+public sealed class LegacyPinApproval
+{
+    internal readonly LegacyPinVault Owner;
+    internal readonly LegacyCertificate Certificate;
+    internal readonly long Generation;
+    internal readonly byte[]? Marker;
+    internal readonly CancellationToken Cancellation;
+    internal LegacyPinApproval(LegacyPinVault owner, LegacyCertificate certificate, long generation,
+        byte[]? marker, CancellationToken cancellation)
+    { Owner = owner; Certificate = certificate; Generation = generation; Marker = marker; Cancellation = cancellation; }
+    public bool IsCurrent => Owner.IsCurrent(this);
+    public bool Stage(string pin, bool remember, string? trustScope = null, bool trustForTenMinutes = false) =>
+        Owner.Stage(this, pin, remember, trustScope, trustForTenMinutes);
+}
 
 /// <summary>
 /// Saved signing PINs protected for the current Windows account with DPAPI. Releasing a PIN is not consent.
@@ -23,6 +39,7 @@ public sealed class LegacyPinVault : IDisposable
     private readonly string? _folder;
     private readonly Func<byte[], byte[], byte[]> _protect, _unprotect;
     private readonly Action<string, bool> _secure;
+    private readonly Action<string> _delete;
     private readonly Dictionary<string, Pending> _pending = new(StringComparer.Ordinal);
     private readonly Dictionary<string, Trust> _trust = new(StringComparer.Ordinal);
     private readonly HashSet<string> _invalidated = new(StringComparer.Ordinal);
@@ -33,21 +50,26 @@ public sealed class LegacyPinVault : IDisposable
     private bool _disposed;
 
     private sealed class Pending(byte[] certificate, byte[] pin, bool remember, string? scope, bool trust,
-        byte[]? marker) : IDisposable
+        byte[]? marker, CancellationToken cancellation) : IDisposable
     {
         internal readonly byte[] Certificate = certificate, Pin = pin;
         internal readonly bool Remember = remember, GrantTrust = trust;
         internal readonly string? Scope = scope;
-        // A mutation needs a complete snapshot. Empty means no storage action, null means storage failed.
+        // A mutation needs the complete public snapshot captured before the prompt opened.
         internal readonly byte[]? Marker = marker;
+        internal readonly CancellationToken Cancellation = cancellation;
         public void Dispose() { Array.Clear(Certificate, 0, Certificate.Length); Array.Clear(Pin, 0, Pin.Length); }
     }
 
-    private sealed class Record(byte[] certificate, byte[] ciphertext, TokenFamily? family, DateTime saved) : IDisposable
+    private sealed class Record(byte[] certificate, byte[] ciphertext, TokenFamily? family, DateTime saved,
+        bool signaturePin, string storageAccount, bool mpass = false) : IDisposable
     {
         internal readonly byte[] Certificate = certificate, Ciphertext = ciphertext;
         internal readonly TokenFamily? Family = family;
         internal readonly DateTime Saved = saved;
+        internal readonly bool SignaturePin = signaturePin;
+        internal readonly bool Mpass = mpass;
+        internal readonly string StorageAccount = storageAccount;
         public void Dispose() { Array.Clear(Certificate, 0, Certificate.Length); Array.Clear(Ciphertext, 0, Ciphertext.Length); }
     }
 
@@ -73,12 +95,14 @@ public sealed class LegacyPinVault : IDisposable
 
     // Only the offline tests inject a protector and file policy. The production constructor has no plaintext fallback.
     internal LegacyPinVault(string? folder, Func<byte[], byte[], byte[]> protect,
-        Func<byte[], byte[], byte[]> unprotect, Action<string, bool>? secure = null, Func<long>? monotonicTicks = null)
+        Func<byte[], byte[], byte[]> unprotect, Action<string, bool>? secure = null, Func<long>? monotonicTicks = null,
+        Action<string>? delete = null)
     {
         _folder = string.IsNullOrEmpty(folder) ? null : Path.GetFullPath(folder);
         _protect = protect;
         _unprotect = unprotect;
         _secure = secure ?? ((path, directory) => { if (directory) Directory.CreateDirectory(path); });
+        _delete = delete ?? File.Delete;
         _clock = monotonicTicks ?? (() => (long)(Stopwatch.GetTimestamp() * ((double)TimeSpan.TicksPerSecond / Stopwatch.Frequency)));
     }
 
@@ -87,35 +111,51 @@ public sealed class LegacyPinVault : IDisposable
     public bool Available => !_disposed && _folder != null;
 
     public static bool IsEligible(LegacyCertificate certificate) => certificate != null &&
-        !certificate.UsesSignaturePin && certificate.Family is null or TokenFamily.EPass2003 or TokenFamily.IdPrime;
+        certificate.Family is null or TokenFamily.EPass2003 or TokenFamily.IdPrime or TokenFamily.SafeNetJava or TokenFamily.CryptoMate64;
 
     /// <summary>The account binds the complete certificate and PIN role, not its holder, reader or fingerprint prefix.</summary>
     public static string Account(LegacyCertificate certificate)
     {
         ArgumentNullException.ThrowIfNull(certificate);
-        return Account(certificate.CopyDer(), certificate.Family);
+        return Account(certificate.CopyDer(), certificate.Family, certificate.UsesSignaturePin, certificate.UsesMpassSacPin);
     }
 
-    private static string Account(byte[] certificate, TokenFamily? family)
+    private static string Account(byte[] certificate, TokenFamily? family, bool signaturePin = false, bool mpass = false)
+    {
+        if (family is TokenFamily.EPass2003 or TokenFamily.IdPrime or TokenFamily.SafeNetJava or TokenFamily.CryptoMate64)
+        {
+            using var sha = SHA256.Create();
+            var source = mpass ? "sac-mpass" : family switch
+            { TokenFamily.EPass2003 => "epass2003", TokenFamily.IdPrime => "idprime", TokenFamily.SafeNetJava => "safenet-client", _ => "cryptomate-client" };
+            return "token-v1:" + source + ":" +
+                (signaturePin ? "signature" : "user") + ":" + Hex.Encode(sha.ComputeHash(certificate)).ToLowerInvariant();
+        }
+        return PreviousAccount(certificate, family, signaturePin);
+    }
+
+    private static string PreviousAccount(byte[] certificate, TokenFamily? family, bool signaturePin = false)
     {
         var bytes = new byte[certificate.Length + 1];
-        bytes[0] = Profile(family);
+        bytes[0] = Profile(family, signaturePin);
         Array.Copy(certificate, 0, bytes, 1, certificate.Length);
         using var sha = SHA256.Create();
         return Hex.Encode(sha.ComputeHash(bytes));
     }
 
-    private static byte Profile(TokenFamily? family) => family switch
+    private static byte Profile(TokenFamily? family, bool signaturePin = false, bool mpass = false) => family switch
     {
         null => 0,
         TokenFamily.EPass2003 => 1,
-        TokenFamily.IdPrime => 2,
+        TokenFamily.IdPrime => mpass ? (byte)4 : signaturePin ? (byte)3 : (byte)2,
+        TokenFamily.SafeNetJava => 5,
+        TokenFamily.CryptoMate64 => 6,
         _ => throw new ArgumentException("This PIN role cannot be saved.")
     };
 
     private static TokenFamily? Family(byte profile) => profile switch
     {
-        0 => null, 1 => TokenFamily.EPass2003, 2 => TokenFamily.IdPrime,
+        0 => null, 1 => TokenFamily.EPass2003, 2 or 3 or 4 => TokenFamily.IdPrime,
+        5 => TokenFamily.SafeNetJava, 6 => TokenFamily.CryptoMate64,
         _ => throw new CryptographicException("Invalid saved PIN record.")
     };
 
@@ -125,8 +165,8 @@ public sealed class LegacyPinVault : IDisposable
         lock (_gate)
         {
             var account = Account(certificate);
-            if (_invalidated.Contains(account)) return false;
-            using var record = Read(account); return Matches(record, certificate);
+            if (IsInvalidated(account)) return false;
+            using var record = Read(account); return Matches(record, certificate) && !IsInvalidated(record!.StorageAccount);
         }
     }
 
@@ -136,7 +176,7 @@ public sealed class LegacyPinVault : IDisposable
         if (!IsEligible(certificate)) return false;
         lock (_gate)
         {
-            try { return PathFor(Account(certificate)) is { } path && File.Exists(path); }
+            try { using var record = Read(Account(certificate)); return record != null; }
             catch (Exception error) when (Unavailable(error)) { return false; }
         }
     }
@@ -144,22 +184,22 @@ public sealed class LegacyPinVault : IDisposable
     /// <summary>A previously authorized lease only. Call UnlockForReviewAsync for a fresh biometric release.</summary>
     public string? TryGet(LegacyCertificate certificate, string? trustScope = null)
     {
-        if (!IsEligible(certificate) || !ValidScope(trustScope)) return null;
+        if (!IsEligible(certificate) || certificate.UsesSignaturePin || certificate.UsesProviderPin || !ValidScope(trustScope)) return null;
         lock (_gate)
         {
             if (!Available) return null;
-            if (_invalidated.Contains(Account(certificate))) return null;
+            if (IsInvalidated(Account(certificate))) return null;
             return Lease(certificate, trustScope!) is { } trust ? Encoding.ASCII.GetString(trust.Pin) : null;
         }
     }
 
     public bool IsTrusted(LegacyCertificate certificate, string? trustScope)
     {
-        if (!IsEligible(certificate) || !ValidScope(trustScope)) return false;
+        if (!IsEligible(certificate) || certificate.UsesSignaturePin || certificate.UsesProviderPin || !ValidScope(trustScope)) return false;
         lock (_gate)
         {
             PurgeExpired();
-            return Available && !_invalidated.Contains(Account(certificate)) && Lease(certificate, trustScope!) != null;
+            return Available && !IsInvalidated(Account(certificate)) && Lease(certificate, trustScope!) != null;
         }
     }
 
@@ -191,9 +231,9 @@ public sealed class LegacyPinVault : IDisposable
         cancellation.ThrowIfCancellationRequested();
         lock (_gate)
         {
-            if (!Available || generation != _generation || _invalidated.Contains(Account(certificate))) return null;
+            if (!Available || generation != _generation || IsInvalidated(Account(certificate))) return null;
             using var record = Read(Account(certificate));
-            if (!Matches(record, certificate)) return null;
+            if (!Matches(record, certificate) || IsInvalidated(record!.StorageAccount)) return null;
             var pin = ReadPin(record!, certificate);
             // Ten-minute trust is only staged by the approval and confirmed by a validated card signature.
             return pin;
@@ -205,19 +245,44 @@ public sealed class LegacyPinVault : IDisposable
         string? trustScope = null, bool trustForTenMinutes = false)
     {
         if (!IsEligible(certificate) || !certificate.IsValidPin(pin)) return false;
+        return BeginApproval(certificate)?.Stage(pin, remember, trustScope, trustForTenMinutes) == true;
+    }
+
+    public LegacyPinApproval? BeginApproval(LegacyCertificate certificate, CancellationToken cancellation = default)
+    {
+        if (!IsEligible(certificate)) return null;
         lock (_gate)
         {
-            if (!Available) return false;
+            if (!Available || cancellation.IsCancellationRequested) return null;
+            return new(this, certificate, _generation, CaptureMarker(Account(certificate)), cancellation);
+        }
+    }
+
+    internal bool IsCurrent(LegacyPinApproval approval)
+    {
+        lock (_gate) return Available && !approval.Cancellation.IsCancellationRequested &&
+            approval.Generation == _generation && approval.Marker != null &&
+            Same(approval.Marker, Marker(Account(approval.Certificate)));
+    }
+
+    internal bool Stage(LegacyPinApproval approval, string pin, bool remember,
+        string? trustScope, bool trustForTenMinutes)
+    {
+        var certificate = approval.Certificate;
+        if (!certificate.IsValidPin(pin)) return false;
+        lock (_gate)
+        {
+            if (!IsCurrent(approval)) return false;
             var account = Account(certificate);
             ClearPendingAccount(account);
             var bytes = Encoding.ASCII.GetBytes(pin);
             if (_trust.Values.Any(entry => entry.Certificate.SequenceEqual(certificate.CopyDer()) && !entry.Pin.SequenceEqual(bytes)))
                 RemoveTrust(account);
-            var alreadyTrusted = ValidScope(trustScope) && Lease(certificate, trustScope!) != null;
-            // The marker seen here must still be the one on disk when a verified signature confirms this choice.
+            var alreadyTrusted = !certificate.UsesProviderPin && ValidScope(trustScope) && Lease(certificate, trustScope!) != null;
+            // Carry the prompt's original authority through confirmation; never capture a replacement after UI returns.
             _pending.Add(account, new Pending(certificate.CopyDer(), bytes, remember,
-                ValidScope(trustScope) ? trustScope : null, trustForTenMinutes && ValidScope(trustScope) && !alreadyTrusted,
-                StageMarker(account, remember || trustForTenMinutes)));
+                ValidScope(trustScope) ? trustScope : null, trustForTenMinutes && !certificate.UsesSignaturePin && !certificate.UsesProviderPin && ValidScope(trustScope) && !alreadyTrusted,
+                approval.Marker, approval.Cancellation));
             return true;
         }
     }
@@ -320,9 +385,9 @@ public sealed class LegacyPinVault : IDisposable
             try
             {
                 if (!certificate.MatchesDer(pending.Certificate) ||
-                    !PinEquals(pending.Pin, pin)) return false;
+                    !PinEquals(pending.Pin, pin) || pending.Cancellation.IsCancellationRequested) return false;
                 var grant = pending.GrantTrust && pending.Scope != null;
-                saved = Commit(account, pending, certificate.Family, out var marker);
+                saved = Commit(account, pending, certificate.Family, certificate.UsesSignaturePin, certificate.UsesMpassSacPin, out var marker);
                 if (saved) _invalidated.Remove(account); else _invalidated.Add(account);
                 if (saved && grant && marker != null)
                     Grant(certificate, (byte[])pending.Pin.Clone(), pending.Scope!, marker);
@@ -353,8 +418,8 @@ public sealed class LegacyPinVault : IDisposable
 
     public bool Forget(string account)
     {
-        if (account is not { Length: 64 } || !account.All(Uri.IsHexDigit)) return false;
-        account = account.ToUpperInvariant();
+        if (!ValidAccount(account)) return false;
+        if (!IsTokenAccount(account)) account = account.ToUpperInvariant();
         bool forgotten;
         lock (_gate) { _generation++; RemoveTrust(account); ClearPendingAccount(account); _invalidated.Add(account); forgotten = Revoke(account); }
         if (forgotten) Notify();
@@ -374,21 +439,25 @@ public sealed class LegacyPinVault : IDisposable
                 foreach (var path in Directory.EnumerateFiles(_folder!, "*" + Extension).Take(257))
                 {
                     if (result.Count == 256) break;
-                    var account = Path.GetFileNameWithoutExtension(path);
+                    var account = Path.GetFileNameWithoutExtension(path).Replace('_', ':');
                     if (PathFor(account) == null) continue;
                     using var record = Read(account);
                     if (record == null) { result.Add(new(account, "", null, null, default, false)); continue; }
                     var details = LegacyCardDetails.FromDer(record.Certificate);
-                    result.Add(new(account, details.Sha256, record.Family, details, record.Saved, !_invalidated.Contains(account)));
+                    var logical = Account(record.Certificate, record.Family, record.SignaturePin, record.Mpass);
+                    result.Add(new(logical, details.Sha256, record.Family, details, record.Saved,
+                        !IsInvalidated(logical) && !IsInvalidated(record.StorageAccount), record.SignaturePin, record.Mpass));
                 }
             }
             catch (Exception error) when (Unavailable(error)) { }
-            return result.OrderBy(record => record.Certificate?.Holder ?? "", StringComparer.CurrentCultureIgnoreCase).ToArray();
+            return result.GroupBy(record => record.Account).Select(group => group.OrderByDescending(record => record.SavedAtUtc).First())
+                .OrderBy(record => record.Certificate?.Holder ?? "", StringComparer.CurrentCultureIgnoreCase).ToArray();
         }
     }
 
     private static bool Matches(Record? record, LegacyCertificate certificate) => record != null &&
-        record.Family == certificate.Family && certificate.MatchesDer(record.Certificate);
+        record.Family == certificate.Family && record.SignaturePin == certificate.UsesSignaturePin &&
+        record.Mpass == certificate.UsesMpassSacPin && certificate.MatchesDer(record.Certificate);
 
     private static bool PinEquals(byte[] bytes, string value)
     {
@@ -402,17 +471,17 @@ public sealed class LegacyPinVault : IDisposable
         byte[]? plaintext = null, der = null, pin = null;
         try
         {
-            plaintext = _unprotect(record.Ciphertext, Purpose(Account(certificate)));
+            plaintext = _unprotect(record.Ciphertext, Purpose(record.StorageAccount));
             if (plaintext.Length > MaximumCiphertext) return null;
             using var memory = new MemoryStream(plaintext, writable: false);
             using var reader = new BinaryReader(memory);
-            if (reader.ReadInt32() != Magic || reader.ReadByte() != 1 || Family(reader.ReadByte()) != certificate.Family) return null;
+            if (reader.ReadInt32() != Magic || reader.ReadByte() != 1 || reader.ReadByte() != Profile(certificate.Family, certificate.UsesSignaturePin, certificate.UsesMpassSacPin)) return null;
             var length = reader.ReadInt32();
             if (length is < 1 or > LegacyCardDetails.MaximumCertificateBytes || length > memory.Length - memory.Position) return null;
             der = reader.ReadBytes(length);
             if (!certificate.MatchesDer(der)) return null;
             length = reader.ReadInt32();
-            if (length is < 4 or > 16 || length > memory.Length - memory.Position) return null;
+            if (length is < 4 or > 64 || length > memory.Length - memory.Position) return null;
             pin = reader.ReadBytes(length);
             if (memory.Position != memory.Length || pin.Any(value => value is < 32 or > 126)) return null;
             var text = Encoding.ASCII.GetString(pin);
@@ -422,7 +491,7 @@ public sealed class LegacyPinVault : IDisposable
         finally { foreach (var bytes in new[] { plaintext, der, pin }) if (bytes != null) Array.Clear(bytes, 0, bytes.Length); }
     }
 
-    private bool Write(string account, byte[] der, byte[] pin, TokenFamily? family)
+    private bool Write(string account, byte[] der, byte[] pin, TokenFamily? family, bool signaturePin, bool mpass, CancellationToken cancellation)
     {
         byte[]? plaintext = null, encrypted = null;
         string? temporary = null;
@@ -436,7 +505,7 @@ public sealed class LegacyPinVault : IDisposable
             {
                 using (var writer = new BinaryWriter(memory, Encoding.ASCII, leaveOpen: true))
                 {
-                    writer.Write(Magic); writer.Write((byte)1); writer.Write(Profile(family));
+                    writer.Write(Magic); writer.Write((byte)1); writer.Write(Profile(family, signaturePin, mpass));
                     writer.Write(der.Length); writer.Write(der);
                     writer.Write(pin.Length); writer.Write(pin);
                 }
@@ -444,13 +513,14 @@ public sealed class LegacyPinVault : IDisposable
                 if (memory.TryGetBuffer(out var buffer)) Array.Clear(buffer.Array!, buffer.Offset, buffer.Count);
             }
             encrypted = _protect(plaintext, Purpose(account));
+            if (cancellation.IsCancellationRequested) return false;
             if (encrypted.Length is 0 or > MaximumCiphertext) return false;
             temporary = Path.Combine(_folder!, Path.GetRandomFileName());
             using (var memory = new MemoryStream())
             {
                 using (var writer = new BinaryWriter(memory, Encoding.ASCII, leaveOpen: true))
                 {
-                    writer.Write(Magic); writer.Write((byte)1); writer.Write(Profile(family));
+                    writer.Write(Magic); writer.Write((byte)1); writer.Write(Profile(family, signaturePin, mpass));
                     writer.Write(DateTime.UtcNow.Ticks); writer.Write(der.Length); writer.Write(der);
                     writer.Write(encrypted.Length); writer.Write(encrypted);
                 }
@@ -458,6 +528,7 @@ public sealed class LegacyPinVault : IDisposable
                 try { LegacyPinFileAccess.WriteNew(temporary, fileBytes, _secure); }
                 finally { Array.Clear(fileBytes, 0, fileBytes.Length); }
             }
+            if (cancellation.IsCancellationRequested) return false;
             if (File.Exists(path)) File.Replace(temporary, path, null); else File.Move(temporary, path);
             temporary = null;
             _secure(path, false);
@@ -474,6 +545,28 @@ public sealed class LegacyPinVault : IDisposable
 
     private Record? Read(string account)
     {
+        var direct = ReadAt(account);
+        if (direct != null || !IsPreviousNativeAliasAccount(account)) return direct;
+        // Old native user-PIN records retain their original DPAPI purpose. Read only exact validated aliases.
+        foreach (var previous in PreviousRecords())
+        {
+            var record = ReadAt(previous);
+            if (record == null) continue;
+            if (Account(record.Certificate, record.Family, record.SignaturePin, record.Mpass) == account) return record;
+            record.Dispose();
+        }
+        return null;
+    }
+
+    private IEnumerable<string> PreviousRecords()
+    {
+        try { return Directory.EnumerateFiles(_folder!, "*" + Extension).Take(256)
+            .Select(Path.GetFileNameWithoutExtension).Where(name => name is { Length: 64 } && name.All(Uri.IsHexDigit)).ToArray()!; }
+        catch (Exception error) when (Unavailable(error)) { return Array.Empty<string>(); }
+    }
+
+    private Record? ReadAt(string account)
+    {
         byte[]? der = null, ciphertext = null;
         try
         {
@@ -485,17 +578,21 @@ public sealed class LegacyPinVault : IDisposable
             if (file.Length is 0 or > MaximumCiphertext) return null;
             using var reader = new BinaryReader(file);
             if (reader.ReadInt32() != Magic || reader.ReadByte() != 1) return null;
-            var family = Family(reader.ReadByte());
+            var profile = reader.ReadByte();
+            var family = Family(profile);
+            var signaturePin = profile == 3;
+            var mpass = profile == 4;
             var saved = new DateTime(reader.ReadInt64(), DateTimeKind.Utc);
             var length = reader.ReadInt32();
             if (length is < 1 or > LegacyCardDetails.MaximumCertificateBytes || length > file.Length - file.Position) return null;
             der = reader.ReadBytes(length);
-            if (!string.Equals(account, Account(der, family), StringComparison.OrdinalIgnoreCase)) return null;
+            if (!string.Equals(account, Account(der, family, signaturePin, mpass), StringComparison.OrdinalIgnoreCase) &&
+                !(profile <= 3 && string.Equals(account, PreviousAccount(der, family, signaturePin), StringComparison.OrdinalIgnoreCase))) return null;
             _ = LegacyCardDetails.FromDer(der);
             length = reader.ReadInt32();
             if (length is < 1 or > MaximumCiphertext || length != file.Length - file.Position) return null;
             ciphertext = reader.ReadBytes(length);
-            var result = new Record(der, ciphertext, family, saved);
+            var result = new Record(der, ciphertext, family, saved, signaturePin, account, mpass);
             der = ciphertext = null;
             return result;
         }
@@ -520,18 +617,29 @@ public sealed class LegacyPinVault : IDisposable
             }
             _secure(_folder!, true);
             if (IsLink(_folder!)) return false;
-            if (!Exists(path) && !HasMarker(account)) return true;
+            MarkInvalid(account);
             using var file = LockMarker(account, create: true);
             Rotate(file, null);
-            File.Delete(path);
-            return true;
+            _delete(path);
+            return RevokePreviousAliases(account);
         }
         catch (Exception error) when (Unavailable(error)) { return false; }
     }
 
+    private bool RevokePreviousAliases(string account)
+    {
+        if (!IsPreviousNativeAliasAccount(account)) return true;
+        foreach (var previous in PreviousRecords())
+        {
+            using var record = ReadAt(previous);
+            if (record != null && Account(record.Certificate, record.Family, record.SignaturePin, record.Mpass) == account && !Revoke(previous)) return false;
+        }
+        return true;
+    }
+
     // Hold the same exclusive handle from the compare until after publication or deletion. A failed
     // lock is a storage failure: never wait, retry, or remove a newer instance's replacement record.
-    private bool Commit(string account, Pending pending, TokenFamily? family, out byte[]? marker)
+    private bool Commit(string account, Pending pending, TokenFamily? family, bool signaturePin, bool mpass, out byte[]? marker)
     {
         marker = null;
         try
@@ -543,11 +651,24 @@ public sealed class LegacyPinVault : IDisposable
             var previous = Snapshot(account, generation);
             if (!Same(previous, pending.Marker)) { RemoveTrust(account); return false; }
             var next = Rotate(file, generation);
+            MarkInvalid(account); // A failed/cancelled protected write must stay blocked after a restart.
             if (pending.Remember)
             {
-                if (!Write(account, pending.Certificate, pending.Pin, family)) return false;
+                if (!Write(account, pending.Certificate, pending.Pin, family, signaturePin, mpass, pending.Cancellation)) return false;
             }
-            else File.Delete(path);
+            else _delete(path);
+            if (pending.Cancellation.IsCancellationRequested)
+            {
+                Rotate(file, null);
+                _delete(path);
+                RevokePreviousAliases(account);
+                return false;
+            }
+            // Migration happens only after the exact certificate signed. Old user-role records never become a signature role.
+            if (!RevokePreviousAliases(account)) return false;
+            if (pending.Cancellation.IsCancellationRequested) { Rotate(file, null); _delete(path); return false; }
+            File.Delete(path + ".invalid");
+            if (pending.Cancellation.IsCancellationRequested) { MarkInvalid(account); Rotate(file, null); _delete(path); return false; }
             marker = Snapshot(account, next);
             Restamp(account, previous, marker);
             return true;
@@ -555,14 +676,11 @@ public sealed class LegacyPinVault : IDisposable
         catch (Exception error) when (Unavailable(error)) { return false; }
     }
 
-    private byte[]? StageMarker(string account, bool storing)
+    private byte[]? CaptureMarker(string account)
     {
         try
         {
-            if (PathFor(account) is not { } path) return null;
-            // No artifacts for a manual, one-off approval with no previous credential or lease.
-            if (!storing && (!Exists(_folder!) || !IsLink(_folder!) && !Exists(path) && !HasMarker(account)))
-                return Array.Empty<byte>();
+            if (PathFor(account) == null) return null;
             using var file = LockMarker(account, create: true);
             return Snapshot(account, ReadMarker(file));
         }
@@ -596,7 +714,7 @@ public sealed class LegacyPinVault : IDisposable
     // A revocation replaces both generations, including when no PIN was ever saved.
     internal Guid? BatchEpoch(LegacyCertificate certificate, bool create)
     {
-        if (certificate.Family != null) return null;
+        if (!IsEligible(certificate)) return null;
         lock (_gate)
         {
             if (!Available) return null;
@@ -615,7 +733,7 @@ public sealed class LegacyPinVault : IDisposable
     {
         if (!Exists(MarkerFolder)) return false;
         if (IsLink(MarkerFolder)) throw new IOException();
-        return Exists(Path.Combine(MarkerFolder, account + ".rev"));
+        return Exists(Path.Combine(MarkerFolder, FileAccount(account) + ".rev"));
     }
 
     private FileStream LockMarker(string account, bool create)
@@ -625,7 +743,7 @@ public sealed class LegacyPinVault : IDisposable
         if (IsLink(_folder!) || !create && !Exists(MarkerFolder)) throw new IOException();
         _secure(MarkerFolder, true);
         if (IsLink(MarkerFolder)) throw new IOException();
-        var path = Path.Combine(MarkerFolder, account + ".rev");
+        var path = Path.Combine(MarkerFolder, FileAccount(account) + ".rev");
         if (create && !Exists(path)) LegacyPinFileAccess.WriteNew(path, RandomMarker(), _secure);
         else _secure(path, false);
         if (IsLink(path)) throw new IOException();
@@ -668,11 +786,38 @@ public sealed class LegacyPinVault : IDisposable
         catch (DirectoryNotFoundException) { return false; }
     }
 
+    private bool IsInvalidated(string account)
+    {
+        if (_invalidated.Contains(account) || PathFor(account) is not { } path) return true;
+        try { return Exists(path + ".invalid"); }
+        catch (Exception error) when (Unavailable(error)) { return true; }
+    }
+
+    private void MarkInvalid(string account)
+    {
+        var path = (PathFor(account) ?? throw new IOException()) + ".invalid";
+        _secure(_folder!, true);
+        if (IsLink(_folder!) || Exists(path) && IsLink(path)) throw new IOException();
+        if (!Exists(path)) LegacyPinFileAccess.WriteNew(path, new byte[] { 1 }, _secure);
+        else _secure(path, false);
+    }
+
     private static bool Same(byte[]? left, byte[]? right) =>
         left == null ? right == null : right != null && left.SequenceEqual(right);
 
-    private string? PathFor(string account) => Available && account is { Length: 64 } && account.All(Uri.IsHexDigit)
-        ? Path.Combine(_folder!, account.ToUpperInvariant() + Extension) : null;
+    private static bool IsTokenAccount(string account)
+    {
+        var parts = account.Split(':');
+        return parts is ["token-v1", "epass2003" or "idprime" or "sac-mpass" or "safenet-client" or "cryptomate-client", "user" or "signature", var digest] &&
+            !(parts[1] != "idprime" && parts[2] == "signature") && digest.Length == 64 &&
+            digest.All(c => c is >= '0' and <= '9' or >= 'a' and <= 'f');
+    }
+    private static bool IsPreviousNativeAliasAccount(string account) =>
+        account.StartsWith("token-v1:epass2003:", StringComparison.Ordinal) || account.StartsWith("token-v1:idprime:", StringComparison.Ordinal);
+    private static bool ValidAccount(string account) => account != null && (IsTokenAccount(account) || account is { Length: 64 } && account.All(Uri.IsHexDigit));
+    private static string FileAccount(string account) => IsTokenAccount(account) ? account.Replace(':', '_') : account.ToUpperInvariant();
+    private string? PathFor(string account) => Available && ValidAccount(account)
+        ? Path.Combine(_folder!, FileAccount(account) + Extension) : null;
 
     private void ClearPendingAccount(string account)
     {

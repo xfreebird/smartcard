@@ -231,7 +231,7 @@ final class IDPrimeTests: XCTestCase {
         untrusted.transportFactory = { _ in try v.token() }
         XCTAssertThrowsError(try untrusted.readCertificates(reader: "Synthetic"))
         let service = SigningService(tokenIssuers: [v.der])
-        service.experimentalTokens = true
+        XCTAssertFalse(service.experimentalTokens, "Native IDPrime needs no experimental opt-in")
         var sessions = [SimulatedIDPrime]()
         service.readersWithCards = { ["Synthetic"] }
         service.transportFactory = { _ in

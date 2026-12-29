@@ -1,0 +1,11 @@
+{
+  "source": "apple/Apps/Shared/Screens/AuthSheets.swift",
+  "fullSourceSHA256AtCapture": "8a391e9904e43188c9169b7f274086ec13f8ce22e3a6a83fed7190c7aa850e72",
+  "unchangedProductionPrefixBytes": 9173,
+  "prefixSHA256": "f7e963a9f61731ebffe72567a4792ef471ca09ea44fc05be08d8b39cb9db9a54",
+  "currentPrefixMatchesCaptured": true,
+  "extractionBoundary": "Only the unrelated ConsentView declaration is omitted; PinEntryView source is unchanged.",
+  "renderDependencies": "Actual PinRequest, Theme, L10n and native button code; no signing model, vault or provider loaded/called",
+  "capture": "Natural iPhone 17 Pro simulator viewport, iOS 27.2, 402x874pt / 1206x2622px; keyboard dismissed without entry or submit",
+  "lifecycle": "QA app terminated; previously-shutdown simulator restored to shutdown by owner"
+}

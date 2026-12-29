@@ -3,7 +3,7 @@ using System.Text;
 
 namespace MoldSign.Core;
 
-internal sealed record BridgeRequest(string Method, string Path, Dictionary<string, string> Headers, int BodyLength);
+internal sealed record BridgeRequest(string Method, string Path, Dictionary<string, string> Headers, int BodyLength, bool HasQuery = false);
 
 internal sealed class BridgeSizeException : Exception
 {
@@ -87,7 +87,7 @@ internal static class BridgeWire
         else if (parts[0] == "POST") throw Invalid();
         if (parts[0] != "POST" && length != 0) throw Invalid();
 
-        return new BridgeRequest(parts[0], path, headers, length);
+        return new BridgeRequest(parts[0], path, headers, length, query >= 0);
     }
 
     internal static void Write(Stream stream, int status, Dictionary<string, string> headers, byte[]? body = null,

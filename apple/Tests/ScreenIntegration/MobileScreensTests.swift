@@ -68,7 +68,7 @@ final class MobileScreensTests: XCTestCase {
         XCTAssertFalse(AppDiagnostics.isRecording)
         XCTAssertFalse(model.canSaveMobilePIN(for: certificate))
         try await mount(MobileSavePINSheet(certificate: certificate), model, preview)
-        XCTAssertThrowsError(try model.saveMobilePIN("1234", for: certificate))
+        XCTAssertThrowsError(try model.saveMobilePIN("1234", for: certificate, authority: model.pinSaveAuthority(for: certificate)))
         XCTAssertTrue(model.savedPINAccounts.isEmpty)
         XCTAssertEqual(model.selectedCard, selection)
         XCTAssertEqual(model.registeredCards.map(\.id), before)

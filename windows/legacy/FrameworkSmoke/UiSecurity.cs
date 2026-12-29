@@ -158,12 +158,17 @@ internal static partial class Program
             finally
             {
                 Array.Clear(_payload, 0, _payload.Length);
-                var account = LegacyPinVault.Account(_selected).ToUpperInvariant();
-                File.Delete(Path.Combine(_folder, account + ".pin"));
+                var accounts = new[] { _selected, _other }.Select(card => LegacyPinVault.Account(card).ToUpperInvariant()).ToArray();
+                foreach (var account in accounts)
+                {
+                    var path = Path.Combine(_folder, account + ".pin");
+                    File.Delete(path);
+                    File.Delete(path + ".invalid");
+                }
                 var revisions = Path.Combine(_folder, "Revisions");
                 if (Directory.Exists(revisions))
                 {
-                    File.Delete(Path.Combine(revisions, account + ".rev"));
+                    foreach (var account in accounts) File.Delete(Path.Combine(revisions, account + ".rev"));
                     Directory.Delete(revisions);
                 }
                 Directory.Delete(_folder);

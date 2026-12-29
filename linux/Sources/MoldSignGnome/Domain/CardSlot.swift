@@ -1,6 +1,17 @@
 import Foundation
 import MoldSignKit
 
+extension TokenFamily {
+    /// Product names on approval surfaces; diagnostics retain the driver's profile name.
+    var signingDeviceName: String {
+        switch self {
+        case .ePass2003: return "ePass2003"
+        case .idPrime: return "SafeNet eToken"
+        case .safeNetJava, .cryptoMate64: return displayName
+        }
+    }
+}
+
 extension SigningService.CertificateSummary {
     var requiresSingleDocument: Bool { usesSignaturePIN || isSafeNetClient || isCryptoMateClient }
 
@@ -20,6 +31,7 @@ struct CardSlot: Equatable {
     var certificate: SigningService.CertificateSummary?
     var problem: String?
     var hasStoredPIN = false
+    var storedPINCredentialIDs: Set<String> = []
     /// A multi-container token has no signing certificate until the owner chooses one.
     var certificateChoices: [SigningService.CertificateSummary] = []
     var needsCertificateChoice: Bool { !certificateChoices.isEmpty && certificate == nil }

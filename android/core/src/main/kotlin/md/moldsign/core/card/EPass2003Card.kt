@@ -60,6 +60,38 @@ internal class EPass2003Card private constructor(
         return output
     }
 
+    /**
+     * Public CardFS DF 2003 / EF 9F00 metadata for an internal preparation review.
+     * The first byte is the configured ceiling on this exact layout; neither byte proves remaining attempts.
+     * This consumes and disconnects the session without a holder-PIN challenge, authentication or write.
+     */
+    @Synchronized
+    internal fun readUserPINLimit(reader: String, certificate: ByteArray, enabled: () -> Boolean = { true }): TokenPinRetries {
+        if (consumed) throw CardError.CardChanged(Sha.sha1(certificate).toHex(), "")
+        consumed = true
+        fun checkEnabled() {
+            if (Thread.currentThread().isInterrupted) throw CardError.Cancelled()
+            if (!enabled()) throw UnsupportedTokenException(family)
+            if (Thread.currentThread().isInterrupted) throw CardError.Cancelled()
+        }
+        try {
+            checkEnabled()
+            val selected = identities.singleOrNull { it.certificate.contentEquals(certificate) }
+            if (transport !is LocalReaderTransport || reader.isEmpty() || reader != transport.readerName ||
+                !ATR.contentEquals(transport.answerToReset()) || selected == null)
+                throw CardError.CardChanged(Sha.sha1(certificate).toHex(), "")
+            try { selected.leaf.checkValidity() }
+            catch (_: GeneralSecurityException) { throw CardError.CardChanged(Sha.sha1(certificate).toHex(), "") }
+            val file = readFile(0x9F00, 2)
+            checkEnabled()
+            val maximum = file[0].toInt() and 255
+            if (maximum !in 1..15) throw CardError.Protocol("Unsupported ePass2003 PIN limit")
+            return TokenPinRetries(maximum = maximum)
+        } finally {
+            try { close() } finally { transport.close() }
+        }
+    }
+
     /** Bind the live certificate and validate the complete DigestInfo before requesting a PIN challenge. */
     @Synchronized
     override fun sign(digestInfo: ByteArray, expectedCertificateDER: ByteArray, pin: CharArray,

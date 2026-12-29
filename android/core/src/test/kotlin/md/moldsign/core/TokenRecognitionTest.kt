@@ -3,6 +3,7 @@ package md.moldsign.core
 import kotlinx.coroutines.flow.MutableStateFlow
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Assert.assertThrows
@@ -100,13 +101,44 @@ class TokenRecognitionTest {
         assertTrue(token.closed)
     }
 
-    @Test fun disabledKeepsTheEidPath() {
-        val token = RecordingTransport(Hex.decode("3B9F958131FE9F006646530500000071DF000000000000"))
-        val service = CardSigningService(TransportProvider { token }, MutableStateFlow(ReaderState.NoReader))
-        val failure = runCatching { service.certificate("token") }.exceptionOrNull()
-        assertTrue("6A82 from the IAS application select fails as before", failure != null)
-        assertFalse("off by default: no token recognition", failure is UnsupportedTokenException)
-        assertFalse("off: the card is treated as an eID, as before", token.sent.isEmpty())
+    @Test fun disabledStillRejectsMaskedUnsupportedTokensBeforeEidCommands() {
+        for ((family, atr) in listOf(
+            TokenFamily.EPASS2003 to "3B9F958131FE9F006646530500000071DF000000000000",
+            TokenFamily.IDPRIME to "3BFF1800008131804380318065B0A1B2C3D412021082900055",
+            TokenFamily.SAFENET_JAVA to "3BD518008131FE7D8073C82110F4",
+        )) for (native in listOf(false, true)) for (experimental in listOf(false, true)) {
+            val token = RecordingTransport(atr.decodeHex())
+            val service = CardSigningService(TransportProvider { token }, MutableStateFlow(ReaderState.NoReader),
+                experimentalTokens = { experimental }, nativeTokens = { native })
+            val error = assertThrows(UnsupportedTokenException::class.java) { service.certificate("token") }
+            assertEquals(family, error.family)
+            assertTrue("a recognized unsupported token never receives eID commands", token.sent.isEmpty())
+            assertTrue(token.closed)
+        }
+    }
+
+    @Test fun supportedNativeProfilesDefaultOnButTheirStableOptOutSendsNoCommand() {
+        for (atr in listOf("3B9F958131FE9F006646530540081871DF000000000053",
+            "3BFF9600008131FE4380318065B0855956FB12017882900088")) {
+            val native = RecordingTransport(atr.decodeHex())
+            val provider = TransportProvider {
+                object : ApduTransport by native { override fun supportsExtendedApdus() = true }
+            }
+            val available = CardSigningService(provider, MutableStateFlow(ReaderState.NoReader))
+            val failure = runCatching { available.certificates("synthetic") }.exceptionOrNull()
+            assertNotNull(failure)
+            assertFalse(failure is UnsupportedTokenException)
+            assertTrue(native.sent.isNotEmpty())
+            assertTrue(native.closed)
+            for (experimental in listOf(false, true)) {
+                val disabled = RecordingTransport(atr.decodeHex())
+                val service = CardSigningService(TransportProvider { disabled }, MutableStateFlow(ReaderState.NoReader),
+                    nativeTokens = { false }, experimentalTokens = { experimental })
+                assertThrows(UnsupportedTokenException::class.java) { service.certificates("synthetic") }
+                assertTrue(disabled.sent.isEmpty())
+                assertTrue(disabled.closed)
+            }
+        }
     }
 
     @Test fun eidIsNotATokenWhenEnabled() {

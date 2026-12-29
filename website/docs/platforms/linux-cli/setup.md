@@ -56,4 +56,18 @@ Omit `--photo-out` to skip export. The file must be new and keeps the original J
 
 ### If the reader does not respond
 
-Run `esemnbun probe` for a read-only report. `--experimental-tokens` enables detection of supported USB token families. Recognition alone does not enable signing.
+Run `esemnbun probe` for a read-only report. Recognition alone does not establish signing support; use the selector for the supported profile.
+
+### USB tokens in 0.2.28
+
+From 0.2.28, native `--epass2003` and `--safenet` certificate discovery and signing need no experimental flag. Use the exact reader name and full SHA-256 fingerprint printed by `cert`. Choose `--safenet` only for supported IDPrime profiles, including compatible Fusion and 5110 variants. SafeNet signing accepts SHA-256 only; requests requiring SHA-1 are refused.
+
+```sh
+esemnbun cert --epass2003 --reader "Token Reader"
+esemnbun sign Contract.pdf Signed.pdf --epass2003 --reader "Token Reader" \
+  --signing-certificate "<64 hexadecimal digits from cert>"
+```
+
+For SafeNet IDPrime, substitute `--safenet` in both commands. Only one token selector is allowed. The CLI asks for the token PIN at the hidden prompt or accepts explicit `--pin-stdin`; it ignores `MSIGN_PIN` for tokens and does not use the desktop saved-PIN vault. Stop after an error or uncertain outcome; there is no automatic retry.
+
+Optional installed SafeNet Java and ACS CryptoMate64 paths remain experimental: use `--safenet-client` or `--cryptomate-client` together with explicit `--experimental-tokens` on each certificate or signing command. Compatible software must already be installed. Check the [supported profiles and platform limits](/devices/).

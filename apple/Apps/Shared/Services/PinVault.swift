@@ -2,7 +2,8 @@ import Foundation
 import LocalAuthentication
 import Security
 
-/// Stored PIN, keyed by the card certificate SHA-1 (docs/09 §3.5, MAC-04, IOS-05, SEC-05).
+/// Stored PIN: eIDs retain the certificate SHA-1 account; supported native USB tokens use
+/// a versioned complete-certificate SHA-256, family and PIN-role account.
 ///
 /// Signing PINs always use a fresh device-owner authentication context. Only the
 /// Mac's saved photo and details store accepts a scoped, reusable context.
@@ -16,6 +17,11 @@ protocol PinStoring {
     func load(certID: String, reason: String) async throws -> String?
     @discardableResult func delete(certID: String) -> Bool
 }
+
+#if DEBUG && os(macOS)
+/// Offline tests may inject an in-memory vault with explicit cancellation and failure controls.
+protocol OfflinePINFixture: PinStoring {}
+#endif
 
 struct PinVault: PinStoring {
     private let service: String

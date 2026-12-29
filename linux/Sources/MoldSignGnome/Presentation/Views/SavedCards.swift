@@ -44,7 +44,7 @@ func showSavedCards(parent: Widget, controller: AppController) {
         phoneSelection = selection
         setSensitive(add, !busy && (!controller.isDemo || !directory.demoCards.isEmpty))
         clearBox(body)
-        if directory.index.cards.isEmpty {
+        if directory.index.cards.isEmpty && directory.tokenPINs.isEmpty {
             let placeholder = adw_status_page_new()!
             adw_status_page_set_icon_name(placeholder.opaque, "avatar-default-symbolic")
             adw_status_page_set_title(placeholder.opaque, L10n.text(.linux_cards_empty))
@@ -154,7 +154,14 @@ func showSavedCards(parent: Widget, controller: AppController) {
             append(body, list)
             setSensitive(list, !busy)
         }
-        if directory.index.cards.filter({ $0.pin }).count > 1 {
+        // Native token credentials have no eID preview, preferred-card action or PIN-change action.
+        // Keep disconnected accounts visible by family, PIN role and full certificate fingerprint.
+        for entry in directory.tokenPINs {
+            let list = savedTokenPINList(parent: parent, controller: controller, entry: entry)
+            append(body, list)
+            setSensitive(list, !busy)
+        }
+        if directory.index.cards.filter({ $0.pin }).count + directory.tokenPINs.count > 1 {
             let remove = iconButton("user-trash-symbolic", tooltip: L10n.text(.ui_delete_all_pins), classes: ["flat", "error"]) {
                 presentConfirmDialog(parent: parent, heading: L10n.text(.ui_delete_all_saved_pins),
                     body: L10n.text(.ui_you_will_enter_the_pin_again_the_next_time_you_sign),

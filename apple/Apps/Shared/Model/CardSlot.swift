@@ -54,6 +54,11 @@ extension BridgeRequest {
 extension SigningService.CertificateSummary {
     var requiresPINPerSignature: Bool { usesSignaturePIN || isSafeNetClient || isCryptoMateClient }
 
+    func acceptsSigningPIN(_ pin: String) -> Bool {
+        if let tokenPIN { return tokenPIN.accepts(pin) }
+        return !isUSBToken && (4...8).contains(pin.utf8.count) && pin.utf8.allSatisfy { (48...57).contains($0) }
+    }
+
     var tokenPIN: USBTokenPIN? {
         #if os(macOS) && !APP_STORE
         if isCryptoMateClient { return .cryptoMateClient }
@@ -71,7 +76,7 @@ extension SigningService.CertificateSummary {
     }
 
     var signingExpiryDate: String {
-        notAfter?.formatted(date: .numeric, time: .omitted) ?? "—"
+        IdentityCardContent.certificateExpiryDate(notAfter)
     }
 
     var signingExpiry: String {
@@ -81,5 +86,42 @@ extension SigningService.CertificateSummary {
     var signingLabel: String {
         guard isUSBToken else { return holder }
         return [holder, organizationName, signingExpiry, signingFingerprint].compactMap { $0 }.joined(separator: " · ")
+    }
+}
+
+extension SavedTokenIdentityStore.Entry {
+    init?(_ certificate: SigningService.CertificateSummary, mpass: Bool, verified: Bool) {
+        guard !certificate.der.isEmpty, [certificate.isIDPrime, certificate.isEPass2003,
+            certificate.isSafeNetClient, certificate.isCryptoMateClient].filter({ $0 }).count == 1,
+            !certificate.usesSignaturePIN || certificate.isIDPrime,
+            !mpass || (certificate.isIDPrime && !certificate.usesSignaturePIN) else { return nil }
+        let family: Family
+        if mpass { family = .sacMPass }
+        else if certificate.isIDPrime { family = .idPrime }
+        else if certificate.isEPass2003 { family = .ePass2003 }
+        else { family = certificate.isSafeNetClient ? .safeNetClient : .cryptoMateClient }
+        self.init(certificateDER: certificate.der, family: family, signaturePIN: certificate.usesSignaturePIN,
+                  verified: verified)
+    }
+
+    var certificate: SigningService.CertificateSummary {
+        .init(der: certificateDER, isEPass2003: family == .ePass2003, isIDPrime: family == .idPrime || family == .sacMPass,
+              isSafeNetClient: family == .safeNetClient, isCryptoMateClient: family == .cryptoMateClient,
+              usesSignaturePIN: signaturePIN)
+    }
+}
+
+extension SigningService.CertificateSummary {
+    /// The same DER may be used by a native driver and several independent desktop providers.
+    func pinAccount(mpass: Bool = false) -> String? {
+        if !mpass && !isSafeNetClient && !isCryptoMateClient { return savedPINCredentialID }
+        #if os(macOS)
+        #if APP_STORE
+        guard !isCryptoMateClient else { return nil }
+        #endif
+        return SavedTokenIdentityStore.Entry(self, mpass: mpass, verified: false)?.id
+        #else
+        return nil
+        #endif
     }
 }

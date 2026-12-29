@@ -248,8 +248,8 @@ internal sealed record CliOptions
                 throw new UsageException("Installed clients require explicit --experimental-tokens.");
             if (Command == "cert" && PinStdin)
                 throw new UsageException("Reading a token certificate does not use a PIN.");
-            if (Command != "cert" && (!ExperimentalTokens || SigningCertificate is null))
-                throw new UsageException("USB token signing requires --experimental-tokens and --signing-certificate SHA256.");
+            if (Command != "cert" && SigningCertificate is null)
+                throw new UsageException("USB token signing requires --signing-certificate SHA256.");
         }
         if (RequiresSha256 && Digest == "SHA-1")
             throw new UsageException("This token requires SHA-256.");

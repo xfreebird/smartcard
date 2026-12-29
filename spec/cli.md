@@ -16,8 +16,8 @@ For agent requests use [the desktop MCP server](mcp.md). The desktop app owns th
 esemnbun capabilities [--json]                    Discover supported commands and formats without card/PIN access
 esemnbun readers                                   List PC/SC readers and card presence
 esemnbun cert [--out <file.der>]                   Read the signing certificate (no PIN); print holder, issuer, validity, SHA-1 and SHA-256
-esemnbun cert --experimental-tokens --epass2003 --reader NAME
-esemnbun cert --experimental-tokens --safenet --reader NAME
+esemnbun cert --epass2003 --reader NAME
+esemnbun cert --safenet --reader NAME
 esemnbun cert --experimental-tokens --safenet-client --reader NAME
 esemnbun cert --experimental-tokens --cryptomate-client --reader NAME
          [--signing-certificate SHA256] [--out NEW.der]
@@ -57,44 +57,48 @@ Legacy form (kept for scripts): esemnbun <in.pdf> <out.pdf>   ==  esemnbun sign 
 | `--verbose`, `--debug`, `-v` | Report the command, transport, available progress steps and exit status to stderr. No raw protocol traces are printed. |
 | `--silent`, `--quiet`, `-q` | Suppress progress and interactive prompts. Preserve requested output, errors, safety warnings and exit codes. |
 | `--diagnostic-log FILE` | Append the structured [diagnostic report](diagnostics.md) without names, PINs, file paths or raw command payloads. |
-| `--experimental-tokens` | Recognize USB token families. `MSIGN_EXPERIMENTAL_TOKENS=1` also enables recognition. Token signing requires the explicit flag. |
-| `--epass2003` | Select the [STISC ePass2003 profile](../docs/epass2003.md) on a named reader. Use with `cert`, `sign`, `xades`, `sign-hex` or `cms-for-hash`. See the required flags below. |
-| `--safenet` | Select a supported native [IDPrime](../docs/safenet.md) USB profile for certificate discovery or signing. |
+| `--experimental-tokens` | Enable additional token-family recognition. `MSIGN_EXPERIMENTAL_TOKENS=1` also enables recognition. The flag remains accepted for native ePass2003 and IDPrime but is not required for them. Installed-client selectors still require the explicit flag. |
+| `--epass2003` | Select the supported native [STISC ePass2003 profile](../docs/epass2003.md) on a named reader. Use with `cert`, `sign`, `xades`, `sign-hex` or `cms-for-hash`; no experimental flag is required. |
+| `--safenet` | Select a supported native [IDPrime](../docs/safenet.md) USB profile for certificate discovery or signing; no experimental flag is required. |
 | `--safenet-client` | Select the installed SafeNet Authentication Client for the original 5110 Java profile. Requires explicit `--experimental-tokens` even for certificate discovery. |
 | `--cryptomate-client` | Select a compatible installed [ACS client](../docs/cryptomate64.md) for CryptoMate64 v2 only. Requires explicit `--experimental-tokens` even for certificate discovery. |
 
 Use at most one output mode, including aliases. In silent mode, redirect input using `--pin-stdin`, `--mrz-stdin` or `--password-stdin`. A terminal is rejected for these inputs in silent mode. An existing `MSIGN_PIN` can also supply an eID PIN. No interactive prompt is attempted when input is missing. Results may still be private, especially the output of `card` and `cert`.
 
-### Experimental Feitian ePass2003
+<a id="experimental-feitian-epass2003"></a>
 
-Use `readers --experimental-tokens` to find the exact reader name. For ePass2003, `cert` lists all eligible signing certificates on the token without a PIN. It rejects `--pin-stdin`. Check the holder, validity and SHA-256 fingerprint locally before signing.
+### Feitian ePass2003
+
+Use `readers` to find the exact reader name. Supported native profiles are available independently of the experimental flag. For ePass2003, `cert` lists all eligible signing certificates on the token without a PIN. It rejects `--pin-stdin`. Check the holder, validity and SHA-256 fingerprint locally before signing.
 
 ```sh
-esemnbun cert --experimental-tokens --epass2003 --reader "<reader name>"
-esemnbun cert --experimental-tokens --epass2003 --reader "<reader name>" \
+esemnbun cert --epass2003 --reader "<reader name>"
+esemnbun cert --epass2003 --reader "<reader name>" \
   --signing-certificate "<64 hexadecimal digits from cert>" --out selected.der
-esemnbun sign input.pdf signed.pdf --experimental-tokens --epass2003 --reader "<reader name>" \
+esemnbun sign input.pdf signed.pdf --epass2003 --reader "<reader name>" \
   --signing-certificate "<64 hexadecimal digits from cert>"
 ```
 
 Add `--signing-certificate SHA256` to `cert` to display one certificate. The fingerprint must match exactly one eligible certificate, ignoring hexadecimal letter case. With `--out`, the CLI saves that certificate in DER format to a new file. Export without a fingerprint works only when the token has one eligible certificate.
 
-For **each** token signing command, supply all four options shown with `sign`. The reader and certificate must match before login. Use the hidden prompt or redirect the token PIN through `--pin-stdin`. Silent mode requires redirected input. The CLI ignores `MSIGN_PIN` for this token. A failed login may cost a PIN attempt. Stop if the result is uncertain.
+For **each** token signing command, supply the token selector, exact reader and full certificate fingerprint shown with `sign`. The reader and certificate must match before login. Use the hidden prompt or redirect the token PIN through `--pin-stdin`. Silent mode requires redirected input. The CLI ignores `MSIGN_PIN` for this token and never reads the desktop saved-PIN vault. A failed login may cost a PIN attempt. Stop if the result is uncertain.
 
 The same options apply to `xades`, `sign-hex` and `cms-for-hash`. The ePass2003 variant of `sign-hex` accepts a complete DER DigestInfo for SHA-256 or SHA-1. Bare hashes, arbitrary RSA blocks and unknown digest encodings fail before login. For `cms-for-hash` supply the 32-byte SHA-256 content digest as 64 hexadecimal digits. Use explicit `sign` for PDF files. The legacy two-path form is for the eID.
 
-### Experimental SafeNet eToken
+<a id="experimental-safenet-etoken"></a>
+
+### Native SafeNet eToken
 
 Choose exactly one USB token selector and specify the exact reader. For compatible Fusion Type A, Type C and 5110 series IDPrime devices, use the native driver.
 
 ```sh
-esemnbun readers --experimental-tokens
-esemnbun cert --experimental-tokens --safenet --reader "<reader name>"
-esemnbun sign input.pdf signed.pdf --experimental-tokens --safenet --reader "<reader name>" \
+esemnbun readers
+esemnbun cert --safenet --reader "<reader name>"
+esemnbun sign input.pdf signed.pdf --safenet --reader "<reader name>" \
   --signing-certificate "<64 hexadecimal digits from cert>"
 ```
 
-For an original Java 5110 with the [installed desktop client](../docs/safenet.md#optional-installed-client), substitute `--safenet-client` in both commands. The CLI never switches providers automatically. The environment opt-in alone permits only recognition and native discovery. A client certificate read and every token signature require the explicit flag.
+For an original Java 5110 with the [installed desktop client](../docs/safenet.md#optional-installed-client), substitute `--safenet-client` and add `--experimental-tokens` to both commands. The CLI never switches providers automatically. The environment opt-in alone cannot load an installed client. Its certificate reads and signatures require the explicit experimental flag; native IDPrime discovery and signing do not.
 
 The same certificate listing, exact fingerprint, export, hidden prompt and redirected input rules apply as for ePass2003. Do not pass a PIN to `cert`. Before signing, check whether the selected certificate needs the user PIN or a dedicated signature PIN. Native IDPrime accepts 4–16 ASCII digits. The installed client takes the user PIN (Token Password) with 4–64 printable ASCII characters. Follow the issuer's policy. A wrong entry may consume a retry.
 
@@ -250,6 +254,10 @@ The PIN is never accepted as a command-line argument (it would land in shell his
 Never retry automatically after a wrong PIN.
 
 ### PIN change
+
+This command is for the supported local eID only. Native ePass2003 and SafeNet IDPrime signing
+support does not enable token PIN status or changes. Token PIN-change work remains
+[a feasibility study](../docs/reports/token-pin-change-feasibility-2026-12-29.md).
 
 `pin status` and `pin change` use a locally attached reader. Use `esemnbun readers` to find the full
 name for `--reader`. An explicit name must match exactly, including on Windows. With no name the CLI

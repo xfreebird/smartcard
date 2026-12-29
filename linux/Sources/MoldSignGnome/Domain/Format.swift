@@ -29,7 +29,7 @@ enum Format {
     }
 
     static func tokenDate(_ date: Date) -> String {
-        cardDate(date).replacingOccurrences(of: " ", with: ".")
+        cardDate(date)
     }
 
     /// "acum 2 min", "10:12", "24.10.2026".

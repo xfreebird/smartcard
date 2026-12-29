@@ -424,6 +424,45 @@ Tablet amendment (31 October): expanded windows follow the desktop vertical sign
 centered card above documents/picker and a compact signing button below. All destinations use a bounded
 680dp reading column; native navigation remains a rail. Portrait and landscape share this hierarchy.
 
+## Native USB tokens and saved PINs
+
+Choose **Card reader or USB token** for a compatible STISC ePass2003 or SafeNet eToken with a supported
+native IDPrime profile. These two native families use the stable **USB tokens** preference in
+Settings → **Cards and devices** → **USB tokens**,
+which defaults on. A previous saved USB opt-out remains off after promotion; native support is independent
+of other experimental profiles. Other profiles remain unsupported; discovery never falls back to another signing driver.
+Android's USB attach chooser can open the app for a matching CCID device. That user-selected launch
+opens Sign with the USB method selected. USB access still follows Android's permission prompt, and
+attaching a device never starts a signature or interrupts an operation already in progress.
+
+The existing **Remember PIN** consent saves a token PIN only after successful local signing and an
+Android biometric confirmation. Every retrieval uses the same authenticated Android Keystore/GCM
+path as eID PINs. Token accounts bind the complete certificate SHA-256, native family and user/signature
+PIN role; eID accounts keep their existing shared reader/NFC certificate SHA-1. Public token certificate
+metadata lives separately from NFC/eID identities, so **Saved cards and tokens** can display and remove
+a token's PIN while it is disconnected without offering the token as an NFC or default card.
+The **USB tokens** page also lists those PINs by user/signature role and keeps removal available when
+support is off. Records missing public certificate metadata remain removable by family, role and fingerprint.
+
+SafeNet still asks for local approval for each document. User and signature PINs are separate accounts,
+even when the issuer configured them with the same value. Wrong, blocked or uncertain PIN outcomes
+clear only that credential's saved PIN, stop the token batch and never trigger an automatic retry.
+Changing token PINs is outside this native path. For an eID in a reader, **Change card PIN** is a secondary
+action in that selected card's options menu and remains available from its settings/details flow.
+
+The embedded browser uses the existing MPass compatibility flow for native tokens too: only the genuine
+HTTPS method-list page is requested once as desktop, then the normal mobile WebView settings are restored.
+Selecting a usable connected token while that list is already rendered refreshes that same list once so MPass
+can include its own **Semnatura Electronica** link. The app never creates/clicks an authentication link or
+rewrites the portal's requested algorithm. The live bridge retains certificate/role binding and local approval.
+
+The Debug-only `token-saved-documents` and `epass-saved-documents` fixtures show a fictional USB token,
+a saved eID and one document. They exercise swiping to the saved card and back during document review;
+the reader/token carousel stays mounted and a disconnected saved card cannot sign. These fixtures
+have no certificate DER and never access USB, NFC or the PIN vault. Automated tests use synthetic
+certificates and PINs. Actual token transport and Android Keystore/biometric acceptance are separate
+device checks; do not use a real card PIN in automation.
+
 ## User-controlled demo mode
 
 Open the settings gear on any screen, enable **Demo mode**, and confirm its disclaimer.

@@ -55,6 +55,7 @@ internal sealed partial class SafeNetClientProvider : ISafeNetClientProvider
 
     public byte[] Sign(byte[] digestInfo, byte[] certificate, string pin, string reader, byte[] expectedSerial)
     {
+        if (_mpass) throw Unsupported(); // The MPass capability has a separate constrained entry point.
         var validPin = _isCryptoMate ? TokenRecognizer.IsValidCryptoMatePin(pin) : TokenRecognizer.IsValidSafeNetClientPin(pin);
         if (!validPin) throw InvalidPin();
         var info = (byte[])digestInfo.Clone();
@@ -123,6 +124,7 @@ internal sealed partial class SafeNetClientProvider : ISafeNetClientProvider
         lock (s_gate)
         {
             if (_testFunctions != 0) return Run(_testFunctions, reader, operation);
+            using var approved = _mpass ? MpassSacApprovedModule.TryOpen() ?? throw Unsupported() : null;
 #if LEGACY
             var module = WindowsLibraries.LoadClient(ModuleName);
 #else
@@ -211,6 +213,7 @@ internal sealed partial class SafeNetClientProvider : ISafeNetClientProvider
 
     private bool MatchesToken(ReadOnlySpan<byte> manufacturer, ReadOnlySpan<byte> model)
     {
+        if (_mpass) return manufacturer.SequenceEqual("Gemalto"u8) && model.SequenceEqual("ID Prime MD"u8);
         if (_isCryptoMate)
             return manufacturer.SequenceEqual("Advanced Card Systems Ltd."u8) && model.SequenceEqual("ACOS5-64"u8);
         return (manufacturer.SequenceEqual("SafeNet, Inc."u8) || manufacturer.SequenceEqual("SafeNet"u8) ||
@@ -231,6 +234,9 @@ internal sealed partial class SafeNetClientProvider : ISafeNetClientProvider
         if (!MatchesToken(Field(token.Manufacturer), Field(token.Model)) || Field(token.Serial).IsEmpty)
             throw Unsupported();
         if ((token.Flags & Locked) != 0) throw Blocked();
+        // This is SAC's credential state, not a claim about the native card's PIN value or counter.
+        if (_mpass && (token.Flags & 0x10000) != 0)
+            throw new CardException(CardErrorKind.TokenPinAttemptsLow, MpassSacOperation.LowAttempts);
         if ((token.Flags & FinalTry) != 0)
             throw new CardException(CardErrorKind.UnsupportedToken, $"{TokenName} has one PIN attempt left. Check the token before continuing.");
         if ((token.Flags & Required) != Required || (token.Flags & (ProtectedPath | ChangeRequired | ErrorState)) != 0)
@@ -348,7 +354,7 @@ internal sealed partial class SafeNetClientProvider : ISafeNetClientProvider
             return token;
         }
 
-        private void Login(string pin)
+        private void Login(string pin, Action? beforePin = null)
         {
             var token = RecheckPublicToken();
             if (pin.Length < token.MinPin || pin.Length > token.MaxPin) throw provider.InvalidPin();
@@ -357,6 +363,7 @@ internal sealed partial class SafeNetClientProvider : ISafeNetClientProvider
             try
             {
                 Encoding.ASCII.GetBytes(pin, 0, pin.Length, encoded.Items, 0);
+                beforePin?.Invoke();
                 result = api.Login(handle, User, encoded.Address, (uint)encoded.Items.Length);
             }
             finally { CryptographicOperations.ZeroMemory(encoded.Items); }
@@ -368,11 +375,11 @@ internal sealed partial class SafeNetClientProvider : ISafeNetClientProvider
                 $"{provider.TokenName} PIN outcome unknown. Stop and check the token before another attempt.");
         }
 
-        internal byte[] SignOnce(byte[] id, string pin, byte[] digestInfo)
+        internal byte[] SignOnce(byte[] id, string pin, byte[] digestInfo, Action? beforePin = null)
         {
             var signature = new byte[512]; // RSA-2048/3072/4096, one C_Sign call with no length probe.
             uint length = (uint)signature.Length, logout;
-            Login(pin);
+            Login(pin, beforePin);
             try
             {
                 RequireState(UserSession);

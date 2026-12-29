@@ -73,6 +73,17 @@ enum Store {
 
     static func saveCards(_ index: SavedCardIndex) -> Bool { write(index, to: cardIndexURL) }
 
+    /// Public token labels live separately from eID identities and their optional saved previews.
+    private static var tokenPINIndexURL: URL {
+        settingsURL.deletingLastPathComponent().appendingPathComponent("token-pins.json")
+    }
+
+    static func loadTokenPINs() -> [SavedTokenPIN] {
+        (load([SavedTokenPIN].self, from: tokenPINIndexURL) ?? []).filter(\.valid)
+    }
+
+    static func saveTokenPINs(_ entries: [SavedTokenPIN]) -> Bool { write(entries, to: tokenPINIndexURL) }
+
     static let activityLimit = 100
 
     static func loadSettings() -> AppSettings {

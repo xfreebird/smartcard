@@ -290,7 +290,7 @@ final class SharedScreenTests: XCTestCase {
         XCTAssertEqual(model.signingMethod, .nfc)
         XCTAssertEqual(model.signingCertificate, card.certificate)
         XCTAssertNil(model.pinChangeCard)
-        let nfc = await model.changeCardPIN(for: card, current: current, new: new)
+        let nfc = await model.changeCardPIN(for: card, current: current, new: new, authority: model.pinSaveAuthority(for: card.certificate))
         XCTAssertEqual(nfc, .unavailable)
         model.selectSigningMethod(.reader)
         XCTAssertTrue(model.canChangeCardPIN(for: card))
@@ -298,14 +298,14 @@ final class SharedScreenTests: XCTestCase {
         let ready = model.status
         model.status = .unavailable
         XCTAssertNil(model.pinChangeCard)
-        let unavailable = await model.changeCardPIN(for: card, current: current, new: new)
+        let unavailable = await model.changeCardPIN(for: card, current: current, new: new, authority: model.pinSaveAuthority(for: card.certificate))
         XCTAssertEqual(unavailable, .unavailable)
         model.status = ready
         let replacement = CardSlot(reader: card.reader, generation: card.generation + 1, certificate: card.certificate)
         model.cards = [replacement]
         XCTAssertTrue(model.canChangeCardPIN(for: replacement))
         XCTAssertFalse(model.canChangeCardPIN(for: card))
-        let stale = await model.changeCardPIN(for: card, current: current, new: new)
+        let stale = await model.changeCardPIN(for: card, current: current, new: new, authority: model.pinSaveAuthority(for: card.certificate))
         XCTAssertEqual(stale, .unavailable)
     }
 

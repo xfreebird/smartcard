@@ -367,7 +367,7 @@ class ComputerSigningUiTest : AppUiTest() {
             val request = PhoneSignerSignRequest("1", "batch", 0, listOf("contract.pdf"), null,
                 PhoneSignerDigestPolicy.certificateHash(card.certificate), DigestInfo.sha256("contract".toByteArray()))
             val answer = later { side.send(PhoneSignerMessage.Sign(request)); side.answer() }
-            // The app's own sheet: who asks, for which document, whose card; no document format, nothing to remember.
+            // The app's own sheet names the computer, document and exact card; no inferred document format.
             until("the PIN sheet") { app.container.consentBroker.pending.value != null && showsTag("pin.field") }
             settle()
             assertTrue(dump(), shows("Birou"))

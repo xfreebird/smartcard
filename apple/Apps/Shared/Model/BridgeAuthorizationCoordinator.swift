@@ -10,6 +10,7 @@ final class BridgeAuthorizationCoordinator {
     @ObservationIgnored private var policy = BridgeConsentPolicy()
     @ObservationIgnored private var generation = UUID()
     @ObservationIgnored private let decision = DecisionChannel<(approved: Bool, trust: Bool)>()
+    @ObservationIgnored private var activeCredentialAccount: String?
 
     func resetTrust() {
         policy.reset()
@@ -20,6 +21,13 @@ final class BridgeAuthorizationCoordinator {
         guard request?.id == consent.id else { return }
         request = nil
         decision.resolve((approved, approved && consent.canTrust && trust))
+    }
+
+    func revokePINApproval(account: String? = nil) {
+        guard account == nil || activeCredentialAccount == account else { return }
+        resetTrust()
+        request = nil
+        decision.resolve((false, false))
     }
 
     /// A caller-supplied fingerprint alone never establishes which card will sign.
@@ -38,6 +46,17 @@ final class BridgeAuthorizationCoordinator {
                    obtainPIN: (String, String) async -> String?) async -> BridgeDecision {
         guard request == nil, !decision.isPending, !Task.isCancelled,
               incoming.isUSBToken == (target?.isUSBToken == true) else { resetTrust(); return .deny }
+        if incoming.usesIDPrimeMPassProvider {
+            #if os(macOS)
+            guard incoming.operation == .signData, incoming.origin == "https://mpass.gov.md",
+                  incoming.isIDPrime, !incoming.isEPass2003, !incoming.isSafeNetClient, !incoming.isCryptoMateClient,
+                  !incoming.usesSignaturePIN, incoming.documentCount == 1, !incoming.pinIncluded,
+                  incoming.inputPaths.isEmpty, incoming.outputPath == nil,
+                  incoming.algorithm == "SHA-1", incoming.format == "XAdES-T" else { resetTrust(); return .deny }
+            #else
+            resetTrust(); return .deny
+            #endif
+        }
         if incoming.isUSBToken {
             guard incoming.requiresNativePIN, !incoming.remoteCard, !incoming.contactlessCard,
                   let target, incoming.matchesToken(target), target.tokenPIN != nil,
@@ -46,6 +65,8 @@ final class BridgeAuthorizationCoordinator {
                   incoming.tokenCertificateDER == target.der, incoming.tokenReader != nil else { resetTrust(); return .deny }
         }
         let certID = incoming.certificateSHA1 ?? target?.sha1Hex
+        activeCredentialAccount = target?.pinAccount(mpass: incoming.usesIDPrimeMPassProvider) ?? (!incoming.isUSBToken ? certID : nil)
+        defer { activeCredentialAccount = nil }
         let holder = target?.signingLabel ?? incoming.certificateHolder ?? "—"
         let site = scope(incoming, target: target)
         let pagePIN = incoming.pinIncluded && !incoming.requiresNativePIN && !incoming.contactlessCard &&
@@ -55,7 +76,9 @@ final class BridgeAuthorizationCoordinator {
         if trustDeadline == nil {
             // A different card must not inherit or revive a previous website approval.
             if incoming.operation == .signData { policy.reset() }
-            let saved = site != nil && !pagePIN && certID.map { vault.hasPIN(certID: $0) } == true
+            let credentialID = activeCredentialAccount
+            let saved = (site != nil || incoming.isUSBToken) && !pagePIN &&
+                credentialID.map { vault.hasPIN(certID: $0) } == true
             let answer = await decision.request(fallback: (false, false), present: {
                 request = ConsentRequest(request: incoming, holder: holder, canTrust: site != nil, hasStoredPIN: saved)
                 present()

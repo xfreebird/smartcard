@@ -37,6 +37,7 @@ public sealed partial class LegacyBridgeHost : IDisposable
     public Action? EndRequest { get; set; }
     public Action<bool>? PhoneRequestActivity { get; set; }
     public Func<LegacyCertificate, string, string, LegacySigningOptions, CancellationToken, string?>? ApproveCancellable { get; set; }
+    public Func<LegacyCertificate, string, string, LegacySigningOptions, CancellationToken, string?>? ApproveMpassSacCancellable { get; set; }
 
     private sealed class Source(Func<LegacyPhoneSigner?>? capture)
     {
@@ -189,12 +190,13 @@ public sealed partial class LegacyBridgeHost : IDisposable
         }
 
         private sealed class Job(string scope, string origin, LegacyCertificate selected, BridgePayload document,
-            Offer offer, NativeBridgeDocument? file)
+            Offer offer, NativeBridgeDocument? file, MpassSacRequest? mpassSac = null)
         {
             internal readonly string Scope = scope, Origin = origin, Id = Guid.NewGuid().ToString("D");
             internal readonly LegacyCertificate Selected = selected;
             internal readonly Offer Binding = offer;
             internal readonly NativeBridgeDocument? File = file;
+            internal readonly MpassSacRequest? MpassSac = mpassSac;
             internal string PollPath => File is null ? PollPrefix + Id + "/Any"
                 : (File.Pdf ? "/sign/pdf/PKCS11/" : "/sign/file/PKCS11/") + Id;
             internal readonly Stopwatch Age = Stopwatch.StartNew();
@@ -417,7 +419,7 @@ public sealed partial class LegacyBridgeHost : IDisposable
                 ListCards(stream, scope, headers, grant);
             else if (request.Method == "POST" && request.Path is "/sign/data" or "/sign/pdf" or "/sign/file")
                 Submit(frame, scope, fileRoute ? NativeRequester : origin ?? "localhost",
-                    (secure ? "https://" : "http://") + authority, headers, fileRoute ? grant : null);
+                    (secure ? "https://" : "http://") + authority, headers, fileRoute ? grant : null, secure);
             else if (request.Method == "GET" && (fileRoute || request.Path.StartsWith(PollPrefix, StringComparison.Ordinal)))
             {
                 deadline.Change((int)Lifetime.TotalMilliseconds + 15000, Timeout.Infinite);
@@ -464,7 +466,7 @@ public sealed partial class LegacyBridgeHost : IDisposable
         }
 
         private void Submit(RequestFrame frame, string scope, string origin,
-            string endpoint, Dictionary<string, string> headers, NativeGrant? grant)
+            string endpoint, Dictionary<string, string> headers, NativeGrant? grant, bool secure)
         {
             var stream = frame.Stream;
             var request = frame.Head;
@@ -507,7 +509,23 @@ public sealed partial class LegacyBridgeHost : IDisposable
                     else payload = BridgePayload.Parse(bytes, contentType ?? "");
                 }
                 finally { Clear(bytes); }
-                var card = payload.Select(offer.Cards);
+                var mpassShape = secure && request.Path == "/sign/data" && !request.HasQuery && grant == null &&
+                    offer.Phone == null && origin == "https://mpass.gov.md" && payload.CanonicalMpassJson &&
+                    !payload.HasPinField && payload.Certificate is { Length: > 0 } &&
+                    payload.WireContentType == "Text" && payload.WirePackaging == "Embedded" &&
+                    payload.WireFormat == "XAdES-T" && payload.WireAlgorithm == "SHA-1";
+                var card = payload.Select(offer.Cards, allowMpassSac: mpassShape);
+                MpassSacRequest? mpass = null;
+                if (mpassShape && card.Family == TokenFamily.IdPrime)
+                {
+                    mpass = new(origin, request.Path, payload.WireContentType, payload.WirePackaging,
+                        payload.WireFormat, payload.WireAlgorithm, card.Reader, payload.Certificate!, payload.Data,
+                        host._service.NativeTokensEnabled, host._service.SafeNetMpassEnabled);
+                    if (!MpassSacOperation.Allows(mpass) || host.ApproveMpassSacCancellable == null)
+                        throw new InvalidDataException("Enable native USB support and the separate installed SafeNet MPass option for an md940 user-PIN certificate. No PIN attempt was made.");
+                    if (!host._service.MpassSacAvailable)
+                        throw new InvalidDataException("Compatible issuer-approved SafeNet software for this app's architecture is unavailable. No PIN attempt was made.");
+                }
                 if (!LegacySigningService.IsCurrentlyValid(card) || !offer.CanSign(host)) throw new InvalidDataException();
                 lock (_gate)
                 {
@@ -518,7 +536,7 @@ public sealed partial class LegacyBridgeHost : IDisposable
                     var size = file is null ? payload.Data.Length : AppMcpFolder.InputLimit;
                     if (_jobs.Count < 8 && _jobs.Sum(item => (long)item.Size) + size <= BridgeWire.MaxBodyBytes)
                     {
-                        job = new Job(scope, origin, card, payload, offer, file);
+                        job = new Job(scope, origin, card, payload, offer, file, mpass);
                         _jobs.Add(job);
                         Monitor.PulseAll(_gate);
                     }
@@ -626,6 +644,17 @@ public sealed partial class LegacyBridgeHost : IDisposable
             var remaining = Lifetime - job.Age.Elapsed;
             if (remaining <= TimeSpan.Zero) return null;
             cancellation.CancelAfter(remaining);
+            if (job.MpassSac is { } mpass)
+            {
+                if (host.ApproveMpassSacCancellable is not { } approve) return null;
+                return host._service.SignMpassSac(mpass, job.Selected, certificate =>
+                {
+                    if (!Current() || cancellation.IsCancellationRequested || !LegacySigningService.IsCurrentlyValid(certificate)) return null;
+                    var pin = approve(certificate, job.Origin, description,
+                        document.Options with { UsesMpassSac = true }, cancellation.Token);
+                    return !cancellation.IsCancellationRequested && Current() ? pin : null;
+                }, cancellation.Token);
+            }
             if (job.Binding.Phone is { } phone)
             {
                 var approveCancellable = host.ApprovePhoneCancellable;

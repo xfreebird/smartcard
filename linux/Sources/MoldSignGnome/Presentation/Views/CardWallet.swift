@@ -37,6 +37,11 @@ final class CardWallet {
     private var menuReader: String?
     private let selectAction: OpaquePointer    // "s": "Semnează cu …" in the context menu
     private let rereadAction: OpaquePointer    // the context-menu card
+    private let changePINAction: OpaquePointer
+    private let tokenPINHelpAction: OpaquePointer
+    private var menuPINChangeTarget: AppController.PINChangeTarget?
+    private var menuTokenPINHelp: SavedTokenPIN?
+    private var changePIN: ChangePINDialog?
 
     init(controller: AppController, opensDetailsOnSelectedCard: Bool = true) {
         self.controller = controller
@@ -98,8 +103,12 @@ final class CardWallet {
         selectAction = g_simple_action_new("select", stringType)!
         g_variant_type_free(stringType)
         rereadAction = g_simple_action_new("reread", nil)!
+        changePINAction = g_simple_action_new("change-pin", nil)!
+        tokenPINHelpAction = g_simple_action_new("token-pin-help", nil)!
         g_action_map_add_action(group.opaque, selectAction)
         g_action_map_add_action(group.opaque, rereadAction)
+        g_action_map_add_action(group.opaque, changePINAction)
+        g_action_map_add_action(group.opaque, tokenPINHelpAction)
         gtk_widget_insert_action_group(root, "wallet", group.opaque)
         g_object_unref(group.raw)
         popover = gtk_popover_menu_new_from_model(nil)!
@@ -142,6 +151,24 @@ final class CardWallet {
         onSignal(rereadAction, "activate") { [weak self] _ in
             guard let self, let reader = self.menuReader else { return }
             self.controller.rereadCard(reader: reader)
+        }
+
+        onSignal(changePINAction, "activate") { [weak self] _ in
+            guard let self, self.changePIN == nil, let target = self.menuPINChangeTarget,
+                  self.menuReader == self.controller.selectedCard?.reader,
+                  target == self.controller.pinChangeTarget, self.controller.canChangeCardPIN else { return }
+            gtk_popover_popdown(self.popover.cast())
+            self.changePIN = ChangePINDialog(controller: self.controller, target: target, parent: self.root) { [weak self] in
+                self?.changePIN = nil
+            }
+        }
+        onSignal(tokenPINHelpAction, "activate") { [weak self] _ in
+            guard let self, self.canNavigate, let selected = self.menuTokenPINHelp,
+                  self.menuReader == self.controller.selectedCard?.reader,
+                  self.controller.certificate?.linuxPINCredentialID == selected.id,
+                  let parent = gtk_widget_get_root(self.root)?.widget else { return }
+            gtk_popover_popdown(self.popover.cast())
+            presentTokenPINHelp(parent: parent, controller: self.controller, selected: selected)
         }
 
         let keys = gtk_event_controller_key_new()!
@@ -440,6 +467,17 @@ final class CardWallet {
         let menu = g_menu_new()
         let this = g_menu_new()
         g_menu_append(this, L10n.text(.ui_read_the_card_again), "wallet.reread")
+        menuPINChangeTarget = item.reader == controller.selectedCard?.reader ? controller.pinChangeTarget : nil
+        menuTokenPINHelp = item.reader == controller.selectedCard?.reader
+            ? controller.certificate.flatMap { ($0.isEPass2003 || $0.isIDPrime) ? SavedTokenPIN($0) : nil } : nil
+        if menuPINChangeTarget != nil {
+            g_menu_append(this, L10n.text(.pin_change_title), "wallet.change-pin")
+        }
+        if menuTokenPINHelp != nil {
+            g_menu_append(this, L10n.text(.token_pin_change_help_title), "wallet.token-pin-help")
+        }
+        g_simple_action_set_enabled(changePINAction, menuPINChangeTarget != nil && controller.canChangeCardPIN ? 1 : 0)
+        g_simple_action_set_enabled(tokenPINHelpAction, menuTokenPINHelp != nil ? 1 : 0)
         g_menu_append_section(menu, nil, this?.cast())
         let others = g_menu_new()
         for card in controller.cards where card.reader != controller.selectedCard?.reader {

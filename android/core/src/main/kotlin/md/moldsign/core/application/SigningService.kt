@@ -140,10 +140,10 @@ class CardSigningService(
     private val log: (String) -> Unit = {},
     private val onCardSignature: () -> Unit = {},
     private val onProgress: (SigningStep) -> Unit = {},
-    /**
-     * Enable the supported USB token profiles on this reader service. Always false for NFC.
-     */
+    /** Legacy caller setting, retained for source compatibility. Recognition never permits eID fallback. */
     private val experimentalTokens: () -> Boolean = { false },
+    /** Supported native USB profiles default on in the API; apps supply their stable opt-out. Always false for NFC. */
+    private val nativeTokens: () -> Boolean = { true },
 ) : SigningService {
     /** Test fixtures inject a synthetic issuer in this module. App sessions use the bundled trust anchors. */
     internal var openEPass2003: (ApduTransport) -> EPass2003Card = { EPass2003Card(it) }
@@ -294,20 +294,17 @@ class CardSigningService(
                     diagnostics.record("card.session", "reader" to DiagnosticValue.code(DiagnosticLog.readerCode(transport.readerName)),
                         "atr" to DiagnosticValue.hex(atr ?: ByteArray(0)))
                 }
-                // CryptoMate64 has no command profile, even when experimental signing is off.
-                if (TokenRecognizer.isCryptoMate64(atr)) throw UnsupportedTokenException(TokenFamily.CRYPTOMATE64)
-                val enabled = experimentalTokens()
                 if (EPass2003Card.matches(atr)) {
-                    if (!enabled || token == null || !transport.supportsExtendedApdus())
+                    if (!nativeTokens() || token == null || !transport.supportsExtendedApdus())
                         throw UnsupportedTokenException(TokenFamily.EPASS2003)
                     step(SigningStep.ReadingCertificate)
                     openEPass2003(transport).use { token(it, ::disconnect) }
                 } else if (IDPrimeCard.matches(atr)) {
-                    if (!enabled || token == null) throw UnsupportedTokenException(TokenFamily.IDPRIME)
+                    if (!nativeTokens() || token == null) throw UnsupportedTokenException(TokenFamily.IDPRIME)
                     step(SigningStep.ReadingCertificate)
                     openIDPrime(transport).use { token(it, ::disconnect) }
                 } else {
-                    if (enabled) TokenRecognizer.family(atr)?.let { throw UnsupportedTokenException(it) }
+                    TokenRecognizer.requireEid(atr)
                     val card = CosmoXCard(transport, log)
                     step(SigningStep.Authenticating)
                     card.authenticate()
@@ -335,9 +332,9 @@ class CardSigningService(
                 ?: throw CardError.CardChanged(expectedSha1, "")
             val summary = token.summary(der)
             block(SigningCard(summary) { digestInfo, pin ->
-                if (!experimentalTokens()) throw UnsupportedTokenException(token.family)
+                if (!nativeTokens()) throw UnsupportedTokenException(token.family)
                 if (!der.contentEquals(summary.der)) throw CardError.CardChanged(expectedSha1, "")
-                val signature = token.sign(digestInfo, der, pin, experimentalTokens)
+                val signature = token.sign(digestInfo, der, pin, nativeTokens)
                 // Remove token power before timestamping or any network call, also on exceptional exit.
                 disconnect()
                 step(SigningStep.Signing)
@@ -396,7 +393,7 @@ class CardSigningService(
         fun <T> withReaderSession(transports: TransportProvider, reader: String, block: (ApduTransport) -> T): T =
             CARD_LOCK.withLock {
                 transports.open(reader).use { transport ->
-                    TokenRecognizer.family(transport.answerToReset())?.let { throw UnsupportedTokenException(it) }
+                    TokenRecognizer.requireEid(transport.answerToReset())
                     block(transport)
                 }
             }

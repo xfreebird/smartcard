@@ -1,0 +1,21 @@
+{
+  "fixture": "Robolectric Compose; empty PIN; settled focused label; no native keyboard",
+  "labelSemanticWidth": 224,
+  "glyphWidthRoundingTolerancePhysicalPixels": 1,
+  "measurements": [
+    {
+      "layoutWidth": 224,
+      "allocatedParagraphWidth": 432,
+      "verticalOverflow": false,
+      "lines": [
+        {
+          "left": 0,
+          "right": 222.38127,
+          "glyphWidth": 222.38127,
+          "excessPhysicalPixels": 0,
+          "ellipsized": false
+        }
+      ]
+    }
+  ]
+}

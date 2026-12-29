@@ -374,6 +374,7 @@ final class PageTests: GnomeTestCase {
         })
         XCTAssertTrue(gtk_label_get_single_line_mode(selected.opaque) != 0)
         XCTAssertEqual(pango_layout_is_ellipsized(gtk_label_get_layout(selected.opaque)), 0)
+        try GTKTest.captureEvidence(choices[1].isIDPrime ? "safenet-wallet" : choices[1].isEPass2003 ? "epass2003-wallet" : "client-wallet")
         presentCardSettings(parent: main.window.widget, controller: h.controller)
         GTKTest.pump(0.5)
         let details = try XCTUnwrap(GTKTest.visibleDialog(main.window)).cast(GtkWidget.self)
@@ -381,7 +382,7 @@ final class PageTests: GnomeTestCase {
         XCTAssertTrue(gtk_widget_get_visible(hash) != 0)
         XCTAssertEqual(String(cString: try XCTUnwrap(adw_action_row_get_subtitle(hash.cast()))), choices[1].der.sha256().hexString)
         for row in GTKTest.rows(details, titled: L10n.text(.linux_pin_not_saved)) {
-            XCTAssertEqual(gtk_widget_is_visible(row), 0)
+            XCTAssertEqual(gtk_widget_is_visible(row) != 0, choices[1].supportsSavedPIN)
         }
         GTKTest.dismissDialogs(main.window)
         gtk_drop_down_set_selected(row.opaque, 1)
@@ -391,6 +392,141 @@ final class PageTests: GnomeTestCase {
         GTKTest.pump()
         XCTAssertNil(h.controller.certificate)
         XCTAssertEqual(gtk_drop_down_get_selected(row.opaque), 0)
+    }
+
+    func testDisconnectedNativeTokenPINIsVisibleInSavedPINsWithoutEIDActions() throws {
+        let (h, main) = window(cards: 1)
+        let cert = Fixtures.safeNetChoices[1]
+        let account = try XCTUnwrap(cert.savedPINCredentialID)
+        h.cardData.certificates[Fixtures.readers[0]] = cert
+        h.cardData.stored.insert(account)
+        h.vault.stored[account] = "123456"
+        h.controller.rereadCards()
+        h.monitor.emit(ReaderSnapshot())
+        showSavedCards(parent: main.window.widget, controller: h.controller)
+        GTKTest.pump(0.2)
+        let dialog = try XCTUnwrap(GTKTest.visibleDialog(main.window)).cast(GtkWidget.self)
+        XCTAssertTrue(GTKTest.contains(dialog, text: cert.holder))
+        XCTAssertTrue(GTKTest.contains(dialog, text: cert.der.sha256().hexString))
+        XCTAssertTrue(GTKTest.contains(dialog, text: L10n.text(.token_safenet_signature_pin_hint)))
+        try GTKTest.captureEvidence("disconnected-token-saved-pin")
+        XCTAssertEqual(GTKTest.buttons(dialog, tooltip: L10n.text(.ui_delete_the_saved_pin)).count, 1)
+        XCTAssertTrue(GTKTest.buttons(dialog, labelled: L10n.text(.pin_change_title)).isEmpty)
+        XCTAssertTrue(h.controller.identityCards.index.cards.isEmpty)
+    }
+
+    func testChangePINOnSignLivesOnlyInsideTheSelectedEIDOptionsMenu() throws {
+        let (h, main) = window(cards: 1)
+        let wallet = main.signPage.wallet.root
+        XCTAssertTrue(GTKTest.buttons(wallet, labelled: L10n.text(.pin_change_title)).isEmpty)
+        let card = try XCTUnwrap(GTKTest.widgets(wallet, ofType: gtk_button_get_type()).first {
+            gtk_widget_has_css_class($0, "wallet-card") != 0
+        })
+        let click = try XCTUnwrap(GTKTest.controllers(card, ofType: gtk_gesture_click_get_type()).first)
+        GTKTest.emit(click, "pressed", [GTKTest.int(1), GTKTest.double(20), GTKTest.double(20)])
+        GTKTest.pump()
+        XCTAssertTrue(GTKTest.contains(wallet, text: L10n.text(.pin_change_title)))
+        XCTAssertFalse(GTKTest.contains(wallet, text: L10n.text(.token_pin_change_help_title)))
+        _ = gtk_widget_activate_action_variant(wallet, "wallet.change-pin", nil)
+        GTKTest.pump()
+        let dialog = try XCTUnwrap(GTKTest.visibleDialog(main.window)).cast(GtkWidget.self)
+        XCTAssertTrue(GTKTest.contains(dialog, text: L10n.text(.pin_change_title)))
+        XCTAssertTrue(h.pinRequests.isEmpty)
+        XCTAssertTrue(h.signer.signed.isEmpty)
+    }
+
+    func testEPassPINHelpIsSecondaryDeviceGuidanceAndRoutesToSavedPINManagement() throws {
+        try checkSelectedTokenPINHelp(Fixtures.tokenChoices[0], name: "epass")
+    }
+
+    func testSafeNetSignaturePINHelpIsSecondaryDeviceGuidanceAndRoutesToSavedPINManagement() throws {
+        try checkSelectedTokenPINHelp(Fixtures.safeNetChoices[1], name: "safenet-signature")
+    }
+
+    private func checkSelectedTokenPINHelp(_ cert: SigningService.CertificateSummary, name: String) throws {
+        let (h, main) = window(cards: 1)
+        let account = try XCTUnwrap(cert.savedPINCredentialID)
+        h.cardData.certificates[Fixtures.readers[0]] = cert
+        h.cardData.stored.insert(account)
+        h.vault.stored[account] = cert.isIDPrime ? "123456" : "Example A#9"
+        h.controller.rereadCards()
+        GTKTest.pump()
+        let wallet = main.signPage.wallet.root
+        XCTAssertTrue(GTKTest.buttons(wallet, labelled: L10n.text(.token_pin_change_help_title)).isEmpty)
+        let card = try XCTUnwrap(GTKTest.widgets(wallet, ofType: gtk_button_get_type()).first {
+            gtk_widget_has_css_class($0, "wallet-card") != 0
+        })
+        let click = try XCTUnwrap(GTKTest.controllers(card, ofType: gtk_gesture_click_get_type()).first)
+        GTKTest.emit(click, "pressed", [GTKTest.int(1), GTKTest.double(20), GTKTest.double(20)])
+        GTKTest.pump()
+        XCTAssertTrue(GTKTest.contains(wallet, text: L10n.text(.token_pin_change_help_title)))
+        XCTAssertFalse(GTKTest.contains(wallet, text: L10n.text(.pin_change_title)))
+        try GTKTest.captureEvidence("native-pin-help-" + name + "-menu")
+        _ = gtk_widget_activate_action_variant(wallet, "wallet.token-pin-help", nil)
+        GTKTest.pump(0.3)
+        let help = try XCTUnwrap(GTKTest.visibleDialog(main.window)).cast(GtkWidget.self)
+        XCTAssertTrue(GTKTest.contains(help, text: cert.holder))
+        XCTAssertTrue(GTKTest.contains(help, text: String(cert.der.sha256().hexString.prefix(16)).uppercased()))
+        let role: L10n.Key = cert.usesSignaturePIN ? .token_pin_role_signature : .token_pin_role_user
+        XCTAssertTrue(GTKTest.contains(help, text: L10n.text(role)))
+        XCTAssertEqual(GTKTest.contains(help, text: L10n.text(.token_pin_change_help_linked)), cert.isIDPrime)
+        XCTAssertTrue(GTKTest.widgets(help, ofType: gtk_password_entry_get_type()).isEmpty)
+        XCTAssertTrue(GTKTest.widgets(help, ofType: adw_password_entry_row_get_type()).isEmpty)
+        XCTAssertTrue(GTKTest.contains(help, text: L10n.text(.token_pin_change_help_saved)))
+        try GTKTest.captureEvidence("native-pin-help-" + name + "-selected")
+        let cleanup = try XCTUnwrap(GTKTest.widgets(help, ofType: gtk_label_get_type()).first {
+            String(cString: gtk_label_get_text($0.opaque)) == L10n.text(.token_pin_change_help_saved)
+        })
+        GTKTest.scrollIntoView(cleanup)
+        try GTKTest.captureEvidence("native-pin-help-" + name + "-cleanup")
+        GTKTest.click(GTKTest.button(help, labelled: L10n.text(.token_manage_saved_pins)))
+        GTKTest.pump(0.4)
+        let settings = try XCTUnwrap(GTKTest.visibleDialog(main.window)).cast(GtkWidget.self)
+        XCTAssertEqual(String(cString: adw_dialog_get_title(settings.cast())), L10n.text(.token_native_title))
+        XCTAssertTrue(GTKTest.contains(settings, text: cert.holder))
+        XCTAssertEqual(GTKTest.buttons(settings, tooltip: L10n.text(.ui_delete_the_saved_pin)).count, 1)
+        XCTAssertTrue(h.vault.loads.isEmpty && h.vault.deleted.isEmpty && h.vault.saves.isEmpty)
+        XCTAssertEqual(h.vault.deletedAll, 0)
+        XCTAssertNotNil(h.vault.stored[account])
+        XCTAssertTrue(h.pinRequests.isEmpty && h.signer.signed.isEmpty)
+    }
+
+    func testUSBTokenSettingsManageDisconnectedPINWhileSupportIsOffWithoutEIDControls() throws {
+        let (h, main) = window(cards: 1)
+        let cert = Fixtures.safeNetChoices[1]
+        let account = try XCTUnwrap(cert.savedPINCredentialID)
+        let other = String(repeating: "c", count: 40)
+        h.vault.stored = [account: "123456", other: "1234"]
+        h.controller.identityCards.register(other, pin: true)
+        h.cardData.certificates[Fixtures.readers[0]] = cert
+        h.cardData.stored.insert(account)
+        h.controller.rereadCards()
+        h.monitor.emit(ReaderSnapshot())
+        h.controller.setNativeTokensEnabled(false)
+        presentUSBTokenSettings(parent: main.window.widget, controller: h.controller)
+        GTKTest.pump(0.2)
+        let saved = try XCTUnwrap(GTKTest.visibleDialog(main.window)).cast(GtkWidget.self)
+        XCTAssertFalse(h.controller.settings.nativeTokensEnabled)
+        XCTAssertTrue(GTKTest.contains(saved, text: cert.holder))
+        XCTAssertTrue(GTKTest.contains(saved, text: L10n.text(.token_safenet_signature_pin_hint)))
+        XCTAssertTrue(GTKTest.contains(saved, text: cert.der.sha256().hexString.uppercased()))
+        XCTAssertFalse(GTKTest.contains(saved, text: L10n.text(.identity_unlock_duration)))
+        XCTAssertTrue(GTKTest.buttons(saved, labelled: L10n.text(.pin_change_title)).isEmpty)
+        XCTAssertTrue(GTKTest.buttons(saved, labelled: L10n.text(.linux_cards_add)).isEmpty)
+        XCTAssertTrue(GTKTest.buttons(saved, labelled: L10n.text(.linux_cards_set_pin)).isEmpty)
+        try GTKTest.captureEvidence("usb-token-settings-disconnected")
+        GTKTest.click(GTKTest.buttons(saved, tooltip: L10n.text(.ui_delete_the_saved_pin)).first)
+        GTKTest.pump(0.4)
+        GTKTest.respond(GTKTest.visibleDialog(main.window), "ok")
+        XCTAssertTrue(GTKTest.pump(until: { h.vault.deleted == [account] }))
+        GTKTest.pump()
+        XCTAssertTrue(GTKTest.contains(saved, text: L10n.text(.token_saved_pins_empty)))
+        XCTAssertTrue(h.controller.identityCards.tokenPINs.isEmpty)
+        XCTAssertEqual(h.vault.stored[other], "1234")
+        XCTAssertTrue(h.controller.identityCards.index.cards.contains { $0.id == other && $0.pin })
+        XCTAssertNil(h.controller.selectedCard)
+        XCTAssertTrue(h.pinRequests.isEmpty)
+        XCTAssertTrue(h.signer.signed.isEmpty)
     }
 
     func testCardDialogShowsTheCertificateAndSavedPIN() throws {

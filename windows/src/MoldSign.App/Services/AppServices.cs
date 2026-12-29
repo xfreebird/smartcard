@@ -57,9 +57,10 @@ public sealed partial class AppServices : IAsyncDisposable
         Readers = demoScenario is { } scenario ? new DemoReaderSource(scenario) : dependencies.Readers ?? new ReaderWatcher();
         Pins = IsDemo ? new DemoPinVault() : dependencies.Pins ?? new PinVault(ownerWindow);
         Cards = new SavedCards(Path.Combine(AppSettings.DataFolder, "Cards"), Pins, UserDataProtection.ProtectDetails, UserDataProtection.UnprotectDetails);
+        TokenPins = new TokenPinStore(Path.Combine(AppSettings.DataFolder, "TokenPins"), Pins);
         Mcp = new AppMcpService(new AppMcpFileStore(Path.Combine(AppSettings.DataFolder, "local-mcp.json")), () => IsDemo,
             SignForClientAsync, signBatch: SignBatchForClientAsync);
-        Consent = new ConsentCoordinator(ui, Pins, Settings);
+        Consent = new ConsentCoordinator(ui, Pins, Settings, new TokenPinSession(Pins, TokenPins));
         // Every operation names its PC/SC reader (the wallet selection); null = the first reader with a card.
         _demo = IsDemo ? new DemoSession() : null;
         Func<string?, ICardTransport> transport = IsDemo
@@ -181,6 +182,7 @@ public sealed partial class AppServices : IAsyncDisposable
     public AppDiagnostics Diagnostics { get; }
     internal UpdateChecker Updates { get; } = new();
     public IPinVault Pins { get; }
+    public TokenPinStore TokenPins { get; }
 
     /// <summary>The cards in Settings: public certificates and sealed copies of photos and details.</summary>
     public SavedCards Cards { get; }
@@ -360,7 +362,7 @@ public sealed partial class AppServices : IAsyncDisposable
     /// <summary>Wallet click / arrow keys: the card the next signature uses.</summary>
     public void SelectCard(string reader) => State.Select(reader);
 
-    /// <summary>Disabling USB support revokes both installed clients' opt-ins, including at startup.</summary>
+    /// <summary>Stable native support and installed clients keep independent saved permissions.</summary>
     private void ApplyTokenSettings()
     {
         if (!Settings.ExperimentalTokensEnabled)
@@ -368,8 +370,10 @@ public sealed partial class AppServices : IAsyncDisposable
             Settings.SafeNetClientEnabled = false;
             Settings.CryptoMateClientEnabled = false;
         }
+        Signing.NativeTokensEnabled = !IsDemo && Settings.NativeTokensEnabled;
         Signing.ExperimentalTokens = !IsDemo && Settings.ExperimentalTokensEnabled;
         Signing.SafeNetClientEnabled = Signing.ExperimentalTokens && Settings.SafeNetClientEnabled;
+        Signing.SafeNetMpassEnabled = !IsDemo && Settings.SafeNetMpassEnabled;
         Signing.CryptoMateClientEnabled = Signing.ExperimentalTokens && Settings.CryptoMateClientEnabled;
     }
 
@@ -381,23 +385,32 @@ public sealed partial class AppServices : IAsyncDisposable
         RereadCards();
     }
 
-    public void SetExperimentalTokens(bool on)
+    public void SetSafeNetClient(bool on)
     {
-        if (IsDemo || Settings.ExperimentalTokensEnabled == on) return;
-        Settings.ExperimentalTokensEnabled = on;
+        if (IsDemo || Settings.SafeNetClientEnabled == on) return;
+        Settings.ExperimentalTokensEnabled = true; // compatibility with old settings readers
+        Settings.SafeNetClientEnabled = on;
         SaveTokenSettings();
     }
 
-    public void SetSafeNetClient(bool on)
+    public void SetNativeTokens(bool on)
     {
-        if (IsDemo || !Settings.ExperimentalTokensEnabled || Settings.SafeNetClientEnabled == on) return;
-        Settings.SafeNetClientEnabled = on;
+        if (IsDemo || Settings.NativeTokensEnabled == on) return;
+        Settings.NativeTokensEnabled = on;
+        SaveTokenSettings();
+    }
+
+    public void SetSafeNetMpass(bool on)
+    {
+        if (IsDemo || Settings.SafeNetMpassEnabled == on) return;
+        Settings.SafeNetMpassEnabled = on;
         SaveTokenSettings();
     }
 
     public void SetCryptoMateClient(bool on)
     {
-        if (IsDemo || !Settings.ExperimentalTokensEnabled || Settings.CryptoMateClientEnabled == on) return;
+        if (IsDemo || Settings.CryptoMateClientEnabled == on) return;
+        Settings.ExperimentalTokensEnabled = true;
         Settings.CryptoMateClientEnabled = on;
         SaveTokenSettings();
     }
@@ -805,6 +818,12 @@ public sealed partial class AppServices : IAsyncDisposable
             case CardErrorKind.CardNotResponding when certificate.IsUsbToken:
                 State.MarkProblem(reader, e.Kind);
                 return Loc.Get("Token_EpassPinUnknown");
+            case CardErrorKind.TokenPinOutcomeUnknown:
+                State.MarkProblem(reader, e.Kind);
+                return Loc.Get("Token_MpassSacUnknown");
+            case CardErrorKind.TokenPinAttemptsLow:
+                State.MarkProblem(reader, e.Kind);
+                return Loc.Get("Token_MpassSacPinAttemptsLow");
             case CardErrorKind.CardStateStuck:
                 State.MarkProblem(reader, e.Kind);
                 break;

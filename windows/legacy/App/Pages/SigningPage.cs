@@ -68,6 +68,8 @@ internal sealed class SigningPage : StackPanel, IDisposable
     public event Action? SignerChanged;
     public LegacyCertificate? Selected => UsesPhone ? null : _wallet.Selected;
     internal Action<LegacyCardDetails>? ShowSavedCard { get; set; }
+    internal Action<LegacyCertificate>? ManagePin { get; set; }
+    internal Action? TokenSettingsRequested { get; set; }
     internal LegacyCardDetails? SavedChoice
     {
         get => _wallet.SavedChoice;
@@ -119,10 +121,42 @@ internal sealed class SigningPage : StackPanel, IDisposable
         });
         _wallet.Update([], _readerState);
         _wallet.Margin = new Thickness(0, 8, 0, 0);
-        _details = Ui.Button(Get("cert_label_certificate_details"), Details);
+        _details = Ui.Button(Get("card_actions"), () =>
+        {
+            if (_running || _scanning || _disposed || UsesPhone) return;
+            var selected = Selected;
+            var menu = new ContextMenu { Background = Ui.Surface, Foreground = Ui.Ink, BorderBrush = Ui.Stroke };
+            var detail = new MenuItem { Header = Get("cert_label_certificate_details") };
+            AutomationProperties.SetAutomationId(detail, "SignCardDetails");
+            detail.Click += (_, _) => Details();
+            menu.Items.Add(detail);
+            if (TokenPinHelpWindow.Supports(selected))
+            {
+                var help = new MenuItem { Header = Get("Token_PinChangeHelpTitle") };
+                AutomationProperties.SetAutomationId(help, "SignTokenPinHelp");
+                help.Click += (_, _) =>
+                {
+                    if (ReferenceEquals(selected, Selected) && !_running && !_scanning && !_disposed &&
+                        TokenPinHelpWindow.Show(_owner, selected)) TokenSettingsRequested?.Invoke();
+                };
+                menu.Items.Add(help);
+            }
+            if (!_preview && selected != null && LegacySigningService.CanManagePin(selected) && ManagePin != null)
+            {
+                var change = new MenuItem { Header = Get("PinChange_Title") };
+                AutomationProperties.SetAutomationId(change, "SignCardChangePin");
+                change.Click += (_, _) => { if (ReferenceEquals(selected, Selected) && !_running && !_scanning) ManagePin?.Invoke(selected); };
+                menu.Items.Add(change);
+            }
+            var reread = new MenuItem { Header = Get("Wallet_Reread") };
+            reread.Click += async (_, _) => await RefreshReadersAsync();
+            menu.Items.Add(reread);
+            menu.PlacementTarget = _details;
+            menu.IsOpen = true;
+        });
         _details.HorizontalAlignment = HorizontalAlignment.Center;
         _details.Margin = new Thickness(0, 10, 0, 0);
-        AutomationProperties.SetAutomationId(_details, "SignCardDetails");
+        AutomationProperties.SetAutomationId(_details, "SignCardOptions");
         _results.Visibility = Visibility.Collapsed;
         _results.Margin = new Thickness(0, 0, 0, 12);
         Children.Add(_results);
@@ -466,9 +500,12 @@ internal sealed class SigningPage : StackPanel, IDisposable
         var previewing = !UsesPhone && _wallet.SavedPreview != null;
         var state = previewing ? Get("HomeCardInsert") : issue ??
             (UsesPhone ? (_phoneWanted ? Phone?.Status ?? Get("phone_settings_none") : Get("phone_source_phone")) :
-            card != null ? Get("Status_Ready") :
+            card != null ? Get(card.Family != null ? "Wallet_StatusReady" : "Status_Ready") :
             _readerState == Get("Status_Ready") ? Get("Token_ChooseCertificate") : _readerState);
         _status(state);
+        var optionsLabel = Get(card?.Family != null ? "token_options" : "card_actions");
+        _details.Content = optionsLabel;
+        AutomationProperties.SetName(_details, optionsLabel);
         _details.Visibility = card != null || previewing ? Visibility.Visible : Visibility.Collapsed;
         Footer.Visibility = _files.Count == 0 ? Visibility.Collapsed : Visibility.Visible;
         _bar.Visibility = Visibility.Collapsed;
@@ -1147,6 +1184,8 @@ internal sealed class SigningPage : StackPanel, IDisposable
         CardException { Kind: CardErrorKind.WrongPin, RemainingAttempts: int n } =>
             Get("Error_WrongPin") + " " + Format("Pin_Attempts", n),
         CardException { Kind: CardErrorKind.WrongPin } => Get("Error_WrongPin"),
+        CardException { Kind: CardErrorKind.TokenPinOutcomeUnknown } => Get("Token_MpassSacUnknown"),
+        CardException { Kind: CardErrorKind.TokenPinAttemptsLow } => Get("Token_MpassSacPinAttemptsLow"),
         CardException { Kind: CardErrorKind.PinBlocked } => T("PIN blocat. Contactează emitentul.",
             "PIN blocked. Contact the issuer.", "PIN-код заблокирован. Свяжитесь с эмитентом."),
         CardException { Kind: CardErrorKind.InvalidPinFormat } => T("Verifică formatul PIN-ului.",

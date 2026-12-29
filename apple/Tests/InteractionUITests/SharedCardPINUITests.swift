@@ -5,6 +5,15 @@ import XCTest
 final class SharedCardPINUITests: XCTestCase {
     override func setUp() { continueAfterFailure = false }
 
+    func testSelectedReaderOffersPINChangeInsideItsOptionsMenu() {
+        let app = launch(cards: "2")
+        app.selectSigningMethod("reader")
+        XCTAssertFalse(app.buttons["reader.changePIN"].exists)
+        app.buttons["reader.options"].tapWhenReady()
+        app.buttons["reader.changePIN"].tapWhenReady()
+        XCTAssertTrue(app.buttons["pinChange.submit"].waitForPresence(timeout: 10))
+    }
+
     func testForgettingCardAlsoRemovesReaderPINAndNFCCardSelection() {
         // The fixture registers two cards. Leave only the first attached so the
         // reader PIN check still targets it after the remaining card becomes default.

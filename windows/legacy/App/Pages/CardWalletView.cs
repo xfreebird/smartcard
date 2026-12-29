@@ -83,7 +83,7 @@ internal sealed class CardWalletView : Grid
     {
         var c = page.Details;
         var source = page.Connected is { } card ? Display(card.Reader) : TextCatalog.Get("HomeCardSaved");
-        return $"{Display(c.SigningHolder)} · {c.NotAfter:dd.MM.yyyy} · SHA-256 {c.Sha256.Substring(0, 16)} · {source}";
+        return $"{Display(c.SigningHolder)} · {c.NotAfter:dd MM yyyy} · SHA-256 {c.Sha256.Substring(0, 16)} · {source}";
     }
 
     private void Render()
@@ -445,49 +445,52 @@ internal sealed class CardWalletView : Grid
         {
             var reader = _choices[0].Connected?.Reader;
             var identities = _choices.Count(c => c.Connected?.Reader == reader && c.Connected?.Family == family);
-            var count = Label(identities.ToString(CultureInfo.CurrentCulture), 15, white, 24, true);
-            count.HorizontalAlignment = HorizontalAlignment.Center;
-            count.VerticalAlignment = VerticalAlignment.Center;
-            Place(canvas, new StackPanel
-            {
-                Orientation = Orientation.Horizontal,
-                Children =
-                {
-                    Label(Ui.Translate("Certificate de semnare"), 21, white, 316, true),
-                    new Border { CornerRadius = new CornerRadius(13), Width = 26, Height = 26,
-                        Background = Paint(white, 43), Margin = new Thickness(10, 0, 0, 0), Child = count }
-                }
-            }, 22, 116);
+            var count = Label($"{Ui.Translate("Certificate de semnare")}\u00A0({identities})", 21, white, 356, true);
+            count.TextWrapping = TextWrapping.Wrap;
+            count.MaxHeight = 60;
+            Place(canvas, count, 22, 108);
         }
         else
         {
-            var name = Label(Display(card.SigningHolder), 24, white, 356, true);
+            var name = Label(Display(card.Holder), 24, white, 356, true);
             name.TextWrapping = TextWrapping.Wrap;
             name.MaxHeight = 66;
+            name.ToolTip = Display(card.SigningHolder);
             var issuer = Label($"{Ui.Translate("Emitent")}  {Display(card.Issuer)}", 14, secondary, 356);
+            issuer.ToolTip = Display(card.Issuer);
             issuer.Margin = new Thickness(0, 4, 0, 0);
-            var group = new StackPanel { Children = { name, issuer } };
-            group.Measure(new Size(356, double.PositiveInfinity));
-            Place(canvas, group, 22, 139 - group.DesiredSize.Height / 2);
+            var group = new StackPanel { Children = { name } };
+            if (card.OrganizationName is { Length: > 0 } organization)
+            {
+                name.LineHeight = 28;
+                name.LineStackingStrategy = LineStackingStrategy.BlockLineHeight;
+                name.MaxHeight = 56;
+                var company = Label(Display(organization), 14, white, 356, true);
+                company.LineHeight = company.MaxHeight = 18;
+                company.Margin = new Thickness(0, 2, 0, 0);
+                company.ToolTip = Display(organization);
+                group.Children.Add(company);
+            }
+            group.Children.Add(issuer);
+            FrameworkElement content = group;
+            if (card.OrganizationName is { Length: > 0 })
+            {
+                group.Width = 356;
+                content = new Viewbox { Child = group, MaxWidth = 356, MaxHeight = 88,
+                    Stretch = Stretch.Uniform, StretchDirection = StretchDirection.DownOnly };
+            }
+            content.Measure(new Size(356, double.PositiveInfinity));
+            Place(canvas, content, 22, 139 - content.DesiredSize.Height / 2);
         }
-        Place(canvas, new Rectangle { Width = 356, Height = 1, Fill = Paint(white, 56) }, 22, H - 57);
+        Place(canvas, new Rectangle { Width = 356, Height = 1, Fill = Paint(white, 56) }, 22, H - 61);
         var dot = invalid ? 0xFFACAC : _busy || card == null ? 0xFFD16B : 0x65EDBE;
-        Place(canvas, new Ellipse { Width = 9, Height = 9, Fill = Paint(dot) }, 22, H - 36);
-        var available = 338.0;
+        Place(canvas, new Ellipse { Width = 9, Height = 9, Fill = Paint(dot) }, 22, H - 47);
+        Place(canvas, Label(status, 14, white, 339, true), 39, H - 52);
         if (card != null)
         {
-            var date = card.NotAfter.ToString("dd.MM.yyyy", CultureInfo.InvariantCulture);
-            var expiry = Label($"{Ui.Translate("Valabil până la")} {date}", 14, secondary, 260);
-            expiry.Measure(new Size(double.PositiveInfinity, double.PositiveInfinity));
-            if (expiry.DesiredSize.Width > 184)
-            {
-                expiry.Text = date;
-                expiry.Measure(new Size(double.PositiveInfinity, double.PositiveInfinity));
-            }
-            available -= expiry.DesiredSize.Width + 8;
-            Place(canvas, expiry, 378 - expiry.DesiredSize.Width, H - 41);
+            var date = card.NotAfter.ToString("dd MM yyyy", CultureInfo.InvariantCulture);
+            Place(canvas, Label($"{Ui.Translate("Valabil până la")} {date}", 14, secondary, 356), 22, H - 29);
         }
-        Place(canvas, Label(status, 14, white, available, true), 39, H - 41);
         return canvas;
     }
 }

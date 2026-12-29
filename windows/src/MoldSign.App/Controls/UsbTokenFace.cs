@@ -32,7 +32,7 @@ internal sealed class UsbTokenFace : Grid
         var body = new Grid { Margin = new Thickness(PaddingSize) };
         body.RowDefinitions.Add(new RowDefinition { Height = new GridLength(60) });
         body.RowDefinitions.Add(new RowDefinition { Height = new GridLength(1, GridUnitType.Star) });
-        body.RowDefinitions.Add(new RowDefinition { Height = new GridLength(35) });
+        body.RowDefinitions.Add(new RowDefinition { Height = new GridLength(56) });
         body.Children.Add(Header(token, small));
         var details = token.Holder is null ? Count(token) : Holder(token, small);
         details.VerticalAlignment = VerticalAlignment.Center;
@@ -127,26 +127,11 @@ internal sealed class UsbTokenFace : Grid
 
     private static FrameworkElement Count(UsbTokenContent token)
     {
-        var heading = Text(token.CountLabel, 21, bold: true);
-        heading.MaxWidth = ContentWidth - 42;
+        var heading = Text($"{token.CountLabel}\u00A0({token.CertificateCount})", 21, bold: true);
+        heading.MaxWidth = ContentWidth;
         heading.TextWrapping = TextWrapping.Wrap;
         heading.MaxLines = 2;
-        var number = Text(token.CertificateCount.ToString(), 15, bold: true);
-        number.HorizontalAlignment = HorizontalAlignment.Center;
-        return new StackPanel
-        {
-            Orientation = Orientation.Horizontal, Spacing = 10,
-            Children =
-            {
-                heading,
-                new Border
-                {
-                    CornerRadius = new CornerRadius(13), Background = new SolidColorBrush(Ink(White, 43)),
-                    Width = 26, Height = 26, VerticalAlignment = VerticalAlignment.Center,
-                    Child = new Viewbox { StretchDirection = StretchDirection.DownOnly, MaxWidth = 20, Child = number },
-                },
-            },
-        };
+        return heading;
     }
 
     private static FrameworkElement Holder(UsbTokenContent token, double small)
@@ -154,7 +139,9 @@ internal sealed class UsbTokenFace : Grid
         var name = Text(token.Holder!, 24, bold: true);
         name.TextWrapping = TextWrapping.Wrap;
         name.MaxLines = 2;
+        ToolTipService.SetToolTip(name, token.Holder);
         var issuer = Text(token.Issuer ?? "", small, bold: true);
+        ToolTipService.SetToolTip(issuer, token.Issuer);
         var label = Text(token.IssuerLabel, small, Secondary);
         issuer.MaxWidth = Math.Max(1, ContentWidth - NaturalWidth(label) - 6);
         return new StackPanel
@@ -169,19 +156,22 @@ internal sealed class UsbTokenFace : Grid
 
     private static Border Footer(IdentityCardContent item, UsbTokenContent token, double small)
     {
-        var row = new Grid { VerticalAlignment = VerticalAlignment.Bottom, ColumnSpacing = 8 };
-        row.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
-        row.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
+        var row = new Grid { VerticalAlignment = VerticalAlignment.Center, RowSpacing = 4 };
+        row.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
+        row.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
 
         var pending = token.ExpiryDate is null && item.Tone != CardStatusTone.Error;
         var status = Text(pending ? item.Reader ?? "" : item.StatusText, small, bold: !pending);
+        status.TextWrapping = pending ? TextWrapping.Wrap : TextWrapping.NoWrap;
+        status.MaxLines = pending ? 2 : 1;
         var left = new Grid { ColumnSpacing = 8 };
         left.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
         left.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
-        left.Children.Add(pending ? new FontIcon { Glyph = "\uE88E", FontSize = small, Foreground = status.Foreground }
+        left.Children.Add(pending ? new FontIcon { Glyph = "\uE88E", FontSize = small, Foreground = status.Foreground,
+                VerticalAlignment = VerticalAlignment.Top, Margin = new Thickness(0, 2, 0, 0) }
             : new Ellipse
             {
-                Width = 9, Height = 9, VerticalAlignment = VerticalAlignment.Center,
+                Width = 9, Height = 9, VerticalAlignment = VerticalAlignment.Top, Margin = new Thickness(0, 4, 0, 0),
                 Fill = new SolidColorBrush(Ink(item.Tone switch
                 {
                     CardStatusTone.Error => 0xFFACAC, CardStatusTone.Busy => 0xFFD16B, _ => 0x65EDBE,
@@ -193,26 +183,14 @@ internal sealed class UsbTokenFace : Grid
 
         if (token.ExpiryDate is { } date)
         {
-            // Reserve the entire date before laying out the status, even with longer translations.
             var full = Text($"{token.ValidUntilLabel} {date}", small, Secondary);
-            FrameworkElement expiry = NaturalWidth(left) + NaturalWidth(full) + 10 <= ContentWidth
-                ? full
-                : new StackPanel
-                {
-                    Orientation = Orientation.Horizontal, Spacing = 5,
-                    Children =
-                    {
-                        new FontIcon { Glyph = "\uE787", FontSize = small, Foreground = full.Foreground },
-                        Text(date, small, Secondary),
-                    },
-                };
-            Grid.SetColumn(expiry, 1);
-            row.Children.Add(expiry);
+            Grid.SetRow(full, 1);
+            row.Children.Add(full);
         }
         return new Border
         {
             BorderBrush = new SolidColorBrush(Ink(White, 56)), BorderThickness = new Thickness(0, 1, 0, 0),
-            Child = row,
+            Padding = new Thickness(0, 6, 0, 0), Child = row,
         };
     }
 

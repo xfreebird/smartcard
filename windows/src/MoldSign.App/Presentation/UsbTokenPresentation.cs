@@ -1,6 +1,6 @@
-using System.Globalization;
 using MoldSign.App.Controls;
 using MoldSign.Core;
+using MoldSign.Desktop.Identity;
 
 namespace MoldSign.App.Presentation;
 
@@ -31,6 +31,9 @@ internal static class UsbTokenPresentation
     internal static string MenuLabel(CertificateSummary certificate) =>
         $"{Expiry(certificate)} · {Fingerprint(certificate.Sha256)} · {certificate.CommonName}" + (certificate.OrganizationName is { } company ? $" · {company}" : "");
 
-    private static string Expiry(CertificateSummary certificate) =>
-        certificate.NotAfter.ToLocalTime().ToString("dd.MM.yyyy", CultureInfo.InvariantCulture);
+    internal static string ReadyLabel(CertificateSummary certificate, Func<string, string> text) =>
+        string.IsNullOrWhiteSpace(certificate.CommonName) ? text("Wallet_StatusReady")
+            : $"{text("Wallet_StatusReady")} · {certificate.CommonName}";
+
+    private static string Expiry(CertificateSummary certificate) => CardExpiry.Of(certificate, null).Date;
 }

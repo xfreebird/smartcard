@@ -74,14 +74,14 @@ internal static class CliApp
           --silent, --quiet, -q    No prompts or progress. Keep results and errors.
                             Pipe input with --pin-stdin, --mrz-stdin or --password-stdin as needed.
           --pin-stdin       Read the PIN from the first line of stdin; pin change takes the new PIN from line two
-          --experimental-tokens   Recognize supported USB tokens
+          --experimental-tokens   Opt in to installed token clients
           --epass2003       Select Feitian ePass2003.
           --safenet         Select a supported SafeNet IDPrime token (SHA-256 only).
           --safenet-client  Use the installed SafeNet Authentication Client for supported eToken
                             devices (SHA-256 only).
           --cryptomate-client  Use the installed ACS client for CryptoMate64 v2 (SHA-256 only).
                             Both clients require explicit --experimental-tokens even for cert.
-                            Choose one token flag with --experimental-tokens --reader NAME (exact).
+                            Choose one token flag with --reader NAME (exact).
                             List token certificates with cert.
                             Use --signing-certificate SHA256 to display or export one with --out.
                             For sign, xades, sign-hex or cms-for-hash also pass --signing-certificate SHA256
@@ -196,8 +196,6 @@ internal static class CliApp
             throw new UsageException("This command does not request a PIN.");
         if (options.IsUsbToken)
         {
-            if (!options.ExperimentalTokens && host.GetEnvironmentVariable("MSIGN_EXPERIMENTAL_TOKENS") != "1")
-                throw new UsageException("USB recognition needs --experimental-tokens.");
             if (options.Command != "cert" && (options.PinStdin != host.IsInputRedirected() ||
                 options.Mode == CliMode.Silent && !options.PinStdin))
                 throw new UsageException("Use a hidden token PIN prompt or redirected --pin-stdin.");
@@ -210,6 +208,7 @@ internal static class CliApp
     {
         var service = host.ServiceFactory?.Invoke() ?? new LegacySigningService(reader => host.Cards.Connect(reader),
             host.Trust ?? new TrustServices(), ChainCertificates.MdqSign, ChainCertificates.MdTrustCa);
+        service.NativeTokensEnabled = true;
         service.ExperimentalTokens = options.ExperimentalTokens || host.GetEnvironmentVariable("MSIGN_EXPERIMENTAL_TOKENS") == "1";
         service.SafeNetClientEnabled = options.SafeNetClient && options.ExperimentalTokens;
         service.CryptoMateClientEnabled = options.CryptoMateClient && options.ExperimentalTokens;

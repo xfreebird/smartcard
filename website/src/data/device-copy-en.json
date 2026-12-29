@@ -1,14 +1,16 @@
 {
   "eyebrow": "Devices",
   "title": "Find your signing device.",
-  "intro": "One tested reader for the new Moldovan eID, and five USB tokens in experimental preview.",
+  "intro": "A tested eID reader, supported native USB token profiles, and optional experimental signing clients.",
   "kinds": {
     "reader": "Card reader",
     "token": "USB token"
   },
   "status": {
     "tested": "Tested",
-    "experimental": "Experimental"
+    "experimental": "Experimental",
+    "supported": "Supported profiles",
+    "profile": "Profile dependent"
   },
   "flags": {
     "featured": "For the new eID",
@@ -27,7 +29,7 @@
     },
     "epass2003": {
       "alt": "Dark blue FEITIAN ePass2003 USB-A token with an STISC label",
-      "note": "Native support for the STISC new-COS profile."
+      "note": "Native support for two STISC COS profiles."
     },
     "fusion-type-a": {
       "alt": "SafeNet eToken Fusion Type A: compact Thales token with a USB-A plug and an oval key-ring loop",
@@ -39,18 +41,18 @@
     },
     "etoken-5110": {
       "alt": "Dark grey SafeNet eToken 5110 with a USB-A plug and a translucent end cap",
-      "note": "Native or through the SafeNet client: its profile decides."
+      "note": "Native IDPrime, or an experimental installed client for Java."
     },
     "cryptomate64": {
       "alt": "White ACS CryptoMate64 USB-A token with an STISC label",
       "note": "For units you already have, through the ACS client."
     }
   },
-  "tokenNote": "Native USB tokens are enabled by default. You can turn them off in Settings. Physical-token signing is not yet verified.",
+  "tokenNote": "From 0.2.28, native USB tokens are enabled by default. Manage them in Settings → Cards and devices → USB tokens.",
   "tokenLink": "Profiles and limits",
   "compatibility": {
     "title": "Compatibility and drivers",
-    "intro": "The eID reader and the native tokens need no signing software, only the reader support in your system."
+    "intro": "Native PDF and ePass2003 signing need no SAC, only compatible reader support. The desktop SafeNet MPass candidate needs a separate installed client."
   },
   "devicesTable": {
     "title": "What each device needs",
@@ -69,11 +71,11 @@
         "where": "Computer, phone and tablet"
       },
       "fusion-type-a": {
-        "software": "None",
+        "software": "PDF: none · desktop MPass candidate: separate SAC",
         "where": "Computer, phone and tablet"
       },
       "fusion-type-c": {
-        "software": "None",
+        "software": "PDF: none · desktop MPass candidate: separate SAC",
         "where": "Computer, phone and tablet"
       },
       "etoken-5110": {
@@ -132,7 +134,7 @@
     "reader": {
       "title": "Reader and eID details",
       "points": [
-        "The project tests one setup on real hardware: the Moldovan CosmoX eID with the bit4id miniLector POCKET EVO.",
+        "The tested eID reader setup is the Moldovan CosmoX eID with the bit4id miniLector POCKET EVO.",
         "ASP supplies a free reader under a limited program (first million eIDs, first signing certificate). It is not a permanent offer; ASP sets the terms and the model supplied.",
         "The photo shows the reader with a public specimen eID.",
         "The reader uses the reader support in your system (CCID / PC/SC). Native eSemnBun signing does not need MoldSign signing middleware.",
@@ -143,36 +145,41 @@
     "tokens": {
       "title": "Token profiles and limits",
       "points": [
-        "Native USB support is enabled by default and can be turned off in Settings. These tokens remain experimental and checked offline; physical-token signing is unverified. Installed SafeNet and ACS clients still require separate opt-ins.",
-        "The brand, casing and connector do not identify the card profile inside."
+        "Supported native ePass2003 and IDPrime profiles are controlled in Settings → Cards and devices → USB tokens. Native support starts enabled; an earlier explicit off choice stays off after updating. Installed SafeNet and ACS clients remain experimental and require separate opt-ins.",
+        "The brand, casing and connector do not identify the card profile inside. Unsupported generations, ambiguous certificate maps and unknown PIN roles are refused."
       ],
       "groups": [
         {
           "name": "FEITIAN ePass2003 · native",
           "points": [
-            "Only the observed STISC new-COS CardFS profile, not every generation or blank retail token.",
-            "No FEITIAN signing library is loaded. Compatible CCID / PC/SC reader support is still required."
+            "Supported STISC CardFS profiles with COS 40 08 18 or 40 30 18, not every generation or blank retail token.",
+            "No FEITIAN signing library is loaded. Compatible CCID / PC/SC reader support is still required.",
+            "The native ePass2003 path completed the tested macOS MPass flow. This does not establish every system, token generation or website flow.",
+            "The COS 40 30 18 support includes asimionese’s contribution."
           ]
         },
         {
-          "name": "SafeNet eToken Fusion and 5110 · native",
+          "name": "SafeNet eToken Fusion and 5110 · IDPrime",
           "points": [
             "Supported RSA keys, certificate maps and PIN roles of IDPrime MD 930, 930 Plus and 940, found in some Fusion and 5110 variants.",
-            "SafeNet Authentication Client is not needed on this route.",
-            "No FIDO, NFC, EC signing or unknown PIN roles."
+            "Native PDF signing does not require SafeNet Authentication Client.",
+            "No FIDO, NFC, EC signing or unknown PIN roles.",
+            "The direct native SafeNet route uses SHA-256 and refuses the SHA-1 MPass request. A successful PDF signature does not establish that login flow.",
+            "The desktop MPass candidate is limited to selected Fusion IDPrime MD 940 user-PIN devices. It requires a compatible SafeNet Authentication Client installed separately, native USB support enabled, and a separate MPass opt-in under USB tokens.",
+            "eSemnBun does not bundle or install SAC. iOS and Android cannot use this desktop integration. This MPass candidate remains release-gated and awaits owner acceptance. Where protected storage is available, optional saving uses a separate entry from native PDF PINs and roles, only after a successful operation with a verified signature. Each sign-in still requires fresh consent and protected retrieval."
           ]
         },
         {
           "name": "SafeNet eToken 5110 · Java profile",
           "points": [
-            "Needs a separate opt-in and a compatible installed SafeNet Authentication Client. Desktop only.",
+            "Experimental: a separate opt-in and a compatible installed SafeNet Authentication Client are required. Desktop only.",
             "A 5110 card identifies as one route or the other; the casing alone does not select it."
           ]
         },
         {
           "name": "ACS CryptoMate64 · installed client",
           "points": [
-            "Only ACOS5-64 v2, through a separately opted-in, installed ACS PKCS#11 client. Not CryptoMate Nano, T2 or EVO.",
+            "Experimental: only ACOS5-64 v2, through a separately opted-in, installed ACS PKCS#11 client. Not CryptoMate Nano, T2 or EVO.",
             "Existing units only: ACS marks CryptoMate64 end of life.",
             "No iOS, Android or Mac App Store client path. macOS: standalone version with a compatible loadable client. Linux: native installation, not Flatpak.",
             "Client compatibility still needs confirmation from the issuer."
@@ -187,10 +194,12 @@
       "title": "Certificates and PIN",
       "points": [
         "Only current, eligible MDQSign signing certificates under mdtrustca qualify.",
-        "You select the exact certificate; a renewed certificate needs a new selection.",
-        "Each document needs fresh local consent and PIN entry. Token PINs are not saved.",
-        "After an error the app stops: no automatic retry and no silent switch to another driver.",
-        "Confirm the PIN and recovery policy with the issuer before a test."
+        "Select the exact certificate; a renewed certificate needs a new selection.",
+        "Native token PIN saving is optional wherever protected storage is available, local to this device and scoped to the exact token, certificate and PIN role. Native ePass2003 PDF and browser prompts offer this choice in the candidate apps. User and signature PINs stay separate.",
+        "Saved PIN reuse requires the platform’s device authentication when available; Linux uses Secret Service and explicit confirmation. Apple manual saves remain unverified until a successful signature.",
+        "Installed-client PIN saving is opt-in where protected storage is available, only after verified success and in entries separate from native token PINs and roles. A dedicated signature PIN still signs one document per operation.",
+        "Saving or deleting a saved PIN leaves the token PIN unchanged. Token PIN changes are not available in eSemnBun.",
+        "After an error the app stops: no automatic retry and no silent switch to another driver. Confirm the PIN and recovery policy with the issuer."
       ]
     },
     "software": {
@@ -203,7 +212,8 @@
         "Android needs USB host / OTG, a compatible CCID device and the app’s USB permission.",
         "Native app: Ubuntu 24.04+ / Debian 13+ (DEB), Fedora 40+ (RPM). CLI RPM: Fedora 39+. Flatpak uses the GNOME 51 runtime and host PC/SC; its host distribution minimum is unverified. Installed clients require a native installation, not Flatpak.",
         "Issuer catalog system lists (ePass2003: Windows 7+, CryptoMate64: Windows 8+, SafeNet: Windows 10+) describe vendor packages, not native eSemnBun support.",
-        "Use only issuer or manufacturer downloads that match your model, system and architecture."
+        "Use only issuer or manufacturer downloads that match your model, system and architecture.",
+        "For the desktop MPass candidate, obtain compatible SAC separately from the issuer’s SafeNet downloads section, matching the system and architecture. eSemnBun does not download or install it."
       ]
     },
     "legacy": {
@@ -287,5 +297,6 @@
     "start": "Connect your reader"
   },
   "notes": "Official links only, no affiliate links. Photos: STISC, Thales and Apple. Sources checked 26 December 2026.",
-  "sourceLabels": {}
+  "sourceLabels": {},
+  "clientNote": "The desktop MPass candidate needs SafeNet Authentication Client installed separately; eSemnBun does not include it. Native PDF and ePass2003 signing do not need it."
 }

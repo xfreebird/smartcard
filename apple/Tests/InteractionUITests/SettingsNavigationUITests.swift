@@ -110,17 +110,26 @@ final class SettingsNavigationUITests: XCTestCase {
         capture(app, "documents-direct-protection")
     }
 
-    func testDiagnosticsIncludesUSBTokensJustBeforeAbout() {
+    func testUSBTokensHaveTheirOwnPageWithinCardsAndDevices() {
         let app = launch(tab: "settings", language: "ro")
         XCTAssertTrue(app.buttons["settings.signingMethod"].waitForPresence(timeout: 15))
+        let tokens = app.buttons["settings.tokens"]
+        reveal(tokens, in: app)
+        tokens.tapWhenReady()
+        XCTAssertTrue(app.descendants(matching: .any)["settings.tokens.page"].waitForPresence(timeout: 5))
+        let native = app.switches["settings.nativeTokens"]
+        XCTAssertTrue(native.exists)
+        XCTAssertTrue(app.descendants(matching: .any)["settings.tokens.saved.empty"].exists)
+        XCTAssertFalse(app.switches["settings.experimentalTokens"].exists)
+        XCTAssertFalse(app.switches["settings.diagnosticLog"].exists)
+        capture(app, "settings-usb-tokens-ro")
+        closeSheet(app, returningTo: tokens)
         let about = app.buttons["settings.about"]
         for _ in 0..<5 where !about.isHittable { app.swipeUp() }
         XCTAssertTrue(about.isHittable)
-        let tokens = app.switches["settings.experimentalTokens"]
         let log = app.switches["settings.diagnosticLog"]
-        XCTAssertTrue(tokens.exists)
+        XCTAssertFalse(native.exists)
         XCTAssertTrue(log.exists)
-        XCTAssertLessThan(tokens.frame.midY, log.frame.midY)
         XCTAssertLessThan(log.frame.midY, about.frame.midY)
         capture(app, "settings-diagnostics-ro")
     }

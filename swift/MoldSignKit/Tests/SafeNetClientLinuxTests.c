@@ -30,13 +30,15 @@ static const Byte first[] = {0x30, 1, 1}, second[] = {0x30, 1, 2};
 static struct {
     const char *name, *reader;
     int32_t client;
-    bool acs, wrongMaker, wrongSlot, blankSerial;
+    bool acs, mpass, wrongMaker, wrongSlot, blankSerial;
     Word maxPIN;
     Word slotFlags, flags, getTokenCount, objects, next;
     Word initError, loginError, logoutError, signError, finalError, signingKey;
     bool loggedIn, secondReader, secondSlot, swapped, replacement, wrongModel;
-    bool repeatedDER, repeatedID, missingKey, ambiguous, nonRSA, cannotSign;
+    bool repeatedDER, repeatedID, changedID, missingKey, ambiguous, nonRSA, cannotSign;
+    bool alwaysAuthenticate, wrongModulus, wrongExponent, countLowOnRecheck;
     unsigned finished, opened, closed, found, emitted, logins, logouts, signatures;
+    unsigned approvals, revokeAt, signStarts;
 } sim;
 
 int32_t c_scard_establish(uint32_t scope, void *ctx) {
@@ -82,14 +84,15 @@ static Word slotInfo(Word slot, Slot *value) {
 }
 static Word tokenInfo(Word slot, Token *token) {
     assert(slot == 5);
-    const char *vendor = sim.acs && !sim.wrongMaker ? "Advanced Card Systems Ltd." : "SafeNet, Inc.";
-    const char *model = sim.wrongModel ? "Other!" : sim.acs ? "ACOS5-64" : "eToken";
+    const char *vendor = sim.mpass && !sim.wrongMaker ? "Gemalto" :
+        sim.acs && !sim.wrongMaker ? "Advanced Card Systems Ltd." : "SafeNet, Inc.";
+    const char *model = sim.wrongModel ? "Other!" : sim.mpass ? "ID Prime MD" : sim.acs ? "ACOS5-64" : "eToken";
     memcpy(token->manufacturer, vendor, strlen(vendor));
     memcpy(token->model, model, strlen(model));
     // A custom token label cannot substitute for any of the three vendor/model fields.
     memcpy(token->label, ACS_BASE, sizeof(ACS_BASE)-1);
     if (!sim.blankSerial) token->serial[0] = sim.replacement || (sim.swapped && sim.getTokenCount) ? 'B' : 'A';
-    token->flags = sim.flags;
+    token->flags = sim.flags | (sim.countLowOnRecheck && sim.getTokenCount ? userPINCountLow : 0);
     token->minPIN = 4; token->maxPIN = sim.maxPIN;
     sim.getTokenCount++;
     return 0;
@@ -129,7 +132,7 @@ static Word attr(Word session, Word object, Attribute *fields, Word count) {
     if (object == 41 || object == 42) {
         assert(count == 1 && !sim.loggedIn);
         if (fields->type == attrID) {
-            Byte id[] = {0, (Byte)(object == 41 || sim.repeatedID ? 1 : 2)};
+            Byte id[] = {0, (Byte)(object == 41 && sim.changedID ? 9 : object == 41 || sim.repeatedID ? 1 : 2)};
             assert(fields->length >= sizeof(id));
             memcpy(fields->value, id, sizeof(id));
             fields->length = sizeof(id);
@@ -138,6 +141,15 @@ static Word attr(Word session, Word object, Attribute *fields, Word count) {
             memcpy(fields->value, object == 41 || sim.repeatedDER ? first : second, sizeof(first));
             fields->length = sizeof(first);
         }
+    } else if (fields[0].type == attrAlwaysAuthenticate) {
+        assert(sim.mpass && count == 3 && object == sim.signingKey && sim.loggedIn);
+        assert(fields[1].type == attrModulus && fields[2].type == attrExponent);
+        assert(fields[1].length >= 256 && fields[2].length >= 3);
+        *(Byte *)fields[0].value = sim.alwaysAuthenticate;
+        memset(fields[1].value, sim.wrongModulus ? 0x56 : 0x55, 256);
+        memcpy(fields[2].value, sim.wrongExponent ? (Byte[]){1, 0, 3} : (Byte[]){1, 0, 1}, 3);
+        fields[1].length = 256;
+        fields[2].length = 3;
     } else {
         assert(count == 3 && object == sim.signingKey && sim.loggedIn);
         assert(fields[0].type == attrKeyType && fields[1].type == attrPrivate && fields[2].type == attrSign);
@@ -178,10 +190,11 @@ static Word findDone(Word session) { assert(session == 13); sim.found++; return 
 static Word signStart(Word session, Mechanism *mechanism, Word key) {
     assert(session == 13 && mechanism->mechanism == 1 && !mechanism->parameter && !mechanism->length);
     assert(key == sim.signingKey && sim.loggedIn);
+    sim.signStarts++;
     return 0;
 }
 static Word signData(Word session, Byte *info, Word size, Byte *output, Word *length) {
-    assert(session == 13 && info && size == 51 && output && *length == 512);
+    assert(session == 13 && info && size == (sim.mpass ? 35 : 51) && output && *length == 512);
     assert(sim.loggedIn && ++sim.signatures == 1);
     memset(output, (int)sim.signingKey, 256);
     *length = 256;
@@ -258,7 +271,112 @@ static void checkContinuity(void (*setup)(void)) {
     setup(); expectBound(&binding, first, SAC_CHANGED, 0, 0);
 }
 
+static void mpass(void) {
+    reset();
+    sim.mpass = true;
+    sim.client = SAC_IDPRIME_MPASS;
+    sim.maxPIN = 16;
+}
+
+static int32_t authorized(void *context) {
+    assert(context == &sim);
+    sim.approvals++;
+    return !sim.revokeAt || sim.approvals < sim.revokeAt;
+}
+
+static void expectMPass(int result, unsigned logins, unsigned signatures, unsigned signStarts) {
+    sac_mpass_binding selected = {0};
+    selected.token.serial[0] = 'A';
+    selected.key_id_length = 2;
+    selected.key_id[1] = 1;
+    Byte pin[6] = {0}, info[35] = {0}, signature[512] = {0}, modulus[256];
+    memset(modulus, 0x55, sizeof(modulus));
+    const Byte exponent[] = {1, 0, 1};
+    size_t length = sizeof(signature);
+    Operation op = {.client = SAC_IDPRIME_MPASS, .reader = sim.reader, .binding = &selected.token,
+                    .expected = &selected, .der = first, .derLength = sizeof(first),
+                    .pin = pin, .pinLength = sizeof(pin), .info = info, .infoLength = sizeof(info),
+                    .signature = signature, .signatureLength = &length, .modulus = modulus,
+                    .modulusLength = sizeof(modulus), .exponent = exponent, .exponentLength = sizeof(exponent),
+                    .authorizationContext = &sim, .authorized = authorized};
+    assert(operationOutcome(&op, transact(&api, &op)) == result);
+    assert(sim.logins == logins && sim.signatures == signatures && sim.signStarts == signStarts);
+    assert(sim.logouts == (logins && !sim.loginError));
+    assert(sim.closed == sim.opened && sim.finished == !sim.initError);
+    if (!result) assert(length == sizeof(modulus));
+}
+
+static void checkMPass(void) {
+    // Public binding is exact DER + CKA_ID and never authenticates or signs. No loader is called.
+    sac_mpass_binding binding = {0};
+    mpass();
+    Operation capture = {.client = SAC_IDPRIME_MPASS, .reader = sim.reader, .binding = &binding.token,
+                         .capture = &binding, .der = first, .derLength = sizeof(first)};
+    assert(transact(&api, &capture) == SAC_OK);
+    assert(binding.token.serial[0] == 'A' && binding.key_id_length == 2 && binding.key_id[1] == 1);
+    assert(!sim.logins && !sim.signatures && sim.closed == 1 && sim.finished == 1);
+    c_sac_clear_mpass_binding(&binding);
+    for (size_t i = 0; i < sizeof(binding); i++) assert(!((Byte *)&binding)[i]);
+    for (bool recheck = false;; recheck = true) {
+        mpass();
+        if (recheck) sim.countLowOnRecheck = true; else sim.flags |= userPINCountLow;
+        assert(transact(&api, &capture) == SAC_PIN_COUNT_LOW);
+        assert(sim.getTokenCount == (recheck ? 2 : 1));
+        assert(!sim.logins && !sim.signatures && !binding.key_id_length && !binding.token.serial[0]);
+        assert(sim.closed == sim.opened && sim.finished == 1);
+        if (recheck) break;
+    }
+
+    mpass(); expectMPass(SAC_OK, 1, 1, 1);
+    mpass(); sim.wrongMaker = true; expectMPass(SAC_UNAVAILABLE, 0, 0, 0);
+    mpass(); sim.wrongModel = true; expectMPass(SAC_UNAVAILABLE, 0, 0, 0);
+    mpass(); sim.replacement = true; expectMPass(SAC_CHANGED, 0, 0, 0);
+    mpass(); sim.swapped = true; expectMPass(SAC_CHANGED, 0, 0, 0);
+    mpass(); sim.repeatedDER = true; expectMPass(SAC_CHANGED, 0, 0, 0);
+    mpass(); sim.repeatedID = true; expectMPass(SAC_CHANGED, 0, 0, 0);
+    mpass(); sim.changedID = true; expectMPass(SAC_CHANGED, 0, 0, 0);
+    mpass(); sim.loggedIn = true; expectMPass(SAC_UNAVAILABLE, 0, 0, 0);
+    mpass(); sim.flags |= userPINCountLow; expectMPass(SAC_PIN_COUNT_LOW, 0, 0, 0);
+    assert(sim.getTokenCount == 1);
+    mpass(); sim.countLowOnRecheck = true; expectMPass(SAC_PIN_COUNT_LOW, 0, 0, 0);
+    assert(sim.getTokenCount == 2);
+    Operation afterPIN = {.client = SAC_IDPRIME_MPASS, .pinDispatched = true};
+    assert(operationOutcome(&afterPIN, SAC_PIN_COUNT_LOW) == SAC_PIN_UNKNOWN);
+    mpass(); sim.flags |= finalTry; expectMPass(SAC_UNAVAILABLE, 0, 0, 0);
+    mpass(); sim.loginError = wrongPIN; expectMPass(SAC_PIN_REJECTED, 1, 0, 0);
+    mpass(); sim.loginError = blockedPIN; expectMPass(SAC_PIN_BLOCKED, 1, 0, 0);
+    mpass(); sim.loginError = 0x30; expectMPass(SAC_PIN_UNKNOWN, 1, 0, 0);
+    mpass(); sim.alwaysAuthenticate = true; expectMPass(SAC_PIN_UNKNOWN, 1, 0, 0);
+    mpass(); sim.wrongModulus = true; expectMPass(SAC_PIN_UNKNOWN, 1, 0, 0);
+    mpass(); sim.wrongExponent = true; expectMPass(SAC_PIN_UNKNOWN, 1, 0, 0);
+    mpass(); sim.ambiguous = true; expectMPass(SAC_PIN_UNKNOWN, 1, 0, 0);
+    mpass(); sim.missingKey = true; expectMPass(SAC_PIN_UNKNOWN, 1, 0, 0);
+    mpass(); sim.nonRSA = true; expectMPass(SAC_PIN_UNKNOWN, 1, 0, 0);
+    mpass(); sim.cannotSign = true; expectMPass(SAC_PIN_UNKNOWN, 1, 0, 0);
+    mpass(); sim.signError = 0x30; expectMPass(SAC_PIN_UNKNOWN, 1, 1, 1);
+    mpass(); sim.logoutError = 0x30; expectMPass(SAC_PIN_UNKNOWN, 1, 1, 1);
+    mpass(); sim.finalError = 0x30; expectMPass(SAC_PIN_UNKNOWN, 1, 1, 1);
+    // Revoke before login, after login, before SignInit, and before the one C_Sign.
+    for (unsigned step = 1; step <= 4; step++) {
+        mpass(); sim.revokeAt = step;
+        expectMPass(SAC_CANCELLED, step > 1, 0, step > 3);
+    }
+    // Legacy generic APIs cannot select this route, and invalid DigestInfo never enters run().
+    Byte pin[6] = {1, 2, 3, 4, 5, 6}, signature[512], wrongInfo[51] = {0}, modulus[256] = {0};
+    const Byte exponent[] = {1, 0, 1};
+    size_t length = sizeof(signature);
+    binding.token.serial[0] = 'A'; binding.key_id_length = 2; binding.key_id[1] = 1;
+    assert(c_sac_certificates(SAC_IDPRIME_MPASS, READER, &binding.token, NULL, emit) == SAC_UNAVAILABLE);
+    assert(c_sac_sign(SAC_IDPRIME_MPASS, READER, &binding.token, first, sizeof(first), pin, sizeof(pin),
+                     wrongInfo, sizeof(wrongInfo), signature, &length) == SAC_UNAVAILABLE);
+    assert(c_sac_idprime_mpass_sign(READER, &binding, first, sizeof(first), modulus, sizeof(modulus),
+        exponent, sizeof(exponent), pin, sizeof(pin), wrongInfo, sizeof(wrongInfo), signature, &length,
+        &sim, authorized) == SAC_FAILED);
+    for (size_t i = 0; i < sizeof(pin); i++) assert(!pin[i]);
+}
+
 int main(void) {
+    checkMPass();
     checkContinuity(reset);
     checkContinuity(cryptoMate);
     reset(); expect(NULL, SAC_OK, 0, 0); assert(sim.emitted == 2 && sim.found == 1);
@@ -275,6 +393,7 @@ int main(void) {
     reset(); expect((Byte[]){0x30, 1, 3}, SAC_CHANGED, 0, 0);
     reset(); sim.initError = 0x191; expect(first, SAC_UNAVAILABLE, 0, 0);
     reset(); sim.loggedIn = true; expect(first, SAC_UNAVAILABLE, 0, 0);
+    reset(); sim.flags |= userPINCountLow; expect(first, SAC_OK, 1, 1);
     reset(); sim.flags |= 0x100; expect(first, SAC_UNAVAILABLE, 0, 0);
     reset(); sim.flags |= 0x20000; expect(first, SAC_UNAVAILABLE, 0, 0);
     reset(); sim.flags |= 0x40000; expect(first, SAC_PIN_BLOCKED, 0, 0);
@@ -295,6 +414,7 @@ int main(void) {
     // Both families share signing mechanics, never their hardware or module selection.
     cryptoMate(); expect(NULL, SAC_OK, 0, 0); assert(sim.emitted == 2);
     cryptoMate(); expect(second, SAC_OK, 1, 1);
+    cryptoMate(); sim.flags |= userPINCountLow; expect(first, SAC_OK, 1, 1);
     cryptoMate(); sim.name = sim.reader = ACS_BASE; expect(first, SAC_OK, 1, 1);
     cryptoMate(); sim.name = ACS_BASE; expect(second, SAC_OK, 1, 1);
     cryptoMate(); sim.name = ACS_BASE; sim.secondReader = true; expect(first, SAC_CHANGED, 0, 0);
@@ -322,6 +442,10 @@ int main(void) {
     assert(!clientPath(SAC_CRYPTOMATE64, "/lib/libacospkcs11.so.other"));
     assert(!clientPath(SAC_CRYPTOMATE64, "/lib/libacospkcs11.so.other/libacospkcs11.so"));
     assert(clientPath(SAC_ETOKEN, "/usr/lib64/libeToken.so.10.7.77"));
+    assert(clientPath(SAC_ETOKEN, "/usr/lib64/libeToken.so.10.9.6885"));
+    assert(!clientPath(SAC_ETOKEN, "/tmp/libeToken.so"));
+    assert(!clientPath(SAC_ETOKEN, "/usr/lib64/libeTPkcs11.so") && "The alias must resolve to an approved basename");
+    assert(!clientPath(SAC_ETOKEN, "/usr/lib64/libeToken.so.other"));
 #endif
     assert(clientPath(SAC_CRYPTOMATE64, path));
     assert(!clientPath(SAC_ETOKEN, path));

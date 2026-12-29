@@ -545,6 +545,26 @@ enum L10n {
         case phone_settings_paired
         case token_experimental_title
         case token_experimental_detail
+        case token_native_title
+        case token_native_detail
+        case token_settings_detail
+        case token_pin_change_help_title
+        case token_pin_change_help_detail
+        case token_pin_change_help_settings_detail
+        case token_pin_change_help_epass
+        case token_pin_change_help_safenet
+        case token_pin_change_help_safenet_user
+        case token_pin_change_help_safenet_signature
+        case token_pin_change_help_linked
+        case token_pin_change_help_saved
+        case token_manage_saved_pins
+        case token_support_section
+        case token_saved_pins_title
+        case token_saved_pins_empty
+        case token_installed_clients_section
+        case token_saved_title
+        case token_save_on_sign_detail
+        case token_remember_detail
         case token_signing_certificates
         case token_choose_certificate
         case token_epass_pin_hint
@@ -556,12 +576,22 @@ enum L10n {
         case token_safenet_signature_pin_single
         case token_safenet_client_title
         case token_safenet_client_detail
+        case token_mpass_sac_title
+        case token_mpass_sac_detail
+        case token_mpass_sac_pin_source
+        case token_mpass_sac_pin_count_low
+        case token_mpass_sac_pin_label
+        case token_mpass_sac_pin_hint
+        case token_mpass_sac_unavailable
+        case token_mpass_sac_unknown
+        case token_mpass_sac_invalid_signature
         case token_safenet_client_pin_hint
         case token_safenet_client_pin_description
         case token_cryptomate_client_title
         case token_cryptomate_client_detail
         case token_cryptomate_client_pin_hint
         case token_cryptomate_client_pin_description
+        case token_client_pin_no_save
         case token_epass_pin_unknown
         case token_recognized_unsupported
         case bridge_name_blocked
@@ -783,6 +813,24 @@ enum L10n {
         case file_signed_by
         case file_extended_after_signing
         case file_no_signature
+        case token_pin_role_user
+        case token_pin_role_signature
+        case token_pin_format_digits_4_16
+        case token_pin_format_characters_4_16
+        case token_pin_format_characters_4_64
+        case token_safenet_client_pin_label
+        case token_mpass_pin_title
+        case token_saved_mpass_title
+        case token_saved_safenet_client_title
+        case token_saved_cryptomate_client_title
+        case token_use_saved_pin_title
+        case token_use_saved_pin_detail
+        case token_saved_pin_save_failed
+        case token_download_safenet
+        case token_download_cryptomate
+        case status_devices_count
+        case status_reading_device
+        case status_connect_device
     }
     static var language: String?
     static func text(_ key: Key) -> String {
@@ -853,9 +901,9 @@ enum L10n {
     "ru": "Показать"
   },
   "ui_show_the_app_when_a_card_is_inserted": {
-    "ro": "Arată aplicația la introducerea cardului",
-    "en": "Show the app when a card is inserted",
-    "ru": "Показывать приложение при вставке карты"
+    "ro": "Arată aplicația la introducerea cardului sau conectarea tokenului USB",
+    "en": "Show the app when a card is inserted or a USB token is connected",
+    "ru": "Показывать приложение при вставке карты или подключении USB-токена"
   },
   "ui_appearance": {
     "ro": "Aspect",
@@ -1688,9 +1736,9 @@ enum L10n {
     "ru": "Не удалось настроить запуск при входе"
   },
   "ui_monitor_card_insertion_after_login": {
-    "ro": "Monitorizează introducerea cardului după autentificare",
-    "en": "Monitor card insertion after login",
-    "ru": "Отслеживать вставку карты после входа"
+    "ro": "Monitorizează cardurile și tokenurile USB după autentificare",
+    "en": "Monitor cards and USB tokens after login",
+    "ru": "Отслеживать карты и USB-токены после входа"
   },
   "ui_esemnbun_monitors_cards_and_signing_requests_in_the_background": {
     "ro": "eSemnBun monitorizează cardurile și cererile de semnare în fundal",
@@ -3073,9 +3121,9 @@ enum L10n {
     "ru": "Подписание"
   },
   "settings_card_reader": {
-    "ro": "Carduri și cititoare",
-    "en": "Cards and readers",
-    "ru": "Карты и считыватели"
+    "ro": "Carduri și dispozitive",
+    "en": "Cards and devices",
+    "ru": "Карты и устройства"
   },
   "demo_enable_title": {
     "ro": "Activezi modul demonstrativ?",
@@ -3248,9 +3296,9 @@ enum L10n {
     "ru": "Где находится карта"
   },
   "phone_source_reader": {
-    "ro": "Cititor de carduri",
-    "en": "Card reader",
-    "ru": "Считыватель"
+    "ro": "Cititor de carduri sau token USB",
+    "en": "Card reader or USB token",
+    "ru": "Картридер или USB-токен"
   },
   "phone_source_phone": {
     "ro": "Telefon",
@@ -3493,14 +3541,114 @@ enum L10n {
     "ru": "Подключён %1$s"
   },
   "token_experimental_title": {
-    "ro": "Token-uri USB (experimental)",
-    "en": "USB tokens (experimental)",
-    "ru": "USB-токены (экспериментально)"
+    "ro": "Permite aplicații externe de semnare",
+    "en": "Allow external signing software",
+    "ru": "Разрешить сторонние программы для подписи"
   },
   "token_experimental_detail": {
-    "ro": "Semnează cu un token STISC ePass2003 sau SafeNet eToken cu profil IDPrime compatibil. Introdu PIN-ul la fiecare cerere. Nu îl salvăm. Alte modele pot fi doar recunoscute.",
-    "en": "Sign with a compatible STISC ePass2003 or SafeNet eToken with IDPrime. Enter the PIN for each request. It won’t be saved. Other models may only be recognized.",
-    "ru": "Подписывайте документы с помощью совместимого токена STISC ePass2003 или SafeNet eToken с IDPrime. Вводите PIN-код при каждом запросе. Мы его не сохраняем. Другие модели могут только распознаваться."
+    "ro": "Activează pentru a alege un client mai jos. Dezactivarea anulează selecțiile. Suportul USB integrat și MPass se configurează separat.",
+    "en": "Turn on to choose a client below. Turning off clears those choices. Built-in USB support and MPass are separate.",
+    "ru": "Включите, чтобы выбрать клиент ниже. Отключение сбросит выбор. Встроенная поддержка USB и вход в MPass настраиваются отдельно."
+  },
+  "token_native_title": {
+    "ro": "Tokenuri USB",
+    "en": "USB tokens",
+    "ru": "USB-токены"
+  },
+  "token_native_detail": {
+    "ro": "Activează suportul direct pentru profilurile ePass2003 și SafeNet eToken IDPrime compatibile. Alege certificatul de semnare înainte de a continua. PIN-urile salvate folosesc Secret Service și necesită confirmare la semnare.",
+    "en": "Enable direct support for compatible ePass2003 and SafeNet eToken IDPrime profiles. Choose the signing certificate before continuing. Saved PINs use Secret Service and require confirmation when signing.",
+    "ru": "Включите прямую поддержку совместимых профилей ePass2003 и SafeNet eToken IDPrime. Выберите сертификат для подписи перед продолжением. Сохранённые PIN-коды хранятся через Secret Service и требуют подтверждения при подписании."
+  },
+  "token_settings_detail": {
+    "ro": "Gestionează suportul pentru tokenuri USB și PIN-urile salvate.",
+    "en": "Manage USB token support and saved PINs.",
+    "ru": "Управляйте поддержкой USB-токенов и сохранёнными PIN-кодами."
+  },
+  "token_pin_change_help_title": {
+    "ro": "Cum schimbi PIN-ul",
+    "en": "How to change the PIN",
+    "ru": "Как изменить PIN-код"
+  },
+  "token_pin_change_help_detail": {
+    "ro": "Folosește programul desktop de administrare a tokenului aprobat de emitent și respectă regulile PIN ale emitentului. eSemnBun nu schimbă PIN-urile tokenurilor USB. Schimbarea PIN-ului în aplicație este disponibilă pentru carduri eID compatibile.",
+    "en": "Use the issuer-approved desktop token manager and follow the issuer’s PIN policy. eSemnBun does not change USB token PINs. In-app PIN change is available for supported eID cards.",
+    "ru": "Используйте одобренную поставщиком настольную программу управления токеном и соблюдайте его правила PIN-кодов. eSemnBun не меняет PIN-коды USB-токенов. Изменение PIN-кода в приложении доступно для поддерживаемых eID-карт."
+  },
+  "token_pin_change_help_settings_detail": {
+    "ro": "Folosește programul desktop aprobat de emitent și actualizează PIN-urile salvate pe fiecare dispozitiv.",
+    "en": "Use issuer-approved desktop software and update saved PINs on every device.",
+    "ru": "Используйте одобренную поставщиком настольную программу и обновите сохранённые PIN-коды на каждом устройстве."
+  },
+  "token_pin_change_help_epass": {
+    "ro": "Pentru ePass2003, urmează instrucțiunile emitentului pentru schimbarea PIN-ului utilizatorului.",
+    "en": "For ePass2003, follow your issuer’s instructions for changing the user PIN.",
+    "ru": "Для ePass2003 следуйте инструкциям поставщика по изменению PIN-кода пользователя."
+  },
+  "token_pin_change_help_safenet": {
+    "ro": "Pentru SafeNet, confirmă rolul PIN-ului folosit de certificat înainte de a-l schimba: PIN utilizator sau PIN de semnare.",
+    "en": "For SafeNet, confirm which PIN role your certificate uses before changing it: user PIN or signature PIN.",
+    "ru": "Для SafeNet перед изменением уточните, какую роль PIN-кода использует сертификат: PIN-код пользователя или подписи."
+  },
+  "token_pin_change_help_safenet_user": {
+    "ro": "Acest certificat folosește PIN-ul utilizatorului SafeNet. Urmează instrucțiunile emitentului pentru schimbarea acestui PIN.",
+    "en": "This certificate uses the SafeNet user PIN. Follow your issuer’s instructions for changing that PIN.",
+    "ru": "Этот сертификат использует PIN-код пользователя SafeNet. Следуйте инструкциям поставщика по изменению этого PIN-кода."
+  },
+  "token_pin_change_help_safenet_signature": {
+    "ro": "Acest certificat folosește PIN-ul de semnare SafeNet. Urmează instrucțiunile emitentului pentru schimbarea acestui PIN.",
+    "en": "This certificate uses the SafeNet signature PIN. Follow your issuer’s instructions for changing that PIN.",
+    "ru": "Этот сертификат использует PIN-код подписи SafeNet. Следуйте инструкциям поставщика по изменению этого PIN-кода."
+  },
+  "token_pin_change_help_linked": {
+    "ro": "Unele profiluri SafeNet leagă PIN-ul utilizatorului de PIN-ul de semnare. Confirmă cu emitentul care PIN-uri se vor schimba.",
+    "en": "Some SafeNet profiles link the user and signature PINs. Confirm with the issuer which PINs will change.",
+    "ru": "В некоторых профилях SafeNet PIN-коды пользователя и подписи связаны. Уточните у поставщика, какие PIN-коды изменятся."
+  },
+  "token_pin_change_help_saved": {
+    "ro": "După schimbare, șterge intrările afectate din Preferințe → Carduri și dispozitive → Tokenuri USB → PIN-uri de token salvate. Fă acest lucru pe fiecare dispozitiv unde ai salvat PIN-ul. Introdu noul PIN când semnezi și salvează-l din nou dacă dorești.",
+    "en": "After the change, remove affected entries in Preferences → Cards and devices → USB tokens → Saved token PINs. Do this on every device where you saved the PIN. Enter the new PIN when signing and save it again if you choose.",
+    "ru": "После изменения откройте Параметры → Карты и устройства → USB-токены → Сохранённые PIN-коды токенов и удалите затронутые записи. Сделайте это на каждом устройстве, где вы сохраняли PIN-код. При подписании введите новый PIN-код и при желании сохраните его снова."
+  },
+  "token_manage_saved_pins": {
+    "ro": "Gestionează PIN-urile de token salvate",
+    "en": "Manage saved token PINs",
+    "ru": "Управление сохранёнными PIN-кодами токенов"
+  },
+  "token_support_section": {
+    "ro": "Suport pentru tokenuri USB",
+    "en": "USB token support",
+    "ru": "Поддержка USB-токенов"
+  },
+  "token_saved_pins_title": {
+    "ro": "PIN-uri de token salvate",
+    "en": "Saved token PINs",
+    "ru": "Сохранённые PIN-коды токенов"
+  },
+  "token_saved_pins_empty": {
+    "ro": "Nu există PIN-uri de token salvate. Salvează un PIN după o semnare sau autentificare reușită.",
+    "en": "No saved token PINs. Save a PIN after successful signing or sign-in.",
+    "ru": "Нет сохранённых PIN-кодов токенов. Сохраните PIN-код после успешной подписи или входа."
+  },
+  "token_installed_clients_section": {
+    "ro": "Clienți instalați (experimental)",
+    "en": "Installed clients (experimental)",
+    "ru": "Установленные клиенты (экспериментально)"
+  },
+  "token_saved_title": {
+    "ro": "PIN salvat",
+    "en": "Saved PIN",
+    "ru": "Сохранённый PIN-код"
+  },
+  "token_save_on_sign_detail": {
+    "ro": "Salvează acest PIN după o semnătură reușită.",
+    "en": "Save this PIN after a successful signature.",
+    "ru": "Сохраните этот PIN-код после успешного подписания."
+  },
+  "token_remember_detail": {
+    "ro": "Doar pentru acest certificat, rol PIN și metodă de semnare.",
+    "en": "Only for this certificate, PIN role and signing method.",
+    "ru": "Только для этого сертификата, роли PIN-кода и способа подписи."
   },
   "token_signing_certificates": {
     "ro": "Certificate de semnare",
@@ -3518,9 +3666,9 @@ enum L10n {
     "ru": "PIN-код ePass2003 (4–16 символов)"
   },
   "token_epass_pin_description": {
-    "ro": "Introdu PIN-ul tokenului ePass2003. Folosește 4–16 caractere ASCII imprimabile. Un PIN greșit consumă o încercare.",
-    "en": "Enter your ePass2003 PIN using 4–16 printable ASCII characters. An incorrect PIN costs one attempt.",
-    "ru": "Введите PIN-код ePass2003 из 4–16 печатных символов ASCII. Неверный PIN-код расходует одну попытку."
+    "ro": "Doar caractere ASCII imprimabile. Un PIN greșit consumă o încercare.",
+    "en": "Printable ASCII only. An incorrect PIN costs one attempt.",
+    "ru": "Только печатные символы ASCII. Неверный PIN-код расходует одну попытку."
   },
   "token_safenet_pin_hint": {
     "ro": "PIN utilizator SafeNet (4–16 cifre)",
@@ -3528,9 +3676,9 @@ enum L10n {
     "ru": "PIN-код пользователя SafeNet (4–16 цифр)"
   },
   "token_safenet_pin_description": {
-    "ro": "Introdu PIN-ul de utilizator al tokenului SafeNet. Folosește 4–16 cifre. Un PIN greșit consumă o încercare.",
-    "en": "Enter your SafeNet user PIN using 4–16 digits. An incorrect PIN costs one attempt.",
-    "ru": "Введите PIN-код пользователя SafeNet из 4–16 цифр. Неверный PIN-код расходует одну попытку."
+    "ro": "Un PIN greșit consumă o încercare.",
+    "en": "An incorrect PIN costs one attempt.",
+    "ru": "Неверный PIN-код расходует одну попытку."
   },
   "token_safenet_signature_pin_hint": {
     "ro": "PIN de semnare SafeNet (4–16 cifre)",
@@ -3538,24 +3686,69 @@ enum L10n {
     "ru": "PIN-код подписи SafeNet (4–16 цифр)"
   },
   "token_safenet_signature_pin_description": {
-    "ro": "Acest certificat folosește un PIN separat pentru semnare. Introdu cele 4–16 cifre ale PIN-ului de semnare SafeNet. Un PIN greșit consumă o încercare.",
-    "en": "This certificate uses a separate PIN for signing. Enter your 4–16 digit SafeNet signature PIN. An incorrect PIN costs one attempt.",
-    "ru": "Для этого сертификата нужен отдельный PIN-код подписи. Введите PIN-код подписи SafeNet из 4–16 цифр. Неверный PIN-код расходует одну попытку."
+    "ro": "Acest certificat folosește un PIN separat pentru semnare. Un PIN greșit consumă o încercare.",
+    "en": "This certificate uses a separate signing PIN. An incorrect PIN costs one attempt.",
+    "ru": "Для этого сертификата нужен отдельный PIN-код подписи. Неверный PIN-код расходует одну попытку."
   },
   "token_safenet_signature_pin_single": {
-    "ro": "Această cheie necesită PIN-ul pentru fiecare document. Semnează câte un document pe rând.",
-    "en": "This key requires a fresh PIN for each document. Sign one document at a time.",
-    "ru": "Для каждого документа нужно заново вводить PIN-код. Подписывайте документы по одному."
+    "ro": "Această cheie semnează un document per operație. Semnează câte un document pe rând.",
+    "en": "This key signs one document per operation. Sign one document at a time.",
+    "ru": "Этот ключ подписывает один документ за операцию. Подписывайте документы по одному."
   },
   "token_safenet_client_title": {
-    "ro": "Folosește SafeNet Authentication Client",
-    "en": "Use SafeNet Authentication Client",
-    "ru": "Использовать SafeNet Authentication Client"
+    "ro": "SafeNet Authentication Client",
+    "en": "SafeNet Authentication Client",
+    "ru": "SafeNet Authentication Client"
   },
   "token_safenet_client_detail": {
-    "ro": "Pentru modelul original eToken 5110, folosește clientul SafeNet deja instalat. Aplicația nu instalează nimic. Tokenurile IDPrime compatibile funcționează direct.",
-    "en": "Use the installed SafeNet client for the original eToken 5110. This setting installs nothing. Compatible IDPrime tokens still work directly.",
-    "ru": "Для оригинального eToken 5110 используется уже установленный клиент SafeNet. Эта настройка ничего не устанавливает. Совместимые токены IDPrime работают напрямую."
+    "ro": "Pentru modelul original eToken 5110 Java. Pentru IDPrime folosește suportul USB integrat.",
+    "en": "For the original eToken 5110 Java. For IDPrime, use built-in USB support.",
+    "ru": "Для оригинального eToken 5110 Java. Для IDPrime используйте встроенную поддержку USB."
+  },
+  "token_mpass_sac_title": {
+    "ro": "MPass cu programul SafeNet instalat",
+    "en": "MPass with installed SafeNet software",
+    "ru": "MPass через установленное ПО SafeNet"
+  },
+  "token_mpass_sac_detail": {
+    "ro": "Opțiune separată, dezactivată implicit, pentru autentificarea MPass acceptată cu IDPrime MD 940 și SafeNet Authentication Client aprobat de emitent, deja instalat. Tokenurile USB trebuie activate. Semnarea SafeNet obișnuită rămâne SHA-256. Fiecare autentificare necesită aprobare locală. PIN-ul poate fi salvat în siguranță, separat de PIN-urile SafeNet native.",
+    "en": "Separate option, off by default, for supported MPass sign-in with IDPrime MD 940 and issuer-approved SafeNet Authentication Client already installed. USB tokens must be enabled. Normal SafeNet signing remains SHA-256. Each sign-in needs local approval. Its PIN can be saved securely, separately from native SafeNet PINs.",
+    "ru": "Отдельная опция, по умолчанию выключенная, для поддерживаемого входа в MPass с IDPrime MD 940 и установленным SafeNet Authentication Client, одобренным поставщиком. USB-токены должны быть включены. Обычная подпись SafeNet использует SHA-256. Каждый вход требует локального подтверждения. PIN-код можно безопасно сохранить отдельно от PIN-кодов встроенной поддержки SafeNet."
+  },
+  "token_mpass_sac_pin_source": {
+    "ro": "MPass folosește SafeNet Authentication Client. Verifică ce PIN cere clientul. PIN-ul salvat este separat de cel pentru semnarea SafeNet nativă și necesită confirmarea ta la fiecare autentificare. Încrederea acordată site-ului nu se aplică.",
+    "en": "MPass uses SafeNet Authentication Client. Confirm which PIN the client requires. A saved PIN is separate from native SafeNet signing and requires your confirmation at each sign-in. Website trust does not apply.",
+    "ru": "MPass использует SafeNet Authentication Client. Уточните, какой PIN-код требуется клиенту. Сохранённый PIN-код отделён от встроенной подписи SafeNet и требует вашего подтверждения при каждом входе. Доверие к сайту не применяется."
+  },
+  "token_mpass_sac_pin_count_low": {
+    "ro": "SafeNet Authentication Client avertizează că numărul de încercări pentru PIN este redus. PIN-ul nu a fost trimis. Consultă emitentul înainte de o nouă încercare.",
+    "en": "SafeNet Authentication Client reported a low PIN attempt count. No PIN was sent. Check with the issuer before trying again.",
+    "ru": "SafeNet Authentication Client предупреждает, что осталось мало попыток ввода PIN-кода. PIN-код не отправлен. Перед новой попыткой обратитесь к организации, выдавшей токен."
+  },
+  "token_mpass_sac_pin_label": {
+    "ro": "PIN pentru SafeNet Authentication Client",
+    "en": "SafeNet Authentication Client PIN",
+    "ru": "PIN-код для SafeNet Authentication Client"
+  },
+  "token_mpass_sac_pin_hint": {
+    "ro": "Acest PIN poate fi diferit de cel folosit la semnarea PDF-urilor. Dacă nu ești sigur, anulează. Un PIN greșit consumă o încercare.",
+    "en": "This PIN may differ from your PDF signing PIN. If unsure, cancel. An incorrect PIN costs one attempt.",
+    "ru": "Этот PIN-код может отличаться от PIN-кода для подписи PDF. Если сомневаетесь, отмените вход. Неверный PIN-код расходует одну попытку."
+  },
+  "token_mpass_sac_unavailable": {
+    "ro": "SafeNet Authentication Client compatibil, aprobat de emitent, nu este disponibil sau opțiunea MPass din Tokenuri USB este dezactivată. Nu s-a făcut nicio încercare de PIN.",
+    "en": "Compatible issuer-approved SafeNet Authentication Client is unavailable, or the MPass option under USB tokens is off. No PIN attempt was made.",
+    "ru": "Совместимый SafeNet Authentication Client, одобренный поставщиком, недоступен или опция MPass в разделе USB-токены выключена. Попытка ввода PIN-кода не выполнялась."
+  },
+  "token_mpass_sac_unknown": {
+    "ro": "Este posibil ca tokenul să fi primit PIN-ul. Oprește-te și verifică tokenul cu emitentul înainte de o altă încercare.",
+    "en": "The token may have received the PIN. Stop and check the token with your issuer before another attempt.",
+    "ru": "Токен мог получить PIN-код. Остановитесь и проверьте токен с поставщиком перед следующей попыткой."
+  },
+  "token_mpass_sac_invalid_signature": {
+    "ro": "Semnătura SafeNet nu a putut fi verificată. Autentificarea s-a oprit. Verifică tokenul cu emitentul înainte de o altă încercare.",
+    "en": "The SafeNet signature could not be verified. Sign-in stopped. Check the token with your issuer before another attempt.",
+    "ru": "Не удалось проверить подпись SafeNet. Вход остановлен. Проверьте токен с поставщиком перед следующей попыткой."
   },
   "token_safenet_client_pin_hint": {
     "ro": "Parola tokenului SafeNet (4–64 caractere)",
@@ -3563,19 +3756,19 @@ enum L10n {
     "ru": "Пароль токена SafeNet (4–64 символа)"
   },
   "token_safenet_client_pin_description": {
-    "ro": "Introdu PIN-ul de utilizator SafeNet (Token Password) din 4–64 de caractere ASCII imprimabile. Un PIN greșit consumă o încercare.",
-    "en": "Enter your SafeNet user PIN (Token Password) using 4–64 printable ASCII characters. An incorrect PIN costs one attempt.",
-    "ru": "Введите PIN-код пользователя SafeNet (пароль токена) из 4–64 печатных символов ASCII. Неверный PIN-код расходует одну попытку."
+    "ro": "Doar caractere ASCII imprimabile. Un PIN greșit consumă o încercare.",
+    "en": "Printable ASCII only. An incorrect PIN costs one attempt.",
+    "ru": "Только печатные символы ASCII. Неверный PIN-код расходует одну попытку."
   },
   "token_cryptomate_client_title": {
-    "ro": "Folosește clientul ACS pentru CryptoMate64",
-    "en": "Use the ACS client for CryptoMate64",
-    "ru": "Использовать клиент ACS для CryptoMate64"
+    "ro": "Client ACS pentru CryptoMate64",
+    "en": "ACS client for CryptoMate64",
+    "ru": "Клиент ACS для CryptoMate64"
   },
   "token_cryptomate_client_detail": {
-    "ro": "Pentru a semna, ai nevoie de un client ACS compatibil deja instalat. Introdu PIN-ul tokenului pentru fiecare document.",
-    "en": "Signing requires a compatible ACS client already installed on this computer. Enter your token PIN for each document.",
-    "ru": "Для подписи на компьютере должен быть установлен совместимый клиент ACS. Вводите PIN-код токена для каждого документа."
+    "ro": "Necesită un client ACOS5-64 compatibil de la emitent.",
+    "en": "Requires a compatible ACOS5-64 client from your issuer.",
+    "ru": "Требуется совместимый клиент ACOS5-64 от издателя токена."
   },
   "token_cryptomate_client_pin_hint": {
     "ro": "PIN utilizator CryptoMate64",
@@ -3583,9 +3776,14 @@ enum L10n {
     "ru": "PIN-код пользователя CryptoMate64"
   },
   "token_cryptomate_client_pin_description": {
-    "ro": "Introdu PIN-ul de utilizator CryptoMate64 stabilit de emitent. Un PIN greșit consumă o încercare.",
-    "en": "Enter the CryptoMate64 user PIN specified by your issuer. An incorrect PIN costs one attempt.",
-    "ru": "Введите PIN-код пользователя CryptoMate64, указанный вашим поставщиком сертификата. Неверный PIN-код расходует одну попытку."
+    "ro": "Folosește PIN-ul stabilit de emitent. Doar caractere ASCII imprimabile. Un PIN greșit consumă o încercare.",
+    "en": "Use the PIN specified by your issuer. Printable ASCII only. An incorrect PIN costs one attempt.",
+    "ru": "Используйте PIN-код, указанный поставщиком сертификата. Только печатные символы ASCII. Неверный PIN-код расходует одну попытку."
+  },
+  "token_client_pin_no_save": {
+    "ro": "Introdu PIN-ul pentru fiecare document. Nu va fi salvat.",
+    "en": "Enter the PIN for each document. It won’t be saved.",
+    "ru": "Вводите PIN-код для каждого документа. Он не будет сохранён."
   },
   "token_epass_pin_unknown": {
     "ro": "Conexiunea cu tokenul s-a întrerupt. Dacă ai introdus PIN-ul, este posibil să fi consumat o încercare. Verifică tokenul înainte de a încerca din nou.",
@@ -4691,6 +4889,96 @@ enum L10n {
     "ro": "Nicio semnătură recunoscută",
     "en": "No recognized signature",
     "ru": "Распознанная подпись не найдена"
+  },
+  "token_pin_role_user": {
+    "ro": "PIN utilizator",
+    "en": "User PIN",
+    "ru": "PIN-код пользователя"
+  },
+  "token_pin_role_signature": {
+    "ro": "PIN de semnare",
+    "en": "Signature PIN",
+    "ru": "PIN-код подписи"
+  },
+  "token_pin_format_digits_4_16": {
+    "ro": "4–16 cifre",
+    "en": "4–16 digits",
+    "ru": "4–16 цифр"
+  },
+  "token_pin_format_characters_4_16": {
+    "ro": "4–16 caractere",
+    "en": "4–16 characters",
+    "ru": "4–16 символов"
+  },
+  "token_pin_format_characters_4_64": {
+    "ro": "4–64 caractere",
+    "en": "4–64 characters",
+    "ru": "4–64 символа"
+  },
+  "token_safenet_client_pin_label": {
+    "ro": "Parola tokenului",
+    "en": "Token Password",
+    "ru": "Пароль токена"
+  },
+  "token_mpass_pin_title": {
+    "ro": "Autentificare MPass",
+    "en": "MPass sign-in",
+    "ru": "Вход в MPass"
+  },
+  "token_saved_mpass_title": {
+    "ro": "MPass SafeNet · credențial SAC",
+    "en": "SafeNet MPass · SAC credential",
+    "ru": "SafeNet MPass · данные SAC"
+  },
+  "token_saved_safenet_client_title": {
+    "ro": "Client SafeNet instalat",
+    "en": "SafeNet installed client",
+    "ru": "Установленный клиент SafeNet"
+  },
+  "token_saved_cryptomate_client_title": {
+    "ro": "Client CryptoMate64 instalat",
+    "en": "CryptoMate64 installed client",
+    "ru": "Установленный клиент CryptoMate64"
+  },
+  "token_use_saved_pin_title": {
+    "ro": "Folosești PIN-ul salvat?",
+    "en": "Use saved PIN?",
+    "ru": "Использовать сохранённый PIN-код?"
+  },
+  "token_use_saved_pin_detail": {
+    "ro": "Folosești PIN-ul salvat pentru %@ ca să aprobi %@?",
+    "en": "Use the saved PIN for %@ to approve %@?",
+    "ru": "Использовать сохранённый PIN-код для %@, чтобы подтвердить %@?"
+  },
+  "token_saved_pin_save_failed": {
+    "ro": "Operația a reușit, dar PIN-ul nu a putut fi salvat în siguranță.",
+    "en": "The operation succeeded, but the PIN could not be saved securely.",
+    "ru": "Операция выполнена, но не удалось безопасно сохранить PIN-код."
+  },
+  "token_download_safenet": {
+    "ro": "Descărcări SafeNet · GlobalSign",
+    "en": "SafeNet downloads · GlobalSign",
+    "ru": "Загрузки SafeNet · GlobalSign"
+  },
+  "token_download_cryptomate": {
+    "ro": "Pachetul ACOS5-64 Client Kit · ACS",
+    "en": "ACOS5-64 Client Kit · ACS",
+    "ru": "Комплект ACOS5-64 Client Kit · ACS"
+  },
+  "status_devices_count": {
+    "ro": "Dispozitive: %@",
+    "en": "Devices: %@",
+    "ru": "Устройств: %@"
+  },
+  "status_reading_device": {
+    "ro": "Se citește dispozitivul de semnare…",
+    "en": "Reading signing device…",
+    "ru": "Чтение устройства подписи…"
+  },
+  "status_connect_device": {
+    "ro": "Conectează un cititor de carduri sau un token USB",
+    "en": "Connect a card reader or USB token",
+    "ru": "Подключите картридер или USB-токен"
   }
 }
 """#.utf8)

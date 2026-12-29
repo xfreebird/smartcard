@@ -18,15 +18,15 @@ Alege cum semnezi, personalizează ștampila și găsește opțiunile de diagnos
 
 În **Setări → General**, activează **Mod demonstrativ** și confirmă pentru a încerca aplicația cu carduri fictive și documente de exemplu. Rezultatele sunt simulări și nu reprezintă semnături valide. Dezactivează-l înainte de a semna cu propriul card. Tot aici poți schimba limba și aspectul aplicației.
 
-În secțiunea **Semnare**, alege **Cititor de carduri** sau **Telefon** lângă **Carduri și cititoare**. Deschide **Carduri și cititoare** pentru a folosi același selector și a verifica starea conexiunii. Dacă alegi **Telefon** fără să ai încă un telefon asociat, fereastra se deschide automat pentru a putea conecta unul.
+Deschide **Setări → Carduri și tokenuri**. Alege **Dispozitive conectate** ca să vezi un card sau un token, să salvezi PIN-ul ori să asociezi un telefon. În **Tokenuri USB** gestionezi suportul și PIN-urile tokenurilor salvate. **Cărți de identitate salvate** conține actele păstrate pe acest Mac; folosește **Adaugă o carte de identitate** pentru a înregistra unul.
 
 În **Setări → Ștampilă** poți activa și **Arată ștampila la semnarea pe site-uri**. Semnarea pe site-uri folosește motivul standard.
 
 Pentru descoperirea Spotlight/Siri activează Găsește documentele semnate în Siri și Spotlight. Sunt expuse numai numele și datele PDF/XML-urilor semnate, lizibile și deținute de aplicație. Conținutul, identitatea din certificat și PIN-ul nu sunt indexate. În ediția independentă, fișierele arbitrare de lângă originale nu sunt eligibile; sunt eligibile numai importurile deținute de aplicație. Dezactivează opțiunea pentru eliminarea indexului.
 
-<GuideScreenshot src="/img/guide/macos/ro/settings.png" alt="Configurări generale" caption="Configurări generale" steps={[{"text": "Deschide Carduri și cititoare ca să verifici conexiunea.", "x": 14, "y": 15}]} />
+<GuideScreenshot src="/img/guide/macos/ro/settings.png" alt="Configurări generale" caption="Aspectul anterior al configurărilor generale" steps={[{"text": "Alege limba și aspectul în General.", "x": 92, "y": 34.6}]} />
 
-Alege un card în [**Configurări → Carduri salvate**](../macos/saved-cards.md) pentru a verifica certificatul, a adăuga fotografia sau a gestiona PIN-ul salvat. Poți sări peste fotografie și să semnezi imediat.
+Alege un card în [**Setări → Carduri și tokenuri → Cărți de identitate salvate**](../macos/saved-cards.md) pentru a verifica certificatul, a adăuga fotografia sau a gestiona datele salvate. Pentru a vedea un card sau token conectat, a salva PIN-ul ori a asocia un telefon, deschide **Dispozitive conectate** în aceeași filă.
 
 ### Personalizează ștampila
 
@@ -36,11 +36,17 @@ Deschide secțiunea **Ștampilă** din setări. Alege stema, opțiunea fără im
 
 ### Verifică cititorul
 
-În **Diagnosticare**, folosește raportul dispozitivului ca să verifici cititorul fără PIN. Recunoașterea experimentală identifică tokenurile USB, dar nu activează semnarea cu ele. Verifică raportul înainte de a-l trimite.
+În **Diagnosticare**, folosește raportul dispozitivului ca să verifici un cititor sau token fără PIN. Raportul identifică dispozitivele; semnarea necesită un profil acceptat și un certificat eligibil. Verifică raportul înainte de a-l trimite.
 
 Dacă problema apare doar uneori, activează **Jurnal de diagnosticare** în aceeași secțiune, reproduce problema o dată și oprește înregistrarea. Verifică jurnalul înainte să îl trimiți. Îl poți șterge tot aici.
 
 <GuideScreenshot src="/img/guide/macos/ro/diagnostics.png" alt="Diagnosticare în setările generale" caption="Diagnosticare în setările generale" steps={[{"text": "Verifică cititorul cu ajutorul raportului dispozitivului.", "x": 23, "y": 87}]} />
+
+### Tokenuri USB în 0.2.28
+
+Deschide **Setări → Carduri și tokenuri → Tokenuri USB**. Opțiunea stabilă **Tokenuri USB** controlează profilurile native separat de clienții instalați opționali. Este activă la o instalare nouă și păstrează o dezactivare explicită anterioară după actualizare. ePass2003 și IDPrime native nu necesită opțiunea experimentală.
+
+Pe edițiile desktop compatibile, **Software client instalat** conține activări experimentale separate pentru profilul original SafeNet Java și ACS CryptoMate64. Software-ul compatibil trebuie să fie deja instalat. Când este disponibilă stocarea protejată, aceste căi oferă alegerea de a salva PIN-ul. Acesta se stochează doar după o operație reușită cu semnătură verificată. PIN-urile clienților salvate rămân separate de PIN-urile și rolurile tokenurilor native.
 
 ## Bara de meniu, pornirea, actualizările și ajutorul
 

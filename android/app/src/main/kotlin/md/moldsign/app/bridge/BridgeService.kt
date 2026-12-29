@@ -30,6 +30,7 @@ import kotlinx.coroutines.flow.drop
 import kotlinx.coroutines.launch
 import md.moldsign.app.application.AppContainer
 import md.moldsign.app.application.AppStatus
+import md.moldsign.app.application.BrowserPinSaving
 import md.moldsign.app.MainActivity
 import md.moldsign.app.MoldSignApp
 import md.moldsign.app.presentation.appString
@@ -41,6 +42,8 @@ import md.moldsign.core.BridgeObserver
 import md.moldsign.core.BridgeOriginPolicy
 import md.moldsign.core.BridgeServer
 import md.moldsign.core.BridgeTls
+import md.moldsign.app.pin.pinAccountId
+import md.moldsign.app.pin.invalidatesSavedPin
 import md.moldsign.core.CardError
 import md.moldsign.core.Consent
 import md.moldsign.core.ConsentRequest
@@ -71,6 +74,7 @@ class BridgeService : Service() {
     private val lifecycleLock = Any()
     private var destroyed = false
     private var routes: SigningBridgeRoutes? = null
+    private var pinSaving: BrowserPinSaving? = null
     private val serviceScope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
     private var statusJob: Job? = null
     private val status get() = (application as MoldSignApp).container.status
@@ -85,18 +89,25 @@ class BridgeService : Service() {
         startInForeground()
         if (servers.isEmpty()) {
             val container = (application as MoldSignApp).container
+            val pinSaving = BrowserPinSaving(container.consentBroker, container::offerPinSave) {
+                synchronized(lifecycleLock) { !destroyed }
+            }.also { this.pinSaving = it }
             val routes = SigningBridgeRoutes(
                 service = container.signingService,
                 errorMessage = { errorText(this, it) },
                 withSigningService = { card, request, consent, operation ->
                     try {
-                        container.browserNfc.sign(card, request, consent, container.signingService, operation).also {
-                            if (!container.isDemo) container.savedCardIdentities.save(it.certificate)
+                        pinSaving.sign(request) {
+                            container.browserNfc.sign(card, request, consent, container.signingService, operation).also {
+                                if (!container.isDemo) container.savedCardIdentities.save(it.certificate)
+                            }
                         }
-                    } catch (error: CardError.WrongPin) {
+                    } catch (error: Exception) {
                         // Reader and NFC both bind the certificate before sending a PIN.
                         // Invalidate only that card's PIN and never retry a signing request.
-                        if (!container.isDemo && !card.certificate.isUsbToken) container.scope.launch { container.pinVault.delete(card.certificate.sha1Hex) }
+                        if (!container.isDemo && error.invalidatesSavedPin) card.certificate.pinAccountId?.let { account ->
+                            container.scope.launch { container.pinVault.delete(account) }
+                        }
                         throw error
                     }
                 },
@@ -155,6 +166,8 @@ class BridgeService : Service() {
     }
 
     override fun onDestroy() {
+        pinSaving?.close()
+        pinSaving = null
         serviceScope.cancel()
         synchronized(lifecycleLock) {
             destroyed = true

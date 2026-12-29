@@ -38,6 +38,8 @@ public sealed class LegacyCertificate
     public string Reader { get; }
     public TokenFamily? Family { get; }
     public bool UsesSignaturePin { get; }
+    public bool UsesMpassSacPin { get; private set; }
+    public bool UsesProviderPin => UsesMpassSacPin || Family is TokenFamily.SafeNetJava or TokenFamily.CryptoMate64;
     public string Sha256 { get; }
     public string Holder { get; }
     public string? Organization => Details.Organization;
@@ -52,6 +54,14 @@ public sealed class LegacyCertificate
     internal bool MatchesAtr(byte[]? atr) => _atr.AsSpan().SequenceEqual(atr);
     internal bool MatchesDer(byte[] der) => _der.AsSpan().SequenceEqual(der);
     internal byte[] CopyDer() => (byte[])_der.Clone();
+    internal LegacyCertificate ForMpassCredential()
+    {
+        if (Family != TokenFamily.IdPrime || UsesSignaturePin || TokenRecognizer.IDPrimeProfileFor(_atr) != IDPrimeProfile.Md940)
+            throw new CardException(CardErrorKind.UnsupportedToken, "Select an md940 user-key certificate.");
+        var copy = (LegacyCertificate)MemberwiseClone();
+        copy.UsesMpassSacPin = true;
+        return copy;
+    }
 
     public bool IsValidPin(string pin) => Family switch
     {

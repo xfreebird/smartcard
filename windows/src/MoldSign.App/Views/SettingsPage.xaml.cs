@@ -82,14 +82,27 @@ public sealed partial class SettingsPage : Page
 
     private bool _loadingStartup;
     private bool _loadingPreferences = true;
+    private string? _category;
 
     public SettingsPage()
     {
         InitializeComponent();
         SigningHeading.Text = Loc.Get("settings_signing");
         GeneralCategoryLabel.Text = Loc.Get("Settings_General");
-        CardDetailsLabel.Text = Loc.Get("settings_card_reader");
+        DevicesCategoryLabel.Text = Loc.Get("settings_card_reader");
+        CardDetailsLabel.Text = Loc.Get("Settings_ConnectedDevices");
         CardsCategoryLabel.Text = Loc.Get("card_saved_identities_title");
+        TokensCategoryLabel.Text = Loc.Get("Token_NativeTitle");
+        TokensCategoryDetail.Text = Loc.Get("Token_SettingsDetail");
+        TokenSupportHeading.Text = Loc.Get("Token_SupportSection");
+        TokenPinHelpButton.Content = Loc.Get("Token_PinChangeHelpTitle");
+        Microsoft.UI.Xaml.Automation.AutomationProperties.SetName(TokenPinHelpButton, Loc.Get("Token_PinChangeHelpTitle"));
+        ToolTipService.SetToolTip(TokenPinHelpButton, Loc.Get("Token_PinChangeHelpSettingsDetail"));
+        TokenClientsExpander.Header = Loc.Get("Token_InstalledClientsSection");
+        DownloadSafeNetLabel.Text = Loc.Get("Token_DownloadSafeNet");
+        DownloadCryptoMateLabel.Text = Loc.Get("Token_DownloadCryptoMate");
+        Microsoft.UI.Xaml.Automation.AutomationProperties.SetName(DownloadSafeNet, DownloadSafeNetLabel.Text);
+        Microsoft.UI.Xaml.Automation.AutomationProperties.SetName(DownloadCryptoMate, DownloadCryptoMateLabel.Text);
         PhoneSettingsLabel.Text = Loc.Get("phone_settings_title");
         // Fictional cards have no phone to sign on (PS-15).
         PhoneSettingsButton.Visibility = App.Current.Services.IsDemo ? Visibility.Collapsed : Visibility.Visible;
@@ -117,7 +130,7 @@ public sealed partial class SettingsPage : Page
         // WinUI's built-in state text follows the OS resources, which may differ from the app language.
         foreach (var toggle in new[] { DemoModeToggle, StartAtLoginToggle, ShowWindowAtLaunchToggle, ToastsToggle,
             OpenOnInsertionToggle, OpenOnReaderInsertionToggle, RememberPinToggle,
-            BridgeToggle, LegacyClientToggle, ExperimentalTokensToggle, SafeNetClientToggle,
+            BridgeToggle, LegacyClientToggle, NativeTokensToggle, SafeNetClientToggle, MpassSacToggle,
             CryptoMateClientToggle, DiagnosticLogToggle })
         {
             toggle.OnContent = Loc.Get("toggle_on");
@@ -141,10 +154,10 @@ public sealed partial class SettingsPage : Page
         RememberPinToggle.IsOn = settings.RememberPin;
         LanguagePicker.SelectedIndex = settings.Language switch { "ro-RO" => 1, "en-US" => 2, "ru-RU" => 3, _ => 0 };
         ThemePicker.SelectedItem = ThemePicker.Items.OfType<ComboBoxItem>().FirstOrDefault(i => (string)i.Tag == settings.Theme);
-        ExperimentalTokensToggle.Header = Loc.Get("Token_ExperimentalTitle");
-        ExperimentalTokensDescription.Text = Loc.Get("Token_ExperimentalDetail");
-        ExperimentalTokensToggle.IsOn = settings.ExperimentalTokensEnabled && !App.Current.Services.IsDemo;
-        ExperimentalTokensToggle.IsEnabled = !App.Current.Services.IsDemo;
+        NativeTokensToggle.Header = Loc.Get("Token_NativeTitle");
+        NativeTokensToggle.IsOn = settings.NativeTokensEnabled && !App.Current.Services.IsDemo;
+        NativeTokensToggle.IsEnabled = !App.Current.Services.IsDemo;
+        NativeTokensDescription.Text = Loc.Get("Token_NativeDetail");
         SafeNetClientToggle.Header = Loc.Get("Token_SafenetClientTitle");
         SafeNetClientDescription.Text = Loc.Get("Token_SafenetClientDetail");
         CryptoMateClientToggle.Header = Loc.Get("Token_CryptoMateClientTitle");
@@ -188,6 +201,18 @@ public sealed partial class SettingsPage : Page
     /// <summary>A category to open instead of the list when the page is shown next ("browser" from the tray).</summary>
     public static string? RequestedCategory { get; set; }
 
+    internal void ShowSavedTokenPins()
+    {
+        if (_category != "tokens") ShowCategory("tokens");
+        SettingsScroll.UpdateLayout();
+        TokenPinsHost.StartBringIntoView(new BringIntoViewOptions { AnimationDesired = false });
+    }
+
+    private async void OnTokenPinHelpClick(object sender, RoutedEventArgs e)
+    {
+        if (await TokenPinHelpDialog.ShowAsync(this)) ShowSavedTokenPins();
+    }
+
     public void ShowRequestedCategory()
     {
         if (RequestedCategory is not { } requested) return;
@@ -217,32 +242,39 @@ public sealed partial class SettingsPage : Page
         finally { CheckUpdatesButton.IsEnabled = true; }
     }
 
-    private void OnExperimentalTokensToggled(object sender, RoutedEventArgs e)
-    {
-        if (_loadingPreferences) return;
-        App.Current.Services.SetExperimentalTokens(ExperimentalTokensToggle.IsOn);
-        UpdateTokenClientToggles();
-    }
-
     private void UpdateTokenClientToggles()
     {
         var settings = App.Current.Services.Settings;
-        var enabled = ExperimentalTokensToggle.IsOn;
+        var enabled = !App.Current.Services.IsDemo;
         SafeNetClientToggle.IsEnabled = enabled;
         CryptoMateClientToggle.IsEnabled = enabled;
         SafeNetClientToggle.IsOn = enabled && settings.SafeNetClientEnabled;
+        MpassSacToggle.Header = Loc.Get("Token_MpassSacTitle");
+        MpassSacDescription.Text = Loc.Get("Token_MpassSacDetail");
+        MpassSacToggle.IsEnabled = enabled;
+        MpassSacToggle.IsOn = enabled && settings.SafeNetMpassEnabled;
         CryptoMateClientToggle.IsOn = enabled && settings.CryptoMateClientEnabled;
+    }
+
+    private void OnNativeTokensToggled(object sender, RoutedEventArgs e)
+    {
+        if (!_loadingPreferences) App.Current.Services.SetNativeTokens(NativeTokensToggle.IsOn);
     }
 
     private void OnSafeNetClientToggled(object sender, RoutedEventArgs e)
     {
-        if (_loadingPreferences || !ExperimentalTokensToggle.IsOn) return;
+        if (_loadingPreferences) return;
         App.Current.Services.SetSafeNetClient(SafeNetClientToggle.IsOn);
+    }
+
+    private void OnMpassSacToggled(object sender, RoutedEventArgs e)
+    {
+        if (!_loadingPreferences) App.Current.Services.SetSafeNetMpass(MpassSacToggle.IsOn);
     }
 
     private void OnCryptoMateClientToggled(object sender, RoutedEventArgs e)
     {
-        if (_loadingPreferences || !ExperimentalTokensToggle.IsOn) return;
+        if (_loadingPreferences) return;
         App.Current.Services.SetCryptoMateClient(CryptoMateClientToggle.IsOn);
     }
 
@@ -361,7 +393,8 @@ public sealed partial class SettingsPage : Page
             SectionHost.Children.Insert(index, content);
         }
     }
-    private void OnSettingsBack(object sender, RoutedEventArgs e) => ShowCategory(null);
+    private void OnSettingsBack(object sender, RoutedEventArgs e) =>
+        ShowCategory(_category is "tokens" or "cards" ? "devices" : null);
 
     /// <summary>A page filled in code is made when it is opened and dropped when it is left.</summary>
     private static void Fill(FrameworkElement section, Panel host, bool shown, Func<UIElement> create)
@@ -373,11 +406,14 @@ public sealed partial class SettingsPage : Page
 
     private void ShowCategory(string? category)
     {
+        _category = category;
         SettingsRows.Visibility = category is null ? Visibility.Visible : Visibility.Collapsed;
         DemoCard.Visibility = DemoMode.ScreenshotCapture ? Visibility.Collapsed : SettingsRows.Visibility;
         SettingsBack.Visibility = category is null ? Visibility.Collapsed : Visibility.Visible;
         GeneralSection.Visibility = category == "general" ? Visibility.Visible : Visibility.Collapsed;
+        DevicesSection.Visibility = category == "devices" ? Visibility.Visible : Visibility.Collapsed;
         Fill(CardsSection, CardsHost, category == "cards", () => new SavedCardsPanel());
+        Fill(TokensSection, TokenPinsHost, category == "tokens", () => new SavedCardsPanel(tokensOnly: true));
         Fill(StampSection, StampSection, category == "stamp", () => new StampSettingsPanel());
         Fill(AutomationSection, AutomationSection, category == "automation", () => new McpSettingsPanel());
         BrowserSection.Visibility = category == "browser" ? Visibility.Visible : Visibility.Collapsed;
@@ -385,7 +421,8 @@ public sealed partial class SettingsPage : Page
         if (category == "diagnostics") ShowDiagnostics();
         AboutContent.Visibility = category == "about" ? Visibility.Visible : Visibility.Collapsed;
         CategoryTitle.Text = category switch {
-            "general" => GeneralCategoryLabel.Text, "cards" => CardsCategoryLabel.Text, "stamp" => StampCategoryLabel.Text,
+            "general" => GeneralCategoryLabel.Text, "devices" => DevicesCategoryLabel.Text,
+            "cards" => CardsCategoryLabel.Text, "tokens" => TokensCategoryLabel.Text, "stamp" => StampCategoryLabel.Text,
             "browser" => BrowserCategoryLabel.Text, "automation" => Loc.Get("automation_mcp_title"),
             "diagnostics" => DiagnosticsCategoryLabel.Text,
             "about" => AboutCategoryLabel.Text, _ => Loc.Get("SettingsPageTitle/Text")

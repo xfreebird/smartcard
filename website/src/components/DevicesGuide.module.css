@@ -11,8 +11,8 @@
 
 /* Status labels */
 .badge{display:inline-block;max-width:100%;padding:3px 9px;border:1px solid var(--site-border);border-radius:7px;background:var(--site-hover);color:var(--site-secondary);font-size:12px;font-weight:600;line-height:1.5;letter-spacing:0}
-.tested{border-color:transparent;background:var(--site-success-bg);color:var(--site-success)}
-.experimental{border-color:transparent;background:color-mix(in srgb,var(--ifm-color-primary) 12%,var(--site-surface));color:var(--ifm-color-primary)}
+.tested,.supported{border-color:transparent;background:var(--site-success-bg);color:var(--site-success)}
+.experimental,.profile{border-color:transparent;background:color-mix(in srgb,var(--ifm-color-primary) 12%,var(--site-surface));color:var(--ifm-color-primary)}
 .flag{background:var(--site-surface);color:var(--ifm-font-color-base)}
 .preview{border-color:color-mix(in srgb,var(--ifm-color-primary) 45%,var(--site-border));background:var(--site-surface);color:var(--ifm-color-primary)}
 

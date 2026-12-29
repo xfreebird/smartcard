@@ -146,18 +146,30 @@ public sealed record ConsentRequest
     public required CertificateSummary Certificate { get; init; }
     /// <summary>Tries left reported by the previous wrong PIN, if any.</summary>
     public int? RemainingAttempts { get; init; }
+    /// <summary>One explicit installed-SAC MPass approval, with a distinct provider credential and no website trust.</summary>
+    public bool UsesMpassSac { get; internal init; }
 }
 
 /// <summary>Either a PIN or "cancelled". Never logged (SEC-04).</summary>
 public sealed record ConsentResult
 {
     private ConsentResult(string? pin) => Pin = pin;
+    internal Action<TokenPinOutcome>? TokenPinCompleted { get; init; }
+    internal Func<bool>? TokenPinStillAuthorized { get; init; }
+    internal bool MayUsePin => !IsCancelled && (TokenPinStillAuthorized?.Invoke() ?? true);
 
     public string? Pin { get; }
     public bool IsCancelled => Pin is null;
 
     public static ConsentResult Cancelled { get; } = new((string?)null);
     public static ConsentResult WithPin(string pin) => new(pin ?? throw new ArgumentNullException(nameof(pin)));
+
+    /// <summary>Optional desktop credential bookkeeping bound to this exact approval, never a process-wide PIN.</summary>
+    public static ConsentResult WithTokenPin(string pin, Action<TokenPinOutcome> completed) =>
+        new(pin ?? throw new ArgumentNullException(nameof(pin))) { TokenPinCompleted = completed ?? throw new ArgumentNullException(nameof(completed)) };
+
+    public static ConsentResult WithTokenPin(string pin, Action<TokenPinOutcome> completed, Func<bool> stillAuthorized) =>
+        WithTokenPin(pin, completed) with { TokenPinStillAuthorized = stillAuthorized ?? throw new ArgumentNullException(nameof(stillAuthorized)) };
 
     public override string ToString() => IsCancelled ? "ConsentResult(cancelled)" : "ConsentResult(pin: ***)";
 }
@@ -220,6 +232,9 @@ public static class SignatureFormats
 
 /// <summary>A card and the reader it sits in (several eID cards can be connected at once, docs/09 §3.1b).</summary>
 public sealed record CardEntry(string Reader, CertificateSummary Certificate);
+
+/// <summary>The token attempt ended. No PIN value is exposed; a failed PIN boundary is never retried.</summary>
+public sealed record TokenPinOutcome(CertificateSummary Certificate, bool Succeeded, bool PinMayHaveBeenSent);
 
 /// <summary>Outcome of a signing operation.</summary>
 public sealed record SignResult(IReadOnlyList<string> OutputFiles, CertificateSummary Certificate, string Format);

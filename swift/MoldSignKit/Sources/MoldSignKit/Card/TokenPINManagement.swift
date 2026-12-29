@@ -1,0 +1,232 @@
+import Foundation
+
+/// Pure review contract only. No token PIN-change adapter is implemented or enabled.
+public struct TokenPINChangeCapability: Equatable, Sendable {
+    public let isAvailable = false
+    public let reason = "notImplemented"
+    public init() {}
+}
+
+public enum TokenPINChangeProfile: String, Sendable { case ePass400818 = "epass2003-cos400818", md940 = "idprime-md940", unsupported }
+public enum TokenPINChangeRole: String, Sendable { case user, signature, administrator, unknown }
+public enum TokenPINChangeTransport: String, Sendable { case localReader, nfc, phone, bridge, mcp, unattended, shortcut }
+public enum TokenPINLinkMode: String, Sendable { case notApplicable, unlinked, linked, unknown }
+public enum TokenPINAlphabet: String, Sendable { case digits, printableASCII, unknown }
+public enum TokenPINCounterMeaning: String, Sendable { case remaining, attemptsUsed, unknown }
+public enum TokenPINMaximumPreservation: String, Sendable { case unknown, methodContract, authoritativeMaximum }
+public enum TokenPINScopeKind: String, Sendable { case exactDeviceRole, consentedBroader, ambiguous }
+
+public struct TokenPINChangeTarget: Equatable, Sendable {
+    public let profile: TokenPINChangeProfile
+    public let role: TokenPINChangeRole
+    public let transport: TokenPINChangeTransport
+    public let reader: String
+    public let insertion: String
+    public let certificateSHA256: String
+    public let keyBinding: String
+    public let deviceBinding: String
+    public init(profile: TokenPINChangeProfile, role: TokenPINChangeRole, transport: TokenPINChangeTransport,
+                reader: String, insertion: String, certificateSHA256: String, keyBinding: String, deviceBinding: String) {
+        self.profile = profile; self.role = role; self.transport = transport; self.reader = reader
+        self.insertion = insertion; self.certificateSHA256 = certificateSHA256; self.keyBinding = keyBinding
+        self.deviceBinding = deviceBinding
+    }
+}
+
+/// Representation bounds and confirmed new-value policy are separate. This record never holds a PIN.
+public struct TokenPINPolicy: Equatable, Sendable {
+    public let currentMinimum: Int
+    public let currentMaximum: Int
+    public let newMinimum: Int
+    public let newMaximum: Int
+    public let currentAlphabet: TokenPINAlphabet
+    public let newAlphabet: TokenPINAlphabet
+    public let storedLength: Int
+    public init(currentMinimum: Int, currentMaximum: Int, newMinimum: Int, newMaximum: Int,
+                currentAlphabet: TokenPINAlphabet, newAlphabet: TokenPINAlphabet, storedLength: Int) {
+        self.currentMinimum = currentMinimum; self.currentMaximum = currentMaximum
+        self.newMinimum = newMinimum; self.newMaximum = newMaximum
+        self.currentAlphabet = currentAlphabet; self.newAlphabet = newAlphabet; self.storedLength = storedLength
+    }
+    public var isWellFormed: Bool {
+        currentMinimum > 0 && currentMinimum <= currentMaximum && currentMaximum <= 64 &&
+        newMinimum > 0 && newMinimum <= newMaximum && newMaximum <= 64 &&
+        currentAlphabet != .unknown && newAlphabet != .unknown &&
+        (storedLength == 0 || (storedLength >= max(currentMaximum, newMaximum) && storedLength <= 64))
+    }
+}
+
+public struct TokenPINRetries: Equatable, Sendable {
+    public let meaning: TokenPINCounterMeaning
+    public let value: Int?
+    public let maximum: Int?
+    public let low: Bool
+    public init(meaning: TokenPINCounterMeaning = .unknown, value: Int? = nil, maximum: Int? = nil, low: Bool = false) {
+        self.meaning = meaning; self.value = value; self.maximum = maximum; self.low = low
+    }
+    public var hasExactRemaining: Bool {
+        guard meaning == .remaining, let value, (0...255).contains(value) else { return false }
+        return maximum.map { (1...255).contains($0) && value <= $0 } ?? true
+    }
+}
+
+/// Evidence IDs name reviewed documents/fixtures, not proof inferred from a reader, issuer or ATR.
+public struct TokenPINChangeEvidence: Equatable, Sendable {
+    public let policyID: String
+    public let methodID: String
+    public let statusID: String
+    public let nonConsumingStatus: Bool
+    public let maximumPreservation: TokenPINMaximumPreservation
+    public let modeIndependentMethod: TokenPINModeIndependentMethod?
+    public init(policyID: String = "", methodID: String = "", statusID: String = "", nonConsumingStatus: Bool = false,
+                maximumPreservation: TokenPINMaximumPreservation = .unknown, modeIndependentMethod: TokenPINModeIndependentMethod? = nil) {
+        self.policyID = policyID; self.methodID = methodID; self.statusID = statusID
+        self.nonConsumingStatus = nonConsumingStatus; self.maximumPreservation = maximumPreservation
+        self.modeIndependentMethod = modeIndependentMethod
+    }
+}
+
+public struct TokenPINModeIndependentMethod: Equatable, Sendable {
+    public let methodID: String
+    public let evidenceID: String
+    public let affectsOnlyUser: Bool
+    public let preservesModeAndPolicies: Bool
+    public init(methodID: String, evidenceID: String, affectsOnlyUser: Bool = false, preservesModeAndPolicies: Bool = false) {
+        self.methodID = methodID; self.evidenceID = evidenceID
+        self.affectsOnlyUser = affectsOnlyUser; self.preservesModeAndPolicies = preservesModeAndPolicies
+    }
+}
+
+/// Describes a future invalidation decision; it performs no vault operation.
+public struct TokenPINAffectedScope: Equatable, Sendable {
+    public let kind: TokenPINScopeKind
+    public let deviceBinding: String
+    public let accountIDs: Set<String>
+    public let evidenceID: String
+    public let broaderInvalidationConsented: Bool
+    public init(kind: TokenPINScopeKind = .ambiguous, deviceBinding: String = "", accountIDs: Set<String> = [],
+                evidenceID: String = "", broaderInvalidationConsented: Bool = false) {
+        self.kind = kind; self.deviceBinding = deviceBinding; self.accountIDs = accountIDs
+        self.evidenceID = evidenceID; self.broaderInvalidationConsented = broaderInvalidationConsented
+    }
+}
+
+public struct TokenPINChangePreparation: Equatable, Sendable {
+    public let target: TokenPINChangeTarget
+    public let policy: TokenPINPolicy
+    public let evidenceRevision: String
+    public init(target: TokenPINChangeTarget, policy: TokenPINPolicy, evidenceRevision: String) {
+        self.target = target; self.policy = policy; self.evidenceRevision = evidenceRevision
+    }
+    public func matchesFresh(target: TokenPINChangeTarget, policy: TokenPINPolicy, evidenceRevision: String) -> Bool {
+        !self.evidenceRevision.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty &&
+            self.target == target && self.policy == policy && self.evidenceRevision == evidenceRevision
+    }
+}
+
+public enum TokenPINChangeIssue: String, Sendable {
+    case unsupportedProfile, roleNotUser, transportNotLocal, identityUnbound, invalidPolicy
+    case policyEvidenceMissing, methodEvidenceMissing, retryMetadataUnsafe, retryBudgetUnsafe
+    case maximumPreservationUnproven, modeScopeUnproven, affectedScopeUnproven
+}
+public enum TokenPINInputIssue: String, Sendable { case invalidPolicy, currentFormat, newFormat, confirmationMismatch, sameAsCurrent }
+public enum TokenPINChangeStage: String, Sendable { case beforeSecret, authenticationDispatched, authenticationConfirmed, changeDispatched, changeConfirmed }
+public enum TokenPINChangeReply: String, Sendable { case none, success, wrongCurrent, blocked, policyRefused, cancelled, transportFailure, malformed, otherRefusal }
+public enum TokenPINChangeResultKind: String, Sendable {
+    case notStarted, cancelledBeforeSecret, stoppedBeforeChange, wrongCurrent, blocked, policyRefusedUnchanged
+    case authenticationUnknown, changeOutcomeUnknown, changed, changedPostcheckUnavailable
+}
+public enum TokenPINVaultImpact: String, Sendable { case keep, invalidateAffected }
+
+public struct TokenPINChangeResult: Equatable, Sendable {
+    public let kind: TokenPINChangeResultKind
+    public let remaining: Int?
+    public var mayHaveChanged: Bool { [.changeOutcomeUnknown, .changed, .changedPostcheckUnavailable].contains(kind) }
+    public var vaultImpact: TokenPINVaultImpact {
+        [.wrongCurrent, .blocked, .authenticationUnknown, .changeOutcomeUnknown, .changed, .changedPostcheckUnavailable].contains(kind) ? .invalidateAffected : .keep
+    }
+}
+
+public enum TokenPINChangeContract {
+    private static let minimumNewPINLength = 8
+    private static func present(_ value: String) -> Bool { !value.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty }
+    private static func digest(_ value: String) -> Bool { value.utf8.count == 64 && value.utf8.allSatisfy { (48...57).contains($0) || (97...102).contains($0) } }
+    private static func account(_ value: String, family: String? = nil, role: String? = nil) -> Bool {
+        let parts = value.split(separator: ":", omittingEmptySubsequences: false).map(String.init)
+        return parts.count == 4 && parts[0] == "token-v1" && ["epass2003", "idprime"].contains(parts[1]) &&
+        ["user", "signature"].contains(parts[2]) && digest(parts[3]) &&
+        (family == nil || family == parts[1]) && (role == nil || role == parts[2])
+    }
+
+    /// Empty issues means consistent evidence for adapter review, never enabled production support.
+    public static func assess(target: TokenPINChangeTarget, policy: TokenPINPolicy, retries: TokenPINRetries,
+                              evidence: TokenPINChangeEvidence, mode: TokenPINLinkMode,
+                              scope: TokenPINAffectedScope) -> [TokenPINChangeIssue] {
+        var issues: [TokenPINChangeIssue] = []
+        if target.profile == .unsupported { issues.append(.unsupportedProfile) }
+        if target.role != .user { issues.append(.roleNotUser) }
+        if target.transport != .localReader { issues.append(.transportNotLocal) }
+        if !present(target.reader) || !present(target.insertion) || !digest(target.certificateSHA256) || !present(target.keyBinding) { issues.append(.identityUnbound) }
+        let profilePolicy = policy.isWellFormed && policy.newMaximum >= minimumNewPINLength &&
+            policy.currentMinimum >= 4 && policy.currentMaximum <= 16 &&
+            policy.newMinimum >= 4 && policy.newMaximum <= 16 && (target.profile != .md940 ||
+            (policy.currentAlphabet == .digits && policy.newAlphabet == .digits && policy.storedLength == 16)) &&
+            (target.profile != .ePass400818 || policy.storedLength == 0)
+        if !profilePolicy { issues.append(.invalidPolicy) }
+        if !present(evidence.policyID) { issues.append(.policyEvidenceMissing) }
+        if !present(evidence.methodID) { issues.append(.methodEvidenceMissing) }
+        if !evidence.nonConsumingStatus || !present(evidence.statusID) || !retries.hasExactRemaining { issues.append(.retryMetadataUnsafe) }
+        if !retries.hasExactRemaining || (retries.value ?? 0) < 2 || retries.low { issues.append(.retryBudgetUnsafe) }
+        if evidence.maximumPreservation == .unknown || (evidence.maximumPreservation == .authoritativeMaximum && retries.maximum == nil) ||
+            (target.profile == .ePass400818 && evidence.maximumPreservation != .authoritativeMaximum) { issues.append(.maximumPreservationUnproven) }
+        let independent = evidence.modeIndependentMethod.map {
+            $0.methodID == evidence.methodID && present($0.methodID) && present($0.evidenceID) &&
+            $0.affectsOnlyUser && $0.preservesModeAndPolicies
+        } ?? false
+        if (target.profile == .md940 && (mode == .notApplicable || (mode != .unlinked && !independent))) ||
+            (target.profile == .ePass400818 && mode != .notApplicable) { issues.append(.modeScopeUnproven) }
+        let family = target.profile == .ePass400818 ? "epass2003" : "idprime"
+        let exact = scope.kind == .exactDeviceRole && present(target.deviceBinding) && scope.deviceBinding == target.deviceBinding &&
+            scope.accountIDs.allSatisfy { account($0, family: family, role: "user") }
+        let broader = scope.kind == .consentedBroader && scope.broaderInvalidationConsented && scope.accountIDs.allSatisfy { account($0) }
+        if !present(scope.evidenceID) || !(exact || broader) { issues.append(.affectedScopeUnproven) }
+        return issues
+    }
+
+    /// No normalization, logging, storage or authentication. Values are not retained in any record.
+    public static func validate(current: String, new: String, confirmation: String, policy: TokenPINPolicy) -> TokenPINInputIssue? {
+        guard policy.isWellFormed && policy.newMaximum >= minimumNewPINLength else { return .invalidPolicy }
+        func accepts(_ value: String, _ minimum: Int, _ maximum: Int, _ alphabet: TokenPINAlphabet) -> Bool {
+            let bytes = value.utf8
+            return (minimum...maximum).contains(bytes.count) && bytes.allSatisfy {
+                alphabet == .digits ? (48...57).contains($0) : (32...126).contains($0)
+            }
+        }
+        guard accepts(current, policy.currentMinimum, policy.currentMaximum, policy.currentAlphabet) else { return .currentFormat }
+        // Intersect the issued policy with the application proposal; never rewrite either bound.
+        guard accepts(new, policy.newMinimum, policy.newMaximum, policy.newAlphabet) &&
+            accepts(new, minimumNewPINLength, policy.newMaximum, .digits) else { return .newFormat }
+        guard new == confirmation else { return .confirmationMismatch }
+        return current == new ? .sameAsCurrent : nil
+    }
+
+    /// A phase snapshot is supplied by a future adapter. This classifier performs no device/vault work.
+    public static func classify(stage: TokenPINChangeStage, reply: TokenPINChangeReply, trusted: Bool = false,
+                                refusalProvesNoMutation: Bool = false, remaining: Int? = nil,
+                                postcheckUnavailable: Bool = false) -> TokenPINChangeResult {
+        let known = trusted ? remaining.flatMap { (0...255).contains($0) ? $0 : nil } : nil
+        func result(_ kind: TokenPINChangeResultKind, _ count: Int? = nil) -> TokenPINChangeResult { .init(kind: kind, remaining: count) }
+        func success() -> TokenPINChangeResult { result(postcheckUnavailable ? .changedPostcheckUnavailable : .changed) }
+        if stage == .changeConfirmed { return success() }
+        if stage == .beforeSecret { return result(reply == .cancelled ? .cancelledBeforeSecret : .notStarted) }
+        if stage == .authenticationConfirmed { return result(.stoppedBeforeChange) }
+        if stage == .changeDispatched && trusted && reply == .success { return success() }
+        if trusted && (stage != .changeDispatched || refusalProvesNoMutation) {
+            if reply == .wrongCurrent { return known == 0 ? result(.blocked, 0) : result(.wrongCurrent, known) }
+            if reply == .blocked { return result(.blocked, 0) }
+            if reply == .policyRefused { return result(.policyRefusedUnchanged) }
+        }
+        if stage == .authenticationDispatched && trusted && reply == .success { return result(.stoppedBeforeChange) }
+        return result(stage == .changeDispatched ? .changeOutcomeUnknown : .authenticationUnknown)
+    }
+}

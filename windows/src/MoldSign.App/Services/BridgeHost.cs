@@ -34,13 +34,14 @@ public sealed class BridgeHost(
 {
     private sealed record Result(string? Base64, string? Error, string? Payload = null, string ContentType = "application/json");
     private sealed record Document(byte[] Bytes, string ContentType, string Format, string Packaging,
-        string Algorithm, CertificateSelection Certificate, BridgeFileSigningRequest? FileRequest = null)
+        string Algorithm, CertificateSelection Certificate, BridgeFileSigningRequest? FileRequest = null, bool HasPinField = false,
+        bool ExplicitMpassWire = false)
     {
         public bool IsPdf => ContentType.Equals("Pdf", StringComparison.OrdinalIgnoreCase) ||
                              ContentType.Equals("application/pdf", StringComparison.OrdinalIgnoreCase);
     }
     private sealed record Job(string Id, string Origin, Document Document, CardEntry Card, string? Batch,
-        BridgeRemoteCard? Remote = null);
+        BridgeRemoteCard? Remote = null, MpassSacRequest? MpassSac = null);
     /// <summary>A portal batch signed by a remote card: the session that started it, for which origin and card.</summary>
     private sealed record RemoteBatch(string Origin, string Certificate, DateTimeOffset LastUse);
     private sealed record PinSession(string Origin, string Certificate, ConsentResult Consent, DateTimeOffset LastUse);
@@ -208,8 +209,10 @@ public sealed class BridgeHost(
     private static CardEntry RemoteEntry(BridgeRemoteCard remote) => new("", remote.Certificate);
 
     private bool Enabled(CertificateSummary certificate) => !certificate.IsUsbToken ||
-        signing.ExperimentalTokens && (!certificate.IsSafeNetClient || signing.SafeNetClientEnabled) &&
-        (!certificate.IsCryptoMateClient || signing.CryptoMateClientEnabled);
+        (certificate.UsesInstalledClient
+            ? signing.ExperimentalTokens && (!certificate.IsSafeNetClient || signing.SafeNetClientEnabled) &&
+                (!certificate.IsCryptoMateClient || signing.CryptoMateClientEnabled)
+            : signing.NativeTokensEnabled);
 
     private IReadOnlyList<CardEntry> OfferedCards()
     {
@@ -412,8 +415,24 @@ public sealed class BridgeHost(
             IReadOnlyList<CardEntry> available = remote is null ? cards() : [RemoteEntry(remote)];
             var card = document.Certificate.Resolve(available);
             if (!Enabled(card.Certificate)) throw new InvalidDataException("USB token support is disabled.");
+            var origin = context.Request.Headers.Origin.ToString();
+            MpassSacRequest? mpass = new(origin, context.Request.Path.Value ?? "", document.ContentType,
+                document.Packaging, document.Format, document.Algorithm, card.Reader,
+                document.Certificate.Base64 is { Length: > 0 } der ? Convert.FromBase64String(der) : [], document.Bytes,
+                signing.NativeTokensEnabled, signing.SafeNetMpassEnabled, document.HasPinField, remote is not null,
+                document.FileRequest is not null,
+                context.Request.Query.ContainsKey("use_pin_session") || context.Request.Query.ContainsKey("keep_pin_session"),
+                context.Request.IsHttps, document.ExplicitMpassWire);
+            var mpassShape = MpassSacOperation.Allows(mpass with { NativeEnabled = true, ExplicitOptIn = true });
+            if (card.Certificate.IsIDPrime && mpassShape)
+            {
+                if (card.Certificate.UsesSignaturePin || !MpassSacOperation.Allows(mpass) || AuthorizeCancellable is null)
+                    throw new InvalidDataException("Enable native USB support and the separate installed SafeNet MPass option for an md940 user-PIN certificate. No PIN attempt was made.");
+                if (!signing.MpassSacAvailable) throw new InvalidDataException(MpassSacOperation.ModuleUnavailable);
+            }
+            else mpass = null;
             // A portal algorithm applies only to XAdES. PAdES always uses SHA-256.
-            if ((card.Certificate.IsIDPrime || card.Certificate.UsesInstalledClient) && !document.IsPdf &&
+            if (mpass is null && (card.Certificate.IsIDPrime || card.Certificate.UsesInstalledClient) && !document.IsPdf &&
                 !document.Algorithm.Equals("SHA-256", StringComparison.OrdinalIgnoreCase) &&
                 !document.Algorithm.Equals("SHA256", StringComparison.OrdinalIgnoreCase))
                 throw new InvalidDataException("This token requires SHA-256.");
@@ -422,11 +441,10 @@ public sealed class BridgeHost(
                 throw new InvalidDataException("This token requires a fresh PIN for each document.");
             if (_sessions.Count >= 128) { context.Response.StatusCode = 429; return; }
             var id = Guid.NewGuid().ToString();
-            var origin = context.Request.Headers.Origin.ToString();
             var session = new Session(origin, document.FileRequest is not null);
             _sessions[id] = session;
             var batch = context.Request.Query["use_pin_session"].FirstOrDefault();
-            if (_jobs is null || !_jobs.Writer.TryWrite(new Job(id, origin, document, card, batch, remote)))
+            if (_jobs is null || !_jobs.Writer.TryWrite(new Job(id, origin, document, card, batch, remote, mpass)))
             {
                 _sessions.TryRemove(id, out _);
                 context.Response.StatusCode = 503;
@@ -507,6 +525,7 @@ public sealed class BridgeHost(
                     {
                         token.ThrowIfCancellationRequested();
                         job.Card.Certificate.EnsureSameCard(request.Certificate);
+                        if (request.UsesMpassSac && AuthorizeCancellable is null) return ConsentResult.Cancelled;
                         if (!Enabled(request.Certificate))
                             throw new CardException(CardErrorKind.UnsupportedToken, "USB token support is disabled.");
                         if (!request.Certificate.IsUsbToken && job.Batch is { } batch && _pins.TryGetValue(batch, out var stored) &&
@@ -569,7 +588,8 @@ public sealed class BridgeHost(
                     else
                     {
                         var placement = job.Document.IsPdf ? await StampAsync(job, job.Document.Bytes, token) : null;
-                        result = new Result(Convert.ToBase64String(Sign(job, Authorize, placement)), null);
+                        result = new Result(Convert.ToBase64String(job.MpassSac is { } scope
+                            ? signing.SignMpassSac(scope, Authorize, token) : Sign(job, Authorize, placement)), null);
                     }
                     if (!job.Card.Certificate.IsUsbToken && !token.IsCancellationRequested && accepted is { IsCancelled: false })
                         _pins[job.Id] = new PinSession(job.Origin, job.Card.Certificate.Sha1, accepted, DateTimeOffset.UtcNow);
@@ -696,6 +716,8 @@ public sealed class BridgeHost(
     private static async Task<Document> ParseAsync(HttpContext context)
     {
         string data, contentType, format, packaging, algorithm;
+        bool hasPinField;
+        var explicitMpassWire = false;
         CertificateSelection certificate;
         if (context.Request.ContentType?.Contains("xml", StringComparison.OrdinalIgnoreCase) == true)
         {
@@ -705,6 +727,7 @@ public sealed class BridgeHost(
                 MaxCharactersInDocument = BridgeProtocol.MaxRequestBodyBytes,
             });
             var xml = await XDocument.LoadAsync(reader, LoadOptions.None, context.RequestAborted);
+            hasPinField = xml.Descendants().Any(e => e.Name.LocalName.Equals("pin", StringComparison.OrdinalIgnoreCase));
             string? Field(string name) => xml.Descendants().FirstOrDefault(e => e.Name.LocalName == name && !e.HasElements)?.Value;
             data = Field("data") ?? "";
             contentType = Field("contentType") ?? "";
@@ -717,20 +740,32 @@ public sealed class BridgeHost(
         {
             using var json = await JsonDocument.ParseAsync(context.Request.Body,
                 new JsonDocumentOptions { MaxDepth = 16 }, context.RequestAborted);
+            hasPinField = HasPinProperty(json.RootElement);
             string? Field(string name) => json.RootElement.TryGetProperty(name, out var value) ? value.GetString() : null;
             data = Field("data") ?? "";
             contentType = Field("contentType") ?? "";
             format = Field("signFormat") ?? "XAdES-T";
             packaging = Field("signatureType") ?? "Embedded";
             algorithm = Field("algorithm") ?? "SHA-256";
+            explicitMpassWire = context.Request.ContentType?.Split(';')[0].Trim().Equals("application/json", StringComparison.OrdinalIgnoreCase) == true &&
+                Field("contentType") == "Text" && Field("signatureType") == "Embedded" &&
+                Field("signFormat") == "XAdES-T" && Field("algorithm") == "SHA-1";
             certificate = CertificateSelection.Read(json.RootElement);
         }
         if (string.IsNullOrWhiteSpace(data)) throw new InvalidDataException("Missing document data");
         if (contentType.Equals("Pdf", StringComparison.OrdinalIgnoreCase) ||
             contentType.Equals("application/pdf", StringComparison.OrdinalIgnoreCase))
             format = "PAdES-T";
-        return new Document(Convert.FromBase64String(data), contentType, format, packaging, algorithm, certificate);
+        return new Document(Convert.FromBase64String(data), contentType, format, packaging, algorithm, certificate,
+            HasPinField: hasPinField, ExplicitMpassWire: explicitMpassWire);
     }
+
+    private static bool HasPinProperty(JsonElement value) => value.ValueKind switch
+    {
+        JsonValueKind.Object => value.EnumerateObject().Any(p => p.Name.Equals("pin", StringComparison.OrdinalIgnoreCase) || HasPinProperty(p.Value)),
+        JsonValueKind.Array => value.EnumerateArray().Any(HasPinProperty),
+        _ => false
+    };
 
     private void Prune()
     {

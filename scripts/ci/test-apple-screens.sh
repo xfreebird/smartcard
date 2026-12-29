@@ -91,7 +91,7 @@ run_suite() {
 }
 if [[ $platform == macOS ]]; then
     run_suite "$name" "-skip-testing:$name/MacOfflineTests"
-    run_suite "$name-offline" "-only-testing:$name/MacOfflineTests"
+    run_suite "$name-offline" "-only-testing:$name/MacOfflineTests" "-only-testing:$name/TokenSettingsFixtureTests"
 else
     run_suite "$name"
 fi

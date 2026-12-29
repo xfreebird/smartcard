@@ -2,6 +2,7 @@ package md.moldsign.core
 
 import java.io.Closeable
 import java.net.URLDecoder
+import java.net.URI
 import java.security.SecureRandom
 import java.security.cert.CertificateFactory
 import java.util.Base64
@@ -25,6 +26,10 @@ interface BridgeObserver {
     /** [format] is `PAdES-T`, `XAdES-T`, …; [error] is `null` on success (a cancelled request included as [CardError.Cancelled]). */
     fun signFinished(origin: String?, format: String, error: Throwable?) {}
 }
+
+/** A browser request refused before consent, protected PIN lookup, or any signing operation. */
+class UnsupportedTokenSignatureInput(val family: TokenFamily, val digest: XadesDigest, val mpass: Boolean) :
+    Exception("Unsupported native token signature input")
 
 /**
  * The browser-facing routes of the MoldSign Server replica (docs/04): `GET /certificates` and the async
@@ -253,7 +258,7 @@ class SigningBridgeRoutes(
         try {
             val card = pickCard(job.certificateDer)
             if (card.certificate.isIDPrime && !job.pdf && job.digest != XadesDigest.SHA256)
-                throw CardError.Protocol("Unsupported SafeNet signature input")
+                throw UnsupportedTokenSignatureInput(TokenFamily.IDPRIME, job.digest, isMpassOrigin(job.origin))
             val placement = if (job.pdf) stamp(id, job, card.certificate) else null
             // Token PINs never enter the portal's reusable eID PIN sessions.
             if (!card.certificate.isUsbToken)
@@ -318,6 +323,14 @@ class SigningBridgeRoutes(
         is NotImplementedError -> "this signature format is not supported by the Android app yet"
         else -> e.message?.takeIf { it.isNotBlank() } ?: e.javaClass.simpleName
     }
+
+    /** An Origin is an HTTPS authority, never a URL path or a lookalike host. */
+    private fun isMpassOrigin(origin: String?): Boolean = runCatching {
+        val uri = URI(origin ?: return false)
+        uri.scheme.equals("https", ignoreCase = true) && uri.host.equals("mpass.gov.md", ignoreCase = true) &&
+            uri.port in listOf(-1, 443) && uri.rawUserInfo == null && uri.rawPath.isNullOrEmpty() &&
+            uri.rawQuery == null && uri.rawFragment == null
+    }.getOrDefault(false)
 
     // ------------------------------------------------------------------ long-poll
 

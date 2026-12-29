@@ -23,6 +23,9 @@ final class FakeVault: PINStoring {
     var problem: String?
     var saveFails = false
     var deleteAllResult = true
+    var afterSave: (() -> Void)?
+    var beforeLoad: ((String) -> Void)?
+    var beforeAvailability: (() -> Void)?
     private(set) var saves: [(pin: String, certID: String)] = []
     private(set) var loads: [String] = []
     private(set) var deleted: [String] = []
@@ -30,12 +33,16 @@ final class FakeVault: PINStoring {
     private let lock = NSLock()
 
     func save(_ pin: String, certID: String, holder: String) throws {
-        lock.lock(); defer { lock.unlock() }
+        lock.lock()
         saves.append((pin, certID))
-        if saveFails { throw NSError(domain: "FakeVault", code: 1) }
+        if saveFails { lock.unlock(); throw NSError(domain: "FakeVault", code: 1) }
         stored[certID] = pin
+        let finished = afterSave
+        lock.unlock()
+        finished?()
     }
     func load(certID: String) -> PINLookup {
+        beforeLoad?(certID)
         lock.lock(); defer { lock.unlock() }
         loads.append(certID)
         if let unavailable { return .unavailable(unavailable) }
@@ -53,7 +60,7 @@ final class FakeVault: PINStoring {
         if deleteAllResult { stored.removeAll() }
         return deleteAllResult
     }
-    func availabilityProblem() -> String? { problem }
+    func availabilityProblem() -> String? { beforeAvailability?(); return problem }
 }
 
 final class FakeBridge: BridgeHosting {
@@ -89,7 +96,7 @@ final class FakeCardData: CardDataProviding {
         let certificate = certificates[reader]
         let available = multiple[reader] ?? certificate.map { [$0] } ?? []
         let result = CardReadResult(certificates: available, problem: available.isEmpty ? "Card unavailable" : nil,
-                                    hasStoredPIN: available.contains { stored.contains($0.sha1Hex) })
+                                    storedPINCredentialIDs: Set(available.flatMap(\.linuxPINCredentialIDs).filter { stored.contains($0) }))
         if deferred { pending.append { _ in completion(result) } } else { completion(result) }
     }
 
@@ -103,6 +110,7 @@ final class FakeCardData: CardDataProviding {
 final class FakeSigner: DocumentSigning {
     var failures: [String: Error] = [:]
     var outputDirectory: URL?
+    var beforeSignReturns: (() -> Void)?
     private(set) var signed: [(file: String, pin: String, reader: String)] = []
     private(set) var certificates: [SigningService.CertificateSummary] = []
     /// The reason each document was given, in the order they were signed.
@@ -123,6 +131,7 @@ final class FakeSigner: DocumentSigning {
         let folder = outputDirectory ?? item.url.deletingLastPathComponent()
         let output = folder.appendingPathComponent(item.url.deletingPathExtension().lastPathComponent + "-semnat." + item.format.outputExtension)
         try Data("signed".utf8).write(to: output)
+        beforeSignReturns?()
         return output
     }
 }
@@ -361,19 +370,32 @@ final class ControllerHarness {
 
     /// Records every UI request instead of presenting dialogs (views install their own when `hooks` is false).
     func installHooks() {
-        controller.toast = { [unowned self] in toasts.append($0) }
-        controller.toastWithAction = { [unowned self] text, button, action in actionToasts.append((text, button, action)) }
-        controller.askPIN = { [unowned self] request, answer in pinRequests.append((request, answer)) }
-        controller.askConfirm = { [unowned self] heading, body, _, answer in confirmations.append((heading, body, answer)) }
-        controller.askConsent = { [unowned self] request, answer in consents.append((request, answer)) }
-        controller.askAgentApproval = { [unowned self] heading, body, _, answer in approvals.append((heading, body, answer)) }
-        controller.askStamp = { [unowned self] item, holder, origin, answer in
-            stamps.append((item, holder, origin, answer))
-            return { [unowned self] in stampCancelled += 1 }
+        // Worker completions may outlive a test's window/harness. Match the real UI's weak ownership;
+        // a disposed fixture denies an unanswered approval instead of dereferencing a dead owner.
+        controller.toast = { [weak self] in self?.toasts.append($0) }
+        controller.toastWithAction = { [weak self] text, button, action in self?.actionToasts.append((text, button, action)) }
+        controller.askPIN = { [weak self] request, answer in
+            guard let self else { answer(nil); return }; self.pinRequests.append((request, answer))
         }
-        controller.presentWindow = { [unowned self] in presented += 1 }
-        controller.reveal = { [unowned self] in revealed.append($0) }
-        controller.configureLoginStartup = { [unowned self] enabled, answer in loginRequests.append((enabled, answer)) }
+        controller.askConfirm = { [weak self] heading, body, _, answer in
+            guard let self else { answer(false); return }; self.confirmations.append((heading, body, answer))
+        }
+        controller.askConsent = { [weak self] request, answer in
+            guard let self else { answer(.deny); return }; self.consents.append((request, answer))
+        }
+        controller.askAgentApproval = { [weak self] heading, body, _, answer in
+            guard let self else { answer(false); return }; self.approvals.append((heading, body, answer))
+        }
+        controller.askStamp = { [weak self] item, holder, origin, answer in
+            guard let self else { answer(.cancel); return {} }
+            self.stamps.append((item, holder, origin, answer))
+            return { [weak self] in self?.stampCancelled += 1 }
+        }
+        controller.presentWindow = { [weak self] in self?.presented += 1 }
+        controller.reveal = { [weak self] in self?.revealed.append($0) }
+        controller.configureLoginStartup = { [weak self] enabled, answer in
+            guard let self else { answer(false); return }; self.loginRequests.append((enabled, answer))
+        }
     }
 
     /// Starts monitoring and inserts the fixture cards.

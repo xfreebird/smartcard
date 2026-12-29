@@ -92,15 +92,18 @@ internal sealed class SimulatedEPass2003(TestIdentity identity, EPass2003Cipher 
 
     internal const string Name = "Simulated ePass2003";
     public string ReaderName => Name;
+    public bool IsLocalReader { get; set; }
     public byte[] Atr { get; set; } = cipher == EPass2003Cipher.Aes128
         ? Hex.Decode("3B9F958131FE9F006646530540081871DF000000000053") : EPass2003Card.TdeaAtr.ToArray();
     internal EPass2003Files Objects { get; set; } = new(identity.Certificate, identity.Second?.Certificate);
     internal List<int> ReadOffsets { get; } = [];
+    internal List<ushort> SelectedFiles { get; } = [];
     internal int Transactions { get; private set; }
     internal bool Exclusive { get; private set; }
     internal int Unpowers { get; private set; }
     internal int Calls { get; private set; }
     internal int PinAttempts { get; private set; }
+    internal int PinChallenges { get; private set; }
     internal ushort? SelectedHandle { get; private set; }
     internal int PowerCycles { get; private set; }
     internal bool Disposed { get; private set; }
@@ -226,6 +229,8 @@ internal sealed class SimulatedEPass2003(TestIdentity identity, EPass2003Cipher 
             case (Phase.Reading, "0CA40000", 0):
                 Assert.Equal(2, body.Length);
                 var file = BinaryPrimitives.ReadUInt16BigEndian(body);
+                SelectedFiles.Add(file);
+                if (file == 0x9F00 && !Objects.Files.ContainsKey(file)) return ([], 0x6A82);
                 _selected = file == 0x6F01 ? Objects.Directory() : Objects.Files[file];
                 return ([0x6F, 0x16, 0x80, 2, (byte)(_selected.Length >> 8), (byte)_selected.Length,
                          .. Hex.Decode("820201008302"), .. body, .. Hex.Decode("86089096FF96FFFFFFFF")], 0x9000);
@@ -236,6 +241,7 @@ internal sealed class SimulatedEPass2003(TestIdentity identity, EPass2003Cipher 
                 return (_selected[offset..(offset + le.Value)], 0x9000);
             case (Phase.Reading, "0C840000", 8):
                 Assert.Empty(body);
+                PinChallenges++;
                 _phase = Phase.Challenge;
                 return (Hex.Decode("0011223344556677"), 0x9000);
             case (Phase.Challenge, "0C820181", null):

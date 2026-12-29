@@ -31,7 +31,7 @@ public sealed class LegacyBatchConsent : IDisposable
         if (snapshot.Any(item => item.InputSha256 is { } hash && (hash.Length != 64 || !hash.All(Uri.IsHexDigit))))
             throw new ArgumentException("Each document fingerprint must be a full SHA-256 digest.", nameof(items));
         _selected = selected;
-        _vault = selected.Family == null && snapshot.Length > 1 ? vault : null;
+        _vault = LegacyPinVault.IsEligible(selected) && snapshot.Length > 1 ? vault : null;
         Items = Array.AsReadOnly(snapshot.Select(item => item with { Options = item.Options.Freeze() }).ToArray());
         _approve = approve;
     }

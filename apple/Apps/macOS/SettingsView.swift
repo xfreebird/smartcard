@@ -9,7 +9,7 @@ struct SettingsView: View {
         TabView(selection: $selection.tab) {
             GeneralSettings().tabItem { Label(L10n.text(.ui_general), systemImage: "gearshape") }
                 .tag(SettingsSelection.Tab.general)
-            MacSavedCardsView().tabItem { Label(L10n.text(.card_saved_identities_title), systemImage: "person.text.rectangle") }
+            MacSavedCardsView().tabItem { Label(L10n.text(.settings_cards_tokens), systemImage: "person.text.rectangle") }
                 .tag(SettingsSelection.Tab.pins)
             Form { StampSettings() }
                 .formStyle(.grouped)
@@ -27,7 +27,6 @@ struct SettingsView: View {
 
 private struct GeneralSettings: View {
     @Environment(AppModel.self) private var model
-    @State private var showsCards = false
     @State private var showsDeviceReport = false
     @State private var launchAtLogin = SMAppService.mainApp.status == .enabled
     @State private var launchError: String?
@@ -47,20 +46,6 @@ private struct GeneralSettings: View {
     var body: some View {
         Form {
             if !model.isScreenshotCapture { DemoModeSettings() }
-            Section(L10n.text(.settings_signing)) {
-                HStack {
-                    Button { showsCards = true } label: {
-                        Label(L10n.text(.settings_card_reader), systemImage: "person.text.rectangle")
-                    }.accessibilityIdentifier("settings.card")
-                    Spacer()
-                    if model.offersSigningSource {
-                        SigningSourcePicker { source in
-                            if source == .phone && model.phoneSigner.phone == nil { showsCards = true }
-                        }
-                    }
-                }
-                PhoneSignerSettingsRow()
-            }
             Section(L10n.text(.ui_appearance_and_language)) {
                 Picker(L10n.text(.ui_language), selection: languageChoice) {
                     Text(L10n.text(.ui_system)).tag("system")
@@ -103,16 +88,6 @@ private struct GeneralSettings: View {
         }
         .formStyle(.grouped)
         .deviceReportSheet(isPresented: $showsDeviceReport)
-        .sheet(isPresented: $showsCards) {
-            NavigationStack {
-                CardScreen(inSettings: true)
-                    .navigationTitle(L10n.text(.settings_card_reader))
-                    .toolbar { ToolbarItem(placement: .confirmationAction) {
-                        Button(L10n.text(.ui_done)) { showsCards = false }
-                            .accessibilityIdentifier("settings.cards.done")
-                    } }
-            }.frame(width: 560, height: 600)
-        }
         .onAppear(perform: refreshStartupStatus)
         .onReceive(NotificationCenter.default.publisher(for: NSApplication.didBecomeActiveNotification)) { _ in
             refreshStartupStatus()

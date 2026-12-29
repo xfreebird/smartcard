@@ -804,17 +804,64 @@ enum L10n {
         case computer_activity_signed
         case token_experimental_title
         case token_experimental_detail
+        case token_native_title
+        case token_native_detail
+        case token_settings_detail
+        case token_pin_change_help_title
+        case token_pin_change_help_detail
+        case token_pin_change_help_settings_detail
+        case token_pin_change_help_epass
+        case token_pin_change_help_safenet
+        case token_pin_change_help_safenet_user
+        case token_pin_change_help_safenet_signature
+        case token_pin_change_help_linked
+        case token_pin_change_help_saved
+        case token_manage_saved_pins
+        case token_support_section
+        case token_saved_pins_title
+        case token_saved_pins_empty
+        case token_installed_clients_section
+        case token_pin_save_hint
+        case pin_token_password
+        case pin_digits_4_16
+        case pin_ascii_4_16
+        case pin_ascii_4_64
+        case pin_digits_only
+        case pin_ascii_only
+        case pin_wrong_length
+        case pin_attempt_notice
+        case pin_signature_notice
+        case pin_save_mac
+        case pin_save_mac_help
+        case pin_mpass_notice
+        case token_pin_remember
+        case token_pin_unverified
         case token_signing_certificates
         case token_choose_certificate
         case token_epass_pin_hint
+        case token_epass_pin_label
         case token_epass_pin_description
         case token_safenet_pin_hint
+        case token_safenet_pin_label
         case token_safenet_pin_description
         case token_safenet_signature_pin_hint
+        case token_safenet_signature_pin_label
         case token_safenet_signature_pin_description
         case token_safenet_signature_pin_single
+        case token_mpass_mobile_unsupported
         case token_safenet_client_title
         case token_safenet_client_detail
+        case token_safenet_mpass_title
+        case token_safenet_mpass_detail
+        case token_safenet_mpass_compatibility
+        case token_safenet_mpass_approval
+        case token_mpass_sac_pin_label
+        case token_mpass_sac_pin_hint
+        case token_safenet_mpass_pin_context
+        case token_mpass_unavailable
+        case token_mpass_authentication_failed
+        case token_mpass_outcome_unknown
+        case token_mpass_invalid_signature
         case token_safenet_client_pin_hint
         case token_safenet_client_pin_description
         case token_cryptomate_client_title
@@ -1055,6 +1102,24 @@ enum L10n {
         case home_card_saved
         case home_card_insert
         case card_saved_pin_on_device
+        case settings_cards_tokens
+        case settings_connected
+        case settings_connected_hint
+        case settings_saved_ids
+        case settings_add_id
+        case settings_saved_ids_hint
+        case settings_insert_id
+        case settings_usb_detected
+        case settings_view_token
+        case token_options
+        case token_details
+        case token_reread
+        case token_help_heading
+        case token_download_safenet
+        case token_download_cryptomate
+        case sidebar_connected_count
+        case sidebar_source_usb
+        case sidebar_ready
     }
     static func text(_ key: Key, _ arguments: CVarArg...) -> String {
         let preference = AppPreferencesStore.defaults.string(forKey: "appLanguage") ?? "system"
