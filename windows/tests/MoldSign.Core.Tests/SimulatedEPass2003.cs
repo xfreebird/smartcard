@@ -180,7 +180,6 @@ internal sealed class SimulatedEPass2003(TestIdentity identity, EPass2003Cipher 
         var header = command[..4];
         var start = command[4] == 0 ? 7 : 5;
         var length = start == 7 ? BinaryPrimitives.ReadUInt16BigEndian(command.AsSpan(5)) : command[4];
-        Assert.Equal(length > 255, start == 7);
         var end = start + length;
         var fields = command[start..(end - 10)];
         for (var i = _counter.Length - 1; i >= 0; i--)
@@ -200,7 +199,10 @@ internal sealed class SimulatedEPass2003(TestIdentity identity, EPass2003Cipher 
         }
         if (reader.HasData) le = reader.ReadOctetString(new Asn1Tag(TagClass.ContextSpecific, 0x17));
         reader.ThrowIfNotEmpty();
-        Assert.Equal(le, command[end..]);
+        var extended = length > 255 || le.Length == 2;
+        Assert.Equal(extended, start == 7);
+        byte[] outerLe = extended && le.Length == 1 ? [0, .. le] : le;
+        Assert.Equal(outerLe, command[end..]);
         int? count = le.Length switch { 0 => null, 1 => le[0], 2 => BinaryPrimitives.ReadUInt16BigEndian(le),
                                         _ => throw new InvalidOperationException("Invalid Le") };
         var (plain, status) = Execute(Hex.Encode(header), body, count);

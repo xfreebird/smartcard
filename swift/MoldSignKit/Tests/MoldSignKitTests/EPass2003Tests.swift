@@ -75,6 +75,34 @@ final class EPass2003Tests: XCTestCase {
         XCTAssertNil(EPass2003Channel.cipher(profile: Data(hex: "6A88")))
     }
 
+    func testLargeReadsAndSignatureUseConsistentAPDULengths() throws {
+        for cipher in [EPass2003Cipher.aes128, .tdea] {
+            let key = Data(UInt8(1)...UInt8(16))
+            let counter = Data(count: cipher.blockSize)
+            for le: UInt16 in [255, 256, 0x738] {
+                let command = try EPass2003Channel.wrap(header: Data(hex: "0CB00000"), data: Data(),
+                                                        le: le, key: key, counter: counter, cipher: cipher)
+                if le == 255 {
+                    XCTAssertEqual(command.count, 19)
+                    XCTAssertEqual(command.prefix(5), Data(hex: "0CB000000D"))
+                    XCTAssertEqual(command[5..<8], Data(hex: "9701FF"))
+                    XCTAssertEqual(command.suffix(1), Data([255]))
+                } else {
+                    XCTAssertEqual(command.count, 23)
+                    XCTAssertEqual(command.prefix(7), Data(hex: "0CB0000000000E"))
+                    XCTAssertEqual(command[7..<11], Data([0x97, 2, UInt8(le >> 8), UInt8(truncatingIfNeeded: le)]))
+                    XCTAssertEqual(command.suffix(2), Data([UInt8(le >> 8), UInt8(truncatingIfNeeded: le)]))
+                }
+            }
+            let signature = try EPass2003Channel.wrap(header: Data(hex: "0C2A8086"), data: Data(count: 256),
+                                                      le: 0, key: key, counter: counter, cipher: cipher)
+            let length = Int(signature[5]) * 256 + Int(signature[6])
+            XCTAssertEqual(signature[4], 0)
+            XCTAssertEqual(signature.count, 7 + length + 2)
+            XCTAssertEqual(signature.suffix(2), Data([0, 0]))
+        }
+    }
+
     func testRejectsUnsupportedLoginAndRawBlocks() throws {
         for pin in ["", "abc", String(repeating: "x", count: 17), "12\n34", "testé"] {
             XCTAssertThrowsError(try EPass2003Crypto.answer(challenge: Data(count: 8), pin: pin))

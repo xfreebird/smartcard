@@ -58,6 +58,38 @@ public sealed partial class EPass2003Tests
     }
 
     [Fact]
+    public void Large_reads_and_signature_use_consistent_apdu_lengths()
+    {
+        foreach (var cipher in new[] { EPass2003Cipher.Aes128, EPass2003Cipher.Tdea })
+        {
+            var key = Enumerable.Range(1, 16).Select(value => (byte)value).ToArray();
+            var counter = new byte[EPass2003Crypto.BlockSize(cipher)];
+            foreach (ushort le in new ushort[] { 255, 256, 0x738 })
+            {
+                var command = EPass2003Channel.Wrap(Hex.Decode("0CB00000"), [], le, key, counter, cipher);
+                if (le == 255)
+                {
+                    Assert.Equal(19, command.Length);
+                    Assert.Equal(Hex.Decode("0CB000000D9701FF"), command[..8]);
+                    Assert.Equal(255, command[^1]);
+                }
+                else
+                {
+                    Assert.Equal(23, command.Length);
+                    Assert.Equal(Hex.Decode("0CB0000000000E9702"), command[..9]);
+                    Assert.Equal(new byte[] { (byte)(le >> 8), (byte)le }, command[9..11]);
+                    Assert.Equal(command[9..11], command[^2..]);
+                }
+            }
+            var signature = EPass2003Channel.Wrap(Hex.Decode("0C2A8086"), new byte[256], 0, key, counter, cipher);
+            Assert.Equal(0, signature[4]);
+            var length = signature[5] * 256 + signature[6];
+            Assert.Equal(7 + length + 2, signature.Length);
+            Assert.Equal(new byte[] { 0, 0 }, signature[^2..]);
+        }
+    }
+
+    [Fact]
     public void Rejects_non_printable_or_invalid_length_pin_challenge_and_raw_signing_blocks()
     {
         foreach (var pin in new[] { "", "abc", new string('x', 17), "12\n34", "testé" })

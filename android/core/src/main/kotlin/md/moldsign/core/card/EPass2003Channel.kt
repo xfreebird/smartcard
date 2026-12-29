@@ -190,8 +190,12 @@ internal class EPass2003Channel(private val transport: ApduTransport) : Closeabl
             if (le != null) objects += Der.tlv(0x97, tail)
             val tag = EPass2003Crypto.mac(Iso9797.pad(header, cipher.blockSize) + objects, key, counter, cipher)
             objects += Der.tlv(0x8E, tag)
-            val length = if (objects.size > 255) bytesOf(0, objects.size ushr 8, objects.size) else bytesOf(objects.size)
-            return header + length + objects + tail
+            // ISO 7816 requires Lc and outer Le to use the same short/extended format.
+            // DO97 retains the original expected length and its authenticated encoding.
+            val extended = objects.size > 255 || (le ?: 0) > 255
+            val length = if (extended) bytesOf(0, objects.size ushr 8, objects.size) else bytesOf(objects.size)
+            val outerLe = if (extended && tail.size == 1) bytesOf(0) + tail else tail
+            return header + length + objects + outerLe
         }
 
         fun unwrap(response: ByteArray, key: ByteArray, counter: ByteArray,

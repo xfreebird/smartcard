@@ -80,6 +80,31 @@ class EPass2003Test {
         }
     }
 
+    @Test fun largeReadsAndSignatureUseConsistentApduLengths() {
+        for (cipher in EPass2003Cipher.entries) {
+            val key = ByteArray(16) { (it + 1).toByte() }
+            val counter = ByteArray(cipher.blockSize)
+            for (le in listOf(255, 256, 0x738)) {
+                val command = EPass2003Channel.wrap("0CB00000".decodeHex(), byteArrayOf(), le, key, counter, cipher)
+                if (le == 255) {
+                    assertEquals(19, command.size)
+                    assertArrayEquals("0CB000000D9701FF".decodeHex(), command.copyOf(8))
+                    assertEquals(255.toByte(), command.last())
+                } else {
+                    assertEquals(23, command.size)
+                    assertArrayEquals("0CB0000000000E9702".decodeHex(), command.copyOf(9))
+                    assertArrayEquals(byteArrayOf((le ushr 8).toByte(), le.toByte()), command.copyOfRange(9, 11))
+                    assertArrayEquals(command.copyOfRange(9, 11), command.takeLast(2).toByteArray())
+                }
+            }
+            val signature = EPass2003Channel.wrap("0C2A8086".decodeHex(), ByteArray(256), 0, key, counter, cipher)
+            assertEquals(0.toByte(), signature[4])
+            val length = (signature[5].toInt() and 255) * 256 + (signature[6].toInt() and 255)
+            assertEquals(7 + length + 2, signature.size)
+            assertArrayEquals(byteArrayOf(0, 0), signature.takeLast(2).toByteArray())
+        }
+    }
+
     @Test fun companyKeepsTheIssuedOrganizationAndShortensOnlyDisplay() {
         val summary = CertificateSummary.parse(der).copy(organization = "EXEMPLU 1234567890123")
         assertEquals("EXEMPLU 1234567890123", summary.organization)

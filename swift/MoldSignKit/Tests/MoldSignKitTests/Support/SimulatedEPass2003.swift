@@ -101,7 +101,7 @@ final class SimulatedEPass2003: CardTransport {
         let start = command[4] == 0 ? 7 : 5
         let count = command[4..<start].reduce(0) { $0 * 256 + Int($1) }
         let end = start + count
-        guard count >= 10, end <= command.count, (start == 7) == (count > 255) else {
+        guard count >= 10, end <= command.count else {
             throw Failure.unexpectedCommand
         }
         for i in counter.indices.reversed() {
@@ -129,7 +129,9 @@ final class SimulatedEPass2003: CardTransport {
             else { throw Failure.unexpectedCommand }
             le = objects.subdata(in: field.content)
         }
-        guard command[end...] == le else { throw Failure.unexpectedCommand }
+        let extended = count > 255 || le.count == 2
+        let outerLe = extended && le.count == 1 ? Data([0]) + le : le
+        guard (start == 7) == extended, command[end...] == outerLe else { throw Failure.unexpectedCommand }
         let length: Int? = le.isEmpty ? nil : le.reduce(0) { $0 * 256 + Int($1) }
         let (result, status) = try execute(header, body, length)
         var reply = Data()

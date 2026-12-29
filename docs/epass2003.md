@@ -2,9 +2,11 @@
 
 **Experimental, enabled by default in the apps.** The Swift, Kotlin and C# drivers support one or more signing
 certificates on the STISC CardFS profile described below. They use the system reader or Android USB connection
-directly, without loading a FEITIAN library. Simulators exercise the signing paths. The Swift
-driver has signed one PDF with a physical `40 30 18` token on macOS. No login or signature is
-confirmed on a physical `40 08 18` token, or with the Kotlin and C# drivers. A failed login
+directly, without loading a FEITIAN library. On 2026-12-29, the owner-authorized desktop check
+signed and independently verified a PDF on macOS, Windows and Linux using one physical `40 08 18`
+token, after correcting APDU length framing in all three cores. See the
+[hardware report](reports/epass2003-desktop-hardware-2026-12-29.md) for the builds and limits.
+Physical Kotlin/mobile acceptance remains open. A failed login
 can consume a PIN attempt. Use a dedicated test unit with a known PIN and recovery process
 for hardware acceptance.
 
@@ -16,7 +18,9 @@ for hardware acceptance.
 The Swift driver has read the certificate from one physical token of each kind on macOS (Apple silicon),
 without a PIN and without a FEITIAN library. On 2026-12-28 a local macOS build signed a PDF with the `40 30 18`
 token. The app's validator and OpenSSL both accept the signature, which covers the whole file.
-The Kotlin and C# ports use the same synthetic vectors. Physical acceptance on those platforms remains open.
+The C# desktop driver also passed the later `40 08 18` hardware check. The Kotlin port uses the same
+synthetic vectors; physical Android acceptance remains open. The `40 30 18` Windows/Linux paths
+remain simulator-verified.
 
 ## Using a test token
 
@@ -154,6 +158,11 @@ The eID environment variable `MSIGN_PIN` is ignored for the token.
    The TDEA profile uses eight-byte blocks and padding. Two ECB blocks derive the session key and the
    cryptograms keep the last block of the full TDEA-CBC. The host MAC alone initializes the eight-byte
    counter. Protected messages use the ISO 9797-1 algorithm 3 (retail) MAC with the counter as IV.
+   The outer APDU uses matching short or extended Lc/Le fields. A large expected response requires
+   extended Lc even when the protected command is small; an extended command with an outer Le
+   uses two bytes for it. DO97 retains the original expected length and authenticated encoding.
+   The 0.2.27 macOS CLI failed before login because these length formats were mixed. The corrected
+   framing passed the desktop hardware check; the published 0.2.27 downloads remain unchanged.
    [Its vectors](../spec/vectors/epass2003-tdea.json) come from an independent implementation.
 4. SELECT `2003` directly, checking the DF name `ENTERSAFE-ESPK` and FCI. Read EF `6F01` (1,500
    bytes). Each 30-byte record has a little-endian FID, directory (10), filename (13), access byte

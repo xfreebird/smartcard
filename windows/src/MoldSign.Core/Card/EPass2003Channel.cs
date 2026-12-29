@@ -210,7 +210,7 @@ internal sealed class EPass2003Channel : IDisposable
             }
             finally { CryptographicOperations.ZeroMemory(padded); }
         }
-        // Absent for authentication and MSE, one zero byte for SELECT and the RSA operation.
+        // DO97 encodes the original expected length, independently of the outer APDU format.
         if (le is { } length)
         {
             tail = length > 255 ? [(byte)(length >> 8), (byte)length] : [(byte)length];
@@ -218,7 +218,10 @@ internal sealed class EPass2003Channel : IDisposable
         }
         var tag = EPass2003Crypto.Mac([.. Iso9797.Pad(header, EPass2003Crypto.BlockSize(cipher)), .. objects], key, counter, cipher);
         objects = [.. objects, 0x8E, 8, .. tag];
-        byte[] lc = objects.Length > 255 ? [0, (byte)(objects.Length >> 8), (byte)objects.Length] : [(byte)objects.Length];
+        // ISO 7816 requires Lc and outer Le to use the same short/extended format.
+        var extended = objects.Length > 255 || le > 255;
+        byte[] lc = extended ? [0, (byte)(objects.Length >> 8), (byte)objects.Length] : [(byte)objects.Length];
+        if (extended && tail.Length == 1) tail = [0, .. tail];
         return [.. header, .. lc, .. objects, .. tail];
     }
 

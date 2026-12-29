@@ -100,7 +100,7 @@ internal class SimulatedEPass2003(
         val start = if (apdu[4].toInt() == 0) 7 else 5
         val length = number(apdu.copyOfRange(4, start))
         val end = start + length
-        check(length >= 10 && end <= apdu.size && (length > 255) == (start == 7))
+        check(length >= 10 && end <= apdu.size)
         for (i in counter.indices.reversed()) if (++counter[i] != 0.toByte()) break
         val header = apdu.copyOf(4)
         val objects = apdu.copyOfRange(start, end - 10)
@@ -117,9 +117,12 @@ internal class SimulatedEPass2003(
             check(Iso9797.pad(data, cipher.blockSize).contentEquals(padded))
             offset = field.end
         }
-        val le = apdu.copyOfRange(end, apdu.size)
-        val encodedLe = if (le.isEmpty()) le else Der.tlv(0x97, le)
-        check(le.size <= 2 && objects.copyOfRange(offset, objects.size).contentEquals(encodedLe))
+        val encodedLe = objects.copyOfRange(offset, objects.size)
+        val le = if (encodedLe.isEmpty()) encodedLe else Der.read(encodedLe).content
+        check(le.size <= 2 && (encodedLe.isEmpty() || Der.tlv(0x97, le).contentEquals(encodedLe)))
+        val extended = length > 255 || le.size == 2
+        val outerLe = if (extended && le.size == 1) byteArrayOf(0) + le else le
+        check((start == 7) == extended && apdu.copyOfRange(end, apdu.size).contentEquals(outerLe))
         val (plain, status) = execute(header.toHex(), data, if (le.isEmpty()) null else number(le))
         val cipher = if (plain.isEmpty()) plain else
             Der.tlv(0x87, byteArrayOf(1) + EPass2003Crypto.crypt(Iso9797.pad(plain, cipher.blockSize), key, cipher))

@@ -190,10 +190,14 @@ final class EPass2003Channel {
         let tag = try EPass2003Crypto.mac(AES.iso9797Pad(header, blockSize: cipher.blockSize) + objects,
                                           key: key, counter: counter, cipher: cipher)
         objects += DER.tlv(0x8E, tag)
+        // ISO 7816 requires Lc and outer Le to use the same short/extended format.
+        // DO97 keeps the original expected length; its encoding is authenticated separately.
         var result = header
-        if objects.count > 255 { result += [0, UInt8(objects.count >> 8)] }
+        let extended = objects.count > 255 || (le ?? 0) > 255
+        if extended { result += [0, UInt8(objects.count >> 8)] }
         result.append(UInt8(truncatingIfNeeded: objects.count))
         result.append(objects)
+        if extended, tail.count == 1 { result.append(0) }
         result.append(tail)
         return result
     }
