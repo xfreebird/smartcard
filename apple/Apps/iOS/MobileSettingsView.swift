@@ -63,8 +63,7 @@ struct MobileSettingsView: View {
                     NavigationLink { SavedCardPINsView() } label: {
                         Label(L10n.text(.card_saved_identities_title), systemImage: "person.text.rectangle")
                     }.accessibilityIdentifier("card.savedPINs")
-                    setting(.tokens, title: .token_native_title, detail: .token_settings_detail,
-                            icon: "key.horizontal", id: "settings.tokens")
+                    USBTokenSettingsEntry { presentedSetting = .tokens }
                     #if DEBUG && targetEnvironment(simulator)
                     if model.identitySample != nil && !model.demoMode {
                         setting(.identity, title: .identity_title, icon: "person.crop.rectangle.stack", id: "settings.identity")

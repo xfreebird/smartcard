@@ -350,14 +350,14 @@ struct CardSelector: View {
                 }
                 #endif
             }
-            if let selected = model.selectedCard, !home || !model.waitingForHomeCard {
+            if let selected = model.selectedCard, !selected.isToken, !home || !model.waitingForHomeCard {
                 HStack {
                     Spacer()
                     Menu { cardOptions(selected) } label: {
-                        Label(L10n.text(selected.isToken ? .token_options : .card_actions), systemImage: "ellipsis.circle")
+                        Label(L10n.text(.card_actions), systemImage: "ellipsis.circle")
                             .font(.subheadline)
                     }
-                    .accessibilityLabel(L10n.text(selected.isToken ? .token_options : .card_actions))
+                    .accessibilityLabel(L10n.text(.card_actions))
                     .accessibilityIdentifier("reader.options")
                     .disabled(!model.canChangeSigningMethod)
                 }.frame(maxWidth: cardWidth)
@@ -486,9 +486,35 @@ struct CardSelector: View {
         let cardWidth = width ?? self.cardWidth
         if card.isToken {
             let selected = card.reader == model.selectedCard?.reader
-            USBTokenFace(token: .init(slot: card, busy: selected && model.currentStep != nil), width: cardWidth)
-                .accessibilityAddTraits(selected ? .isSelected : [])
-                .contextMenu { cardOptions(card) }
+            ZStack(alignment: .topTrailing) {
+                USBTokenFace(token: .init(slot: card, busy: selected && model.currentStep != nil),
+                             width: cardWidth, reservesOptions: true)
+                    .accessibilityAddTraits(selected ? .isSelected : [])
+                Menu { cardOptions(card) } label: {
+                    Image(systemName: "ellipsis")
+                        .font(.system(size: 17, weight: .semibold))
+                        .foregroundStyle(.white)
+                        .frame(width: 30, height: 30)
+                        .background(.white.opacity(0.16), in: Circle())
+                        .overlay(Circle().strokeBorder(.white.opacity(0.3)))
+                        .frame(width: 44, height: 44)
+                        .contentShape(Rectangle())
+                }
+                #if os(macOS)
+                .menuStyle(.button)
+                .menuIndicator(.hidden)
+                #endif
+                .buttonStyle(.plain)
+                .accessibilityLabel(L10n.text(.token_options))
+                .accessibilityIdentifier("reader.options")
+                .help(L10n.text(.token_options))
+                .disabled(!model.canChangeSigningMethod || !selected)
+                .padding(6)
+            }
+            .accessibilityElement(children: .contain)
+            .contextMenu {
+                if selected && model.canChangeSigningMethod { cardOptions(card) }
+            }
         } else {
             identityFace(card, cardWidth: cardWidth)
         }
@@ -556,7 +582,13 @@ struct CardSelector: View {
         Button { model.rereadCards() } label: {
             Label(L10n.text(card.isToken ? .token_reread : .ui_read_the_card_again), systemImage: "arrow.clockwise")
         }
-        if model.pinChangeCard == card {
+        if card.isToken {
+            Button {} label: {
+                Label(L10n.text(.token_pin_change_not_implemented), systemImage: "rectangle.and.pencil.and.ellipsis")
+            }
+            .disabled(true)
+            .accessibilityIdentifier("reader.tokenChangePIN.unavailable")
+        } else if model.pinChangeCard == card {
             Button { changingPINFor = card } label: {
                 Label(L10n.text(.pin_change_title), systemImage: "rectangle.and.pencil.and.ellipsis")
             }

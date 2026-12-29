@@ -1,0 +1,37 @@
+{
+  "mode": "synthetic GTK fixtures with fake vault; no hardware or real Secret Service",
+  "source": "54106f73 plus working changes for illustrated token records",
+  "os": "Fedora 44 aarch64",
+  "toolchain": "Swift 6.4.1",
+  "build_workers": 1,
+  "capture": "Xvfb 1440x1100x24, GDK_BACKEND=x11, GSK_RENDERER=cairo; exact uncropped originals",
+  "stylesheet": "production Style.css installed before widget construction",
+  "tests": [
+    "DialogTests.testUSBTokenPreferencesOwnTheSingleNativeSwitchAndSeparateInstalledClients",
+    "PageTests.testEPassSavedTokenSettingsKeepArtworkAndExplicitDeleteWithoutDevicePINActions",
+    "PageTests.testUSBTokenSettingsManageDisconnectedPINWhileSupportIsOffWithoutEIDControls"
+  ],
+  "result": "3 tests passed, zero failures; 14.680 seconds execution",
+  "inspected": [
+    "usb-token-settings-disconnected-epass-light.png",
+    "usb-token-settings-disconnected-epass-dark.png",
+    "usb-token-settings-disconnected-safenet-light.png",
+    "usb-token-settings-disconnected-safenet-dark.png",
+    "stable-usb-preferences-light.png",
+    "stable-usb-preferences-dark.png"
+  ],
+  "sha256": {
+    "usb-token-settings-disconnected-epass-light.png": "95eae75e33930cd559d7242468cd54732bf44ee16900fcf7f660cb1762c33712",
+    "usb-token-settings-disconnected-epass-dark.png": "d279800d46f9d6e6d898cb907e5aedfed970b8c7b9f4085b3fba7199a7f4a602",
+    "usb-token-settings-disconnected-safenet-light.png": "f6916254fda73ac1b6e6b5c9f927f87cf13f22e9bedb2cb3aa48e717a48b5cec",
+    "usb-token-settings-disconnected-safenet-dark.png": "ba175463c537af36992417558838b0c7e0ecb3e4c5807bc14a0470bbf9fdd78f",
+    "stable-usb-preferences-light.png": "546524c9fb51bd457e39002febb1aabb16af007639f9293b8291de0be673a9c3",
+    "stable-usb-preferences-dark.png": "b1e0e34b7be739f74c7899257b5e0785ba0caab3f68763c13d154b4de0210424"
+  },
+  "limits": [
+    "English fixtures only",
+    "No screen-reader announcement test",
+    "No physical vault or token operations",
+    "Disabled MPass row is intentionally dimmed while USB support is off in saved-record fixtures"
+  ]
+}

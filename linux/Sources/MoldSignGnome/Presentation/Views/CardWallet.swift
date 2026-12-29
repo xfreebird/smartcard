@@ -39,6 +39,7 @@ final class CardWallet {
     private let rereadAction: OpaquePointer    // the context-menu card
     private let changePINAction: OpaquePointer
     private let tokenPINHelpAction: OpaquePointer
+    private let tokenPINUnimplementedAction: OpaquePointer
     private var menuPINChangeTarget: AppController.PINChangeTarget?
     private var menuTokenPINHelp: SavedTokenPIN?
     private var changePIN: ChangePINDialog?
@@ -105,10 +106,13 @@ final class CardWallet {
         rereadAction = g_simple_action_new("reread", nil)!
         changePINAction = g_simple_action_new("change-pin", nil)!
         tokenPINHelpAction = g_simple_action_new("token-pin-help", nil)!
+        tokenPINUnimplementedAction = g_simple_action_new("token-pin-unimplemented", nil)!
+        g_simple_action_set_enabled(tokenPINUnimplementedAction, 0)
         g_action_map_add_action(group.opaque, selectAction)
         g_action_map_add_action(group.opaque, rereadAction)
         g_action_map_add_action(group.opaque, changePINAction)
         g_action_map_add_action(group.opaque, tokenPINHelpAction)
+        g_action_map_add_action(group.opaque, tokenPINUnimplementedAction)
         gtk_widget_insert_action_group(root, "wallet", group.opaque)
         g_object_unref(group.raw)
         popover = gtk_popover_menu_new_from_model(nil)!
@@ -149,7 +153,7 @@ final class CardWallet {
             self.controller.selectCard(reader)
         }
         onSignal(rereadAction, "activate") { [weak self] _ in
-            guard let self, let reader = self.menuReader else { return }
+            guard let self, self.canNavigate, let reader = self.menuReader else { return }
             self.controller.rereadCard(reader: reader)
         }
 
@@ -232,6 +236,7 @@ final class CardWallet {
 
         gtk_stack_set_visible_child_name(stack, "cards")
         let enabled = canNavigate
+        if !enabled { gtk_popover_popdown(popover.cast()) }
         setSensitive(previousButton, enabled && current > 0)
         setSensitive(nextButton, enabled && current + 1 < pages.count)
         adw_carousel_set_interactive(carousel.opaque, !aligning && enabled && multiple ? 1 : 0)
@@ -259,7 +264,7 @@ final class CardWallet {
             }
             content.face.chosen = !opensDetailsOnSelectedCard && active && multiple
             content.expanded = !opensDetailsOnSelectedCard && multiple
-            item.update(content)
+            item.update(content, enabled: enabled)
             item.identity.show(action: action, portrait: details?.document.portrait, enabled: enabled, decode: identityTexture)
             if multiple {
                 let dot = dots[index]
@@ -454,7 +459,9 @@ final class CardWallet {
     }
 
     private func openMenuForFocusedCard() -> Bool {
-        guard let item = items.first(where: { gtk_widget_has_focus($0.button) != 0 }) else { return false }
+        guard let item = items.first(where: {
+            gtk_widget_has_focus($0.button) != 0 || gtk_widget_has_focus($0.optionsButton) != 0
+        }) else { return false }
         openMenu(for: item, x: nil, y: nil)
         return true
     }
@@ -472,6 +479,9 @@ final class CardWallet {
             ? controller.certificate.flatMap { ($0.isEPass2003 || $0.isIDPrime) ? SavedTokenPIN($0) : nil } : nil
         if menuPINChangeTarget != nil {
             g_menu_append(this, L10n.text(.pin_change_title), "wallet.change-pin")
+        }
+        if controller.cards.first(where: { $0.reader == item.reader })?.isUSBToken == true {
+            g_menu_append(this, L10n.text(.token_pin_change_not_implemented), "wallet.token-pin-unimplemented")
         }
         if menuTokenPINHelp != nil {
             g_menu_append(this, L10n.text(.token_pin_change_help_title), "wallet.token-pin-help")

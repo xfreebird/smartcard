@@ -1,0 +1,6 @@
+{
+  "fixture": "Robolectric synthetic public metadata; no hardware\/PIN\/TalkBack",
+  "faceBounds": "Rect.fromLTRB(32.0, 32.0, 608.0, 388.0)",
+  "statusBounds": "Rect.fromLTRB(64.0, 317.0, 576.0, 358.0)",
+  "expiryFormat": "dd MM yyyy"
+}

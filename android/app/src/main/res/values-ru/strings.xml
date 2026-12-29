@@ -820,4 +820,11 @@ eSemnBun</string>
   <string name="token_light_ready">USB-токен готов · %1$s</string>
   <string name="token_tray_connected">USB-токен подключён · %1$s</string>
   <string name="token_reading">Чтение USB-токена…</string>
+  <string name="token_pin_change_not_implemented">Изменить PIN — Не реализовано</string>
+  <string name="token_pin_scope_native">Встроенное подписание</string>
+  <string name="token_pin_scope_client">Установленный клиент</string>
+  <string name="token_device_options">Параметры устройства</string>
+  <string name="token_connected_devices_title">Подключённые USB-токены</string>
+  <string name="token_connected_devices_empty">Подключите USB-токен, чтобы увидеть его здесь.</string>
+  <string name="token_pin_not_checked">Не проверен</string>
 </resources>

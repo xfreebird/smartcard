@@ -904,7 +904,8 @@ USB-token setting is on by default and preserves an explicit saved off choice. T
 - [~] TOK-18 (P1) Owner's expanded request: implement holder PIN change for the owned ePass2003 and SafeNet profiles across supported platforms, after verifying their role, issuer policy, non-consuming retry metadata and exact authenticated change contract. Preserve retries and invalidate every affected saved credential on success/uncertainty. Keep local device options as the entry; real changes remain owner-performed and require separate acceptance.
 - [~] TOK-19 (P1) Settings → Cards & tokens → USB tokens on Mac and the corresponding section on each native app, including Windows compatibility. Provide one canonical native-token preference and access to connected/disconnected saved-token PIN management; keep optional installed-client gates distinct.
 - [~] TOK-20 (P1) Expanded Product Design audit of role-specific PIN entry, save consent/status, protected reuse, cancellation/deletion and settings discovery. Use fictional native fixtures; physical protected-store and token-change acceptance are separate evidence.
-- [ ] TOK-21 (P1) Move **Token options** onto each USB token face as an accessible **…** menu. Paused with TOK-18. [Resume notes](#usb-resume-20261229).
+- [x] TOK-21 (P1) Move **Token options** onto each USB token face as an accessible **…** menu. Implemented for macOS/iOS, Android, GNOME, WinUI and legacy WPF. Includes disabled **Change PIN — Not implemented** stubs. Actual USB PIN changes remain unavailable under TOK-18. [Follow-up](#usb-menu-linux-followup-20261229).
+- [~] TOK-22 (P1) Readable USB-token settings and illustrated saved-token/device records across native apps. Use theme-aware primary descriptions, existing product artwork, distinct holder/provider/PIN-role/fingerprint fields, neutral saved status and separate device options. [Current follow-up](#usb-token-list-polish-20261229).
 
 ### Cross-cutting security (P0: must ship before any public build)
 
@@ -3135,7 +3136,7 @@ Merged into `feature/pdf-stamp-logs-fixes` at the owner's request; the two pull 
 <a id="usb-resume-20261229"></a>
 ### 2026-12-29 · USB token handoff before 0.2.28
 
-**Resume here.** At the owner's request, pause TOK-18 and TOK-21. The integration worktree is `smartcard-pr42-integration` on `feature/existing-signatures`, based on `e6b85987`. Work in progress includes new untracked source and tests. Inspect the live diff and untracked files before resuming. Keep local device reports and credentials private. No 0.2.28 publication or draft. Huawei showed 0.2.27 in review at the last refresh.
+**Historical pause, superseded for TOK-21 below.** At the owner's request, pause TOK-18 and TOK-21. The integration worktree is `smartcard-pr42-integration` on `feature/existing-signatures`, based on `e6b85987`. Work in progress includes new untracked source and tests. Inspect the live diff and untracked files before resuming. Keep local device reports and credentials private. No 0.2.28 publication or draft. Huawei showed 0.2.27 in review at the last refresh.
 
 #### Holder PIN change and menu
 
@@ -3195,20 +3196,21 @@ Current 0.2.28 candidate, unpublished. This is a source and acceptance checkpoin
 
 | Feature | macOS | Windows 10/11 | Windows 7–8.1 | Linux | iOS | Android |
 |---|---|---|---|---|---|---|
-| ePass2003 PDF signing | Passed CLI | Passed CLI on Win11 | Blocked in Win7 | Passed CLI | Implemented | Implemented |
+| ePass2003 PDF signing | Passed CLI | Passed CLI on Win11 | Blocked in Win7 | Passed CLI | Passed app on iPhone 11 Pro | Implemented |
 | SafeNet PDF signing | Passed app + CLI | Passed CLI on Win11 | Blocked in Win7 [1] | Passed CLI | Owner confirmed | Owner confirmed |
 | ePass2003 MPass login | Passed real login | Implemented | Blocked in Win7 | Implemented | Implemented | Implemented |
 | SafeNet MPass login | SAC adapter implemented, live acceptance unresolved | SAC adapter implemented, live acceptance open [2] | Adapter implemented, acceptance open | Adapter implemented, acceptance open | Unsupported | Unsupported |
 | Local token PIN saving/reuse | Implemented | Implemented | Implemented | Implemented | Implemented | Implemented |
-| Browser PIN saving/reuse | Implemented, simulated tests passed | Implemented, tests passed | Implemented, tests passed | WIP | Implemented, physical acceptance open | WIP — 2 failing tests |
-| Separate installed-client PIN accounts | Implemented | Implemented | Implemented | WIP | Not applicable | Not applicable |
+| Browser PIN saving/reuse | Implemented, simulated tests passed | Implemented, tests passed | Implemented, tests passed | Implemented, native tests passed | Implemented, physical acceptance open | WIP — 2 failing tests |
+| Separate installed-client PIN accounts | Implemented | Implemented | Implemented | Implemented, native tests passed | Not applicable | Not applicable |
 | USB-token settings and saved-PIN management | Implemented | Implemented | Implemented | Implemented | Implemented | Implemented |
 | PIN-entry UI improvements | Implemented | Implemented | Implemented | Implemented | Implemented | Implemented |
-| Consistent dates and improved layout | Implemented, visually checked | Implemented, native visuals pending | Implemented, builds passed | Implemented, native visuals pending | Implemented, tests passed | Implemented, visually checked |
+| Consistent dates and improved layout | Implemented, visually checked | Dates implemented; further spacing pending | Dates implemented; further spacing pending | Implemented, native fixtures checked | Menu/date fixtures passed; latest list checks pending | Implemented, visually checked |
 | USB support enabled by default | Yes | Yes | Yes | Yes | Yes | Yes |
 | Device attachment / app opening | Implemented, acceptance open | Implemented, acceptance open | Acceptance open | Running-app detection, closed-app limitation | iOS limitations | Implemented, acceptance open |
-| USB PIN change inside eSemnBun | Paused | Paused | Paused | Paused | Paused | Paused |
-| Options “…” on token face | Paused | Paused | Paused | Paused | Paused | Paused |
+| USB PIN change inside eSemnBun | Disabled stub | Disabled stub | Disabled stub | Disabled stub | Disabled stub | Disabled stub |
+| Options “…” on token face | Implemented, fixture checked | Implemented | Implemented | Implemented | Implemented, device build passed | Implemented, fixture checked |
+| Illustrated saved-token records and readable USB settings | Implemented, Mac fixtures passed | Pending | Pending | Implemented, native fixtures passed | Implemented; final menu fix needs rebuild | Implemented, fixtures passed |
 | Client download/resource links | Added | Added | Added | Added | Not applicable | Not applicable |
 
 [1] Legacy SafeNet x86/x64 binaries signed successfully on Windows 11. Actual Windows 7 reports both cards removed before PIN entry. Windows 8/8.1 remain untested.
@@ -3227,13 +3229,49 @@ Current 0.2.28 candidate, unpublished. This is a source and acceptance checkpoin
 Remaining work before release
 
 - Complete real SafeNet MPass acceptance through eSemnBun and real ePass2003 login checks on the remaining supported platforms. Mobile SafeNet MPass needs a native solution.
-- Resolve the two Android remote browser-save failures and finish the Linux provider/browser PIN-saving implementation and tests.
+- Resolve the two Android remote browser-save failures. Linux provider/browser PIN-saving implementation and affected native tests are complete; physical protected-store/provider acceptance remains open.
 - Validate physical Keychain, biometric, Windows Hello, DPAPI and Secret Service reuse and deletion.
 - Resolve the Windows 7 VM card-connection failure and complete PDF/login acceptance. Test Windows 8/8.1 separately.
-- Complete current WinUI builds and native desktop visual checks, the latest Linux build, and remaining attachment-launch checks.
-- Resume token PIN changes and the on-face menu only when requested. Both are paused.
+- Complete current WinUI builds, remaining native desktop interaction checks and attachment-launch acceptance. The current Linux native build and affected tests pass.
+- Actual USB token PIN changes remain unavailable. The on-face menu and disabled Not implemented entries are now in source. Complete physical and assistive-technology interaction acceptance.
 - Reconcile release notes and guides against actual acceptance, then complete release validation and publication.
 
-No new test suite or CI run is requested for this draft checkpoint. Earlier test results are historical evidence and do not establish that the entire current tree passes.
+The original draft checkpoint skipped validation. The token-menu/Linux follow-up ran focused local checks documented in the linked reports. No hosted CI was requested. These checks do not establish that the entire current tree passes.
 
 See [the detailed resume notes](#usb-resume-20261229), [Windows 7 results](docs/reports/windows7-usb-hardware-2026-12-29.md), [browser acceptance](docs/reports/token-web-login-acceptance-plan-2026-12-29.md), and [UI evidence](docs/reports/token-pin-ux-audit/review/README.md).
+
+<a id="usb-menu-linux-followup-20261229"></a>
+### 2026-12-29 · Token-face menus, layout and Linux PIN-saving follow-up
+
+The owner resumed TOK-21 and the date/layout work for all apps, requested disabled USB PIN-change stubs, completion of Linux browser/provider PIN saving, and a physical iPhone 11 Pro ePass2003 signing check. Work continues in `smartcard-pr42-integration`, branch `feature/usb-token-integration`, [draft PR #44](https://github.com/xfreebird/smartcard/pull/44). Hosted CI and release publication remain out of scope for this follow-up.
+
+- Token options now sit on each selected USB token face as an accessible ellipsis in shared macOS/iOS, Android, GNOME, modern Windows and legacy WPF. Duplicate below-token controls are removed where present. Preserve selected reader/certificate, busy state and the operational eID menu. Menus include a disabled **Change PIN — Not implemented** entry. These stubs have no device-write callback. TOK-18's real USB PIN-change operation remains unavailable.
+- Token expiry shares the ID-card day/month/year format. Compact footers retain all date digits. Artwork reserves menu space, long holder/organization fields remain distinct, and desktop status/count/signer fields have bounded wrapping. EN/RO/RU translations are exported from the canonical catalog.
+- Apple focused hosted checks passed 2/2 on macOS and 2/2 on the dedicated iPhone 11 Pro simulator. Twelve current fictional Mac captures and four compact iOS captures were inspected, covering both token families, compact/regular widths and all three languages. Android focused checks passed 15/15, including an opened menu and its disabled stub. See [Apple](docs/reports/apple-token-menu-2026-12-29.md), [Android](docs/reports/android-token-menu-2026-12-29.md) and [Linux menu implementation](docs/reports/linux-token-menu-2026-12-29.md). Physical screen-reader announcements remain unverified. The final three GTK fixtures use the production stylesheet and were visually checked.
+- Linux browser PIN saving and provider account isolation are completed in source, with a native build, 121 affected checks, a final 11-case save/fixture rerun and a separate three-case production-styled capture pass. Store only after the matching verified signing result, require fresh consent and protected reuse confirmation, and revoke late writes after delete/disable/shutdown. Preserve eID behavior. See [Linux completion and exact validation](docs/reports/linux-browser-pin-completion-2026-12-29.md). Physical Secret Service unlock and real provider acceptance remain separate.
+- Windows x86/x64 WPF builds passed without warnings or errors; 11 focused portable presentation tests and all 24 native WPF family/language/width combinations passed. These fixtures ran on Windows 11 without USB; they do not establish Windows 7 hardware acceptance. The final native WinUI ARM64 Debug build and 6/6 modern menu scenarios passed. Late illustrated-settings and additional Windows face-spacing requests remain pending, with no source changes for those requests.
+- Built and signature-verified current 0.2.28 Debug for the physical iPhone 11 Pro, installed without uninstalling/resetting data, and copied a synthetic PDF. The original App Store app was 0.2.27 build 227. The first launch was refused because the phone was locked; after unlock the development app launched successfully. The owner signed a PDF with ePass2003. Independent PDF/CMS, tamper-rejection and timestamp/imprint checks passed, matching the physical token baseline. Chain trust/revocation and physical saved-PIN reuse were not established. [Physical test status and resume](docs/reports/ios-epass2003-device-check-2026-12-29.md).
+
+The earlier pause notes and test results remain historical. This section and the current platform matrix supersede their menu/Linux implementation status, without claiming hardware passes or a release.
+
+<a id="usb-token-list-polish-20261229"></a>
+### 2026-12-29 · Readable USB settings and illustrated token records
+
+The owner supplied current iPhone screenshots showing low-contrast USB-token descriptions and plain saved-PIN rows. Apply the same native design structure where applicable on all apps. Keep descriptions in an explicit theme-aware primary foreground, preserve the brand tint for icons/actions, and replace generic credential icons with the existing product illustrations. Each record separates the holder, product/provider, PIN role, abbreviated public fingerprint and neutral saved status. Verification status is shown only when the model records it. Keep deletion an explicit confirmed action. Move the unavailable change-PIN stub and help into Device options rather than listing them as saved credentials.
+
+This is presentation work. Provider/role account separation, consent, saving and signing behavior stay as validated above. Current source, fixture checks and updated iPhone launch will be recorded with the final follow-up. The owner's real screenshots remain private; public captures use fictional identities.
+
+### 2026-12-29 · Wrap-up checkpoint for draft PR #44
+
+The owner requested a checkpoint, PR description/PLAN update, commit and push. Keep the PR draft and skip hosted CI. No release or store publication.
+
+- Completed on-face menus, disabled USB PIN-change stubs and date parity across native apps. Linux browser saving and separate installed-client accounts are complete. Illustrated saved-token records/readable descriptions are in Apple, Android and GNOME. Apple main settings keeps the original blue key icon and neutral-gray disclosure chevron; product artwork stays inside device records.
+- Physical iPhone 11 Pro ePass2003 signing passed independent PDF/CMS, exact-certificate, tamper-rejection and timestamp/imprint checks. The later list-polish app built and installed; its launch command timed out. The final small original-key/chevron correction is source-only and needs a device rebuild/install. Signing acceptance predates those presentation-only changes.
+- Apple menu/date checks passed 2/2 on Mac and 2/2 on the dedicated iPhone simulator. Mac saved-list checks passed 1/1 before and 1/1 after. The new iOS saved-list fixture was interrupted before execution for memory pressure. No pass is claimed. Owned simulator/compiler children stopped.
+- Android menu/layout checks passed 15/15; later record/support/help checks passed 9/9. The earlier two browser-save failures remain open.
+- Linux native build, 121 affected checks, final 11-case rerun, three styled-menu fixtures and three illustrated-record/settings fixtures passed. Physical protected-store/provider acceptance remains open. Fedora stopped cleanly.
+- Windows final native WinUI build and 6/6 menu scenarios passed. Native WPF passed 24/24, portable presentation 11/11, legacy x86/x64 builds passed. The late request for less-crowded Windows faces and illustrated settings/saved-PIN rows was not implemented before wrap-up and remains first Windows follow-up. Windows stopped cleanly.
+
+Resume first with Windows spacing/illustrated records and primary descriptions, using the preserved before captures. Then rebuild the final Apple key/chevron fix on iPhone and rerun the single interrupted iOS list fixture. Keep VM/simulator builds staggered. Continue earlier gates for Android browser saves, real MPass, Windows 7 transport/TLS and protected-store acceptance. Actual USB PIN changes remain unavailable.
+
+Two completed Windows manual-only QA tasks need cleanup on the next guest start; private details are in `.local/windows-token-menu-cleanup-pending.md`. Do not reboot solely for cleanup. All hardware documents, PINs and certificates remain private.

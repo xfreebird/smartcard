@@ -121,15 +121,22 @@ internal sealed class SigningPage : StackPanel, IDisposable
         });
         _wallet.Update([], _readerState);
         _wallet.Margin = new Thickness(0, 8, 0, 0);
-        _details = Ui.Button(Get("card_actions"), () =>
+        void ShowOptions(Button anchor)
         {
             if (_running || _scanning || _disposed || UsesPhone) return;
             var selected = Selected;
+            bool Current() => ReferenceEquals(selected, Selected) && !_running && !_scanning && !_disposed && !UsesPhone;
             var menu = new ContextMenu { Background = Ui.Surface, Foreground = Ui.Ink, BorderBrush = Ui.Stroke };
             var detail = new MenuItem { Header = Get("cert_label_certificate_details") };
             AutomationProperties.SetAutomationId(detail, "SignCardDetails");
-            detail.Click += (_, _) => Details();
+            detail.Click += (_, _) => { if (Current()) Details(); };
             menu.Items.Add(detail);
+            if (selected?.Family != null)
+            {
+                var unsupported = new MenuItem { Header = Get("Token_PinChangeNotImplemented"), IsEnabled = false };
+                AutomationProperties.SetAutomationId(unsupported, "TokenChangePinNotImplemented");
+                menu.Items.Add(unsupported);
+            }
             if (TokenPinHelpWindow.Supports(selected))
             {
                 var help = new MenuItem { Header = Get("Token_PinChangeHelpTitle") };
@@ -149,11 +156,15 @@ internal sealed class SigningPage : StackPanel, IDisposable
                 menu.Items.Add(change);
             }
             var reread = new MenuItem { Header = Get("Wallet_Reread") };
-            reread.Click += async (_, _) => await RefreshReadersAsync();
+            reread.Click += async (_, _) => { if (Current()) await RefreshReadersAsync(); };
             menu.Items.Add(reread);
-            menu.PlacementTarget = _details;
+            anchor.ContextMenu = menu;
+            menu.PlacementTarget = anchor;
+            menu.Placement = System.Windows.Controls.Primitives.PlacementMode.Bottom;
             menu.IsOpen = true;
-        });
+        }
+        _details = Ui.Button(Get("card_actions"), () => ShowOptions(_details!));
+        _wallet.TokenOptionsRequested = ShowOptions;
         _details.HorizontalAlignment = HorizontalAlignment.Center;
         _details.Margin = new Thickness(0, 10, 0, 0);
         AutomationProperties.SetAutomationId(_details, "SignCardOptions");
@@ -506,7 +517,7 @@ internal sealed class SigningPage : StackPanel, IDisposable
         var optionsLabel = Get(card?.Family != null ? "token_options" : "card_actions");
         _details.Content = optionsLabel;
         AutomationProperties.SetName(_details, optionsLabel);
-        _details.Visibility = card != null || previewing ? Visibility.Visible : Visibility.Collapsed;
+        _details.Visibility = card?.Family == null && (card != null || previewing) ? Visibility.Visible : Visibility.Collapsed;
         Footer.Visibility = _files.Count == 0 ? Visibility.Collapsed : Visibility.Visible;
         _bar.Visibility = Visibility.Collapsed;
         _progress.Foreground = issue != null ? Ui.Danger : details != null ? Ui.Success : Ui.Muted;

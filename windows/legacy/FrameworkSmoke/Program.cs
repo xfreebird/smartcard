@@ -22,6 +22,7 @@ internal static partial class Program
         if (args.Length == 1 && args[0] == "--app-ui-security") return CheckAppUiSecurity();
         if (args.Length == 1 && args[0] == "--app-ui-token-settings") return CheckAppUiTokenSettings();
         if (args.Length == 1 && args[0] == "--app-ui-token-pins") return CheckAppUiTokenPins();
+        if (args.Length == 1 && args[0] == "--app-ui-token-menu") return CheckAppUiTokenMenu();
         if (args.Length == 1 && args[0] == "--app-ui-shell") return CheckAppUiShell();
         if (args.Length == 1 && args[0] == "--app-ui-validation") return CheckAppUiValidation();
         if (args.Length == 1 && args[0] == "--app-ui-foundations") return CheckAppUiFoundations();

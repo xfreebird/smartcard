@@ -32540,6 +32540,267 @@
         "en": "Connect a card reader or USB token",
         "ru": "Подключите картридер или USB-токен"
       }
+    },
+    {
+      "platform": "apple",
+      "key": "token_pin_change_not_implemented",
+      "translations": {
+        "ro": "Schimbă PIN-ul — Neimplementat",
+        "en": "Change PIN — Not implemented",
+        "ru": "Изменить PIN — Не реализовано"
+      }
+    },
+    {
+      "platform": "android",
+      "key": "token_pin_change_not_implemented",
+      "translations": {
+        "ro": "Schimbă PIN-ul — Neimplementat",
+        "en": "Change PIN — Not implemented",
+        "ru": "Изменить PIN — Не реализовано"
+      }
+    },
+    {
+      "platform": "linux",
+      "key": "token_pin_change_not_implemented",
+      "translations": {
+        "ro": "Schimbă PIN-ul — Neimplementat",
+        "en": "Change PIN — Not implemented",
+        "ru": "Изменить PIN — Не реализовано"
+      }
+    },
+    {
+      "platform": "windows",
+      "key": "Token_PinChangeNotImplemented",
+      "translations": {
+        "ro": "Schimbă PIN-ul — Neimplementat",
+        "en": "Change PIN — Not implemented",
+        "ru": "Изменить PIN — Не реализовано"
+      }
+    },
+    {
+      "platform": "linux",
+      "key": "token_options",
+      "translations": {
+        "ro": "Opțiuni token",
+        "en": "Token options",
+        "ru": "Параметры токена"
+      }
+    },
+    {
+      "platform": "apple",
+      "key": "token_pin_scope_native",
+      "translations": {
+        "en": "Built-in signing",
+        "ro": "Semnare integrată",
+        "ru": "Встроенное подписание"
+      }
+    },
+    {
+      "platform": "apple",
+      "key": "token_pin_scope_client",
+      "translations": {
+        "en": "Installed client",
+        "ro": "Client instalat",
+        "ru": "Установленный клиент"
+      }
+    },
+    {
+      "platform": "apple",
+      "key": "token_device_options",
+      "translations": {
+        "en": "Device options",
+        "ro": "Opțiuni dispozitiv",
+        "ru": "Параметры устройства"
+      }
+    },
+    {
+      "platform": "apple",
+      "key": "token_connected_devices_title",
+      "translations": {
+        "en": "Connected USB tokens",
+        "ro": "Tokenuri USB conectate",
+        "ru": "Подключённые USB-токены"
+      }
+    },
+    {
+      "platform": "apple",
+      "key": "token_connected_devices_empty",
+      "translations": {
+        "en": "Connect a USB token to see it here.",
+        "ro": "Conectează un token USB pentru a-l vedea aici.",
+        "ru": "Подключите USB-токен, чтобы увидеть его здесь."
+      }
+    },
+    {
+      "platform": "apple",
+      "key": "token_pin_not_checked",
+      "translations": {
+        "en": "Not checked",
+        "ro": "Neverificat",
+        "ru": "Не проверен"
+      }
+    },
+    {
+      "platform": "android",
+      "key": "token_pin_scope_native",
+      "translations": {
+        "en": "Built-in signing",
+        "ro": "Semnare integrată",
+        "ru": "Встроенное подписание"
+      }
+    },
+    {
+      "platform": "android",
+      "key": "token_pin_scope_client",
+      "translations": {
+        "en": "Installed client",
+        "ro": "Client instalat",
+        "ru": "Установленный клиент"
+      }
+    },
+    {
+      "platform": "android",
+      "key": "token_device_options",
+      "translations": {
+        "en": "Device options",
+        "ro": "Opțiuni dispozitiv",
+        "ru": "Параметры устройства"
+      }
+    },
+    {
+      "platform": "android",
+      "key": "token_connected_devices_title",
+      "translations": {
+        "en": "Connected USB tokens",
+        "ro": "Tokenuri USB conectate",
+        "ru": "Подключённые USB-токены"
+      }
+    },
+    {
+      "platform": "android",
+      "key": "token_connected_devices_empty",
+      "translations": {
+        "en": "Connect a USB token to see it here.",
+        "ro": "Conectează un token USB pentru a-l vedea aici.",
+        "ru": "Подключите USB-токен, чтобы увидеть его здесь."
+      }
+    },
+    {
+      "platform": "android",
+      "key": "token_pin_not_checked",
+      "translations": {
+        "en": "Not checked",
+        "ro": "Neverificat",
+        "ru": "Не проверен"
+      }
+    },
+    {
+      "platform": "linux",
+      "key": "token_pin_scope_native",
+      "translations": {
+        "en": "Built-in signing",
+        "ro": "Semnare integrată",
+        "ru": "Встроенное подписание"
+      }
+    },
+    {
+      "platform": "linux",
+      "key": "token_pin_scope_client",
+      "translations": {
+        "en": "Installed client",
+        "ro": "Client instalat",
+        "ru": "Установленный клиент"
+      }
+    },
+    {
+      "platform": "linux",
+      "key": "token_device_options",
+      "translations": {
+        "en": "Device options",
+        "ro": "Opțiuni dispozitiv",
+        "ru": "Параметры устройства"
+      }
+    },
+    {
+      "platform": "linux",
+      "key": "token_connected_devices_title",
+      "translations": {
+        "en": "Connected USB tokens",
+        "ro": "Tokenuri USB conectate",
+        "ru": "Подключённые USB-токены"
+      }
+    },
+    {
+      "platform": "linux",
+      "key": "token_connected_devices_empty",
+      "translations": {
+        "en": "Connect a USB token to see it here.",
+        "ro": "Conectează un token USB pentru a-l vedea aici.",
+        "ru": "Подключите USB-токен, чтобы увидеть его здесь."
+      }
+    },
+    {
+      "platform": "linux",
+      "key": "token_pin_not_checked",
+      "translations": {
+        "en": "Not checked",
+        "ro": "Neverificat",
+        "ru": "Не проверен"
+      }
+    },
+    {
+      "platform": "windows",
+      "key": "Token_PinScopeNative",
+      "translations": {
+        "en": "Built-in signing",
+        "ro": "Semnare integrată",
+        "ru": "Встроенное подписание"
+      }
+    },
+    {
+      "platform": "windows",
+      "key": "Token_PinScopeClient",
+      "translations": {
+        "en": "Installed client",
+        "ro": "Client instalat",
+        "ru": "Установленный клиент"
+      }
+    },
+    {
+      "platform": "windows",
+      "key": "Token_DeviceOptions",
+      "translations": {
+        "en": "Device options",
+        "ro": "Opțiuni dispozitiv",
+        "ru": "Параметры устройства"
+      }
+    },
+    {
+      "platform": "windows",
+      "key": "Token_ConnectedDevicesTitle",
+      "translations": {
+        "en": "Connected USB tokens",
+        "ro": "Tokenuri USB conectate",
+        "ru": "Подключённые USB-токены"
+      }
+    },
+    {
+      "platform": "windows",
+      "key": "Token_ConnectedDevicesEmpty",
+      "translations": {
+        "en": "Connect a USB token to see it here.",
+        "ro": "Conectează un token USB pentru a-l vedea aici.",
+        "ru": "Подключите USB-токен, чтобы увидеть его здесь."
+      }
+    },
+    {
+      "platform": "windows",
+      "key": "Token_PinNotChecked",
+      "translations": {
+        "en": "Not checked",
+        "ro": "Neverificat",
+        "ru": "Не проверен"
+      }
     }
   ],
   "storeMetadata": {

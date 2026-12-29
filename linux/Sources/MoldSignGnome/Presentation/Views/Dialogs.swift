@@ -400,10 +400,12 @@ func presentPreferences(parent: Widget, controller: AppController) {
         presentCardSettings(parent: parent, controller: controller)
     }
     groupAdd(cardsGroup, cards)
-    groupAdd(cardsGroup, preferencesAction(title: L10n.text(.token_native_title),
+    let tokenSettings = preferencesAction(title: L10n.text(.token_native_title),
                                          subtitle: L10n.text(.token_settings_detail), icon: "drive-removable-media-symbolic") {
         presentUSBTokenSettings(parent: parent, controller: controller)
-    })
+    }
+    addClasses(tokenSettings, ["token-settings-row"])
+    groupAdd(cardsGroup, tokenSettings)
     groupAdd(cardsGroup, preferencesAction(title: L10n.text(.linux_saved_cards), icon: "folder-symbolic") {
         showSavedCards(parent: parent, controller: controller)
     })

@@ -69,13 +69,16 @@ public sealed partial class SettingsPage : Page
         };
         // Only one ContentDialog can be open at a time. Close the card page before opening the chosen action.
         var connect = false;
+        var tokenSettings = false;
         CardPinChangeTarget? changePin = null;
         CardDetailsTarget? details = null;
+        card.TokenSettingsRequested += (_, _) => { tokenSettings = true; dialog.Hide(); };
         card.ConnectPhoneRequested += (_, _) => { connect = true; dialog.Hide(); };
         card.ChangePinRequested += (_, target) => { changePin = target; dialog.Hide(); };
         card.DetailsRequested += (_, target) => { details = target; dialog.Hide(); };
         await dialog.ShowAsync();
-        if (details is not null) await CardDetailsDialog.ShowAsync(this, details);
+        if (tokenSettings) ShowSavedTokenPins();
+        else if (details is not null) await CardDetailsDialog.ShowAsync(this, details);
         else if (connect) await PhonePairingDialog.ShowAsync(this, App.Current.Services.Phone);
         else if (changePin is not null) await ChangePinDialog.ShowAsync(this, changePin);
     }

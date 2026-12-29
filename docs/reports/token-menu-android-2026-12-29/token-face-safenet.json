@@ -1,0 +1,847 @@
+{
+  "fixture": "Robolectric native graphics; fictional public certificate; no PIN, provider or hardware operation",
+  "nodes": [
+    {
+      "text": [],
+      "click": false,
+      "bounds": [
+        0,
+        0,
+        822,
+        1782
+      ]
+    },
+    {
+      "tag": "app.window",
+      "text": [],
+      "click": false,
+      "bounds": [
+        0,
+        0,
+        822,
+        1782
+      ]
+    },
+    {
+      "text": [],
+      "click": false,
+      "bounds": [
+        0,
+        0,
+        822,
+        1782
+      ]
+    },
+    {
+      "text": [],
+      "click": false,
+      "bounds": [
+        0,
+        128,
+        822,
+        1622
+      ]
+    },
+    {
+      "text": [],
+      "click": false,
+      "bounds": [
+        0,
+        128,
+        822,
+        1622
+      ]
+    },
+    {
+      "text": [],
+      "click": false,
+      "bounds": [
+        0,
+        128,
+        822,
+        1462
+      ]
+    },
+    {
+      "tag": "reader.cards",
+      "text": [],
+      "click": false,
+      "bounds": [
+        32,
+        144,
+        790,
+        585
+      ]
+    },
+    {
+      "tag": "sign.cardPager",
+      "text": [],
+      "click": false,
+      "bounds": [
+        32,
+        144,
+        790,
+        585
+      ]
+    },
+    {
+      "text": [],
+      "click": false,
+      "bounds": [
+        74,
+        156,
+        748,
+        573
+      ]
+    },
+    {
+      "tag": "signing.token.face",
+      "text": [],
+      "click": false,
+      "bounds": [
+        74,
+        156,
+        748,
+        573
+      ]
+    },
+    {
+      "text": [
+        "THALES"
+      ],
+      "click": false,
+      "bounds": [
+        111,
+        205,
+        206,
+        229
+      ]
+    },
+    {
+      "tag": "token.product",
+      "text": [
+        "SafeNet eToken"
+      ],
+      "click": false,
+      "bounds": [
+        111,
+        232,
+        390,
+        279
+      ]
+    },
+    {
+      "tag": "token.artwork",
+      "text": [],
+      "click": false,
+      "bounds": [
+        404,
+        203,
+        616,
+        281
+      ]
+    },
+    {
+      "tag": "token.holder",
+      "text": [
+        "TEST HOLDER"
+      ],
+      "click": false,
+      "bounds": [
+        111,
+        335,
+        372,
+        382
+      ]
+    },
+    {
+      "text": [
+        "Issuer"
+      ],
+      "click": false,
+      "bounds": [
+        111,
+        390,
+        174,
+        418
+      ]
+    },
+    {
+      "tag": "token.issuer",
+      "text": [
+        "TEST HOLDER"
+      ],
+      "click": false,
+      "bounds": [
+        184,
+        390,
+        331,
+        418
+      ]
+    },
+    {
+      "text": [],
+      "click": false,
+      "bounds": [
+        111,
+        461,
+        711,
+        463
+      ]
+    },
+    {
+      "tag": "token.statusPanel",
+      "text": [],
+      "click": false,
+      "bounds": [
+        111,
+        490,
+        711,
+        538
+      ]
+    },
+    {
+      "tag": "token.status",
+      "text": [],
+      "click": false,
+      "bounds": [
+        111,
+        500,
+        575,
+        528
+      ]
+    },
+    {
+      "tag": "token.status.dot",
+      "text": [],
+      "click": false,
+      "bounds": [
+        111,
+        507,
+        126,
+        522
+      ]
+    },
+    {
+      "tag": "token.status.label",
+      "text": [
+        "Ready to sign"
+      ],
+      "click": false,
+      "bounds": [
+        139,
+        500,
+        575,
+        528
+      ]
+    },
+    {
+      "tag": "token.expiry",
+      "text": [],
+      "click": false,
+      "bounds": [
+        595,
+        490,
+        711,
+        538
+      ]
+    },
+    {
+      "text": [
+        "Valid until"
+      ],
+      "click": false,
+      "bounds": [
+        640,
+        490,
+        711,
+        510
+      ]
+    },
+    {
+      "tag": "token.expiry.value",
+      "text": [
+        "01 01 2035"
+      ],
+      "click": false,
+      "bounds": [
+        595,
+        510,
+        711,
+        538
+      ]
+    },
+    {
+      "tag": "sign.cardOptions",
+      "text": [],
+      "click": true,
+      "bounds": [
+        644,
+        164,
+        740,
+        260
+      ]
+    },
+    {
+      "text": [],
+      "click": false,
+      "bounds": [
+        660,
+        180,
+        724,
+        244
+      ]
+    },
+    {
+      "text": [],
+      "click": false,
+      "bounds": [
+        672,
+        192,
+        712,
+        232
+      ]
+    },
+    {
+      "text": [
+        "Let’s sign your document"
+      ],
+      "click": false,
+      "bounds": [
+        51,
+        601,
+        772,
+        681
+      ]
+    },
+    {
+      "text": [],
+      "click": false,
+      "bounds": [
+        32,
+        697,
+        790,
+        873
+      ]
+    },
+    {
+      "tag": "sign.method",
+      "text": [],
+      "click": true,
+      "bounds": [
+        32,
+        697,
+        790,
+        873
+      ]
+    },
+    {
+      "text": [
+        "Signing with"
+      ],
+      "click": false,
+      "bounds": [
+        144,
+        742,
+        289,
+        774
+      ]
+    },
+    {
+      "text": [
+        "Card reader or USB token"
+      ],
+      "click": false,
+      "bounds": [
+        144,
+        780,
+        528,
+        828
+      ]
+    },
+    {
+      "tag": "nfc.help.open",
+      "text": [],
+      "click": true,
+      "bounds": [
+        278,
+        897,
+        545,
+        977
+      ]
+    },
+    {
+      "text": [
+        "How it works"
+      ],
+      "click": false,
+      "bounds": [
+        354,
+        917,
+        521,
+        957
+      ]
+    },
+    {
+      "text": [],
+      "click": false,
+      "bounds": [
+        0,
+        1462,
+        822,
+        1622
+      ]
+    },
+    {
+      "tag": "sign.pickFiles",
+      "text": [],
+      "click": true,
+      "bounds": [
+        48,
+        1486,
+        774,
+        1598
+      ]
+    },
+    {
+      "text": [
+        "Choose a document"
+      ],
+      "click": false,
+      "bounds": [
+        273,
+        1518,
+        550,
+        1566
+      ]
+    },
+    {
+      "text": [],
+      "click": false,
+      "bounds": [
+        0,
+        0,
+        822,
+        128
+      ]
+    },
+    {
+      "text": [],
+      "click": false,
+      "bounds": [
+        0,
+        0,
+        822,
+        128
+      ]
+    },
+    {
+      "text": [],
+      "click": false,
+      "bounds": [
+        32,
+        36,
+        245,
+        92
+      ]
+    },
+    {
+      "tag": "navigation.title",
+      "text": [
+        "eSemnBun"
+      ],
+      "click": false,
+      "bounds": [
+        32,
+        36,
+        245,
+        92
+      ]
+    },
+    {
+      "text": [],
+      "click": false,
+      "bounds": [
+        0,
+        1622,
+        822,
+        1782
+      ]
+    },
+    {
+      "text": [],
+      "click": false,
+      "bounds": [
+        0,
+        1622,
+        822,
+        1782
+      ]
+    },
+    {
+      "tag": "nav.sign",
+      "text": [],
+      "click": true,
+      "bounds": [
+        0,
+        1622,
+        151,
+        1782
+      ]
+    },
+    {
+      "text": [],
+      "click": false,
+      "bounds": [
+        19,
+        1646,
+        131,
+        1710
+      ]
+    },
+    {
+      "text": [],
+      "click": false,
+      "bounds": [
+        0,
+        1718,
+        151,
+        1750
+      ]
+    },
+    {
+      "text": [
+        "Sign"
+      ],
+      "click": false,
+      "bounds": [
+        0,
+        1718,
+        154,
+        1750
+      ]
+    },
+    {
+      "text": [],
+      "click": false,
+      "bounds": [
+        51,
+        1654,
+        99,
+        1702
+      ]
+    },
+    {
+      "text": [],
+      "click": false,
+      "bounds": [
+        51,
+        1654,
+        99,
+        1702
+      ]
+    },
+    {
+      "text": [],
+      "click": false,
+      "bounds": [
+        19,
+        1646,
+        131,
+        1710
+      ]
+    },
+    {
+      "tag": "nav.verify",
+      "text": [],
+      "click": true,
+      "bounds": [
+        167,
+        1622,
+        318,
+        1782
+      ]
+    },
+    {
+      "text": [],
+      "click": false,
+      "bounds": [
+        0,
+        0,
+        0,
+        0
+      ]
+    },
+    {
+      "text": [],
+      "click": false,
+      "bounds": [
+        167,
+        1718,
+        318,
+        1750
+      ]
+    },
+    {
+      "text": [
+        "Verify"
+      ],
+      "click": false,
+      "bounds": [
+        165,
+        1718,
+        321,
+        1750
+      ]
+    },
+    {
+      "text": [],
+      "click": false,
+      "bounds": [
+        218,
+        1654,
+        266,
+        1702
+      ]
+    },
+    {
+      "text": [],
+      "click": false,
+      "bounds": [
+        218,
+        1654,
+        266,
+        1702
+      ]
+    },
+    {
+      "text": [],
+      "click": false,
+      "bounds": [
+        186,
+        1646,
+        298,
+        1710
+      ]
+    },
+    {
+      "tag": "nav.activity",
+      "text": [],
+      "click": true,
+      "bounds": [
+        334,
+        1622,
+        486,
+        1782
+      ]
+    },
+    {
+      "text": [],
+      "click": false,
+      "bounds": [
+        0,
+        0,
+        0,
+        0
+      ]
+    },
+    {
+      "text": [],
+      "click": false,
+      "bounds": [
+        334,
+        1718,
+        486,
+        1750
+      ]
+    },
+    {
+      "text": [
+        "Files"
+      ],
+      "click": false,
+      "bounds": [
+        332,
+        1718,
+        488,
+        1750
+      ]
+    },
+    {
+      "text": [],
+      "click": false,
+      "bounds": [
+        386,
+        1654,
+        434,
+        1702
+      ]
+    },
+    {
+      "text": [],
+      "click": false,
+      "bounds": [
+        386,
+        1654,
+        434,
+        1702
+      ]
+    },
+    {
+      "text": [],
+      "click": false,
+      "bounds": [
+        354,
+        1646,
+        466,
+        1710
+      ]
+    },
+    {
+      "tag": "nav.browser",
+      "text": [],
+      "click": true,
+      "bounds": [
+        502,
+        1622,
+        654,
+        1782
+      ]
+    },
+    {
+      "text": [],
+      "click": false,
+      "bounds": [
+        0,
+        0,
+        0,
+        0
+      ]
+    },
+    {
+      "text": [],
+      "click": false,
+      "bounds": [
+        502,
+        1718,
+        654,
+        1750
+      ]
+    },
+    {
+      "text": [
+        "Browser"
+      ],
+      "click": false,
+      "bounds": [
+        500,
+        1718,
+        656,
+        1750
+      ]
+    },
+    {
+      "text": [],
+      "click": false,
+      "bounds": [
+        554,
+        1654,
+        602,
+        1702
+      ]
+    },
+    {
+      "text": [],
+      "click": false,
+      "bounds": [
+        554,
+        1654,
+        602,
+        1702
+      ]
+    },
+    {
+      "text": [],
+      "click": false,
+      "bounds": [
+        522,
+        1646,
+        634,
+        1710
+      ]
+    },
+    {
+      "tag": "nav.settings",
+      "text": [],
+      "click": true,
+      "bounds": [
+        670,
+        1622,
+        822,
+        1782
+      ]
+    },
+    {
+      "text": [],
+      "click": false,
+      "bounds": [
+        0,
+        0,
+        0,
+        0
+      ]
+    },
+    {
+      "text": [],
+      "click": false,
+      "bounds": [
+        670,
+        1718,
+        822,
+        1750
+      ]
+    },
+    {
+      "text": [
+        "Settings"
+      ],
+      "click": false,
+      "bounds": [
+        668,
+        1718,
+        822,
+        1750
+      ]
+    },
+    {
+      "text": [],
+      "click": false,
+      "bounds": [
+        722,
+        1654,
+        770,
+        1702
+      ]
+    },
+    {
+      "text": [],
+      "click": false,
+      "bounds": [
+        722,
+        1654,
+        770,
+        1702
+      ]
+    },
+    {
+      "text": [],
+      "click": false,
+      "bounds": [
+        690,
+        1646,
+        802,
+        1710
+      ]
+    }
+  ]
+}

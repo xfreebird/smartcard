@@ -18,6 +18,13 @@ struct USBTokenSettingsView: View {
                 } else {
                     SavedTokenPINRows()
                 }
+            }
+            Section(L10n.text(.token_device_options)) {
+                Button {} label: {
+                    Label(L10n.text(.token_pin_change_not_implemented), systemImage: "rectangle.and.pencil.and.ellipsis")
+                }
+                .disabled(true)
+                .accessibilityIdentifier("settings.tokens.changePIN.unavailable")
                 NavigationLink {
                     TokenPINHelpView(showsManagementLink: false)
                 } label: {
@@ -25,7 +32,7 @@ struct USBTokenSettingsView: View {
                         VStack(alignment: .leading, spacing: 3) {
                             Text(L10n.text(.token_pin_change_help_title))
                             Text(L10n.text(.token_pin_change_help_settings_detail))
-                                .font(.caption).foregroundStyle(.secondary)
+                                .font(.caption).foregroundStyle(Color.primary)
                         }
                     } icon: { Image(systemName: "questionmark.circle") }
                 }

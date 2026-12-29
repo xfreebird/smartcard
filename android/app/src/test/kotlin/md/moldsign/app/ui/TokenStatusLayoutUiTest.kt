@@ -16,6 +16,7 @@ import md.moldsign.app.R
 import md.moldsign.app.infrastructure.demo.DemoFixtures
 import md.moldsign.app.presentation.cardContent
 import md.moldsign.app.ui.components.UsbTokenFace
+import md.moldsign.app.ui.components.TokenOptionsButton
 import md.moldsign.app.ui.theme.MoldSignTheme
 import md.moldsign.core.WalletCard
 import org.json.JSONObject
@@ -47,7 +48,8 @@ class TokenStatusLayoutUiTest : AppUiTest() {
         activity.get().setContent { MoldSignTheme {
             Column(Modifier.fillMaxSize(), horizontalAlignment = Alignment.CenterHorizontally) {
                 Box(Modifier.widthIn(max = 442.dp).fillMaxWidth().padding(16.dp)) {
-                    UsbTokenFace(cardContent(reader, reader.certificate, 0, 1))
+                    UsbTokenFace(cardContent(reader, reader.certificate, 0, 1), reserveOptions = true)
+                    TokenOptionsButton(enabled = true, modifier = Modifier.align(Alignment.TopEnd).padding(4.dp), onClick = {})
                 }
             }
         } }
@@ -56,6 +58,13 @@ class TokenStatusLayoutUiTest : AppUiTest() {
             fun node(tag: String) = compose.onNodeWithTag(tag, useUnmergedTree = true)
             val outer = node("signing.token.face").fetchSemanticsNode().boundsInRoot
             val panel = node("token.statusPanel").fetchSemanticsNode().boundsInRoot
+            val button = node("sign.cardOptions").fetchSemanticsNode().boundsInRoot
+            val art = node("token.artwork").fetchSemanticsNode().boundsInRoot
+            assertTrue(button.left >= outer.left && button.right <= outer.right && button.top >= outer.top && button.bottom <= outer.bottom)
+            assertTrue("Artwork leaves the options target clear", art.right <= button.left)
+            val product = node("token.product").fetchSemanticsNode().boundsInRoot
+            assertTrue("Product label leaves a gap before artwork", product.right < art.left)
+            assertFits(node("token.product"))
             assertTrue(panel.left >= outer.left && panel.right <= outer.right && panel.bottom <= outer.bottom)
             if (selected) {
                 node("token.holder").assertTextEquals(certificate.commonName)

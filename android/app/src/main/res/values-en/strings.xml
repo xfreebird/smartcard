@@ -814,4 +814,11 @@ eSemnBun</string>
   <string name="token_light_ready">USB token ready · %1$s</string>
   <string name="token_tray_connected">USB token connected · %1$s</string>
   <string name="token_reading">Reading the USB token…</string>
+  <string name="token_pin_change_not_implemented">Change PIN — Not implemented</string>
+  <string name="token_pin_scope_native">Built-in signing</string>
+  <string name="token_pin_scope_client">Installed client</string>
+  <string name="token_device_options">Device options</string>
+  <string name="token_connected_devices_title">Connected USB tokens</string>
+  <string name="token_connected_devices_empty">Connect a USB token to see it here.</string>
+  <string name="token_pin_not_checked">Not checked</string>
 </resources>

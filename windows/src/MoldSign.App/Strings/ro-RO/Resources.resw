@@ -865,4 +865,11 @@ eSemnBun</value></data>
   <data name="Token_PinStorageUnavailable" xml:space="preserve"><value>Stocarea securizată a PIN-ului nu este disponibilă. Introdu PIN-ul pentru această solicitare; nu va fi salvat.</value></data>
   <data name="Token_DownloadSafeNet" xml:space="preserve"><value>Descărcări SafeNet · GlobalSign</value></data>
   <data name="Token_DownloadCryptoMate" xml:space="preserve"><value>Descărcări CryptoMate64 · STISC</value></data>
+  <data name="Token_PinChangeNotImplemented" xml:space="preserve"><value>Schimbă PIN-ul — Neimplementat</value></data>
+  <data name="Token_PinScopeNative" xml:space="preserve"><value>Semnare integrată</value></data>
+  <data name="Token_PinScopeClient" xml:space="preserve"><value>Client instalat</value></data>
+  <data name="Token_DeviceOptions" xml:space="preserve"><value>Opțiuni dispozitiv</value></data>
+  <data name="Token_ConnectedDevicesTitle" xml:space="preserve"><value>Tokenuri USB conectate</value></data>
+  <data name="Token_ConnectedDevicesEmpty" xml:space="preserve"><value>Conectează un token USB pentru a-l vedea aici.</value></data>
+  <data name="Token_PinNotChecked" xml:space="preserve"><value>Neverificat</value></data>
 </root>

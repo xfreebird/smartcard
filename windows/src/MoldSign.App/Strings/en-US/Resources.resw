@@ -865,4 +865,11 @@ eSemnBun</value></data>
   <data name="Token_PinStorageUnavailable" xml:space="preserve"><value>Secure PIN storage is unavailable. Enter the PIN for this request; it will not be saved.</value></data>
   <data name="Token_DownloadSafeNet" xml:space="preserve"><value>SafeNet downloads · GlobalSign</value></data>
   <data name="Token_DownloadCryptoMate" xml:space="preserve"><value>CryptoMate64 downloads · STISC</value></data>
+  <data name="Token_PinChangeNotImplemented" xml:space="preserve"><value>Change PIN — Not implemented</value></data>
+  <data name="Token_PinScopeNative" xml:space="preserve"><value>Built-in signing</value></data>
+  <data name="Token_PinScopeClient" xml:space="preserve"><value>Installed client</value></data>
+  <data name="Token_DeviceOptions" xml:space="preserve"><value>Device options</value></data>
+  <data name="Token_ConnectedDevicesTitle" xml:space="preserve"><value>Connected USB tokens</value></data>
+  <data name="Token_ConnectedDevicesEmpty" xml:space="preserve"><value>Connect a USB token to see it here.</value></data>
+  <data name="Token_PinNotChecked" xml:space="preserve"><value>Not checked</value></data>
 </root>

@@ -380,6 +380,9 @@ final class NativeTokenPINTests: GnomeTestCase {
         XCTAssertFalse(h.consents[0].request.usesPagePIN)
         XCTAssertNil(h.consents[0].request.trustOrigin)
         h.consents[0].answer(.signAndTrust)
+        XCTAssertTrue(h.settle(until: { h.confirmations.count == 1 }))
+        XCTAssertNil(decision, "Saved token PIN reuse needs separate local confirmation")
+        h.confirmations[0].answer(true)
         XCTAssertTrue(h.settle(until: { decision != nil }))
         guard case .allow(let pin, let sha1, nil)? = decision else { return XCTFail("Expected one locally approved signature") }
         XCTAssertEqual(pin, "123456")

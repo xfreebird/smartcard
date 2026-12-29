@@ -4,6 +4,7 @@ import Foundation
 /// Revokes a pending Remember choice without cancelling the user's approved signature.
 /// Actual saves and deletions share the controller's vault queue. A deletion therefore follows any
 /// save already in progress; a queued late save checks its captured generation before writing.
+/// A write that becomes revoked or returns an uncertain failure is rolled back on the same queue.
 final class PINSaveAuthority {
     private let queue: DispatchQueue
     private let queueKey = DispatchSpecificKey<Bool>()
@@ -44,11 +45,13 @@ final class PINSaveAuthority {
         return generation == permit.generation && accounts[permit.account, default: 0] == permit.accountGeneration
     }
 
-    fileprivate func perform(_ permit: PINSavePermit, _ save: @escaping () throws -> Void) -> Bool {
+    fileprivate func perform(_ permit: PINSavePermit, save: @escaping () throws -> Void,
+                             rollback: @escaping () -> Void) -> Bool {
         let work = {
             guard self.isCurrent(permit) else { return false }
-            do { try save() } catch { return false }
-            return self.isCurrent(permit)
+            do { try save() } catch { rollback(); return false }
+            guard self.isCurrent(permit) else { rollback(); return false }
+            return true
         }
         if DispatchQueue.getSpecific(key: queueKey) == true { return work() }
         return queue.sync(execute: work)
@@ -69,5 +72,7 @@ final class PINSavePermit {
     }
 
     var isCurrent: Bool { authority.isCurrent(self) }
-    func perform(_ save: @escaping () throws -> Void) -> Bool { authority.perform(self, save) }
+    func perform(_ save: @escaping () throws -> Void, ifRevoked rollback: @escaping () -> Void = {}) -> Bool {
+        authority.perform(self, save: save, rollback: rollback)
+    }
 }

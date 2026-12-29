@@ -104,6 +104,17 @@ enum Style {
     button.card-disclosure:hover { background-color: alpha(white, 0.95); }
     button.card-disclosure:active { background-color: white; }
 
+    /* A separate focusable options control on the USB face. Keep its hit area clear of the art. */
+    button.token-options {
+        min-width: 32px; min-height: 32px; padding: 0;
+        color: white; background: alpha(white, 0.16);
+        box-shadow: none; border: 1px solid alpha(white, 0.35);
+        -gtk-icon-size: 16px;
+    }
+    button.token-options:hover { background: alpha(white, 0.28); }
+    button.token-options:active { background: alpha(white, 0.38); }
+    button.token-options:focus-visible { outline: 2px solid white; outline-offset: 2px; }
+
     .identity-portrait { border-radius: 6px; }
     /* The paper stays light in either theme. Keep text and symbolic icons dark on it. */
     button.identity-details, button.identity-details label, button.identity-details image {
@@ -134,5 +145,12 @@ enum Style {
     .compact-navigation viewswitcherbutton { padding-left: 4px; padding-right: 4px; min-width: 0; }
 
     .monospace-subtitle .subtitle { font-family: monospace; }
+    /* Descriptions remain readable in both themes without inheriting link tint. */
+    row.token-settings-row .subtitle { color: @window_fg_color; opacity: 0.85; }
+    .saved-token-identity .title { font-weight: 600; }
+    .saved-token-art {
+        background: alpha(@accent_bg_color, 0.10); border-radius: 10px;
+        border: 1px solid alpha(currentColor, 0.12); padding: 6px;
+    }
     """
 }

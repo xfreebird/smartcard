@@ -9,6 +9,8 @@ final class CardItem {
     let reader: String
     let root: Widget
     let button: Widget
+    /// A sibling overlay, so activation never also clicks the card face.
+    let optionsButton: Widget
     let identity = CardIdentityOverlay()
     var onMenu: ((_ x: Double?, _ y: Double?) -> Void)?
 
@@ -35,6 +37,16 @@ final class CardItem {
         root = gtk_overlay_new()!
         gtk_overlay_set_child(root.opaque, button)
         identity.attach(to: root, insideWallet: true)
+        optionsButton = gtk_button_new_from_icon_name("view-more-symbolic")!
+        addClasses(optionsButton, ["circular", "token-options"])
+        gtk_widget_set_halign(optionsButton, GTK_ALIGN_END)
+        gtk_widget_set_valign(optionsButton, GTK_ALIGN_START)
+        gtk_widget_set_size_request(optionsButton, 32, 32)
+        setAccessibleLabel(optionsButton, L10n.text(.token_options))
+        gtk_widget_set_tooltip_text(optionsButton, L10n.text(.token_options))
+        gtk_overlay_add_overlay(root.opaque, optionsButton)
+        setVisible(optionsButton, false)
+        onSignal(optionsButton, "clicked") { [weak self] in self?.onMenu?(nil, nil) }
         addClasses(root, ["wallet-item"])
 
         setDrawFunc(area) { [weak self] cr, width, height in
@@ -63,11 +75,13 @@ final class CardItem {
         gtk_drawing_area_set_content_height(area.cast(), size.height)
         setClass(button, "compact", on)
         identity.resize(compact: on)
+        gtk_widget_set_margin_top(optionsButton, Self.margin.top + 8)
+        gtk_widget_set_margin_end(optionsButton, Self.margin.end + Int32(Double(size.width) * 0.055))
         face.showsReader = !on && !face.carousel
         gtk_widget_queue_draw(area)
     }
 
-    func update(_ content: CardItemContent) {
+    func update(_ content: CardItemContent, enabled: Bool = true) {
         var next = content.face
         next.showsReader = !compact && !next.carousel
         if next != face {
@@ -78,5 +92,7 @@ final class CardItem {
         setAccessibleLabel(button, content.label)
         setAccessibleState(button, GTK_ACCESSIBLE_STATE_SELECTED, content.selected)
         gtk_widget_set_tooltip_text(button, content.tooltip)
+        setVisible(optionsButton, content.face.token != nil && content.selected)
+        setSensitive(optionsButton, enabled)
     }
 }

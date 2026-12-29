@@ -1,0 +1,137 @@
+{
+  "fixture": "Robolectric native graphics; fictional public certificate; no PIN, provider or hardware operation",
+  "nodes": [
+    {
+      "text": [],
+      "click": false,
+      "bounds": [
+        0,
+        0,
+        560,
+        506
+      ]
+    },
+    {
+      "text": [],
+      "click": false,
+      "bounds": [
+        0,
+        0,
+        560,
+        506
+      ]
+    },
+    {
+      "text": [],
+      "click": false,
+      "bounds": [
+        0,
+        0,
+        560,
+        506
+      ]
+    },
+    {
+      "text": [],
+      "click": false,
+      "bounds": [
+        0,
+        16,
+        560,
+        490
+      ]
+    },
+    {
+      "tag": "sign.cardDetails",
+      "text": [],
+      "click": true,
+      "bounds": [
+        0,
+        16,
+        560,
+        112
+      ]
+    },
+    {
+      "text": [
+        "Сведения о токене"
+      ],
+      "click": false,
+      "bounds": [
+        96,
+        33,
+        496,
+        96
+      ]
+    },
+    {
+      "tag": "sign.reread",
+      "text": [],
+      "click": true,
+      "bounds": [
+        0,
+        112,
+        560,
+        238
+      ]
+    },
+    {
+      "text": [
+        "Повторно считать токен"
+      ],
+      "click": false,
+      "bounds": [
+        96,
+        112,
+        536,
+        238
+      ]
+    },
+    {
+      "tag": "sign.tokenChangePin.notImplemented",
+      "text": [],
+      "click": true,
+      "bounds": [
+        0,
+        238,
+        560,
+        364
+      ]
+    },
+    {
+      "text": [
+        "Изменить PIN — Не реализовано"
+      ],
+      "click": false,
+      "bounds": [
+        96,
+        238,
+        536,
+        364
+      ]
+    },
+    {
+      "tag": "sign.tokenPinChangeHelp",
+      "text": [],
+      "click": true,
+      "bounds": [
+        0,
+        364,
+        560,
+        490
+      ]
+    },
+    {
+      "text": [
+        "Как изменить PIN-код"
+      ],
+      "click": false,
+      "bounds": [
+        96,
+        364,
+        536,
+        490
+      ]
+    }
+  ]
+}

@@ -23,7 +23,7 @@ internal sealed class CardWalletView : Grid
     private Face? _current;
     private LegacyCertificate? _refreshSelection;
     private ContextMenu? _picker;
-    private Button? _face;
+    private Button? _face, _tokenOptions;
     private string _state = "";
     private bool _busy, _needsChoice;
 
@@ -40,6 +40,8 @@ internal sealed class CardWalletView : Grid
             Choose(Array.IndexOf(_choices, _current) + (e.Key == Key.Left ? -1 : 1));
         };
     }
+
+    internal Action<Button>? TokenOptionsRequested { get; set; }
 
     internal LegacyCertificate? Selected => _current?.Connected;
     internal LegacyCardDetails? SavedPreview => _current?.Connected == null ? _current?.Details : null;
@@ -89,6 +91,8 @@ internal sealed class CardWalletView : Grid
     private void Render()
     {
         if (_picker != null) _picker.IsOpen = false;
+        if (_tokenOptions?.ContextMenu is { } tokenMenu) tokenMenu.IsOpen = false;
+        _tokenOptions = null;
         _picker = null;
         _face = null;
         Children.Clear();
@@ -174,8 +178,34 @@ internal sealed class CardWalletView : Grid
         AutomationProperties.SetAutomationId(_face, $"WalletCard{Math.Max(0, index) + 1}");
         AutomationProperties.SetName(_face, current == null ? label : Describe(current));
         AutomationProperties.SetItemStatus(_face, status);
-        SetColumn(_face, 1);
-        viewport.Children.Add(_face);
+        var faceHost = new Grid { MaxWidth = width, HorizontalAlignment = HorizontalAlignment.Stretch };
+        faceHost.Children.Add(_face);
+        if (sample.Connected?.Family != null)
+        {
+            // Separate sibling buttons keep the token face and its menu independently reachable by keyboard.
+            var options = Ui.Button("", () => { }, primary: true);
+            options.ToolTip = TextCatalog.Get("token_options");
+            options.Content = Ui.Icon("more", 19, Brushes.White);
+            options.Width = options.Height = 36;
+            options.Padding = new Thickness(0);
+            options.HorizontalAlignment = HorizontalAlignment.Right;
+            options.VerticalAlignment = VerticalAlignment.Bottom;
+            options.Margin = new Thickness(0, 0, 14, 14);
+            options.Background = Paint(0, 64);
+            options.Foreground = Brushes.White;
+            options.BorderBrush = Paint(0xFFFFFF, 64);
+            options.IsEnabled = !_busy && current?.Connected != null;
+            AutomationProperties.SetAutomationId(options, "TokenFaceOptions");
+            AutomationProperties.SetName(options, TextCatalog.Get("token_options"));
+            options.Click += (_, _) =>
+            {
+                if (ReferenceEquals(current, _current) && !_busy) TokenOptionsRequested?.Invoke(options);
+            };
+            _tokenOptions = options;
+            faceHost.Children.Add(options);
+        }
+        SetColumn(faceHost, 1);
+        viewport.Children.Add(faceHost);
     }
 
     private void OpenMenu()
@@ -485,11 +515,11 @@ internal sealed class CardWalletView : Grid
         Place(canvas, new Rectangle { Width = 356, Height = 1, Fill = Paint(white, 56) }, 22, H - 61);
         var dot = invalid ? 0xFFACAC : _busy || card == null ? 0xFFD16B : 0x65EDBE;
         Place(canvas, new Ellipse { Width = 9, Height = 9, Fill = Paint(dot) }, 22, H - 47);
-        Place(canvas, Label(status, 14, white, 339, true), 39, H - 52);
+        Place(canvas, Label(status, 14, white, 285, true), 39, H - 52);
         if (card != null)
         {
             var date = card.NotAfter.ToString("dd MM yyyy", CultureInfo.InvariantCulture);
-            Place(canvas, Label($"{Ui.Translate("Valabil până la")} {date}", 14, secondary, 356), 22, H - 29);
+            Place(canvas, Label($"{Ui.Translate("Valabil până la")} {date}", 14, secondary, 304), 22, H - 29);
         }
         return canvas;
     }

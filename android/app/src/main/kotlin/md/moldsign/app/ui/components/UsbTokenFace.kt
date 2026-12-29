@@ -8,7 +8,10 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.text.TextAutoSize
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.Usb
+import androidx.compose.material.icons.outlined.MoreHoriz
 import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
+import androidx.compose.material3.IconButtonDefaults
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
@@ -40,7 +43,7 @@ private val TokenMint = Color(0xFF65EDBE)
 
 /** One reader page for the physical token. The numbers below are relative to a 400 dp face. */
 @Composable
-fun UsbTokenFace(card: IdentityCardContent, modifier: Modifier = Modifier) {
+fun UsbTokenFace(card: IdentityCardContent, modifier: Modifier = Modifier, reserveOptions: Boolean = false) {
     val brand = requireNotNull(card.tokenBrand)
     BoxWithConstraints(
         Modifier.testTag("signing.token.face").then(modifier)
@@ -72,16 +75,17 @@ fun UsbTokenFace(card: IdentityCardContent, modifier: Modifier = Modifier) {
         fun font(value: Int) = with(density) { (unit * value).toSp() }
         val secondary = TextStyle(color = TokenSecondary, fontSize = font(14))
         Column(Modifier.fillMaxSize().padding(horizontal = unit * 22, vertical = unit * 21)) {
-            Row(Modifier.fillMaxWidth().height(unit * 60), verticalAlignment = Alignment.CenterVertically) {
+            Row(Modifier.fillMaxWidth().padding(end = if (reserveOptions) 44.dp else 0.dp).height(unit * 60), verticalAlignment = Alignment.CenterVertically) {
                 Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(unit * 2)) {
                     Text(brand.maker, style = secondary.copy(fontSize = font(12), letterSpacing = font(2),
                         fontWeight = FontWeight.Bold), maxLines = 1)
-                    Text(brand.product, style = TextStyle(color = Color.White, fontWeight = FontWeight.Bold),
-                        autoSize = TextAutoSize.StepBased(font(19), font(26)), maxLines = 1)
+                    Text(brand.product, modifier = Modifier.testTag("token.product"), style = TextStyle(color = Color.White, fontWeight = FontWeight.Bold),
+                        autoSize = TextAutoSize.StepBased(font(15), font(26)), maxLines = 1)
                 }
+                Spacer(Modifier.width(unit * 8))
                 val art = painterResource(brand.artwork)
                 Image(art, contentDescription = null,
-                    modifier = Modifier.padding(end = unit * 4).width(unit * 148)
+                    modifier = Modifier.padding(end = unit * 4).width(unit * (if (reserveOptions) 126 else 148)).testTag("token.artwork")
                         .aspectRatio(art.intrinsicSize.width / art.intrinsicSize.height).rotate(-10f))
             }
             Column(Modifier.fillMaxWidth().weight(1f), verticalArrangement = Arrangement.Center) {
@@ -135,6 +139,20 @@ fun UsbTokenFace(card: IdentityCardContent, modifier: Modifier = Modifier) {
                         maxLines = 2, overflow = TextOverflow.Ellipsis)
                 }
             }
+        }
+    }
+}
+
+/** A full-sized touch target stays outside the face's combined identity semantics. */
+@Composable
+internal fun TokenOptionsButton(enabled: Boolean, modifier: Modifier = Modifier, onClick: () -> Unit) {
+    IconButton(onClick = onClick, enabled = enabled,
+        modifier = modifier.size(48.dp).testTag("sign.cardOptions"),
+        colors = IconButtonDefaults.iconButtonColors(contentColor = Color.White,
+            disabledContentColor = Color.White.copy(alpha = .45f))) {
+        Box(Modifier.size(32.dp).background(Color(0xFF142751).copy(alpha = if (enabled) .65f else .35f), CircleShape)
+            .border(1.dp, Color.White.copy(alpha = .28f), CircleShape), contentAlignment = Alignment.Center) {
+            Icon(Icons.Outlined.MoreHoriz, stringResource(R.string.token_options), Modifier.size(20.dp))
         }
     }
 }

@@ -831,6 +831,14 @@ enum L10n {
         case status_devices_count
         case status_reading_device
         case status_connect_device
+        case token_pin_change_not_implemented
+        case token_options
+        case token_pin_scope_native
+        case token_pin_scope_client
+        case token_device_options
+        case token_connected_devices_title
+        case token_connected_devices_empty
+        case token_pin_not_checked
     }
     static var language: String?
     static func text(_ key: Key) -> String {
@@ -4979,6 +4987,46 @@ enum L10n {
     "ro": "Conectează un cititor de carduri sau un token USB",
     "en": "Connect a card reader or USB token",
     "ru": "Подключите картридер или USB-токен"
+  },
+  "token_pin_change_not_implemented": {
+    "ro": "Schimbă PIN-ul — Neimplementat",
+    "en": "Change PIN — Not implemented",
+    "ru": "Изменить PIN — Не реализовано"
+  },
+  "token_options": {
+    "ro": "Opțiuni token",
+    "en": "Token options",
+    "ru": "Параметры токена"
+  },
+  "token_pin_scope_native": {
+    "en": "Built-in signing",
+    "ro": "Semnare integrată",
+    "ru": "Встроенное подписание"
+  },
+  "token_pin_scope_client": {
+    "en": "Installed client",
+    "ro": "Client instalat",
+    "ru": "Установленный клиент"
+  },
+  "token_device_options": {
+    "en": "Device options",
+    "ro": "Opțiuni dispozitiv",
+    "ru": "Параметры устройства"
+  },
+  "token_connected_devices_title": {
+    "en": "Connected USB tokens",
+    "ro": "Tokenuri USB conectate",
+    "ru": "Подключённые USB-токены"
+  },
+  "token_connected_devices_empty": {
+    "en": "Connect a USB token to see it here.",
+    "ro": "Conectează un token USB pentru a-l vedea aici.",
+    "ru": "Подключите USB-токен, чтобы увидеть его здесь."
+  },
+  "token_pin_not_checked": {
+    "en": "Not checked",
+    "ro": "Neverificat",
+    "ru": "Не проверен"
   }
 }
 """#.utf8)

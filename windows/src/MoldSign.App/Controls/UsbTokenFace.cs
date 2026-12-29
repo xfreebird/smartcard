@@ -144,19 +144,23 @@ internal sealed class UsbTokenFace : Grid
         ToolTipService.SetToolTip(issuer, token.Issuer);
         var label = Text(token.IssuerLabel, small, Secondary);
         issuer.MaxWidth = Math.Max(1, ContentWidth - NaturalWidth(label) - 6);
-        return new StackPanel
+        var group = new StackPanel { Width = ContentWidth, Spacing = 4 };
+        group.Children.Add(name);
+        if (!string.IsNullOrWhiteSpace(token.Organization))
         {
-            Spacing = 4,
-            Children =
-            {
-                name, new StackPanel { Orientation = Orientation.Horizontal, Spacing = 6, Children = { label, issuer } },
-            },
-        };
+            var organization = Text(token.Organization, small, bold: true);
+            ToolTipService.SetToolTip(organization, token.Organization);
+            group.Children.Add(organization);
+        }
+        group.Children.Add(new StackPanel { Orientation = Orientation.Horizontal, Spacing = 6, Children = { label, issuer } });
+        // A company is its own line. Bound the full group so two holder lines never collide with the footer.
+        return new Viewbox { MaxWidth = ContentWidth, MaxHeight = 86, Stretch = Stretch.Uniform,
+            StretchDirection = StretchDirection.DownOnly, Child = group };
     }
 
     private static Border Footer(IdentityCardContent item, UsbTokenContent token, double small)
     {
-        var row = new Grid { VerticalAlignment = VerticalAlignment.Center, RowSpacing = 4 };
+        var row = new Grid { VerticalAlignment = VerticalAlignment.Center, RowSpacing = 4, Margin = new Thickness(0, 0, 48, 0) };
         row.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
         row.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
 
@@ -164,6 +168,7 @@ internal sealed class UsbTokenFace : Grid
         var status = Text(pending ? item.Reader ?? "" : item.StatusText, small, bold: !pending);
         status.TextWrapping = pending ? TextWrapping.Wrap : TextWrapping.NoWrap;
         status.MaxLines = pending ? 2 : 1;
+        ToolTipService.SetToolTip(status, status.Text);
         var left = new Grid { ColumnSpacing = 8 };
         left.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
         left.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
@@ -184,6 +189,7 @@ internal sealed class UsbTokenFace : Grid
         if (token.ExpiryDate is { } date)
         {
             var full = Text($"{token.ValidUntilLabel} {date}", small, Secondary);
+            ToolTipService.SetToolTip(full, full.Text);
             Grid.SetRow(full, 1);
             row.Children.Add(full);
         }

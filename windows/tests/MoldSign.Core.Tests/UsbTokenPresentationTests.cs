@@ -198,4 +198,18 @@ public sealed class UsbTokenPresentationTests
         Assert.DoesNotContain("card", ready, StringComparison.OrdinalIgnoreCase);
         Assert.Equal("Ready to sign", UsbTokenPresentation.ReadyLabel(s_first with { CommonName = " " }, _ => "Ready to sign"));
     }
+    [Fact]
+    public void Holder_and_organization_are_separate_fields_without_changing_the_shared_expiry()
+    {
+        var certificate = s_first with { Organization = "Fictional organization with a long name" };
+        var wallet = new CardWallet();
+        var card = Assert.Single(wallet.Apply([new("USB", SlotState.Card, 1)]));
+        Assert.True(wallet.CompleteRead(card, certificate));
+        var face = UsbTokenPresentation.Face(wallet.Selected, key => key)!;
+        Assert.Equal(certificate.CommonName, face.Holder);
+        Assert.Equal(certificate.OrganizationName, face.Organization);
+        Assert.DoesNotContain("\n", face.Holder!);
+        Assert.Equal(CardExpiry.Of(certificate, null).Date, face.ExpiryDate);
+    }
+
 }

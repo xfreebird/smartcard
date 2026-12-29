@@ -865,4 +865,11 @@ eSemnBun</value></data>
   <data name="Token_PinStorageUnavailable" xml:space="preserve"><value>Защищённое хранилище PIN-кодов недоступно. Введите PIN-код для этого запроса; он не будет сохранён.</value></data>
   <data name="Token_DownloadSafeNet" xml:space="preserve"><value>Загрузки SafeNet · GlobalSign</value></data>
   <data name="Token_DownloadCryptoMate" xml:space="preserve"><value>Загрузки CryptoMate64 · STISC</value></data>
+  <data name="Token_PinChangeNotImplemented" xml:space="preserve"><value>Изменить PIN — Не реализовано</value></data>
+  <data name="Token_PinScopeNative" xml:space="preserve"><value>Встроенное подписание</value></data>
+  <data name="Token_PinScopeClient" xml:space="preserve"><value>Установленный клиент</value></data>
+  <data name="Token_DeviceOptions" xml:space="preserve"><value>Параметры устройства</value></data>
+  <data name="Token_ConnectedDevicesTitle" xml:space="preserve"><value>Подключённые USB-токены</value></data>
+  <data name="Token_ConnectedDevicesEmpty" xml:space="preserve"><value>Подключите USB-токен, чтобы увидеть его здесь.</value></data>
+  <data name="Token_PinNotChecked" xml:space="preserve"><value>Не проверен</value></data>
 </root>

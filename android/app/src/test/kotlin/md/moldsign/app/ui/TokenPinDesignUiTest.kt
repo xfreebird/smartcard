@@ -246,6 +246,7 @@ class TokenPinDesignUiTest : AppUiTest() {
             navigate("settings")
             clickTag("settings.usbTokens")
             awaitTag("saved_token_${signature.pinAccountId}")
+            tag("saved_token_${signature.pinAccountId}").performScrollTo()
             drawAll()
             capture("token-management", tag("usb_tokens").fetchSemanticsNode())
             clickTag("saved_token_remove_${signature.pinAccountId}")

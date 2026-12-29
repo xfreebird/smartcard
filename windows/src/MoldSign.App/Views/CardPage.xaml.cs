@@ -30,6 +30,7 @@ public sealed partial class CardPage : Page
     /// <summary>"Change PIN" was pressed: a dialog too, so the host closes first and opens it.</summary>
     internal event EventHandler<CardPinChangeTarget>? ChangePinRequested;
     private CardPinChangeTarget? _pinChangeTarget;
+    internal event EventHandler? TokenSettingsRequested;
 
     /// <summary>The photo and details of the card shown were asked for; the host closes this dialog and opens that window.</summary>
     internal event EventHandler<CardDetailsTarget>? DetailsRequested;
@@ -42,6 +43,8 @@ public sealed partial class CardPage : Page
     public CardPage()
     {
         InitializeComponent();
+        Wallet.TokenOptionsFactory = () => TokenFaceMenu.Create(State.SelectedReader,
+            () => CertificateProperties.StartBringIntoView(), () => TokenSettingsRequested?.Invoke(this, EventArgs.Empty));
         ForgetPinLabel.Text = Loc.Get("CardForgetPin/Content");
         ChangePinLabel.Text = Loc.Get("PinChange_Title");
         ForgetPinButton.IsEnabled = !App.Current.Services.IsDemo;
@@ -115,7 +118,7 @@ public sealed partial class CardPage : Page
         ValidityText.Text = certificate is null
             ? "—"
             : string.Create(CultureInfo.CurrentCulture,
-                $"{certificate.NotBefore.ToLocalTime():dd.MM.yyyy} – {certificate.NotAfter.ToLocalTime():dd.MM.yyyy}");
+                $"{certificate.NotBefore.ToLocalTime():dd MM yyyy} – {certificate.NotAfter.ToLocalTime():dd MM yyyy}");
         SerialText.Text = certificate?.SerialNumber ?? "—";
         Sha1Text.Text = certificate?.Sha1 ?? "—";
         ReaderText.Text = phone is not null ? (phone.Phone.Length > 0 ? phone.Phone : "—") : State.SelectedReader ?? "—";

@@ -28,6 +28,9 @@ struct USBTokenContent {
 struct USBTokenFace: View {
     let token: USBTokenContent
     let width: CGFloat
+    /// The owning screen supplies the menu, separately from the card's combined
+    /// accessibility label. Keep the product artwork clear of its hit target.
+    var reservesOptions = false
 
     // The screens also run inside an isolated test bundle, outside the application.
     private final class Artwork {}
@@ -54,7 +57,7 @@ struct USBTokenFace: View {
                 if let artwork = token.artwork {
                     Image(artwork, bundle: Self.artworkBundle)
                         .resizable().scaledToFit()
-                        .frame(width: 148 * scale)
+                        .frame(width: (reservesOptions ? 120 : 148) * scale)
                         .rotationEffect(.degrees(-10))
                         .shadow(color: .black.opacity(0.32), radius: 4 * scale, y: 4 * scale)
                         .padding(.trailing, 4 * scale)
@@ -65,6 +68,7 @@ struct USBTokenFace: View {
                         .background(.white.opacity(0.13), in: Circle())
                 }
             }
+            .padding(.trailing, reservesOptions ? 40 : 0)
             .frame(height: 60 * scale)
             VStack(alignment: .leading, spacing: 5 * scale) {
                 if let certificate = token.selection {
@@ -95,25 +99,19 @@ struct USBTokenFace: View {
             }
             .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .leading)
             Rectangle().fill(.white.opacity(0.22)).frame(height: 1)
-            HStack(spacing: 8 * scale) {
+            Group {
                 if let certificate = token.selection {
-                    Circle().fill(Color(rgb: certificate.busy ? 0xFFD16B : 0x65EDBE))
-                        .frame(width: 9 * scale, height: 9 * scale)
-                    Text(verbatim: certificate.status)
-                        .fontWeight(.semibold)
-                    Spacer(minLength: 4)
-                    // Preserve the entire date when longer translations share a narrow footer.
+                    // Measure the whole footer before shortening its date label.
+                    // The compact variant still keeps every date digit visible.
                     ViewThatFits(in: .horizontal) {
-                        Text(verbatim: certificate.expiry).fixedSize()
-                        HStack(spacing: 5 * scale) {
-                            Image(systemName: "calendar")
-                            Text(verbatim: certificate.expiryDate)
-                        }
+                        footer(certificate, compact: false)
+                        footer(certificate, compact: true)
                     }
-                    .monospacedDigit().foregroundStyle(secondaryInk)
                 } else {
-                    Image(systemName: "cable.connector")
-                    Text(verbatim: token.reader)
+                    HStack(spacing: 8 * scale) {
+                        Image(systemName: "cable.connector")
+                        Text(verbatim: token.reader)
+                    }
                 }
             }
             .font(.system(size: max(11, 14 * scale)))
@@ -147,5 +145,30 @@ struct USBTokenFace: View {
         .accessibilityLabel(token.accessibilityLabel)
         .accessibilityValue(token.selection?.status ?? "")
         .accessibilityIdentifier("signing.token.face")
+    }
+
+    private func footer(_ certificate: USBTokenContent.Selection, compact: Bool) -> some View {
+        HStack(spacing: 8 * scale) {
+            Circle().fill(Color(rgb: certificate.busy ? 0xFFD16B : 0x65EDBE))
+                .frame(width: 9 * scale, height: 9 * scale)
+            Text(verbatim: certificate.status)
+                .fontWeight(.semibold)
+                .lineLimit(1).minimumScaleFactor(0.75)
+                .fixedSize(horizontal: !compact, vertical: false)
+            Spacer(minLength: 4)
+            Group {
+                if compact {
+                    HStack(spacing: 5 * scale) {
+                        Image(systemName: "calendar")
+                        Text(verbatim: certificate.expiryDate)
+                    }
+                } else {
+                    Text(verbatim: certificate.expiry)
+                }
+            }
+            .monospacedDigit().foregroundStyle(secondaryInk)
+            .fixedSize()
+            .layoutPriority(1)
+        }
     }
 }

@@ -204,14 +204,18 @@ internal fun TokenCertificatePicker(vm: MainViewModel, card: WalletCard, enabled
 
 @Composable
 fun ChoiceRow(icon: androidx.compose.ui.graphics.vector.ImageVector, title: String, modifier: Modifier = Modifier,
-              caption: String? = null, enabled: Boolean = true, onClick: () -> Unit) {
+              caption: String? = null, enabled: Boolean = true, captionColor: Color? = null, captionAfterTitle: Boolean = false, onClick: () -> Unit) {
     Surface(onClick = onClick, enabled = enabled, color = Color.Transparent, modifier = modifier.fillMaxWidth()) {
         Row(Modifier.padding(18.dp).heightIn(min = 28.dp), verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(14.dp)) {
             Icon(icon, null, Modifier.size(24.dp), tint = MaterialTheme.colorScheme.primary)
             Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
-                if (caption != null) Text(caption, style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                Text(title, style = MaterialTheme.typography.bodyLarge, fontWeight = FontWeight.Medium)
+                if (caption != null && !captionAfterTitle) Text(caption, style = MaterialTheme.typography.labelMedium,
+                    color = captionColor ?: MaterialTheme.colorScheme.onSurfaceVariant)
+                Text(title, style = MaterialTheme.typography.bodyLarge, fontWeight = FontWeight.Medium,
+                    color = MaterialTheme.colorScheme.onSurface)
+                if (caption != null && captionAfterTitle) Text(caption, style = MaterialTheme.typography.bodyMedium,
+                    color = captionColor ?: MaterialTheme.colorScheme.onSurfaceVariant)
             }
             Icon(Icons.AutoMirrored.Outlined.KeyboardArrowRight, null, Modifier.size(18.dp), tint = MaterialTheme.colorScheme.onSurfaceVariant)
         }

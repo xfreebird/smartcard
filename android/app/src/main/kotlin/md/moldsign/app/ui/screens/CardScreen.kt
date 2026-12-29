@@ -6,6 +6,7 @@ import androidx.compose.material.icons.outlined.*
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
@@ -14,6 +15,7 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import md.moldsign.app.R
 import md.moldsign.app.presentation.MainViewModel
 import md.moldsign.app.ui.components.ConnectionGuide
+import md.moldsign.app.ui.components.TokenOptionsButton
 import md.moldsign.core.WalletCard
 import md.moldsign.core.CertificateSummary
 
@@ -44,7 +46,7 @@ internal fun CardPinChangeAction(vm: MainViewModel, certificate: CertificateSumm
 /** The selected card owns secondary actions; changing a PIN is never a primary signing control. */
 @Composable
 internal fun SigningCardOptions(vm: MainViewModel, certificate: CertificateSummary?, enabled: Boolean,
-                                onOpenTokenPins: () -> Unit = {}, onDetails: () -> Unit) {
+                                onOpenTokenPins: () -> Unit = {}, onTokenFace: Boolean = false, modifier: Modifier = Modifier, onDetails: () -> Unit) {
     val cards by vm.signCards.collectAsStateWithLifecycle()
     val reader = cards.selected.reader
     val token = certificate?.isUsbToken == true || reader?.choices?.any { it.isUsbToken } == true
@@ -52,15 +54,17 @@ internal fun SigningCardOptions(vm: MainViewModel, certificate: CertificateSumma
         certificate != null && it.certificate?.sha1Hex == certificate.sha1Hex &&
             it.certificate?.der.contentEquals(certificate.der) && vm.isCurrentPinChangeCard(it)
     }
-    var expanded by remember(certificate?.sha1Hex, reader?.generation) { mutableStateOf(false) }
+    var expanded by remember(certificate?.sha1Hex, reader?.readerId, reader?.generation, enabled) { mutableStateOf(false) }
     var changing by remember { mutableStateOf<WalletCard?>(null) }
     var tokenHelp by remember { mutableStateOf<CertificateSummary?>(null) }
     changing?.let { ChangePinSheet(vm, it, selected = it == target, idle = enabled) { changing = null } }
     tokenHelp?.let { TokenPinChangeHelp(it, onDismiss = { tokenHelp = null }, onManageSavedPins = onOpenTokenPins) }
-    if (certificate != null || reader != null) Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End) {
+    if (certificate != null || reader != null) Box(
+        modifier = modifier.then(if (onTokenFace) Modifier else Modifier.fillMaxWidth()), contentAlignment = Alignment.TopEnd) {
         Box {
-            IconButton(onClick = { expanded = true }, enabled = enabled, modifier = Modifier.testTag("sign.cardOptions")) {
-                Icon(Icons.Outlined.MoreVert, stringResource(if (token) R.string.token_options else R.string.card_options))
+            if (onTokenFace) TokenOptionsButton(enabled = enabled, onClick = { expanded = true })
+            else IconButton(onClick = { expanded = true }, enabled = enabled, modifier = Modifier.testTag("sign.cardOptions")) {
+                Icon(Icons.Outlined.MoreHoriz, stringResource(if (token) R.string.token_options else R.string.card_options))
             }
             DropdownMenu(expanded = expanded, onDismissRequest = { expanded = false }) {
                 if (certificate != null) DropdownMenuItem(
@@ -75,6 +79,10 @@ internal fun SigningCardOptions(vm: MainViewModel, certificate: CertificateSumma
                     text = { Text(stringResource(R.string.pin_change_title)) },
                     leadingIcon = { Icon(Icons.Outlined.Password, null) }, enabled = enabled,
                     onClick = { expanded = false; changing = target }, modifier = Modifier.testTag("sign.changePin"))
+                if (token) DropdownMenuItem(
+                    text = { Text(stringResource(R.string.token_pin_change_not_implemented)) },
+                    leadingIcon = { Icon(Icons.Outlined.Password, null) }, enabled = false,
+                    onClick = {}, modifier = Modifier.testTag("sign.tokenChangePin.notImplemented"))
                 if (certificate?.tokenPinHelpIdentity != null) DropdownMenuItem(
                     text = { Text(stringResource(R.string.token_pin_change_help_title)) },
                     leadingIcon = { Icon(Icons.Outlined.HelpOutline, null) }, enabled = enabled,

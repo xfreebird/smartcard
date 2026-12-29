@@ -44,6 +44,7 @@ public sealed partial class CardWallet : UserControl
     private bool _rendering;
     private bool _alignSelection;
     private bool _pointerOverCard;
+    private MenuFlyout? _tokenMenu;
 
     public CardWallet()
     {
@@ -121,6 +122,8 @@ public sealed partial class CardWallet : UserControl
     public double ExpandedExtraHeight => 0;
     public event EventHandler? ExpandedChanged;
     public event EventHandler? CardActivated;
+    /// <summary>The Sign page supplies its identity-bound actions. Other surfaces use the shared token menu.</summary>
+    internal Func<MenuFlyout?>? TokenOptionsFactory { get; set; }
     public void Collapse() { }
 
     protected override Size MeasureOverride(Size availableSize)
@@ -151,6 +154,8 @@ public sealed partial class CardWallet : UserControl
     {
         if (_width <= 0) return;
         _rendering = true;
+        _tokenMenu?.Hide();
+        _tokenMenu = null;
         AutomationProperties.SetName(_previous, Wallet.PreviousLabel);
         AutomationProperties.SetName(_next, Wallet.NextLabel);
         ToolTipService.SetToolTip(_previous, Wallet.PreviousLabel);
@@ -195,11 +200,39 @@ public sealed partial class CardWallet : UserControl
                 if (item.IsSelected || !item.IsCard) CardActivated?.Invoke(this, EventArgs.Empty);
                 else Select(item);
             };
-            _cards.Children.Add(new Grid
+            var page = new Grid { Width = _pageWidth, Children = { button } };
+            if (item.Token is not null && item.IsSelected)
             {
-                Width = _pageWidth,
-                Children = { button },
-            });
+                // A sibling of the wallet button, never a nested interactive element. The footer reserves its space.
+                var options = new Button
+                {
+                    Content = new FontIcon { Glyph = "\uE712", FontSize = 17 }, Width = 36, Height = 36,
+                    HorizontalAlignment = HorizontalAlignment.Right, VerticalAlignment = VerticalAlignment.Bottom,
+                    Margin = new Thickness(0, 0, (_pageWidth - _width) / 2 + _width * 0.035, Pad + _width * 0.035),
+                    Padding = new Thickness(0), CornerRadius = new CornerRadius(18),
+                    Foreground = new SolidColorBrush(Microsoft.UI.Colors.White),
+                    Background = new SolidColorBrush(Color.FromArgb(64, 0, 0, 0)),
+                    IsEnabled = item.Tone != CardStatusTone.Busy && item.Token.Holder is not null,
+                };
+                options.Resources["ButtonBackgroundPointerOver"] = new SolidColorBrush(Color.FromArgb(220, 20, 39, 81));
+                options.Resources["ButtonBackgroundPressed"] = new SolidColorBrush(Color.FromArgb(240, 20, 39, 81));
+                options.Resources["ButtonForegroundPointerOver"] = new SolidColorBrush(Microsoft.UI.Colors.White);
+                options.Resources["ButtonForegroundPressed"] = new SolidColorBrush(Microsoft.UI.Colors.White);
+                AutomationProperties.SetAutomationId(options, "TokenFaceOptions");
+                AutomationProperties.SetName(options, Services.Loc.Get("token_options"));
+                ToolTipService.SetToolTip(options, Services.Loc.Get("token_options"));
+                options.Click += (_, _) =>
+                {
+                    // Re-resolve the live menu on activation. Wallet refreshes and swipes cannot reuse an old one.
+                    if (!Wallet.Items.Any(live => ReferenceEquals(live, item) && live.IsSelected)) return;
+                    var menu = TokenOptionsFactory is { } custom ? custom()
+                        : Services.TokenFaceMenu.Create(item.Reader);
+                    _tokenMenu = menu;
+                    menu?.ShowAt(options);
+                };
+                page.Children.Add(options);
+            }
+            _cards.Children.Add(page);
         }
         _navigation.Visibility = Wallet.CardCount > 1 ? Visibility.Visible : Visibility.Collapsed;
         _navigation.Children.Clear();

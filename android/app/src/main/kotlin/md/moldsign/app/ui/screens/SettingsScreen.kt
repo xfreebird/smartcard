@@ -58,6 +58,7 @@ fun SettingsScreen(vm: MainViewModel, enabled: Boolean, page: String, onPageChan
                 SettingsDivider()
                 ChoiceRow(Icons.Outlined.Usb, stringResource(R.string.token_native_title),
                     caption = stringResource(R.string.token_settings_detail),
+                    captionColor = MaterialTheme.colorScheme.onSurface, captionAfterTitle = true,
                     onClick = { onPageChange("tokens") }, modifier = Modifier.testTag("settings.usbTokens"))
                 if (!vm.demoMode) {
                     SettingsDivider()

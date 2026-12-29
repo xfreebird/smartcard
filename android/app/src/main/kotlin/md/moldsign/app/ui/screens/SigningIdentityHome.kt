@@ -145,7 +145,13 @@ internal fun SigningIdentityHome(vm: MainViewModel, nfc: Boolean, idle: Boolean,
                 }
                 BoxWithConstraints(Modifier.fillMaxWidth()) {
                     if (face.usbStatus != null) UsbStatusFace(face, tap.semantics { contentDescription = label })
-                    else if (face.tokenBrand != null) UsbTokenFace(face, tap.semantics { contentDescription = label })
+                    else if (face.tokenBrand != null) {
+                        UsbTokenFace(face, tap.semantics { contentDescription = label }, reserveOptions = !nfc)
+                        if (!nfc && active) SigningCardOptions(vm, certificate, enabled, onOpenTokenPins,
+                            onTokenFace = true, modifier = Modifier.align(Alignment.TopEnd).padding(4.dp)) {
+                            tokenDetails = certificate
+                        }
+                    }
                     else IdCardFace(face, showReader = !face.savedCopy && maxWidth >= 330.dp,
                         reserveDisclosure = action,
                         modifier = tap.semantics { contentDescription = label }
@@ -170,7 +176,7 @@ internal fun SigningIdentityHome(vm: MainViewModel, nfc: Boolean, idle: Boolean,
                     modifier = Modifier.testTag("sign.insertCard"))
             }
         }
-        if (!nfc) SigningCardOptions(vm, selected, enabled, onOpenTokenPins) {
+        if (!nfc && selected?.isUsbToken != true && cards.selected.reader?.choices?.any { it.isUsbToken } != true) SigningCardOptions(vm, selected, enabled, onOpenTokenPins) {
             if (selected?.isUsbToken == true) tokenDetails = selected else open()
         }
     }

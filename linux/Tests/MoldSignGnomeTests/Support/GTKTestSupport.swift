@@ -20,6 +20,11 @@ enum GTKTest {
         setenv("GTK_USE_PORTAL", "0", 0)
         guard gtk_init_check() != 0 else { return false }
         adw_init()
+        // Screenshot fixtures construct widgets without MoldSignApp startup.
+        // Match the shipped styling before capture, leaving ordinary tests alone.
+        if ProcessInfo.processInfo.environment["MSIGN_UI_EVIDENCE_DIR"] != nil {
+            installCSS(Style.css)
+        }
         return true
     }()
 

@@ -76,6 +76,98 @@ final class TokenSettingsFixtureTests: XCTestCase {
         return (model, certificate)
     }
 
+    /// Mount the production selector, including its native Menu button, with no
+    /// reader. A hosted bitmap captures the closed face, not an opened system menu.
+    func testTokenFaceOptionsAndCompactDatesFixtures() async throws {
+        let (model, _) = try fixture()
+        let expiry = try XCTUnwrap(Calendar(identifier: .gregorian).date(from:
+            DateComponents(year: 2027, month: 12, day: 29, hour: 12)))
+        let longHolder = "Alexandru Constantin Popescu-Dumitrescu"
+        let longOrganization = "Centrul pentru servicii și documente electronice"
+        let certificates = [true, false].map { epass in
+            SigningService.CertificateSummary(der: Data(epass ? [1] : [2]), holder: longHolder,
+                subjectDN: "O=\(longOrganization)", issuer: "", issuerName: "MDQSign",
+                serialDecimal: "1", sha1Hex: String(repeating: epass ? "a" : "b", count: 40),
+                notAfter: expiry, organization: longOrganization, isEPass2003: epass, isIDPrime: !epass)
+        }
+        #if os(macOS)
+        model.selectSigningSource(.reader)
+        #else
+        model.selectSigningMethod(.reader)
+        #endif
+        for certificate in certificates {
+            let slot = CardSlot(reader: certificate.isEPass2003 ? "Fixture ePass2003" : "Fixture SafeNet",
+                                generation: 1, certificate: certificate)
+            model.cards = [slot]
+            model.selectedReaderName = slot.reader
+            model.status = .ready(reader: slot.reader, holder: certificate.holder, validUntil: expiry)
+            for language in ["en", "ro", "ru"] {
+                AppPreferencesStore.defaults.set(language, forKey: "appLanguage")
+                for width in [CGFloat(288), 400] {
+                    let content = CardSelector(size: width == 288 ? .compact : .large)
+                    let family = certificate.isEPass2003 ? "epass" : "safenet"
+                    #if os(iOS)
+                    // The native hosted window retains the phone safe area.
+                    // Leave it room instead of clipping the bottom of the face.
+                    let height = width / IDCardFace.ratio + 100
+                    #else
+                    let height = width / IDCardFace.ratio + 24
+                    #endif
+                    try await capture(content, model: model,
+                        name: "token-face-options-\(family)-\(Int(width))-\(language)",
+                        size: CGSize(width: width + 8, height: height))
+                    XCTAssertEqual(model.selectedCard, slot)
+                    XCTAssertEqual(certificate.signingExpiryDate, "29 12 2027")
+                    XCTAssertFalse(model.canChangeCardPIN(for: slot))
+                }
+            }
+        }
+        XCTAssertNil(model.pinRequest)
+        XCTAssertNil(model.consentRequest)
+    }
+
+    func testSavedTokenPINRowsReadabilityFixtures() async throws {
+        let (model, certificate) = try fixture()
+        let store = SavedTokenIdentityStore(defaults: AppPreferencesStore.defaults)
+        var entries: [SavedTokenIdentityStore.Entry] = [
+            .init(certificateDER: certificate.der, family: .ePass2003, signaturePIN: false),
+            .init(certificateDER: certificate.der, family: .idPrime, signaturePIN: true, verified: true)
+        ]
+        #if os(macOS)
+        entries.append(.init(certificateDER: certificate.der, family: .sacMPass, signaturePIN: false))
+        #endif
+        for entry in entries {
+            XCTAssertTrue(store.remember(entry))
+            try model.vault.save("fixture-only", certID: entry.id)
+        }
+        XCTAssertEqual(Set(model.savedTokenEntries.map(\.id)), Set(entries.map(\.id)))
+        for language in ["en", "ro", "ru"] {
+            AppPreferencesStore.defaults.set(language, forKey: "appLanguage")
+            for dark in [false, true] {
+                AppPreferencesStore.defaults.set(dark ? "dark" : "light", forKey: "appTheme")
+                let appearance: ColorScheme = dark ? .dark : .light
+                let name = "saved-token-list-\(language)-\(dark ? "dark" : "light")"
+                let rows = Form {
+                    Section(L10n.text(.token_support_section)) { NativeTokenSupportSettings() }
+                    Section(L10n.text(.token_saved_pins_title)) { SavedTokenPINRows() }
+                }.formStyle(.grouped)
+                #if os(macOS)
+                try await capture(rows, model: model, name: name, size: CGSize(width: 480, height: 900), appearance: appearance)
+                try await capture(MacSavedCardsView(), model: model, name: "token-settings-entry-\(language)-\(dark ? "dark" : "light")",
+                                  size: CGSize(width: 480, height: 420), appearance: appearance)
+                #else
+                try await capture(rows, model: model, name: name, size: CGSize(width: 375, height: 960), appearance: appearance)
+                try await capture(MobileSettingsView(), model: model, name: "token-settings-entry-\(language)-\(dark ? "dark" : "light")",
+                                  size: CGSize(width: 375, height: 900), appearance: appearance)
+                #endif
+                XCTAssertEqual(Set(model.savedTokenEntries.map(\.id)), Set(entries.map(\.id)))
+            }
+        }
+        XCTAssertTrue(model.cards.isEmpty)
+        XCTAssertNil(model.pinRequest)
+        XCTAssertNil(model.consentRequest)
+    }
+
     #if os(macOS)
     func testMacSidebarAndInstalledClientChoices() async throws {
         let (model, certificate) = try fixture()
@@ -232,12 +324,13 @@ final class TokenSettingsFixtureTests: XCTestCase {
         #endif
     }
 
-    private func capture(_ content: some View, model: AppModel, name: String, size: CGSize) async throws {
+    private func capture(_ content: some View, model: AppModel, name: String, size: CGSize,
+                         appearance: ColorScheme = .light) async throws {
         // The hosted fixture models an active foreground presentation; production
         // persistence still remains disabled by the no-hardware/identity-offline gate.
-        let root = content.environment(model).environment(\.colorScheme, .light)
+        let root = content.environment(model).environment(\.colorScheme, appearance)
             .environment(\.scenePhase, .active).appPreferences()
-            .frame(width: size.width, height: size.height).background(Color.white)
+            .frame(width: size.width, height: size.height).background(appearance == .dark ? Color.black : Color.white)
         #if os(macOS)
         let host = NSHostingView(rootView: root)
         host.sizingOptions = []

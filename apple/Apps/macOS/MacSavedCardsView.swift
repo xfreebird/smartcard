@@ -22,8 +22,7 @@ struct MacSavedCardsView: View {
                     deviceRow(.settings_connected, detail: .settings_connected_hint,
                               icon: "cable.connector", id: "settings.card") { showsConnected = true }
                     Divider().padding(.leading, 40)
-                    deviceRow(.token_native_title, detail: .token_settings_detail,
-                              icon: "key.horizontal", id: "settings.tokens") { showsTokens = true }
+                    USBTokenSettingsEntry { showsTokens = true }.padding(.vertical, 8)
                     if model.phoneSigner.phone != nil {
                         Divider()
                         PhoneSignerSettingsRow().padding(.vertical, 12)

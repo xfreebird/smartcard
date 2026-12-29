@@ -904,7 +904,8 @@ final class AppController {
             return tokenPIN == nil || (self.readers.tokenSettingsRevision == revision && tokenPIN?.enabled(in: self.settings) == true)
         }
         guard current() else { return completion(nil) }
-        // Installed clients retain fresh manual entry and never access native-token or eID accounts.
+        // Any future non-storable role must use fresh manual entry. Supported providers have
+        // their own account, isolated from native-token and eID credentials.
         if let tokenPIN, !tokenPIN.supportsSavedPIN {
             guard let ask = askPIN else { return completion(nil) }
             let request = PinRequest(holder: holder, purpose: purpose, attemptsLeft: nil, canRemember: false,
@@ -951,7 +952,7 @@ final class AppController {
                     self.vaultProblem = self.vaultProblem ?? L10n.text(.linux_keyring_unavailable)
                 }
                 let request = PinRequest(holder: holder, purpose: purpose, attemptsLeft: tokenPIN == nil ? self.lastAttemptsLeft : nil,
-                                         canRemember: allowRemember,
+                                         canRemember: allowRemember && (tokenPIN != nil || self.vaultProblem == nil),
                                          vaultProblem: allowRemember ? self.vaultProblem : nil,
                                          fromBrowser: fromBrowser, tokenPIN: tokenPIN,
                                          certificateFingerprint: certificateFingerprint)
@@ -1319,8 +1320,9 @@ final class AppController {
             if let card {
                 self.obtainPIN(certID: cert.linuxPINCredentialID, holder: signingIdentity, tokenPIN: PinRequest.TokenPIN(cert),
                                purpose: cert.isUSBToken ? signingIdentity + "\n" + purpose : purpose,
-                               confirmStored: (L10n.text(.token_use_saved_pin_title),
-                                   localized(.token_use_saved_pin_detail, signingIdentity, purpose)), allowRemember: true,
+                               confirmStored: cert.isUSBToken ? (L10n.text(.token_use_saved_pin_title),
+                                   localized(.token_use_saved_pin_detail, signingIdentity, purpose)) : nil,
+                               allowRemember: cert.isUSBToken,
                                isCurrent: { authorized() && nativePINPermit?.isCurrent != false }) { entry in
                     guard let entry, authorized(), nativePINPermit?.isCurrent != false else {
                         finish(0, AgentSigningError.cancelled); return
@@ -1934,7 +1936,7 @@ final class AppController {
         }
         if request.usesIDPrimeMPassProvider {
             // The core marks only its exact public-interface MPass operation. Recheck the app's
-            // permission and identity before consent; this path never reads or mutates PIN storage.
+            // permission and identity before consent. Any saved PIN uses the separate SAC account.
             guard service.safeNetMPassEnabled, request.isIDPrime, !request.usesSignaturePIN,
                   request.operation == .signData, (request.contentBytes ?? 0) > 0,
                   request.origin == "https://mpass.gov.md", request.algorithm == "SHA-1", request.format == "XAdES-T",
@@ -2013,7 +2015,8 @@ final class AppController {
         guard entry.remember, permit.isCurrent, !isDemo, !stopped else { return }
         let vault = self.vault
         vaultQueue.async { [weak self] in
-            let saved = permit.perform { try vault.save(entry.pin, certID: account, holder: certificate.holder) }
+            let saved = permit.perform({ try vault.save(entry.pin, certID: account, holder: certificate.holder) },
+                                       ifRevoked: { _ = vault.delete(certID: account) })
             onMain { [weak self] in
                 guard let self, !self.stopped, permit.isCurrent else { return }
                 guard saved else { self.toast?(L10n.text(.token_saved_pin_save_failed)); return }

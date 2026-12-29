@@ -125,7 +125,7 @@ fun NativeTokenSettings(vm: MainViewModel, enabled: Boolean) {
                 vm.nativeTokensEnabled = it
             },
         headlineContent = { Text(stringResource(R.string.token_native_title)) },
-        supportingContent = { Text(stringResource(R.string.token_native_detail)) },
+        supportingContent = { Text(stringResource(R.string.token_native_detail), color = MaterialTheme.colorScheme.onSurface) },
         trailingContent = {
             Switch(checked = tokens, enabled = enabled, onCheckedChange = null)
         },

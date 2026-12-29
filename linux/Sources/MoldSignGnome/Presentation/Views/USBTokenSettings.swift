@@ -14,6 +14,7 @@ func presentUSBTokenSettings(parent: Widget, controller: AppController) {
         let row = adw_switch_row_new()!
         adw_preferences_row_set_title(row.cast(), L10n.text(title))
         adw_action_row_set_subtitle(row.cast(), L10n.text(detail))
+        addClasses(row, ["token-settings-row"])
         groupAdd(group, row)
         return row
     }
@@ -24,6 +25,7 @@ func presentUSBTokenSettings(parent: Widget, controller: AppController) {
     let help = actionRow(title: L10n.text(.token_pin_change_help_title),
         subtitle: L10n.text(.token_pin_change_help_settings_detail), icon: "help-about-symbolic",
         suffix: [image("go-next-symbolic")])
+    addClasses(help, ["token-settings-row"])
     gtk_list_box_row_set_activatable(help.cast(), 1)
     onSignal(help, "activated") {
         presentTokenPINHelp(parent: parent, controller: controller, offersManagement: false)
@@ -129,11 +131,17 @@ enum TokenClientDownloads {
 func savedTokenPINList(parent: Widget, controller: AppController, entry: SavedTokenPIN) -> Widget {
     let certificate = controller.cards.flatMap(\.availableCertificates).first { entry.matches($0) }
     let list = boxedList()
-    let role = entry.roleLabel
     let title = certificate?.holder ?? entry.holder ?? entry.displayName
-    let subtitle = [entry.displayName, L10n.text(role),
-        (certificate?.notAfter ?? entry.notAfter).map(Format.longDate)].compactMap { $0 }.joined(separator: " · ")
-    gtk_list_box_append(list.opaque, actionRow(title: title, subtitle: subtitle, icon: "dialog-password-symbolic"))
+    let expiry = (certificate?.notAfter ?? entry.notAfter).map {
+        L10n.text(.ui_valid_until) + " " + Format.cardDate($0)
+    }
+    let subtitle = [entry.displayName, expiry].compactMap { $0 }.joined(separator: "\n")
+    let identity = actionRow(title: title, subtitle: subtitle)
+    addClasses(identity, ["token-settings-row", "saved-token-identity"])
+    adw_action_row_set_title_lines(identity.cast(), 2)
+    adw_action_row_set_subtitle_lines(identity.cast(), 3)
+    adw_action_row_add_prefix(identity.cast(), savedTokenIllustration(entry))
+    gtk_list_box_append(list.opaque, identity)
     let remove = iconButton("user-trash-symbolic", tooltip: L10n.text(.ui_delete_the_saved_pin)) {
         presentConfirmDialog(parent: parent, heading: L10n.text(.ui_delete_the_saved_pin),
             body: L10n.text(.ui_you_will_enter_the_pin_again_the_next_time_you_sign),
@@ -141,9 +149,52 @@ func savedTokenPINList(parent: Widget, controller: AppController, entry: SavedTo
             if approved { controller.forgetPIN(forCertificateID: entry.id) }
         }
     }
-    gtk_list_box_append(list.opaque, actionRow(title: L10n.text(.token_saved_title),
-        subtitle: L10n.text(.ui_the_pin_is_saved_in_gnome_keyring), suffix: [remove]))
-    gtk_list_box_append(list.opaque, actionRow(title: L10n.text(.cert_label_sha_256_fingerprint),
-        subtitle: entry.fingerprint.uppercased(), subtitleSelectable: true))
+    let credential = actionRow(title: L10n.text(entry.roleLabel),
+        subtitle: [L10n.text(.token_saved_title), L10n.text(.ui_the_pin_is_saved_in_gnome_keyring)].joined(separator: "\n"), suffix: [remove])
+    addClasses(credential, ["token-settings-row"])
+    adw_action_row_set_subtitle_lines(credential.cast(), 0)
+    gtk_list_box_append(list.opaque, credential)
+    let copy = iconButton("edit-copy-symbolic", tooltip: localized(.identity_copy_value,
+        L10n.text(.cert_label_sha_256_fingerprint))) { copyToClipboard(entry.fingerprint.uppercased()) }
+    let fingerprint = actionRow(title: L10n.text(.cert_label_sha_256_fingerprint),
+        subtitle: String(entry.fingerprint.prefix(16)).uppercased(), suffix: [copy], subtitleSelectable: true)
+    gtk_widget_set_tooltip_text(fingerprint, entry.fingerprint.uppercased())
+    setAccessibleLabel(fingerprint, L10n.text(.cert_label_sha_256_fingerprint) + " " + entry.fingerprint.uppercased())
+    addClasses(fingerprint, ["token-settings-row", "monospace-subtitle"])
+    gtk_list_box_append(list.opaque, fingerprint)
     return list
+}
+
+/// Reuse the wallet's immutable device illustration. No generic key stands in
+/// for a known token family and no identity or credential is read to render it.
+private func savedTokenIllustration(_ entry: SavedTokenPIN) -> Widget {
+    let family: CardArt.USBToken
+    switch entry.family {
+    case .ePass2003: family = .ePass2003
+    case .idPrime, .safeNetJava: family = .safeNet
+    case .cryptoMate64: family = .cryptoMate64
+    }
+    guard let illustration = family.illustration else {
+        return image("drive-removable-media-symbolic", size: 48)
+    }
+    let art = gtk_drawing_area_new()!
+    gtk_drawing_area_set_content_width(art.cast(), 88)
+    gtk_drawing_area_set_content_height(art.cast(), 48)
+    gtk_widget_set_valign(art, GTK_ALIGN_CENTER)
+    gtk_widget_set_can_target(art, 0)
+    addClasses(art, ["saved-token-art"])
+    setDrawFunc(art) { cr, width, height in
+        let sourceWidth = Double(cairo_image_surface_get_width(illustration))
+        let sourceHeight = Double(cairo_image_surface_get_height(illustration))
+        let scale = min(Double(width) / sourceWidth, Double(height) / sourceHeight)
+        cairo_save(cr)
+        cairo_translate(cr, (Double(width) - sourceWidth * scale) / 2,
+                        (Double(height) - sourceHeight * scale) / 2)
+        cairo_scale(cr, scale, scale)
+        cairo_set_source_surface(cr, illustration, 0, 0)
+        cairo_pattern_set_filter(cairo_get_source(cr), CAIRO_FILTER_BEST)
+        cairo_paint(cr)
+        cairo_restore(cr)
+    }
+    return art
 }

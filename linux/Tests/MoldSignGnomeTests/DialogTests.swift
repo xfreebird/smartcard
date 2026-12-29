@@ -190,16 +190,17 @@ final class DialogTests: GnomeTestCase {
         XCTAssertNil(entries[1] ?? nil, "Sign without a valid PIN is no PIN")
     }
 
-    func testMPassPINDialogNamesSACCredentialWithoutNativeRoleOrSavingAndReuse() throws {
+    func testMPassPINDialogNamesSeparateSACCredentialAndOffersSaving() throws {
         var result: PinEntry?
         presentPINDialog(parent: window.widget, request: PinRequest(holder: "TEST USER", purpose: "mpass.gov.md · Sign-in",
             attemptsLeft: nil, canRemember: true, vaultProblem: nil, fromBrowser: true, tokenPIN: .safeNetMPass,
             certificateFingerprint: String(repeating: "abcdef01", count: 8))) { result = $0 }
-        let pin = try XCTUnwrap(dialog)
+        let pin = try browserDialog()
         XCTAssertEqual(String(cString: adw_alert_dialog_get_heading(pin.cast())), L10n.text(.token_mpass_pin_title))
         XCTAssertTrue(GTKTest.contains(pin.cast(), text: L10n.text(.token_mpass_sac_pin_label)))
         XCTAssertTrue(GTKTest.contains(pin.cast(), text: L10n.text(.token_mpass_sac_pin_hint)))
-        XCTAssertTrue(GTKTest.rows(pin.cast(), titled: L10n.text(.ui_remember_pin)).isEmpty)
+        let remember = try XCTUnwrap(GTKTest.rows(pin.cast(), titled: L10n.text(.ui_remember_pin)).first)
+        adw_switch_row_set_active(remember.opaque, 1)
         XCTAssertFalse(GTKTest.contains(pin.cast(), text: L10n.text(.token_client_pin_no_save)))
         XCTAssertFalse(GTKTest.contains(pin.cast(), text: L10n.text(.token_safenet_pin_hint)))
         let body = String(cString: gtk_label_get_text(try pinLabel(pin, named: "pin-context").opaque))
@@ -208,7 +209,7 @@ final class DialogTests: GnomeTestCase {
         GTKTest.setText(passwordEntry(pin), "123456")
         GTKTest.respond(pin, "sign")
         XCTAssertEqual(result?.pin, "123456")
-        XCTAssertEqual(result?.remember, false)
+        XCTAssertEqual(result?.remember, true)
     }
 
     func testPINRolesAndFormatStayVisibleAboveAndBelowTheFilledSecureField() throws {

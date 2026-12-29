@@ -685,6 +685,7 @@ final class AppControllerTests: GnomeTestCase {
         h.signer.failures["contract.pdf"] = CardError.signFailed(failure)
         h.controller.addFiles([try pdf().path])
         h.controller.signAll()
+        XCTAssertTrue(h.settle(until: { !h.pinRequests.isEmpty }))
         try XCTUnwrap(h.pinRequests.first).answer(PinEntry(pin: "sample C#9", remember: true))
         XCTAssertTrue(h.settle(until: { !h.controller.isSigning }, timeout: 3))
         XCTAssertEqual(h.signer.signed.count, 1)
@@ -692,7 +693,8 @@ final class AppControllerTests: GnomeTestCase {
         XCTAssertEqual(h.controller.lastError?.message, L10n.text(message))
         XCTAssertEqual(h.controller.lastError?.recovery, "")
         XCTAssertNil(h.controller.lastAttemptsLeft)
-        XCTAssertTrue(h.vault.saves.isEmpty && h.vault.deleted.isEmpty)
+        XCTAssertTrue(h.vault.saves.isEmpty)
+        XCTAssertEqual(h.vault.deleted, [try XCTUnwrap(h.controller.certificate?.linuxPINCredentialID)])
     }
 
     private func tokenHarness(_ cert: SigningService.CertificateSummary = Fixtures.certificate(sha1: "token", isEPass2003: true)) -> ControllerHarness {
@@ -829,7 +831,7 @@ final class AppControllerTests: GnomeTestCase {
         XCTAssertEqual(pin, input)
         XCTAssertEqual(certificate, h.controller.certificate?.sha1Hex)
         h.bridge.onSignResult?(request, CardError.wrongPIN(remaining: 2))
-        if let credentialID = token.savedPINCredentialID {
+        if let credentialID = token.linuxPINCredentialID {
             XCTAssertTrue(h.settle(until: { h.vault.deleted.contains(credentialID) }))
             XCTAssertEqual(h.vault.deleted, [credentialID])
         } else { XCTAssertTrue(h.vault.deleted.isEmpty) }
@@ -1023,12 +1025,12 @@ final class AppControllerTests: GnomeTestCase {
         XCTAssertEqual(h.signer.certificates, [cert])
         h.controller.addFiles([try pdf("next.pdf").path])
         h.controller.signAll()
-        if cert.supportsSavedPIN {
+        if cert.supportsLinuxSavedPIN {
             XCTAssertTrue(h.settle(until: { h.confirmations.count == 1 }))
             XCTAssertEqual(h.pinRequests.count, 1)
-            XCTAssertTrue(h.confirmations[0].body.contains(L10n.text(.token_safenet_signature_pin_hint)))
+            if cert.isIDPrime { XCTAssertTrue(h.confirmations[0].body.contains(L10n.text(.token_safenet_signature_pin_hint))) }
             h.confirmations[0].answer(false)
-            XCTAssertEqual(h.vault.saves.map(\.certID), [try XCTUnwrap(cert.savedPINCredentialID)])
+            XCTAssertEqual(h.vault.saves.map(\.certID), [try XCTUnwrap(cert.linuxPINCredentialID)])
             XCTAssertTrue(h.vault.deleted.isEmpty)
         } else {
             XCTAssertEqual(h.pinRequests.count, 2)
@@ -1074,7 +1076,7 @@ final class AppControllerTests: GnomeTestCase {
         let prompt = try XCTUnwrap(h.pinRequests.first)
         XCTAssertEqual(prompt.request.tokenPIN, type)
         XCTAssertTrue(prompt.request.purpose.contains(choices[1].der.sha256().hexString.prefix(16)))
-        XCTAssertFalse(prompt.request.canRemember)
+        XCTAssertTrue(prompt.request.canRemember)
         prompt.answer(nil)
         XCTAssertFalse(started)
         guard case .failure? = result else { return XCTFail("Cancelled PIN must cancel the request") }

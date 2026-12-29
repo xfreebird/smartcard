@@ -1120,6 +1120,13 @@ enum L10n {
         case sidebar_connected_count
         case sidebar_source_usb
         case sidebar_ready
+        case token_pin_change_not_implemented
+        case token_pin_scope_native
+        case token_pin_scope_client
+        case token_device_options
+        case token_connected_devices_title
+        case token_connected_devices_empty
+        case token_pin_not_checked
     }
     static func text(_ key: Key, _ arguments: CVarArg...) -> String {
         let preference = AppPreferencesStore.defaults.string(forKey: "appLanguage") ?? "system"

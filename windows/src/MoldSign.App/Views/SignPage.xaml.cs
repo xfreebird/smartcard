@@ -17,6 +17,8 @@ public sealed partial class SignPage : Page
     public SignPage()
     {
         InitializeComponent();
+        ReaderCards.TokenOptionsFactory = () => !State.IsBusy && !UsePhone && !ShowingSaved
+            ? CardDetailsButton.Flyout as MenuFlyout : null;
         DetachedOption.Content = Loc.Get("Packaging_Detached");
         EnvelopingOption.Content = Loc.Get("Packaging_Enveloping");
         SignedResultsTitle.Text = Loc.Get("saved_signed");
@@ -193,7 +195,7 @@ public sealed partial class SignPage : Page
         var target = UsePhone || ShowingSaved ? null : CardDetailsTarget.Current(Services);
         var selected = UsePhone || ShowingSaved ? null : State.SelectedCard;
         var certificate = selected?.Certificate;
-        CardDetailsButton.Visibility = certificate is null ? Visibility.Collapsed : Visibility.Visible;
+        CardDetailsButton.Visibility = certificate is null || certificate.IsUsbToken ? Visibility.Collapsed : Visibility.Visible;
         CardDetailsButton.IsEnabled = !State.IsBusy;
         CardDetailsLabel.Text = Loc.Get(certificate?.IsUsbToken == true ? "token_options" : "card_actions");
         Microsoft.UI.Xaml.Automation.AutomationProperties.SetName(CardDetailsButton, CardDetailsLabel.Text);
@@ -217,6 +219,12 @@ public sealed partial class SignPage : Page
             }.ShowAsync();
         };
         menu.Items.Add(details);
+        if (certificate.IsUsbToken)
+        {
+            var unsupported = new MenuFlyoutItem { Text = Loc.Get("Token_PinChangeNotImplemented"), IsEnabled = false };
+            Microsoft.UI.Xaml.Automation.AutomationProperties.SetAutomationId(unsupported, "TokenChangePinNotImplemented");
+            menu.Items.Add(unsupported);
+        }
         if (TokenPinIdentity.FromCertificate(certificate) is not null)
         {
             var help = new MenuFlyoutItem { Text = Loc.Get("Token_PinChangeHelpTitle") };

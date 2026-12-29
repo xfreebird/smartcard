@@ -104,46 +104,59 @@ final class MPassPolicyTests: GnomeTestCase {
         }
     }
 
-    func testMPassAlwaysUsesFreshConsentAndManualPINWithoutReadingOrMutatingStoredNativePIN() throws {
+    func testMPassSavesOnlyItsProviderAccountAfterSuccessAndReusesWithFreshConsent() throws {
         let h = make()
         let cert = try XCTUnwrap(h.controller.certificate)
-        let account = try XCTUnwrap(cert.savedPINCredentialID)
-        h.vault.stored[account] = "987654"
-        h.cardData.stored.insert(account)
+        let native = try XCTUnwrap(cert.savedPINCredentialID)
+        let account = try XCTUnwrap(cert.linuxPINCredentialID(mpass: true))
+        XCTAssertNotEqual(account, native)
+        h.vault.stored[native] = "987654"
+        h.cardData.stored.insert(native)
         h.controller.rereadCards()
         let request = try request(h)
-        for index in 0..<2 {
-            var decision: BridgeDecision?
-            h.bridge.authorize?(request) { decision = $0 }
-            XCTAssertEqual(h.consents.count, index + 1, "No website trust or batch approval is reused")
-            let consent = h.consents[index]
-            XCTAssertFalse(consent.request.hasStoredPIN)
-            XCTAssertNil(consent.request.trustOrigin)
-            XCTAssertFalse(consent.request.usesPagePIN)
-            consent.answer(.signAndTrust)
-            XCTAssertEqual(h.pinRequests.count, index + 1)
-            let prompt = h.pinRequests[index]
-            XCTAssertEqual(prompt.request.tokenPIN, .safeNetMPass)
-            XCTAssertFalse(prompt.request.canRemember)
-            XCTAssertNil(prompt.request.vaultProblem)
-            XCTAssertTrue(prompt.request.purpose.contains("mpass.gov.md"))
-            XCTAssertEqual(prompt.request.certificateFingerprint, cert.der.sha256().hexString.lowercased())
-            prompt.answer(PinEntry(pin: "123456", remember: true))
-            guard case .allow(let pin, let certificate, let trust)? = decision else {
-                return XCTFail("Expected the manual PIN only")
-            }
-            XCTAssertEqual(pin, "123456")
-            XCTAssertEqual(certificate, cert.sha1Hex)
-            XCTAssertNil(trust)
-            h.bridge.onSignResult?(request, index == 0 ? nil : IDPrimeMPassError.outcomeUnknown)
-        }
-        h.settle()
-        XCTAssertTrue(h.vault.loads.isEmpty)
-        XCTAssertTrue(h.vault.saves.isEmpty)
-        XCTAssertTrue(h.vault.deleted.isEmpty)
-        XCTAssertEqual(h.vault.stored[account], "987654")
+        var decision: BridgeDecision?
+        h.bridge.authorize?(request) { decision = $0 }
+        XCTAssertFalse(h.consents[0].request.hasStoredPIN)
+        XCTAssertNil(h.consents[0].request.trustOrigin)
+        h.consents[0].answer(.signAndTrust)
+        XCTAssertTrue(h.settle(until: { h.pinRequests.count == 1 }))
+        let prompt = h.pinRequests[0]
+        XCTAssertEqual(prompt.request.tokenPIN, .safeNetMPass)
+        XCTAssertTrue(prompt.request.canRemember)
+        XCTAssertNil(prompt.request.vaultProblem)
+        XCTAssertTrue(prompt.request.purpose.contains("mpass.gov.md"))
+        XCTAssertEqual(prompt.request.certificateFingerprint, cert.der.sha256().hexString.lowercased())
+        prompt.answer(PinEntry(pin: "123456", remember: true))
+        guard case .allow(let pin, let certificate, let trust)? = decision else { return XCTFail("Expected approval") }
+        XCTAssertEqual(pin, "123456")
+        XCTAssertEqual(certificate, cert.sha1Hex)
+        XCTAssertNil(trust)
+        XCTAssertTrue(h.vault.saves.isEmpty, "Approval alone cannot persist a PIN")
+        h.bridge.onSignResult?(request, nil)
+        XCTAssertTrue(h.settle(until: { h.vault.saves.count == 1 && h.controller.identityCards.tokenPINs.contains { $0.id == account } }))
+        XCTAssertEqual(h.vault.saves.map(\.certID), [account])
+        XCTAssertEqual(h.vault.stored[native], "987654")
         XCTAssertTrue(h.controller.identityCards.index.cards.isEmpty)
-        XCTAssertTrue(h.confirmations.isEmpty)
+        XCTAssertEqual(Set(h.controller.identityCards.tokenPINs.map(\.id)), Set([native, account]))
+
+        decision = nil
+        h.bridge.authorize?(request) { decision = $0 }
+        XCTAssertEqual(h.consents.count, 2, "No website trust or batch approval is reused")
+        XCTAssertTrue(h.consents[1].request.hasStoredPIN)
+        h.consents[1].answer(.sign)
+        XCTAssertTrue(h.settle(until: { h.confirmations.count == 1 }))
+        XCTAssertNil(decision)
+        XCTAssertEqual(h.pinRequests.count, 1)
+        XCTAssertTrue(h.confirmations[0].body.contains(L10n.text(.token_saved_mpass_title)))
+        h.confirmations[0].answer(true)
+        guard case .allow(let reused, _, nil)? = decision else { return XCTFail("Expected separately approved reuse") }
+        XCTAssertEqual(reused, "123456")
+        h.bridge.onSignResult?(request, IDPrimeMPassError.outcomeUnknown)
+        XCTAssertTrue(h.settle(until: { h.vault.deleted.contains(account) }))
+        XCTAssertNil(h.vault.stored[account])
+        XCTAssertEqual(h.vault.stored[native], "987654")
+        XCTAssertFalse(h.vault.loads.contains(native))
+        XCTAssertEqual(h.vault.saves.count, 1)
     }
 
     func testMPassRefusesBroaderRequestsBeforeConsentOrPIN() throws {
@@ -198,11 +211,12 @@ final class MPassPolicyTests: GnomeTestCase {
         decision = nil
         h.bridge.authorize?(request) { decision = $0 }
         h.consents[1].answer(.sign)
-        XCTAssertEqual(h.pinRequests.count, 1)
+        XCTAssertTrue(h.settle(until: { h.pinRequests.count == 1 }))
         h.controller.setSafeNetMPassEnabled(false)
         h.pinRequests[0].answer(PinEntry(pin: "123456", remember: true))
         guard case .deny? = decision else { return XCTFail("Revoked pending PIN") }
-        XCTAssertTrue(h.vault.loads.isEmpty && h.vault.saves.isEmpty)
+        XCTAssertTrue(h.vault.saves.isEmpty)
+        XCTAssertTrue(h.vault.loads.allSatisfy { $0 == h.controller.certificate?.linuxPINCredentialID(mpass: true) })
     }
 
     func testMPassFailuresNeverOfferGenericRetryOrDeleteAnUnrelatedStoredPIN() throws {
@@ -225,7 +239,8 @@ final class MPassPolicyTests: GnomeTestCase {
         }
         h.bridge.onSignResult?(request, CardError.wrongPIN(remaining: 2))
         h.settle()
-        XCTAssertTrue(h.vault.loads.isEmpty && h.vault.saves.isEmpty && h.vault.deleted.isEmpty)
+        XCTAssertTrue(h.vault.loads.isEmpty && h.vault.saves.isEmpty)
+        XCTAssertTrue(h.vault.deleted.allSatisfy { $0 != account })
         XCTAssertEqual(h.vault.stored[account], "987654")
     }
 }

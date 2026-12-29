@@ -48,7 +48,9 @@ final class BatchSigningService: BatchSigning {
                 if let credentialID = cert.linuxPINCredentialID, remember && !triedSavingPIN {
                     triedSavingPIN = true
                     if let pinSavePermit {
-                        savedPIN = pinSavePermit.perform { [vault = self.vault] in try vault.save(pin, certID: credentialID, holder: cert.holder) }
+                        savedPIN = pinSavePermit.perform({ [vault = self.vault] in
+                            try vault.save(pin, certID: credentialID, holder: cert.holder)
+                        }, ifRevoked: { [vault = self.vault] in _ = vault.delete(certID: credentialID) })
                     } else {
                         savedPIN = (try? vault.save(pin, certID: credentialID, holder: cert.holder)) != nil
                     }

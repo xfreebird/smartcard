@@ -324,7 +324,7 @@ internal static class ApprovalWindow
 
     private static Border Identity(LegacyCertificate cert)
     {
-        var validity = $"{cert.NotBefore:dd.MM.yyyy} – {cert.NotAfter:dd.MM.yyyy}";
+        var validity = $"{cert.NotBefore:dd MM yyyy} – {cert.NotAfter:dd MM yyyy}";
         var details = new StackPanel();
         details.Children.Add(Field(Get("CardIssuer.Text"), cert.Issuer, "ApprovalIssuer"));
         details.Children.Add(Field(Get("CardReader.Text"), cert.Reader, "ApprovalReader"));

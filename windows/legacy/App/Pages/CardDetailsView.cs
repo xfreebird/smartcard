@@ -22,7 +22,7 @@ internal sealed class CardDetailsView : StackPanel
         fields.Children.Add(Field("Titular", details.Holder));
         if (details.Organization is { } company) fields.Children.Add(Field(TextCatalog.Get("cert_label_organization"), company));
         fields.Children.Add(Field("Emitent", details.Issuer));
-        var dates = string.Format(CultureInfo.InvariantCulture, "{0:dd.MM.yyyy} – {1:dd.MM.yyyy}",
+        var dates = string.Format(CultureInfo.InvariantCulture, "{0:dd MM yyyy} – {1:dd MM yyyy}",
             details.NotBefore, details.NotAfter);
         var issue = ValidityIssue(details);
         fields.Children.Add(Field("Valabil", issue == null ? dates : dates + " · " + issue,

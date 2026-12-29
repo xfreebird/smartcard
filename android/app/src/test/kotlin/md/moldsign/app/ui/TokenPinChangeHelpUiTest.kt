@@ -9,6 +9,7 @@ import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.semantics.getOrNull
 import androidx.compose.ui.test.isRoot
 import androidx.compose.ui.test.performScrollTo
+import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.datastore.preferences.core.edit
 import androidx.datastore.preferences.core.stringPreferencesKey
 import kotlinx.coroutines.runBlocking
@@ -48,7 +49,17 @@ class TokenPinChangeHelpUiTest : AppUiTest() {
     }
 
     private fun openSelectedHelp() {
+        val face = tag("signing.token.face").fetchSemanticsNode().boundsInRoot
+        val menu = tag("sign.cardOptions").fetchSemanticsNode().boundsInRoot
+        assertTrue("Token options stay on the face", menu.left >= face.left && menu.right <= face.right &&
+            menu.top >= face.top && menu.bottom <= face.bottom)
+        assertTrue("Token options retain a 48dp touch target", menu.width >= 48 * app.resources.displayMetrics.density - 1)
+        capture("token-face-${if (signer.certificate.isEPass2003) "epass2003" else "safenet"}", "signing.token.face")
         clickTag("sign.cardOptions")
+        tag("sign.tokenChangePin.notImplemented").assertIsNotEnabled()
+        assertTrue(shows(string(R.string.token_pin_change_not_implemented)))
+        assertTrue(signer.pinChanges.isEmpty())
+        capture("token-menu-${if (signer.certificate.isEPass2003) "epass2003" else "safenet"}", "sign.tokenChangePin.notImplemented")
         clickTag("sign.tokenPinChangeHelp")
         awaitTag("token.pinChangeHelp")
         assertTrue(shows(string(R.string.token_pin_change_help_title)))
@@ -157,10 +168,10 @@ class TokenPinChangeHelpUiTest : AppUiTest() {
         }
     }
 
-    private fun capture(name: String) {
+    private fun capture(name: String, targetTag: String = "token.pinChangeHelp") {
         val path = System.getenv("MSIGN_UI_AUDIT_DIR") ?: return
         drawAll()
-        val target = tag("token.pinChangeHelp").fetchSemanticsNode()
+        val target = tag(targetTag).fetchSemanticsNode()
         val root = compose.onAllNodes(isRoot(), useUnmergedTree = true).fetchSemanticsNodes().first { it.root === target.root }
         val nodes = JSONArray()
         fun visit(node: SemanticsNode) {

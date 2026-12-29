@@ -7,8 +7,12 @@ struct NativeTokenSupportSettings: View {
     var body: some View {
         @Bindable var model = model
         Toggle(isOn: $model.nativeTokensEnabled) {
-            Text(L10n.text(.token_native_title))
-            Text(L10n.text(.token_native_detail)).font(.caption).foregroundStyle(.secondary)
+            VStack(alignment: .leading, spacing: 5) {
+                Text(L10n.text(.token_native_title))
+                Text(L10n.text(.token_native_detail)).font(.caption)
+                    .fixedSize(horizontal: false, vertical: true)
+            }
+            .foregroundStyle(Color.primary)
         }
         .accessibilityIdentifier("settings.nativeTokens")
         .disabled(!model.canChangeSigningMethod)
