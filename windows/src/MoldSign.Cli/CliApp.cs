@@ -60,6 +60,9 @@ internal static class CliApp
                     Photo export preserves the original chip format.
           esemnbun pin status                                Attempts left on the PIN and the unblocking code (no PIN)
           esemnbun pin change                                Change the card's PIN; the new PIN is 8 digits
+          esemnbun pin status|change --safenet|--epass2003 --reader NAME --signing-certificate SHA256
+                    User PIN of a native USB token. Status sends no PIN; ePass2003 shows only its configured maximum.
+                    Change: new PIN of 8-16 digits, one attempt. With --pin-stdin, three lines: current, new, new again.
           esemnbun sign-hex <digestinfo_hex>                 Developer: raw card signature over a DigestInfo
           esemnbun probe [--out <file>]                      Read-only report about the device in the reader; no PIN
 
@@ -161,7 +164,8 @@ internal static class CliApp
             DebugCommand(options.Command);
             if (options.IsUsbToken)
             {
-                if (options.Command != "cert" && (options.PinStdin != host.IsInputRedirected() ||
+                var needsPin = options.Command != "cert" && !(options.Command == "pin" && options.Arguments[0] == "status");
+                if (needsPin && (options.PinStdin != host.IsInputRedirected() ||
                     mode == CliMode.Silent && !options.PinStdin))
                     throw new UsageException("Use the hidden token PIN prompt or pipe --pin-stdin.");
             }
@@ -197,7 +201,8 @@ internal static class CliApp
                 "verify" => VerificationCommand.Run(host, options.Arguments, json: false),
                 "cms-for-hash" => CmsForHash(host, options),
                 "cert" => Cert(host, options),
-                "pin" => options.Arguments[0] == "status" ? PinStatus(host, options) : PinChange(host, options),
+                "pin" => options.IsUsbToken ? TokenPin(host, options)
+                    : options.Arguments[0] == "status" ? PinStatus(host, options) : PinChange(host, options),
                 "sign-hex" => SignHex(host, options),
                 "probe" => Probe(host, options),
                 _ => throw new UsageException($"unknown command '{options.Command}'"),
@@ -501,6 +506,31 @@ internal static class CliApp
         if (status is { PukTriesLeft: { } left, PukMaxTries: { } maximum })
             host.Out.WriteLine($"PUK: {left} of {maximum} attempts left");
         return ExitCodes.Success;
+    }
+
+    /// <summary>
+    /// The user PIN of one exactly selected native token. Every step opens its own short session: no card is held
+    /// while a person types, and the card driver checks the certificate again before the PIN.
+    /// </summary>
+    private static int TokenPin(CliHost host, CliOptions options)
+    {
+        var service = Service(host, options);
+        var reader = options.Reader!;
+        var matches = service.Certificates(reader).Where(c => options.MatchesFamily(c) && !c.UsesSignaturePin &&
+            c.Sha256.Equals(options.SigningCertificate, StringComparison.OrdinalIgnoreCase)).ToArray();
+        if (matches.Length != 1) throw TokenPinCommand.NoCertificate(options);
+        var der = matches[0].Der;
+        if (options.Arguments[0] == "status")
+            return TokenPinCommand.ShowStatus(host, options,
+                options.SafeNet ? service.SafeNetUserPinStatus(reader, der) : service.EPassUserPinLimit(reader, der));
+        var insertion = Guid.NewGuid().ToString();
+        return options.SafeNet
+            ? TokenPinCommand.Change(host, options, service.SafeNetPinChangeCapability(), service.ValidateSafeNetPinChange,
+                (current, replacement, confirmation) => service.ChangeSafeNetUserPIN(current, replacement, confirmation,
+                    reader, der, insertion, holderConsent: true))
+            : TokenPinCommand.Change(host, options, service.EPassPinChangeCapability(), service.ValidateEPassPinChange,
+                (current, replacement, confirmation) => service.ChangeEPassUserPIN(current, replacement, confirmation,
+                    reader, der, insertion, holderConsent: true));
     }
 
     /// <summary>

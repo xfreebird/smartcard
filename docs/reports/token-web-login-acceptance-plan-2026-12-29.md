@@ -279,6 +279,17 @@ negotiation was found, but portal negotiation is no longer a necessary explanati
 success. Preserve the portal's algorithm and challenge. Do not infer a SHA-1 selector, change a card
 security mode or substitute an undocumented mechanism.
 
+**Update 2026-12-30:** the ordinary supported interface is now established by live capture. The
+[ browser-auth capture](safenet-browser-auth-capture-2026-12-30.md) records the vendor's SHA-1
+signing exchange on the exact md940 Fusion: MSE `22 41 B6` with algorithm reference `0x02`, PSO
+`2A 90 A0` carrying the full 35-byte SHA-1 `DigestInfo` (echoed via `61xx` + GET RESPONSE), then
+PSO `2A 9E 9A 00`. This differs from the native SHA-256 path (reference `0x42`, raw 32-byte hash).
+The earlier Mac browser refusal was a wrong PIN, resolved categorically in that report; the token
+ended healthy. The native driver-free SHA-1 path is now **implemented and simulator-tested end to
+end** behind the default-off `safeNetMPassEnabled` gate (scoped MD 940 user-role MPass exemption;
+general SHA-1, signature-PIN role, iOS and phone IDPrime stay refused). It remains off until
+per-platform owner acceptance; the pre-PIN SHA-256 guard for general signing stays.
+
 ## Ordinary provider interface: established facts and remaining gap
 
 Static inspection of the exact official MoldSign 2.4.14 Java artifacts confirms the route also

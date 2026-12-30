@@ -55,7 +55,12 @@ internal sealed partial class EPass2003Card : IUsbSigningToken
         var df = channel.Send(0xA4, 0, 0, [0x20, 3], le: 0);
         if (!df.AsSpan().SequenceEqual(s_application))
             throw new CardException(CardErrorKind.UnsupportedToken, "Unsupported ePass2003 application.");
+        return LoadObjects(channel);
+    }
 
+    // The application stays selected for the whole transaction. A second look at it does not select it again.
+    private static IReadOnlyList<EPass2003Objects> LoadObjects(EPass2003Channel channel)
+    {
         return EPass2003Objects.LoadAll(ReadFile(channel, 0x6F01, 1500), (fid, size) => ReadFile(channel, fid, size));
     }
 
@@ -115,6 +120,146 @@ internal sealed partial class EPass2003Card : IUsbSigningToken
         }
         finally { _transport.EndExclusive(unpower: true); }
     }
+
+    // MARK: - Holder PIN change (COS 40 08 18 user role, TOK-18)
+
+    /// <summary>
+    /// One authenticated holder change, exactly as the Windows vendor capture and OpenSC 0.27.1
+    /// send it: challenge–response EXTERNAL AUTHENTICATE of the current PIN at reference 0x81,
+    /// then the proprietary 80 E5 04 01 write of [(max&lt;&lt;4)|max] || SHA1(new)||uint32be(len) with the
+    /// maximum read from EF 9F00. A wrong current PIN refuses at authentication, before any change
+    /// dispatch. There is no second attempt, no fallback and no probing with candidate values.
+    /// Input validation, freshness and the retry-budget guard always apply; the evidence gate is
+    /// bypassed only under the owner override.
+    /// </summary>
+    internal TokenPinChangeOutcome ChangeUserPIN(string current, string replacement, string confirmation,
+        string reader, string insertion, byte[] expectedCertificate, bool holderConsent,
+        TokenPinChangeEvidence? evidence = null, Action<TokenPinChangeStep>? progress = null, Action? ensureEnabled = null)
+    {
+        if (Interlocked.Exchange(ref _consumed, 1) != 0) throw Changed();
+        ensureEnabled?.Invoke();
+        // The captured contract belongs to the AES profile only.
+        if (!IsAes(_transport.Atr)) throw new TokenPinChangeStop(TokenPinChangeStopKind.UnsupportedProfile);
+        if (!_transport.IsLocalReader) throw new TokenPinChangeStop(TokenPinChangeStopKind.NotLocalReader);
+        if (string.IsNullOrEmpty(reader) || !string.Equals(reader, _transport.ReaderName, StringComparison.Ordinal))
+            throw new TokenPinChangeStop(TokenPinChangeStopKind.CardChanged);
+        if (!holderConsent) throw new TokenPinChangeStop(TokenPinChangeStopKind.ConsentRequired);
+        var selected = _identities.FirstOrDefault(i => i.Matches(expectedCertificate))
+            ?? throw new TokenPinChangeStop(TokenPinChangeStopKind.CardChanged);
+        var policy = TokenPinChangeEvidenceRegistry.EPass2003UserPolicy;
+        if (TokenPinChangeContract.Validate(current, replacement, confirmation, policy) is { } issue)
+            throw TokenPinChangeStop.Input(issue);
+        evidence ??= TokenPinChangeEvidenceRegistry.EPass2003User;
+
+        _transport.BeginExclusive(required: true);
+        try
+        {
+            using var channel = new EPass2003Channel(_transport);
+            progress?.Invoke(TokenPinChangeStep.CheckingCard);
+            // A new channel starts outside the application: select it and bind the identity before EF 9F00.
+            if (ReadObjects(channel).Count(selected.SameBinding) != 1)
+                throw new TokenPinChangeStop(TokenPinChangeStopKind.CardChanged);
+            // Authoritative maximum from the card; byte 1 stays uninterpreted.
+            var limitFile = ReadFile(channel, 0x9F00, 2);
+            if (limitFile[0] is < 1 or > 15) throw new TokenPinChangeStop(TokenPinChangeStopKind.StatusUnknown);
+            int maximum = limitFile[0];
+            progress?.Invoke(TokenPinChangeStep.ReadingStatus);
+            var retries = new TokenPinRetries(Maximum: maximum);
+            if ((evidence.NonConsumingStatus || TokenPinChangeAcceptance.OwnerValidating) &&
+                !string.IsNullOrWhiteSpace(evidence.StatusId))
+                retries = UserPINRetries(channel, maximum);
+            if (retries.HasExactRemaining && ((retries.Value ?? 0) < 2 || retries.Low))
+                throw TokenPinChangeStop.RetryBudgetUnsafe(retries.Value);
+
+            var accounts = _identities.Select(i => "token-v1:epass2003:user:" + Sha256Hex(i.Certificate))
+                .Distinct(StringComparer.Ordinal).OrderBy(a => a, StringComparer.Ordinal).ToArray();
+            var deviceBinding = "atr:" + Hex.Encode(_transport.Atr ?? []).ToLowerInvariant();
+            var target = new TokenPinChangeTarget(TokenPinChangeProfile.EPass400818, TokenPinChangeRole.User,
+                TokenPinChangeTransport.LocalReader, _transport.ReaderName, insertion, Sha256Hex(expectedCertificate),
+                $"epass2003-key-{selected.PrivateHandle}-user", deviceBinding);
+            var scope = new TokenPinAffectedScope(TokenPinScopeKind.ExactDeviceRole, deviceBinding, accounts,
+                TokenPinChangeEvidenceRegistry.EPassCaptureReport);
+            var issues = TokenPinChangeContract.Assess(target, policy, retries, evidence, TokenPinLinkMode.NotApplicable, scope);
+            if (issues.Count > 0 && !TokenPinChangeAcceptance.OwnerValidating) throw TokenPinChangeStop.Preparation(issues);
+
+            // Consent may outlive the card: re-read identity before sending any secret.
+            if (!IsAes(_transport.Atr) || LoadObjects(channel).Count(selected.SameBinding) != 1)
+                throw new TokenPinChangeStop(TokenPinChangeStopKind.CardChanged);
+            ensureEnabled?.Invoke();
+            progress?.Invoke(TokenPinChangeStep.Changing);
+            TokenPinChangeReply authReply;
+            var authTrusted = false;
+            int? authRemaining = null;
+            try
+            {
+                var challenge = channel.Send(0x84, 0, 0, le: 8);
+                var answer = EPass2003Crypto.Answer(challenge, current);
+                try { channel.Send(0x82, 1, 0x81, answer); authReply = TokenPinChangeReply.Success; authTrusted = true; }
+                finally { CryptographicOperations.ZeroMemory(answer); }
+            }
+            catch (CardException e) when (e.Kind == CardErrorKind.UnexpectedStatus && e.StatusWord is >= 0x63C0 and <= 0x63CF)
+            { authReply = TokenPinChangeReply.WrongCurrent; authTrusted = true; authRemaining = e.StatusWord & 15; }
+            catch (CardException e) when (e.Kind == CardErrorKind.UnexpectedStatus && e.StatusWord == 0x6983)
+            { authReply = TokenPinChangeReply.Blocked; authTrusted = true; authRemaining = 0; }
+            catch { authReply = TokenPinChangeReply.TransportFailure; }
+
+            if (authReply != TokenPinChangeReply.Success)
+            {
+                var authResult = TokenPinChangeContract.Classify(TokenPinChangeStage.AuthenticationDispatched, authReply,
+                    authTrusted, remaining: authRemaining);
+                progress?.Invoke(TokenPinChangeStep.Done);
+                return new TokenPinChangeOutcome(authResult,
+                    authResult.VaultImpact == TokenPinVaultImpact.InvalidateAffected ? accounts : Array.Empty<string>());
+            }
+
+            var payload = new byte[25];
+            payload[0] = (byte)((maximum << 4) | maximum);
+            var hash = EPass2003Crypto.PinHash(replacement);
+            hash.CopyTo(payload, 1);
+            CryptographicOperations.ZeroMemory(hash);
+            TokenPinChangeReply changeReply;
+            try { channel.Send(0xE5, 0x04, 0x01, payload, cla: 0x8C); changeReply = TokenPinChangeReply.Success; }
+            catch { changeReply = TokenPinChangeReply.TransportFailure; }
+            finally { CryptographicOperations.ZeroMemory(payload); }
+
+            var result = TokenPinChangeContract.Classify(TokenPinChangeStage.ChangeDispatched, changeReply,
+                trusted: changeReply == TokenPinChangeReply.Success);
+            if (result.Kind == TokenPinChangeResultKind.Changed)
+            {
+                // A failed public postcheck qualifies the confirmation; it never reopens the change.
+                bool postcheck;
+                try { ReadFile(channel, 0x9F00, 2); postcheck = true; }
+                catch { postcheck = false; }
+                result = TokenPinChangeContract.Classify(TokenPinChangeStage.ChangeConfirmed, TokenPinChangeReply.Success,
+                    trusted: true, postcheckUnavailable: !postcheck);
+            }
+            progress?.Invoke(TokenPinChangeStep.Done);
+            return new TokenPinChangeOutcome(result,
+                result.VaultImpact == TokenPinVaultImpact.InvalidateAffected ? accounts : Array.Empty<string>());
+        }
+        finally { _transport.EndExclusive(unpower: true); }
+    }
+
+    /// <summary>
+    /// OpenSC's remaining probe: a no-data EXTERNAL AUTHENTICATE after a fresh challenge. Run only
+    /// when reviewed evidence marks it non-consuming for this issuance, or under the owner override.
+    /// </summary>
+    private TokenPinRetries UserPINRetries(EPass2003Channel channel, int maximum)
+    {
+        channel.Send(0x84, 0, 0, le: 8);
+        try
+        {
+            channel.Send(0x82, 1, 0x81);
+            return new TokenPinRetries(TokenPinCounterMeaning.Unknown, null, maximum);
+        }
+        catch (CardException e) when (e.Kind == CardErrorKind.UnexpectedStatus && e.StatusWord is >= 0x63C0 and <= 0x63CF)
+        { return new TokenPinRetries(TokenPinCounterMeaning.Remaining, e.StatusWord & 15, maximum); }
+        catch (CardException e) when (e.Kind == CardErrorKind.UnexpectedStatus && e.StatusWord == 0x6983)
+        { return new TokenPinRetries(TokenPinCounterMeaning.Remaining, 0, maximum); }
+        catch { throw new TokenPinChangeStop(TokenPinChangeStopKind.StatusUnknown); }
+    }
+
+    private static string Sha256Hex(byte[] der) => Convert.ToHexString(SHA256.HashData(der)).ToLowerInvariant();
 
     /// <summary>Keep raw RSA private to this driver. Assemble only EMSA-PKCS1-v1_5 signature blocks.</summary>
     internal static byte[] SignatureBlock(byte[] digestInfo)

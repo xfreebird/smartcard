@@ -15,6 +15,7 @@
   </PropertyGroup>
   <ItemGroup>
     <Compile Remove="Shared/**/*.cs" />
+    <Compile Include="../../src/MoldSign.Cli/TokenPinCommand.cs" Link="TokenPinCommand.cs" />
     <ProjectReference Include="../Core/MoldSign.Legacy.Core.csproj" />
     <InternalsVisibleTo Include="MoldSign.Legacy.Tests" />
   </ItemGroup>

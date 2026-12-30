@@ -58,7 +58,7 @@ The token signs PAdES and XAdES through the existing document writers. A paired 
 also ask a phone with a connected USB reader for a signature. Each token session allows one
 login and one signature. A paired computer receives the certificate and may label the
 remote credential as a generic card. The apps stop the batch on a token failure. NFC, eID identity data,
-file decryption and token PIN changes remain unavailable for this USB profile.
+file decryption remain unavailable for this USB profile. The apps cannot change its PIN; the CLI can (see below).
 
 ## Saved PINs and device selection
 
@@ -179,6 +179,13 @@ the changed PIN. See the [hardware report](reports/epass2003-desktop-hardware-20
 
 These observations cannot authorize a native PIN update. See the
 [holder-change contract](../spec/token-pin-change.md) for the remaining checks.
+A [Windows vendor capture](reports/epass2003-pin-change-capture-2026-12-30.md) on
+2026-12-30 established the change wire contract (challenge–response auth at ref
+`0x81`, `9F00` maximum read-echo, proprietary `80 E5 04 01` digest write) and
+recorded the macOS `libcastle` framing blocker. Every core and CLI now implements that
+holder change (`pin status/change --epass2003`), with simulator tests. It is on under
+the owner's validation override of 2026-12-30. The issuer policy, the non-consuming
+remaining probe and per-platform acceptance are still open, so use a dedicated test token.
 
 ## Check a token without a PIN
 

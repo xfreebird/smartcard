@@ -145,6 +145,150 @@ internal class EPass2003Card private constructor(
         if (reply.isNotEmpty()) throw CardError.TokenPinOutcomeUnknown()
     }
 
+    /**
+     * One authenticated holder change, exactly as the Windows vendor capture and OpenSC 0.27.1 send it:
+     * challenge–response EXTERNAL AUTHENTICATE of the current PIN at reference 0x81, then the proprietary
+     * `80 E5 04 01` write of `[(max<<4)|max] || SHA1(new)||uint32be(len)` with the maximum read from
+     * EF 9F00. A wrong current PIN refuses at authentication, before any change dispatch. There is no
+     * second attempt, no fallback and no probing with candidate values. The evidence gate must pass
+     * before anything is dispatched, unless the owner override opens it for hardware validation.
+     */
+    @Synchronized
+    internal fun changeUserPIN(
+        current: String, new: String, confirmation: String, reader: String, insertion: String,
+        expectedCertificate: ByteArray, holderConsent: Boolean,
+        evidence: TokenPinChangeEvidence = TokenPinChangeEvidenceRegistry.ePass2003User,
+        enabled: () -> Boolean = { true }, progress: (TokenPinChangeStep) -> Unit = {},
+    ): TokenPinChangeOutcome {
+        if (consumed) throw CardError.CardChanged(Sha.sha1(expectedCertificate).toHex(), "")
+        consumed = true
+        fun checkEnabled() {
+            if (Thread.currentThread().isInterrupted) throw CardError.Cancelled()
+            if (!enabled()) throw UnsupportedTokenException(family)
+            if (Thread.currentThread().isInterrupted) throw CardError.Cancelled()
+        }
+        try {
+            // The captured contract belongs to the AES profile only.
+            if (!ATR.contentEquals(transport.answerToReset())) throw TokenPinChangeStop.UnsupportedProfile
+            if (transport !is LocalReaderTransport) throw TokenPinChangeStop.NotLocalReader
+            if (reader.isEmpty() || reader != transport.readerName) throw TokenPinChangeStop.CardChanged
+            if (!holderConsent) throw TokenPinChangeStop.ConsentRequired
+            val selected = identities.singleOrNull { it.certificate.contentEquals(expectedCertificate) }
+                ?: throw TokenPinChangeStop.CardChanged
+            val policy = TokenPinChangeEvidenceRegistry.ePass2003UserPolicy
+            TokenPinChangeContract.validate(current, new, confirmation, policy)?.let { throw TokenPinChangeStop.Input(it) }
+            checkEnabled()
+            transport.requirePowerOffOnClose()
+            progress(TokenPinChangeStep.CHECKING_CARD)
+            // Authoritative maximum from the card; byte 1 stays uninterpreted.
+            val limitFile = readFile(0x9F00, 2)
+            val maximum = limitFile.u8(0)
+            if (maximum !in 1..15) throw TokenPinChangeStop.StatusUnknown
+            checkEnabled()
+            if (refreshIdentities().none { it.certificate.contentEquals(expectedCertificate) })
+                throw TokenPinChangeStop.CardChanged
+            progress(TokenPinChangeStep.READING_STATUS)
+            var retries = TokenPinRetries(maximum = maximum)
+            if ((evidence.nonConsumingStatus || TokenPinChangeAcceptance.ownerValidating) && evidence.statusID.isNotEmpty())
+                retries = userPINRetries(maximum)
+            if (retries.hasExactRemaining && ((retries.value ?: 0) < 2 || retries.low))
+                throw TokenPinChangeStop.RetryBudgetUnsafe(retries.value)
+            val accounts = identities.map { "token-v1:epass2003:user:" + Sha.sha256(it.certificate).toHex().lowercase() }.toSet()
+            val deviceBinding = "atr:" + transport.answerToReset()!!.toHex().lowercase()
+            val target = TokenPinChangeTarget(
+                profile = TokenPinChangeProfile.EPASS400818, role = TokenPinChangeRole.USER,
+                transport = TokenPinChangeTransport.LOCAL_READER, reader = transport.readerName, insertion = insertion,
+                certificateSHA256 = Sha.sha256(expectedCertificate).toHex().lowercase(),
+                keyBinding = "epass2003-key-${selected.privateHandle}-user", deviceBinding = deviceBinding)
+            val scope = TokenPinAffectedScope(
+                kind = TokenPinScopeKind.EXACT_DEVICE_ROLE, deviceBinding = deviceBinding, accountIDs = accounts,
+                evidenceID = TokenPinChangeEvidenceRegistry.ePassCaptureReport)
+            val issues = TokenPinChangeContract.assess(target, policy, retries, evidence, TokenPinLinkMode.NOT_APPLICABLE, scope)
+            if (issues.isNotEmpty() && !TokenPinChangeAcceptance.ownerValidating)
+                throw TokenPinChangeStop.Preparation(issues)
+            // Consent may outlive the card: re-read identity before sending any secret.
+            checkEnabled()
+            if (!ATR.contentEquals(transport.answerToReset()) ||
+                refreshIdentities().none { it.certificate.contentEquals(expectedCertificate) })
+                throw TokenPinChangeStop.CardChanged
+            progress(TokenPinChangeStep.CHANGING)
+            var authReply = TokenPinChangeReply.TRANSPORT_FAILURE
+            var authTrusted = false
+            var authRemaining: Int? = null
+            try {
+                val challenge = channel.send(0x84, 0, 0, le = 8)
+                val answer = EPass2003Crypto.answer(challenge, current.toCharArray())
+                channel.send(0x82, 1, 0x81, answer)
+                authReply = TokenPinChangeReply.SUCCESS; authTrusted = true
+            } catch (error: CardError.UnexpectedStatus) {
+                when {
+                    error.sw and 0xFFF0 == 0x63C0 -> {
+                        authReply = TokenPinChangeReply.WRONG_CURRENT; authTrusted = true; authRemaining = error.sw and 15
+                    }
+                    error.sw == 0x6983 -> { authReply = TokenPinChangeReply.BLOCKED; authTrusted = true; authRemaining = 0 }
+                }
+            } catch (_: Exception) {
+                // The answer was lost: the outcome stays a transport failure.
+            }
+            if (authReply != TokenPinChangeReply.SUCCESS) {
+                val result = TokenPinChangeContract.classify(
+                    TokenPinChangeStage.AUTHENTICATION_DISPATCHED, authReply, authTrusted, remaining = authRemaining)
+                progress(TokenPinChangeStep.DONE)
+                return TokenPinChangeOutcome(result,
+                    if (result.vaultImpact == TokenPinVaultImpact.INVALIDATE_AFFECTED) accounts else emptySet())
+            }
+            val payload = bytesOf((maximum shl 4) or maximum) + EPass2003Crypto.pinHash(new.toCharArray())
+            var changeReply = TokenPinChangeReply.TRANSPORT_FAILURE
+            try {
+                channel.send(0xE5, 0x04, 0x01, payload, cla = 0x8C)
+                changeReply = TokenPinChangeReply.SUCCESS
+            } catch (_: Exception) {
+                // Lost or refused after dispatch: never retried, reported as unknown.
+            } finally {
+                payload.fill(0)
+            }
+            var result = TokenPinChangeContract.classify(
+                TokenPinChangeStage.CHANGE_DISPATCHED, changeReply, trusted = changeReply == TokenPinChangeReply.SUCCESS)
+            if (result.kind == TokenPinChangeResultKind.CHANGED) {
+                // A failed public postcheck qualifies the confirmation; it never reopens the change.
+                val postcheck = try { readFile(0x9F00, 2); true } catch (_: Exception) { false }
+                result = TokenPinChangeContract.classify(
+                    TokenPinChangeStage.CHANGE_CONFIRMED, TokenPinChangeReply.SUCCESS, trusted = true,
+                    postcheckUnavailable = !postcheck)
+            }
+            progress(TokenPinChangeStep.DONE)
+            return TokenPinChangeOutcome(result,
+                if (result.vaultImpact == TokenPinVaultImpact.INVALIDATE_AFFECTED) accounts else emptySet())
+        } finally {
+            try { close() } finally { transport.close() }
+        }
+    }
+
+    /**
+     * OpenSC's remaining probe: a no-data EXTERNAL AUTHENTICATE after a fresh challenge. Run only when
+     * reviewed evidence marks it non-consuming for this issuance, or the owner override opens it.
+     */
+    private fun userPINRetries(maximum: Int): TokenPinRetries {
+        channel.send(0x84, 0, 0, le = 8)
+        return try {
+            channel.send(0x82, 1, 0x81)
+            TokenPinRetries(meaning = TokenPinCounterMeaning.UNKNOWN, value = null, maximum = maximum)
+        } catch (error: CardError.UnexpectedStatus) {
+            when {
+                error.sw and 0xFFF0 == 0x63C0 ->
+                    TokenPinRetries(meaning = TokenPinCounterMeaning.REMAINING, value = error.sw and 15, maximum = maximum)
+                error.sw == 0x6983 ->
+                    TokenPinRetries(meaning = TokenPinCounterMeaning.REMAINING, value = 0, maximum = maximum)
+                else -> throw TokenPinChangeStop.StatusUnknown
+            }
+        } catch (_: Exception) {
+            throw TokenPinChangeStop.StatusUnknown
+        }
+    }
+
+    private fun refreshIdentities(): List<EPass2003Objects> =
+        EPass2003Objects.load(readFile(0x6F01, 1500), ::readFile)
+
     @Synchronized
     override fun close() {
         consumed = true

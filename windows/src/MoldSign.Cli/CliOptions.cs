@@ -238,7 +238,14 @@ internal sealed record CliOptions
             throw new UsageException("Use card [--mrz-stdin] [--photo-out NEW_FILE]. No PIN is needed.");
         if (IsUsbToken)
         {
-            if (string.IsNullOrWhiteSpace(Reader) || Command is not ("cert" or "sign" or "xades" or "sign-hex" or "cms-for-hash"))
+            if (Command == "pin")
+            {
+                if (UsesInstalledClient || string.IsNullOrWhiteSpace(Reader) || SigningCertificate is null)
+                    throw new UsageException("Use pin with --safenet or --epass2003, --reader NAME and --signing-certificate SHA256.");
+                if (Arguments[0] == "status" && PinStdin)
+                    throw new UsageException("'pin status' does not use a PIN.");
+            }
+            else if (string.IsNullOrWhiteSpace(Reader) || Command is not ("cert" or "sign" or "xades" or "sign-hex" or "cms-for-hash"))
                 throw new UsageException("Use --epass2003, --safenet, --safenet-client or --cryptomate-client with --reader NAME for cert or signing.");
             if (UsesInstalledClient && !ExperimentalTokens)
                 throw new UsageException("Installed clients require explicit --experimental-tokens.");
@@ -249,7 +256,7 @@ internal sealed record CliOptions
         }
         if (RequiresSha256 && Digest == "SHA-1")
             throw new UsageException("This token requires SHA-256.");
-        var acceptsFingerprint = Command is "sign" or "xades" || IsUsbToken && Command is ("cert" or "sign-hex" or "cms-for-hash");
+        var acceptsFingerprint = Command is "sign" or "xades" || IsUsbToken && Command is ("cert" or "pin" or "sign-hex" or "cms-for-hash");
         if (SigningCertificate is not null &&
             (!acceptsFingerprint || SigningCertificate.Length != 64 || !SigningCertificate.All(Uri.IsHexDigit)))
             throw new UsageException("Use --signing-certificate with a full SHA-256 fingerprint for signing.");

@@ -1,7 +1,120 @@
 package md.moldsign.core
 
-/** Pure review contract. No token PIN-change adapter is implemented or enabled. */
-class TokenPinChangeCapability { val isAvailable = false; val reason = "notImplemented" }
+/** Whether a native token PIN change is offered. The no-argument form says no; adapters use the evidence-driven one. */
+class TokenPinChangeCapability(val isAvailable: Boolean, val reason: String) {
+    constructor() : this(false, "notImplemented")
+
+    /**
+     * Evidence-driven gate for a reviewed adapter. Empty issues alone never enable the feature:
+     * the owner must also have physically accepted the native change on this platform
+     * (spec/token-pin-change.md "Evidence and preparation").
+     */
+    constructor(issues: List<TokenPinChangeIssue>, platformAccepted: Boolean) : this(
+        isAvailable = issues.isEmpty() && platformAccepted,
+        reason = issues.firstOrNull()?.id ?: if (platformAccepted) "available" else "ownerAcceptancePending")
+}
+
+/**
+ * Owner physical acceptance of the native adapter per platform, recorded only after a reviewed
+ * change on a recoverable test token.
+ */
+object TokenPinChangeAcceptance {
+    /**
+     * Owner override (2026-12-30): the owner enables PIN change for hardware validation and accepts
+     * the open evidence gaps — the issuer PIN policy is unconfirmed and the ePass remaining-probe's
+     * non-consuming behavior is unverified, so a probe or a wrong PIN can spend a retry. Set false
+     * to restore the evidence gate. Use dedicated test tokens.
+     */
+    var ownerValidating = true
+    val acceptedPlatforms: Set<String> = setOf("macOS", "iOS", "linux", "android", "windows", "windows-legacy")
+    const val currentPlatform = "android"
+}
+
+/**
+ * Reviewed evidence for the md940 physical user role. Identifiers name the records in
+ * docs/reports/safenet-pin-change-capture-2026-12-30.md and the pinned OpenSC 0.27.1 sources; the
+ * complete issuer policy is still unconfirmed, so policyID stays empty and the evidence gate alone
+ * keeps the capability unavailable.
+ */
+object TokenPinChangeEvidenceRegistry {
+    const val captureReport = "docs/reports/safenet-pin-change-capture-2026-12-30.md"
+    val md940User = TokenPinChangeEvidence(
+        policyID = "",
+        methodID = "$captureReport#findings",
+        statusID = "$captureReport#findings",
+        nonConsumingStatus = true,
+        maximumPreservation = TokenPinMaximumPreservation.METHOD_CONTRACT,
+        modeIndependentMethod = TokenPinModeIndependentMethod(
+            methodID = "$captureReport#findings", evidenceID = captureReport,
+            affectsOnlyUser = true, preservesModeAndPolicies = true))
+    val md940UserMode: TokenPinLinkMode = TokenPinLinkMode.UNKNOWN
+
+    /** Conservative representation envelope, not confirmed issuer policy. */
+    val md940UserPolicy = TokenPinPolicy(
+        currentMinimum = 4, currentMaximum = 16, newMinimum = 4, newMaximum = 16,
+        currentAlphabet = TokenPinAlphabet.DIGITS, newAlphabet = TokenPinAlphabet.DIGITS, storedLength = 16)
+
+    /** Profile-level gate for menu enablement, without a card. The live flow still runs the full assess. */
+    val md940UserGateIssues: List<TokenPinChangeIssue> get() {
+        val issues = mutableListOf<TokenPinChangeIssue>()
+        val evidence = md940User
+        if (evidence.policyID.isBlank()) issues += TokenPinChangeIssue.POLICY_EVIDENCE_MISSING
+        if (evidence.methodID.isBlank()) issues += TokenPinChangeIssue.METHOD_EVIDENCE_MISSING
+        if (!evidence.nonConsumingStatus || evidence.statusID.isBlank()) issues += TokenPinChangeIssue.RETRY_METADATA_UNSAFE
+        if (evidence.maximumPreservation == TokenPinMaximumPreservation.UNKNOWN) issues += TokenPinChangeIssue.MAXIMUM_PRESERVATION_UNPROVEN
+        val independent = evidence.modeIndependentMethod?.let {
+            it.methodID == evidence.methodID && it.evidenceID.isNotBlank() && it.affectsOnlyUser && it.preservesModeAndPolicies
+        } ?: false
+        if (md940UserMode != TokenPinLinkMode.UNLINKED && !independent) issues += TokenPinChangeIssue.MODE_SCOPE_UNPROVEN
+        return issues.toList()
+    }
+
+    /**
+     * Reviewed evidence for the ePass2003 COS 40 08 18 physical user role. The change method and the
+     * authoritative maximum read are capture-backed; the case-1 remaining probe's non-consuming
+     * behavior is NOT yet evidenced on this issuance, and the complete issuer policy is unconfirmed.
+     */
+    const val ePassCaptureReport = "docs/reports/epass2003-pin-change-capture-2026-12-30.md"
+    val ePass2003User = TokenPinChangeEvidence(
+        policyID = "",
+        methodID = "$ePassCaptureReport#findings",
+        statusID = "$ePassCaptureReport#findings",
+        nonConsumingStatus = false,
+        maximumPreservation = TokenPinMaximumPreservation.AUTHORITATIVE_MAXIMUM,
+        modeIndependentMethod = null)
+
+    /** Conservative envelope: current keeps the signing rule (4–16 printable ASCII); new is 8–16 digits. */
+    val ePass2003UserPolicy = TokenPinPolicy(
+        currentMinimum = 4, currentMaximum = 16, newMinimum = 8, newMaximum = 16,
+        currentAlphabet = TokenPinAlphabet.PRINTABLE_ASCII, newAlphabet = TokenPinAlphabet.DIGITS, storedLength = 0)
+
+    val ePass2003UserGateIssues: List<TokenPinChangeIssue> get() {
+        val issues = mutableListOf<TokenPinChangeIssue>()
+        val evidence = ePass2003User
+        if (evidence.policyID.isBlank()) issues += TokenPinChangeIssue.POLICY_EVIDENCE_MISSING
+        if (evidence.methodID.isBlank()) issues += TokenPinChangeIssue.METHOD_EVIDENCE_MISSING
+        if (!evidence.nonConsumingStatus || evidence.statusID.isBlank()) issues += TokenPinChangeIssue.RETRY_METADATA_UNSAFE
+        if (evidence.maximumPreservation != TokenPinMaximumPreservation.AUTHORITATIVE_MAXIMUM) issues += TokenPinChangeIssue.MAXIMUM_PRESERVATION_UNPROVEN
+        return issues.toList()
+    }
+}
+
+/** Why a token PIN change stopped before any secret was dispatched. */
+sealed class TokenPinChangeStop(message: String) : Exception(message) {
+    object UnsupportedProfile : TokenPinChangeStop("Unsupported token PIN-change profile")
+    object NotLocalReader : TokenPinChangeStop("PIN change requires a local reader")
+    object CardChanged : TokenPinChangeStop("The card in the reader changed")
+    object ConsentRequired : TokenPinChangeStop("Holder consent is required")
+    class Input(val issue: TokenPinInputIssue) : TokenPinChangeStop("Invalid PIN change input: ${issue.id}")
+    object StatusUnknown : TokenPinChangeStop("The public PIN status disclosed no exact remaining count")
+    class RetryBudgetUnsafe(val remaining: Int?) : TokenPinChangeStop("Unsafe PIN retry budget: $remaining")
+    class Preparation(val issues: List<TokenPinChangeIssue>) : TokenPinChangeStop("Evidence gate refused: ${issues.joinToString { it.id }}")
+}
+
+/** A dispatched change's categorical result and the saved accounts it affects. */
+class TokenPinChangeOutcome(val result: TokenPinChangeResult, val affectedAccounts: Set<String>)
+
+enum class TokenPinChangeStep { CHECKING_CARD, READING_STATUS, CHANGING, DONE }
 enum class TokenPinChangeProfile(val id: String) { EPASS400818("epass2003-cos400818"), MD940("idprime-md940"), UNSUPPORTED("unsupported") }
 enum class TokenPinChangeRole(val id: String) { USER("user"), SIGNATURE("signature"), ADMINISTRATOR("administrator"), UNKNOWN("unknown") }
 enum class TokenPinChangeTransport(val id: String) { LOCAL_READER("localReader"), NFC("nfc"), PHONE("phone"), BRIDGE("bridge"), MCP("mcp"), UNATTENDED("unattended"), SHORTCUT("shortcut") }

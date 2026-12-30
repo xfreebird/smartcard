@@ -255,9 +255,36 @@ Never retry automatically after a wrong PIN.
 
 ### PIN change
 
-This command is for the supported local eID only. Native ePass2003 and SafeNet IDPrime signing
-support does not enable token PIN status or changes. Token PIN-change work remains
-[a feasibility study](../docs/reports/token-pin-change-feasibility-2026-12-29.md).
+The eID rules below are for the supported local eID. Native ePass2003 and SafeNet IDPrime signing
+support does not by itself enable token PIN changes. Token PIN-change work is tracked by
+[a feasibility study](../docs/reports/token-pin-change-feasibility-2026-12-29.md),
+[the md940 vendor capture](../docs/reports/safenet-pin-change-capture-2026-12-30.md) and
+[the ePass2003 vendor capture](../docs/reports/epass2003-pin-change-capture-2026-12-30.md).
+
+SafeNet md940 and ePass2003 COS `40 08 18` user-PIN commands exist behind the evidence gate of
+[token-pin-change.md](token-pin-change.md):
+
+```text
+esemnbun pin status --safenet --reader NAME --signing-certificate SHA256
+esemnbun pin change --safenet --reader NAME --signing-certificate SHA256
+esemnbun pin status --epass2003 --reader NAME --signing-certificate SHA256
+esemnbun pin change --epass2003 --reader NAME --signing-certificate SHA256
+```
+
+`pin status --safenet` is a public non-consuming read of the user role's remaining attempts.
+`pin status --epass2003` reads the configured maximum from EF `9F00`; the remaining count is not
+disclosed by that read. Neither accepts `--pin-stdin`. Both `pin change` forms are currently on in
+every CLI under the owner's validation override of 2026-12-30. With the override off they return
+`UNSUPPORTED` (exit 1) until the complete issuer policy is confirmed and the owner has physically
+accepted the native change on that platform; the ePass change additionally requires non-consuming
+evidence for its remaining probe. The new PIN is 8–16 digits inside the issuer envelope; the SafeNet current PIN keeps
+its 4–16 digit rule and the ePass current PIN its 4–16 printable-ASCII rule; the confirmation must
+match. With `--pin-stdin` the first three lines are current, new and confirmation; otherwise hidden
+prompts ask for them, after an interactive consent confirmation. `MSIGN_PIN`/`MSIGN_NEW_PIN` are
+never used for token PINs. Exactly one change command is dispatched; there is no retry, no role
+fallback and no probing with candidate values. Exit codes: 0 changed (a failed public postcheck is
+noted, not a failure), 3 wrong current PIN with nothing changed, 4 blocked, 7 dispatched-but-unknown
+outcome, 1 for every stop before dispatch.
 
 `pin status` and `pin change` use a locally attached reader. Use `esemnbun readers` to find the full
 name for `--reader`. An explicit name must match exactly, including on Windows. With no name the CLI

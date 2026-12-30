@@ -44,8 +44,12 @@ internal class IDPrimeCard private constructor(
         if (consumed) throw CardError.Protocol("SafeNet session ended")
         consumed = true
         val info = digestInfo.copyOf()
-        if (PhoneSignerDigestPolicy.algorithm(info) != XadesDigest.SHA256)
-            throw CardError.Protocol("Unsupported SafeNet DigestInfo")
+        val algorithm = PhoneSignerDigestPolicy.algorithm(info)
+            ?: throw CardError.Protocol("SafeNet IDPrime requires a SHA-256 or SHA-1 DigestInfo")
+        // SHA-1 is the captured md940 MPass contract (2026-12-30): algorithm reference 0x02 with the
+        // full DigestInfo as the hash input. Other profiles stay SHA-256-only.
+        if (algorithm == XadesDigest.SHA1 && profile != IDPrimeProfile.MD940)
+            throw CardError.Protocol("SafeNet IDPrime SHA-1 requires the md940 profile")
         if (!acceptsPIN(pin)) throw CardError.Protocol("Unsupported SafeNet PIN format")
         val der = expectedCertificateDER.copyOf()
         val approved = selected(der, identities)
@@ -63,10 +67,16 @@ internal class IDPrimeCard private constructor(
         checkSession()
         verifyPin(key.pin, pin)
         checkSession()
-        exchange("002241B6068001428401".decodeHex() + key.reference.toByte(), 0)
-        val digest = info.copyOfRange(info.size - 32, info.size)
-        val echo = exchange("002A90A0229020".decodeHex() + digest + bytesOf(32), 32)
-        if (!echo.contentEquals(digest)) throw CardError.Protocol("SafeNet digest mismatch")
+        if (algorithm == XadesDigest.SHA1) {
+            exchange("002241B6068001028401".decodeHex() + key.reference.toByte(), 0)
+            val echo = exchange("002A90A0259023".decodeHex() + info + bytesOf(35), 35)
+            if (!echo.contentEquals(info)) throw CardError.Protocol("SafeNet digest mismatch")
+        } else {
+            exchange("002241B6068001428401".decodeHex() + key.reference.toByte(), 0)
+            val digest = info.copyOfRange(info.size - 32, info.size)
+            val echo = exchange("002A90A0229020".decodeHex() + digest + bytesOf(32), 32)
+            if (!echo.contentEquals(digest)) throw CardError.Protocol("SafeNet digest mismatch")
+        }
         val size = approved.bits / 8
         val signature = exchange("002A9E9A00".decodeHex(), size)
         if (signature.size != size || !PhoneSignerDigestPolicy.verify(signature, info, der))
@@ -102,6 +112,141 @@ internal class IDPrimeCard private constructor(
     @Synchronized
     override fun close() {
         consumed = true
+    }
+
+    /**
+     * Non-consuming public user-PIN status: the vendor's GET DATA PIN-info query (capture 2026-12-30).
+     * `DF21[0]` is the remaining count in any authentication state; no PIN is sent and no attempt is spent.
+     */
+    internal fun userPINStatus(): TokenPinRetries {
+        exchange("00A4040C0BA000000018800000000662".decodeHex(), 0)
+        val data = exchange("00CB00FF05A00383011100".decodeHex(), 256)
+        val obj = BerTlv.first(0xA0, data) ?: throw CardError.CardNotResponding()
+        if (!BerTlv.first(0x83, obj).contentEquals(bytesOf(0x11))) throw CardError.CardNotResponding()
+        val counters = BerTlv.first(0xDF21, obj) ?: throw CardError.CardNotResponding()
+        if (counters.isEmpty() || !BerTlv.first(0xDF28, obj).contentEquals(bytesOf(0x10)))
+            throw CardError.CardNotResponding()
+        return TokenPinRetries(meaning = TokenPinCounterMeaning.REMAINING, value = counters.u8(0))
+    }
+
+    /**
+     * One authenticated holder change of the md940 physical user PIN, exactly as the vendor and OpenSC
+     * send it: `00 24 00 11 20` + current(16)‖new(16), zero-padded. The current value authenticates
+     * inside the change; there is no prior VERIFY, no retry-maximum parameter, no second attempt and no
+     * role/driver fallback. The evidence gate (spec/token-pin-change.md) must pass before anything is
+     * dispatched, unless the owner override opens it for hardware validation.
+     */
+    @Synchronized
+    internal fun changeUserPIN(
+        current: String, new: String, confirmation: String, reader: String, insertion: String,
+        expectedCertificate: ByteArray, holderConsent: Boolean,
+        evidence: TokenPinChangeEvidence = TokenPinChangeEvidenceRegistry.md940User,
+        mode: TokenPinLinkMode = TokenPinChangeEvidenceRegistry.md940UserMode,
+        enabled: () -> Boolean = { true }, progress: (TokenPinChangeStep) -> Unit = {},
+    ): TokenPinChangeOutcome {
+        if (consumed) throw CardError.CardChanged(Sha.sha1(expectedCertificate).toHex(), "")
+        consumed = true
+        try {
+            if (profile != IDPrimeProfile.MD940) throw TokenPinChangeStop.UnsupportedProfile
+            if (transport !is LocalReaderTransport) throw TokenPinChangeStop.NotLocalReader
+            if (reader.isEmpty() || reader != transport.readerName) throw TokenPinChangeStop.CardChanged
+            if (!holderConsent) throw TokenPinChangeStop.ConsentRequired
+            val der = expectedCertificate.copyOf()
+            val approved = identities.singleOrNull { it.leaf.encoded.contentEquals(der) && it.binding.key.pin != 0x83 }
+                ?: throw TokenPinChangeStop.CardChanged
+            val policy = TokenPinChangeEvidenceRegistry.md940UserPolicy
+            TokenPinChangeContract.validate(current, new, confirmation, policy)?.let { throw TokenPinChangeStop.Input(it) }
+            fun checkEnabled() {
+                if (!enabled()) throw UnsupportedTokenException(family)
+                if (!atr.contentEquals(transport.answerToReset())) throw TokenPinChangeStop.CardChanged
+            }
+            fun freshIdentity() {
+                val fresh = discover().singleOrNull { it.leaf.encoded.contentEquals(der) }
+                if (fresh == null || !fresh.sameBinding(approved)) throw TokenPinChangeStop.CardChanged
+            }
+            checkEnabled()
+            transport.requirePowerOffOnClose()
+            progress(TokenPinChangeStep.CHECKING_CARD)
+            freshIdentity()
+            progress(TokenPinChangeStep.READING_STATUS)
+            val retries = try { userPINStatus() } catch (_: Exception) { throw TokenPinChangeStop.StatusUnknown }
+            if (!retries.hasExactRemaining || (retries.value ?: 0) < 2 || retries.low)
+                throw TokenPinChangeStop.RetryBudgetUnsafe(retries.value)
+            val accounts = identities.filter { it.binding.key.pin != 0x83 }
+                .map { "token-v1:idprime:user:" + Sha.sha256(it.leaf.encoded).toHex().lowercase() }.toSet()
+            val deviceBinding = "atr:" + atr!!.toHex().lowercase()
+            val target = TokenPinChangeTarget(
+                profile = TokenPinChangeProfile.MD940, role = TokenPinChangeRole.USER,
+                transport = TokenPinChangeTransport.LOCAL_READER, reader = transport.readerName, insertion = insertion,
+                certificateSHA256 = Sha.sha256(der).toHex().lowercase(),
+                keyBinding = "md940-key-${approved.binding.key.reference}-user", deviceBinding = deviceBinding)
+            val scope = TokenPinAffectedScope(
+                kind = TokenPinScopeKind.EXACT_DEVICE_ROLE, deviceBinding = deviceBinding, accountIDs = accounts,
+                evidenceID = TokenPinChangeEvidenceRegistry.captureReport)
+            val issues = TokenPinChangeContract.assess(target, policy, retries, evidence, mode, scope)
+            if (issues.isNotEmpty() && !TokenPinChangeAcceptance.ownerValidating)
+                throw TokenPinChangeStop.Preparation(issues)
+            // Consent may outlive the card: re-read identity and role before sending any secret.
+            checkEnabled()
+            freshIdentity()
+            progress(TokenPinChangeStep.CHANGING)
+            val command = ByteArray(37)
+            try {
+                command[1] = 0x24; command[3] = 0x11; command[4] = 0x20
+                current.toByteArray(Charsets.US_ASCII).copyInto(command, 5)
+                new.toByteArray(Charsets.US_ASCII).copyInto(command, 21)
+                var reply = TokenPinChangeReply.TRANSPORT_FAILURE
+                var trusted = false
+                var refusalProvesNoMutation = false
+                var remainingAfter: Int? = null
+                try {
+                    val response = transport.transmit(command)
+                    if (response.size != 2) {
+                        reply = TokenPinChangeReply.MALFORMED
+                    } else {
+                        val status = (response.u8(0) shl 8) or response.u8(1)
+                        when (status) {
+                            0x9000 -> { reply = TokenPinChangeReply.SUCCESS; trusted = true }
+                            in 0x63C0..0x63CF -> {
+                                // ISO semantics: a wrong current value refuses before writing the new one.
+                                reply = TokenPinChangeReply.WRONG_CURRENT; trusted = true
+                                refusalProvesNoMutation = true; remainingAfter = status and 15
+                            }
+                            0x6983 -> {
+                                reply = TokenPinChangeReply.BLOCKED; trusted = true
+                                refusalProvesNoMutation = true; remainingAfter = 0
+                            }
+                            else -> reply = TokenPinChangeReply.OTHER_REFUSAL
+                        }
+                    }
+                } catch (_: Exception) {
+                    // The answer was lost after dispatch: the reply stays a transport failure.
+                }
+                return finishChange(reply, trusted, refusalProvesNoMutation, remainingAfter, accounts, progress)
+            } finally {
+                command.fill(0)
+            }
+        } finally {
+            try { close() } finally { transport.close() }
+        }
+    }
+
+    private fun finishChange(
+        reply: TokenPinChangeReply, trusted: Boolean, refusalProvesNoMutation: Boolean,
+        remaining: Int?, accounts: Set<String>, progress: (TokenPinChangeStep) -> Unit,
+    ): TokenPinChangeOutcome {
+        var result = TokenPinChangeContract.classify(
+            TokenPinChangeStage.CHANGE_DISPATCHED, reply, trusted, refusalProvesNoMutation, remaining)
+        if (result.kind == TokenPinChangeResultKind.CHANGED) {
+            // A failed public postcheck qualifies the confirmation; it never reopens the change.
+            val postcheck = try { userPINStatus(); true } catch (_: Exception) { false }
+            result = TokenPinChangeContract.classify(
+                TokenPinChangeStage.CHANGE_CONFIRMED, TokenPinChangeReply.SUCCESS, trusted = true,
+                postcheckUnavailable = !postcheck)
+        }
+        progress(TokenPinChangeStep.DONE)
+        return TokenPinChangeOutcome(result,
+            if (result.vaultImpact == TokenPinVaultImpact.INVALIDATE_AFFECTED) accounts else emptySet())
     }
 
     /** Only 61xx may continue a response. VERIFY never goes through this function. */

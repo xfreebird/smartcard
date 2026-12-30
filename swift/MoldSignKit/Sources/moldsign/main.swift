@@ -233,6 +233,10 @@ if let i = args.firstIndex(where: { tokenSelectors[$0] != nil }) {
     }
     switch args[1] {
     case "cert" where !pinFromStdin: break
+    case "pin" where family == .idPrime || family == .ePass2003:
+        guard args.count >= 3, ["status", "change"].contains(args[2]), args.contains("--signing-certificate") else {
+            commandFailure("INVALID_ARGUMENT", "Use \(selector) with pin status or pin change and --signing-certificate SHA256.")
+        }
     case "sign", "xades", "sign-hex", "cms-for-hash":
         guard args.contains("--signing-certificate") else {
             commandFailure("INVALID_ARGUMENT", "USB token signing requires --signing-certificate SHA256.")
@@ -349,6 +353,149 @@ func openCard() throws -> CosmoXCard {
     return CosmoXCard(transport: transport)
 }
 
+/// SafeNet md940 / ePass2003 user-PIN commands (TOK-18): local reader only, evidence-gated,
+/// one dispatch. Token PINs never come from MSIGN_PIN/MSIGN_NEW_PIN, which can hold the eID PIN.
+func tokenPINCommand(_ token: USBTokenSelection, action: String) -> Never {
+    guard token.family == .idPrime || token.family == .ePass2003, let sha256 = signingCertificate else {
+        commandFailure("INVALID_ARGUMENT", "Token PIN commands require --safenet or --epass2003 and --signing-certificate SHA256.")
+    }
+    let isSafeNet = token.family == .idPrime
+    let label = isSafeNet ? "SafeNet" : "ePass2003"
+    let service = SigningService.shared
+    let certificate: SigningService.CertificateSummary
+    do {
+        let eligible = try service.usbTokenCertificates(reader: token.reader, family: token.family)
+        guard let match = eligible.first(where: { $0.sha256Hex.lowercased() == sha256 && (isSafeNet ? !$0.usesSignaturePIN : true) }) else {
+            commandFailure("INVALID_ARGUMENT", "No live \(label) user-PIN certificate matches --signing-certificate.")
+        }
+        certificate = match
+    } catch { fail(error) }
+    if action == "status" {
+        do {
+            if isSafeNet {
+                let retries = try service.safeNetUserPINStatus(reader: token.reader, expectedCertificate: certificate.der)
+                if retries.meaning == .remaining, let remaining = retries.value {
+                    print("SafeNet user PIN: \(remaining) attempts left\(remaining == 0 ? " (blocked)" : "")")
+                } else {
+                    print("SafeNet user PIN: remaining attempts not disclosed")
+                }
+            } else {
+                let retries = try service.ePassUserPINLimit(reader: token.reader, expectedCertificate: certificate.der)
+                if let maximum = retries.maximum {
+                    print("ePass2003 user PIN: configured maximum \(maximum); remaining attempts not disclosed")
+                } else {
+                    print("ePass2003 user PIN: limit not disclosed")
+                }
+            }
+        } catch { fail(error) }
+        outputMode.finish(0)
+    }
+    let capability = isSafeNet ? service.safeNetPINChangeCapability() : service.ePassPINChangeCapability()
+    guard capability.isAvailable else {
+        commandFailure("UNSUPPORTED", "\(label) PIN change is not enabled on this platform (\(capability.reason)). Use the issuer-approved manager and remove affected saved PINs.")
+    }
+    if !pinFromStdin {
+        guard outputMode != .silent else {
+            commandFailure("INVALID_ARGUMENT", "Provide --pin-stdin for token PIN change in silent mode.")
+        }
+        FileHandle.standardError.write(Data("This changes the user PIN for every certificate using it on this token. Remove affected saved PINs on every device afterwards.\n".utf8))
+        guard let answer = readLine(strippingNewline: true)?.lowercased(), answer == "y" else {
+            FileHandle.standardError.write(Data("Cancelled. Nothing was sent to the token.\n".utf8))
+            outputMode.finish(1)
+        }
+    }
+    let pins = tokenPINChangeInputs(label: label)
+    let issue = isSafeNet
+        ? service.validateSafeNetPINChange(current: pins.current, new: pins.new, confirmation: pins.confirmation)
+        : service.validateEPassPINChange(current: pins.current, new: pins.new, confirmation: pins.confirmation)
+    if let issue {
+        commandFailure("INVALID_ARGUMENT", "\(label) PIN proposal refused: \(issue.rawValue). Nothing was sent to the token.")
+    }
+    do {
+        let outcome: TokenPINChangeOutcome
+        if isSafeNet {
+            outcome = try service.changeSafeNetUserPIN(current: pins.current, new: pins.new, confirmation: pins.confirmation,
+                                                       reader: token.reader, expectedCertificate: certificate.der,
+                                                       insertion: UUID().uuidString, holderConsent: true)
+        } else {
+            outcome = try service.changeEPassUserPIN(current: pins.current, new: pins.new, confirmation: pins.confirmation,
+                                                     reader: token.reader, expectedCertificate: certificate.der,
+                                                     insertion: UUID().uuidString, holderConsent: true)
+        }
+        finishTokenPINChange(outcome)
+    } catch let stop as TokenPINChangeStop {
+        failTokenPINChangeStop(stop, label: label)
+    } catch { fail(error) }
+}
+
+/// --pin-stdin: current, new, confirmation as the first three lines. Otherwise hidden prompts.
+func tokenPINChangeInputs(label: String) -> (current: String, new: String, confirmation: String) {
+    if pinFromStdin {
+        return (readLine(strippingNewline: true) ?? "", readLine(strippingNewline: true) ?? "",
+                readLine(strippingNewline: true) ?? "")
+    }
+    func prompt(_ text: String) -> String {
+        guard let raw = getpass(text) else { return "" }
+        defer { memset(raw, 0, strlen(raw)) }
+        return String(cString: raw)
+    }
+    let current = prompt("Current \(label) user PIN: ")
+    let new = prompt("New \(label) user PIN (8-16 digits): ")
+    let confirmation = prompt("Repeat the new PIN: ")
+    return (current, new, confirmation)
+}
+
+func finishTokenPINChange(_ outcome: TokenPINChangeOutcome) -> Never {
+    let result = outcome.result
+    switch result.kind {
+    case .changed, .changedPostcheckUnavailable:
+        print("PIN changed.")
+        if result.kind == .changedPostcheckUnavailable {
+            print("Note: the token did not answer the public post-change status read.")
+        }
+        if !outcome.affectedAccounts.isEmpty {
+            print("Remove saved PINs for this token's user role on every device before signing again.")
+        }
+        outputMode.finish(0)
+    case .wrongCurrent:
+        let remaining = result.remaining.map(String.init) ?? "unknown"
+        FileHandle.standardError.write(Data("error: wrong current PIN, \(remaining) attempts remaining; nothing was changed\n".utf8))
+        outputMode.finish(3)
+    case .blocked:
+        FileHandle.standardError.write(Data("error: the user PIN is blocked; nothing was changed\n".utf8))
+        outputMode.finish(4)
+    case .changeOutcomeUnknown, .authenticationUnknown:
+        FileHandle.standardError.write(Data("error: the change outcome is unknown; the PIN may have changed. Stop and check the token with the issuer before another attempt. Remove affected saved PINs.\n".utf8))
+        outputMode.finish(7)
+    case .policyRefusedUnchanged:
+        FileHandle.standardError.write(Data("error: the token refused the new PIN policy; nothing was changed\n".utf8))
+        outputMode.finish(1)
+    case .stoppedBeforeChange, .cancelledBeforeSecret, .notStarted:
+        FileHandle.standardError.write(Data("error: the change stopped before the PIN was changed\n".utf8))
+        outputMode.finish(1)
+    }
+}
+
+func failTokenPINChangeStop(_ stop: TokenPINChangeStop, label: String) -> Never {
+    switch stop {
+    case .input(let issue):
+        commandFailure("INVALID_ARGUMENT", "\(label) PIN proposal refused: \(issue.rawValue). Nothing was sent to the token.")
+    case .preparation(let issues):
+        commandFailure("UNSUPPORTED", "\(label) PIN change evidence gate: \(issues.map(\.rawValue).joined(separator: ", ")). Nothing was sent.")
+    case .retryBudgetUnsafe(let remaining):
+        FileHandle.standardError.write(Data("error: too few remaining attempts (\(remaining.map(String.init) ?? "unknown")); nothing was sent\n".utf8))
+        outputMode.finish(1)
+    case .statusUnknown:
+        FileHandle.standardError.write(Data("error: the token did not disclose a safe remaining count; nothing was sent\n".utf8))
+        outputMode.finish(1)
+    case .consentRequired:
+        FileHandle.standardError.write(Data("error: holder consent is required; nothing was sent\n".utf8))
+        outputMode.finish(1)
+    case .cardChanged, .notLocalReader, .unsupportedProfile:
+        commandFailure("UNSUPPORTED", "The selected \(label) token, reader or profile does not support this user-PIN change. Nothing was sent.")
+    }
+}
+
 /// Exit codes from spec/cli.md.
 func fail(_ error: Error) -> Never {
     // Avoid interpolating filenames or underlying system/card errors in diagnostics.
@@ -393,9 +540,16 @@ func usage(_ status: Int32 = 1) -> Never {
       readers                                  list readers and card presence
       cert [--out NEW.der]                     show the signing certificate without a PIN
       pin status                               show attempts left on the PIN and unblocking code
+      pin status --safenet|--epass2003 --reader NAME --signing-certificate SHA256
+                                               user PIN of a USB token, no PIN sent: SafeNet md940 attempts
+                                               left, or the maximum configured on the ePass2003
       pin change                               change the PIN (current PIN, then new 8-digit PIN)
                                                use --pin-stdin with two lines, MSIGN_PIN and
                                                MSIGN_NEW_PIN, or hidden prompts
+      pin change --safenet|--epass2003 --reader NAME --signing-certificate SHA256
+                                               change that user PIN: 8-16 digits, one attempt.
+                                               --pin-stdin: current, new, confirmation (three lines);
+                                               otherwise hidden prompts. Never MSIGN_PIN.
       card [--mrz-stdin] [--photo-out NEW_FILE]
                                                show private chip details without a PIN
                                                prompts are hidden. For --mrz-stdin provide three lines:
@@ -533,7 +687,7 @@ if outputMode == .silent {
 var signingCertificate: String?
 if let i = args.firstIndex(of: "--signing-certificate") {
     let acceptsFingerprint = ["sign", "xades"].contains(args[1])
-        || (usbToken != nil && ["cert", "sign-hex", "cms-for-hash"].contains(args[1]))
+        || (usbToken != nil && ["cert", "pin", "sign-hex", "cms-for-hash"].contains(args[1]))
     guard acceptsFingerprint, i + 1 < args.count, args[i + 1].utf8.count == 64,
           args[i + 1].allSatisfy({ $0.isASCII && $0.isHexDigit }) else { usage() }
     signingCertificate = args[i + 1].lowercased()
@@ -639,6 +793,9 @@ case "cert":
 case "pin":
     guard args.count == 3, ["status", "change"].contains(args[2]) else { usage() }
     if let readerName, readerName.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty { usage() }
+    if let usbToken {
+        tokenPINCommand(usbToken, action: args[2])
+    }
     if args[2] == "status" {
         do {
             let card = try openCard()

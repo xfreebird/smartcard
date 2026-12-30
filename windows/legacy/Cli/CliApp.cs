@@ -46,6 +46,9 @@ internal static class CliApp
                     --pin-stdin reads current and new PIN on two redirected lines.
                     Otherwise MSIGN_PIN and MSIGN_NEW_PIN, or hidden prompts (new PIN twice).
                     Current PIN: 8 printable ASCII characters. New PIN: 8 ASCII digits.
+          esemnbun pin status|change --safenet|--epass2003 --reader NAME --signing-certificate SHA256
+                    User PIN of a native USB token. Status sends no PIN; ePass2003 shows only its configured maximum.
+                    Change: new PIN of 8-16 digits, one attempt. With --pin-stdin, three lines: current, new, new again.
           esemnbun card [--mrz-stdin] [--photo-out NEW_FILE] Read private chip details without a PIN
                     [--reader EXACT_NAME] [--signing-certificate SHA256]
                     Select the exact reader when several cards are inserted.
@@ -164,7 +167,7 @@ internal static class CliApp
                 "cms-for-hash" => CmsForHash(host, options, Signing()),
                 "probe" => Probe(host, options),
                 "card" => IdentityCommand.Run(host, options),
-                "pin" => PinCommand.Run(host, options),
+                "pin" => options.IsUsbToken ? TokenPin(host, options, Signing()) : PinCommand.Run(host, options),
                 _ => throw new UsageException("Unknown command.")
             };
         }
@@ -196,7 +199,8 @@ internal static class CliApp
             throw new UsageException("This command does not request a PIN.");
         if (options.IsUsbToken)
         {
-            if (options.Command != "cert" && (options.PinStdin != host.IsInputRedirected() ||
+            var needsPin = options.Command != "cert" && !(options.Command == "pin" && options.Arguments[0] == "status");
+            if (needsPin && (options.PinStdin != host.IsInputRedirected() ||
                 options.Mode == CliMode.Silent && !options.PinStdin))
                 throw new UsageException("Use a hidden token PIN prompt or redirected --pin-stdin.");
         }
@@ -250,6 +254,34 @@ internal static class CliApp
         var certificates = Certificates(host, options, service);
         if (certificates.Count != 1) throw new UsageException("Select one full --signing-certificate SHA256.");
         return certificates[0];
+    }
+
+    private static int TokenPin(CliHost host, CliOptions options, LegacySigningService service)
+    {
+        var certificates = Certificates(host, options, service);
+        if (certificates.Count != 1 || certificates[0].UsesSignaturePin) throw TokenPinCommand.NoCertificate(options);
+        var selected = certificates[0];
+        if (options.Arguments[0] == "status")
+            return TokenPinCommand.ShowStatus(host, options, service.TokenPinStatus(selected));
+        return TokenPinCommand.Change(host, options, LegacySigningService.TokenPinCapability(selected),
+            (current, replacement, confirmation) => LegacySigningService.ValidateTokenPinChange(selected, current, replacement, confirmation),
+            (current, replacement, confirmation) =>
+            {
+                TokenPinChangeOutcome Change() => service.ChangeTokenPin(current, replacement, confirmation, selected, holderConsent: true);
+                try
+                {
+                    if (host.PinVaultFactory == null || service.PinVault != null) return Change();
+                    // Revocation only, as for the eID: this vault can neither release nor store a PIN.
+                    using var vault = host.PinVaultFactory();
+                    service.PinVault = vault;
+                    try { return Change(); }
+                    finally { service.PinVault = null; }
+                }
+                catch (SavedPinRemovalException)
+                {
+                    throw new UsageException("Could not revoke the desktop PIN. No PIN command was sent.");
+                }
+            });
     }
 
     private static int Help(CliHost host) { host.Out.Write(Usage); return 0; }

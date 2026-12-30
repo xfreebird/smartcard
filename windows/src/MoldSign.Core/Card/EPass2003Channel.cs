@@ -102,6 +102,27 @@ internal static class EPass2003Crypto
             CryptographicOperations.ZeroMemory(key);
         }
     }
+
+    /// <summary>
+    /// The 24-byte material the holder-change write (INS E5) carries for the new PIN: SHA-1 of the
+    /// raw value plus its big-endian byte count. Wipe the result after use.
+    /// </summary>
+    internal static byte[] PinHash(string pin)
+    {
+        if (!EPass2003Card.IsValidPin(pin))
+            throw new CardException(CardErrorKind.InvalidPinFormat, "Invalid ePass2003 PIN format.");
+        var bytes = Encoding.ASCII.GetBytes(pin);
+        var output = new byte[24];
+        try
+        {
+#pragma warning disable S4790 // The ePass2003 holder-change write prescribes SHA-1 (docs/epass2003.md).
+            SHA1.HashData(bytes, output);
+#pragma warning restore S4790
+            BinaryPrimitives.WriteInt32BigEndian(output.AsSpan(20), bytes.Length);
+            return output;
+        }
+        finally { CryptographicOperations.ZeroMemory(bytes); }
+    }
 }
 
 /// <summary>One transaction. Each command and its reply share a single counter value. Any error ends the session.</summary>
@@ -183,22 +204,39 @@ internal sealed class EPass2003Channel : IDisposable
         }
     }
 
-    internal byte[] Send(byte ins, byte p1, byte p2, byte[]? data = null, ushort? le = null)
+    /// <summary>
+    /// Le is absent for external authentication and MSE, zero for SELECT and the RSA operation.
+    /// <paramref name="cla"/> is 0x0C for ISO commands; the proprietary key write (INS E5) uses
+    /// 0x8C, as captured. Empty data with no Le is the case-1 remaining probe.
+    /// </summary>
+    internal byte[] Send(byte ins, byte p1, byte p2, byte[]? data = null, ushort? le = null, byte cla = 0x0C)
     {
         if (!_ready) throw EPass2003Crypto.Invalid();
         _ready = false;
         for (var i = _counter.Length - 1; i >= 0; i--)
             if (++_counter[i] != 0) break;
-        var command = Wrap([0x0C, ins, p1, p2], data ?? [], le, _key, _counter, _cipher);
-        var plain = Unwrap(_transport.Transmit(command), _key, _counter, _cipher);
+        var command = Wrap([cla, ins, p1, p2], data ?? [], le, _key, _counter, _cipher);
+        byte[] plain;
+        try
+        {
+            plain = Unwrap(_transport.Transmit(command), _key, _counter, _cipher);
+        }
+        catch (CardException e) when (e.Kind == CardErrorKind.UnexpectedStatus)
+        {
+            // Unwrap verifies the MAC and counter before reporting a card status, so an
+            // authenticated refusal (e.g. the probe's 63Cx) leaves the session in sync.
+            _ready = true;
+            throw;
+        }
         _ready = true;
         return plain;
     }
 
     internal static byte[] Wrap(byte[] header, byte[] data, ushort? le, byte[] key, byte[] counter, EPass2003Cipher cipher = EPass2003Cipher.Aes128)
     {
-        if (header.Length != 4 || key.Length != 16 || counter.Length != EPass2003Crypto.BlockSize(cipher) || data.Length > 256 ||
-            (data.Length == 0 && le is null)) throw EPass2003Crypto.Invalid();
+        // Empty data with no Le is the case-1 remaining probe; it carries only the authenticated header.
+        if (header.Length != 4 || key.Length != 16 || counter.Length != EPass2003Crypto.BlockSize(cipher) || data.Length > 256)
+            throw EPass2003Crypto.Invalid();
         byte[] objects = [], tail = [];
         if (data.Length != 0)
         {

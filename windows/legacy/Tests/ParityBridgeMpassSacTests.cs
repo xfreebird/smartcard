@@ -16,6 +16,7 @@ public sealed partial class ParityBridgeTests
     {
         var backend = new MpassSacOperationTests.Backend(_signer, SimulatedIDPrime.Name);
         _service.SafeNetMpassEnabled = true;
+        _service.PrefersInstalledIDPrimeMPass = true;
         _service.SyntheticMpassSac = _ => backend;
         _host.ApproveMpassSacCancellable = (certificate, origin, _, options, _) =>
         {

@@ -850,6 +850,8 @@ public final class MoldSignServer {
         var tokenBinding: Int?
         var usesSignaturePIN = false
         var idPrimeMPass: IDPrimeMPassSelection?
+        /// The gated driver-free native md940 SHA-1 MPass path (no installed client).
+        var nativeIDPrimeMPass = false
 
         // The legacy card ID routes requests. Match the actual certificate before reusing a PIN.
         func expectedDER(requested: Data?) throws -> Data? {
@@ -890,11 +892,20 @@ public final class MoldSignServer {
             if mpassLogin, family == .idPrime { throw IDPrimeMPassError.mobileUnsupported }
             #endif
             let selection: IDPrimeMPassSelection?
-            if mpassLogin, family == .idPrime, !token.usesSignaturePIN,
-               bridgeSigningService.idPrimeMPassProvider != nil {
+            var nativeIDPrimeMPass = false
+            if mpassLogin, family == .idPrime, !token.usesSignaturePIN {
                 guard bridgeSigningService.safeNetMPassEnabled else { throw IDPrimeMPassError.unavailable }
-                selection = try bridgeSigningService.prepareIDPrimeMPass(reader: entry.reader, certificate: token.der)
-                request.usesIDPrimeMPassProvider = true
+                if bridgeSigningService.prefersInstalledIDPrimeMPass, bridgeSigningService.idPrimeMPassProvider != nil {
+                    selection = try bridgeSigningService.prepareIDPrimeMPass(reader: entry.reader, certificate: token.der)
+                    request.usesIDPrimeMPassProvider = true
+                } else {
+                    // Driver-free native md940 SHA-1, scoped to the exact gated MPass login.
+                    try token.checkTokenSignature(sha256: sha256, documentCount: request.documentCount,
+                                                  idPrimeMPassSHA1: true)
+                    request.usesNativeIDPrimeMPass = true
+                    nativeIDPrimeMPass = true
+                    selection = nil
+                }
             } else {
                 try token.checkTokenSignature(sha256: sha256, documentCount: request.documentCount)
                 selection = nil
@@ -904,7 +915,8 @@ public final class MoldSignServer {
             else { throw Denied() }
             return Authorization(pin: pin, certificateSHA1: token.sha1Hex, approvedDER: token.der,
                                  tokenFamily: family, tokenBinding: token.tokenBinding,
-                                 usesSignaturePIN: token.usesSignaturePIN, idPrimeMPass: selection)
+                                 usesSignaturePIN: token.usesSignaturePIN, idPrimeMPass: selection,
+                                 nativeIDPrimeMPass: nativeIDPrimeMPass)
         }
         let auth: Authorization
         if !requiresFreshHostPIN, let origin = request.origin, let session,
@@ -1263,10 +1275,13 @@ public final class MoldSignServer {
                     }
                 }
             }
+            // The option may have been turned off while the person was approving. Nothing has been sent yet.
+            if auth.nativeIDPrimeMPass, !bridgeSigningService.safeNetMPassEnabled { throw IDPrimeMPassError.unavailable }
             return try bridgeSigningService.withCredential(reader: reader, route: .token(family)) { credential in
                 try credential.withSignature(expectedSHA1: auth.certificateSHA1, expectedDER: expectedDER,
                                              expectedTokenBinding: auth.tokenBinding,
-                                             expectedSignaturePIN: auth.usesSignaturePIN, askingPIN: { _ in auth.pin }, body)
+                                             expectedSignaturePIN: auth.usesSignaturePIN, askingPIN: { _ in auth.pin },
+                                             idPrimeMPassSHA1: auth.nativeIDPrimeMPass, body)
             }
         }
         return try withBridgeCard(reader: reader, expectedDER: expectedDER) { card in

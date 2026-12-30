@@ -33,6 +33,9 @@ public struct BridgeRequest: Sendable {
     /// The local host must name the installed client and require fresh, manual consent.
     /// Only an exact MPass login can set this. Never decoded from caller-supplied fields.
     public internal(set) var usesIDPrimeMPassProvider = false
+    /// The gated driver-free native md940 SHA-1 MPass path. Only an exact MPass login can
+    /// set this; never decoded from caller-supplied fields.
+    public internal(set) var usesNativeIDPrimeMPass = false
     public internal(set) var isSafeNetClient = false
     public internal(set) var isCryptoMateClient = false
     public var isUSBToken: Bool { isEPass2003 || isIDPrime || isSafeNetClient || isCryptoMateClient }

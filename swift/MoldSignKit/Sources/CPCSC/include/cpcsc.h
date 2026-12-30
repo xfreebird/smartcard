@@ -43,6 +43,7 @@ extern int32_t c_bac_tdea_cbc(int32_t encrypt, const uint8_t *key, size_t key_le
 
 // Fails before EXTERNAL AUTHENTICATE if either legacy primitive is unavailable.
 extern int32_t c_epass_answer(const uint8_t *pin, size_t pin_len, const uint8_t challenge[8], uint8_t out[8]);
+extern int32_t c_epass_pin_hash(const uint8_t *pin, size_t pin_len, uint8_t out[24]);
 
 // ePass2003 AES-128 CBC with no padding. Caller supplies exactly length bytes of output.
 extern int32_t c_epass_aes_cbc(int32_t encrypt, const uint8_t *key, size_t key_len,

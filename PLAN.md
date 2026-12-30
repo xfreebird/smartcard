@@ -901,7 +901,7 @@ USB-token setting is on by default and preserves an explicit saved off choice. T
 - [~] TOK-15 (P1) Genuine MPass electronic-signature login with both ePass2003 and SafeNet, including scoped mobile method-list visibility. Both live eSemnBun login checks are explicit release gates. Native ePass2003 passed on the Mac 0.2.28 candidate with fresh consent and one PIN, then signed out. Native SafeNet md940 failed the actual portal request before consent/PIN because the driver requires SHA-256. The same SafeNet logged in using official MoldSign 2.4.14 on Windows; that vendor result is separate from native acceptance. Resolve this implementation gap without rewriting the portal request, weakening consent or changing token security settings.
 - [~] TOK-16 (P1) Device attachment opens the app where supported and enabled, preserving document queues and active requests. Android attachment routing and desktop background/startup behavior are covered by fixtures. Linux stopped-process and iOS USB launch limitations remain documented.
 - [x] TOK-17 (P2) Research existing vendor ePass2003 and SafeNet PIN-change workflows and role/cache consequences. [Feasibility report](docs/reports/token-pin-change-feasibility-2026-12-29.md); no token PIN-change feature or physical PIN change is included.
-- [~] TOK-18 (P1) Owner's expanded request: implement holder PIN change for the owned ePass2003 and SafeNet profiles across supported platforms, after verifying their role, issuer policy, non-consuming retry metadata and exact authenticated change contract. Preserve retries and invalidate every affected saved credential on success/uncertainty. Keep local device options as the entry; real changes remain owner-performed and require separate acceptance.
+- [~] TOK-18 (P1) Owner's expanded request: implement holder PIN change for the owned ePass2003 and SafeNet profiles across supported platforms, after verifying their role, issuer policy, non-consuming retry metadata and exact authenticated change contract. Preserve retries and invalidate every affected saved credential on success/uncertainty. Keep local device options as the entry; real changes remain owner-performed and require separate acceptance. SafeNet md940 vendor change captured 2026-12-30 ([report](docs/reports/safenet-pin-change-capture-2026-12-30.md)): the `00 24 00 11 20` old‖new change builder, the non-consuming GET DATA remaining counter and independent user/signature values are confirmed on the tested issuance. ePass2003 `40 08 18` vendor change captured the same day on the Windows VM ([report](docs/reports/epass2003-pin-change-capture-2026-12-30.md)): challenge–response auth at ref `0x81`, `9F00` max read-echo, proprietary `80 E5 04 01` digest write; macOS `libcastle` is blocked by a short-Lc/extended-Le framing bug. Swift SafeNet adapter + CLI implemented behind the capability gate (16 simulator tests). Swift ePass2003 adapter + CLI likewise implemented (14 simulator tests; challenge–response auth, `9F00` max read-echo, `80 E5 04 01` digest write). Native APDU adapters in each core (Swift, Kotlin, modern and legacy C#) are the agreed approach; complete issuer policies, the ePass non-consuming status probe and per-platform native acceptance remain open.
 - [~] TOK-19 (P1) Settings → Cards & tokens → USB tokens on Mac and the corresponding section on each native app, including Windows compatibility. Provide one canonical native-token preference and access to connected/disconnected saved-token PIN management; keep optional installed-client gates distinct.
 - [~] TOK-20 (P1) Expanded Product Design audit of role-specific PIN entry, save consent/status, protected reuse, cancellation/deletion and settings discovery. Use fictional native fixtures; physical protected-store and token-change acceptance are separate evidence.
 - [x] TOK-21 (P1) Move **Token options** onto each USB token face as an accessible **…** menu. Implemented for macOS/iOS, Android, GNOME, WinUI and legacy WPF. Includes disabled **Change PIN — Not implemented** stubs. Actual USB PIN changes remain unavailable under TOK-18. [Follow-up](#usb-menu-linux-followup-20261229).
@@ -3275,3 +3275,70 @@ The owner requested a checkpoint, PR description/PLAN update, commit and push. K
 Resume first with Windows spacing/illustrated records and primary descriptions, using the preserved before captures. Then rebuild the final Apple key/chevron fix on iPhone and rerun the single interrupted iOS list fixture. Keep VM/simulator builds staggered. Continue earlier gates for Android browser saves, real MPass, Windows 7 transport/TLS and protected-store acceptance. Actual USB PIN changes remain unavailable.
 
 Two completed Windows manual-only QA tasks need cleanup on the next guest start; private details are in `.local/windows-token-menu-cleanup-pending.md`. Do not reboot solely for cleanup. All hardware documents, PINs and certificates remain private.
+
+### 2026-12-30 · SafeNet md940 vendor PIN-change capture (TOK-18)
+
+The owner asked to capture the vendor's USB protocol for a SafeNet PIN change before writing the native adapters. The portable MoldSign Server 2.4.12 ran under the `re/pcsc_trace` interposer on the main Mac; the owner performed the change in MoldSign Desktop (two attempts; the first failed on the signature role, the second succeeded). [Capture report](docs/reports/safenet-pin-change-capture-2026-12-30.md).
+
+- Confirmed byte-for-byte: user-role change `00 24 00 11 20` + current(16)‖new(16), zero-padded, no retry-maximum parameter, no prior VERIFY; the provider verifies the new value with INS `0x21` and writes PIN-dependent vendor cache bytes to minidriver files `0202`/`0012`/`0021` (format not replicated).
+- The tested issuance is **not linked**: the user change succeeded while the signature role refused the same values (`63C2`) and kept its own value. GET DATA `00 CB 00 FF 05 A0 03 83 01 <ref> 00` returns the remaining count in `DF21[0]` without spending an attempt, even while authenticated; `63Cx` is post-decrement, a successful VERIFY resets the budget (3 observed), the card does not disclose the maximum (`DF27=FFFF`).
+- The vendor's second attempt probed both entered values across both roles and spent retries (signature reached 1 before reset). The native adapter must never probe or replay; this validates the one-dispatch categorical-stop contract.
+- Post-check: certificate SHA-256 identical to baseline; both roles back to 3 tries (public OpenSC reads).
+- Safety: the interposer mask missed the provider's INS `0x21` VERIFY and `0xD6` cache writes, so clear PIN bytes entered the private trace. 18 lines redacted in place (structure preserved, zero PIN patterns remain), the mask extended and the universal dylib rebuilt. Trace, baseline DER and runner stay in git-ignored `.local/captures/`; the owner was informed.
+- Approach agreed with the owner: native APDU adapters in each core (no OpenSC helper, no vendor `C_SetPIN`), built behind the capability gate; enablement still requires the complete issuer policy and separate owner physical acceptance per platform. Adapter implementation is the next step.
+
+### 2026-12-30 · ePass2003 vendor PIN-change capture on Windows (TOK-18)
+
+The owner asked to capture the ePass2003 change the same way. The macOS vendor path is blocked: `libcastle` mixes short Lc with extended Le on T=1, every wrapped READ BINARY fails `SCARD_E_NOT_TRANSACTED` and the token never registers; OpenSC 0.27.1 cannot bind the STISC MSCP layout. The owner chose the Windows VM path. [Capture report](docs/reports/epass2003-pin-change-capture-2026-12-30.md).
+
+- Capture tooling: a proxy winscard.dll cannot work (Java `sunmscapi` pins the system winscard first); built an in-process IAT hook (`re/pcsc_hook.c` + `re/inject.c`, i686) that patches the FEITIAN provider's 12 WinSCard imports. Verified live; all PIN material is SM-encrypted and the trace scan found zero clear PIN bytes.
+- Owner changed the PIN once in MoldSign Desktop Suite 2.4.14 on the Windows 11 ARM64 VM (token `096E:0807` passed through). Sequence: GET CHALLENGE → EXTERNAL AUTHENTICATE ref `0x81` (current PIN) → SELECT `3F00/5015/9F00` + READ 2 bytes → `8C E5 04 01` + 32-byte ciphertext → protected `9000`. No post-change verify by the vendor.
+- OpenSC 0.27.1 `card-epass2003.c` matches: change payload `[(max<<4)|max] || SHA1(new padded 16)||uint32be(len)` (25 bytes), max read from `9F00` byte 0 and echoed; wrong current PIN fails at auth before any change dispatch. Not ISO `0x24`.
+- Post-check on macOS after the token returned: certificate SHA-256 identical to baseline, validity unchanged. VM cleaned (DLLs/tasks/env removed) and stopped.
+- Still open: non-consuming evidence for the case-1 `0x82` remaining probe, `9F00` byte 1 / counter direction, complete issuer policy, per-platform native acceptance. Capability stays unavailable.
+
+### 2026-12-30 · Swift ePass2003 holder-change adapter (TOK-18)
+
+Implemented the native ePass2003 COS `40 08 18` user-PIN change in the Swift core behind the same capability gate as SafeNet, with the CLI (`pin status/change --epass2003`). 14 new simulator tests; the ePass signing/bridge suites and the SafeNet adapter suite stay green.
+
+- Flow: read the authoritative maximum from EF `9F00`, optional non-consuming remaining probe (only when reviewed evidence marks it non-consuming), full `assess`, freshness re-read, challenge–response EXTERNAL AUTHENTICATE of the current PIN at ref `0x81`, then one `80 E5 04 01` write of `[(max<<4)|max] || SHA1(new)||uint32be(len)`. A wrong current PIN refuses at authentication before any change dispatch; loss after dispatch is `changeOutcomeUnknown`. No retry, no fallback.
+- Added `c_epass_pin_hash` (the 24-byte new-PIN material) beside the existing `c_epass_answer`; the channel gained a `cla` parameter (the proprietary write uses `0x8C`) and case-1 support; an authenticated card refusal now keeps the SM session in sync instead of killing it.
+- Production evidence keeps `nonConsumingStatus=false` and `policyID` empty, so the probe is never sent and the capability stays unavailable until the issuer policy and probe evidence land plus per-platform owner acceptance.
+
+### 2026-12-30 · SafeNet md940 browser-auth (MPass SHA-1) capture
+
+The owner captured the vendor's MPass **Semnătura electronică** SHA-1 login on the Mac portable MoldSign 2.4.12 under the interposer. [Capture report](docs/reports/safenet-browser-auth-capture-2026-12-30.md); the [web-login plan](docs/reports/token-web-login-acceptance-plan-2026-12-29.md) updated.
+
+- The first browser attempt refused both roles (`63C2`) on a wrong PIN. A vendor PDF-sign test established the correct current PIN (first try `63C1`, second try `9000` both roles, budget reset to 3); that PDF sign failed only on a malformed document (iText append mode). The repeated browser login with the correct PIN succeeded; token healthy at 3/3.
+- Live SHA-1 contract: MSE `22 41 B6` algorithm reference `0x02`, PSO `2A 90 A0` with the full 35-byte SHA-1 `DigestInfo` (echoed via `61xx` + GET RESPONSE), PSO `2A 9E 9A 00`. Native SHA-256 uses reference `0x42` and a raw 32-byte hash. This is the affirmative evidence the web-login plan required; no inferred selector or security-mode change.
+- Native SHA-1 parity stays a separate reviewed step under the release gate; the pre-PIN SHA-256 guard remains. Challenge/session/signature kept private; no PIN recorded.
+
+### 2026-12-30 · Native md940 SHA-1 MPass signing path implemented (gated)
+
+Implemented the driver-free native SHA-1 signing path for the exact MPass login, behind the default-off `safeNetMPassEnabled` gate. Owner chose the full native path (driver + routing), gated.
+
+- `IDPrimeCard.sign` accepts a SHA-1 DigestInfo on md940 only: MSE `22 41 B6` algorithm reference `0x02`, PSO `2A 90 A0` with the full 35-byte DigestInfo (echoed), same `2A 9E 9A` compute; SHA-256 (`0x42`, raw hash) unchanged. Simulator extended for the SHA-1 exchange.
+- Scoped gate, not a general loosening: `checkTokenSignature` gained an `idPrimeMPassSHA1` exemption (IDPrime user-role only); the bridge fork routes the exact MPass SHA-1 shape to native behind the gate, with `prefersInstalledIDPrimeMPass` preserving the installed-client route. General SHA-1, signature-PIN role, iOS and phone IDPrime stay refused.
+- Tests: 3 new IDPrime driver/gate tests, 2 new bridge tests (native MPass success with the captured wire bytes + gate-off refusal); the installed-client bridge test sets the preference flag. IDPrime (15) and bridge (16) suites green.
+- Still gated: per-platform owner acceptance before enabling; the release gate and one-attempt/unknown-outcome/exact-certificate/fresh-consent policies unchanged. Kotlin/C#/legacy ports and the shared SHA-1 vector remain follow-ups.
+
+### 2026-12-30 · Owner opens the gates for hardware validation
+
+The owner directed: "remove my gating and let gate on for all those that were disabled. I validate." Implemented a reversible owner override in the Swift core (61 PIN-change/SHA-1/bridge tests pass):
+- `TokenPINChangeAcceptance.ownerValidating = true` + all platforms accepted; PIN-change capability facades return available; adapters bypass the evidence-gate refusal under the override but KEEP input validation, freshness, retry-budget (>=2 when known) and one-attempt/no-retry guards. The ePass remaining probe runs under the override.
+- `safeNetMPassEnabled` defaults on (native SHA-1 MPass + installed-client route).
+- Production-gate tests toggle the override off to still exercise the gate; gate-off bridge tests set the gate false explicitly.
+- Risks the owner accepts: issuer PIN policy unconfirmed; the ePass probe's non-consuming behavior unverified (a probe or wrong PIN can spend a retry). Use dedicated test tokens. Set `ownerValidating=false` / gate off to restore.
+- The Kotlin and C# (modern and legacy) ports mirror the same enablement; see the entry below.
+
+### 2026-12-30 · Kotlin and C# ports of the token PIN change and the native MPass login (TOK-15, TOK-18)
+
+Written without a compiler: **no build or test has run on this entry's changes.**
+
+- **Kotlin core.** ePass2003 and md940 user-PIN change and status, and the native md940 SHA-1 MPass login as its own service call (`signIDPrimeMPass`). A change binds the USB slot and the insertion the holder reviewed. Android has no MPass setting, so the login is on there.
+- **Modern C#.** The bridge now passes the scoped SHA-1 flag to the signer (without it every native MPass login failed), and checks the MPass option again after consent. PIN change checks the input before opening a reader and the native-token setting right before the secret.
+- **C# ePass2003 fix.** A change opens a new channel, and read EF `9F00` before selecting DF `2003`. It now selects the application and binds the identity first.
+- **Legacy C# (Windows 7).** Native MPass route by default, the installed client only with `PrefersInstalledIDPrimeMPass`. `ChangeTokenPin` removes the saved user PIN, the ten-minute trust and the saved SafeNet-client MPass PIN just before the current PIN is sent, and sends nothing if it cannot.
+- **CLI.** `pin status|change --safenet|--epass2003` in both Windows CLIs, one shared command file, texts and exit codes as in the Swift CLI.
+- **Swift.** The MPass option is checked again after approval; ePass2003 refusals no longer say SafeNet; every stop prints a reason; help covers `--epass2003`.
+- **Open.** Change PIN screens in the apps, live acceptance of both features on every platform, and the ePass2003 probe's effect on the counter.

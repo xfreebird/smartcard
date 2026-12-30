@@ -79,6 +79,65 @@ final class IDPrimeTests: XCTestCase {
         }
     }
 
+    func testSHA1SignsTheMPassDigestInfoWithTheCapturedWireContract() throws {
+        let identity = try TestIdentity(commonName: "SHA1 HOLDER", signing: true)
+        let token = try SimulatedIDPrime(identities: [identity])
+        let driver = try card(token)
+        let cert = identity.certDER
+        let info = XAdESSigner.DigestAlgorithm.sha1.digestInfo(of: Data("eSemnBun IDPrime SHA-1 MPass synthetic challenge".utf8))
+        XCTAssertEqual(info.count, 35)
+        XCTAssertEqual(driver.identities.map(\.usesSignaturePIN), [false])
+        let signature = try driver.sign(info, certificate: cert, askingPIN: { SimulatedIDPrime.pin })
+        XCTAssertTrue(PhoneSignerDigestPolicy.verify(signature: signature, digestInfo: info, certificateDER: cert))
+        // Captured md940 SHA-1 contract: MSE reference 0x02, PSO tag 90 with the full
+        // 35-byte DigestInfo (echoed), then the same compute command as SHA-256.
+        XCTAssertEqual(token.signingCommands, [
+            Data(hex: "002241B606800102840155"),
+            Data(hex: "002A90A0259023") + info + Data([0x23]),
+            Data(hex: "002A9E9A00")])
+        XCTAssertEqual(token.pinAttempts, 1)
+        XCTAssertEqual(token.pinReference, 0x11)
+        XCTAssertEqual(token.signatures, 1)
+        XCTAssertTrue(token.disconnected)
+        XCTAssertThrowsError(try driver.sign(info, certificate: cert, askingPIN: {
+            XCTFail("Second prompt"); return ""
+        }))
+        XCTAssertEqual(token.signatures, 1)
+    }
+
+    func testSHA1T0OmitsCase4LeAndEchoesTheFullDigestInfo() throws {
+        let identity = try TestIdentity(commonName: "SHA1 HOLDER", signing: true)
+        let token = try SimulatedIDPrime(identities: [identity])
+        token.usesPCSCT0 = true
+        let driver = try card(token)
+        let info = XAdESSigner.DigestAlgorithm.sha1.digestInfo(of: Data("t0 sha1".utf8))
+        let signature = try driver.sign(info, certificate: identity.certDER, askingPIN: { SimulatedIDPrime.pin })
+        XCTAssertTrue(PhoneSignerDigestPolicy.verify(signature: signature, digestInfo: info, certificateDER: identity.certDER))
+        let hash = Data(hex: "002A90A0259023") + info + Data([0x23])
+        XCTAssertEqual(Array(token.signingCommands.dropFirst()), [Data(hash.dropLast()), Data(hex: "002A9E9A00")])
+    }
+
+    func testSHA1RequiresMD940AndTheMPassGate() throws {
+        let identity = try TestIdentity(commonName: "SHA1 HOLDER", signing: true)
+        let info = XAdESSigner.DigestAlgorithm.sha1.digestInfo(of: Data("x".utf8))
+        // The driver refuses SHA-1 on a non-md940 profile before any PIN.
+        let md930 = try SimulatedIDPrime(identities: [identity], profile: .md930)
+        let driver930 = try card(md930)
+        XCTAssertThrowsError(try driver930.sign(info, certificate: identity.certDER, askingPIN: {
+            XCTFail("SHA-1 on md930 prompted"); return ""
+        }))
+        XCTAssertEqual(md930.pinAttempts, 0)
+        // The shared pre-consent gate refuses general SHA-1 for an IDPrime identity but
+        // allows the scoped MPass exemption on a user-role identity only.
+        let summary = SigningService.CertificateSummary(der: identity.certDER, isIDPrime: true)
+        XCTAssertThrowsError(try summary.checkTokenSignature(sha256: false))
+        XCTAssertThrowsError(try summary.checkTokenSignature(sha256: false, idPrimeMPassSHA1: false))
+        XCTAssertNoThrow(try summary.checkTokenSignature(sha256: false, idPrimeMPassSHA1: true))
+        XCTAssertNoThrow(try summary.checkTokenSignature(sha256: true))
+        let signatureRole = SigningService.CertificateSummary(der: identity.certDER, isIDPrime: true, usesSignaturePIN: true)
+        XCTAssertThrowsError(try signatureRole.checkTokenSignature(sha256: false, idPrimeMPassSHA1: true))
+    }
+
     func testSparseSlotsAndDistinct930And940KeyRules() throws {
         let v = try vector()
         let profiles: [(IDPrimeProfile, Bool, UInt8)] = [
@@ -146,8 +205,9 @@ final class IDPrimeTests: XCTestCase {
 
     func testWrongCardInvalidDigestAndIsolationFailureStopBeforePrompt() throws {
         let v = try vector()
-        let sha1 = XAdESSigner.DigestAlgorithm.sha1.digestInfo(of: Data())
-        for (info, der, isolated) in [(sha1, v.der, true), (v.info + Data([0]), v.der, true),
+        // SHA-1 is now a supported md940 driver capability (gated for MPass above this layer);
+        // its refusal lives in testSHA1RequiresMD940AndTheMPassGate, not here.
+        for (info, der, isolated) in [(v.info + Data([0]), v.der, true),
                                      (v.info, v.der + Data([0]), true), (v.info, v.der, false)] {
             let token = try v.token(), driver = try card(token)
             token.allowIsolation = isolated

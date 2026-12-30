@@ -2,11 +2,16 @@ namespace MoldSign.Core;
 
 public sealed partial class LegacySigningService
 {
-    private volatile bool _mpassSac;
+    // Owner override (2026-12-30), as in the modern core: on unless the host turns it off. The desktop app sets it
+    // from its own setting. It never enables general SHA-1 signing.
+    private volatile bool _mpassSac = true;
     public bool SafeNetMpassEnabled { get => _mpassSac; set => _mpassSac = value; }
     internal Func<MpassSacRequest, IMpassSacBackend>? SyntheticMpassSac { get; set; }
-    internal bool MpassSacAvailable => NativeTokensEnabled && SafeNetMpassEnabled &&
-        (SyntheticMpassSac != null || SafeNetClientProvider.ForMpass().MpassModuleAvailable);
+    internal bool MpassSacAvailable => NativeTokensEnabled && SafeNetMpassEnabled && MpassProviderAvailable;
+    internal bool MpassProviderAvailable => SyntheticMpassSac != null || SafeNetClientProvider.ForMpass().MpassModuleAvailable;
+
+    /// <summary>Use the installed SafeNet client for the MPass login instead of the driver-free native md940 route.</summary>
+    public bool PrefersInstalledIDPrimeMPass { get; set; }
 
     internal byte[] SignMpassSac(MpassSacRequest request, LegacyCertificate selected,
         Func<LegacyCertificate, string?> consent, CancellationToken cancellation)

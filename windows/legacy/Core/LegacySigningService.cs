@@ -170,16 +170,25 @@ public sealed partial class LegacySigningService
         CancellationToken cancellation = default) =>
         SignSnapshot(path, bytes, selected, consent, options, null, xadesAlgorithm, cancellation);
 
+    // Only the bridge calls this, after it has matched the exact MPass login request.
+    internal byte[] SignNativeMpass(byte[] bytes, LegacyCertificate selected, Func<LegacyCertificate, string?> consent,
+        CancellationToken cancellation) =>
+        SignSnapshot("authentication.txt", bytes, selected, consent,
+            new LegacySigningOptions(LegacySignatureFormat.XadesT, XadesPackaging.Enveloping), null, "SHA-1", cancellation, nativeMpass: true);
+
     // A job's final authorization belongs at the PIN boundary, after the live identity recheck.
     internal byte[] SignSnapshot(string path, byte[] bytes, LegacyCertificate selected,
         Func<LegacyCertificate, string?> consent, LegacySigningOptions options, Action? beforePin,
-        string xadesAlgorithm = "SHA-256", CancellationToken cancellation = default)
+        string xadesAlgorithm = "SHA-256", CancellationToken cancellation = default, bool nativeMpass = false)
     {
         ArgumentNullException.ThrowIfNull(selected);
         ArgumentNullException.ThrowIfNull(consent);
         cancellation.ThrowIfCancellationRequested();
-        // The portal's legacy XML algorithm is supported by eID and native ePass2003 only.
-        var legacyXml = xadesAlgorithm == "SHA-1" && selected.Family is (null or TokenFamily.EPass2003) &&
+        if (nativeMpass && (selected.Family != TokenFamily.IdPrime || selected.UsesSignaturePin || !SafeNetMpassEnabled))
+            throw Unsupported();
+        // The portal's legacy XML algorithm is supported by eID and native ePass2003, and by a SafeNet user key
+        // for the exact MPass login only.
+        var legacyXml = xadesAlgorithm == "SHA-1" && (nativeMpass || selected.Family is (null or TokenFamily.EPass2003)) &&
             options.Format is LegacySignatureFormat.XadesBes or LegacySignatureFormat.XadesT or LegacySignatureFormat.XadesC;
         if (!legacyXml && xadesAlgorithm != "SHA-256")
             throw new CardException(CardErrorKind.Format, "Unsupported signing algorithm.");
@@ -194,7 +203,8 @@ public sealed partial class LegacySigningService
             byte[] SignDigest(byte[] info)
             {
                 UsbTokenTrust.ValidateDigestInfo(info, sha256Only: !legacyXml);
-                if (legacyXml && (!(eid != null && token == null || token?.Family == TokenFamily.EPass2003) ||
+                if (legacyXml && (!(eid != null && token == null || token?.Family == TokenFamily.EPass2003 ||
+                    nativeMpass && token?.Family == TokenFamily.IdPrime) ||
                     PhoneSigner.PhoneSignerDigestPolicy.Algorithm(info) != HashAlgorithmName.SHA1))
                     throw new CardException(CardErrorKind.Format, "Unexpected signing algorithm.");
                 var approvalVault = PinVault is { } availableVault && LegacyPinVault.IsEligible(current) ? availableVault : null;
@@ -203,6 +213,7 @@ public sealed partial class LegacySigningService
                 {
                     cancellation.ThrowIfCancellationRequested();
                     RequireEnabled(current.Family);
+                    if (nativeMpass && !SafeNetMpassEnabled) throw Unsupported();
                     if (!IsCurrentlyValid(current)) throw Changed();
                     if (approvalVault != null && (approvalEpoch == null || approvalVault.BatchEpoch(current, create: false) != approvalEpoch))
                         throw new CardException(CardErrorKind.Cancelled, "The PIN approval was revoked.");

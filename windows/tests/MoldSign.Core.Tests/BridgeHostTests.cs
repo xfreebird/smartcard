@@ -449,10 +449,13 @@ public sealed class BridgeHostTests : IAsyncLifetime
         await _server.StartAsync();
     }
 
+    /// <summary>ePass2003 always, SafeNet by the driver-free native route unless the MPass option is off or goes off during consent.</summary>
     [Theory]
-    [InlineData(false)]
-    [InlineData(true)]
-    public async Task MPassTextSHA1EmbeddedXadesTUsesEPassAndRejectsIDPrimeBeforePin(bool idPrime)
+    [InlineData(false, "on")]
+    [InlineData(true, "on")]
+    [InlineData(true, "off")]
+    [InlineData(true, "revoked")]
+    public async Task MPassTextSHA1EmbeddedXadesTSignsNativelyBehindTheSafeNetOption(bool idPrime, string option)
     {
         using var identity = new SigningCoreTests.TestIdentity();
         using var pki = new SigningCoreTests.FakePki(identity);
@@ -462,6 +465,7 @@ public sealed class BridgeHostTests : IAsyncLifetime
             ? IDPrimeTests.Service(() => { var token = new SimulatedIDPrime(identity); primeTokens.Add(token); return token; }, identity, pki)
             : EPass2003Tests.Service(() => { var token = new SimulatedEPass2003(identity); epassTokens.Add(token); return token; }, identity, pki);
         service.ExperimentalTokens = false; // The native setting is independent of optional clients.
+        service.SafeNetMpassEnabled = option != "off";
         await RestartWithSigningAsync(service);
         var selected = CertificateSummary.FromDer(identity.Certificate) with { IsIDPrime = idPrime, IsEPass2003 = !idPrime };
         _cards = [new(idPrime ? SimulatedIDPrime.Name : SimulatedEPass2003.Name, selected)];
@@ -472,8 +476,13 @@ public sealed class BridgeHostTests : IAsyncLifetime
             selected.EnsureSameCard(request.Certificate);
             Assert.Equal("mpass.gov.md", request.Requester);
             Assert.Equal("XAdES-T", request.Format);
+            Assert.Equal(idPrime, request.UsesNativeMpass);
+            Assert.False(request.UsesMpassSac);
+            if (option == "revoked") service.SafeNetMpassEnabled = false;
             return ConsentResult.WithPin(idPrime ? SimulatedIDPrime.UserPin : EPass2003Tests.SyntheticPin);
         };
+        // The native login is only offered to a host whose approval can be cancelled.
+        if (idPrime) _server.AuthorizeCancellable = (request, _) => { _consents++; return _consent(request); };
         using var certificates = JsonDocument.Parse(await _client.GetStringAsync("/certificates?private_only=true"));
         var certificate = certificates.RootElement.GetProperty("certificateModel")[0];
         var challenge = "Synthetic MPass authentication challenge"u8.ToArray();
@@ -483,7 +492,7 @@ public sealed class BridgeHostTests : IAsyncLifetime
             data = Convert.ToBase64String(challenge),
         });
         using var created = await PostAsync(body);
-        if (idPrime)
+        if (option == "off")
         {
             Assert.Equal(HttpStatusCode.BadRequest, created.StatusCode);
             Assert.Equal(0, _consents + primeTokens.Sum(token => token.PinAttempts) + identity.SignCalls + pki.TimestampRequests);
@@ -494,6 +503,13 @@ public sealed class BridgeHostTests : IAsyncLifetime
         var location = Assert.IsType<Uri>(created.Headers.Location);
         Assert.True(location.IsAbsoluteUri);
         using var polled = await _client.GetAsync(location);
+        if (option == "revoked")
+        {
+            Assert.Equal(HttpStatusCode.BadRequest, polled.StatusCode);
+            Assert.Equal(1, _consents);
+            Assert.Equal(0, primeTokens.Sum(token => token.PinAttempts) + identity.SignCalls + pki.TimestampRequests);
+            return;
+        }
         Assert.Equal(HttpStatusCode.OK, polled.StatusCode);
         using var result = JsonDocument.Parse(await polled.Content.ReadAsByteArrayAsync());
         var signed = result.RootElement.GetProperty("base64File").GetBytesFromBase64();
@@ -505,7 +521,7 @@ public sealed class BridgeHostTests : IAsyncLifetime
         Assert.Equal(SignedXml.XmlDsigRSASHA1Url, document.Descendants(ds + "SignatureMethod").Single().Attribute("Algorithm")!.Value);
         Assert.Contains(Convert.ToBase64String(challenge), document.Descendants(ds + "Object").Select(element => element.Value));
         Assert.Equal(1, _consents);
-        Assert.Equal(1, epassTokens.Sum(token => token.PinAttempts));
+        Assert.Equal(1, epassTokens.Sum(token => token.PinAttempts) + primeTokens.Sum(token => token.PinAttempts));
         Assert.Equal(1, identity.SignCalls);
         Assert.Equal(1, pki.TimestampRequests);
     }
@@ -522,6 +538,7 @@ public sealed class BridgeHostTests : IAsyncLifetime
         var service = IDPrimeTests.Service(() => new SimulatedIDPrime(identity), identity, pki);
         var backend = new MpassSacOperationTests.Backend(identity, SimulatedIDPrime.Name);
         service.SafeNetMpassEnabled = true;
+        service.PrefersInstalledIDPrimeMPass = true;
         service.SyntheticMpassSac = _ => backend;
         await RestartWithSigningAsync(service);
         var selected = CertificateSummary.FromDer(identity.Certificate) with { IsIDPrime = true };

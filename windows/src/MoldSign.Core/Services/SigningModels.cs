@@ -148,6 +148,8 @@ public sealed record ConsentRequest
     public int? RemainingAttempts { get; init; }
     /// <summary>One explicit installed-SAC MPass approval, with a distinct provider credential and no website trust.</summary>
     public bool UsesMpassSac { get; internal init; }
+    /// <summary>The gated driver-free native md940 SHA-1 MPass login. Only an exact MPass login sets this.</summary>
+    public bool UsesNativeMpass { get; internal init; }
 }
 
 /// <summary>Either a PIN or "cancelled". Never logged (SEC-04).</summary>

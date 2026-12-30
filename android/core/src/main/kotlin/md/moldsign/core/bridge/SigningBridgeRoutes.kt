@@ -61,6 +61,8 @@ class SigningBridgeRoutes(
     /** Optional foreground, on-demand card session. The host collects PIN before opening RF. */
     private val errorMessage: ((Throwable) -> String)? = null,
     private val withSigningService: ((BridgeCard, ConsentRequest, Consent, (SigningService, Consent) -> SignResult) -> SignResult)? = null,
+    /** The MPass login with a native SafeNet user-PIN certificate (owner override of 2026-12-30: on by default). */
+    private val safeNetMPassEnabled: () -> Boolean = { true },
 ) : BridgeRoutes, Closeable {
     private class Outcome(val payload: String, val error: String?)
 
@@ -209,6 +211,12 @@ class SigningBridgeRoutes(
         } catch (_: Exception) {
             return BridgeResponse.json(400, """{"error":"invalid certificate"}""")
         }
+        val query = queryItems(request.query)
+        // The one request a SafeNet token may answer with SHA-1: exact values, as the MPass page sends them.
+        val mpassLogin = request.header("origin") == MPASS_ORIGIN && contentType == "Text" &&
+            body["signFormat"] == "XAdES-T" && body["signatureType"] == "Embedded" && body["algorithm"] == "SHA-1" &&
+            raw.isNotEmpty() && certificateDer != null && !body.containsKey("pin") &&
+            "use_pin_session" !in query && "keep_pin_session" !in query
         val job = SignJob(
             origin = request.header("origin"),
             data = raw,
@@ -217,7 +225,8 @@ class SigningBridgeRoutes(
             enveloping = (body["signatureType"] as? String) != "Detached",
             digest = XadesDigest.fromRequested(body["algorithm"] as? String),
             certificateDer = certificateDer,
-            usePinSession = queryItems(request.query)["use_pin_session"],
+            usePinSession = query["use_pin_session"],
+            mpassLogin = mpassLogin,
         )
 
         sweep()
@@ -246,6 +255,7 @@ class SigningBridgeRoutes(
         val digest: XadesDigest,
         val certificateDer: ByteArray?,
         val usePinSession: String?,
+        val mpassLogin: Boolean,
     ) {
         val format: String get() = if (pdf) CardSigningService.FORMAT_PADES_T else signFormat
     }
@@ -257,7 +267,9 @@ class SigningBridgeRoutes(
         var reused: CharArray? = null
         try {
             val card = pickCard(job.certificateDer)
-            if (card.certificate.isIDPrime && !job.pdf && job.digest != XadesDigest.SHA256)
+            val nativeMPass = job.mpassLogin && card.certificate.isIDPrime && !card.certificate.usesSignaturePin &&
+                safeNetMPassEnabled()
+            if (card.certificate.isIDPrime && !job.pdf && job.digest != XadesDigest.SHA256 && !nativeMPass)
                 throw UnsupportedTokenSignatureInput(TokenFamily.IDPRIME, job.digest, isMpassOrigin(job.origin))
             val placement = if (job.pdf) stamp(id, job, card.certificate) else null
             // Token PINs never enter the portal's reusable eID PIN sessions.
@@ -281,6 +293,9 @@ class SigningBridgeRoutes(
                 if (job.pdf) {
                     if (placement == null) signer.signPdf(Document("document.pdf", job.data), authorized, job.origin, card.readerId, card.certificate.sha1Hex)
                     else signer.signPdfVisible(Document("document.pdf", job.data), authorized, placement, job.origin, card.readerId, card.certificate.sha1Hex)
+                } else if (nativeMPass) {
+                    signer.signIDPrimeMPass(Document("document.xml", job.data), authorized, job.origin, card.readerId,
+                        card.certificate.sha1Hex, safeNetMPassEnabled)
                 } else {
                     val level = when (job.signFormat) {
                         "XAdES-BES" -> XadesLevel.BES
@@ -404,6 +419,7 @@ class SigningBridgeRoutes(
     }
 
     companion object {
+        private const val MPASS_ORIGIN = "https://mpass.gov.md"
         /** Consent + PIN entry take as long as the user does; the portal polls once. */
         const val POLL_TIMEOUT_MS = 10 * 60_000L
         const val PIN_SESSION_TTL_MS = 300_000L

@@ -23,8 +23,11 @@ internal sealed partial class IDPrimeCard : IUsbSigningToken
     internal static bool Matches(byte[]? atr) => TokenRecognizer.IDPrimeProfileFor(atr) is not null;
     internal static byte[] SelectApplication => [0, 0xA4, 4, 0x0C, 11, 0xA0, 0, 0, 0, 0x18, 0x80, 0, 0, 0, 6, 0x62];
     internal static byte[] SetSigningKey(byte key) => [0, 0x22, 0x41, 0xB6, 6, 0x80, 1, 0x42, 0x84, 1, key];
+    internal static byte[] SetSigningKeySha1(byte key) => [0, 0x22, 0x41, 0xB6, 6, 0x80, 1, 0x02, 0x84, 1, key];
     internal static byte[] SetDigest(ReadOnlySpan<byte> digest) =>
         digest.Length == 32 ? [0, 0x2A, 0x90, 0xA0, 34, 0x90, 32, .. digest, 32] : throw Invalid();
+    internal static byte[] SetSha1DigestInfo(byte[] info) =>
+        info.Length == 35 ? [0, 0x2A, 0x90, 0xA0, 0x25, 0x90, 0x23, .. info, 0x23] : throw Invalid();
     internal static byte[] ComputeSignature => [0, 0x2A, 0x9E, 0x9A, 0];
     public TokenFamily Family => TokenFamily.IdPrime;
     public IReadOnlyList<byte[]> Certificates => _choices.Select(c => (byte[])c.Der.Clone()).ToArray();
@@ -59,8 +62,12 @@ internal sealed partial class IDPrimeCard : IUsbSigningToken
         if (!TokenRecognizer.IsValidIDPrimePin(pin))
             throw new CardException(CardErrorKind.InvalidPinFormat, "Invalid SafeNet IDPrime PIN format.");
         var info = (byte[])digestInfo.Clone();
-        UsbTokenTrust.ValidateDigestInfo(info, sha256Only: true);
-        var digest = info.AsSpan(^32);
+        UsbTokenTrust.ValidateDigestInfo(info);
+        var sha1 = PhoneSignerDigestPolicy.Algorithm(info) == HashAlgorithmName.SHA1;
+        // SHA-1 is the captured md940 MPass contract (2026-12-30): algorithm reference 0x02 with
+        // the full DigestInfo as the hash input. Other profiles stay SHA-256-only, refused before PIN.
+        if (sha1 && _profile != IDPrimeProfile.Md940)
+            throw new CardException(CardErrorKind.Format, "SafeNet IDPrime SHA-1 requires the md940 profile.");
         _transport.BeginExclusive(required: true);
         try
         {
@@ -70,9 +77,22 @@ internal sealed partial class IDPrimeCard : IUsbSigningToken
             ensureEnabled?.Invoke();
             Verify(live.PinReference, pin);
             ensureEnabled?.Invoke();
-            Exchange(SetSigningKey(live.KeyReference), 0);
-            var echo = Case4(SetDigest(digest), 32);
-            if (!CryptographicOperations.FixedTimeEquals(digest, echo)) throw Invalid();
+            byte[] expectedEcho;
+            byte[] hashCommand;
+            if (sha1)
+            {
+                Exchange(SetSigningKeySha1(live.KeyReference), 0);
+                hashCommand = SetSha1DigestInfo(info);
+                expectedEcho = info;
+            }
+            else
+            {
+                Exchange(SetSigningKey(live.KeyReference), 0);
+                hashCommand = SetDigest(info.AsSpan(^32));
+                expectedEcho = info.AsSpan(^32).ToArray();
+            }
+            var echo = Case4(hashCommand, expectedEcho.Length);
+            if (!CryptographicOperations.FixedTimeEquals(expectedEcho, echo)) throw Invalid();
             var signature = Exchange(ComputeSignature, live.SignatureBytes);
             if (signature.Length != live.SignatureBytes || !PhoneSignerDigestPolicy.Verify(signature, info, live.Der))
                 throw new CardException(CardErrorKind.UnexpectedResponse, "SafeNet IDPrime signature did not verify.");
@@ -187,6 +207,181 @@ internal sealed partial class IDPrimeCard : IUsbSigningToken
         }
         throw Invalid();
     }
+
+    // MARK: - Holder PIN change (md940 physical user role, TOK-18)
+
+    /// <summary>
+    /// Non-consuming public user-PIN status: the vendor's GET DATA PIN-info query (capture
+    /// 2026-12-30). DF21[0] is the remaining count in any authentication state; no PIN is sent
+    /// and no attempt is spent.
+    /// </summary>
+    internal TokenPinRetries UserPinStatus()
+    {
+        _transport.BeginExclusive(required: true);
+        try { return ReadUserPinStatus(); }
+        finally { _transport.EndExclusive(unpower: true); }
+    }
+
+    private TokenPinRetries ReadUserPinStatus()
+    {
+        Exchange(SelectApplication, 0);
+        byte[] command = [0x00, 0xCB, 0x00, 0xFF, 0x05, 0xA0, 0x03, 0x83, 0x01, 0x11, 0x00];
+        var data = Case4(command, 256);
+        var obj = FindTlv(data, 0xA0) ?? throw Invalid();
+        if (FindTlv(obj, 0x83) is not [0x11]) throw Invalid();
+        var counters = FindTlv(obj, 0xDF21);
+        if (counters is not { Length: >= 1 }) throw Invalid();
+        if (FindTlv(obj, 0xDF28) is not [0x10]) throw Invalid();
+        return new TokenPinRetries(TokenPinCounterMeaning.Remaining, counters[0]);
+    }
+
+    /// <summary>
+    /// One authenticated holder change of the md940 physical user PIN, exactly as the vendor and
+    /// OpenSC send it: 00 24 00 11 20 + current(16)‖new(16), zero-padded. The current value
+    /// authenticates inside the change; there is no prior VERIFY, no retry-maximum parameter, no
+    /// second attempt and no role/driver fallback. Input validation, freshness and the retry-budget
+    /// guard always apply; the evidence gate is bypassed only under the owner override.
+    /// </summary>
+    internal TokenPinChangeOutcome ChangeUserPIN(string current, string replacement, string confirmation,
+        string reader, string insertion, byte[] expectedCertificate, bool holderConsent,
+        TokenPinChangeEvidence? evidence = null, TokenPinLinkMode? mode = null,
+        Action<TokenPinChangeStep>? progress = null, Action? ensureEnabled = null)
+    {
+        if (Interlocked.Exchange(ref _consumed, 1) != 0) throw new TokenPinChangeStop(TokenPinChangeStopKind.CardChanged);
+        if (_profile != IDPrimeProfile.Md940) throw new TokenPinChangeStop(TokenPinChangeStopKind.UnsupportedProfile);
+        if (!_transport.IsLocalReader) throw new TokenPinChangeStop(TokenPinChangeStopKind.NotLocalReader);
+        if (string.IsNullOrEmpty(reader) || !string.Equals(reader, _transport.ReaderName, StringComparison.Ordinal))
+            throw new TokenPinChangeStop(TokenPinChangeStopKind.CardChanged);
+        if (!holderConsent) throw new TokenPinChangeStop(TokenPinChangeStopKind.ConsentRequired);
+        var selected = _choices.FirstOrDefault(c => c.Der.AsSpan().SequenceEqual(expectedCertificate));
+        if (selected is null || selected.PinReference == 0x83) throw new TokenPinChangeStop(TokenPinChangeStopKind.CardChanged);
+        var policy = TokenPinChangeEvidenceRegistry.Md940UserPolicy;
+        if (TokenPinChangeContract.Validate(current, replacement, confirmation, policy) is { } issue)
+            throw TokenPinChangeStop.Input(issue);
+        evidence ??= TokenPinChangeEvidenceRegistry.Md940User;
+        var linkMode = mode ?? TokenPinChangeEvidenceRegistry.Md940UserMode;
+
+        void CheckEnabled()
+        {
+            ensureEnabled?.Invoke();
+            if (!_atr.AsSpan().SequenceEqual(_transport.Atr)) throw new TokenPinChangeStop(TokenPinChangeStopKind.CardChanged);
+        }
+
+        CheckEnabled();
+        _transport.BeginExclusive(required: true);
+        try
+        {
+            progress?.Invoke(TokenPinChangeStep.CheckingCard);
+            CheckEnabled();
+            if (Discover().SingleOrDefault(selected.SameBinding) is null) throw new TokenPinChangeStop(TokenPinChangeStopKind.CardChanged);
+            progress?.Invoke(TokenPinChangeStep.ReadingStatus);
+            TokenPinRetries retries;
+            try { retries = ReadUserPinStatus(); }
+            catch { throw new TokenPinChangeStop(TokenPinChangeStopKind.StatusUnknown); }
+            if (!retries.HasExactRemaining || (retries.Value ?? 0) < 2 || retries.Low)
+                throw TokenPinChangeStop.RetryBudgetUnsafe(retries.Value);
+
+            var accounts = _choices.Where(c => c.PinReference != 0x83)
+                .Select(c => "token-v1:idprime:user:" + Sha256Hex(c.Der)).Distinct(StringComparer.Ordinal).OrderBy(a => a, StringComparer.Ordinal).ToArray();
+            var deviceBinding = "atr:" + Hex.Encode(_atr).ToLowerInvariant();
+            var target = new TokenPinChangeTarget(TokenPinChangeProfile.Md940, TokenPinChangeRole.User,
+                TokenPinChangeTransport.LocalReader, _transport.ReaderName, insertion, Sha256Hex(expectedCertificate),
+                $"md940-key-{selected.KeyReference}-user", deviceBinding);
+            var scope = new TokenPinAffectedScope(TokenPinScopeKind.ExactDeviceRole, deviceBinding, accounts,
+                TokenPinChangeEvidenceRegistry.CaptureReport);
+            var issues = TokenPinChangeContract.Assess(target, policy, retries, evidence, linkMode, scope);
+            if (issues.Count > 0 && !TokenPinChangeAcceptance.OwnerValidating) throw TokenPinChangeStop.Preparation(issues);
+
+            // Consent may outlive the card: re-read identity and role before sending any secret.
+            CheckEnabled();
+            if (Discover().SingleOrDefault(selected.SameBinding) is null) throw new TokenPinChangeStop(TokenPinChangeStopKind.CardChanged);
+            progress?.Invoke(TokenPinChangeStep.Changing);
+            var command = new byte[37];
+            command[1] = 0x24;
+            command[3] = 0x11;
+            command[4] = 0x20;
+            Encoding.ASCII.GetBytes(current, 0, current.Length, command, 5);
+            Encoding.ASCII.GetBytes(replacement, 0, replacement.Length, command, 21);
+            TokenPinChangeReply reply;
+            var trusted = false;
+            var refusalProvesNoMutation = false;
+            int? remainingAfter = null;
+            try
+            {
+                var response = _transport.Transmit(command);
+                if (response.Length != 2)
+                {
+                    reply = TokenPinChangeReply.Malformed;
+                }
+                else
+                {
+                    var status = (ushort)(response[0] << 8 | response[1]);
+                    switch (status)
+                    {
+                        case 0x9000:
+                            reply = TokenPinChangeReply.Success; trusted = true; break;
+                        case >= 0x63C0 and <= 0x63CF:
+                            // ISO semantics: a wrong current value refuses before writing the new one.
+                            reply = TokenPinChangeReply.WrongCurrent; trusted = true; refusalProvesNoMutation = true;
+                            remainingAfter = status & 15; break;
+                        case 0x6983:
+                            reply = TokenPinChangeReply.Blocked; trusted = true; refusalProvesNoMutation = true;
+                            remainingAfter = 0; break;
+                        default:
+                            reply = TokenPinChangeReply.OtherRefusal; break;
+                    }
+                }
+            }
+            catch { reply = TokenPinChangeReply.TransportFailure; }
+            finally { CryptographicOperations.ZeroMemory(command); }
+
+            var result = TokenPinChangeContract.Classify(TokenPinChangeStage.ChangeDispatched, reply, trusted,
+                refusalProvesNoMutation, remainingAfter);
+            if (result.Kind == TokenPinChangeResultKind.Changed)
+            {
+                // A failed public postcheck qualifies the confirmation; it never reopens the change.
+                bool postcheck;
+                try { ReadUserPinStatus(); postcheck = true; }
+                catch { postcheck = false; }
+                result = TokenPinChangeContract.Classify(TokenPinChangeStage.ChangeConfirmed, TokenPinChangeReply.Success,
+                    trusted: true, postcheckUnavailable: !postcheck);
+            }
+            progress?.Invoke(TokenPinChangeStep.Done);
+            return new TokenPinChangeOutcome(result,
+                result.VaultImpact == TokenPinVaultImpact.InvalidateAffected ? accounts : Array.Empty<string>());
+        }
+        finally { _transport.EndExclusive(unpower: true); }
+    }
+
+    /// <summary>Find the first BER-TLV value for a tag (single- or two-byte) in a constructed blob.</summary>
+    private static byte[]? FindTlv(byte[] data, int tag)
+    {
+        var offset = 0;
+        while (offset < data.Length)
+        {
+            int t = data[offset++];
+            if ((t & 0x1F) == 0x1F)
+            {
+                if (offset >= data.Length) return null;
+                t = (t << 8) | data[offset++];
+            }
+            if (offset >= data.Length) return null;
+            int length = data[offset++];
+            if (length > 0x80)
+            {
+                var count = length & 0x7F;
+                if (count is 0 or > 2 || offset + count > data.Length) return null;
+                length = 0;
+                for (var i = 0; i < count; i++) length = (length << 8) | data[offset++];
+            }
+            if (length < 0 || offset + length > data.Length) return null;
+            if (t == tag) return data.AsSpan(offset, length).ToArray();
+            offset += length;
+        }
+        return null;
+    }
+
+    private static string Sha256Hex(byte[] der) => Convert.ToHexString(SHA256.HashData(der)).ToLowerInvariant();
 
     private static CardException Changed() => new(CardErrorKind.CardChanged,
         "The selected SafeNet IDPrime identity changed or this signing session has ended.");

@@ -35,9 +35,14 @@ final class IDPrimeCard {
         guard let selected = identities.first(where: { $0.certificate == certificate }) else {
             throw CardError.cardChanged
         }
-        guard PhoneSignerDigestPolicy.algorithm(of: info) == .sha256,
+        guard let algorithm = PhoneSignerDigestPolicy.algorithm(of: info),
               let digest = PhoneSignerDigestPolicy.digest(of: info) else {
-            throw CardError.signFailed("SafeNet IDPrime requires SHA-256")
+            throw CardError.signFailed("SafeNet IDPrime requires a SHA-256 or SHA-1 DigestInfo")
+        }
+        // SHA-1 is the captured md940 MPass contract (2026-12-30): algorithm reference 0x02
+        // with the full DigestInfo as the hash input. Other profiles stay SHA-256-only.
+        if algorithm == .sha1, session.profile != .md940 {
+            throw CardError.signFailed("SafeNet IDPrime SHA-1 requires the md940 profile")
         }
         try checkEnabled()
         try session.transport.prepareForTokenSigning()
@@ -57,10 +62,20 @@ final class IDPrimeCard {
         try session.verify(pin, signaturePIN: selected.usesSignaturePIN)
         progress?(.signing)
         try checkEnabled()
-        let mse = Data(hex: "002241B6068001428401") + Data([selected.keyReference])
+        let mse: Data, hash: Data, echo: Data
+        if algorithm == .sha1 {
+            mse = Data(hex: "002241B6068001028401") + Data([selected.keyReference])
+            hash = Data(hex: "002A90A0259023") + info
+            echo = info
+        } else {
+            mse = Data(hex: "002241B6068001428401") + Data([selected.keyReference])
+            hash = Data(hex: "002A90A0229020") + digest
+            echo = digest
+        }
         _ = try session.send(mse, limit: 0)
-        let hash = Data(hex: "002A90A0229020") + digest
-        guard try session.send(hash, limit: 32, case4Le: 0x20) == digest else { throw CardError.cardNotResponding }
+        guard try session.send(hash, limit: echo.count, case4Le: UInt8(echo.count)) == echo else {
+            throw CardError.cardNotResponding
+        }
         let signature = try session.send(Data(hex: "002A9E9A00"), limit: selected.keyBytes)
         guard signature.count == selected.keyBytes,
               PhoneSignerDigestPolicy.verify(signature: signature, digestInfo: info, certificateDER: certificate)
@@ -180,5 +195,170 @@ final class IDPrimeCard {
             default: throw unknown
             }
         }
+    }
+}
+
+// MARK: - Holder PIN change (md940 physical user role, TOK-18)
+
+/// Why a token PIN change stopped before any secret was dispatched.
+public enum TokenPINChangeStop: Error, Equatable, Sendable {
+    case unsupportedProfile
+    case notLocalReader
+    case cardChanged
+    case consentRequired
+    case input(TokenPINInputIssue)
+    /// The public status read failed or disclosed no exact remaining count.
+    case statusUnknown
+    /// Fewer than two remaining attempts, a low flag, or a blocked PIN.
+    case retryBudgetUnsafe(remaining: Int?)
+    /// The evidence gate refused; nothing was sent.
+    case preparation([TokenPINChangeIssue])
+}
+
+/// A dispatched change's categorical result and the saved accounts it affects.
+public struct TokenPINChangeOutcome: Equatable, Sendable {
+    public let result: TokenPINChangeResult
+    public let affectedAccounts: Set<String>
+    public init(result: TokenPINChangeResult, affectedAccounts: Set<String>) {
+        self.result = result
+        self.affectedAccounts = affectedAccounts
+    }
+}
+
+public enum TokenPINChangeStep: Equatable, Sendable {
+    case checkingCard, readingStatus, changing, done
+}
+
+extension IDPrimeCard {
+    /// Non-consuming public user-PIN status: the vendor's GET DATA PIN-info query
+    /// (capture 2026-12-30). `DF21[0]` is the remaining count in any authentication
+    /// state; no PIN is sent and no attempt is spent.
+    func userPINStatus() throws -> TokenPINRetries {
+        _ = try session.send(Data(hex: "00A4040C0BA000000018800000000662"), limit: 0)
+        let command = Data([0x00, 0xCB, 0x00, 0xFF, 0x05, 0xA0, 0x03, 0x83, 0x01, 0x11])
+        let data = try session.send(command, limit: 256, case4Le: 0x00)
+        guard let object = BERTLV.first(0xA0, in: data),
+              BERTLV.first(0x83, in: object) == Data([0x11]),
+              let counters = BERTLV.first(0xDF21, in: object), counters.count >= 1,
+              BERTLV.first(0xDF28, in: object) == Data([0x10]) else {
+            throw CardError.cardNotResponding
+        }
+        return TokenPINRetries(meaning: .remaining, value: Int(counters[counters.startIndex]), maximum: nil, low: false)
+    }
+
+    /// One authenticated holder change of the md940 physical user PIN, exactly as the
+    /// vendor and OpenSC send it: `00 24 00 11 20` + current(16)‖new(16), zero-padded.
+    /// The current value authenticates inside the change; there is no prior VERIFY, no
+    /// retry-maximum parameter, no second attempt and no role/driver fallback. The
+    /// evidence gate (spec/token-pin-change.md) must pass before anything is dispatched.
+    func changeUserPIN(current: String, new: String, confirmation: String,
+                       reader: String, insertion: String, expectedCertificate: Data,
+                       holderConsent: Bool,
+                       evidence: TokenPINChangeEvidence = TokenPINChangeEvidenceRegistry.md940User,
+                       mode: TokenPINLinkMode = TokenPINChangeEvidenceRegistry.md940UserMode,
+                       progress: ((TokenPINChangeStep) -> Void)? = nil) throws -> TokenPINChangeOutcome {
+        try stateLock.withLock {
+            guard !consumed else { throw CardError.cardChanged }
+            consumed = true
+        }
+        defer { session.transport.disconnect() }
+        guard session.profile == .md940 else { throw TokenPINChangeStop.unsupportedProfile }
+        guard session.transport.isLocalReader else { throw TokenPINChangeStop.notLocalReader }
+        guard !reader.isEmpty, session.transport.readerName.utf8.elementsEqual(reader.utf8) else {
+            throw TokenPINChangeStop.cardChanged
+        }
+        guard holderConsent else { throw TokenPINChangeStop.consentRequired }
+        guard let selected = identities.first(where: { $0.certificate == expectedCertificate }),
+              !selected.usesSignaturePIN else { throw TokenPINChangeStop.cardChanged }
+        let policy = TokenPINChangeEvidenceRegistry.md940UserPolicy
+        if let issue = TokenPINChangeContract.validate(current: current, new: new, confirmation: confirmation, policy: policy) {
+            throw TokenPINChangeStop.input(issue)
+        }
+        try checkEnabled()
+        try session.transport.prepareForTokenSigning()
+        progress?(.checkingCard)
+        guard session.transport.atr == session.atr, try session.discover().contains(selected) else {
+            throw TokenPINChangeStop.cardChanged
+        }
+        progress?(.readingStatus)
+        let retries: TokenPINRetries
+        do { retries = try userPINStatus() } catch { throw TokenPINChangeStop.statusUnknown }
+        guard retries.hasExactRemaining, let remaining = retries.value, remaining >= 2, !retries.low else {
+            throw TokenPINChangeStop.retryBudgetUnsafe(remaining: retries.value)
+        }
+        let accounts = Set(identities.filter { !$0.usesSignaturePIN }.map {
+            "token-v1:idprime:user:" + $0.certificate.sha256().hexString.lowercased()
+        })
+        let deviceBinding = "atr:" + session.atr.hexString.lowercased()
+        let target = TokenPINChangeTarget(
+            profile: .md940, role: .user, transport: .localReader,
+            reader: session.transport.readerName, insertion: insertion,
+            certificateSHA256: expectedCertificate.sha256().hexString.lowercased(),
+            keyBinding: "md940-key-\(selected.keyReference)-user", deviceBinding: deviceBinding)
+        let scope = TokenPINAffectedScope(kind: .exactDeviceRole, deviceBinding: deviceBinding,
+                                          accountIDs: accounts, evidenceID: TokenPINChangeEvidenceRegistry.captureReport)
+        let issues = TokenPINChangeContract.assess(target: target, policy: policy, retries: retries,
+                                                   evidence: evidence, mode: mode, scope: scope)
+        if !issues.isEmpty && !TokenPINChangeAcceptance.ownerValidating {
+            throw TokenPINChangeStop.preparation(issues)
+        }
+        // Consent may outlive the card: re-read identity and role before sending any secret.
+        try checkEnabled()
+        guard session.transport.atr == session.atr, try session.discover().contains(selected) else {
+            throw TokenPINChangeStop.cardChanged
+        }
+        progress?(.changing)
+        var command = Data(count: 37)
+        defer { command.resetBytes(in: 0..<command.count) }
+        command[1] = 0x24
+        command[3] = 0x11
+        command[4] = 0x20
+        for (i, digit) in current.utf8.enumerated() { command[5 + i] = digit }
+        for (i, digit) in new.utf8.enumerated() { command[21 + i] = digit }
+        // Record the dispatched stage before the call; keep it if the reply is lost.
+        let reply: TokenPINChangeReply
+        var trusted = false, refusalProvesNoMutation = false
+        var remainingAfter: Int?
+        do {
+            let response = try session.transport.transmit(command)
+            guard response.count == 2 else {
+                reply = .malformed
+                return finish(reply: reply, trusted: false, refusalProvesNoMutation: false,
+                              remaining: nil, accounts: accounts, progress: progress)
+            }
+            let status = response.reduce(UInt16(0)) { $0 << 8 | UInt16($1) }
+            switch status {
+            case 0x9000:
+                reply = .success; trusted = true
+            case 0x63C0...0x63CF:
+                // ISO semantics: a wrong current value refuses before writing the new one.
+                reply = .wrongCurrent; trusted = true; refusalProvesNoMutation = true
+                remainingAfter = Int(status & 15)
+            case 0x6983:
+                reply = .blocked; trusted = true; refusalProvesNoMutation = true; remainingAfter = 0
+            default:
+                reply = .otherRefusal
+            }
+        } catch {
+            reply = .transportFailure
+        }
+        return finish(reply: reply, trusted: trusted, refusalProvesNoMutation: refusalProvesNoMutation,
+                      remaining: remainingAfter, accounts: accounts, progress: progress)
+    }
+
+    private func finish(reply: TokenPINChangeReply, trusted: Bool, refusalProvesNoMutation: Bool,
+                        remaining: Int?, accounts: Set<String>,
+                        progress: ((TokenPINChangeStep) -> Void)?) -> TokenPINChangeOutcome {
+        var result = TokenPINChangeContract.classify(stage: .changeDispatched, reply: reply, trusted: trusted,
+                                                     refusalProvesNoMutation: refusalProvesNoMutation, remaining: remaining)
+        if result.kind == .changed {
+            // A failed public postcheck qualifies the confirmation; it never reopens the change.
+            let postcheck = (try? userPINStatus()) != nil
+            result = TokenPINChangeContract.classify(stage: .changeConfirmed, reply: .success, trusted: true,
+                                                     postcheckUnavailable: !postcheck)
+        }
+        progress?(.done)
+        return TokenPINChangeOutcome(result: result,
+                                     affectedAccounts: result.vaultImpact == .invalidateAffected ? accounts : [])
     }
 }

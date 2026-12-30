@@ -41,7 +41,7 @@ public sealed class BridgeHost(
                              ContentType.Equals("application/pdf", StringComparison.OrdinalIgnoreCase);
     }
     private sealed record Job(string Id, string Origin, Document Document, CardEntry Card, string? Batch,
-        BridgeRemoteCard? Remote = null, MpassSacRequest? MpassSac = null);
+        BridgeRemoteCard? Remote = null, MpassSacRequest? MpassSac = null, bool NativeMpass = false);
     /// <summary>A portal batch signed by a remote card: the session that started it, for which origin and card.</summary>
     private sealed record RemoteBatch(string Origin, string Certificate, DateTimeOffset LastUse);
     private sealed record PinSession(string Origin, string Certificate, ConsentResult Consent, DateTimeOffset LastUse);
@@ -424,15 +424,27 @@ public sealed class BridgeHost(
                 context.Request.Query.ContainsKey("use_pin_session") || context.Request.Query.ContainsKey("keep_pin_session"),
                 context.Request.IsHttps, document.ExplicitMpassWire);
             var mpassShape = MpassSacOperation.Allows(mpass with { NativeEnabled = true, ExplicitOptIn = true });
-            if (card.Certificate.IsIDPrime && mpassShape)
+            var nativeMpass = false;
+            if (card.Certificate.IsIDPrime && mpassShape && !card.Certificate.UsesSignaturePin)
             {
-                if (card.Certificate.UsesSignaturePin || !MpassSacOperation.Allows(mpass) || AuthorizeCancellable is null)
-                    throw new InvalidDataException("Enable native USB support and the separate installed SafeNet MPass option for an md940 user-PIN certificate. No PIN attempt was made.");
-                if (!signing.MpassSacAvailable) throw new InvalidDataException(MpassSacOperation.ModuleUnavailable);
+                // The gated MPass login: native md940 SHA-1 by default, the installed SAC client only
+                // when the host explicitly prefers it and a provider exists. Gate off refuses before consent.
+                if (!MpassSacOperation.Allows(mpass) || AuthorizeCancellable is null)
+                    throw new InvalidDataException("Enable native USB support and the separate SafeNet MPass option for an md940 user-PIN certificate. No PIN attempt was made.");
+                if (signing.PrefersInstalledIDPrimeMPass && signing.MpassProviderAvailable)
+                {
+                    if (!signing.MpassSacAvailable) throw new InvalidDataException(MpassSacOperation.ModuleUnavailable);
+                }
+                else
+                {
+                    // Driver-free native md940 SHA-1, scoped to the exact gated MPass login.
+                    nativeMpass = true;
+                    mpass = null;
+                }
             }
             else mpass = null;
             // A portal algorithm applies only to XAdES. PAdES always uses SHA-256.
-            if (mpass is null && (card.Certificate.IsIDPrime || card.Certificate.UsesInstalledClient) && !document.IsPdf &&
+            if (mpass is null && !nativeMpass && (card.Certificate.IsIDPrime || card.Certificate.UsesInstalledClient) && !document.IsPdf &&
                 !document.Algorithm.Equals("SHA-256", StringComparison.OrdinalIgnoreCase) &&
                 !document.Algorithm.Equals("SHA256", StringComparison.OrdinalIgnoreCase))
                 throw new InvalidDataException("This token requires SHA-256.");
@@ -444,7 +456,7 @@ public sealed class BridgeHost(
             var session = new Session(origin, document.FileRequest is not null);
             _sessions[id] = session;
             var batch = context.Request.Query["use_pin_session"].FirstOrDefault();
-            if (_jobs is null || !_jobs.Writer.TryWrite(new Job(id, origin, document, card, batch, remote, mpass)))
+            if (_jobs is null || !_jobs.Writer.TryWrite(new Job(id, origin, document, card, batch, remote, mpass, nativeMpass)))
             {
                 _sessions.TryRemove(id, out _);
                 context.Response.StatusCode = 503;
@@ -525,7 +537,7 @@ public sealed class BridgeHost(
                     {
                         token.ThrowIfCancellationRequested();
                         job.Card.Certificate.EnsureSameCard(request.Certificate);
-                        if (request.UsesMpassSac && AuthorizeCancellable is null) return ConsentResult.Cancelled;
+                        if ((request.UsesMpassSac || request.UsesNativeMpass) && AuthorizeCancellable is null) return ConsentResult.Cancelled;
                         if (!Enabled(request.Certificate))
                             throw new CardException(CardErrorKind.UnsupportedToken, "USB token support is disabled.");
                         if (!request.Certificate.IsUsbToken && job.Batch is { } batch && _pins.TryGetValue(batch, out var stored) &&
@@ -706,7 +718,7 @@ public sealed class BridgeHost(
                     ? XadesPackaging.Enveloping : XadesPackaging.Detached;
                 signing.SignXades([input], format, packaging, output, authorize, requester,
                     job.Card.Reader, job.Card.Certificate.Sha1, digestAlgorithm: job.Document.Algorithm,
-                    expectedCertificateSha256: job.Card.Certificate.Sha256);
+                    expectedCertificateSha256: job.Card.Certificate.Sha256, idPrimeMPassSHA1: job.NativeMpass);
             }
             return File.ReadAllBytes(output);
         }

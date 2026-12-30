@@ -50,6 +50,55 @@ interface SigningService {
                   progress: (PinChangeStep) -> Unit = {}): CardPinStatus? =
         throw CardError.Format("PIN change is unavailable")
 
+    /**
+     * Evidence-gated availability of the native SafeNet md940 user-PIN change on this platform.
+     * The owner override ([TokenPinChangeAcceptance.ownerValidating]) opens it for hardware validation.
+     */
+    fun safeNetPINChangeCapability(): TokenPinChangeCapability {
+        val accepted = TokenPinChangeAcceptance.acceptedPlatforms.contains(TokenPinChangeAcceptance.currentPlatform)
+        if (TokenPinChangeAcceptance.ownerValidating && accepted) return TokenPinChangeCapability(emptyList(), true)
+        return TokenPinChangeCapability(TokenPinChangeEvidenceRegistry.md940UserGateIssues, accepted)
+    }
+
+    /** Local proposal check against the md940 user-role envelope, before a reader is opened. */
+    fun validateSafeNetPINChange(current: String, new: String, confirmation: String): TokenPinInputIssue? =
+        TokenPinChangeContract.validate(current, new, confirmation, TokenPinChangeEvidenceRegistry.md940UserPolicy)
+
+    /** Non-consuming public user-PIN status of the native SafeNet IDPrime md940 profile. No PIN is sent. */
+    fun safeNetUserPINStatus(reader: String, expectedCertificate: ByteArray): TokenPinRetries =
+        throw CardError.Format("SafeNet PIN status is unavailable")
+
+    /**
+     * One authenticated holder change of the SafeNet md940 user PIN, behind the evidence gate. Local reader only.
+     * [reader] is the reader's ID and [insertion] the [ReaderState] generation the holder reviewed, as text; a card
+     * inserted since then stops the change before anything is sent.
+     */
+    fun changeSafeNetUserPIN(current: String, new: String, confirmation: String, reader: String,
+        expectedCertificate: ByteArray, insertion: String, holderConsent: Boolean,
+        progress: (TokenPinChangeStep) -> Unit = {}): TokenPinChangeOutcome =
+        throw CardError.Format("SafeNet PIN change is unavailable")
+
+    /** Public configured user-PIN maximum of the native ePass2003 profile. No PIN is sent and no attempt is spent. */
+    fun ePassUserPINLimit(reader: String, expectedCertificate: ByteArray): TokenPinRetries =
+        throw CardError.Format("ePass2003 PIN status is unavailable")
+
+    /** Evidence-gated availability of the native ePass2003 COS 40 08 18 user-PIN change. */
+    fun ePassPINChangeCapability(): TokenPinChangeCapability {
+        val accepted = TokenPinChangeAcceptance.acceptedPlatforms.contains(TokenPinChangeAcceptance.currentPlatform)
+        if (TokenPinChangeAcceptance.ownerValidating && accepted) return TokenPinChangeCapability(emptyList(), true)
+        return TokenPinChangeCapability(TokenPinChangeEvidenceRegistry.ePass2003UserGateIssues, accepted)
+    }
+
+    /** Local proposal check against the ePass2003 user-role envelope, before a reader is opened. */
+    fun validateEPassPINChange(current: String, new: String, confirmation: String): TokenPinInputIssue? =
+        TokenPinChangeContract.validate(current, new, confirmation, TokenPinChangeEvidenceRegistry.ePass2003UserPolicy)
+
+    /** One authenticated holder change of the ePass2003 user PIN. The same rules as [changeSafeNetUserPIN]. */
+    fun changeEPassUserPIN(current: String, new: String, confirmation: String, reader: String,
+        expectedCertificate: ByteArray, insertion: String, holderConsent: Boolean,
+        progress: (TokenPinChangeStep) -> Unit = {}): TokenPinChangeOutcome =
+        throw CardError.Format("ePass2003 PIN change is unavailable")
+
     /*
      * Signing calls take the card to use: [reader] routes the session (several cards can be connected,
      * docs/09 §3.1b) and `expectedCertificateSha1` is the card the user selected / the PIN belongs to. The card's
@@ -88,6 +137,15 @@ interface SigningService {
         expectedCertificateSha1: String? = null,
         digest: XadesDigest = XadesDigest.SHA256,
     ): SignResult
+
+    /**
+     * The MPass login with a native SafeNet md940 user-PIN certificate: one enveloping XAdES-T with SHA-1, the only
+     * SHA-1 a SafeNet token ever signs. The browser bridge calls it for the exact MPass request and nothing else.
+     * [enabled] is asked again after consent, before the PIN is sent.
+     */
+    fun signIDPrimeMPass(input: Document, consent: Consent, requester: String?, reader: String,
+        expectedCertificateSha1: String, enabled: () -> Boolean): SignResult =
+        throw UnsupportedTokenSignatureInput(TokenFamily.IDPRIME, XadesDigest.SHA1, mpass = true)
 
     /**
      * Signs [input] in the format the user picked: PAdES-T → [signPdf]; XAdES-BES/T/C → a detached [signXades] over the
@@ -226,6 +284,23 @@ class CardSigningService(
         SignResult(signed, summary, format)
     }
 
+    override fun signIDPrimeMPass(input: Document, consent: Consent, requester: String?, reader: String,
+        expectedCertificateSha1: String, enabled: () -> Boolean): SignResult = withSigningCard(reader, expectedCertificateSha1) { card ->
+        val summary = card.certificate
+        fun requireAllowed() {
+            if (!enabled() || !summary.isIDPrime || summary.usesSignaturePin)
+                throw UnsupportedTokenSignatureInput(TokenFamily.IDPRIME, XadesDigest.SHA1, mpass = true)
+        }
+        requireAllowed()
+        val format = "XAdES-${XadesLevel.T.name}"
+        val request = ConsentRequest(requester, listOf(input.name), format, summary)
+        val signer = cardSigner(card, request, consent, idPrimeMPassSHA1 = true, afterConsent = ::requireAllowed)
+        val signed = xades.sign(listOf(input), XadesLevel.T, XadesPackaging.Enveloping,
+            requireNotNull(summary.der), chainDer, signer, XadesDigest.SHA1)
+        step(SigningStep.Done)
+        SignResult(signed, summary, format)
+    }
+
     override fun signDigestInfo(
         digestInfo: ByteArray,
         documentName: String,
@@ -264,6 +339,69 @@ class CardSigningService(
 
     override fun verify(file: Document, detachedDocuments: List<Document>): List<ValidationReport> =
         if (file.isPdf()) validator.verifyPdf(file.bytes) else validator.verifyXades(file.bytes, detachedDocuments)
+
+    // ------------------------------------------------------------------ token holder PIN change (TOK-18)
+
+    override fun safeNetUserPINStatus(reader: String, expectedCertificate: ByteArray): TokenPinRetries = CARD_LOCK.withLock {
+        openTokenReader(reader, TokenFamily.IDPRIME).use { transport ->
+            val card = openIDPrime(transport)
+            if (card.certificates.none { it.contentEquals(expectedCertificate) } ||
+                card.summary(expectedCertificate).usesSignaturePin)
+                throw CardError.CardChanged(Sha.sha1(expectedCertificate).toHex(), "")
+            card.userPINStatus()
+        }
+    }
+
+    override fun changeSafeNetUserPIN(current: String, new: String, confirmation: String, reader: String,
+        expectedCertificate: ByteArray, insertion: String, holderConsent: Boolean,
+        progress: (TokenPinChangeStep) -> Unit): TokenPinChangeOutcome = CARD_LOCK.withLock {
+        validateSafeNetPINChange(current, new, confirmation)?.let { throw TokenPinChangeStop.Input(it) }
+        val transport = openTokenReader(reader, TokenFamily.IDPRIME, insertion)
+        val card = orClose(transport) { openIDPrime(transport) }
+        card.changeUserPIN(current, new, confirmation, transport.readerName, insertion, expectedCertificate,
+            holderConsent, enabled = nativeTokens, progress = progress).also(::recordPINChange)
+    }
+
+    override fun ePassUserPINLimit(reader: String, expectedCertificate: ByteArray): TokenPinRetries = CARD_LOCK.withLock {
+        val transport = openTokenReader(reader, TokenFamily.EPASS2003)
+        val card = orClose(transport) { openEPass2003(transport) }
+        card.readUserPINLimit(transport.readerName, expectedCertificate, nativeTokens)
+    }
+
+    override fun changeEPassUserPIN(current: String, new: String, confirmation: String, reader: String,
+        expectedCertificate: ByteArray, insertion: String, holderConsent: Boolean,
+        progress: (TokenPinChangeStep) -> Unit): TokenPinChangeOutcome = CARD_LOCK.withLock {
+        validateEPassPINChange(current, new, confirmation)?.let { throw TokenPinChangeStop.Input(it) }
+        val transport = openTokenReader(reader, TokenFamily.EPASS2003, insertion)
+        val card = orClose(transport) { openEPass2003(transport) }
+        card.changeUserPIN(current, new, confirmation, transport.readerName, insertion, expectedCertificate,
+            holderConsent, enabled = nativeTokens, progress = progress).also(::recordPINChange)
+    }
+
+    /**
+     * The local reader [reader] (a slot ID, as everywhere in this service) with a [family] token in it. The card's
+     * change and limit operations close the transport themselves; a refusal here closes it before any command.
+     */
+    private fun openTokenReader(reader: String, family: TokenFamily, insertion: String? = null): LocalReaderTransport {
+        if (!nativeTokens()) throw UnsupportedTokenException(family)
+        val transport = transports.open(reader)
+        return orClose(transport) {
+            if (transport !is LocalReaderTransport || reader.isBlank() || transport.readerId != reader) throw CardError.NoReader()
+            if (insertion != null && transport.generation.toString() != insertion) throw TokenPinChangeStop.CardChanged
+            transport
+        }
+    }
+
+    private inline fun <T> orClose(transport: ApduTransport, block: () -> T): T =
+        try { block() } catch (error: Exception) { transport.close(); throw error }
+
+    private fun recordPINChange(outcome: TokenPinChangeOutcome) {
+        val diagnostics = DiagnosticLog.shared
+        if (diagnostics.isEnabled) {
+            diagnostics.record("token.pin.change", "result" to DiagnosticValue.code(outcome.result.kind.id),
+                "remaining" to DiagnosticValue.int(outcome.result.remaining ?: -1))
+        }
+    }
 
     // ------------------------------------------------------------------ card session
 
@@ -354,7 +492,8 @@ class CardSigningService(
         }
 
     /** The PIN is requested lazily, only once the document hash is ready. Never retry a PIN. */
-    private fun cardSigner(card: SigningCard, request: ConsentRequest, consent: Consent): RawSigner {
+    private fun cardSigner(card: SigningCard, request: ConsentRequest, consent: Consent,
+                           idPrimeMPassSHA1: Boolean = false, afterConsent: () -> Unit = {}): RawSigner {
         var invoked = false
         return RawSigner { digestInfo ->
             if (invoked) throw CardError.Protocol("A signing session can sign only once")
@@ -362,14 +501,15 @@ class CardSigningService(
             val input = digestInfo.copyOf()
             if (request.certificate.isUsbToken) {
                 val algorithm = PhoneSignerDigestPolicy.algorithm(input)
-                if (algorithm == null || request.certificate.isIDPrime && algorithm != XadesDigest.SHA256)
-                    throw CardError.Protocol("Unsupported token signature input")
+                    ?: throw CardError.Protocol("Unsupported token signature input")
+                request.certificate.checkTokenSignature(algorithm == XadesDigest.SHA256, idPrimeMPassSHA1 = idPrimeMPassSHA1)
             }
             val pin = when (val answer = consent.obtain(request)) {
                 is ConsentResult.Pin -> answer.pin
                 ConsentResult.Cancelled -> throw CardError.Cancelled()
             }
             try {
+                afterConsent()
                 step(SigningStep.VerifyingPin)
                 card.sign(input, pin).also { onCardSignature() }
             } finally {

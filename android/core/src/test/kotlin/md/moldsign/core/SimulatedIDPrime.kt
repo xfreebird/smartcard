@@ -37,10 +37,9 @@ internal class SimulatedIDPrime(
             Der.seq(extended, algorithm.encoded, Der.tlv(3, bytesOf(0) + signature))
         }
         val publicKey = keys.public
-        fun signHash(hash: ByteArray): ByteArray = Signature.getInstance("NONEwithRSA").run {
+        fun signInfo(digestInfo: ByteArray): ByteArray = Signature.getInstance("NONEwithRSA").run {
             initSign(keys.private)
-            update("3031300D060960864801650304020105000420".decodeHex())
-            update(hash)
+            update(digestInfo)
             sign()
         }
     }
@@ -126,6 +125,19 @@ internal class SimulatedIDPrime(
     var splitSignature = false
     var lostSignature = false
     var getResponses = 0
+
+    /** Holder PIN change (TOK-18): the stored user value, its remaining budget and fault injection. */
+    var storedUserPIN = String(pin())
+    var userPINRemaining = 3
+    var pinInfoReply: ByteArray? = null
+    var changeReply: ByteArray? = null
+    var loseChangeBeforeMutation = false
+    var loseChangeAfterMutation = false
+    var losePostcheckRead = false
+    var statusReads = 0
+    var mutations = 0
+    val changeCommands = mutableListOf<String>()
+    private var sha1 = false
     private var appletSelected = false
     private var selectedFile: ByteArray? = null
     private var verified = false
@@ -155,10 +167,34 @@ internal class SimulatedIDPrime(
                 if (alternateFci) return bytesOf(0x62, 4, 0x81, 2, file.size ushr 8, file.size) + ok
                 bytesOf(0x6F, 8, 0x80, 2, file.size ushr 8, file.size, 0x83, 2, fid ushr 8, fid) + ok
             }
+            "00CB00FF" -> {
+                check(apdu.toHex() == "00CB00FF05A00383011100")
+                statusReads++
+                if (losePostcheckRead && mutations > 0) throw CardError.CardNotResponding()
+                pinInfoReply ?: run {
+                    val content = "830111".decodeHex() + "8C04F0000000".decodeHex() + "9C04F0000000".decodeHex() +
+                        bytesOf(0xDF, 0x21, 4, userPINRemaining, 0xFF, 0xA5, 0x40) + "DF2702FFFF".decodeHex() + "DF280110".decodeHex()
+                    bytesOf(0xA0, content.size) + content + ok
+                }
+            }
+            "00240011" -> {
+                check(confirmPowerOff && pinAttempts == 0 && apdu.size == 37 && apdu.u8(4) == 32)
+                changeCommands += apdu.toHex()
+                changeReply?.let { return it }
+                if (loseChangeBeforeMutation) throw CardError.CardNotResponding()
+                if (!apdu.copyOfRange(5, 21).contentEquals(storedUserPIN.toByteArray().copyOf(16))) {
+                    userPINRemaining--
+                    return if (userPINRemaining == 0) bytesOf(0x69, 0x83) else bytesOf(0x63, 0xC0 or userPINRemaining)
+                }
+                storedUserPIN = String(apdu.copyOfRange(21, 37)).trimEnd('\u0000')
+                mutations++
+                if (loseChangeAfterMutation) throw CardError.CardNotResponding()
+                ok
+            }
             "00200011", "00200083" -> {
                 check(pinAttempts == 1 && !verified)
                 pinReference = apdu.u8(3)
-                val input = pin()
+                val input = if (pinReference == 0x83) pin() else storedUserPIN.toCharArray()
                 val length = if (model == Model.MD940) 16 else input.size
                 check(apdu.size == length + 5 && apdu.u8(4) == length)
                 check((0 until length).all { apdu.u8(it + 5) == (input.getOrNull(it)?.code ?: 0) })
@@ -169,7 +205,8 @@ internal class SimulatedIDPrime(
             }
             "002241B6" -> {
                 check(verified && signer == null && apdu.size == 11)
-                check(apdu.copyOf(10).toHex() == "002241B6068001428401")
+                sha1 = apdu.copyOf(10).toHex() == "002241B6068001028401"
+                check(sha1 || apdu.copyOf(10).toHex() == "002241B6068001428401")
                 selectedKey = apdu.u8(10)
                 signer = when (selectedKey) {
                     model.signingKey -> first
@@ -180,17 +217,20 @@ internal class SimulatedIDPrime(
                 ok
             }
             "002A90A0" -> {
-                check(signer != null && digest == null && apdu.size == 40)
-                check(apdu.copyOf(7).toHex() == "002A90A0229020" && apdu.u8(39) == 32)
-                val hash = apdu.copyOfRange(7, 39)
-                digest = hash
-                (if (wrongEcho) ByteArray(32) else hash) + ok
+                // SHA-256 takes the bare hash, SHA-1 the complete DigestInfo.
+                val size = if (sha1) 35 else 32
+                check(signer != null && digest == null && apdu.size == size + 8 && apdu.u8(size + 7) == size)
+                check(apdu.copyOf(7).toHex() == if (sha1) "002A90A0259023" else "002A90A0229020")
+                val input = apdu.copyOfRange(7, size + 7)
+                digest = input
+                (if (wrongEcho) ByteArray(size) else input) + ok
             }
             "002A9E9A" -> {
                 signatures++
                 check(signatures == 1 && apdu.contentEquals("002A9E9A00".decodeHex()))
                 if (lostSignature) throw CardError.CardNotResponding()
-                val result = checkNotNull(signer).signHash(checkNotNull(digest))
+                val prefix = if (sha1) ByteArray(0) else "3031300D060960864801650304020105000420".decodeHex()
+                val result = checkNotNull(signer).signInfo(prefix + checkNotNull(digest))
                 if (corruptSignature) result[0] = result[0] xor 1
                 val chunk = if (splitSignature) 128 else 256
                 if (result.size > chunk) {

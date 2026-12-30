@@ -1,6 +1,11 @@
 # Native USB token PIN-change contract
 
-Token PIN change is unavailable on every platform. The local ePass2003 driver
+The user-PIN change is implemented in the Swift, Kotlin, modern C# and legacy C# cores and in the
+macOS, Linux and Windows CLIs. It is on under the owner's validation override of 2026-12-30
+(`ownerValidating`), with the evidence gaps below still open. The apps have no change screen yet:
+their **Change PIN** entry stays a disabled stub. No core has changed a real token's PIN.
+
+The local ePass2003 driver
 can read the [configured limit](../docs/epass2003.md#user-pin-metadata) separately
 from signing. A maximum alone leaves `hasExactRemaining` false. The read must
 never trigger a status check that submits an empty or guessed PIN, a new login,
@@ -15,7 +20,10 @@ Real-card PIN changes remain owner-only.
 
 ## Evidence and preparation
 
-`TokenPINChangeCapability` / `TokenPinChangeCapability` always reports unavailable.
+`TokenPINChangeCapability` / `TokenPinChangeCapability` without arguments reports unavailable. The
+adapters use the form that takes the open evidence issues and the platform acceptance; the owner
+override replaces both. Input checks, the fresh identity check, the retry budget (at least two when
+known) and the single attempt hold with or without the override.
 An empty result from `assess` means that a supplied proposal is internally
 consistent for adapter review; it does not establish issuer policy or support.
 Evidence identifiers name reviewed source records. Arbitrary strings, ATR matches,
@@ -123,24 +131,38 @@ new value only through its normal separate user choice after confirmation.
 Official holder-change workflows establish that the vendors support legitimate
 PIN management, but do not yet close these native acceptance gates:
 
-- ePass COS `40 08 18`: the STISC provider's `EP_GetPinInfo` API shape exposes
-  user maximum/current bytes and flags; it does not document the exact token's
-  counter direction or non-consuming behavior and provides no complete PIN
-  policy. The [issuer software change](../docs/reports/epass2003-desktop-hardware-2026-12-29.md#holder-change-and-post-change-acceptance)
+- ePass COS `40 08 18`: the [Windows vendor capture](../docs/reports/epass2003-pin-change-capture-2026-12-30.md)
+  and the reviewed OpenSC 0.27.1 `card-epass2003.c` establish the holder-change
+  contract: challenge–response EXTERNAL AUTHENTICATE of the current PIN at ref
+  `0x81`, a 2-byte read of `3F00/5015/9F00` (byte 0 = configured maximum), then
+  the proprietary `80 E5 04 01` write of `[(max<<4)|max] || SHA1(new padded to
+  16)||uint32be(len)` — not an ISO `0x24` operation. A wrong current PIN fails
+  at authentication before any change dispatch. The maximum is read-echoed,
+  never invented. Still open: non-consuming evidence for OpenSC's case-1 `0x82`
+  remaining probe (`63Cx`), the meaning of `9F00` byte 1 and counter direction,
+  and the complete issuer PIN policy. The STISC provider's `EP_GetPinInfo` API
+  shape exposes user maximum/current bytes and flags but documents none of
+  these. The [issuer software change](../docs/reports/epass2003-desktop-hardware-2026-12-29.md#holder-change-and-post-change-acceptance)
   preserved the configured maximum and selected certificate on the tested token.
-  This leaves the remaining count and native update semantics unverified.
 - md940: local implementation sources describe a user-role old/new operation,
   and the [physical test](../docs/reports/safenet-desktop-hardware-2026-12-29.md#independent-post-change-checks-on-macos)
   established public role and remaining-attempt reporting with OpenSC 0.27.1.
-  The [subsequent login refusal](../docs/reports/safenet-desktop-hardware-2026-12-29.md#mac-mpass-authentication-refusal-after-the-opensc-user-change)
-  exposed conflicting counter reports between providers. Never infer linked
-  mode from equal counters, or assume that a native user PIN also authorizes
-  a provider operation. Conflicting evidence prevents a holder change.
-  Complete issuer policy, counter preservation and linked-mode behavior remain open.
+  The [vendor capture](../docs/reports/safenet-pin-change-capture-2026-12-30.md)
+  confirmed the change builder (`00 24 00 11 20` + current(16)‖new(16), no
+  retry-maximum parameter, no prior VERIFY), a non-consuming GET DATA status
+  whose `DF21[0]` is the remaining count in any authentication state, and
+  independent user/signature values on the tested issuance: the user change
+  succeeded while the signature role refused the same values. The
+  [subsequent login refusal](../docs/reports/safenet-desktop-hardware-2026-12-29.md#mac-mpass-authentication-refusal-after-the-opensc-user-change)
+  and the vendor's own cross-role probing show why provider counters can
+  disagree; never infer linked mode from equal counters, and never assume a
+  native user PIN also authorizes a provider operation. The vendor writes
+  PIN-dependent cache bytes to minidriver files after a change; a native change
+  does not replicate them, so installed-client state may be stale afterwards.
+  Complete issuer policy and per-platform native owner acceptance remain open.
 
-There is no enabled implementation until the applicable evidence is reviewed,
-per-platform transports are independently implemented and tested without real
-changes, and the owner performs the required physical acceptance.
+With the override off, no implementation is enabled until the applicable evidence is reviewed and the
+owner has performed the physical acceptance on that platform.
 
 ## Shared fixtures and ports
 

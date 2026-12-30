@@ -2,11 +2,23 @@ namespace MoldSign.Core;
 
 public sealed partial class SigningService
 {
-    private volatile bool _mpassSac;
+    // Owner override (2026-12-30): the gated SafeNet MPass operation defaults ON for hardware
+    // validation. It still never enables general SHA-1 signing or the original Java token driver.
+    private volatile bool _mpassSac = true;
     public bool SafeNetMpassEnabled { get => _mpassSac; set => _mpassSac = value; }
     internal Func<MpassSacRequest, IMpassSacBackend>? SyntheticMpassSac { get; set; }
     internal bool MpassSacAvailable => NativeTokensEnabled && SafeNetMpassEnabled &&
         (SyntheticMpassSac is not null || SafeNetClientProvider.ForMpass().MpassModuleAvailable);
+
+    /// <summary>
+    /// Route the gated MPass login through the installed SafeNet client instead of the native
+    /// driver-free SHA-1 path. Native is preferred; this preserves the installed route for hosts
+    /// that have not accepted native SHA-1.
+    /// </summary>
+    public bool PrefersInstalledIDPrimeMPass { get; set; }
+
+    /// <summary>Whether an installed MPass provider exists (the alternative to the native route).</summary>
+    internal bool MpassProviderAvailable => SyntheticMpassSac is not null || SafeNetClientProvider.ForMpass().MpassModuleAvailable;
 
     internal byte[] SignMpassSac(MpassSacRequest request, ConsentProvider consent, CancellationToken cancellation)
     {

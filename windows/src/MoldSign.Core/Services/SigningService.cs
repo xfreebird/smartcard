@@ -314,7 +314,7 @@ public sealed partial class SigningService : IDocumentSigner, IDocumentVerifier
     public SignResult SignXades(IReadOnlyList<string> files, XadesFormat format, XadesPackaging packaging,
                                 string output, ConsentProvider consent, string requester = "Tu",
                                 string? reader = null, string? expectedCertificateSha1 = null, string? digestAlgorithm = null,
-                                string? expectedCertificateSha256 = null)
+                                string? expectedCertificateSha256 = null, bool idPrimeMPassSHA1 = false)
     {
         ArgumentNullException.ThrowIfNull(files);
         ArgumentNullException.ThrowIfNull(consent);
@@ -325,13 +325,14 @@ public sealed partial class SigningService : IDocumentSigner, IDocumentVerifier
             var der = summary.Der;
             if ((summary.UsesSignaturePin || summary.UsesInstalledClient) && files.Count != 1)
                 throw new CardException(CardErrorKind.Format, "This token requires separate approval for each document.");
-            if ((summary.IsIDPrime || summary.UsesInstalledClient) && digestAlgorithm is not null &&
+            var mpassExempt = idPrimeMPassSHA1 && summary.IsIDPrime && !summary.UsesSignaturePin;
+            if ((summary.IsIDPrime || summary.UsesInstalledClient) && !mpassExempt && digestAlgorithm is not null &&
                 !digestAlgorithm.Equals("SHA-256", StringComparison.OrdinalIgnoreCase) &&
                 !digestAlgorithm.Equals("SHA256", StringComparison.OrdinalIgnoreCase))
                 throw new CardException(CardErrorKind.Format, "This token requires SHA-256.");
             var xml = _xades.Sign(files, format, packaging, der, ChainCertificates.All, digestInfo =>
                 SignWithConsent(card, summary, digestInfo, consent, requester,
-                                files.Select(Path.GetFileName).OfType<string>().ToArray(), label), digestAlgorithm);
+                                files.Select(Path.GetFileName).OfType<string>().ToArray(), label, idPrimeMPassSHA1), digestAlgorithm);
             Report(SigningStep.Writing);
             WriteNew(output, xml);
             Report(SigningStep.Done);
@@ -688,12 +689,21 @@ public sealed partial class SigningService : IDocumentSigner, IDocumentVerifier
 
     private byte[] SignWithConsent(LocalCard card, CertificateSummary summary, byte[] digestInfo,
                                    ConsentProvider consent, string requester, IReadOnlyList<string> documents,
-                                   string format)
+                                   string format, bool idPrimeMPassSHA1 = false)
     {
+        // The scoped exemption for the exact gated MPass login on a native md940 user-role identity;
+        // general SHA-1 and the signature-PIN role stay refused.
+        var mpassExempt = idPrimeMPassSHA1 && summary.IsIDPrime && !summary.UsesSignaturePin;
+        void EnsureMpassEnabled()
+        {
+            if (mpassExempt && !SafeNetMpassEnabled)
+                throw new CardException(CardErrorKind.UnsupportedToken, "The SafeNet MPass option is disabled. No PIN attempt was made.");
+        }
+        EnsureMpassEnabled();
         if (card.Token is not null)
         {
             digestInfo = (byte[])digestInfo.Clone();
-            UsbTokenTrust.ValidateDigestInfo(digestInfo, sha256Only: summary.IsIDPrime || summary.UsesInstalledClient);
+            UsbTokenTrust.ValidateDigestInfo(digestInfo, sha256Only: (summary.IsIDPrime || summary.UsesInstalledClient) && !mpassExempt);
         }
         // Keep the DER used for signing separate from the copy given to the consent code.
         var presented = card.Token is null ? summary : summary with { Der = (byte[])summary.Der.Clone() };
@@ -704,6 +714,7 @@ public sealed partial class SigningService : IDocumentSigner, IDocumentVerifier
             Format = format,
             Certificate = presented,
             RemainingAttempts = card.Insertion?.Remaining(summary.UsesSignaturePin),
+            UsesNativeMpass = mpassExempt,
         });
         if (answer.IsCancelled)
             throw new CardException(CardErrorKind.Cancelled, "Signing cancelled by the user");
@@ -721,6 +732,8 @@ public sealed partial class SigningService : IDocumentSigner, IDocumentVerifier
                 if (!answer.MayUsePin) throw new CardException(CardErrorKind.Cancelled, "The PIN approval was revoked.");
                 if (summary.UsesInstalledClient ? !ExperimentalTokens || !ClientEnabled(token.Family) : !NativeTokensEnabled)
                     throw new CardException(CardErrorKind.UnsupportedToken, "USB token support is disabled.");
+                // IDPrime also runs this guard after VERIFY. The option gates the PIN, not a login already under way.
+                if (!pinMayHaveBeenSent) EnsureMpassEnabled();
             }
             try
             {

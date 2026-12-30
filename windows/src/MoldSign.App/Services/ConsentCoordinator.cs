@@ -47,7 +47,7 @@ public sealed class ConsentCoordinator(DispatcherQueue ui, IPinVault pins, AppSe
         CancellationToken cancellationToken)
     {
         cancellationToken.ThrowIfCancellationRequested();
-        bool Disabled() => request.UsesMpassSac && (!settings.NativeTokensEnabled || !settings.SafeNetMpassEnabled) || request.Certificate.IsUsbToken &&
+        bool Disabled() => (request.UsesMpassSac || request.UsesNativeMpass) && (!settings.NativeTokensEnabled || !settings.SafeNetMpassEnabled) || request.Certificate.IsUsbToken &&
             (request.Certificate.UsesInstalledClient
                 ? !settings.ExperimentalTokensEnabled || request.Certificate.IsSafeNetClient && !settings.SafeNetClientEnabled ||
                     request.Certificate.IsCryptoMateClient && !settings.CryptoMateClientEnabled

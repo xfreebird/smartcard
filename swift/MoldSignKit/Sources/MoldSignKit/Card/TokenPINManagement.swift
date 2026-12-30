@@ -1,10 +1,108 @@
 import Foundation
 
-/// Pure review contract only. No token PIN-change adapter is implemented or enabled.
+/// Whether a native token PIN change is offered. The form without arguments always says no; the adapters use the
+/// evidence-driven one.
 public struct TokenPINChangeCapability: Equatable, Sendable {
-    public let isAvailable = false
-    public let reason = "notImplemented"
-    public init() {}
+    public let isAvailable: Bool
+    public let reason: String
+    public init() { isAvailable = false; reason = "notImplemented" }
+    /// Evidence-driven gate for a reviewed adapter. Empty issues alone never enable the
+    /// feature: the owner must also have physically accepted the native change on this
+    /// platform (spec/token-pin-change.md "Evidence and preparation").
+    public init(issues: [TokenPINChangeIssue], platformAccepted: Bool) {
+        if let first = issues.first {
+            isAvailable = false; reason = first.rawValue
+        } else if !platformAccepted {
+            isAvailable = false; reason = "ownerAcceptancePending"
+        } else {
+            isAvailable = true; reason = "available"
+        }
+    }
+}
+
+/// Platforms on which the owner allows the native adapter.
+public enum TokenPINChangeAcceptance {
+    /// Owner override (2026-12-30): the owner enables PIN change for hardware validation and
+    /// accepts the open evidence gaps — issuer PIN policy is unconfirmed and the ePass
+    /// remaining-probe's non-consuming behavior is unverified, so a probe or a wrong PIN can
+    /// spend a retry. Set false to restore the evidence gate. Use dedicated test tokens.
+    public static var ownerValidating = true
+    public static let acceptedPlatforms: Set<String> = ["macOS", "iOS", "linux", "android", "windows", "windows-legacy"]
+    #if os(macOS)
+    public static let currentPlatform = "macOS"
+    #elseif os(iOS)
+    public static let currentPlatform = "iOS"
+    #elseif os(Linux)
+    public static let currentPlatform = "linux"
+    #else
+    public static let currentPlatform = "unknown"
+    #endif
+}
+
+/// Reviewed evidence for the md940 physical user role. Identifiers name the records in
+/// docs/reports/safenet-pin-change-capture-2026-12-30.md and the pinned OpenSC 0.27.1
+/// sources; the complete issuer policy is still unconfirmed, so policyID stays empty
+/// and the capability stays unavailable.
+enum TokenPINChangeEvidenceRegistry {
+    static let captureReport = "docs/reports/safenet-pin-change-capture-2026-12-30.md"
+    static let md940User = TokenPINChangeEvidence(
+        policyID: "",
+        methodID: captureReport + "#findings",
+        statusID: captureReport + "#findings",
+        nonConsumingStatus: true,
+        maximumPreservation: .methodContract,
+        modeIndependentMethod: TokenPINModeIndependentMethod(
+            methodID: captureReport + "#findings", evidenceID: captureReport,
+            affectsOnlyUser: true, preservesModeAndPolicies: true))
+    static let md940UserMode: TokenPINLinkMode = .unknown
+    /// Conservative representation envelope, not confirmed issuer policy.
+    static let md940UserPolicy = TokenPINPolicy(
+        currentMinimum: 4, currentMaximum: 16, newMinimum: 4, newMaximum: 16,
+        currentAlphabet: .digits, newAlphabet: .digits, storedLength: 16)
+
+    /// Profile-level gate for menu enablement, without a card. The live flow still runs
+    /// the full assess with bound identity, fresh counters and the affected scope.
+    static var md940UserGateIssues: [TokenPINChangeIssue] {
+        var issues: [TokenPINChangeIssue] = []
+        let evidence = md940User
+        if evidence.policyID.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty { issues.append(.policyEvidenceMissing) }
+        if evidence.methodID.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty { issues.append(.methodEvidenceMissing) }
+        if !evidence.nonConsumingStatus || evidence.statusID.isEmpty { issues.append(.retryMetadataUnsafe) }
+        if evidence.maximumPreservation == .unknown { issues.append(.maximumPreservationUnproven) }
+        let independent = evidence.modeIndependentMethod.map {
+            $0.methodID == evidence.methodID && !$0.evidenceID.isEmpty && $0.affectsOnlyUser && $0.preservesModeAndPolicies
+        } ?? false
+        if md940UserMode != .unlinked && !independent { issues.append(.modeScopeUnproven) }
+        return issues
+    }
+
+    /// Reviewed evidence for the ePass2003 COS 40 08 18 physical user role. The change
+    /// method and the authoritative maximum read are capture-backed; the case-1 remaining
+    /// probe's non-consuming behavior is NOT yet evidenced on this issuance, and the
+    /// complete issuer policy is unconfirmed, so the capability stays unavailable.
+    static let ePassCaptureReport = "docs/reports/epass2003-pin-change-capture-2026-12-30.md"
+    static let ePass2003User = TokenPINChangeEvidence(
+        policyID: "",
+        methodID: ePassCaptureReport + "#findings",
+        statusID: ePassCaptureReport + "#findings",
+        nonConsumingStatus: false,
+        maximumPreservation: .authoritativeMaximum,
+        modeIndependentMethod: nil)
+    /// Conservative envelope: current keeps the signing rule (4–16 printable ASCII);
+    /// new follows the application's 8–16 digit proposal. No fixed stored length.
+    static let ePass2003UserPolicy = TokenPINPolicy(
+        currentMinimum: 4, currentMaximum: 16, newMinimum: 8, newMaximum: 16,
+        currentAlphabet: .printableASCII, newAlphabet: .digits, storedLength: 0)
+
+    static var ePass2003UserGateIssues: [TokenPINChangeIssue] {
+        var issues: [TokenPINChangeIssue] = []
+        let evidence = ePass2003User
+        if evidence.policyID.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty { issues.append(.policyEvidenceMissing) }
+        if evidence.methodID.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty { issues.append(.methodEvidenceMissing) }
+        if !evidence.nonConsumingStatus || evidence.statusID.isEmpty { issues.append(.retryMetadataUnsafe) }
+        if evidence.maximumPreservation != .authoritativeMaximum { issues.append(.maximumPreservationUnproven) }
+        return issues
+    }
 }
 
 public enum TokenPINChangeProfile: String, Sendable { case ePass400818 = "epass2003-cos400818", md940 = "idprime-md940", unsupported }

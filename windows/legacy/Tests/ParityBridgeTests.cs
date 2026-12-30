@@ -420,10 +420,13 @@ public sealed partial class ParityBridgeTests : IDisposable
     }
 
     [Theory]
-    [InlineData(false)]
-    [InlineData(true)]
-    public async Task MPass_Text_SHA1_Embedded_XAdES_T_uses_ePass_and_rejects_IDPrime_before_PIN(bool idPrime)
+    [InlineData(false, "on")]
+    [InlineData(true, "on")]
+    [InlineData(true, "off")]
+    [InlineData(true, "revoked")]
+    public async Task MPass_Text_SHA1_Embedded_XAdES_T_signs_natively_behind_the_SafeNet_option(bool idPrime, string option)
     {
+        _service.SafeNetMpassEnabled = option != "off";
         var epassTokens = new List<SimulatedEPass2003>();
         using var vector = JsonDocument.Parse(File.ReadAllBytes(Path.Combine(VectorFile.RepoRoot, "spec", "vectors", "epass2003.json")));
         var syntheticPin = vector.RootElement.GetProperty("syntheticPIN").GetString()!;
@@ -434,10 +437,12 @@ public sealed partial class ParityBridgeTests : IDisposable
         }
         _approve = (certificate, origin, _) =>
         {
-            Assert.Equal(TokenFamily.EPass2003, certificate.Family);
+            Assert.Equal(idPrime ? TokenFamily.IdPrime : TokenFamily.EPass2003, certificate.Family);
             Assert.Equal(OtherPortal, origin);
             Assert.Equal(_signer.Certificate, certificate.CopyDer());
-            return syntheticPin;
+            Assert.False(certificate.UsesSignaturePin || certificate.UsesMpassSacPin);
+            if (option == "revoked") _service.SafeNetMpassEnabled = false;
+            return idPrime ? SimulatedIDPrime.UserPin : syntheticPin;
         };
         using var discovery = await Send(HttpMethod.Get, Endpoint(true, "/certificates?private_only=true"), OtherPortal);
         discovery.EnsureSuccessStatusCode();
@@ -451,7 +456,7 @@ public sealed partial class ParityBridgeTests : IDisposable
             data = Convert.ToBase64String(challenge),
         }), Encoding.UTF8, "application/json");
         using var created = await Send(HttpMethod.Post, Endpoint(true, "/sign/data"), OtherPortal, body);
-        if (idPrime)
+        if (option == "off")
         {
             Assert.Equal(HttpStatusCode.BadRequest, created.StatusCode);
             Assert.Equal(0, _approvals + _tokens.Sum(token => token.PinAttempts) + _signer.SignCalls + _pki.TimestampRequests);
@@ -463,6 +468,13 @@ public sealed partial class ParityBridgeTests : IDisposable
         Assert.True(location.IsAbsoluteUri);
         Assert.Equal(OtherPortal, Header(created, "Access-Control-Allow-Origin"));
         using var result = await Send(HttpMethod.Get, location, OtherPortal);
+        if (option == "revoked")
+        {
+            Assert.Equal(HttpStatusCode.BadRequest, result.StatusCode);
+            Assert.Equal(1, _approvals);
+            Assert.Equal(0, _tokens.Sum(token => token.PinAttempts) + _signer.SignCalls + _pki.TimestampRequests);
+            return;
+        }
         Assert.Equal(HttpStatusCode.OK, result.StatusCode);
         using var json = JsonDocument.Parse(await result.Content.ReadAsByteArrayAsync());
         var signed = json.RootElement.GetProperty("base64File").GetBytesFromBase64();
@@ -474,7 +486,7 @@ public sealed partial class ParityBridgeTests : IDisposable
         Assert.Equal("http://www.w3.org/2000/09/xmldsig#rsa-sha1", xml.Descendants(ds + "SignatureMethod").Single().Attribute("Algorithm")!.Value);
         Assert.Contains(Convert.ToBase64String(challenge), xml.Descendants(ds + "Object").Select(element => element.Value));
         Assert.Equal(1, _approvals);
-        Assert.Equal(1, epassTokens.Sum(token => token.PinAttempts));
+        Assert.Equal(1, epassTokens.Sum(token => token.PinAttempts) + _tokens.Sum(token => token.PinAttempts));
         Assert.Equal(1, _signer.SignCalls);
         Assert.Equal(0, _signer.Second!.SignCalls);
         Assert.Equal(1, _pki.TimestampRequests);

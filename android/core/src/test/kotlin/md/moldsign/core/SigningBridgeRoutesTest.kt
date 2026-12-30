@@ -59,6 +59,16 @@ class SigningBridgeRoutesTest {
             return SignResult("<xades/>".toByteArray(), summary, "XAdES-${level.name}")
         }
 
+        override fun signIDPrimeMPass(input: Document, consent: Consent, requester: String?, reader: String,
+            expectedCertificateSha1: String, enabled: () -> Boolean): SignResult {
+            xadesCalls += "MPass/$requester/$reader/${String(input.bytes)}"
+            val answer = consent.obtain(ConsentRequest(requester, listOf(input.name), "XAdES-T", summary))
+            if (answer !is ConsentResult.Pin) throw CardError.Cancelled()
+            answer.pin.fill('\u0000')
+            if (!enabled()) throw UnsupportedTokenSignatureInput(TokenFamily.IDPRIME, XadesDigest.SHA1, mpass = true)
+            return SignResult("<xades/>".toByteArray(), summary, "XAdES-T")
+        }
+
         override fun signDigestInfo(
             digestInfo: ByteArray, documentName: String, consent: Consent,
             requester: String?, reader: String?, expectedCertificateSha1: String?,
@@ -504,6 +514,47 @@ class SigningBridgeRoutesTest {
             assertTrue(service.xadesCalls.isEmpty())
             assertTrue(service.pinsSeen.isEmpty())
         }
+    }
+
+    private fun mpassBody() = signBody(data = "challenge".toByteArray(), contentType = "Text")
+        .replace("PAdES-T", "XAdES-T").replace("SHA256", "SHA-1").replace(",\"pin\":\"\"", "")
+
+    /** The answer to one MPass request, what the signer was asked for and how often consent was. */
+    private fun mpassLogin(body: String = mpassBody(), origin: String = "https://mpass.gov.md", query: String? = null,
+                           signaturePin: Boolean = false, enabled: () -> Boolean = { true }): Triple<Int, List<String>, Int> {
+        val token = cert.copy(isIDPrime = true, usesSignaturePin = signaturePin)
+        val service = FakeService(token)
+        val asked = IntArray(1)
+        val r = SigningBridgeRoutes(service, { listOf(BridgeCard("token", token)) }, askPin(counter = asked),
+            pollTimeoutMs = 10_000, safeNetMPassEnabled = enabled).also { closeables += it }
+        val id = sessionOf(r.handle(request("POST", "/sign/data", query, body, origin)))
+        val done = r.handle(request("GET", "/sign/data/PKCS11/$id/Any", origin = origin))
+        return Triple(done.status, service.xadesCalls, asked[0])
+    }
+
+    @Test
+    fun theExactMpassLoginReachesTheNativeSafeNetSigner() {
+        assertEquals(Triple(200, listOf("MPass/https://mpass.gov.md/token/challenge"), 1), mpassLogin())
+        // Turned off while the person was asked: consent was given, nothing is signed.
+        var checks = 0
+        assertEquals(400, mpassLogin(enabled = { checks++ == 0 }).first)
+        assertEquals(2, checks)
+    }
+
+    @Test
+    fun anyOtherSha1RequestForSafeNetIsRefusedBeforeConsent() {
+        val refused = Triple(400, emptyList<String>(), 0)
+        assertEquals(refused, mpassLogin(enabled = { false }))
+        assertEquals(refused, mpassLogin(signaturePin = true))
+        assertEquals(refused, mpassLogin(origin = portal))
+        assertEquals(refused, mpassLogin(origin = "https://mpass.gov.md:443"))
+        for (query in listOf("use_pin_session=1", "keep_pin_session=1")) assertEquals(refused, mpassLogin(query = query))
+        val exact = mpassBody()
+        for (body in listOf(
+            exact.replace("\"Text\"", "\"Xml\""), exact.replace("XAdES-T", "XAdES-BES"), exact.replace("Embedded", "Detached"),
+            exact.replace("SHA-1", "SHA1"), exact.dropLast(1) + ",\"pin\":\"\"}",
+            mpassBody().replace(Base64.getEncoder().encodeToString("challenge".toByteArray()), ""),
+        )) assertEquals(body.take(80), refused, mpassLogin(body))
     }
 
     @Test

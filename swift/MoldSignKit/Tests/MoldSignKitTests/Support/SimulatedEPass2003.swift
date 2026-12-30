@@ -19,6 +19,19 @@ final class SimulatedEPass2003: CardTransport {
     var tamperPINResponse = false
     var tamperMAC = false
     var incorrectSignature = false
+    /// Holder PIN change (TOK-18): remaining budget, probe/change fault injection and the
+    /// exact expected 25-byte change payload (independent synthetic vector).
+    var userPINRemaining = 3
+    var probeReplySW: UInt16?
+    var changeReplySW: UInt16?
+    var loseChangeBeforeMutation = false
+    var loseChangeAfterMutation = false
+    var losePostcheckRead = false
+    var expectedChangePayload: Data?
+    private(set) var probeReads = 0
+    private(set) var changeAttempts = 0
+    private(set) var mutations = 0
+    private(set) var changeCommands: [Data] = []
 
     private enum Phase { case probe, initialize, authenticate, selectDF, reading, challenge, verified, selected, done }
     private enum Failure: Error { case unexpectedCommand }
@@ -73,7 +86,6 @@ final class SimulatedEPass2003: CardTransport {
         calls += 1
         guard !disconnected else { throw CardError.cardNotResponding }
         let command = Data(apdu)
-        if command.starts(with: Data(hex: "0C820181")) { pinAttempts += 1 }
         switch phase {
         case .probe:
             guard command == Data(hex: "00CA018600") else { throw Failure.unexpectedCommand }
@@ -110,7 +122,7 @@ final class SimulatedEPass2003: CardTransport {
     }
 
     private func protectedExchange(_ command: Data) throws -> Data {
-        guard command.count >= 15, command[0] == 0x0C else { throw Failure.unexpectedCommand }
+        guard command.count >= 15, command[0] == 0x0C || command[0] == 0x8C else { throw Failure.unexpectedCommand }
         let start = command[4] == 0 ? 7 : 5
         let count = command[4..<start].reduce(0) { $0 * 256 + Int($1) }
         let end = start + count
@@ -164,28 +176,49 @@ final class SimulatedEPass2003: CardTransport {
         case (.selectDF, 0xA4) where header == Data(hex: "0CA40000") && body == Data(hex: "2003") && le == 0:
             phase = .reading
             return (Data(hex: "6F2882023800830220038410454E544552534146452D4553504B00008502007F86089090FF96FFFFFFFF"), 0x9000)
-        case (.reading, 0xA4) where header == Data(hex: "0CA40000") && body.count == 2 && le == 0:
+        case let (p, 0xA4) where (p == .reading || p == .challenge || p == .verified) && header == Data(hex: "0CA40000") && body.count == 2 && le == 0:
             let fid = UInt16(body[0]) << 8 | UInt16(body[1])
+            if fid == 0x9F00 && losePostcheckRead && mutations > 0 { throw CardError.cardNotResponding }
             guard let file = fid == 0x6F01 ? fixture.directory : fixture.files[fid] else { throw Failure.unexpectedCommand }
             selectedFile = file
             let size = Data([UInt8(file.count >> 8), UInt8(file.count & 255)])
             let fci = Data(hex: "6F168002") + size + Data(hex: "820201008302") + body + Data(hex: "86089096FF96FFFFFFFF")
             return (fci, 0x9000)
-        case (.reading, 0xB0) where body.isEmpty:
+        case let (p, 0xB0) where (p == .reading || p == .challenge || p == .verified) && body.isEmpty:
             let offset = Int(header[2]) * 256 + Int(header[3])
             guard let le, (1...0x738).contains(le), offset + le <= selectedFile.count else { throw Failure.unexpectedCommand }
             readOffsets.append(offset)
             return (selectedFile.subdata(in: offset..<(offset + le)), 0x9000)
-        case (.reading, 0x84) where header == Data(hex: "0C840000") && body.isEmpty && le == 8:
+        case let (p, 0x84) where (p == .reading || p == .challenge) && header == Data(hex: "0C840000") && body.isEmpty && le == 8:
             phase = .challenge
             return (Data(hex: "0011223344556677"), 0x9000)
+        case let (p, 0x82) where (p == .reading || p == .challenge) && header == Data(hex: "0C820181") && body.isEmpty && le == nil:
+            // The no-data remaining probe: it spends no attempt and changes no phase.
+            probeReads += 1
+            if let probeReplySW { return (Data(), probeReplySW) }
+            return (Data(), 0x63C0 | UInt16(userPINRemaining))
         case (.challenge, 0x82) where header == Data(hex: "0C820181") && le == nil:
+            pinAttempts += 1
             phase = .done
             if losePINResponse { throw CardError.cardNotResponding }
             if blockedPIN { return (Data(), 0x6983) }
             if tamperPINResponse { tamperMAC = true }
             guard body == Data(hex: "945DE9F70123B826") else { return (Data(), 0x63C2) }
             phase = .verified
+            return (Data(), 0x9000)
+        case (.verified, 0xE5) where header == Data(hex: "8CE50401") && le == nil:
+            changeAttempts += 1
+            changeCommands.append(body)
+            guard body.count == 25 else { throw Failure.unexpectedCommand }
+            if let changeReplySW { return (Data(), changeReplySW) }
+            if loseChangeBeforeMutation { throw CardError.cardNotResponding }
+            let maximum = fixture.files[0x9F00]?.first ?? 0
+            guard body[0] == (maximum << 4) | maximum else { return (Data(), 0x6A80) }
+            if let expectedChangePayload {
+                guard body == expectedChangePayload else { return (Data(), 0x6A80) }
+            }
+            mutations += 1
+            if loseChangeAfterMutation { throw CardError.cardNotResponding }
             return (Data(), 0x9000)
         case (.verified, 0x22) where header == Data(hex: "0C2241B8") && le == nil:
             guard body.count == 7, body.starts(with: Data(hex: "8001848102")) else { throw Failure.unexpectedCommand }
