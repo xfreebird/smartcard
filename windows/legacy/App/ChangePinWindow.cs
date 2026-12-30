@@ -226,7 +226,7 @@ internal static partial class ChangePinWindow
         var box = new PasswordBox
         {
             AllowDrop = false, ContextMenu = null, MaxLength = length,
-            Background = Ui.Surface, Foreground = Ui.Ink, BorderBrush = Ui.Stroke, CaretBrush = Ui.Ink,
+            Background = Ui.Surface, Foreground = Ui.Ink, BorderBrush = Ui.Outline, CaretBrush = Ui.Ink,
             FontSize = 18, Padding = new Thickness(10, 5, 10, 5), Margin = new Thickness(0, 4, 0, 0)
         };
         DataObject.AddPastingHandler(box, (_, args) => args.CancelCommand());

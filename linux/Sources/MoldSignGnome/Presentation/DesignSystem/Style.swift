@@ -118,6 +118,17 @@ enum Style {
     button.token-options:active { background: alpha(white, 0.38); }
     button.token-options:focus-visible { outline: 2px solid white; outline-offset: 2px; }
 
+    /* The paper stays light in either theme. */
+    button.card-options {
+        min-width: 28px; min-height: 28px; padding: 0;
+        color: #183ea9; background: white;
+        box-shadow: 0 0 0 1px alpha(#183ea9, 0.48), 0 1px 2px alpha(black, 0.1);
+        -gtk-icon-size: 16px;
+    }
+    button.card-options.compact { min-width: 24px; min-height: 24px; }
+    button.card-options:hover { background: #edf3ff; }
+    button.card-options:active { background: #d6e4ff; }
+
     .identity-portrait { border-radius: 6px; }
     /* The paper stays light in either theme. Keep text and symbolic icons dark on it. */
     button.identity-details, button.identity-details label, button.identity-details image {

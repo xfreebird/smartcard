@@ -72,24 +72,28 @@ struct MobileSavePINSheet: View {
                 ToolbarItem(placement: .cancellationAction) {
                     Button(L10n.text(.ui_cancel), role: .cancel) { close() }
                 }
-                ToolbarItemGroup(placement: .keyboard) {
-                    Spacer()
-                    if focus == .pin {
-                        Button(L10n.text(.mobile_entry_next)) { focus = .confirmation }.disabled(!validPIN)
-                    }
-                    Button(L10n.text(.ui_done)) { focus = nil }
-                }
             }
             .safeAreaInset(edge: .bottom) {
-                // Above the keyboard it would cover the second field, which Next leads to.
-                if focus != .pin { Button(action: save) {
-                    Label(L10n.text(.mobile_pin_set), systemImage: "key")
-                        .font(.headline).frame(maxWidth: .infinity)
+                // A number pad has no Return key and covers the second field, and a keyboard toolbar does not
+                // always appear in this sheet: the button above the keyboard leads on, then saves.
+                Group {
+                    if focus == .pin {
+                        Button { focus = .confirmation } label: {
+                            Text(L10n.text(.mobile_entry_next)).font(.headline).frame(maxWidth: .infinity)
+                        }
+                        .disabled(!validPIN)
+                        .accessibilityIdentifier("card.pin.next")
+                    } else {
+                        Button(action: save) {
+                            Label(L10n.text(.mobile_pin_set), systemImage: "key")
+                                .font(.headline).frame(maxWidth: .infinity)
+                        }
+                        .disabled(!available || !validPIN || pin != confirmation)
+                        .accessibilityIdentifier("card.pin.submit")
+                    }
                 }
                 .nativeButtonStyle(.prominent).controlSize(.large)
-                .disabled(!available || !validPIN || pin != confirmation)
-                .accessibilityIdentifier("card.pin.submit")
-                .frame(maxWidth: 480).padding(.horizontal, 20).padding(.vertical, 12) }
+                .frame(maxWidth: 480).padding(.horizontal, 20).padding(.vertical, 12)
             }
         }
         .tint(Theme.brand)

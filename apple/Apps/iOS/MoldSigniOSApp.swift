@@ -22,7 +22,7 @@ struct MoldSigniOSApp: App {
                     HomeScreenQuickActions.refresh()
                     model.start()
                     model.setComputerSigningActive(true)
-                    model.addFiles(SharedDocumentInbox.takeDocuments())
+                    model.addFiles(SharedDocumentInbox.takeDocuments(queued: model.signItems.map(\.url)))
                 }
                 .onOpenURL { url in
                     if DocumentWidgetSnapshot.open(url) { return }
@@ -42,7 +42,7 @@ struct MoldSigniOSApp: App {
                 if wasInBackground { wasInBackground = false; model.recoverReaders() }
                 HomeScreenQuickActions.refresh()
                 DocumentDiscovery.refresh()
-                let shared = SharedDocumentInbox.takeDocuments()
+                let shared = SharedDocumentInbox.takeDocuments(queued: model.signItems.map(\.url))
                 model.addFiles(shared)
                 if !shared.isEmpty { NotificationCenter.default.post(name: .sharedDocumentsImported, object: nil) }
                 if model.bridgeEnabled { model.startBridge() }

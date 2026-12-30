@@ -95,6 +95,22 @@ class CardAreaUiTest : AppUiTest() {
         return vm
     }
 
+    @Test fun theOptionsStandOnTheCardOnAPhone() = optionsOnTheFace()
+    @Test @Config(qualifiers = "ru-rRU-w320dp-h720dp-xhdpi") fun theOptionsStandOnTheCardOnANarrowPhone() = optionsOnTheFace()
+    @Test @Config(qualifiers = "en-rUS-w800dp-h1120dp-mdpi") fun theOptionsStandOnTheCardOnATablet() = optionsOnTheFace()
+
+    private fun optionsOnTheFace() {
+        launch("one", "sign").use {
+            awaitTag("sign.cardOptions")
+            fun box(tag: String) = tag(tag).fetchSemanticsNode().boundsInRoot
+            val options = box("sign.cardOptions")
+            assertTrue("on the card, not under it", options.bottom <= box("sign.cardDots").top)
+            assertFalse("clear of the details button", options.overlaps(box("sign.identity")))
+            clickTag("sign.cardOptions")
+            awaitTag("sign.cardDetails")
+        }
+    }
+
     @Test fun nothingBelowTheCardMovesOnAPhone() = steady()
     @Test @Config(qualifiers = "ru-rRU-w320dp-h720dp-xhdpi") fun nothingBelowTheCardMovesOnANarrowPhone() = steady()
     @Test @Config(qualifiers = "en-rUS-w800dp-h1120dp-mdpi") fun nothingBelowTheCardMovesOnATablet() = steady()

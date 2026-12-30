@@ -21,6 +21,10 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.unit.sp
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.FlowRow
+import androidx.compose.ui.platform.testTag
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.fillMaxSize
@@ -84,6 +88,7 @@ import md.moldsign.app.application.PickedDocument
 import md.moldsign.app.R
 import md.moldsign.app.application.SignItem
 import md.moldsign.app.presentation.errorText
+import md.moldsign.app.presentation.isTimestampFailure
 import md.moldsign.app.ui.theme.Tokens
 import md.moldsign.core.CertificateSummary
 import md.moldsign.core.SignFormat
@@ -277,11 +282,31 @@ fun DocumentList(
                 }
                 Column(Modifier.fillMaxWidth().bringIntoViewRequester(captureErrorPosition).padding(start = 16.dp, end = 16.dp, bottom = 12.dp)) {
                     Text(errorText(error), color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodyMedium)
+                    if (error.isTimestampFailure) OfflineSigningHelp()
                 }
             }
         }
     }
     }
+}
+
+/** Why a PDF signature needs internet, and what can be signed without it. */
+@Composable
+private fun OfflineSigningHelp() {
+    var open by rememberSaveable { mutableStateOf(false) }
+    TextButton(onClick = { open = true }, contentPadding = PaddingValues(0.dp),
+        modifier = Modifier.testTag("sign.offlineHelp")) { Text(stringResource(R.string.offline_help_action)) }
+    if (open) AlertDialog(
+        onDismissRequest = { open = false },
+        title = { Text(stringResource(R.string.offline_help_title)) },
+        text = {
+            Column(Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                Text(stringResource(R.string.offline_help_why))
+                Text(stringResource(R.string.offline_help_how))
+            }
+        },
+        confirmButton = { TextButton(onClick = { open = false }) { Text(stringResource(R.string.action_close)) } },
+    )
 }
 
 @OptIn(ExperimentalLayoutApi::class)

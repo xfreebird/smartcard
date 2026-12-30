@@ -17,6 +17,14 @@ enum CardArt {
     static let compact = (width: Int32(260), height: Int32(161))
     /// Includes the details button and padding on both sides of it.
     static let detailsReserve = 112.0
+
+    /// Top of the ID card's options button, centred between the heading and the chip.
+    static func optionsTop(width: Double, side: Double) -> Double {
+        let height = width * Double(large.height) / Double(large.width)
+        let headingEnd = 0.06 * height + 0.105 * width
+        let chipTop = height / 2 - 0.0375 * width
+        return ((headingEnd + chipTop - side) / 2).rounded()
+    }
     /// Placeholder corner radius at the large size (docs/10 §2 "card 14"); the face uses 0.045 W.
     static let radius = 14.0
 

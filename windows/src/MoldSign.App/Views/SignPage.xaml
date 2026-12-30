@@ -43,10 +43,28 @@
         </Grid>
 
             <StackPanel Grid.Row="1" HorizontalAlignment="Stretch" Padding="0,8" Spacing="20">
-            <StackPanel x:Name="SignedResults" Spacing="8" Visibility="Collapsed">
-                <TextBlock x:Name="SignedResultsTitle" Style="{StaticResource MsSectionHeaderTextStyle}" />
-                <StackPanel x:Name="SignedFiles" Spacing="4" />
-            </StackPanel>
+            <Border x:Name="SignedResults" Visibility="Collapsed" Padding="16,10,12,12" CornerRadius="12" BorderThickness="1"
+                    Background="{ThemeResource CardBackgroundFillColorDefaultBrush}" BorderBrush="{ThemeResource CardStrokeColorDefaultBrush}">
+                <StackPanel Spacing="6">
+                    <Grid ColumnSpacing="8">
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="Auto" /><ColumnDefinition Width="*" /><ColumnDefinition Width="Auto" />
+                        </Grid.ColumnDefinitions>
+                        <FontIcon Glyph="&#xE73E;" FontSize="16" Foreground="{ThemeResource SystemFillColorSuccessBrush}" />
+                        <TextBlock x:Name="SignedResultsTitle" Grid.Column="1" VerticalAlignment="Center" Style="{StaticResource MsSectionHeaderTextStyle}" />
+                        <Button x:Name="ClearResults" Grid.Column="2" AutomationProperties.AutomationId="SignClearResults"
+                                Click="OnClearResults" Padding="8" Style="{StaticResource SubtleButtonStyle}">
+                            <FontIcon Glyph="&#xE711;" FontSize="14" />
+                        </Button>
+                    </Grid>
+                    <StackPanel x:Name="SignedFiles" Spacing="4" />
+                    <Grid ColumnSpacing="12">
+                        <Grid.ColumnDefinitions><ColumnDefinition Width="*" /><ColumnDefinition Width="Auto" /></Grid.ColumnDefinitions>
+                        <TextBlock x:Name="ResultsHint" VerticalAlignment="Center" TextWrapping="Wrap" Style="{StaticResource MsCaptionTextStyle}" />
+                        <Button x:Name="ViewDocuments" Grid.Column="1" AutomationProperties.AutomationId="SignViewDocuments" Click="OnViewDocuments" />
+                    </Grid>
+                </StackPanel>
+            </Border>
                 <StackPanel x:Name="ReaderPanel" Spacing="4">
                     <controls:CardWallet x:Name="ReaderCards" PageSelected="OnPageSelected" ShowNeighbours="True"
                                          MaxWidth="496" HorizontalAlignment="Stretch" IsCompact="False">
@@ -54,11 +72,8 @@
                         <controls:CardWallet.Accessory>
                             <StackPanel Orientation="Horizontal" Spacing="12" HorizontalAlignment="Center" VerticalAlignment="Center">
                                 <TextBlock x:Name="InsertHint" AutomationProperties.AutomationId="SignInsertCard"
-                                           Visibility="Collapsed" VerticalAlignment="Center" MaxWidth="210" MaxLines="2" TextWrapping="Wrap"
+                                           Visibility="Collapsed" VerticalAlignment="Center" MaxWidth="400" MaxLines="2" TextWrapping="Wrap"
                                            Foreground="{ThemeResource TextFillColorSecondaryBrush}" />
-                                <DropDownButton x:Name="CardDetailsButton" AutomationProperties.AutomationId="SignCardOptions" Visibility="Collapsed">
-                                    <StackPanel Orientation="Horizontal" Spacing="8"><FontIcon Glyph="&#xE779;" FontSize="16"/><TextBlock x:Name="CardDetailsLabel" /></StackPanel>
-                                </DropDownButton>
                             </StackPanel>
                         </controls:CardWallet.Accessory>
                     </controls:CardWallet>
@@ -102,6 +117,8 @@
                                 <StackPanel Grid.Row="3" Grid.Column="1" Grid.ColumnSpan="4" Spacing="8"
                                     Visibility="{x:Bind ErrorVisibility, Mode=OneWay}">
                                     <TextBlock AutomationProperties.AutomationId="SignFileError" Text="{x:Bind Error, Mode=OneWay}" TextWrapping="Wrap" Foreground="{ThemeResource DangerBrush}" />
+                                    <Button AutomationProperties.AutomationId="SignOfflineHelp" Content="{x:Bind OfflineHelpLabel}"
+                                            Visibility="{x:Bind OfflineHelpVisibility, Mode=OneWay}" Click="OnOfflineHelp" />
                                 </StackPanel>
                                 <FontIcon VerticalAlignment="Center" Glyph="&#xE8A5;" />
                                 <TextBlock
@@ -147,7 +164,7 @@
             </StackPanel>
 
         <Expander
-            x:Uid="SignAdvanced"
+            x:Name="Advanced" x:Uid="SignAdvanced"
             Grid.Row="2"
             HorizontalAlignment="Stretch"
             HorizontalContentAlignment="Stretch"

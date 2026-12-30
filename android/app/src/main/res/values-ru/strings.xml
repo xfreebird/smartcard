@@ -148,8 +148,6 @@
   <string name="format_output_xades">Отсоединённая подпись · %1$s</string>
   <string name="nav_activity">Документы</string>
   <string name="activity_signed">Подписано · %1$s</string>
-  <string name="signed_saved">Подписанный документ сохранён в Загрузки/eSemnBun.</string>
-  <string name="signed_saved_app">Подписанный документ сохранён в папке документов приложения.</string>
   <string name="activity_failed">Ошибка · %1$s · %2$s</string>
   <string name="activity_verified">Проверено</string>
   <string name="verdict_valid">Действительная подпись</string>
@@ -884,4 +882,14 @@ eSemnBun</string>
   <string name="file_signatures_existing">Уже подписано</string>
   <string name="file_signed_by_you">Вы уже подписали этот документ.</string>
   <string name="file_signatures_all">Показать все подписи (%1$d)</string>
+  <string name="timestamp_failed">Метка времени не получена. Проверьте подключение к интернету и подпишите ещё раз.</string>
+  <string name="offline_help_action">Подпись без интернета</string>
+  <string name="offline_help_title">Зачем нужен интернет</string>
+  <string name="offline_help_why">Подпись PDF получает дату и время от государственной службы меток времени через интернет. Без этой метки msign.gov.md показывает подпись как недействительную, поэтому eSemnBun не сохраняет PDF без неё.</string>
+  <string name="offline_help_how">Без интернета выберите для файла формат «Подпись XML». Подпись сохраняется в отдельном файле .xml без подтверждённого времени. Отправьте его вместе с исходным документом и уточните у получателя, принимает ли он такую подпись.</string>
+  <string name="browser_service_off_title">Подключение браузера отключено</string>
+  <string name="browser_service_off_body">Сайты, например msign.gov.md, не найдут карту или токен, пока вы его не запустите.</string>
+  <string name="browser_notifications_off_title">Уведомления отключены</string>
+  <string name="browser_notifications_off_body">Когда сайт в другом браузере запросит подпись, вы не увидите запрос, пока не включите уведомления eSemnBun.</string>
+  <string name="browser_notifications_turn_on">Включить уведомления</string>
 </resources>

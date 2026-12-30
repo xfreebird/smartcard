@@ -13,6 +13,7 @@ import android.content.pm.PackageManager
 import android.content.pm.ServiceInfo
 import android.os.Build
 import android.os.IBinder
+import android.provider.Settings
 import android.util.Log
 import androidx.core.app.NotificationCompat
 import androidx.core.app.ServiceCompat
@@ -49,6 +50,9 @@ import md.moldsign.core.Consent
 import md.moldsign.core.ConsentRequest
 import md.moldsign.core.SigningBridgeRoutes
 import kotlin.concurrent.thread
+
+/** Whether a request from a browser outside the app can be seen. */
+enum class RequestNotifications { On, NotPermitted, AppOff, ChannelOff }
 
 /**
  * Foreground service (`connectedDevice`) hosting the MoldSign Server bridge so Chrome on the same phone can sign
@@ -303,6 +307,27 @@ class BridgeService : Service() {
         val running: StateFlow<Boolean> = _running.asStateFlow()
         private val _startupFailed = MutableStateFlow(false)
         val startupFailed: StateFlow<Boolean> = _startupFailed.asStateFlow()
+
+        /** Where a signing request from another browser is stopped, if anywhere. A channel not made yet is not blocked. */
+        fun requestNotifications(context: Context): RequestNotifications {
+            val manager = context.getSystemService(NotificationManager::class.java)
+            val permitted = Build.VERSION.SDK_INT < Build.VERSION_CODES.TIRAMISU ||
+                context.checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) == PackageManager.PERMISSION_GRANTED
+            return when {
+                !permitted -> RequestNotifications.NotPermitted
+                !manager.areNotificationsEnabled() -> RequestNotifications.AppOff
+                manager.getNotificationChannel(CONSENT_CHANNEL_ID)?.importance == NotificationManager.IMPORTANCE_NONE ->
+                    RequestNotifications.ChannelOff
+                else -> RequestNotifications.On
+            }
+        }
+
+        /** The system page that turns them on: the channel's own when only that is blocked, otherwise the app's. */
+        fun notificationSettings(context: Context, state: RequestNotifications): Intent =
+            (if (state == RequestNotifications.ChannelOff) Intent(Settings.ACTION_CHANNEL_NOTIFICATION_SETTINGS)
+                .putExtra(Settings.EXTRA_CHANNEL_ID, CONSENT_CHANNEL_ID)
+            else Intent(Settings.ACTION_APP_NOTIFICATION_SETTINGS))
+                .putExtra(Settings.EXTRA_APP_PACKAGE, context.packageName)
 
         fun start(context: Context) {
             _startupFailed.value = false

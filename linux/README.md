@@ -202,6 +202,8 @@ Runtime `org.gnome.Platform//51` (freedesktop-sdk 26.08) with the `org.freedeskt
 (same branch). pcsc-lite's client library is built as a module (the runtime does not ship it; pcscd is the
 host's). Permissions: `--socket=pcsc` (reader), `--share=network` (TSA/OCSP/CRL and the loopback bridge),
 `--talk-name=org.freedesktop.secrets` (PIN vault), `--filesystem=xdg-documents` (fallback output folder).
+A file picked outside `Documents` arrives alone through the document portal, which would keep a second file in its
+folder as a hidden `.xdp-…` one: its signed copy goes to `Documents/MoldSign` (`DocumentSigner.isLonePortalDocument`).
 The Background portal needs no permission. The Flatpak sandbox has no direct webcam access
 and does not include Tesseract. To add a card, enter the printed fields manually or use a paired phone
 to share an existing saved copy.
@@ -529,7 +531,7 @@ Use `get_job` to obtain the absolute `output_path` for each saved file when avai
 | LNX-09 | Detached XAdES: inline picker for signed files that are not next to the `.xml`. Opțiuni avansate (output folder). Translations (`ru`, `en`) via gettext. |
 | LNX-10 | Optional per-use gate for the stored PIN (polkit `auth_self`, or a dedicated locked collection). |
 | LNX-12 | Autostart toggle (`RequestBackground` with `autostart: true` + `--background`). |
-| LNX-13 | First real Flatpak build (CI has no privileged container for `flatpak-builder` yet). Check that Swift 6.4's static Foundation links in the 26.08 SDK and that `--socket=pcsc` reaches the reader. |
+| LNX-13 | Flatpak: a real reader and card, and the phone over Bluetooth, inside the sandbox. A save dialog when `Documents/MoldSign` cannot be written either. |
 | LNX-14 | Final icon, screenshots in metainfo, project license (also `debian/copyright`, the spec's `License:`, the maintainer address). |
 | LNX-15 | Install the `.deb`/`.rpm` on Ubuntu 24.04 and Fedora, launch from the overview and check `esemnbun server` in a terminal. Build the RPM on Fedora itself. Sign the packages / publish a repository. |
 | UX-01 | Blue status light for bridge requests starts when the request is approved, not when it arrives. On host (non-Flatpak) installs the Background Apps list may not show the app (GNOME lists sandboxed apps there). |

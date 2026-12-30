@@ -1794,6 +1794,39 @@ final class MacOfflineTests: XCTestCase {
         XCTAssertEqual(model.signingCertificate, f.certificate)
     }
 
+    func testMissingTimestampOffersSigningWithoutInternet() {
+        let missing = AppModel.describe(CardError.signFailed("TSA request failed (offline)"))
+        XCTAssertEqual(missing.messageText, .localized(.timestamp_failed))
+        XCTAssertTrue(missing.needsInternet)
+        XCTAssertFalse(AppModel.describe(CardError.wrongPIN(remaining: 2)).needsInternet)
+        // The format the explanation names can be chosen for a PDF.
+        XCTAssertTrue(SignFormat.choices(for: URL(fileURLWithPath: "/fixture/a.pdf")).contains(.xadesBES))
+        XCTAssertTrue(L10n.text(.offline_help_how).contains(SignFormat.xadesBES.label))
+    }
+
+    func testSignedDocumentsStandAloneUntilClearedOrRetried() throws {
+        let model = try makeFixture().model
+        let signed = URL(fileURLWithPath: "/fixture/a-semnat.pdf")
+        XCTAssertFalse(model.showsOnlySignedDocuments)
+        model.lastSigned = [signed]
+        XCTAssertTrue(model.showsOnlySignedDocuments)
+        model.signItems = [SignItem(url: URL(fileURLWithPath: "/fixture/failed.pdf"))]
+        XCTAssertFalse(model.showsOnlySignedDocuments, "A failed or added document brings the card back")
+        model.signItems = []
+        model.lastSigned = []
+        XCTAssertFalse(model.showsOnlySignedDocuments)
+    }
+
+    func testBrowserPageAsksToStartAStoppedConnection() throws {
+        let model = try makeFixture().model
+        for (state, needed) in [(BridgeState.stopped, true), (.portBusy, true), (.failed("x"), true), (.running, false)] {
+            model.bridgeState = state
+            XCTAssertEqual(BridgeServiceNotice.isNeeded(model), needed && AppDistribution.browserBridge)
+            MacScreenFixture.render(BridgeServiceNotice(), model: model, width: 520)
+        }
+        model.bridgeState = .stopped
+    }
+
     func testCardsOnTheSignPageMoveNothingBelowThem() async throws {
         let f = try makeFixture(), model = f.model
         try f.previews.save(f.document.savedPreview(certificateDER: f.certificate.der).base64EncodedString(), certID: f.id)

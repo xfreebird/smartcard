@@ -103,13 +103,15 @@ struct SignScreen: View {
             ScrollView {
                 VStack(spacing: 24) {
                     // The card is in a reader on this Mac or with a paired phone; the toolbar chooses (PS-05).
-                    if model.cardIsOnPhone {
-                        PhoneSignerPanel()
-                    } else {
-                        CardSelector(size: .large, home: true)
+                    if !model.showsOnlySignedDocuments {
+                        if model.cardIsOnPhone {
+                            PhoneSignerPanel()
+                        } else {
+                            CardSelector(size: .large, home: true)
+                        }
                     }
                     resultContent
-                    documentContent
+                    if !model.showsOnlySignedDocuments { documentContent }
                 }
                 .frame(maxWidth: 680)
                 .padding(24)
@@ -339,6 +341,7 @@ struct SignScreen: View {
                 VStack(alignment: .leading) {
                     Text(error.message).fontWeight(.semibold)
                     if !error.recovery.isEmpty { Text(error.recovery).font(.callout).foregroundStyle(.secondary) }
+                    if error.needsInternet { OfflineSigningHelpButton() }
                 }
             } icon: { Image(systemName: "exclamationmark.triangle.fill").foregroundStyle(.red) }
         }
@@ -398,9 +401,36 @@ struct SignScreen: View {
             .overlay(RoundedRectangle(cornerRadius: 20).strokeBorder(Color.green.opacity(0.18)))
             #else
             VStack(alignment: .leading, spacing: 12) {
-                Text(L10n.text(model.demoNotices.simulatedResults ? .demo_simulation_complete : .saved_signed)).font(.headline)
+                HStack {
+                    Label(L10n.text(model.demoNotices.simulatedResults ? .demo_simulation_complete : .saved_signed), systemImage: "checkmark.circle.fill")
+                        .font(.headline).foregroundStyle(Theme.success)
+                    Spacer(minLength: 8)
+                    Button { model.lastSigned = [] } label: {
+                        Image(systemName: "xmark").font(.system(size: 11, weight: .bold))
+                            .foregroundStyle(.secondary)
+                            .frame(width: 24, height: 24)
+                            .background(.primary.opacity(0.07), in: Circle())
+                            .contentShape(Circle())
+                    }
+                    .buttonStyle(.plain)
+                    .help(L10n.text(.results_clear))
+                    .accessibilityLabel(L10n.text(.results_clear))
+                    .accessibilityIdentifier("sign.clearResults")
+                    .disabled(model.currentStep != nil)
+                }
                 ForEach(model.lastSigned, id: \.self) { url in SignedRow(url: url) }
+                HStack {
+                    Text(L10n.text(.results_hint)).font(.callout).foregroundStyle(.secondary)
+                    Spacer(minLength: 8)
+                    Button(action: onOpenDocuments) {
+                        Label(L10n.text(.results_documents), systemImage: "folder")
+                    }
+                    .accessibilityIdentifier("sign.openDocuments")
+                }
             }
+            .padding(16)
+            .background(Theme.success.opacity(0.06), in: RoundedRectangle(cornerRadius: 14))
+            .overlay(RoundedRectangle(cornerRadius: 14).strokeBorder(Theme.success.opacity(0.2)))
             #endif
         }
     }

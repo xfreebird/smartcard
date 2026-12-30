@@ -16,7 +16,7 @@ import md.moldsign.app.R
 import md.moldsign.app.infrastructure.demo.DemoFixtures
 import md.moldsign.app.presentation.cardContent
 import md.moldsign.app.ui.components.UsbTokenFace
-import md.moldsign.app.ui.components.TokenOptionsButton
+import md.moldsign.app.ui.components.FaceOptionsButton
 import md.moldsign.app.ui.theme.MoldSignTheme
 import md.moldsign.core.WalletCard
 import org.json.JSONObject
@@ -49,7 +49,7 @@ class TokenStatusLayoutUiTest : AppUiTest() {
             Column(Modifier.fillMaxSize(), horizontalAlignment = Alignment.CenterHorizontally) {
                 Box(Modifier.widthIn(max = 442.dp).fillMaxWidth().padding(16.dp)) {
                     UsbTokenFace(cardContent(reader, reader.certificate, 0, 1), reserveOptions = true)
-                    TokenOptionsButton(enabled = true, modifier = Modifier.align(Alignment.TopEnd).padding(4.dp), onClick = {})
+                    FaceOptionsButton(md.moldsign.app.R.string.token_options, enabled = true, modifier = Modifier.align(Alignment.TopEnd).padding(4.dp), onClick = {})
                 }
             }
         } }

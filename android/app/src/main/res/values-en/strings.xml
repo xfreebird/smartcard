@@ -142,8 +142,6 @@
   <string name="format_output_xades">Detached signature · %1$s</string>
   <string name="nav_activity">Documents</string>
   <string name="activity_signed">Signed · %1$s</string>
-  <string name="signed_saved">The signed document was saved to Downloads/eSemnBun.</string>
-  <string name="signed_saved_app">The signed document was saved to the app\'s Documents folder.</string>
   <string name="activity_failed">Failed · %1$s · %2$s</string>
   <string name="activity_verified">Verified</string>
   <string name="verdict_valid">Valid signature</string>
@@ -878,4 +876,14 @@ eSemnBun</string>
   <string name="file_signatures_existing">Already signed</string>
   <string name="file_signed_by_you">You have already signed this document.</string>
   <string name="file_signatures_all">Show all signatures (%1$d)</string>
+  <string name="timestamp_failed">No timestamp was received. Check your internet connection and sign again.</string>
+  <string name="offline_help_action">Signing without internet</string>
+  <string name="offline_help_title">Why internet is needed</string>
+  <string name="offline_help_why">A PDF signature gets its date and time from the state timestamp service, over the internet. Without that timestamp, msign.gov.md shows the signature as invalid, so eSemnBun does not save a PDF without it.</string>
+  <string name="offline_help_how">Without internet, choose the “XML signature” format for the file. The signature is saved in a separate .xml file, without a confirmed time. Send it together with the original document, and ask the recipient whether they accept it.</string>
+  <string name="browser_service_off_title">The browser connection is off</string>
+  <string name="browser_service_off_body">Sites such as msign.gov.md cannot find your card or token until you start it.</string>
+  <string name="browser_notifications_off_title">Notifications are off</string>
+  <string name="browser_notifications_off_body">When a site in another browser asks for a signature, you will not see the request until you turn on eSemnBun notifications.</string>
+  <string name="browser_notifications_turn_on">Turn on notifications</string>
 </resources>

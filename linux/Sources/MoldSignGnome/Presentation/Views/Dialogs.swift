@@ -54,6 +54,8 @@ private func presentSigningPrompt(_ dialog: UnsafeMutablePointer<AdwDialog>, par
     gtk_window_set_destroy_with_parent(prompt, 1)
     gtk_window_set_modal(prompt, 1)
     gtk_window_set_application(prompt, gtk_window_get_application(root.cast()))
+    let heading = adw_alert_dialog_get_heading(dialog.cast()).map { String(cString: $0) } ?? "eSemnBun"
+    SigningPromptAttention.watch(prompt, title: heading)
 }
 
 // MARK: - PIN
@@ -297,6 +299,18 @@ func presentConfirmDialog(parent: Widget, heading: String, body: String, action:
     adw_alert_dialog_set_default_response(dialog.cast(), defaultApprove ? "ok" : "cancel")
     adw_alert_dialog_set_close_response(dialog.cast(), "cancel")
     onResponse(dialog) { completion($0 == "ok") }
+    adw_dialog_present(dialog, parent)
+}
+
+// MARK: - No timestamp without internet
+
+/// Why a PDF signature needs internet, and what can be signed without it.
+func presentOfflineHelp(parent: Widget) {
+    let body = [L10n.text(.offline_help_why), L10n.text(.offline_help_how)].joined(separator: "\n\n")
+    let dialog = alert(heading: L10n.text(.offline_help_title), body: body)
+    gtk_widget_set_name(dialog.widget, "offline-help")
+    addResponse(dialog, "close", L10n.text(.ui_close))
+    adw_alert_dialog_set_close_response(dialog.cast(), "close")
     adw_dialog_present(dialog, parent)
 }
 

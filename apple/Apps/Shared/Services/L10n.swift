@@ -610,6 +610,7 @@ enum L10n {
         case share_next
         case share_step_close
         case share_step_open
+        case share_over_limit
         case saved_delete
         case saved_delete_all
         case saved_delete_warning
@@ -1179,6 +1180,14 @@ enum L10n {
         case file_signatures_existing
         case file_signed_by_you
         case file_signatures_all
+        case timestamp_failed
+        case offline_help_action
+        case offline_help_title
+        case offline_help_why
+        case offline_help_how
+        case browser_service_off_title
+        case browser_service_off_body
+        case browser_start
     }
     #if DEBUG
     private final class BundleMarker {}

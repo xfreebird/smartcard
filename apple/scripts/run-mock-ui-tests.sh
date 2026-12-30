@@ -65,7 +65,7 @@ for suite in "${suites[@]}"; do
     case "$suite" in
         VerificationJourneyUITests) expected=5 ;;
         MockWorkflowUITests) expected=7 ;;
-        MacFloatingActionUITests) expected=6 ;;
+        MacFloatingActionUITests) expected=7 ;;
         PINActionsUITests) expected=2 ;;
         CardCarouselUITests|DocumentsUITests) expected=3 ;;
         NFCSigningChoiceUITests) expected=8 ;;

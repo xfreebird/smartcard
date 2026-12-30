@@ -78,7 +78,7 @@ internal sealed class CardWalletView : Grid
             return;
         }
 
-        var carousel = LegacySignCarousel.Create(choices, saved, previous, SavedChoice, _needsChoice);
+        var carousel = LegacySignCarousel.Create(choices, saved, previous, SavedChoice);
         _choices = carousel.Pages.ToArray();
         _current = carousel.Selected;
         SavedChoice = carousel.Choice;
@@ -170,10 +170,12 @@ internal sealed class CardWalletView : Grid
         var issue = current == null ? null : ValidityIssue(current.Details);
         var status = saved ? TextCatalog.Get("HomeCardSaved") : issue ??
             (current == null ? label : Ui.Translate("Pregătit pentru semnare"));
-        var face = sample.Connected?.Family is { } family
+        // Without a selection an empty card would look like one that is still being read.
+        FrameworkElement face = sample.Connected?.Family is { } family
             ? TokenFace(family, current?.Connected, status, issue != null, _busy, _choices.Count(c =>
                 c.Connected?.Reader == _choices[0].Connected?.Reader && c.Connected?.Family == family))
-            : IdentityFace(current?.Details, status, !saved && issue != null, _busy, saved);
+            : current == null ? Placeholder(label, "Folosește săgețile sau lista de mai jos.")
+            : IdentityFace(current.Details, status, !saved && issue != null, _busy, saved);
         _face = Ui.Button("", () =>
         {
             if (!ReferenceEquals(current, _current) || _busy) return;
@@ -192,24 +194,28 @@ internal sealed class CardWalletView : Grid
         AutomationProperties.SetItemStatus(_face, status);
         var faceHost = new Grid { MaxWidth = width, HorizontalAlignment = HorizontalAlignment.Stretch };
         faceHost.Children.Add(_face);
-        if (sample.Connected?.Family != null)
+        var token = sample.Connected?.Family != null;
+        if (token || current != null)
         {
-            // Separate sibling buttons keep the token face and its menu independently reachable by keyboard.
+            // Separate sibling buttons keep the face and its menu independently reachable by keyboard.
+            var name = TextCatalog.Get(token ? "token_options" : "card_actions");
             var options = Ui.Button("", () => { }, primary: true);
-            options.ToolTip = TextCatalog.Get("token_options");
-            options.Content = Ui.Icon("more", 19, Brushes.White);
-            options.Width = options.Height = 36;
+            options.ToolTip = name;
+            options.Content = Ui.Icon("more", token ? 19 : 17, Brushes.White);
+            // Smaller on an ID card, whose issuer is printed just above this corner.
+            options.Width = options.Height = token ? 36 : 30;
+            options.MinWidth = options.MinHeight = 0;
             options.Padding = new Thickness(0);
             options.HorizontalAlignment = HorizontalAlignment.Right;
             options.VerticalAlignment = VerticalAlignment.Bottom;
-            options.Margin = new Thickness(0, 0, 14, 14);
-            options.Background = Paint(0, 64);
+            options.Margin = token ? new Thickness(0, 0, 14, 14) : new Thickness(0, 0, 10, 9);
+            options.Background = token ? Paint(0, 64) : Paint(0x283A8C, 230);
             options.Foreground = Brushes.White;
             options.BorderBrush = Paint(0xFFFFFF, 64);
-            options.IsEnabled = !_busy && current?.Connected != null;
-            if (current?.Connected == null) options.Visibility = Visibility.Hidden; // no certificate is chosen yet
-            AutomationProperties.SetAutomationId(options, "TokenFaceOptions");
-            AutomationProperties.SetName(options, TextCatalog.Get("token_options"));
+            options.IsEnabled = !_busy && (!token || current?.Connected != null);
+            if (token && current?.Connected == null) options.Visibility = Visibility.Hidden; // no certificate is chosen yet
+            AutomationProperties.SetAutomationId(options, token ? "TokenFaceOptions" : "SignCardOptions");
+            AutomationProperties.SetName(options, name);
             options.Click += (_, _) =>
             {
                 if (ReferenceEquals(current, _current) && !_busy) TokenOptionsRequested?.Invoke(options);
@@ -288,12 +294,12 @@ internal sealed class CardWalletView : Grid
         row.Children.Add(dots);
     }
 
-    private Grid Placeholder()
+    private Grid Placeholder(string? title = null, string? hint = null)
     {
         var box = new Grid { Width = FaceWidth, Height = FaceWidth / 1.61803398875 };
         box.Children.Add(new Rectangle { RadiusX = 13, RadiusY = 13, Stroke = Ui.Muted, Opacity = 0.6,
             StrokeDashArray = new DoubleCollection { 4, 3 }, StrokeThickness = 1.5 });
-        var caption = Ui.Text(_state.Length > 0 ? _state : "Conectează cititorul", 15, bold: true);
+        var caption = Ui.Text(title ?? (_state.Length > 0 ? _state : "Conectează cititorul"), 15, bold: true);
         caption.TextAlignment = TextAlignment.Center;
         var body = new StackPanel { VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(16) };
         var icon = Ui.Icon(_busy ? "time" : "reader", 34, Ui.Muted);
@@ -302,7 +308,8 @@ internal sealed class CardWalletView : Grid
         body.Children.Add(caption);
         if (!_busy)
         {
-            var note = Ui.Text(Ui.Translate("Conectează cititorul") == caption.Text
+            var note = Ui.Text(hint != null ? TextCatalog.T(hint, "Use the arrows or the list below.", "Используйте стрелки или список ниже.")
+                : Ui.Translate("Conectează cititorul") == caption.Text
                 ? "Conectează cititorul de carduri la un port USB."
                 : "Lasă cardul în cititor până când apare pe ecran.", 12, Ui.Muted);
             note.Margin = new Thickness(0, 6, 0, 0);
@@ -395,7 +402,7 @@ internal sealed class CardWalletView : Grid
 
         void Field(string caption, string? value, double x, double y, double width)
         {
-            Place(canvas, Label(Ui.Translate(caption), 10.5, 0x5A6070, width), x, y);
+            Place(canvas, Label(Ui.Translate(caption), 10.5, 0x454B5A, width), x, y);
             if (value == null)
                 Place(canvas, new Rectangle { Width = width * 0.72, Height = 11, RadiusX = 2, RadiusY = 2,
                     Fill = Paint(0xD3D7E0) }, x, y + 19);
@@ -409,7 +416,9 @@ internal sealed class CardWalletView : Grid
         Field("Emitent", details?.IssuerName, 264, 158, 118);
         var dotColor = saved ? 0x59657D : invalid ? 0xB3261E : busy ? 0x2563EB : details == null ? 0xD97706 : 0x15803D;
         Place(canvas, new Ellipse { Width = 10, Height = 10, Fill = Paint(dotColor) }, 112, 213);
-        Place(canvas, Label(status, 14, invalid ? 0xB3261E : 0x1E2230, 254, true), 128, 208);
+        // Up to three quarters of the way across: the options button is in the corner.
+        Place(canvas, new Viewbox { MaxWidth = 196, StretchDirection = StretchDirection.DownOnly,
+            Child = Label(status, 14, invalid ? 0xB3261E : 0x1E2230, 270, true) }, 128, 208);
         return canvas;
     }
 
@@ -450,7 +459,7 @@ internal sealed class CardWalletView : Grid
     /// <summary>Also a token in a paired phone: the family then comes from the phone, not from a reader here.</summary>
     internal static Canvas TokenFace(TokenFamily family, LegacyCertificate? card, string status, bool invalid, bool busy, int identities)
     {
-        const int secondary = 0xC5DAFF, white = 0xFFFFFF;
+        const int secondary = 0xE2ECFF, white = 0xFFFFFF;
         var canvas = Surface(true);
         var stroke = new LinearGradientBrush(Ink(white, 0), Ink(white, 50), new Point(0, 1), new Point(1, 0));
         for (var i = 0; i < 17; i++)
@@ -477,11 +486,14 @@ internal sealed class CardWalletView : Grid
             picture.StreamSource = resourceStream;
             picture.EndInit();
             picture.Freeze();
-            Place(canvas, new Image
+            var art = new Image
             {
                 Source = picture, Width = 132, Height = 52, Stretch = Stretch.Uniform,
                 RenderTransformOrigin = new Point(0.5, 0.5), RenderTransform = new RotateTransform(-10)
-            }, 246, 25);
+            };
+            // The picture is 600 pixels wide: WPF's default filter skips pixels at this size and leaves jagged edges.
+            RenderOptions.SetBitmapScalingMode(art, BitmapScalingMode.HighQuality);
+            Place(canvas, art, 246, 25);
         }
         else Place(canvas, Ui.Icon("usb", 48, Brushes.White), 310, 26);
 

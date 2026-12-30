@@ -116,7 +116,7 @@
   <data name="Error_PinBlocked" xml:space="preserve"><value>PIN blocked. Unblock it at CEV</value></data>
   <data name="Error_CardStuck" xml:space="preserve"><value>Remove and re-insert the card</value></data>
   <data name="Error_SmOutOfSync" xml:space="preserve"><value>Lost the connection to the card. Try again.</value></data>
-  <data name="Error_Network" xml:space="preserve"><value>The timestamp service is not responding. Try again.</value></data>
+  <data name="Error_Network" xml:space="preserve"><value>No timestamp was received. Check your internet connection and sign again.</value></data>
   <data name="Error_Generic" xml:space="preserve"><value>The card did not answer as expected. Try again.</value></data>
   <data name="Error_NotImplemented" xml:space="preserve"><value>Not available on Windows yet (WIN-01).</value></data>
   <data name="Tray_OpenWindow" xml:space="preserve"><value>Open window</value></data>
@@ -918,4 +918,17 @@ eSemnBun</value></data>
   <data name="file_signatures_existing" xml:space="preserve"><value>Already signed</value></data>
   <data name="file_signed_by_you" xml:space="preserve"><value>You have already signed this document.</value></data>
   <data name="file_signatures_all" xml:space="preserve"><value>Show all signatures ({0})</value></data>
+  <data name="timestamp_failed" xml:space="preserve"><value>No timestamp was received. Check your internet connection and sign again.</value></data>
+  <data name="offline_help_action" xml:space="preserve"><value>Signing without internet</value></data>
+  <data name="offline_help_title" xml:space="preserve"><value>Why internet is needed</value></data>
+  <data name="offline_help_why" xml:space="preserve"><value>A PDF signature gets its date and time from the state timestamp service, over the internet. Without that timestamp, msign.gov.md shows the signature as invalid, so eSemnBun does not save a PDF without it.</value></data>
+  <data name="offline_help_how" xml:space="preserve"><value>Without internet, choose the “XML signature” format for the file. The signature is saved in a separate .xml file, without a confirmed time. Send it together with the original document, and ask the recipient whether they accept it.</value></data>
+  <data name="browser_service_off_title" xml:space="preserve"><value>The browser connection is off</value></data>
+  <data name="browser_service_off_body" xml:space="preserve"><value>Sites such as msign.gov.md cannot find your card or token until you start it.</value></data>
+  <data name="browser_start" xml:space="preserve"><value>Start</value></data>
+  <data name="results_clear" xml:space="preserve"><value>Clear results</value></data>
+  <data name="results_hint" xml:space="preserve"><value>Your files remain available in Documents.</value></data>
+  <data name="results_documents" xml:space="preserve"><value>View in Documents</value></data>
+  <data name="phone_windows7_note" xml:space="preserve"><value>On Windows 7, ordinary Bluetooth adapters cannot connect the phone. You need a BLED112, or an adapter with a Broadcom chip and Broadcom’s Bluetooth LE software. This option is experimental: a card reader or USB token is simpler.</value></data>
+  <data name="phone_windows8_note" xml:space="preserve"><value>On Windows 8 and 8.1, first pair the phone in the Windows Bluetooth settings. The adapter must support Bluetooth Low Energy (4.0 or later). If the phone does not appear, use a card reader or USB token.</value></data>
 </root>

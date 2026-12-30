@@ -16,7 +16,7 @@ import md.moldsign.app.testing.awaitMain
 import md.moldsign.app.testing.mainViewModel
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
-import org.junit.Assert.assertNotNull
+import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Before
 import org.junit.Test
@@ -161,9 +161,7 @@ class DemoIsolationTest : AppUiTest() {
             assertTrue(FakeMediaStore.items.values.all { !it.pending && it.relativePath == "Download/eSemnBun" })
             val subtitles = container.activity.entries.value.map { it.subtitle }.toSet()
             assertEquals(setOf(string(R.string.activity_signed, "PAdES-T"), string(R.string.activity_signed, "XAdES-T")), subtitles)
-            val saved = vm.message.value as UiMessage.Saved
-            assertEquals(R.string.signed_saved, saved.res)
-            assertNotNull(saved.uri)
+            assertNull("the results list is the one confirmation", vm.message.value)
             val visible = (vm.signedResults.value.map { it.first } + container.activity.entries.value.flatMap { listOf(it.title, it.subtitle) })
             visible.forEach { text -> demoNotices.forEach { assertFalse("'$text' contains '$it'", text.contains(it)) } }
             assertFalse(container.isDemo)

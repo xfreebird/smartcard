@@ -12,6 +12,12 @@ public sealed class AppPreferences
     // window for a sign-in launch. Direct launches always show the main window.
     [DataMember] public bool ShowWindowAtLogin { get; set; }
     [DataMember] public bool OpenOnCard { get; set; }
+    private bool? _browserService;
+    /// <summary>The browser connection starts with the app, as on the other desktops, unless the person turned it off.</summary>
+    [DataMember] public bool BrowserService { get => _browserService ?? true; set => _browserService = value; }
+    private bool? _firstRunDone;
+    /// <summary>The welcome window was shown. Settings saved before it existed count as shown.</summary>
+    [DataMember] public bool FirstRunDone { get => _firstRunDone ?? false; set => _firstRunDone = value; }
     [DataMember] public string OutputDirectory { get; set; } = DefaultOutput;
     private bool? _experimentalTokens;
     private bool? _nativeTokensEnabled;
@@ -46,13 +52,22 @@ public sealed class AppPreferences
         // DataContractSerializer skips initializers. A missing USB switch enables native drivers only.
         if (_experimentalTokens != true) SafeNetClient = CryptoMateClient = false;
         NativeTokenDefaultsVersion = 1;
+        _firstRunDone ??= true;
     }
 
     [DataMember] public bool VisibleStamp { get; set; }
+    /// <summary>Asks where the stamp goes on each PDF a website sends.</summary>
+    [DataMember] public bool BrowserStamps { get; set; }
     [DataMember] public bool ShowAppName { get; set; } = true;
     [DataMember] public string StampEmblem { get; set; } = "coat-of-arms";
     [DataMember] public string StampLanguage { get; set; } = "ro";
     [DataMember] public bool EnvelopingXml { get; set; }
+    /// <summary>What every new stamp starts with.</summary>
+    public PdfStampPlacement NewStamp(PdfSignatureReason? reason) => new(
+        Language: StampLanguage switch { "en" => PdfStampLanguage.En, "ru" => PdfStampLanguage.Ru, _ => PdfStampLanguage.Ro },
+        Emblem: StampEmblem == "none" ? PdfStampEmblem.None : PdfStampEmblem.CoatOfArms,
+        ShowsAppName: ShowAppName, Reason: reason);
+
     public static string DefaultOutput => Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "MoldSign", "Documents");
     private static string Store => Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "MoldSign", "Legacy", "preferences.v1");
 

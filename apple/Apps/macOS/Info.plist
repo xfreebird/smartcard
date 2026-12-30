@@ -80,6 +80,8 @@
                 <key>ru</key><string>Подписать в eSemnBun</string>
             </dict>
 			<key>NSMessage</key><string>signDocuments</string>
+			<!-- Required, even empty: without it Finder lists the service nowhere until it is ticked in Settings. -->
+			<key>NSRequiredContext</key><dict/>
 			<key>NSPortName</key><string>$(PRODUCT_NAME)</string>
 			<key>NSSendFileTypes</key>
 			<array><string>public.data</string></array>
@@ -93,6 +95,7 @@
                 <key>ru</key><string>Проверить в eSemnBun</string>
             </dict>
             <key>NSMessage</key><string>verifyDocuments</string>
+            <key>NSRequiredContext</key><dict/>
             <key>NSPortName</key><string>$(PRODUCT_NAME)</string>
             <key>NSSendFileTypes</key>
             <array><string>com.adobe.pdf</string><string>public.xml</string></array>

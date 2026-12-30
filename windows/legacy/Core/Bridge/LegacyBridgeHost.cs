@@ -30,6 +30,12 @@ public sealed partial class LegacyBridgeHost : IDisposable
     }
 
     public Func<LegacyCardDetails, string, string, LegacySigningOptions, bool>? ApprovePhone { get; set; }
+
+    /// <summary>Websites may get a visible stamp: a setting, off at first.</summary>
+    public Func<bool>? StampsWanted { get; set; }
+    /// <summary>Asks where the stamp goes in these bytes, before any PIN. Null refuses the request; options without a
+    /// stamp sign invisibly, as the person chose.</summary>
+    public Func<byte[], string, LegacySigningOptions, CancellationToken, LegacySigningOptions?>? PlaceStamp { get; set; }
     public Func<LegacyCardDetails, string, string, LegacySigningOptions, CancellationToken, bool>? ApprovePhoneCancellable { get; set; }
     // Window coordinator for an entire signing operation, independent of the
     // shorter approval dialog. Both hooks run on the worker, outside _gate.
@@ -190,9 +196,11 @@ public sealed partial class LegacyBridgeHost : IDisposable
         }
 
         private sealed class Job(string scope, string origin, LegacyCertificate selected, BridgePayload document,
-            Offer offer, NativeBridgeDocument? file, MpassSacRequest? mpassSac = null, bool nativeMpass = false)
+            Offer offer, NativeBridgeDocument? file, MpassSacRequest? mpassSac = null, bool nativeMpass = false,
+            string? batch = null)
         {
             internal readonly string Scope = scope, Origin = origin, Id = Guid.NewGuid().ToString("D");
+            internal string Batch => batch ?? Id;
             internal readonly LegacyCertificate Selected = selected;
             internal readonly Offer Binding = offer;
             internal readonly NativeBridgeDocument? File = file;
@@ -547,7 +555,7 @@ public sealed partial class LegacyBridgeHost : IDisposable
                     var size = file is null ? payload.Data.Length : AppMcpFolder.InputLimit;
                     if (_jobs.Count < 8 && _jobs.Sum(item => (long)item.Size) + size <= BridgeWire.MaxBodyBytes)
                     {
-                        job = new Job(scope, origin, card, payload, offer, file, mpass, nativeMpass);
+                        job = new Job(scope, origin, card, payload, offer, file, mpass, nativeMpass, request.Batch);
                         _jobs.Add(job);
                         Monitor.PulseAll(_gate);
                     }
@@ -632,6 +640,31 @@ public sealed partial class LegacyBridgeHost : IDisposable
             finally { Clear(snapshot); Clear(signed); }
         }
 
+        private sealed record StampChoice(string Origin, string Certificate, LegacySigningOptions Options, DateTime Used);
+        private readonly Dictionary<string, StampChoice> _stamps = new(); // the worker's own; ends with this server
+
+        // One decision per site, certificate and batch, the decision to sign without a stamp included. The editor comes
+        // back when a later document lacks a chosen page.
+        private LegacySigningOptions? Stamped(Job job, BridgePayload document, CancellationToken token)
+        {
+            if (host.PlaceStamp is not { } place) return document.Options;
+            if (host.StampsWanted?.Invoke() != true) { _stamps.Remove(job.Batch); return document.Options; }
+            var now = DateTime.UtcNow;
+            foreach (var old in _stamps.Where(item => now - item.Value.Used > TimeSpan.FromMinutes(5)).Select(item => item.Key).ToArray())
+                _stamps.Remove(old);
+            var kept = _stamps.TryGetValue(job.Batch, out var known) && known.Origin == job.Origin &&
+                known.Certificate == job.Selected.Sha256 ? known : null;
+            var reused = kept?.Options.Stamp?.ReusedFor(document.Data);
+            if (kept != null && (kept.Options.Stamp is null || reused != null))
+            {
+                _stamps[job.Batch] = kept with { Used = now };
+                return kept.Options with { Stamp = reused?.BoundTo(document.Data) };
+            }
+            if (place(document.Data, job.Origin, document.Options, token) is not { Format: LegacySignatureFormat.PadesT } chosen) return null;
+            _stamps[job.Batch] = new(job.Origin, job.Selected.Sha256, chosen, DateTime.UtcNow);
+            return chosen;
+        }
+
         private byte[]? Sign(Job job, BridgePayload document, string path, AppMcpFolder? folder)
         {
             var label = document.Options.Format switch
@@ -655,6 +688,12 @@ public sealed partial class LegacyBridgeHost : IDisposable
             var remaining = Lifetime - job.Age.Elapsed;
             if (remaining <= TimeSpan.Zero) return null;
             cancellation.CancelAfter(remaining);
+            if (document.Options.Format == LegacySignatureFormat.PadesT && job.MpassSac is null && !job.NativeMpass)
+            {
+                if (Stamped(job, document, cancellation.Token) is not { } options ||
+                    cancellation.IsCancellationRequested || !Current()) return null;
+                document = document with { Options = options };
+            }
             if (job.MpassSac is { } mpass)
             {
                 if (host.ApproveMpassSacCancellable is not { } approve) return null;

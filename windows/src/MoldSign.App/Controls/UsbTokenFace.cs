@@ -18,7 +18,7 @@ internal sealed class UsbTokenFace : Grid
     private const double DesignHeight = DesignWidth / IdCardFace.AspectRatio;
     private const double PaddingSize = 22;
     private const double ContentWidth = DesignWidth - 2 * PaddingSize;
-    private const uint Secondary = 0xC5DAFF;
+    private const uint Secondary = 0xE2ECFF;
     private const uint White = 0xFFFFFF;
 
     public UsbTokenFace(IdentityCardContent item, UsbTokenContent token, double width)
@@ -100,7 +100,8 @@ internal sealed class UsbTokenFace : Grid
         FrameworkElement artwork = token.ImagePath is { } path
             ? new Image
             {
-                Source = new BitmapImage(new Uri(path)),
+                // Decoded at the size it is shown: a 600-pixel picture shrunk while drawing gets jagged edges.
+                Source = new BitmapImage { DecodePixelType = DecodePixelType.Logical, DecodePixelWidth = 132, UriSource = new Uri(path) },
                 Width = 132, Height = 52, Stretch = Stretch.Uniform,
                 Margin = new Thickness(0, 0, 2, 0),
                 RenderTransformOrigin = new Point(0.5, 0.5), RenderTransform = new RotateTransform { Angle = -10 },

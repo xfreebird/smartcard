@@ -55,6 +55,12 @@ final class WindowPresentation {
 
     func register(_ window: NSWindow?, for destination: Destination) {
         guard let window else { return }
+        #if DEBUG
+        // A test run has preferences of its own, but AppKit writes window sizes to the app's real ones.
+        if ProcessInfo.processInfo.environment["MSIGN_DEMO_PREFERENCES_SUITE"]?.hasPrefix("md.esemnbun.qa.") == true {
+            window.setFrameAutosaveName("")
+        }
+        #endif
         switch destination {
         case .main: mainWindow = window
         case .settings: settingsWindow = window

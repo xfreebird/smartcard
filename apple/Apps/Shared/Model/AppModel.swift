@@ -1318,7 +1318,13 @@ final class AppModel {
         didSet {
             // A changed queue starts a new review context. Keep per-document errors on
             // remaining items, but never carry a previous attempt's banner to new files.
-            if oldValue.map(\.id) != signItems.map(\.id) { lastError = nil }
+            if oldValue.map(\.id) != signItems.map(\.id) {
+                lastError = nil
+                #if os(iOS)
+                // Signed or removed: the copy the share extension handed over has served its purpose.
+                if signItems.count < oldValue.count { SharedDocumentInbox.removeCopies(notIn: signItems.map(\.url)) }
+                #endif
+            }
             let pdfs = demoMode && !showsSampleSignatures ? [] : signItems.filter { $0.url.pathExtension.lowercased() == "pdf" }
             existingSignatures.update(pdfs.map { ($0.id, $0.url) }, using: signatureReader)
         }
@@ -2256,6 +2262,9 @@ final class AppModel {
             BridgeNameWatch.shared.showFixture(blocked: true)
             SettingsSelection.shared.tab = .browser
         }
+        if fixtureMode, let state = ProcessInfo.processInfo.environment["MSIGN_DEMO_BRIDGE"] {
+            bridgeState = state == "off" ? .stopped : state == "busy" ? .portBusy : .running
+        }
         #endif
         recomputeStatus()
         if isScreenshotCapture, ProcessInfo.processInfo.environment["MSIGN_DEMO_SHARED_PINS"] == "1" {
@@ -2450,6 +2459,7 @@ final class AppModel {
         guard !items.isEmpty else { return }
         for index in signItems.indices where items.contains(where: { $0.id == signItems[index].id }) {
             signItems[index].signingError = nil
+            signItems[index].needsInternet = false
         }
         lastError = nil
         if itemID == nil { lastSigned = [] }
@@ -2556,6 +2566,7 @@ final class AppModel {
                 #endif
                 if let index = self.signItems.firstIndex(where: { $0.id == item.id }) {
                     self.signItems[index].signingError = self.lastError?.message
+                    self.signItems[index].needsInternet = self.lastError?.needsInternet == true
                 }
                 self.log(ActivityItem(title: item.url.lastPathComponent, subtitle: self.lastError?.message ?? L10n.text(.ui_), ok: false))
                 if !context.contactless, !context.remote, case CardError.cardChanged = error { self.rereadCards() }
@@ -2745,6 +2756,7 @@ final class AppModel {
             didFail: { item, error in
                 if let index = self.signItems.firstIndex(where: { $0.id == item.id }) {
                     self.signItems[index].signingError = Self.describe(error).message
+                    self.signItems[index].needsInternet = Self.describe(error).needsInternet
                 }
                 self.lastError = Self.describe(error)
                 self.log(ActivityItem(title: item.url.lastPathComponent, subtitle: Self.describe(error).message, ok: false))
@@ -3922,6 +3934,10 @@ final class AppModel {
     func deleteSavedDocuments(_ items: [ActivityItem]) -> Bool { library.deleteSavedDocuments(items) }
     func clearActivity() { library.clearActivity() }
 
+    /// Sign shows the signed documents alone until the person clears them or adds another document.
+    /// A document that failed stays in the queue, with everything needed to try again.
+    var showsOnlySignedDocuments: Bool { signItems.isEmpty && !lastSigned.isEmpty }
+
     // MARK: - Errors (docs/09 §3.3)
 
     static func describe(_ error: Error) -> PresentedError {
@@ -3968,7 +3984,7 @@ final class AppModel {
                                                    message.hasPrefix("CryptoMate64 PIN outcome unknown"):
             return PresentedError(messageText: .localized(.token_epass_pin_unknown), recoveryText: .localized(.ui_))
         case CardError.signFailed(let message) where message.hasPrefix("TSA"):
-            return PresentedError(messageText: .localized(.ui_the_timestamp_service_is_not_responding), recoveryText: .localized(.ui_check_the_connection_and_try_again))
+            return PresentedError(messageText: .localized(.timestamp_failed), recoveryText: .localized(.ui_))
         case CardError.signFailed:
             return PresentedError(messageText: .localized(.error_sign_failed), recoveryText: .localized(.ui_try_again))
         case is TrustServices.NetworkError:

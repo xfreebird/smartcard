@@ -30,7 +30,16 @@
                 <FontIcon Glyph="&#xE80F;"/>
             </Button>
         </Grid>
-        <InfoBar x:Name="Notice" Grid.Row="1" IsClosable="True" Severity="Error"/>
+        <StackPanel Grid.Row="1" Spacing="8">
+            <InfoBar x:Name="Notice" IsClosable="True" Severity="Error"/>
+            <!-- Stays until the connection runs: without it no site finds the card. -->
+            <InfoBar x:Name="ServiceOff" IsClosable="False" Severity="Warning" AutomationProperties.AutomationId="BrowserServiceStatus">
+                <InfoBar.ActionButton>
+                    <Button x:Name="StartService" AutomationProperties.AutomationId="BrowserStartService" Click="OnStartService"
+                            Style="{ThemeResource AccentButtonStyle}"/>
+                </InfoBar.ActionButton>
+            </InfoBar>
+        </StackPanel>
         <!-- The width limit sits on the scroll viewer, as on the Settings page: the same limit on its content was
              placed off-centre in a wide window, with the right column of bookmarks cut off (WIN-14). -->
         <ScrollViewer x:Name="Launcher" Grid.Row="2" MaxWidth="840" HorizontalAlignment="Stretch">

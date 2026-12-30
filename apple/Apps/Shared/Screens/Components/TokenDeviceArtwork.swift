@@ -12,14 +12,14 @@ struct TokenDeviceArtwork: View {
                     .font(.system(size: 28, weight: .medium)).foregroundStyle(.white)
             } else if let family {
                 Image(family == .ePass2003 ? "EPass2003" : "SafeNet", bundle: USBTokenFace.artworkBundle)
-                    .resizable().scaledToFit().padding(6)
+                    .resizable().interpolation(.high).antialiased(true).scaledToFit().padding(6)
                     .rotationEffect(.degrees(-8))
             } else {
                 Image("EPass2003", bundle: USBTokenFace.artworkBundle)
-                    .resizable().scaledToFit().frame(width: 62, height: 26)
+                    .resizable().interpolation(.high).antialiased(true).scaledToFit().frame(width: 62, height: 26)
                     .rotationEffect(.degrees(-12)).offset(x: -3, y: -9)
                 Image("SafeNet", bundle: USBTokenFace.artworkBundle)
-                    .resizable().scaledToFit().frame(width: 59, height: 26)
+                    .resizable().interpolation(.high).antialiased(true).scaledToFit().frame(width: 59, height: 26)
                     .rotationEffect(.degrees(8)).offset(x: 3, y: 11)
             }
         }

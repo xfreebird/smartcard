@@ -58,13 +58,13 @@ internal static partial class Program
                         typeof(SigningPage).GetMethod("UpdateStatus", BindingFlags.Instance | BindingFlags.NonPublic)!.Invoke(page, null);
                         owner.UpdateLayout();
                         await Task.Delay(50);
+                        ForegroundWindow.Activate(owner); // the keyboard checks need it, whatever else is open
                         var options = Elements<Button>(wallet, "TokenFaceOptions").Single();
                         var face = Elements<Button>(wallet, "WalletCard1").Single();
-                        var below = Elements<Button>(page, "SignCardOptions").Single();
-                        if (!options.IsVisible || !options.IsEnabled || below.IsVisible ||
+                        if (!options.IsVisible || !options.IsEnabled || Elements<Button>(page, "SignCardOptions").Any() ||
                             AutomationProperties.GetName(options) != TextCatalog.Get("token_options") ||
                             Descendants<Button>(face).Contains(options)) throw new InvalidOperationException();
-                        if (!options.Focus() || !options.IsKeyboardFocused) throw new InvalidOperationException();
+                        if (!options.Focus() || !options.IsKeyboardFocused) throw new InvalidOperationException("No keyboard focus; window active: " + owner.IsActive);
                         var bounds = options.TransformToVisual(face).TransformBounds(new Rect(options.RenderSize));
                         if (bounds.Left < 0 || bounds.Top < 0 || bounds.Right > face.ActualWidth || bounds.Bottom > face.ActualHeight)
                             throw new InvalidOperationException();
@@ -104,7 +104,7 @@ internal static partial class Program
                             true, _ => { }, _ => { }, _ => { }, _ => { }, _ => { });
                         owner.Content = page;
                         var wallet = Descendants<CardWalletView>(page).Single();
-                        var row = (FrameworkElement)VisualTreeHelper.GetParent(Elements<Button>(page, "SignCardOptions").Single());
+                        var row = (FrameworkElement)VisualTreeHelper.GetParent(Elements<TextBlock>(page, "SignInsertCard").Single());
                         LegacyCertificate eid = Card(null), token = Card(TokenFamily.EPass2003), second = Card(TokenFamily.IdPrime);
                         var tops = new List<double>();
                         async Task Measure(string name)
@@ -118,6 +118,22 @@ internal static partial class Program
                         wallet.Update([], TextCatalog.Get("Status_NoReader")); await Measure("empty");
                         wallet.Update([], TextCatalog.Get("Status_Reading"), busy: true); await Measure("reading");
                         wallet.Update([eid], ""); await Measure("card");
+                        // An ID card has the same button in the same corner, clear of the status line.
+                        var corner = Elements<Button>(wallet, "SignCardOptions").Single();
+                        var card = Elements<Button>(wallet, "WalletCard1").Single();
+                        var place = corner.TransformToVisual(card).TransformBounds(new Rect(corner.RenderSize));
+                        var status = Descendants<TextBlock>(card).Single(t => t.Text == Ui.Translate("Pregătit pentru semnare"));
+                        var words = status.TransformToVisual(card).TransformBounds(new Rect(status.RenderSize));
+                        var above = Descendants<TextBlock>(card).Where(t => t.Text.Length > 0 && t != status).Select(t =>
+                            t.TransformToVisual(card).TransformBounds(new Rect(0, 0, Math.Min(t.ActualWidth, t.MaxWidth), t.ActualHeight)));
+                        if (above.Any(place.IntersectsWith)) throw new InvalidOperationException("The options button covers a field of the card.");
+                        if (!corner.IsEnabled || place.Right > card.ActualWidth || place.Bottom > card.ActualHeight || place.IntersectsWith(words) ||
+                            AutomationProperties.GetName(corner) != TextCatalog.Get("card_actions")) throw new InvalidOperationException();
+                        corner.RaiseEvent(new RoutedEventArgs(ButtonBase.ClickEvent, corner));
+                        if (corner.ContextMenu is not { IsOpen: true } cardMenu ||
+                            !cardMenu.Items.OfType<MenuItem>().Any(i => AutomationProperties.GetAutomationId(i) == "SignCardDetails"))
+                            throw new InvalidOperationException();
+                        cardMenu.IsOpen = false;
                         wallet.Update([token], ""); await Measure("token");
                         wallet.Update([], "", saved: [eid.Details]); await Measure("saved");
                         wallet.Update([token, second, eid], ""); await Measure("choose");
@@ -195,7 +211,7 @@ internal static partial class Program
                     }
                     passed = forbidden == 0;
                 }
-                catch (Exception) { passed = false; }
+                catch (Exception error) { passed = false; Console.Error.WriteLine(error); }
                 finally { app.Shutdown(passed ? 0 : 1); }
             };
             if (app.Run(owner) != 0 || !passed) throw new InvalidOperationException();

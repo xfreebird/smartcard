@@ -880,6 +880,18 @@ enum L10n {
         case file_signatures_existing
         case file_signed_by_you
         case file_signatures_all
+        case timestamp_failed
+        case offline_help_action
+        case offline_help_title
+        case offline_help_why
+        case offline_help_how
+        case browser_service_off_title
+        case browser_service_off_body
+        case browser_start
+        case results_clear
+        case results_hint
+        case results_documents
+        case card_actions
     }
     static var language: String?
     static func text(_ key: Key) -> String {
@@ -5273,6 +5285,66 @@ enum L10n {
     "ro": "Arată toate semnăturile (%1$s)",
     "en": "Show all signatures (%1$s)",
     "ru": "Показать все подписи (%1$s)"
+  },
+  "timestamp_failed": {
+    "ro": "Nu am primit marca temporală. Verifică conexiunea la internet și semnează din nou.",
+    "en": "No timestamp was received. Check your internet connection and sign again.",
+    "ru": "Метка времени не получена. Проверьте подключение к интернету и подпишите ещё раз."
+  },
+  "offline_help_action": {
+    "ro": "Semnare fără internet",
+    "en": "Signing without internet",
+    "ru": "Подпись без интернета"
+  },
+  "offline_help_title": {
+    "ro": "De ce este nevoie de internet",
+    "en": "Why internet is needed",
+    "ru": "Зачем нужен интернет"
+  },
+  "offline_help_why": {
+    "ro": "O semnătură PDF primește data și ora de la serviciul de marcă temporală al statului, prin internet. Fără această marcă, msign.gov.md arată semnătura ca nevalidă, așa că eSemnBun nu salvează un PDF fără ea.",
+    "en": "A PDF signature gets its date and time from the state timestamp service, over the internet. Without that timestamp, msign.gov.md shows the signature as invalid, so eSemnBun does not save a PDF without it.",
+    "ru": "Подпись PDF получает дату и время от государственной службы меток времени через интернет. Без этой метки msign.gov.md показывает подпись как недействительную, поэтому eSemnBun не сохраняет PDF без неё."
+  },
+  "offline_help_how": {
+    "ro": "Fără internet, alege pentru fișier formatul „Semnătură XML”. Semnătura se salvează într-un fișier .xml separat, fără oră confirmată. Trimite-l împreună cu documentul original și întreabă destinatarul dacă îl acceptă.",
+    "en": "Without internet, choose the “XML signature” format for the file. The signature is saved in a separate .xml file, without a confirmed time. Send it together with the original document, and ask the recipient whether they accept it.",
+    "ru": "Без интернета выберите для файла формат «Подпись XML». Подпись сохраняется в отдельном файле .xml без подтверждённого времени. Отправьте его вместе с исходным документом и уточните у получателя, принимает ли он такую подпись."
+  },
+  "browser_service_off_title": {
+    "ro": "Conexiunea cu browserul este oprită",
+    "en": "The browser connection is off",
+    "ru": "Подключение браузера отключено"
+  },
+  "browser_service_off_body": {
+    "ro": "Site-uri precum msign.gov.md nu găsesc cardul sau tokenul până nu o pornești.",
+    "en": "Sites such as msign.gov.md cannot find your card or token until you start it.",
+    "ru": "Сайты, например msign.gov.md, не найдут карту или токен, пока вы его не запустите."
+  },
+  "browser_start": {
+    "ro": "Pornește",
+    "en": "Start",
+    "ru": "Запустить"
+  },
+  "results_clear": {
+    "ro": "Ascunde rezultatele",
+    "en": "Clear results",
+    "ru": "Скрыть результаты"
+  },
+  "results_hint": {
+    "ro": "Fișierele rămân disponibile în Documente.",
+    "en": "Your files remain available in Documents.",
+    "ru": "Файлы остаются доступны в разделе «Документы»."
+  },
+  "results_documents": {
+    "ro": "Vezi în Documente",
+    "en": "View in Documents",
+    "ru": "Открыть в «Документах»"
+  },
+  "card_actions": {
+    "ro": "Opțiuni pentru card",
+    "en": "Card options",
+    "ru": "Параметры карты"
   }
 }
 """#.utf8)

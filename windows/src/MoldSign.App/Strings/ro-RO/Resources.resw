@@ -116,7 +116,7 @@
   <data name="Error_PinBlocked" xml:space="preserve"><value>PIN blocat. Deblochează-l la CEV</value></data>
   <data name="Error_CardStuck" xml:space="preserve"><value>Scoate și reintrodu cardul</value></data>
   <data name="Error_SmOutOfSync" xml:space="preserve"><value>Legătura cu cardul s-a pierdut. Încearcă din nou.</value></data>
-  <data name="Error_Network" xml:space="preserve"><value>Serviciul de marcă temporală nu răspunde. Încearcă din nou.</value></data>
+  <data name="Error_Network" xml:space="preserve"><value>Nu am primit marca temporală. Verifică conexiunea la internet și semnează din nou.</value></data>
   <data name="Error_Generic" xml:space="preserve"><value>Cardul nu a răspuns cum trebuie. Încearcă din nou.</value></data>
   <data name="Error_NotImplemented" xml:space="preserve"><value>Funcția nu este încă disponibilă pe Windows (WIN-01).</value></data>
   <data name="Tray_OpenWindow" xml:space="preserve"><value>Deschide fereastra</value></data>
@@ -918,4 +918,17 @@ eSemnBun</value></data>
   <data name="file_signatures_existing" xml:space="preserve"><value>Semnat deja</value></data>
   <data name="file_signed_by_you" xml:space="preserve"><value>Ai semnat deja acest document.</value></data>
   <data name="file_signatures_all" xml:space="preserve"><value>Arată toate semnăturile ({0})</value></data>
+  <data name="timestamp_failed" xml:space="preserve"><value>Nu am primit marca temporală. Verifică conexiunea la internet și semnează din nou.</value></data>
+  <data name="offline_help_action" xml:space="preserve"><value>Semnare fără internet</value></data>
+  <data name="offline_help_title" xml:space="preserve"><value>De ce este nevoie de internet</value></data>
+  <data name="offline_help_why" xml:space="preserve"><value>O semnătură PDF primește data și ora de la serviciul de marcă temporală al statului, prin internet. Fără această marcă, msign.gov.md arată semnătura ca nevalidă, așa că eSemnBun nu salvează un PDF fără ea.</value></data>
+  <data name="offline_help_how" xml:space="preserve"><value>Fără internet, alege pentru fișier formatul „Semnătură XML”. Semnătura se salvează într-un fișier .xml separat, fără oră confirmată. Trimite-l împreună cu documentul original și întreabă destinatarul dacă îl acceptă.</value></data>
+  <data name="browser_service_off_title" xml:space="preserve"><value>Conexiunea cu browserul este oprită</value></data>
+  <data name="browser_service_off_body" xml:space="preserve"><value>Site-uri precum msign.gov.md nu găsesc cardul sau tokenul până nu o pornești.</value></data>
+  <data name="browser_start" xml:space="preserve"><value>Pornește</value></data>
+  <data name="results_clear" xml:space="preserve"><value>Ascunde rezultatele</value></data>
+  <data name="results_hint" xml:space="preserve"><value>Fișierele rămân disponibile în Documente.</value></data>
+  <data name="results_documents" xml:space="preserve"><value>Vezi în Documente</value></data>
+  <data name="phone_windows7_note" xml:space="preserve"><value>Pe Windows 7, adaptoarele Bluetooth obișnuite nu pot conecta telefonul. Este nevoie de un BLED112 sau de un adaptor cu cip Broadcom și programul Broadcom pentru Bluetooth LE. Opțiune experimentală: cititorul de carduri și tokenul USB sunt mai simple.</value></data>
+  <data name="phone_windows8_note" xml:space="preserve"><value>Pe Windows 8 și 8.1, asociază mai întâi telefonul în setările Bluetooth din Windows. Adaptorul trebuie să accepte Bluetooth Low Energy (4.0 sau mai nou). Dacă telefonul nu apare, folosește un cititor de carduri sau un token USB.</value></data>
 </root>

@@ -50,6 +50,7 @@ internal static class ApprovalWindow
             FontFamily = new FontFamily("Segoe UI"), FontSize = 14, UseLayoutRounding = true
         };
         AutomationProperties.SetAutomationId(window, "SigningApproval");
+        var settled = requester == "Tu" ? () => true : ForegroundWindow.Present(window);
         var origin = requester == "Tu" ? T("Tu · eSemnBun", "You · eSemnBun", "Вы · eSemnBun") : requester;
         var heading = new StackPanel();
         heading.Children.Add(Ui.Text(title, 22, bold: true));
@@ -65,7 +66,7 @@ internal static class ApprovalWindow
         {
             MaxLength = 0, FontSize = 22, MinHeight = 44, Padding = new Thickness(12, 5, 12, 5),
             HorizontalContentAlignment = HorizontalAlignment.Center, VerticalContentAlignment = VerticalAlignment.Center,
-            Background = Ui.Surface, Foreground = Ui.Ink, CaretBrush = Ui.Ink, BorderBrush = Ui.Stroke,
+            Background = Ui.Surface, Foreground = Ui.Ink, CaretBrush = Ui.Ink, BorderBrush = Ui.Outline,
             Margin = new Thickness(0, 6, 0, 0), AllowDrop = false, ContextMenu = null
         };
         var entry = new PinField(pin);
@@ -149,7 +150,7 @@ internal static class ApprovalWindow
         }
         async void Submit()
         {
-            if (checking || closed || lifetime.IsCancellationRequested) return;
+            if (checking || closed || lifetime.IsCancellationRequested || !settled()) return;
             string? candidate = null;
             var manual = useSaved.IsChecked != true;
             var grantManualTrust = false;

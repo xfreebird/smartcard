@@ -109,6 +109,7 @@ internal sealed partial class MainWindow : Window
             SystemEvents.SessionSwitch += SessionChanged;
         }
         Loaded += async (_, _) => await _sign.RefreshReadersAsync();
+        if (!preview && !_preferences.FirstRunDone) ContentRendered += AskFirstRun;
         PreviewKeyDown += Shortcut;
         Closing += OnClosingWindow;
         Closed += (_, _) =>
@@ -143,11 +144,13 @@ internal sealed partial class MainWindow : Window
         Foreground = Ui.Ink;
         _shell = new DesktopShell();
         _verify = new VerificationPage(Verified);
-        _browser = new BrowserPage(Notify, EnsureBridge, _preview, () => _bridge?.IsRunning == true && _bridge.HasTls);
+        _browser = new BrowserPage(Notify, EnsureBridge, _preview, () => _bridge?.IsRunning == true && _bridge.HasTls,
+            () => EnsureBridge(asked: true));
         _sign = new SigningPage(this, _service, _readers, _preferences, _history, _cards, _preview,
             Notify, Status, SetBusy, VerifyFile, ShowSelectedCard);
         _sign.ShowSavedCard = details => ShowCard(details, false);
         _sign.ManagePin = ManagePin;
+        _sign.ShowDocuments = () => _shell.Navigate("documents");
         _sign.TokenSettingsRequested = () => { _shell.Navigate("settings"); _settings.ShowUsbTokenPins(); };
         _sign.TokenPinRequested = TokenPinAction;
         _sign.SignerChanged += SignerChanged;
@@ -161,8 +164,8 @@ internal sealed partial class MainWindow : Window
             ManageTokenPin = card => { if (_sign.Select(card)) ManagePin(card); },
             BridgeActive = () => _bridge?.IsRunning == true && _bridge.HasTls,
             BridgeHost = () => _bridge,
-            StartBridge = EnsureBridge,
-            StopBridge = StopBridge,
+            StartBridge = () => EnsureBridge(),
+            StopBridge = TurnOffBridge,
             PhoneSettings = () => _sign.ShowPhoneSettings(),
             McpSettings = () => _mcp?.ShowSettings(),
             PinVault = _service.PinVault
@@ -229,6 +232,8 @@ internal sealed partial class MainWindow : Window
         if (_preview || _closed || _quitting) return;
         ShellActions.InstallJumpList();
         _mcp?.Start();
+        // On unless the person turned it off. The Browser page says so when it could not start.
+        if (_preferences.BrowserService) EnsureBridge(asked: true, quiet: true);
         if (_preferences.OpenOnCard && BackgroundCardMonitor.Registered)
             // This independent login companion survives the main window. A card-details
             // dialog's cancellation must not abort its bounded startup handshake.
@@ -271,6 +276,13 @@ internal sealed partial class MainWindow : Window
         _externalOwner = null;
         _sign.Footer.IsEnabled = true;
         SetBusy(false);
+    }
+
+    private void AskFirstRun(object? sender, EventArgs e)
+    {
+        ContentRendered -= AskFirstRun;
+        if (!_closed && !_quitting && !_sessionLocked && !_busy && !_approving && OwnedWindows.Count == 0)
+            FirstRunWindow.Show(this, _preferences);
     }
 
     private void HandleActivation(ActivationRequest request)
@@ -347,7 +359,7 @@ internal sealed partial class MainWindow : Window
             {
                 _sessionLocked = false;
                 _mcp?.Start();
-                if (_resumeBridge) { _resumeBridge = false; EnsureBridge(); }
+                if (_resumeBridge) { _resumeBridge = false; EnsureBridge(asked: true, quiet: true); }
                 DrainActivations();
             }
         }));
@@ -492,11 +504,15 @@ internal sealed partial class MainWindow : Window
         dialog.ShowDialog();
     }
 
-    private bool EnsureBridge()
+    private bool EnsureBridge() => EnsureBridge(asked: false);
+
+    /// <param name="asked">The person pressed Start: no second question.</param>
+    /// <param name="quiet">The app starts it by itself, so nothing is announced and the saved choice stays.</param>
+    private bool EnsureBridge(bool asked, bool quiet = false)
     {
         if (_preview || _quitting || _busy || _closed) return false;
         if (_bridge?.IsRunning == true && _bridge.HasTls) return true;
-        if (_shell.Current == "browser" &&
+        if (!asked && _shell.Current == "browser" &&
             MessageBox.Show(this, Get("browser_start_service"), Get("BridgeLabel.Text"),
                 MessageBoxButton.YesNo, MessageBoxImage.Question, MessageBoxResult.No) != MessageBoxResult.Yes)
             return false;
@@ -505,6 +521,8 @@ internal sealed partial class MainWindow : Window
             _bridge ??= new LegacyBridgeHost(_service, ApproveBrowser);
             _bridge.ApproveCancellable = ApproveBrowser;
             _bridge.ApproveMpassSacCancellable = ApproveBrowser;
+            _bridge.StampsWanted = () => _preferences.BrowserStamps;
+            _bridge.PlaceStamp = PlaceBrowserStamp;
             _bridge.ApprovePhone = ApprovePhone;
             _bridge.ApprovePhoneCancellable = ApprovePhone;
             _bridge.TryBeginRequest = () => !Dispatcher.HasShutdownStarted &&
@@ -516,7 +534,11 @@ internal sealed partial class MainWindow : Window
             SignerChanged();
             _bridge.Start();
             if (!_bridge.IsRunning || !_bridge.HasTls) throw new InvalidDataException();
-            _shell.ShowMessage(Get("Bridge_On"), Ui.Success);
+            if (!quiet)
+            {
+                _shell.ShowMessage(Get("Bridge_On"), Ui.Success);
+                RememberBridge(true);
+            }
             _browser.RefreshConnection();
             if (_tray != null) UpdateTrayMenu();
             if (_shell.Current == "settings") _settings.Refresh();
@@ -525,6 +547,7 @@ internal sealed partial class MainWindow : Window
         catch (Exception error)
         {
             StopBridge();
+            if (quiet) return false;
             var message = error switch
             {
                 InvalidDataException => T("Identitatea HTTPS lipsește, este invalidă sau a expirat. Conexiunea browser este oprită.",
@@ -539,6 +562,19 @@ internal sealed partial class MainWindow : Window
             _shell.ShowMessage(message, Ui.Danger);
             return false;
         }
+    }
+
+    private void TurnOffBridge()
+    {
+        StopBridge();
+        RememberBridge(false);
+    }
+
+    private void RememberBridge(bool on)
+    {
+        if (_preview || _preferences.BrowserService == on) return;
+        _preferences.BrowserService = on;
+        _preferences.Save();
     }
 
     private void StopBridge()
@@ -581,6 +617,27 @@ internal sealed partial class MainWindow : Window
                 return ApprovalWindow.Request(this, certificate, [item], destination, origin,
                     vault: _service.PinVault, cancellation: cancellation,
                     trustScope: options.UsesMpassSac ? null : scope, usesMpassSac: options.UsesMpassSac);
+            }
+            finally { _approving = false; }
+        });
+    }
+
+    /// <summary>Where the stamp goes on a document from a website. Closing the editor refuses the request.</summary>
+    private LegacySigningOptions? PlaceBrowserStamp(byte[] pdf, string origin, LegacySigningOptions options, CancellationToken cancellation)
+    {
+        if (Dispatcher.HasShutdownStarted) return null;
+        return Dispatcher.Invoke(() =>
+        {
+            if (_preview || _sessionLocked || _quitting || _closed || !_busy || _externalOwner != "browser" ||
+                _approving || cancellation.IsCancellationRequested || !IsEnabled ||
+                OwnedWindows.Count != 0 || ComponentDispatcher.IsThreadModal || _bridge?.IsRunning != true) return null;
+            _approving = true;
+            try
+            {
+                Reveal();
+                return DocumentOptionsWindow.EditSnapshot(this, "document.pdf", pdf,
+                    options with { Stamp = _preferences.NewStamp(options.Reason) }, _preferences, cancellation,
+                    origin == LegacyBridgeHost.NativeRequester ? "" : origin);
             }
             finally { _approving = false; }
         });
@@ -711,7 +768,7 @@ internal sealed partial class MainWindow : Window
         menu.MenuItems.Add(Get("BridgeLabel.Text"), (_, _) =>
         {
             if (_busy || _approving || OwnedWindows.Count != 0) return;
-            if (_bridge?.IsRunning == true) StopBridge(); else EnsureBridge();
+            if (_bridge?.IsRunning == true) TurnOffBridge(); else EnsureBridge();
         });
         menu.MenuItems.Add(T("Automatizare (MCP)", "Automation (MCP)", "Автоматизация (MCP)"),
             (_, _) => { if (!_busy && !_approving && OwnedWindows.Count == 0) { Reveal(); _mcp?.ShowSettings(); } });

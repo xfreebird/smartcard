@@ -25,7 +25,7 @@ internal static class CardArt
     public static readonly Color PortraitTop = Rgb(0xD9DCE3);
     public static readonly Color PortraitBottom = Rgb(0xBFC4CF);
     public static readonly Color Silhouette = Rgb(0x8E95A3);
-    public static readonly Color Label = Rgb(0x5A6070);
+    public static readonly Color Label = Rgb(0x454B5A);
     public static readonly Color Value = Rgb(0x1E2230);
     public static readonly Color PlaceholderBar = Rgb(0xD3D7E0);
     public static readonly Color Hairline = Color.FromArgb(0x33, 0x1E, 0x22, 0x30);

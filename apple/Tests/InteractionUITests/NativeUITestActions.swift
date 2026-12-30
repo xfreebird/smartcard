@@ -188,7 +188,7 @@ extension XCUIApplication {
         for _ in 0..<3 where !picker.isHittable { swipeUp() }
         picker.tapWhenReady()
         // Native picker menus may expose the localized option label alone.
-        let labels = method == "reader" ? ["Card reader", "Cititor de carduri"] : ["NFC"]
+        let labels = method == "reader" ? ["Card reader or USB token", "Cititor de carduri sau token USB"] : ["NFC"]
         buttons.matching(NSPredicate(format: "identifier == %@ OR label IN %@",
                                      "settings.method." + method, labels)).firstMatch.tapWhenReady()
     }

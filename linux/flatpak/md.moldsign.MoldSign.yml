@@ -10,7 +10,7 @@
 #
 # The module source is the checkout itself: linux/ depends on ../swift/MoldSignKit by path, and nothing is
 # fetched by SwiftPM (no remote packages), so the build runs offline like Flathub requires.
-# Not built on the dev Mac (no Linux host, R-09): CI and a Linux machine are the first real builds.
+# Built and run on Fedora 44 aarch64 (LNX-13); the release workflow builds the bundle on Ubuntu.
 id: md.moldsign.MoldSign
 runtime: org.gnome.Platform
 # GNOME 51 is based on freedesktop-sdk 26.08; bump runtime-version and the swift6 extension branch together.
@@ -38,11 +38,11 @@ finish-args:
   - --system-talk-name=org.bluez
   # The link to the phone is the app's own Bluetooth socket (LNX-19); the sandbox blocks that socket family otherwise.
   - --allow=bluetooth
-  # Signed files are written next to the original; files picked through the document portal fall back
+  # Signed files are written next to the original; those of files picked through the document portal go
   # to ~/Documents/MoldSign. Everything else goes through the FileChooser / OpenURI portals.
   - --filesystem=xdg-documents
   # The built-in browser (LNX-17) is WebKitGTK 6.0 from the GNOME runtime: no module and no extra permission here
-  # (its web processes run in the sub-sandbox WebKit asks the Flatpak portal for). Not yet run inside a Flatpak.
+  # (its web processes run in the sub-sandbox WebKit asks the Flatpak portal for).
   # Background portal (RequestBackground, SetStatus → Quick Settings "Background Apps") needs no permission.
   # The bridge's TLS identity (vendor localhost.p12, D-03) ships as /app/share/moldsign/localhost.p12; an imported
   # copy in ~/.var/app/md.moldsign.MoldSign/data/moldsign/ ($XDG_DATA_HOME inside the sandbox) takes precedence.

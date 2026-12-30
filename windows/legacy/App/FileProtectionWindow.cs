@@ -185,7 +185,7 @@ internal static class FileProtectionWindow
         {
             var box = new PasswordBox
             {
-                Background = Ui.Surface, Foreground = Ui.Ink, BorderBrush = Ui.Stroke, CaretBrush = Ui.Ink,
+                Background = Ui.Surface, Foreground = Ui.Ink, BorderBrush = Ui.Outline, CaretBrush = Ui.Ink,
                 Padding = new Thickness(10, 6, 10, 6), MinHeight = 36, MaxLength = 0,
                 VerticalContentAlignment = VerticalAlignment.Center, AllowDrop = false
             };

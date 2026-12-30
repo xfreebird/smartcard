@@ -31,6 +31,13 @@ class ErrorTextTest {
             errorText(app, CardError.Format(PdfSigningFailure.EMBLEM)))
     }
 
+    @Test fun aMissingTimestampAsksForInternetAndOtherServicesKeepTheirMessage() {
+        for (service in listOf("MDQTSA", "MDQTSA (status 2)", "TSA"))
+            assertEquals(text(R.string.timestamp_failed), errorText(app, CardError.Network(service)))
+        for (service in listOf("OCSP", "CRL"))
+            assertEquals(text(R.string.operation_failed_safe), errorText(app, CardError.Network(service)))
+    }
+
     @Test fun otherFormatFailuresNeverShowTheCoresEnglish() {
         val shown = errorText(app, CardError.Format("The signature stamp must fit inside the page"))
         assertEquals(text(R.string.error_sign_failed), shown)

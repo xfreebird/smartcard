@@ -385,6 +385,15 @@ struct MainWindowView: View {
     @State private var onboardingPresented = false
     @AppStorage("mainSection", store: AppPreferencesStore.defaults) private var stored = Section.sign.rawValue
 
+    private var showsSigningSource: Bool {
+        guard model.offersSigningSource else { return false }
+        switch Section(rawValue: stored) ?? .sign {
+        case .sign: return !model.showsOnlySignedDocuments
+        case .card: return true
+        case .verify, .browser, .activity: return false
+        }
+    }
+
     var body: some View {
         let selection = Binding<Section?>(get: { Section(rawValue: stored) ?? .sign }, set: { stored = ($0 ?? .sign).rawValue })
         NavigationSplitView {
@@ -406,7 +415,7 @@ struct MainWindowView: View {
             NavigationStack {
                 VStack(spacing: 0) {
                     switch Section(rawValue: stored) ?? .sign {
-                    case .sign: SignScreen()
+                    case .sign: SignScreen(onOpenDocuments: { stored = Section.activity.rawValue })
                     case .verify: VerifyScreen()
                     case .browser: MacBrowserScreen(browser: portalBrowser)
                     case .activity: ActivityScreen()
@@ -417,7 +426,7 @@ struct MainWindowView: View {
             .background(WindowReader { WindowPresentation.shared.register($0, for: .main) })
         }
         .toolbar {
-            if [Section.sign, .card].contains(Section(rawValue: stored) ?? .sign), model.offersSigningSource {
+            if showsSigningSource {
                 // Where the card is: a reader on this Mac or a paired phone (PS-05), on both screens that show it.
                 ToolbarItem(placement: .principal) {
                     SigningSourcePicker().environment(model)

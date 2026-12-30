@@ -44,6 +44,11 @@ struct DemoScenarioState {
             }
         case "sign-failure":
             if !signItems.isEmpty { signItems[0].signingError = L10n.text(.ui_failed_value_value, L10n.text(.format_pdf), "No /Root in trailer") }
+        case "sign-offline":
+            if !signItems.isEmpty {
+                signItems[0].signingError = L10n.text(.timestamp_failed)
+                signItems[0].needsInternet = true
+            }
         case "signing": currentStep = .timestamping
         case "success": lastSigned = items.map(\.url); signItems = []
         case "consent", "consent-batch":

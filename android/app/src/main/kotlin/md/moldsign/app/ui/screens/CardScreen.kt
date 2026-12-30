@@ -15,7 +15,7 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import md.moldsign.app.R
 import md.moldsign.app.presentation.MainViewModel
 import md.moldsign.app.ui.components.ConnectionGuide
-import md.moldsign.app.ui.components.TokenOptionsButton
+import md.moldsign.app.ui.components.FaceOptionsButton
 import md.moldsign.core.WalletCard
 import md.moldsign.core.CertificateSummary
 
@@ -53,7 +53,7 @@ internal fun CardPinChangeAction(vm: MainViewModel, certificate: CertificateSumm
 /** The selected card's secondary actions. The page shows what they open: a card page can go away under an open form. */
 @Composable
 internal fun SigningCardOptions(vm: MainViewModel, certificate: CertificateSummary?, enabled: Boolean,
-                                tokenPins: TokenPinActions, onChangePin: (WalletCard) -> Unit, onTokenFace: Boolean = false,
+                                tokenPins: TokenPinActions, onChangePin: (WalletCard) -> Unit, onFace: Boolean = false,
                                 modifier: Modifier = Modifier, onDetails: () -> Unit) {
     val cards by vm.signCards.collectAsStateWithLifecycle()
     val reader = cards.selected.reader
@@ -65,7 +65,7 @@ internal fun SigningCardOptions(vm: MainViewModel, certificate: CertificateSumma
     var expanded by remember(certificate?.sha1Hex, reader?.readerId, reader?.generation, enabled) { mutableStateOf(false) }
     val tokenTarget = if (token) reader?.tokenPinTarget(certificate) else null
     if (certificate != null || reader != null) Box(modifier) {
-        if (onTokenFace) TokenOptionsButton(enabled = enabled, onClick = { expanded = true })
+        if (onFace) FaceOptionsButton(if (token) R.string.token_options else R.string.card_options, enabled) { expanded = true }
         else IconButton(onClick = { expanded = true }, enabled = enabled, modifier = Modifier.testTag("sign.cardOptions")) {
             Icon(Icons.Outlined.MoreHoriz, stringResource(if (token) R.string.token_options else R.string.card_options))
         }

@@ -116,7 +116,7 @@
   <data name="Error_PinBlocked" xml:space="preserve"><value>PIN-код заблокирован. Обратитесь в CEV для разблокировки</value></data>
   <data name="Error_CardStuck" xml:space="preserve"><value>Извлеките и снова вставьте карту</value></data>
   <data name="Error_SmOutOfSync" xml:space="preserve"><value>Соединение с картой потеряно. Попробуйте ещё раз.</value></data>
-  <data name="Error_Network" xml:space="preserve"><value>Служба меток времени не отвечает. Попробуйте ещё раз.</value></data>
+  <data name="Error_Network" xml:space="preserve"><value>Метка времени не получена. Проверьте подключение к интернету и подпишите ещё раз.</value></data>
   <data name="Error_Generic" xml:space="preserve"><value>Карта ответила некорректно. Попробуйте ещё раз.</value></data>
   <data name="Error_NotImplemented" xml:space="preserve"><value>Эта функция пока недоступна на Windows (WIN-01).</value></data>
   <data name="Tray_OpenWindow" xml:space="preserve"><value>Открыть окно</value></data>
@@ -918,4 +918,17 @@ eSemnBun</value></data>
   <data name="file_signatures_existing" xml:space="preserve"><value>Уже подписано</value></data>
   <data name="file_signed_by_you" xml:space="preserve"><value>Вы уже подписали этот документ.</value></data>
   <data name="file_signatures_all" xml:space="preserve"><value>Показать все подписи ({0})</value></data>
+  <data name="timestamp_failed" xml:space="preserve"><value>Метка времени не получена. Проверьте подключение к интернету и подпишите ещё раз.</value></data>
+  <data name="offline_help_action" xml:space="preserve"><value>Подпись без интернета</value></data>
+  <data name="offline_help_title" xml:space="preserve"><value>Зачем нужен интернет</value></data>
+  <data name="offline_help_why" xml:space="preserve"><value>Подпись PDF получает дату и время от государственной службы меток времени через интернет. Без этой метки msign.gov.md показывает подпись как недействительную, поэтому eSemnBun не сохраняет PDF без неё.</value></data>
+  <data name="offline_help_how" xml:space="preserve"><value>Без интернета выберите для файла формат «Подпись XML». Подпись сохраняется в отдельном файле .xml без подтверждённого времени. Отправьте его вместе с исходным документом и уточните у получателя, принимает ли он такую подпись.</value></data>
+  <data name="browser_service_off_title" xml:space="preserve"><value>Подключение браузера отключено</value></data>
+  <data name="browser_service_off_body" xml:space="preserve"><value>Сайты, например msign.gov.md, не найдут карту или токен, пока вы его не запустите.</value></data>
+  <data name="browser_start" xml:space="preserve"><value>Запустить</value></data>
+  <data name="results_clear" xml:space="preserve"><value>Скрыть результаты</value></data>
+  <data name="results_hint" xml:space="preserve"><value>Файлы остаются доступны в разделе «Документы».</value></data>
+  <data name="results_documents" xml:space="preserve"><value>Открыть в «Документах»</value></data>
+  <data name="phone_windows7_note" xml:space="preserve"><value>В Windows 7 обычные адаптеры Bluetooth не могут подключить телефон. Нужен BLED112 или адаптер с чипом Broadcom и программой Broadcom для Bluetooth LE. Это экспериментальная возможность: считыватель карт или USB-токен проще.</value></data>
+  <data name="phone_windows8_note" xml:space="preserve"><value>В Windows 8 и 8.1 сначала выполните сопряжение телефона в настройках Bluetooth Windows. Адаптер должен поддерживать Bluetooth Low Energy (4.0 или новее). Если телефон не появляется, используйте считыватель карт или USB-токен.</value></data>
 </root>

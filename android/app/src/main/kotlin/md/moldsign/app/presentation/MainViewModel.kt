@@ -24,7 +24,6 @@ import md.moldsign.app.application.PickedDocument
 import md.moldsign.app.application.SignItem
 import md.moldsign.app.application.VerifyOutcome
 import md.moldsign.app.infrastructure.AndroidDocumentAccess
-import md.moldsign.app.infrastructure.SignedFileStore
 import md.moldsign.core.Consent
 import md.moldsign.core.ConsentResult
 
@@ -1154,7 +1153,8 @@ documents.copy(source, target)
             if (!container.isDemo && _signedResults.value.size == items.size && _signItems.value.isEmpty()) {
                 signedCertificate.value = successfulCertificate
             }
-            lastSaved?.let { _message.value = UiMessage.Saved(if (demoMode) R.string.demo_mode_result else if (SignedFileStore.inDownloads) R.string.signed_saved else R.string.signed_saved_app, it) }
+            // The list of signed documents is the one confirmation. A demo still says that nothing real was signed.
+            if (demoMode) lastSaved?.let { _message.value = UiMessage.Saved(R.string.demo_mode_result, it) }
         }
     }
 

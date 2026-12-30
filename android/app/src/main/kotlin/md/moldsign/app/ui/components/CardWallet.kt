@@ -302,7 +302,7 @@ private fun WalletCardItem(
             UsbStatusFace(card, interaction)
         } else if (card.tokenBrand != null) {
             UsbTokenFace(card, interaction, reserveOptions = true)
-            if (selected) TokenOptionsButton(enabled = selectionEnabled && !card.tokenBusy,
+            if (selected) FaceOptionsButton(md.moldsign.app.R.string.token_options, enabled = selectionEnabled && !card.tokenBusy,
                 modifier = Modifier.align(Alignment.TopEnd).padding(RING_PAD + 4.dp), onClick = openMenu)
         } else {
             IdCardFace(

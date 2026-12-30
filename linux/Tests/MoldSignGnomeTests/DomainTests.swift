@@ -213,7 +213,7 @@ final class DomainTests: GnomeTestCase {
             (CardError.apduError(0x6985), L10n.text(.ui_the_card_is_in_an_invalid_state)),
             (CardError.apduError(0x6988), L10n.text(.ui_the_secure_session_was_interrupted)),
             (CardError.macVerificationFailed, L10n.text(.ui_the_secure_session_was_interrupted)),
-            (CardError.signFailed("TSA timeout"), L10n.text(.ui_the_timestamp_service_is_not_responding)),
+            (CardError.signFailed("TSA timeout"), L10n.text(.timestamp_failed)),
             (TrustServices.NetworkError.http("http://tsp", 500), L10n.text(.ui_pki_services_are_not_responding)),
             (CocoaError(.fileWriteNoPermission), L10n.text(.ui_the_signed_file_could_not_be_saved)),
             (CocoaError(.fileWriteFileExists), L10n.text(.ui_the_signed_file_could_not_be_saved)),

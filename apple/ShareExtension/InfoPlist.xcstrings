@@ -1,0 +1,28 @@
+{
+  "sourceLanguage": "ro",
+  "strings": {
+    "CFBundleDisplayName": {
+      "localizations": {
+        "ro": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Semnează cu eSemnBun"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Sign with eSemnBun"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Подписать в eSemnBun"
+          }
+        }
+      }
+    }
+  },
+  "version": "1.0"
+}

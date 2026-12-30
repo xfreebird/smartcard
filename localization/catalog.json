@@ -1241,24 +1241,6 @@
     },
     {
       "platform": "android",
-      "key": "signed_saved",
-      "translations": {
-        "ro": "Documentul semnat a fost salvat în Descărcări/eSemnBun.",
-        "en": "The signed document was saved to Downloads/eSemnBun.",
-        "ru": "Подписанный документ сохранён в Загрузки/eSemnBun."
-      }
-    },
-    {
-      "platform": "android",
-      "key": "signed_saved_app",
-      "translations": {
-        "ro": "Documentul semnat a fost salvat în folderul Documente al aplicației.",
-        "en": "The signed document was saved to the app's Documents folder.",
-        "ru": "Подписанный документ сохранён в папке документов приложения."
-      }
-    },
-    {
-      "platform": "android",
       "key": "activity_failed",
       "translations": {
         "ro": "Eșuat · %1$s · %2$s",
@@ -2575,9 +2557,9 @@
       "platform": "windows",
       "key": "Error_Network",
       "translations": {
-        "ro": "Serviciul de marcă temporală nu răspunde. Încearcă din nou.",
-        "en": "The timestamp service is not responding. Try again.",
-        "ru": "Служба меток времени не отвечает. Попробуйте ещё раз."
+        "ro": "Nu am primit marca temporală. Verifică conexiunea la internet și semnează din nou.",
+        "en": "No timestamp was received. Check your internet connection and sign again.",
+        "ru": "Метка времени не получена. Проверьте подключение к интернету и подпишите ещё раз."
       }
     },
     {
@@ -16951,6 +16933,15 @@
         "ro": "Deschide eSemnBun. Documentele vor apărea în ecranul Semnează, pregătite pentru verificare.",
         "en": "Open eSemnBun. Your documents will appear on the Sign screen, ready for review.",
         "ru": "Откройте eSemnBun. Документы появятся на экране «Подписать» для проверки."
+      }
+    },
+    {
+      "platform": "apple",
+      "key": "share_over_limit",
+      "translations": {
+        "ro": "Sunt prea multe fișiere sau sunt prea mari. Deschide eSemnBun pentru a prelua documentele trimise deja, apoi trimite mai puține o dată.",
+        "en": "There are too many files, or they are too large. Open eSemnBun to receive the documents already sent, then send fewer at a time.",
+        "ru": "Файлов слишком много, или они слишком большие. Откройте eSemnBun, чтобы принять уже отправленные документы, затем отправляйте меньше за раз."
       }
     },
     {
@@ -34564,6 +34555,393 @@
         "ro": "Arată toate semnăturile ({0})",
         "en": "Show all signatures ({0})",
         "ru": "Показать все подписи ({0})"
+      }
+    },
+    {
+      "platform": "apple",
+      "key": "timestamp_failed",
+      "translations": {
+        "ro": "Nu am primit marca temporală. Verifică conexiunea la internet și semnează din nou.",
+        "en": "No timestamp was received. Check your internet connection and sign again.",
+        "ru": "Метка времени не получена. Проверьте подключение к интернету и подпишите ещё раз."
+      }
+    },
+    {
+      "platform": "android",
+      "key": "timestamp_failed",
+      "translations": {
+        "ro": "Nu am primit marca temporală. Verifică conexiunea la internet și semnează din nou.",
+        "en": "No timestamp was received. Check your internet connection and sign again.",
+        "ru": "Метка времени не получена. Проверьте подключение к интернету и подпишите ещё раз."
+      }
+    },
+    {
+      "platform": "windows",
+      "key": "timestamp_failed",
+      "translations": {
+        "ro": "Nu am primit marca temporală. Verifică conexiunea la internet și semnează din nou.",
+        "en": "No timestamp was received. Check your internet connection and sign again.",
+        "ru": "Метка времени не получена. Проверьте подключение к интернету и подпишите ещё раз."
+      }
+    },
+    {
+      "platform": "linux",
+      "key": "timestamp_failed",
+      "translations": {
+        "ro": "Nu am primit marca temporală. Verifică conexiunea la internet și semnează din nou.",
+        "en": "No timestamp was received. Check your internet connection and sign again.",
+        "ru": "Метка времени не получена. Проверьте подключение к интернету и подпишите ещё раз."
+      }
+    },
+    {
+      "platform": "apple",
+      "key": "offline_help_action",
+      "translations": {
+        "ro": "Semnare fără internet",
+        "en": "Signing without internet",
+        "ru": "Подпись без интернета"
+      }
+    },
+    {
+      "platform": "android",
+      "key": "offline_help_action",
+      "translations": {
+        "ro": "Semnare fără internet",
+        "en": "Signing without internet",
+        "ru": "Подпись без интернета"
+      }
+    },
+    {
+      "platform": "windows",
+      "key": "offline_help_action",
+      "translations": {
+        "ro": "Semnare fără internet",
+        "en": "Signing without internet",
+        "ru": "Подпись без интернета"
+      }
+    },
+    {
+      "platform": "linux",
+      "key": "offline_help_action",
+      "translations": {
+        "ro": "Semnare fără internet",
+        "en": "Signing without internet",
+        "ru": "Подпись без интернета"
+      }
+    },
+    {
+      "platform": "apple",
+      "key": "offline_help_title",
+      "translations": {
+        "ro": "De ce este nevoie de internet",
+        "en": "Why internet is needed",
+        "ru": "Зачем нужен интернет"
+      }
+    },
+    {
+      "platform": "android",
+      "key": "offline_help_title",
+      "translations": {
+        "ro": "De ce este nevoie de internet",
+        "en": "Why internet is needed",
+        "ru": "Зачем нужен интернет"
+      }
+    },
+    {
+      "platform": "windows",
+      "key": "offline_help_title",
+      "translations": {
+        "ro": "De ce este nevoie de internet",
+        "en": "Why internet is needed",
+        "ru": "Зачем нужен интернет"
+      }
+    },
+    {
+      "platform": "linux",
+      "key": "offline_help_title",
+      "translations": {
+        "ro": "De ce este nevoie de internet",
+        "en": "Why internet is needed",
+        "ru": "Зачем нужен интернет"
+      }
+    },
+    {
+      "platform": "apple",
+      "key": "offline_help_why",
+      "translations": {
+        "ro": "O semnătură PDF primește data și ora de la serviciul de marcă temporală al statului, prin internet. Fără această marcă, msign.gov.md arată semnătura ca nevalidă, așa că eSemnBun nu salvează un PDF fără ea.",
+        "en": "A PDF signature gets its date and time from the state timestamp service, over the internet. Without that timestamp, msign.gov.md shows the signature as invalid, so eSemnBun does not save a PDF without it.",
+        "ru": "Подпись PDF получает дату и время от государственной службы меток времени через интернет. Без этой метки msign.gov.md показывает подпись как недействительную, поэтому eSemnBun не сохраняет PDF без неё."
+      }
+    },
+    {
+      "platform": "android",
+      "key": "offline_help_why",
+      "translations": {
+        "ro": "O semnătură PDF primește data și ora de la serviciul de marcă temporală al statului, prin internet. Fără această marcă, msign.gov.md arată semnătura ca nevalidă, așa că eSemnBun nu salvează un PDF fără ea.",
+        "en": "A PDF signature gets its date and time from the state timestamp service, over the internet. Without that timestamp, msign.gov.md shows the signature as invalid, so eSemnBun does not save a PDF without it.",
+        "ru": "Подпись PDF получает дату и время от государственной службы меток времени через интернет. Без этой метки msign.gov.md показывает подпись как недействительную, поэтому eSemnBun не сохраняет PDF без неё."
+      }
+    },
+    {
+      "platform": "windows",
+      "key": "offline_help_why",
+      "translations": {
+        "ro": "O semnătură PDF primește data și ora de la serviciul de marcă temporală al statului, prin internet. Fără această marcă, msign.gov.md arată semnătura ca nevalidă, așa că eSemnBun nu salvează un PDF fără ea.",
+        "en": "A PDF signature gets its date and time from the state timestamp service, over the internet. Without that timestamp, msign.gov.md shows the signature as invalid, so eSemnBun does not save a PDF without it.",
+        "ru": "Подпись PDF получает дату и время от государственной службы меток времени через интернет. Без этой метки msign.gov.md показывает подпись как недействительную, поэтому eSemnBun не сохраняет PDF без неё."
+      }
+    },
+    {
+      "platform": "linux",
+      "key": "offline_help_why",
+      "translations": {
+        "ro": "O semnătură PDF primește data și ora de la serviciul de marcă temporală al statului, prin internet. Fără această marcă, msign.gov.md arată semnătura ca nevalidă, așa că eSemnBun nu salvează un PDF fără ea.",
+        "en": "A PDF signature gets its date and time from the state timestamp service, over the internet. Without that timestamp, msign.gov.md shows the signature as invalid, so eSemnBun does not save a PDF without it.",
+        "ru": "Подпись PDF получает дату и время от государственной службы меток времени через интернет. Без этой метки msign.gov.md показывает подпись как недействительную, поэтому eSemnBun не сохраняет PDF без неё."
+      }
+    },
+    {
+      "platform": "apple",
+      "key": "offline_help_how",
+      "translations": {
+        "ro": "Fără internet, alege pentru fișier formatul „Semnătură XML”. Semnătura se salvează într-un fișier .xml separat, fără oră confirmată. Trimite-l împreună cu documentul original și întreabă destinatarul dacă îl acceptă.",
+        "en": "Without internet, choose the “XML signature” format for the file. The signature is saved in a separate .xml file, without a confirmed time. Send it together with the original document, and ask the recipient whether they accept it.",
+        "ru": "Без интернета выберите для файла формат «Подпись XML». Подпись сохраняется в отдельном файле .xml без подтверждённого времени. Отправьте его вместе с исходным документом и уточните у получателя, принимает ли он такую подпись."
+      }
+    },
+    {
+      "platform": "android",
+      "key": "offline_help_how",
+      "translations": {
+        "ro": "Fără internet, alege pentru fișier formatul „Semnătură XML”. Semnătura se salvează într-un fișier .xml separat, fără oră confirmată. Trimite-l împreună cu documentul original și întreabă destinatarul dacă îl acceptă.",
+        "en": "Without internet, choose the “XML signature” format for the file. The signature is saved in a separate .xml file, without a confirmed time. Send it together with the original document, and ask the recipient whether they accept it.",
+        "ru": "Без интернета выберите для файла формат «Подпись XML». Подпись сохраняется в отдельном файле .xml без подтверждённого времени. Отправьте его вместе с исходным документом и уточните у получателя, принимает ли он такую подпись."
+      }
+    },
+    {
+      "platform": "windows",
+      "key": "offline_help_how",
+      "translations": {
+        "ro": "Fără internet, alege pentru fișier formatul „Semnătură XML”. Semnătura se salvează într-un fișier .xml separat, fără oră confirmată. Trimite-l împreună cu documentul original și întreabă destinatarul dacă îl acceptă.",
+        "en": "Without internet, choose the “XML signature” format for the file. The signature is saved in a separate .xml file, without a confirmed time. Send it together with the original document, and ask the recipient whether they accept it.",
+        "ru": "Без интернета выберите для файла формат «Подпись XML». Подпись сохраняется в отдельном файле .xml без подтверждённого времени. Отправьте его вместе с исходным документом и уточните у получателя, принимает ли он такую подпись."
+      }
+    },
+    {
+      "platform": "linux",
+      "key": "offline_help_how",
+      "translations": {
+        "ro": "Fără internet, alege pentru fișier formatul „Semnătură XML”. Semnătura se salvează într-un fișier .xml separat, fără oră confirmată. Trimite-l împreună cu documentul original și întreabă destinatarul dacă îl acceptă.",
+        "en": "Without internet, choose the “XML signature” format for the file. The signature is saved in a separate .xml file, without a confirmed time. Send it together with the original document, and ask the recipient whether they accept it.",
+        "ru": "Без интернета выберите для файла формат «Подпись XML». Подпись сохраняется в отдельном файле .xml без подтверждённого времени. Отправьте его вместе с исходным документом и уточните у получателя, принимает ли он такую подпись."
+      }
+    },
+    {
+      "platform": "apple",
+      "key": "browser_service_off_title",
+      "translations": {
+        "ro": "Conexiunea cu browserul este oprită",
+        "en": "The browser connection is off",
+        "ru": "Подключение браузера отключено"
+      }
+    },
+    {
+      "platform": "android",
+      "key": "browser_service_off_title",
+      "translations": {
+        "ro": "Conexiunea cu browserul este oprită",
+        "en": "The browser connection is off",
+        "ru": "Подключение браузера отключено"
+      }
+    },
+    {
+      "platform": "windows",
+      "key": "browser_service_off_title",
+      "translations": {
+        "ro": "Conexiunea cu browserul este oprită",
+        "en": "The browser connection is off",
+        "ru": "Подключение браузера отключено"
+      }
+    },
+    {
+      "platform": "linux",
+      "key": "browser_service_off_title",
+      "translations": {
+        "ro": "Conexiunea cu browserul este oprită",
+        "en": "The browser connection is off",
+        "ru": "Подключение браузера отключено"
+      }
+    },
+    {
+      "platform": "apple",
+      "key": "browser_service_off_body",
+      "translations": {
+        "ro": "Site-uri precum msign.gov.md nu găsesc cardul sau tokenul până nu o pornești.",
+        "en": "Sites such as msign.gov.md cannot find your card or token until you start it.",
+        "ru": "Сайты, например msign.gov.md, не найдут карту или токен, пока вы его не запустите."
+      }
+    },
+    {
+      "platform": "android",
+      "key": "browser_service_off_body",
+      "translations": {
+        "ro": "Site-uri precum msign.gov.md nu găsesc cardul sau tokenul până nu o pornești.",
+        "en": "Sites such as msign.gov.md cannot find your card or token until you start it.",
+        "ru": "Сайты, например msign.gov.md, не найдут карту или токен, пока вы его не запустите."
+      }
+    },
+    {
+      "platform": "android",
+      "key": "browser_notifications_off_title",
+      "translations": {
+        "ro": "Notificările sunt oprite",
+        "en": "Notifications are off",
+        "ru": "Уведомления отключены"
+      }
+    },
+    {
+      "platform": "android",
+      "key": "browser_notifications_off_body",
+      "translations": {
+        "ro": "Când un site deschis în alt browser cere o semnătură, nu vei vedea cererea până nu activezi notificările eSemnBun.",
+        "en": "When a site in another browser asks for a signature, you will not see the request until you turn on eSemnBun notifications.",
+        "ru": "Когда сайт в другом браузере запросит подпись, вы не увидите запрос, пока не включите уведомления eSemnBun."
+      }
+    },
+    {
+      "platform": "android",
+      "key": "browser_notifications_turn_on",
+      "translations": {
+        "ro": "Activează notificările",
+        "en": "Turn on notifications",
+        "ru": "Включить уведомления"
+      }
+    },
+    {
+      "platform": "windows",
+      "key": "browser_service_off_body",
+      "translations": {
+        "ro": "Site-uri precum msign.gov.md nu găsesc cardul sau tokenul până nu o pornești.",
+        "en": "Sites such as msign.gov.md cannot find your card or token until you start it.",
+        "ru": "Сайты, например msign.gov.md, не найдут карту или токен, пока вы его не запустите."
+      }
+    },
+    {
+      "platform": "linux",
+      "key": "browser_service_off_body",
+      "translations": {
+        "ro": "Site-uri precum msign.gov.md nu găsesc cardul sau tokenul până nu o pornești.",
+        "en": "Sites such as msign.gov.md cannot find your card or token until you start it.",
+        "ru": "Сайты, например msign.gov.md, не найдут карту или токен, пока вы его не запустите."
+      }
+    },
+    {
+      "platform": "apple",
+      "key": "browser_start",
+      "translations": {
+        "ro": "Pornește",
+        "en": "Start",
+        "ru": "Запустить"
+      }
+    },
+    {
+      "platform": "windows",
+      "key": "browser_start",
+      "translations": {
+        "ro": "Pornește",
+        "en": "Start",
+        "ru": "Запустить"
+      }
+    },
+    {
+      "platform": "linux",
+      "key": "browser_start",
+      "translations": {
+        "ro": "Pornește",
+        "en": "Start",
+        "ru": "Запустить"
+      }
+    },
+    {
+      "platform": "windows",
+      "key": "results_clear",
+      "translations": {
+        "ro": "Ascunde rezultatele",
+        "en": "Clear results",
+        "ru": "Скрыть результаты"
+      }
+    },
+    {
+      "platform": "linux",
+      "key": "results_clear",
+      "translations": {
+        "ro": "Ascunde rezultatele",
+        "en": "Clear results",
+        "ru": "Скрыть результаты"
+      }
+    },
+    {
+      "platform": "windows",
+      "key": "results_hint",
+      "translations": {
+        "ro": "Fișierele rămân disponibile în Documente.",
+        "en": "Your files remain available in Documents.",
+        "ru": "Файлы остаются доступны в разделе «Документы»."
+      }
+    },
+    {
+      "platform": "linux",
+      "key": "results_hint",
+      "translations": {
+        "ro": "Fișierele rămân disponibile în Documente.",
+        "en": "Your files remain available in Documents.",
+        "ru": "Файлы остаются доступны в разделе «Документы»."
+      }
+    },
+    {
+      "platform": "windows",
+      "key": "results_documents",
+      "translations": {
+        "ro": "Vezi în Documente",
+        "en": "View in Documents",
+        "ru": "Открыть в «Документах»"
+      }
+    },
+    {
+      "platform": "linux",
+      "key": "results_documents",
+      "translations": {
+        "ro": "Vezi în Documente",
+        "en": "View in Documents",
+        "ru": "Открыть в «Документах»"
+      }
+    },
+    {
+      "platform": "linux",
+      "key": "card_actions",
+      "translations": {
+        "ro": "Opțiuni pentru card",
+        "en": "Card options",
+        "ru": "Параметры карты"
+      }
+    },
+    {
+      "platform": "windows",
+      "key": "phone_windows7_note",
+      "translations": {
+        "ro": "Pe Windows 7, adaptoarele Bluetooth obișnuite nu pot conecta telefonul. Este nevoie de un BLED112 sau de un adaptor cu cip Broadcom și programul Broadcom pentru Bluetooth LE. Opțiune experimentală: cititorul de carduri și tokenul USB sunt mai simple.",
+        "en": "On Windows 7, ordinary Bluetooth adapters cannot connect the phone. You need a BLED112, or an adapter with a Broadcom chip and Broadcom’s Bluetooth LE software. This option is experimental: a card reader or USB token is simpler.",
+        "ru": "В Windows 7 обычные адаптеры Bluetooth не могут подключить телефон. Нужен BLED112 или адаптер с чипом Broadcom и программой Broadcom для Bluetooth LE. Это экспериментальная возможность: считыватель карт или USB-токен проще."
+      }
+    },
+    {
+      "platform": "windows",
+      "key": "phone_windows8_note",
+      "translations": {
+        "ro": "Pe Windows 8 și 8.1, asociază mai întâi telefonul în setările Bluetooth din Windows. Adaptorul trebuie să accepte Bluetooth Low Energy (4.0 sau mai nou). Dacă telefonul nu apare, folosește un cititor de carduri sau un token USB.",
+        "en": "On Windows 8 and 8.1, first pair the phone in the Windows Bluetooth settings. The adapter must support Bluetooth Low Energy (4.0 or later). If the phone does not appear, use a card reader or USB token.",
+        "ru": "В Windows 8 и 8.1 сначала выполните сопряжение телефона в настройках Bluetooth Windows. Адаптер должен поддерживать Bluetooth Low Energy (4.0 или новее). Если телефон не появляется, используйте считыватель карт или USB-токен."
       }
     }
   ],

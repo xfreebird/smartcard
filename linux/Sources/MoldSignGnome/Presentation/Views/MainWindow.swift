@@ -59,7 +59,9 @@ final class MainWindow {
         #else
         let embedding: BrowserEmbedding? = nil
         #endif
-        browserPage = BrowserPage(bookmarks: library, window: parent, canLaunch: !controller.isDemo, embedding: embedding)
+        browserPage = BrowserPage(bookmarks: library, window: parent, canLaunch: !controller.isDemo, embedding: embedding,
+                                  startBridge: { [weak controller] in controller?.setBridgeEnabled(true) },
+                                  retryBridge: { [weak controller] in controller?.restartBridge() })
 
         stack = OpaquePointer(adw_view_stack_new()!)
         adw_view_stack_set_hhomogeneous(stack, 0)
@@ -75,6 +77,7 @@ final class MainWindow {
 
         let documentStack = stack
         signPage.onShowSignatures = { [weak activityPage] path in activityPage?.presentDetails(path) }
+        signPage.onShowDocuments = { adw_view_stack_set_visible_child_name(documentStack, "activity") }
         activityPage.onVerify = { path in
             adw_view_stack_set_visible_child_name(documentStack, "verify")
             controller.verify(paths: [path])
@@ -131,7 +134,7 @@ final class MainWindow {
             syncingSource = false
             setSensitive(source, !controller.isSigning)
             let page = adw_view_stack_get_visible_child_name(documentStack).map { String(cString: $0) } ?? "sign"
-            setVisible(source, controller.offersPhone && page == "sign")
+            setVisible(source, controller.offersPhone && page == "sign" && !controller.showsOnlyResults)
         }
         onSignal(phoneSource.button, "toggled") {
             guard !syncingSource else { return }
@@ -194,6 +197,8 @@ final class MainWindow {
             self.renderBanner()
             self.browserPage.readerStatus.update(self.controller.statusLight)
             self.browserPage.setBridgeNameBlocked(self.controller.bridgeState == .running && self.controller.bridgeNameBlocked)
+            self.browserPage.setBridge(self.controller.isDemo ? .hidden
+                : BridgeNotice.Content(enabled: self.controller.settings.bridgeEnabled, state: self.controller.bridgeState))
             syncSource()
             // Re-reading concerns the readers.
             setVisible(reread, !self.controller.usesPhone)
@@ -210,6 +215,9 @@ final class MainWindow {
         setAccessibleLabel(toggle, text)
         return (toggle, word)
     }
+
+    /// Sign is open in a window that is shown.
+    var showsSignPage: Bool { visiblePage == "sign" && gtk_widget_get_mapped(window.widget) != 0 }
 
     var visiblePage: String {
         adw_view_stack_get_visible_child_name(stack).map { String(cString: $0) } ?? "sign"

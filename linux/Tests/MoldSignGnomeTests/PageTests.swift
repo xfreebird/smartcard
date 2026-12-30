@@ -229,7 +229,18 @@ final class PageTests: GnomeTestCase {
         XCTAssertTrue(GTKTest.pump(until: { !h.controller.isSigning }, timeout: 3))
         GTKTest.pump()
         XCTAssertTrue(GTKTest.contains(page, text: "a-semnat.pdf"), "The result row")
-        XCTAssertTrue(GTKTest.contains(page, text: L10n.text(.ui_the_timestamp_service_is_not_responding)), "The failed row keeps its error")
+        XCTAssertTrue(GTKTest.contains(page, text: L10n.text(.timestamp_failed)), "The failed row keeps its error")
+        XCTAssertNotEqual(gtk_widget_get_visible(main.signPage.wallet.root), 0, "A failed document keeps the page for another attempt")
+        try GTKTest.captureEvidence("sign-results-and-offline")
+        // The missing timestamp has its explanation one click away.
+        GTKTest.click(try XCTUnwrap(GTKTest.buttons(page, labelled: L10n.text(.offline_help_action)).first))
+        GTKTest.pump(0.5)
+        let help = try XCTUnwrap(GTKTest.visibleDialog(main.window))
+        let body = adw_alert_dialog_get_body(help.cast()).map { String(cString: $0) } ?? ""
+        XCTAssertTrue(body.contains(L10n.text(.offline_help_why)) && body.contains(L10n.text(.offline_help_how)), body)
+        try GTKTest.captureEvidence("offline-help")
+        GTKTest.respond(help, "close")
+        GTKTest.pump(0.5)
         // While signing, the step strip shows every step.
         h.signer.failures = [:]
         h.controller.retry(h.controller.signItems[0].id)
@@ -251,6 +262,67 @@ final class PageTests: GnomeTestCase {
         GTKTest.pump(0.4)
         XCTAssertNotNil(GTKTest.visibleDialog(main.window))
         GTKTest.dismissDialogs(main.window)
+    }
+
+    func testSignedResultsAreDismissedWithoutTouchingFilesOrDocuments() throws {
+        let (h, main) = window(cards: 1)
+        let page = main.signPage.root
+        h.controller.addFiles([try Fixtures.pdf(in: folder, name: "a.pdf").path])
+        h.controller.signPageVisible = { main.showsSignPage }
+        h.controller.signAll()
+        XCTAssertTrue(GTKTest.pump(until: { h.pinRequests.count == 1 }))
+        h.pinRequests[0].answer(PinEntry(pin: "1234", remember: false))
+        XCTAssertTrue(GTKTest.pump(until: { !h.controller.isSigning }, timeout: 3))
+        GTKTest.pump()
+        XCTAssertTrue(GTKTest.contains(page, text: L10n.text(.results_hint)))
+        XCTAssertTrue(h.actionToasts.isEmpty && h.toasts.isEmpty, "The box is the one confirmation")
+        try GTKTest.captureEvidence("sign-results")
+        func shown(_ widget: Widget) -> Bool { gtk_widget_get_visible(widget) != 0 }
+        let drop = try XCTUnwrap(GTKTest.widgets(page, ofType: gtk_box_get_type()).first { gtk_widget_has_css_class($0, "dropzone") != 0 })
+        XCTAssertFalse(shown(main.signPage.wallet.root), "Only the results")
+        XCTAssertFalse(shown(drop))
+        let documents = h.controller.signedDocuments.count
+        let output = try XCTUnwrap(h.controller.lastSigned.first)
+        let existed = FileManager.default.fileExists(atPath: output.path)
+        GTKTest.click(try XCTUnwrap(GTKTest.buttons(page, labelled: L10n.text(.results_documents)).first))
+        XCTAssertEqual(main.visiblePage, "activity")
+        main.show(page: "sign")
+        GTKTest.click(try XCTUnwrap(GTKTest.buttons(page, tooltip: L10n.text(.results_clear)).first))
+        XCTAssertTrue(GTKTest.pump(until: { h.controller.lastSigned.isEmpty }))
+        GTKTest.pump()
+        let box = try XCTUnwrap(GTKTest.widgets(page, ofType: gtk_box_get_type()).first { gtk_widget_has_css_class($0, "signed-results") != 0 })
+        XCTAssertEqual(gtk_widget_get_visible(box), 0)
+        XCTAssertTrue(shown(main.signPage.wallet.root), "Closing the results brings the page back")
+        XCTAssertTrue(shown(drop))
+        XCTAssertEqual(h.controller.signedDocuments.count, documents)
+        XCTAssertEqual(FileManager.default.fileExists(atPath: output.path), existed)
+    }
+
+    func testBrowserPageOffersToStartTheConnectionUntilItRuns() throws {
+        let (h, main) = window()
+        main.show(page: "browser")
+        let page = main.browserPage.root
+        func shown() -> [Widget] {
+            GTKTest.pump()
+            return GTKTest.widgets(page, ofType: gtk_box_get_type()).filter {
+                gtk_widget_has_css_class($0, "bridge-notice") != 0 && gtk_widget_get_visible($0) != 0
+            }
+        }
+        XCTAssertEqual(shown().count, 2, "On the launcher and above an open page")
+        try GTKTest.captureEvidence("browser-service-off")
+        GTKTest.click(try XCTUnwrap(GTKTest.buttons(shown()[0], labelled: L10n.text(.browser_start)).first))
+        XCTAssertTrue(h.controller.settings.bridgeEnabled)
+        XCTAssertEqual(h.controller.bridgeState, .running)
+        XCTAssertTrue(shown().isEmpty)
+        h.bridge.state = .portBusy
+        XCTAssertTrue(shown().isEmpty, "The window's banner has the way out")
+        h.bridge.state = .failed("test")
+        XCTAssertTrue(GTKTest.contains(try XCTUnwrap(shown().first), text: BridgeState.failed("test").description))
+        let starts = h.bridge.starts
+        GTKTest.click(try XCTUnwrap(GTKTest.buttons(shown()[0], labelled: L10n.text(.ui_try_again)).first))
+        XCTAssertGreaterThan(h.bridge.starts, starts)
+        h.controller.setBridgeEnabled(false)
+        XCTAssertEqual(shown().count, 2)
     }
 
     func testErrorGroupShowsTheLastFailureUntilTheNextAttempt() throws {
@@ -464,10 +536,13 @@ final class PageTests: GnomeTestCase {
         let card = try XCTUnwrap(GTKTest.widgets(wallet, ofType: gtk_button_get_type()).first {
             gtk_widget_has_css_class($0, "wallet-card") != 0
         })
-        let click = try XCTUnwrap(GTKTest.controllers(card, ofType: gtk_gesture_click_get_type()).first)
-        GTKTest.emit(click, "pressed", [GTKTest.int(1), GTKTest.double(20), GTKTest.double(20)])
-        GTKTest.pump()
+        XCTAssertNotEqual(gtk_widget_get_visible(card), 0)
+        let options = try XCTUnwrap(GTKTest.buttons(wallet, tooltip: L10n.text(.card_actions)).first { gtk_widget_get_visible($0) != 0 })
+        try GTKTest.captureEvidence("eid-options")
+        GTKTest.click(options)
+        GTKTest.pump(0.3)
         XCTAssertTrue(GTKTest.contains(wallet, text: L10n.text(.pin_change_title)))
+        try GTKTest.captureEvidence("eid-options-menu")
         XCTAssertFalse(GTKTest.contains(wallet, text: L10n.text(.token_pin_change_help_title)))
         XCTAssertTrue(GTKTest.contains(wallet, text: L10n.text(.token_new_pin_with_puk_stub)))
         _ = gtk_widget_activate_action_variant(wallet, "wallet.change-pin", nil)
@@ -802,6 +877,16 @@ final class PageTests: GnomeTestCase {
                 XCTAssertLessThanOrEqual(heading.art.upperBound, width - 40)
                 XCTAssertGreaterThan(heading.titleEnd, 0.3 * width, "Room for the name")
             }
+        }
+    }
+
+    func testTheIDCardOptionsButtonLiesBetweenTheHeadingAndTheChip() {
+        for (size, side) in [(CardArt.large, 28.0), (CardArt.compact, 24.0)] {
+            let width = Double(size.width), height = Double(size.height)
+            let top = CardArt.optionsTop(width: width, side: side)
+            XCTAssertGreaterThan(top, 0.06 * height + 0.1 * width, "Below the heading")
+            XCTAssertLessThan(top + side, height / 2 - 0.0375 * width, "Above the chip")
+            XCTAssertGreaterThan(width * 0.955 - side, 0.83 * width, "Beside the name, whose room ends at 83 %")
         }
     }
 

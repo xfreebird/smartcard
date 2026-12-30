@@ -145,8 +145,6 @@
   <string name="format_output_xades">Semnătură detașată · %1$s</string>
   <string name="nav_activity">Documente</string>
   <string name="activity_signed">Semnat · %1$s</string>
-  <string name="signed_saved">Documentul semnat a fost salvat în Descărcări/eSemnBun.</string>
-  <string name="signed_saved_app">Documentul semnat a fost salvat în folderul Documente al aplicației.</string>
   <string name="activity_failed">Eșuat · %1$s · %2$s</string>
   <string name="activity_verified">Verificat</string>
   <string name="verdict_valid">Semnătură validă</string>
@@ -881,4 +879,14 @@ eSemnBun</string>
   <string name="file_signatures_existing">Semnat deja</string>
   <string name="file_signed_by_you">Ai semnat deja acest document.</string>
   <string name="file_signatures_all">Arată toate semnăturile (%1$d)</string>
+  <string name="timestamp_failed">Nu am primit marca temporală. Verifică conexiunea la internet și semnează din nou.</string>
+  <string name="offline_help_action">Semnare fără internet</string>
+  <string name="offline_help_title">De ce este nevoie de internet</string>
+  <string name="offline_help_why">O semnătură PDF primește data și ora de la serviciul de marcă temporală al statului, prin internet. Fără această marcă, msign.gov.md arată semnătura ca nevalidă, așa că eSemnBun nu salvează un PDF fără ea.</string>
+  <string name="offline_help_how">Fără internet, alege pentru fișier formatul „Semnătură XML”. Semnătura se salvează într-un fișier .xml separat, fără oră confirmată. Trimite-l împreună cu documentul original și întreabă destinatarul dacă îl acceptă.</string>
+  <string name="browser_service_off_title">Conexiunea cu browserul este oprită</string>
+  <string name="browser_service_off_body">Site-uri precum msign.gov.md nu găsesc cardul sau tokenul până nu o pornești.</string>
+  <string name="browser_notifications_off_title">Notificările sunt oprite</string>
+  <string name="browser_notifications_off_body">Când un site deschis în alt browser cere o semnătură, nu vei vedea cererea până nu activezi notificările eSemnBun.</string>
+  <string name="browser_notifications_turn_on">Activează notificările</string>
 </resources>

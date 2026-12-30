@@ -100,6 +100,24 @@ final class MacFloatingActionUITests: XCTestCase {
         XCTAssertFalse(sheet.buttons["document.signatures"].firstMatch.exists)
     }
 
+    func testSignedDocumentsCanBeDismissed() {
+        let app = launch(scenario: "success", files: "fixture-single")
+        defer { app.terminate() }
+        let clear = app.buttons["sign.clearResults"].firstMatch
+        XCTAssertTrue(clear.waitForExistence(timeout: 15))
+        XCTAssertTrue(app.buttons["sign.openDocuments"].firstMatch.exists)
+        // The signed documents stand alone: no card and no room for new files until they are cleared.
+        let options = app.descendants(matching: .any)["reader.options"].firstMatch
+        XCTAssertFalse(options.exists)
+        let choose = app.buttons["Choose files…"].firstMatch
+        XCTAssertFalse(choose.exists)
+        clear.click()
+        XCTAssertTrue(options.waitForExistence(timeout: 5))
+        XCTAssertTrue(choose.exists)
+        XCTAssertTrue(clear.waitForNonExistence(timeout: 5))
+        XCTAssertFalse(app.buttons["sign.revealResult"].firstMatch.exists)
+    }
+
     func testDocumentsOffersSignaturesOnlyOnSignedFiles() {
         let app = launch(scenario: "documents-protection", files: ":", section: "activity")
         defer { app.terminate() }
@@ -143,12 +161,13 @@ final class MacFloatingActionUITests: XCTestCase {
         // Exercise the native straight edges instead of the transparent corner.
         let right = window.coordinate(withNormalizedOffset: CGVector(dx: 1, dy: 0.5))
             .withOffset(CGVector(dx: -1, dy: 0))
+        // Drag slowly and hold before release: on a busy Mac a quick release ends the resize half-way.
         right.click(forDuration: 0.2, thenDragTo: right.withOffset(
-            CGVector(dx: width - window.frame.width, dy: 0)))
+            CGVector(dx: width - window.frame.width, dy: 0)), withVelocity: .slow, thenHoldForDuration: 0.5)
         let bottom = window.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 1))
             .withOffset(CGVector(dx: 0, dy: -1))
         bottom.click(forDuration: 0.2, thenDragTo: bottom.withOffset(
-            CGVector(dx: 0, dy: height - window.frame.height)))
+            CGVector(dx: 0, dy: height - window.frame.height)), withVelocity: .slow, thenHoldForDuration: 0.5)
     }
 
     private func attach(_ window: XCUIElement, name: String) {
@@ -166,7 +185,10 @@ final class MacFloatingActionUITests: XCTestCase {
             "MSIGN_DEMO_SCENARIO": scenario, "MSIGN_UI_TEST_SCENARIO": "sign-success",
             "MSIGN_DEMO_PREFERENCES_SUITE": "md.esemnbun.qa.mac-floating.\(UUID().uuidString)"]
         app.launchArguments = ["-appLanguage", language, "-AppleLanguages", "(\(language))", "-appTheme", theme,
-            "-bridgeEnabled", "NO", "-mainSection", section, "--show-main-window"]
+            "-bridgeEnabled", "NO", "-mainSection", section, "--show-main-window",
+            // The app remembers its window between launches. Start from the default size, not from the size the
+            // person at this Mac left: a window as wide as the display has no edge left to drag.
+            "-NSWindow Frame main", "100 150 900 632 0 0 1470 923 "]
         app.launch()
         return app
     }

@@ -176,6 +176,19 @@ class DemoScenarioScreensTest : AppUiTest() {
         }
     }
 
+    @Test fun aMissingTimestampExplainsSigningWithoutInternet() {
+        launch("sign-failure", "sign").use {
+            awaitText(string(R.string.timestamp_failed))
+            clickTag("sign.offlineHelp")
+            awaitText(string(R.string.offline_help_title))
+            assertTrue(shows(string(R.string.offline_help_why)))
+            assertTrue(shows(string(R.string.offline_help_how)))
+            drawAll()
+            clickText(string(R.string.action_close))
+            assertFalse(shows(string(R.string.offline_help_title)))
+        }
+    }
+
     @Test fun completedResultsCanBeHidden() {
         launch("results", "sign").use {
             val clear = string(R.string.results_clear)

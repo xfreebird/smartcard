@@ -44,21 +44,32 @@ final class DocumentSigner: DocumentSigning {
         let signed = try producer.signature(for: item, pin: pin, reader: reader, expectedCertificate: expectedCertificate,
                                             progress: progress)
         progress(.writing)
-        let preferred = SigningService.outputURL(for: input, pathExtension: item.format.outputExtension)
-        do {
-            try signed.write(to: preferred, options: .withoutOverwriting)
-            return preferred
-        } catch {
-            // Read-only folder, or a Flatpak document-portal file whose folder is not exposed:
-            // fall back to ~/Documents/MoldSign (granted by --filesystem=xdg-documents).
-            // TODO(LNX-13): offer a GtkFileDialog save instead when the fallback also fails.
-            let folder = fallbackFolder()
-            try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
-            let fallback = SigningService.outputURL(for: folder.appendingPathComponent(input.lastPathComponent),
-                                                    pathExtension: item.format.outputExtension)
-            try signed.write(to: fallback, options: .withoutOverwriting)
-            return fallback
+        if !Self.isLonePortalDocument(input) {
+            let preferred = SigningService.outputURL(for: input, pathExtension: item.format.outputExtension)
+            do {
+                try signed.write(to: preferred, options: .withoutOverwriting)
+                return preferred
+            } catch {}   // a read-only folder: the fallback below
         }
+        // ~/Documents/MoldSign (granted to the Flatpak by --filesystem=xdg-documents).
+        // TODO(LNX-13): offer a GtkFileDialog save instead when the fallback also fails.
+        let folder = fallbackFolder()
+        try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
+        let fallback = SigningService.outputURL(for: folder.appendingPathComponent(input.lastPathComponent),
+                                                pathExtension: item.format.outputExtension)
+        try signed.write(to: fallback, options: .withoutOverwriting)
+        return fallback
+    }
+
+    /// A single file handed over by the document portal: `/run/user/<uid>/doc/<id>/<name>` (or
+    /// `/run/flatpak/doc/<id>/<name>`). The portal takes a second file in that folder without an error and keeps it
+    /// as a hidden `.xdp-<name>-XXXXXX` next to the original, where nobody finds it. Inside a folder that was
+    /// handed over whole (one level deeper) new files are ordinary ones.
+    static func isLonePortalDocument(_ url: URL) -> Bool {
+        let parts = url.path.split(separator: "/").map(String.init)
+        guard parts.first == "run" else { return false }
+        if parts.count == 6, parts[1] == "user", parts[3] == "doc" { return true }
+        return parts.count == 5 && parts[1] == "flatpak" && parts[2] == "doc"
     }
 
 }

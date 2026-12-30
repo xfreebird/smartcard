@@ -109,6 +109,9 @@ public sealed partial class MainWindow : Window
         Navigate(page);
     }
 
+    internal void ShowDocuments() => Nav.SelectedItem = Nav.MenuItems.OfType<NavigationViewItem>()
+        .First(item => item.Tag as string == "activity");
+
     private void Navigate(Type page)
     {
         var section = page == typeof(SignPage) ? "sign" : page == typeof(VerifyPage) ? "verify"

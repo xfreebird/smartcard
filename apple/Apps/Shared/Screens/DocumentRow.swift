@@ -62,10 +62,9 @@ struct DocumentRow: View {
             selectionTags
             existingSignatures
             if let error = item.signingError {
-                Label(error, systemImage: "exclamationmark.triangle.fill")
-                    .accessibilityIdentifier("sign.error." + item.url.lastPathComponent)
-                    .font(.caption).foregroundStyle(.red)
-                    .fixedSize(horizontal: false, vertical: true)
+                SigningErrorNotice(message: error, needsInternet: item.needsInternet,
+                                   identifier: "sign.error." + item.url.lastPathComponent)
+                    .font(.caption)
             }
         }
     }
@@ -86,9 +85,9 @@ struct DocumentRow: View {
                 .frame(maxWidth: .infinity, alignment: .leading)
             existingSignatures
             if let error = item.signingError {
-                Label(error, systemImage: "exclamationmark.triangle.fill")
-                    .accessibilityIdentifier("sign.error." + item.url.lastPathComponent)
-                    .font(.caption).foregroundStyle(.red).padding(.leading, 28)
+                SigningErrorNotice(message: error, needsInternet: item.needsInternet,
+                                   identifier: "sign.error." + item.url.lastPathComponent)
+                    .font(.caption).padding(.leading, 28)
             }
         }
     }
@@ -106,10 +105,9 @@ struct DocumentRow: View {
                 selectionTags.padding(.top, 4).frame(maxWidth: .infinity, alignment: .leading)
                 existingSignatures
                 if let error = item.signingError {
-                    Label(error, systemImage: "exclamationmark.triangle.fill")
-                    .accessibilityIdentifier("sign.error." + item.url.lastPathComponent)
-                        .font(.callout).foregroundStyle(.red)
-                        .fixedSize(horizontal: false, vertical: true)
+                    SigningErrorNotice(message: error, needsInternet: item.needsInternet,
+                                       identifier: "sign.error." + item.url.lastPathComponent)
+                        .font(.callout)
                 }
             }
             Spacer(minLength: 8)

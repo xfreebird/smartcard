@@ -5,6 +5,7 @@ using System.Security.Cryptography;
 using System.Text;
 using System.Windows;
 using System.Windows.Controls;
+using System.Windows.Media;
 using MoldSign.Core;
 
 namespace MoldSign.Legacy.FrameworkSmoke;
@@ -22,7 +23,7 @@ internal static partial class Program
         try
         {
             checks.Run();
-            Console.WriteLine("APP_UI_FOUNDATIONS PASS ZLIB OUTPUT_IDENTITY SYSTEM_LOADER IDENTITY_FIELDS");
+            Console.WriteLine("APP_UI_FOUNDATIONS PASS ZLIB OUTPUT_IDENTITY SYSTEM_LOADER IDENTITY_FIELDS CONTRAST");
             return 0;
         }
         catch (Exception)
@@ -60,6 +61,8 @@ internal static partial class Program
                 SystemLoader();
                 Stage = "IDENTITY_FIELDS";
                 Presentation();
+                Stage = "CONTRAST";
+                Contrast();
             }
             finally
             {
@@ -67,6 +70,43 @@ internal static partial class Program
                 // only its synthetic inputs, outputs and injected history.
                 if (_created) Directory.Delete(_folder, recursive: true);
             }
+        }
+
+        // WCAG 2.1 AA: 4.5:1 for text, 3:1 for the edge of a field, in both palettes.
+        private static void Contrast()
+        {
+            if (SystemParameters.HighContrast) return; // the person's own colours
+            static double Light(Brush brush)
+            {
+                static double Part(byte value)
+                {
+                    var v = value / 255.0;
+                    return v <= 0.03928 ? v / 12.92 : Math.Pow((v + 0.055) / 1.055, 2.4);
+                }
+                var c = ((SolidColorBrush)brush).Color;
+                return 0.2126 * Part(c.R) + 0.7152 * Part(c.G) + 0.0722 * Part(c.B);
+            }
+            static double Ratio(Brush first, Brush second)
+            {
+                double a = Light(first), b = Light(second);
+                return (Math.Max(a, b) + 0.05) / (Math.Min(a, b) + 0.05);
+            }
+            var dark = Ui.IsDark;
+            try
+            {
+                foreach (var theme in new[] { false, true })
+                {
+                    Ui.ApplyTheme(theme);
+                    Brush[] text = [Ui.Ink, Ui.Muted, Ui.Brand, Ui.Success, Ui.Warning, Ui.Danger];
+                    Brush[] behind = [Ui.Surface, Ui.Canvas, Ui.Pane, Ui.Selected, Ui.Hover, Ui.BrandSoft];
+                    Expect(text.All(ink => behind.All(paper => Ratio(ink, paper) >= 4.5)));
+                    Expect(behind.All(paper => Ratio(Ui.Muted, paper) >= 7));
+                    Expect(new[] { Ui.Success, Ui.Warning, Ui.Danger }.All(ink => Ratio(ink, Ui.MessageBackground(ink)) >= 4.5));
+                    Expect(Ratio(Ui.OnBrand, Ui.Brand) >= 4.5);
+                    Expect(new[] { Ui.Surface, Ui.Canvas }.All(paper => Ratio(Ui.Outline, paper) >= 3));
+                }
+            }
+            finally { Ui.ApplyTheme(dark); }
         }
 
         private static MemoryStream Exposed(byte[] data) =>

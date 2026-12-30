@@ -335,33 +335,11 @@ internal sealed class SettingsPage : StackPanel
         _monitorBusy = true;
         // Keep language/theme changes from rebuilding the page mid-transaction.
         IsEnabled = false;
-        var before = _preferences.OpenOnCard;
-        var owned = BackgroundCardMonitor.Registered;
-        var saved = false;
         var success = false;
-        try
-        {
-            // The stop event is user-wide. Never signal another copy's companion.
-            if (!owned && (!value || BackgroundCardMonitor.Running)) return;
-            _preferences.OpenOnCard = value;
-            saved = _preferences.Save();
-            if (!saved || !BackgroundCardMonitor.Register(value)) return;
-            success = await Task.Run(() => value ? BackgroundCardMonitor.Start()
-                : owned && BackgroundCardMonitor.Stop());
-        }
+        var restored = true;
+        try { (success, restored) = await BackgroundCardMonitor.ChangeAsync(_preferences, value); }
         finally
         {
-            var restored = true;
-            if (!success)
-            {
-                _preferences.OpenOnCard = before;
-                if (saved)
-                {
-                    restored = _preferences.Save();
-                    if (owned != BackgroundCardMonitor.Registered)
-                        restored &= BackgroundCardMonitor.Register(owned);
-                }
-            }
             _monitorBusy = false;
             IsEnabled = true;
             if (_category == "Settings_General") Refresh();
@@ -428,6 +406,11 @@ internal sealed class SettingsPage : StackPanel
             _preferences.ShowAppName = value;
             Save();
         });
+        Toggle("StampBrowser", Get("Stamp_Browser"), _preferences.BrowserStamps, value =>
+        {
+            _preferences.BrowserStamps = value;
+            Save();
+        }, Get("Stamp_BatchHint"));
     }
 
     internal Func<IReadOnlyList<LegacyCertificate>>? ConnectedCards { get; set; }
@@ -555,7 +538,7 @@ internal sealed class SettingsPage : StackPanel
             TokenChange();
         }, Get("Token_SafenetClientDetail")).IsEnabled = !_preview;
         ClientDownload("Token_DownloadSafeNet", "TokenDownloadSafeNet",
-            "https://support.globalsign.com/digital-certificates/manage-safeNet-eToken/safenet-drivers");
+            SafeNetDriver.Downloads);
         Toggle("SettingsCryptoMateClient", Get("Token_CryptoMateClientTitle"), !_preview && _preferences.CryptoMateClient, value =>
         {
             _preferences.ExperimentalTokens = _service.ExperimentalTokens = true;

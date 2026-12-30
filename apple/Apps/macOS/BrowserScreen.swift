@@ -75,6 +75,7 @@ struct MacBrowserScreen: View {
             } else if browser.showingHome {
                 launcher
             } else {
+                if BridgeServiceNotice.isNeeded(model) { BridgeServiceNotice().padding(10) }
                 MacPortalWebView(browser: browser).id(browser.sessionID)
             }
             if let error = browser.error {
@@ -199,6 +200,7 @@ struct MacBrowserScreen: View {
         GeometryReader { proxy in
             ScrollView {
                 VStack(alignment: .leading, spacing: 24) {
+                    if BridgeServiceNotice.isNeeded(model) { BridgeServiceNotice() }
                     HStack(alignment: .center) {
                         Text(L10n.text(.browser_bookmarks)).font(.system(size: 26, weight: .bold))
                         Spacer()

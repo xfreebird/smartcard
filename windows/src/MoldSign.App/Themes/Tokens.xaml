@@ -10,13 +10,15 @@
             <SolidColorBrush x:Key="BrandBrush" Color="#2350D8" />
             <SolidColorBrush x:Key="BrandSoftBrush" Color="#E8EEFF" />
             <SolidColorBrush x:Key="AccentChipBrush" Color="#F5B700" />
-            <SolidColorBrush x:Key="SuccessBrush" Color="#15803D" />
-            <SolidColorBrush x:Key="WarningBrush" Color="#B45309" />
-            <SolidColorBrush x:Key="DangerBrush" Color="#C62828" />
+            <SolidColorBrush x:Key="SuccessBrush" Color="#11662F" />
+            <SolidColorBrush x:Key="WarningBrush" Color="#8F4005" />
+            <SolidColorBrush x:Key="DangerBrush" Color="#B01F1F" />
             <SolidColorBrush x:Key="SuccessSoftBrush" Color="#EDF7F0" />
             <SolidColorBrush x:Key="WarningSoftBrush" Color="#FEF5E7" />
             <SolidColorBrush x:Key="DangerSoftBrush" Color="#FDECEC" />
             <SolidColorBrush x:Key="SurfaceRaisedBrush" Color="#FFFFFF" />
+            <!-- Small secondary text: 7:1 on every surface of the app, as in the Windows 7 app. -->
+            <SolidColorBrush x:Key="TextFillColorSecondaryBrush" Color="#454952" />
 
             <!-- Lightweight styling: every AccentButtonStyle button is the brand primary button. -->
             <SolidColorBrush x:Key="AccentButtonBackground" Color="#2350D8" />
@@ -33,11 +35,12 @@
             <SolidColorBrush x:Key="AccentChipBrush" Color="#FFCD3C" />
             <SolidColorBrush x:Key="SuccessBrush" Color="#4ADE80" />
             <SolidColorBrush x:Key="WarningBrush" Color="#FBBF24" />
-            <SolidColorBrush x:Key="DangerBrush" Color="#F87171" />
+            <SolidColorBrush x:Key="DangerBrush" Color="#FF8A8A" />
             <SolidColorBrush x:Key="SuccessSoftBrush" Color="#12291B" />
             <SolidColorBrush x:Key="WarningSoftBrush" Color="#2E2410" />
             <SolidColorBrush x:Key="DangerSoftBrush" Color="#331616" />
             <SolidColorBrush x:Key="SurfaceRaisedBrush" Color="#1E1F24" />
+            <SolidColorBrush x:Key="TextFillColorSecondaryBrush" Color="#D0D2D8" />
 
             <SolidColorBrush x:Key="AccentButtonBackground" Color="#7C9BFF" />
             <SolidColorBrush x:Key="AccentButtonBackgroundPointerOver" Color="#91ABFF" />

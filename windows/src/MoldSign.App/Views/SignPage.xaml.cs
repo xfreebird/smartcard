@@ -21,7 +21,12 @@ public sealed partial class SignPage : Page
             ? TokenFaceMenu.Create(State.SelectedReader, action => TokenPinActions.Run(this, action)) : null;
         DetachedOption.Content = Loc.Get("Packaging_Detached");
         EnvelopingOption.Content = Loc.Get("Packaging_Enveloping");
+        ReaderCards.IdentityOptionsFactory = IdentityMenu;
         SignedResultsTitle.Text = Loc.Get("saved_signed");
+        ResultsHint.Text = Loc.Get("results_hint");
+        ViewDocuments.Content = Loc.Get("results_documents");
+        Microsoft.UI.Xaml.Automation.AutomationProperties.SetName(ClearResults, Loc.Get("results_clear"));
+        ToolTipService.SetToolTip(ClearResults, Loc.Get("results_clear"));
         DocumentDrop.FileSelection = new Presentation.DocumentSelectionProvider(App.Current.Services);
         DocumentDrop.FilesChosen += OnFilesChosen;
         ReaderSource.Text = Loc.Get("phone_source_reader");
@@ -51,7 +56,6 @@ public sealed partial class SignPage : Page
             WindowPrivacy.Changed += SchedulePhoneUnlock;
             State.WalletChanged += OnWalletChanged;
             // Fictional cards have no phone to sign on (PS-15).
-            SourceBar.Visibility = Services.IsDemo ? Visibility.Collapsed : Visibility.Visible;
             _settingSource = true;
             SourceBar.SelectedItem = UsePhone ? PhoneSource : ReaderSource;
             _settingSource = false;
@@ -168,7 +172,6 @@ public sealed partial class SignPage : Page
         InsertHint.Text = Loc.Get("HomeCardInsert");
         InsertHint.Visibility = ShowingSaved ? Visibility.Visible : Visibility.Collapsed;
         ReaderStatus.Visibility = ShowingSaved ? Visibility.Collapsed : Visibility.Visible;
-        ShowCardDetailsAction();
         UpdateSignButton();
     }
 
@@ -190,23 +193,20 @@ public sealed partial class SignPage : Page
     }
 
     /// <summary>The photo and details of the card that signs, apart from signing.</summary>
-    private void ShowCardDetailsAction()
+    private MenuFlyout? IdentityMenu()
     {
+        if (State.IsBusy) return null;
         var target = UsePhone || ShowingSaved ? null : CardDetailsTarget.Current(Services);
         var selected = UsePhone || ShowingSaved ? null : State.SelectedCard;
         var certificate = selected?.Certificate;
-        CardDetailsButton.Visibility = certificate is null || certificate.IsUsbToken ? Visibility.Collapsed : Visibility.Visible;
-        CardDetailsButton.IsEnabled = !State.IsBusy;
-        CardDetailsLabel.Text = Loc.Get("card_actions");
-        Microsoft.UI.Xaml.Automation.AutomationProperties.SetName(CardDetailsButton, CardDetailsLabel.Text);
         var menu = new MenuFlyout();
         if (!UsePhone && ShowingSaved && _carousel.Selected?.Certificate is { } saved)
         {
-            ShowSavedActions(menu, saved);
-            return;
+            AddSavedActions(menu, saved);
+            return menu;
         }
         // A token has its own menu, on its face.
-        if (certificate is null || certificate.IsUsbToken) { CardDetailsButton.Flyout = menu; return; }
+        if (certificate is null || certificate.IsUsbToken) return null;
         bool Current() => !UsePhone && !ShowingSaved && !State.IsBusy && ReferenceEquals(selected, State.SelectedCard) &&
             State.Certificate is { } live && live.Der.AsSpan().SequenceEqual(certificate.Der) &&
             live.UsesSignaturePin == certificate.UsesSignaturePin;
@@ -238,14 +238,12 @@ public sealed partial class SignPage : Page
         var reread = new MenuFlyoutItem { Text = Loc.Get("Wallet_Reread") };
         reread.Click += (_, _) => { if (Current()) Services.RereadCards(selected!.Reader); };
         menu.Items.Add(reread);
-        CardDetailsButton.Flyout = menu;
+        return menu;
     }
 
     /// <summary>A saved card is not in a reader: its photo and details, and its certificate.</summary>
-    private void ShowSavedActions(MenuFlyout menu, CertificateSummary certificate)
+    private void AddSavedActions(MenuFlyout menu, CertificateSummary certificate)
     {
-        CardDetailsButton.Visibility = Visibility.Visible;
-        CardDetailsButton.Flyout = menu;
         bool Current() => !UsePhone && !State.IsBusy && ShowingSaved && _carousel.Selected?.Certificate is { } live &&
             live.Sha1 == certificate.Sha1 && live.Der.AsSpan().SequenceEqual(certificate.Der);
         void Add(string key, string id, Func<Task> action)
@@ -334,8 +332,9 @@ public sealed partial class SignPage : Page
         var phone = UsePhone;
         _shownBusy = State.IsBusy;
         var showReader = ReaderPanel.Visibility == Visibility.Collapsed;
-        ReaderPanel.Visibility = phone ? Visibility.Collapsed : Visibility.Visible;
-        PhoneCard.Visibility = phone ? Visibility.Visible : Visibility.Collapsed;
+        ReaderPanel.Visibility = phone || !Choosing ? Visibility.Collapsed : Visibility.Visible;
+        PhoneCard.Visibility = phone && Choosing ? Visibility.Visible : Visibility.Collapsed;
+        SourceBar.Visibility = Services.IsDemo || !Choosing ? Visibility.Collapsed : Visibility.Visible;
         ReaderStatus.Visibility = phone || ShowingSaved ? Visibility.Collapsed : Visibility.Visible;
         PhoneStatus.Visibility = phone && !State.IsBusy ? Visibility.Visible : Visibility.Collapsed;
         SourceBar.IsEnabled = !State.IsBusy;
@@ -363,7 +362,6 @@ public sealed partial class SignPage : Page
             PhoneCard.Clear();
             if (showReader) RefreshReaderCards();
         }
-        ShowCardDetailsAction();
         UpdateSignButton();
     }
 
@@ -490,13 +488,45 @@ public sealed partial class SignPage : Page
         if (outcome.FailedInput is { } failed && Files.FirstOrDefault(row => row.Path == failed) is { } failedRow)
             failedRow.Error = outcome.Message;
         Result.IsOpen = false;
-        if (!string.IsNullOrEmpty(outcome.Message) && outcome.FailedInput is null && outcome.FailedInputs.Count == 0)
+        // The box with the signed documents is the one confirmation; a simulation says so in its title.
+        SignedResultsTitle.Text = Loc.Get(Services.IsDemo ? "demo_sign_success" : "saved_signed");
+        var confirmed = outcome.Success && outcome.Outputs.Count > 0;
+        if (!confirmed && !string.IsNullOrEmpty(outcome.Message) && outcome.FailedInput is null && outcome.FailedInputs.Count == 0)
         {
             Result.Severity = outcome.Success ? InfoBarSeverity.Success : InfoBarSeverity.Warning;
             Result.Message = outcome.Message;
             Result.IsOpen = true;
         }
         UpdateSignButton();
+    }
+
+    /// <summary>Only the list on this page: the files and their entries under Documents stay.</summary>
+    private void OnClearResults(object sender, RoutedEventArgs e)
+    {
+        SignedFiles.Children.Clear();
+        SignedResults.Visibility = Visibility.Collapsed;
+        Result.IsOpen = false;
+        UpdateDocumentsArea();
+    }
+
+    private void OnViewDocuments(object sender, RoutedEventArgs e) => App.Current.EnsureMainWindow(activate: false).ShowDocuments();
+
+    private async void OnOfflineHelp(object sender, RoutedEventArgs e)
+    {
+        if (_pairingOpen) return;
+        _pairingOpen = true; // one ContentDialog at a time per window
+        try
+        {
+            await new ContentDialog
+            {
+                XamlRoot = XamlRoot, RequestedTheme = ActualTheme, Title = Loc.Get("offline_help_title"),
+                Content = new ScrollViewer { Content = new TextBlock
+                    { Text = Loc.Get("offline_help_why") + "\n\n" + Loc.Get("offline_help_how"), TextWrapping = TextWrapping.Wrap } },
+                CloseButtonText = Loc.Get("saved_close"), DefaultButton = ContentDialogButton.Close,
+            }.ShowAsync();
+        }
+        catch (Exception error) { AppLog.Error(error); }
+        finally { _pairingOpen = false; }
     }
 
     private void OnSignedFileClick(object sender, RoutedEventArgs e)
@@ -513,7 +543,17 @@ public sealed partial class SignPage : Page
         SigningFooter.Visibility = hasFiles ? Visibility.Visible : Visibility.Collapsed;
         ListRow.Height = hasFiles ? new GridLength(1, GridUnitType.Star) : GridLength.Auto;
         DocumentDrop.IsCompact = hasFiles;
+        DocumentDrop.Visibility = Advanced.Visibility = Choosing ? Visibility.Visible : Visibility.Collapsed;
+        if (_shownChoosing == Choosing) return;
+        _shownChoosing = Choosing;
+        UpdateSource();
     }
+
+    private bool _shownChoosing = true;
+
+    /// <summary>Everything is signed: only the result shows until it is cleared. A document that waits, or that failed
+    /// and can be tried again, brings the card and the drop zone back.</summary>
+    private bool Choosing => Files.Count > 0 || SignedFiles.Children.Count == 0;
 
     /// <summary>
     /// Enabled with files queued and the selected card ready (green light). Accent style only while enabled: a

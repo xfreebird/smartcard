@@ -18,43 +18,76 @@ internal sealed class BridgeSetupPanel : StackPanel
     private readonly Button _import;
     private readonly Action _refresh;
 
-    internal BridgeSetupPanel(bool active, Action refresh)
+    internal BridgeSetupPanel(bool active, Action refresh, Action? start = null)
     {
         _refresh = refresh;
         _import = Ui.Button(T("Importă .p12", "Import .p12", "Импорт .p12"), Import);
         _check = Ui.Button(T("Verifică DNS", "Check DNS", "Проверить DNS"), CheckName);
         AutomationProperties.SetAutomationId(_import, "BrowserImportIdentity");
         AutomationProperties.SetAutomationId(_check, "BrowserCheckDns");
-        AutomationProperties.SetAutomationId(_status, "BrowserIdentityStatus");
+        AutomationProperties.SetAutomationId(_status, "BrowserServiceStatus");
         AutomationProperties.SetAutomationId(_resolution, "BrowserDnsStatus");
         _resolution.Visibility = Visibility.Collapsed;
-        var summary = new StackPanel { Children = { _status, _note } };
+        var identity = Ui.Text("", 13, bold: true);
+        AutomationProperties.SetAutomationId(identity, "BrowserIdentityStatus");
+        var summary = new StackPanel { Children = { identity, _note } };
         _note.Margin = new Thickness(0, 4, 12, 0);
         var scope = Ui.Text(T("localhost.cts.md trebuie să indice 127.0.0.1.",
             "localhost.cts.md must resolve to 127.0.0.1.",
             "Адрес localhost.cts.md должен указывать на 127.0.0.1."), 13, Ui.Muted);
         scope.Margin = new Thickness(0, 0, 12, 0);
-        Children.Add(Ui.Card(Ui.Stack(Ui.Row(summary, _import), Ui.Row(scope, _check), _resolution)));
+        var technical = new Expander
+        {
+            Header = T("Certificat HTTPS și DNS", "HTTPS certificate and DNS", "Сертификат HTTPS и DNS"), Foreground = Ui.Ink,
+            Margin = new Thickness(0, 10, 0, 0),
+            Content = new StackPanel { Margin = new Thickness(0, 10, 0, 0),
+                Children = { Ui.Row(summary, _import), Ui.Row(scope, _check), _resolution } }
+        };
+        AutomationProperties.SetAutomationId(technical, "BrowserConnectionDetails");
+        var service = new StackPanel { Children = { _status }, Margin = new Thickness(0, 0, 12, 0) };
+        var heading = new Grid { ColumnDefinitions = { new ColumnDefinition(), new ColumnDefinition { Width = GridLength.Auto } } };
+        heading.Children.Add(service);
+        if (!active && start != null)
+        {
+            var body = Ui.Text(Get("browser_service_off_body"), 13, Ui.Muted);
+            body.Margin = new Thickness(0, 4, 0, 0);
+            service.Children.Add(body);
+            var begin = Ui.Button(Get("browser_start"), start, primary: true);
+            begin.VerticalAlignment = VerticalAlignment.Center;
+            begin.MinWidth = 96;
+            AutomationProperties.SetAutomationId(begin, "BrowserStartService");
+            Grid.SetColumn(begin, 1);
+            heading.Children.Add(begin);
+        }
+        // Settings has its own line with the state and the button.
+        var content = new StackPanel();
+        if (start != null) content.Children.Add(heading);
+        else technical.Margin = new Thickness(0);
+        content.Children.Add(technical);
+        Children.Add(Ui.Card(content));
         if (active)
         {
             _status.Text = Get("Bridge_On");
             _status.Foreground = Ui.Success;
-            _import.Visibility = Visibility.Collapsed;
+            _import.Visibility = identity.Visibility = Visibility.Collapsed;
             _note.Text = T("Conexiune locală HTTPS pe portul 18443.",
                 "Local HTTPS connection on port 18443.",
                 "Локальное подключение HTTPS через порт 18443.");
         }
         else
         {
-            _status.Text = T("Identitate HTTPS", "HTTPS identity", "Сертификат HTTPS");
+            _status.Text = Get("browser_service_off_title");
+            _status.Foreground = Ui.Warning;
+            identity.Text = T("Identitate HTTPS", "HTTPS identity", "Сертификат HTTPS");
             Loaded += async (_, _) =>
             {
                 var available = await Task.Run(() => LegacyBridgeHost.IdentityAvailable);
                 if (!IsLoaded) return;
-                _status.Text = available
+                identity.Text = available
                     ? T("Identitate HTTPS disponibilă", "HTTPS identity available", "Сертификат HTTPS доступен")
                     : T("Este necesară identitatea HTTPS", "HTTPS identity required", "Нужен сертификат HTTPS");
-                if (!available) _status.Foreground = Ui.Warning;
+                // Start cannot work without it: show where to import it.
+                if (!available) { identity.Foreground = Ui.Warning; technical.IsExpanded = true; }
                 _note.Text = T("Folosește localhost.p12 furnizat pentru MoldSign. Nu importa certificatul personal.",
                     "Use the localhost.p12 supplied for MoldSign. Do not import your personal certificate.",
                     "Используйте файл localhost.p12 для MoldSign. Не импортируйте личный сертификат.");

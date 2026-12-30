@@ -21,7 +21,7 @@ namespace MoldSign.Legacy.FrameworkSmoke
         // Pictures of the production window, as it is on the screen, around fictional cards. No device, PIN or protector.
         private static int CheckAppUiGallery()
         {
-            using var limit = new System.Threading.Timer(_ => Environment.Exit(124), null, 120000, Timeout.Infinite);
+            using var limit = new System.Threading.Timer(_ => Environment.Exit(124), null, 180000, Timeout.Infinite);
             var gallery = new MainWindow.Gallery(Person(83, "CN=POPESCU ANA"), Person(84, "CN=RUSU ION"));
             static byte[] Person(int serial, string holder) =>
                 Issue(serial, "", false, Issue(85, "", true, holder: "CN=Emitent fictiv"), holder: holder).Cert.GetEncoded();
@@ -117,6 +117,9 @@ namespace MoldSign.Legacy
             {
                 SetCursorPos(0, 0);
                 await Task.Delay(1200); // the first look at the (absent) readers is over
+                // A later look would take the fictional card away again.
+                ((System.Windows.Threading.DispatcherTimer)Field(typeof(SigningPage), "_timer").GetValue(window._sign)!).Stop();
+                ForegroundWindow.Activate(window);
                 Stage = "HOME";
                 Show(window, token);
                 await Shot(window, "home-token");
@@ -169,6 +172,98 @@ namespace MoldSign.Legacy
                 await PhoneAsync(window, "phone-token-safenet", second, TokenFamily.IdPrime, connected: true);
                 await PhoneAsync(window, "phone-token-away", first, TokenFamily.EPass2003, connected: false);
                 await PhoneAsync(window, "phone-identity-card", first, null, connected: true);
+                Stage = "SEVERAL";
+                await Task.Delay(1200); // leaving the phone looks at the readers once more
+                var several = (CardWalletView)Field(typeof(SigningPage), "_wallet").GetValue(window._sign);
+                var identity = Card(first, null, "Card reader");
+                several.Update([], "", busy: true);
+                Set(several, "_refreshSelection", null!);
+                several.Update([identity, token], "");
+                if (!ReferenceEquals(several.Selected, identity)) throw new InvalidOperationException("The first card must show at once.");
+                await Shot(window, "several-cards");
+                Stage = "DRIVER";
+                Set(window._sign, "_driverMissing", true);
+                Method(window._sign, "Arrange");
+                await Shot(window, "safenet-driver");
+                Set(window._sign, "_driverMissing", false);
+                Method(window._sign, "Arrange");
+                Stage = "REINSERT";
+                var unseen = (UnseenCard)window._sign.GetType().GetField("_unseen", BindingFlags.Instance | BindingFlags.NonPublic)!.GetValue(window._sign)!;
+                for (var look = 0; look < UnseenCard.Checks; look++) unseen.Update([new ReaderStatus("Card reader", false)]);
+                Method(window._sign, "Arrange");
+                await Shot(window, "reinsert-card");
+                unseen.Update([]);
+                Method(window._sign, "Arrange");
+                Stage = "FIRST_RUN";
+                var welcome = window.Dispatcher.BeginInvoke(new Action(() => FirstRunWindow.Show(window, new AppPreferences(), preview: true)));
+                await Task.Delay(700);
+                await Shot(window, "first-run");
+                var asked = window.OwnedWindows.Cast<Window>().Single();
+                if (Program.Within<CheckBox>(asked, "FirstRunStartAtLogin").Single().IsChecked != false ||
+                    Program.Within<CheckBox>(asked, "FirstRunOpenOnCard").Single().IsChecked != false)
+                    throw new InvalidOperationException("Nothing may be chosen for the person.");
+                Press(asked, "FirstRunStart");
+                await welcome.Task;
+                Stage = "IDENTITY_CARD";
+                Show(window, Card(first, null, "Card reader"));
+                await Shot(window, "home-identity-card");
+                window.Activate();
+                var corner = Program.Within<Button>(window, "SignCardOptions").Single();
+                var middle = corner.PointToScreen(new Point(corner.ActualWidth / 2, corner.ActualHeight / 2));
+                SetCursorPos((int)middle.X, (int)middle.Y);
+                await Shot(window, "identity-card-hover");
+                Press(window, "SignCardOptions");
+                corner.ContextMenu!.StaysOpen = true;
+                corner.ContextMenu.IsOpen = true;
+                await Shot(window, "identity-card-menu");
+                corner.ContextMenu.IsOpen = false;
+                SetCursorPos(0, 0);
+                Stage = "RESULTS";
+                foreach (var name in new[] { "Contract-semnat.pdf", "Anexa cu un nume foarte lung pentru un singur rând, versiunea a doua-semnat.pdf" })
+                {
+                    var signed = Path.Combine(folder, name);
+                    File.WriteAllText(signed, "%PDF-1.7 fictional");
+                    window._sign.GetType().GetMethod("Output", BindingFlags.Instance | BindingFlags.NonPublic)!.Invoke(window._sign, [signed]);
+                }
+                Method(window._sign, "RenderQueue"); // as at the end of signing
+                window._sign.BringIntoView(new Rect(0, 0, 10, 10));
+                await Shot(window, "results");
+                bool Shown(string id) => Program.Within<FrameworkElement>(window, id).Any(e => e.IsVisible);
+                if (Shown("SignSource") || Shown("WalletCard1")) throw new InvalidOperationException("Only the results may show.");
+                Press(window, "SignClearResults");
+                if (!Shown("SignSource") || !Shown("WalletCard1")) throw new InvalidOperationException("The card did not come back.");
+                if (Program.Within<Button>(window, "SignedOutput").Any() || !File.Exists(Path.Combine(folder, "Contract-semnat.pdf")))
+                    throw new InvalidOperationException();
+                Stage = "OFFLINE";
+                var offline = Path.Combine(folder, "Cerere.pdf");
+                File.WriteAllText(offline, "%PDF-1.7 fictional");
+                window.SetDocument(offline);
+                var failed = ((System.Collections.IEnumerable)Field(typeof(SigningPage), "_files").GetValue(window._sign)!).Cast<object>().Single();
+                Field(failed.GetType(), "Error").SetValue(failed, TextCatalog.Get("Error_Network"));
+                Method(window._sign, "RenderQueue");
+                window.UpdateLayout();
+                Program.Within<Button>(window, "SignOfflineHelp").Single().BringIntoView();
+                await Shot(window, "offline-error");
+                Field(typeof(SigningPage), "_files").FieldType.GetMethod("Clear")!.Invoke(Field(typeof(SigningPage), "_files").GetValue(window._sign), null);
+                Method(window._sign, "RenderQueue");
+                Stage = "BROWSER";
+                var starts = 0;
+                Set(window._browser, "_startConnection", new Func<bool>(() => throw new InvalidOperationException()));
+                Set(window._browser, "_startNow", new Func<bool>(() => { starts++; return false; }));
+                Set(window._browser, "_connectionActive", new Func<bool>(() => false));
+                Set(window._browser, "_preview", false);
+                window._shell.Navigate("browser");
+                await Shot(window, "browser-off");
+                Press(window, "BrowserStartService");
+                if (starts != 1) throw new InvalidOperationException();
+                Set(window._browser, "_connectionActive", new Func<bool>(() => true));
+                window._browser.RefreshConnection();
+                window.UpdateLayout();
+                if (Program.Within<Button>(window, "BrowserStartService").Any()) throw new InvalidOperationException();
+                await Shot(window, "browser-on");
+                Set(window._browser, "_preview", true);
+                Stage = "FRONT";
+                await FrontAsync(window, Card(first, null, "Card reader"), folder);
                 Stage = "SIGNED";
                 window._shell.Navigate("sign");
                 var contract = Path.Combine(folder, "Contract.pdf");
@@ -191,6 +286,48 @@ namespace MoldSign.Legacy
                     finally { foreach (var modal in window.OwnedWindows.OfType<Window>().ToArray()) modal.Close(); }
                 });
             }
+
+            // Another program is in front, as a browser is when a site asks for a signature.
+            private static async Task FrontAsync(MainWindow window, LegacyCertificate card, string folder)
+            {
+                using var other = System.Diagnostics.Process.Start(new System.Diagnostics.ProcessStartInfo("powershell.exe",
+                    "-NoProfile -STA -Command \"Add-Type -AssemblyName System.Windows.Forms; $f=New-Object Windows.Forms.Form; " +
+                    "$f.Text='Fictional browser'; $f.WindowState='Maximized'; $f.Add_Shown({$f.Activate()}); [void]$f.ShowDialog()\"")
+                    { UseShellExecute = false, CreateNoWindow = true })!;
+                try
+                {
+                    var own = new WindowInteropHelper(window).Handle;
+                    for (var i = 0; i < 100 && (GetForegroundWindow() is var front && (front == own || front == IntPtr.Zero)); i++) await Task.Delay(100);
+                    if (GetForegroundWindow() == own) throw new InvalidOperationException("The other program did not come to the front.");
+                    await Task.Delay(1500);
+                    using var stop = new CancellationTokenSource();
+                    Exception? wrong = null;
+                    var look = Look();
+                    ApprovalWindow.Request(window, card, [new LegacyBatchItem("Document fictiv", new LegacySigningOptions())], folder,
+                        "https://msign.gov.md", cancellation: stop.Token);
+                    await look;
+                    if (wrong != null) throw new InvalidOperationException("FRONT", wrong);
+                    async Task Look()
+                    {
+                        await Task.Delay(1200);
+                        try
+                        {
+                            var modal = window.OwnedWindows.OfType<Window>().Single();
+                            var keyboard = GetForegroundWindow() == new WindowInteropHelper(modal).Handle;
+                            Console.WriteLine("APPROVAL_FRONT topmost=" + modal.Topmost + " keyboard=" + keyboard);
+                            await Shot(window, "approval-front");
+                            if (!modal.Topmost || !keyboard) throw new InvalidOperationException();
+                        }
+                        catch (Exception error) { wrong = error; }
+                        finally { stop.Cancel(); }
+                    }
+                }
+                finally { if (!other.HasExited) other.Kill(); }
+            }
+
+            [DllImport("user32.dll")]
+            [DefaultDllImportSearchPaths(DllImportSearchPath.System32)]
+            private static extern IntPtr GetForegroundWindow();
 
             // A phone that holds a USB token (or an identity card). No radio and no key agreement: nothing can be signed.
             private static async Task PhoneAsync(MainWindow window, string name, byte[] der, TokenFamily? family, bool connected)
@@ -287,7 +424,7 @@ namespace MoldSign.Legacy
                 window.UpdateLayout();
             }
 
-            private static void Press(MainWindow window, string id, Func<Task>? meanwhile = null)
+            private static void Press(Window window, string id, Func<Task>? meanwhile = null)
             {
                 window.UpdateLayout();
                 var button = Program.Within<Button>(window, id).First(b => b.IsVisible);

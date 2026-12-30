@@ -30,7 +30,6 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
@@ -47,6 +46,7 @@ import md.moldsign.app.presentation.MainViewModel
 import md.moldsign.app.presentation.groupedFingerprint
 import md.moldsign.app.presentation.tokenBrand
 import md.moldsign.app.presentation.tokenPinReason
+import md.moldsign.app.ui.components.artworkPainter
 import md.moldsign.app.ui.theme.LocalStatusColors
 import md.moldsign.app.ui.features.NativeTokenSettings
 import md.moldsign.app.ui.components.UsbTokenBrand
@@ -235,7 +235,7 @@ private fun TokenRecordHeader(brand: UsbTokenBrand, holder: String?, role: Strin
     Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
         Surface(shape = RoundedCornerShape(12.dp), color = MaterialTheme.colorScheme.surfaceContainerHigh) {
             Box(Modifier.size(76.dp, 52.dp).padding(8.dp), contentAlignment = Alignment.Center) {
-                Image(painterResource(brand.artwork), null, Modifier.fillMaxWidth().testTag("token.record.artwork"))
+                Image(brand.artworkPainter(), null, Modifier.fillMaxWidth().testTag("token.record.artwork"))
             }
         }
         Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {

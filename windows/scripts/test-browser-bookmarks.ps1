@@ -27,6 +27,15 @@ function Wait-Node([string]$Id) {
     } while ([DateTime]::UtcNow -lt $deadline)
     throw "Missing UI control $Id"
 }
+function Wait-Gone([string]$Id) {
+    $deadline = [DateTime]::UtcNow.AddSeconds(25)
+    $condition = [System.Windows.Automation.PropertyCondition]::new([System.Windows.Automation.AutomationElement]::AutomationIdProperty,$Id)
+    while (@(Find-AppAutomationElements $process $condition).Count) {
+        if ([DateTime]::UtcNow -ge $deadline) { throw "UI control $Id did not close" }
+        Start-Sleep -Milliseconds 120
+    }
+    Start-Sleep -Milliseconds 300
+}
 function Invoke-Node([string]$Id) {
     $element = Wait-Node $Id
     $pattern = $null
@@ -59,6 +68,8 @@ try {
         Invoke-Node 'BrowserTile_mpass'
         [void](Wait-Node 'PrimaryButton')
         Invoke-Node 'CloseButton'
+        # The page opens nothing else until the cancelled question has faded out.
+        Wait-Gone 'CloseButton'
         [void](Wait-Node 'BrowserAddress')
         if ((Get-Content $env:MSIGN_TEST_PREFERENCES -Raw | ConvertFrom-Json).BridgeEnabled) { throw 'Cancel started the bridge.' }
     }

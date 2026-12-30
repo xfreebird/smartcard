@@ -22,6 +22,13 @@ When upgrading Framework, follow its installer's prerequisites. If it reports a 
 
 These are compatibility targets. Microsoft support has ended for [Windows 7](https://learn.microsoft.com/en-us/lifecycle/products/windows-7), [Windows 8](https://learn.microsoft.com/en-us/lifecycle/products/windows-8), [Windows 8.1](https://learn.microsoft.com/en-us/lifecycle/products/windows-81) and [Framework 4.6.1](https://learn.microsoft.com/en-us/lifecycle/products/microsoft-net-framework).
 
+## First start and devices
+
+On its first start the app asks whether to start when you sign in to Windows and whether to open when a card or token is connected. Both can be changed in **Settings**.
+
+- **A reader connected with the card already in it.** Windows 7's own reader driver (`WUDFUsbccidDriver.dll` 6.1.7600.16385) can report the slot as empty until the card is taken out and put back. No program can correct that. eSemnBun opens and asks you to insert the card again. A card inserted after the reader is found at once.
+- **SafeNet tokens.** They need the SafeNet driver. When a token is connected without it, the app says so and links to the download.
+
 ## Sign documents
 
 1. Open **Sign** and choose **Card reader** or [**Phone**](#sign-with-a-phone). In reader mode, eSemnBun monitors presence and reads public certificates when it detects a card. Discovery requires no PIN. Select the reader and certificate, then check the holder, issuer, validity dates and full SHA-256 fingerprint. Use refresh to request another read.
@@ -115,7 +122,7 @@ Open **Documents → Protect files** to choose a local file or start from a docu
 
 ## Browser and local applications
 
-**Browser** opens addresses and bookmarks in the default Windows browser. Bookmarking a site grants no signing permission. Opening a site can prompt to start the optional connection. **Settings → Browser connection** starts or stops it explicitly.
+**Browser** opens addresses and bookmarks in the default Windows browser. Bookmarking a site grants no signing permission. The connection that lets a site use the card or token starts with the app, as on the other desktops. **Settings → Browser connection** or the notification area turns it off, and that choice is kept. When it is off or could not start, the **Browser** page says so and has a **Start** button. Each signature still needs approval, in a window that comes in front of the browser. **Settings → Stamp → Show stamp when signing on websites** (off at first) asks where the stamp goes on a PDF from a site before the PIN, once per batch.
 
 The connection needs both loopback ports, HTTP on `127.0.0.1:18480` and TLS 1.2 on `localhost.cts.md:18443`. The browser must resolve that name to loopback and trust the HTTPS chain. **Check DNS** tests Windows name resolution. The browser may use different DNS settings. Sites requiring an embedded browser may be incompatible.
 

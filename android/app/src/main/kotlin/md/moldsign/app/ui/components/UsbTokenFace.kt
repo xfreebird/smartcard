@@ -1,5 +1,6 @@
 package md.moldsign.app.ui.components
 
+import androidx.annotation.StringRes
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -26,7 +27,6 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.testTag
-import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
@@ -84,7 +84,7 @@ fun UsbTokenFace(card: IdentityCardContent, modifier: Modifier = Modifier, reser
                 }
                 // The picture is tilted past its own frame.
                 Spacer(Modifier.width(unit * 18))
-                val art = painterResource(brand.artwork)
+                val art = brand.artworkPainter()
                 Image(art, contentDescription = null,
                     modifier = Modifier.padding(end = unit * 4).width(unit * (if (reserveOptions) 108 else 140)).testTag("token.artwork")
                         .aspectRatio(art.intrinsicSize.width / art.intrinsicSize.height).rotate(-10f))
@@ -146,14 +146,14 @@ fun UsbTokenFace(card: IdentityCardContent, modifier: Modifier = Modifier, reser
 
 /** A full-sized touch target stays outside the face's combined identity semantics. */
 @Composable
-internal fun TokenOptionsButton(enabled: Boolean, modifier: Modifier = Modifier, onClick: () -> Unit) {
+internal fun FaceOptionsButton(@StringRes label: Int, enabled: Boolean, modifier: Modifier = Modifier, onClick: () -> Unit) {
     IconButton(onClick = onClick, enabled = enabled,
         modifier = modifier.size(48.dp).testTag("sign.cardOptions"),
         colors = IconButtonDefaults.iconButtonColors(contentColor = Color.White,
             disabledContentColor = Color.White.copy(alpha = .45f))) {
         Box(Modifier.size(32.dp).background(Color(0xFF142751).copy(alpha = if (enabled) .65f else .35f), CircleShape)
             .border(1.dp, Color.White.copy(alpha = .28f), CircleShape), contentAlignment = Alignment.Center) {
-            Icon(Icons.Outlined.MoreHoriz, stringResource(R.string.token_options), Modifier.size(20.dp))
+            Icon(Icons.Outlined.MoreHoriz, stringResource(label), Modifier.size(20.dp))
         }
     }
 }

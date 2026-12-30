@@ -13,6 +13,8 @@
 		5E1B0C7A2D4F4E8A9B3C6D11 /* localhost.p12 in Resources */ = {isa = PBXBuildFile; fileRef = 5E1B0C7A2D4F4E8A9B3C6D10 /* localhost.p12 */; };
 		5E1B0C7A2D4F4E8A9B3C6D12 /* localhost.p12 in Resources */ = {isa = PBXBuildFile; fileRef = 5E1B0C7A2D4F4E8A9B3C6D10 /* localhost.p12 */; };
 		A10000000000000000000001 /* ShareViewController.swift in Sources */ = {isa = PBXBuildFile; fileRef = A10000000000000000000002 /* ShareViewController.swift */; };
+		A10000000000000000000010 /* SharedDelivery.swift in Sources */ = {isa = PBXBuildFile; fileRef = A10000000000000000000011 /* SharedDelivery.swift */; };
+		A10000000000000000000012 /* InfoPlist.xcstrings in Resources */ = {isa = PBXBuildFile; fileRef = A10000000000000000000013 /* InfoPlist.xcstrings */; };
 		A10000000000000000000003 /* Localizable.xcstrings in Resources */ = {isa = PBXBuildFile; fileRef = A10000000000000000000004 /* Localizable.xcstrings */; };
 		A10000000000000000000005 /* eSemnBunShare.appex in Embed App Extensions */ = {isa = PBXBuildFile; fileRef = A10000000000000000000006 /* eSemnBunShare.appex */; settings = {ATTRIBUTES = (RemoveHeadersOnCopy, ); }; };
 		D7530268BB30D57F888085FA /* Localizable.xcstrings in Resources */ = {isa = PBXBuildFile; fileRef = A10000000000000000000004 /* Localizable.xcstrings */; };
@@ -53,6 +55,8 @@
 		F49893864352DC4EBBCD6042 /* esemnbun-cli */ = {isa = PBXFileReference; includeInIndex = 0; path = "esemnbun-cli"; sourceTree = BUILT_PRODUCTS_DIR; };
 		5E1B0C7A2D4F4E8A9B3C6D10 /* localhost.p12 */ = {isa = PBXFileReference; lastKnownFileType = file; name = localhost.p12; path = Resources/localhost.p12; sourceTree = "<group>"; };
 		A10000000000000000000002 /* ShareViewController.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ShareExtension/ShareViewController.swift; sourceTree = SOURCE_ROOT; };
+		A10000000000000000000011 /* SharedDelivery.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Apps/iOS/SharedDelivery.swift; sourceTree = SOURCE_ROOT; };
+		A10000000000000000000013 /* InfoPlist.xcstrings */ = {isa = PBXFileReference; lastKnownFileType = text.json.xcstrings; path = ShareExtension/InfoPlist.xcstrings; sourceTree = SOURCE_ROOT; };
 		A10000000000000000000004 /* Localizable.xcstrings */ = {isa = PBXFileReference; lastKnownFileType = text.json.xcstrings; path = Apps/Shared/Resources/Localizable.xcstrings; sourceTree = SOURCE_ROOT; };
 		A10000000000000000000006 /* eSemnBunShare.appex */ = {isa = PBXFileReference; explicitFileType = "wrapper.app-extension"; includeInIndex = 0; path = eSemnBunShare.appex; sourceTree = BUILT_PRODUCTS_DIR; };
 		7BCAFBCA10793E9721678D64 /* Foundation.framework */ = {isa = PBXFileReference; lastKnownFileType = wrapper.framework; name = Foundation.framework; path = Platforms/iPhoneOS.platform/Developer/SDKs/iPhoneOS26.0.sdk/System/Library/Frameworks/Foundation.framework; sourceTree = DEVELOPER_DIR; };
@@ -199,6 +203,8 @@
 			children = (
 				1EF5874DE5B843B8DB3BB458 /* Apps */,
 				A10000000000000000000002 /* ShareViewController.swift */,
+				A10000000000000000000011 /* SharedDelivery.swift */,
+				A10000000000000000000013 /* InfoPlist.xcstrings */,
 				A10000000000000000000004 /* Localizable.xcstrings */,
 				D3BAA8E7F029DB79141EB1A5 /* MoldSignKit */,
 				A40AA187AECC19AD5E24C508 /* Packages */,
@@ -432,7 +438,7 @@
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
-		A1000000000000000000000D /* Resources */ = {isa = PBXResourcesBuildPhase; buildActionMask = 2147483647; files = (A10000000000000000000003 /* Localizable.xcstrings in Resources */, ); runOnlyForDeploymentPostprocessing = 0; };
+		A1000000000000000000000D /* Resources */ = {isa = PBXResourcesBuildPhase; buildActionMask = 2147483647; files = (A10000000000000000000003 /* Localizable.xcstrings in Resources */, A10000000000000000000012 /* InfoPlist.xcstrings in Resources */, ); runOnlyForDeploymentPostprocessing = 0; };
 		F64549206D5D052DDA510CE5 /* Resources */ = {
 			isa = PBXResourcesBuildPhase;
 			buildActionMask = 2147483647;
@@ -479,7 +485,7 @@
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
-		A1000000000000000000000C /* Sources */ = {isa = PBXSourcesBuildPhase; buildActionMask = 2147483647; files = (A10000000000000000000001 /* ShareViewController.swift in Sources */, ); runOnlyForDeploymentPostprocessing = 0; };
+		A1000000000000000000000C /* Sources */ = {isa = PBXSourcesBuildPhase; buildActionMask = 2147483647; files = (A10000000000000000000001 /* ShareViewController.swift in Sources */, A10000000000000000000010 /* SharedDelivery.swift in Sources */, ); runOnlyForDeploymentPostprocessing = 0; };
 		EDD21AFEB72F722C6EC38ECC /* Sources */ = {
 			isa = PBXSourcesBuildPhase;
 			buildActionMask = 2147483647;

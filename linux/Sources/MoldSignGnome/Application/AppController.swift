@@ -123,6 +123,8 @@ final class AppController {
     /// Toast with one button, e.g. "Document semnat" + "Arată".
     var toastWithAction: ((_ text: String, _ button: String, _ action: @escaping () -> Void) -> Void)?
     var presentWindow: (() -> Void)?
+    /// The Sign page is the one in front of the person.
+    var signPageVisible: (() -> Bool)?
     var configureLoginStartup: ((Bool, @escaping (Bool) -> Void) -> Void)?
     private(set) var configuringLoginStartup = false
     /// A hidden app is opened by starting it again. `MoldSignApp` says whether that reaches this process.
@@ -643,6 +645,17 @@ final class AppController {
         changed()
     }
 
+    /// Everything is signed and nothing waits: Sign shows only the results until they are closed or a document
+    /// is added. A document that failed keeps the whole page, to try again.
+    var showsOnlyResults: Bool { !lastSigned.isEmpty && signItems.isEmpty && !isSigning }
+
+    /// Closes the "Signed documents" box on Sign. The files and the Documents page keep them.
+    func clearSignedResults() {
+        guard !isSigning, !lastSigned.isEmpty else { return }
+        lastSigned = []
+        changed()
+    }
+
     func remove(_ id: UUID) {
         signItems.removeAll { $0.id == id }
         changed()
@@ -792,6 +805,8 @@ final class AppController {
     }
 
     private func announceSigned() {
+        // Sign lists what was signed: a toast there would say the same twice.
+        guard signPageVisible?() != true else { return }
         if lastSigned.count == 1, let file = lastSigned.first, let toastWithAction {
             toastWithAction(localized(.ui_document_signed_value, file.lastPathComponent), L10n.text(.ui_show)) { [weak self] in self?.reveal?(file) }
         } else {

@@ -22,7 +22,7 @@ internal static class SavedPinWindow
             var box = new PasswordBox
             {
                 MaxLength = kind == SavedPinKind.IdentityCard ? 8 : 0, MinHeight = 34, FontSize = 15, Padding = new Thickness(8, 4, 8, 4),
-                Background = Ui.Surface, Foreground = Ui.Ink, CaretBrush = Ui.Ink, BorderBrush = Ui.Stroke, AllowDrop = false,
+                Background = Ui.Surface, Foreground = Ui.Ink, CaretBrush = Ui.Ink, BorderBrush = Ui.Outline, AllowDrop = false,
                 VerticalContentAlignment = VerticalAlignment.Center, Margin = new Thickness(0, 6, 0, 0)
             };
             AutomationProperties.SetAutomationId(box, id);

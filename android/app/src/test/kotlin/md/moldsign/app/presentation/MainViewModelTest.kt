@@ -237,7 +237,7 @@ class MainViewModelTest {
         assertTrue(vm.signItems.value.isEmpty())
         assertEquals(listOf("a.pdf", "b.txt"), signing.signed)
         assertEquals(2, vm.savedDocuments.value.count { it.signedOutput })
-        assertTrue(vm.message.value is UiMessage.Saved)
+        assertNull("the results list is the one confirmation", vm.message.value)
         vm.clearSignedResults()
         assertTrue(vm.signedResults.value.isEmpty())
     }

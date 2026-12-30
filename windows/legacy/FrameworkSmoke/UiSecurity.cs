@@ -207,7 +207,7 @@ internal static partial class Program
             }
         }
 
-        private async Task ModalAsync(Action open, Action<Window> inspect, Func<Window, bool>? done = null)
+        private async Task ModalAsync(Action open, Action<Window> inspect, Func<Window, bool>? done = null, int settle = 0)
         {
             async Task ObserveAsync()
             {
@@ -217,6 +217,7 @@ internal static partial class Program
                 try
                 {
                     dialog.UpdateLayout();
+                    await Task.Delay(settle);
                     inspect(dialog);
                     if (done != null) await UntilAsync(() => done(dialog));
                 }
@@ -259,7 +260,7 @@ internal static partial class Program
                 input = One<PasswordBox>(window, "SigningPin");
                 Expect(input.Password.Length == 0 && !input.AllowDrop);
                 inspect(window);
-            }, w => !w.IsVisible);
+            }, w => !w.IsVisible, settle: 800); // a request from another program cannot be approved at once
             Expect(input != null && input.Password.Length == 0);
             Expect(accepted ? result == _demo : result == null);
         }

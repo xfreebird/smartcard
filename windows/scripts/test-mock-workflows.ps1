@@ -97,6 +97,18 @@ try {
                     ($expected -eq 2 -or @((Elements 'SignFileError' $process) | Where-Object { $_.Current.Name.Length -gt 0 }).Count -gt 0)
                 }
                 if (@(Elements 'SigningPin' $process).Count -ne 0) { throw 'Mock signer requested a credential' }
+                # One confirmation: after a complete batch only the result shows, until it is cleared.
+                $visible = { param($id) @(Elements $id $process | Where-Object { -not $_.Current.IsOffscreen }).Count }
+                if ($expected -eq 2) {
+                    Wait-State 'only the result shows' $process { @('ChooseDocuments','ChooseMoreDocuments','WalletCard1' | Where-Object { @(Elements $_ $process).Count }).Count -eq 0 }
+                    if ((& $visible 'SigningOutcome') -ne 0) { throw 'A second confirmation is shown' }
+                } elseif (@(Elements 'ChooseMoreDocuments' $process).Count -ne 1) { throw 'A failed document must leave the drop zone in place' }
+                if ($scenario -eq 'sign-success') {
+                    Click 'SignClearResults' $process
+                    Wait-State 'cleared result' $process {
+                        @(Elements 'SignedOutput' $process).Count -eq 0 -and (& $visible 'ChooseDocuments') -eq 1 -and (& $visible 'WalletCard1') -eq 1
+                    }
+                }
                 if ($wording.ContainsKey($scenario)) {
                     $keys = $wording[$scenario]
                     $text = (@($keys | ForEach-Object { $strings[$_] }) -join '. ') + $(if ($keys.Count -eq 1) { '.' } else { '' })

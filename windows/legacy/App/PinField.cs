@@ -103,7 +103,9 @@ internal static class TokenHeader
         picture.StreamSource = stream;
         picture.EndInit();
         picture.Freeze();
-        return new Image { Source = picture, Width = 72, Height = 48, Stretch = Stretch.Uniform, VerticalAlignment = VerticalAlignment.Center };
+        var image = new Image { Source = picture, Width = 72, Height = 48, Stretch = Stretch.Uniform, VerticalAlignment = VerticalAlignment.Center };
+        RenderOptions.SetBitmapScalingMode(image, BitmapScalingMode.HighQuality);
+        return image;
     }
 
     internal static DockPanel Create(Core.TokenFamily? family, string holder, params string[] details)

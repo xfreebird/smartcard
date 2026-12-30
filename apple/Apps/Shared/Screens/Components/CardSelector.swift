@@ -446,7 +446,6 @@ struct CardSelector: View {
                 .font(.subheadline).foregroundStyle(.secondary).multilineTextAlignment(.center)
                 .accessibilityIdentifier("home.card.insert")
         } else if let selected = model.selectedCard {
-            if !selected.isToken { cardOptionsRow(selected) }
             if selected.tokenCertificates.count > 1 {
                 #if os(iOS)
                 if model.signingMethod == .reader { TokenCertificateMenu(slot: selected).frame(maxWidth: home ? cardWidth : nil) }
@@ -457,47 +456,12 @@ struct CardSelector: View {
         }
     }
 
-    /// The visible width of the card above: a pager with several cards shows them a little narrower.
-    private var rowWidth: CGFloat {
-        #if os(iOS)
-        return home && model.homeReaderPages.count > 1 ? max(1, min(400, width - 72)) : cardWidth
-        #else
-        return cardWidth
-        #endif
-    }
-
-    private func cardOptionsRow(_ card: CardSlot) -> some View {
-        HStack {
-            Spacer()
-            Menu { cardOptions(card) } label: {
-                Label(L10n.text(.card_actions), systemImage: "ellipsis.circle")
-                    .font(.subheadline)
-                    #if os(iOS)
-                    .padding(.vertical, 12).contentShape(Rectangle())
-                    #endif
-            }
-            #if os(iOS)
-            // A full-size tap target in the space of one line.
-            .padding(.vertical, -12)
-            #endif
-            .accessibilityLabel(L10n.text(.card_actions))
-            .accessibilityIdentifier("reader.options")
-            .disabled(!model.canChangeSigningMethod)
-        }.frame(maxWidth: rowWidth)
-    }
-
     /// The room of the tallest state: several cards with their page control, and one row under them. Inserting,
     /// removing or swiping a card then moves nothing below it.
     private var reservedSpace: some View {
         VStack(spacing: 10) {
             Color.clear.frame(height: HomeCardPager<EmptyView>.height(width: min(580, width)))
             ZStack {
-                #if os(macOS)
-                // A menu here is a button, taller than its text.
-                Menu {} label: { Label(L10n.text(.card_actions), systemImage: "ellipsis.circle").font(.subheadline) }.fixedSize()
-                #else
-                Label(L10n.text(.card_actions), systemImage: "ellipsis.circle").font(.subheadline)
-                #endif
                 Text(model.homeReaderInstruction).font(.subheadline)
                 if let slot = model.displayedCards.first(where: { $0.tokenCertificates.count > 1 }) {
                     TokenCertificateMenu(slot: slot).frame(maxWidth: cardWidth)
@@ -610,34 +574,45 @@ struct CardSelector: View {
                 USBTokenFace(token: .init(slot: card, busy: selected && model.currentStep != nil),
                              width: cardWidth, reservesOptions: true)
                     .accessibilityAddTraits(selected ? .isSelected : [])
-                Menu { cardOptions(card) } label: {
-                    Image(systemName: "ellipsis")
-                        .font(.system(size: 17, weight: .semibold))
-                        .foregroundStyle(.white)
-                        .frame(width: 30, height: 30)
-                        .background(.white.opacity(0.16), in: Circle())
-                        .overlay(Circle().strokeBorder(.white.opacity(0.3)))
-                        .frame(width: 44, height: 44)
-                        .contentShape(Rectangle())
-                }
-                #if os(macOS)
-                .menuStyle(.button)
-                .menuIndicator(.hidden)
-                #endif
-                .buttonStyle(.plain)
-                .accessibilityLabel(L10n.text(.token_options))
-                .accessibilityIdentifier("reader.options")
-                .help(L10n.text(.token_options))
-                .disabled(!model.canChangeSigningMethod || !selected)
-                .padding(6)
+                optionsButton(card, selected: selected)
             }
             .accessibilityElement(children: .contain)
             .contextMenu {
                 if selected && model.canChangeSigningMethod { cardOptions(card) }
             }
         } else {
-            identityFace(card, cardWidth: cardWidth)
+            let selected = card.reader == model.selectedCard?.reader
+            // The corner beside the headings, clear of the names, the chip and the status.
+            ZStack(alignment: .topTrailing) {
+                identityFace(card, cardWidth: cardWidth)
+                if selected && !(home && model.waitingForHomeCard) { optionsButton(card, selected: true) }
+            }
         }
+    }
+
+    private func optionsButton(_ card: CardSlot, selected: Bool) -> some View {
+        let ink = card.isToken ? Color.white : IDCardFace.ink
+        let title = L10n.text(card.isToken ? .token_options : .card_actions)
+        return Menu { cardOptions(card) } label: {
+            Image(systemName: "ellipsis")
+                .font(.system(size: 17, weight: .semibold))
+                .foregroundStyle(ink)
+                .frame(width: 30, height: 30)
+                .background(.white.opacity(card.isToken ? 0.16 : 0.6), in: Circle())
+                .overlay(Circle().strokeBorder(ink.opacity(card.isToken ? 0.3 : 0.2)))
+                .frame(width: 44, height: 44)
+                .contentShape(Rectangle())
+        }
+        #if os(macOS)
+        .menuStyle(.button)
+        .menuIndicator(.hidden)
+        #endif
+        .buttonStyle(.plain)
+        .accessibilityLabel(title)
+        .accessibilityIdentifier("reader.options")
+        .help(title)
+        .disabled(!model.canChangeSigningMethod || !selected)
+        .padding(6)
     }
 
     private func identityFace(_ card: CardSlot, cardWidth: CGFloat) -> some View {

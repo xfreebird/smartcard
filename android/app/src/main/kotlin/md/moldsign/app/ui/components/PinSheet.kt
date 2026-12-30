@@ -22,7 +22,6 @@ import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.testTag
-import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.Role
@@ -93,7 +92,7 @@ fun PinSheet(
                         if (token != null) Surface(shape = RoundedCornerShape(12.dp), color = MaterialTheme.colorScheme.surfaceContainerHighest) {
                             Box(Modifier.size(if (shortViewport) 48.dp else 68.dp, if (shortViewport) 32.dp else 46.dp).padding(6.dp),
                                 contentAlignment = Alignment.Center) {
-                                Image(painterResource(token.artwork), null, Modifier.fillMaxWidth().testTag("pin.artwork"))
+                                Image(token.artworkPainter(), null, Modifier.fillMaxWidth().testTag("pin.artwork"))
                             }
                         } else Icon(Icons.Outlined.CreditCard, contentDescription = null,
                             tint = MaterialTheme.colorScheme.primary, modifier = Modifier.size(28.dp))

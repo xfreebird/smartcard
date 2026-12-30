@@ -28,11 +28,20 @@ internal static partial class Ui
     internal static Brush Warning { get; private set; } = null!;
     internal static Brush Danger { get; private set; } = null!;
     internal static Brush Selected { get; private set; } = null!;
-    private static Brush Hover = null!;
+    /// <summary>The edge of a field or drop zone, seen without its text: 3:1 at least.</summary>
+    internal static Brush Outline { get; private set; } = null!;
+    internal static Brush Hover { get; private set; } = null!;
+    private static Brush Disabled = null!;
     private static ControlTemplate Primary = null!;
     internal static ControlTemplate Standard { get; private set; } = null!;
 
-    static Ui() => ApplyTheme();
+    static Ui()
+    {
+        ApplyTheme();
+        // Dialogs too: letters drawn on whole pixels are darker and sharper than WPF's default.
+        EventManager.RegisterClassHandler(typeof(Window), FrameworkElement.LoadedEvent, new RoutedEventHandler((window, _) =>
+            TextOptions.SetTextFormattingMode((Window)window, TextFormattingMode.Display)));
+    }
 
     // Rebuild the shell and pages after changing the palette. Legacy Windows exposes
     // system window colours even where no separate app mode preference is available.
@@ -44,14 +53,18 @@ internal static partial class Ui
         BrandSoft = Paint(0xE8EEFF, 0x1C2547, SystemColors.WindowBrush);
         OnBrand = Paint(0xFFFFFF, 0x0B1020, SystemColors.HighlightTextBrush);
         Ink = Paint(0x1A1A1A, 0xF5F5F5, SystemColors.WindowTextBrush);
-        Muted = Paint(0x5F636B, 0xBEBFC4, SystemColors.WindowTextBrush);
+        // Darker than the WinUI greys: this text is small and Windows 7 draws it thinner. Every text colour here
+        // keeps at least 4.5:1 on every background of the app (checked by the foundations test).
+        Muted = Paint(0x454952, 0xD0D2D8, SystemColors.WindowTextBrush);
         Surface = Paint(0xFFFFFF, 0x1E1F24, SystemColors.WindowBrush);
         Canvas = Paint(0xF9F9F9, 0x191A1F, SystemColors.WindowBrush);
         Pane = Paint(0xF1F3F7, 0x131418, SystemColors.WindowBrush);
         Stroke = Paint(0xDDDFE4, 0x393A3F, SystemColors.WindowTextBrush);
-        Success = Paint(0x15803D, 0x4ADE80, SystemColors.WindowTextBrush);
-        Warning = Paint(0xB45309, 0xFBBF24, SystemColors.WindowTextBrush);
-        Danger = Paint(0xC62828, 0xF87171, SystemColors.WindowTextBrush);
+        Disabled = Paint(0x5F636B, 0xBEBFC4, SystemColors.GrayTextBrush);
+        Outline = Paint(0x7D838E, 0x8E929B, SystemColors.WindowTextBrush);
+        Success = Paint(0x11662F, 0x4ADE80, SystemColors.WindowTextBrush);
+        Warning = Paint(0x8F4005, 0xFBBF24, SystemColors.WindowTextBrush);
+        Danger = Paint(0xB01F1F, 0xFF8A8A, SystemColors.WindowTextBrush);
         Selected = Paint(0xE4E7ED, 0x303139, SystemColors.WindowBrush);
         Hover = Paint(0xECEFF4, 0x282A32, SystemColors.WindowBrush);
         Primary = ButtonTemplate(true);
@@ -128,7 +141,7 @@ internal static partial class Ui
 
     internal static Border Chip(string text) => new()
     {
-        Child = Text(text, 11, Brand), Background = BrandSoft, CornerRadius = new CornerRadius(6),
+        Child = Text(text, 12, Brand), Background = BrandSoft, CornerRadius = new CornerRadius(6),
         Padding = new Thickness(6, 3, 6, 3), HorizontalAlignment = HorizontalAlignment.Left,
         VerticalAlignment = VerticalAlignment.Center
     };
@@ -160,7 +173,7 @@ internal static partial class Ui
         State(ButtonBase.IsPressedProperty, primary ? Paint(0x1C42B5, 0x6A8BF0, SystemColors.HighlightBrush) : Selected);
         var disabled = new Trigger { Property = UIElement.IsEnabledProperty, Value = false };
         disabled.Setters.Add(new Setter(Border.BackgroundProperty, Pane, name));
-        disabled.Setters.Add(new Setter(TextElement.ForegroundProperty, Muted, "Label"));
+        disabled.Setters.Add(new Setter(TextElement.ForegroundProperty, Disabled, "Label"));
         template.Triggers.Add(disabled);
         return template;
     }
@@ -241,7 +254,7 @@ internal static partial class Ui
         var field = new TextBox
         {
             MinHeight = 34, FontSize = 14, Background = Surface, Foreground = Ink,
-            CaretBrush = Ink, BorderBrush = Stroke, BorderThickness = new Thickness(1), Padding = new Thickness(8, 4, 8, 4),
+            CaretBrush = Ink, BorderBrush = Outline, BorderThickness = new Thickness(1), Padding = new Thickness(8, 4, 8, 4),
             VerticalContentAlignment = VerticalAlignment.Center
         };
         var frame = new FrameworkElementFactory(typeof(Border), "Field");
@@ -264,7 +277,7 @@ internal static partial class Ui
         var selector = new ComboBox
         {
             MinHeight = 34, FontSize = 14, Padding = new Thickness(10, 5, 10, 5),
-            Background = Surface, Foreground = Ink, BorderBrush = Stroke,
+            Background = Surface, Foreground = Ink, BorderBrush = Outline,
             VerticalContentAlignment = VerticalAlignment.Center, HorizontalContentAlignment = HorizontalAlignment.Stretch
         };
         selector.Resources[SystemColors.WindowBrushKey] = Surface;
@@ -277,7 +290,7 @@ internal static partial class Ui
         bool compact = false)
     {
         var zone = new Grid { Background = Brushes.Transparent, MinHeight = compact ? 54 : 170, AllowDrop = true };
-        var stroke = Paint(0x979DA7, 0x80838C, SystemColors.WindowTextBrush);
+        var stroke = Outline;
         var dashes = new DoubleCollection { 5, 4 };
         var outline = new Rectangle
         {

@@ -7,6 +7,8 @@ struct SignItem: Identifiable, Equatable {
     var format: SignFormat
     var stamp: PDFStampPlacement?
     var signingError: String?
+    /// `signingError` is about the missing timestamp.
+    var needsInternet = false
 
     init(url: URL) {
         self.url = url

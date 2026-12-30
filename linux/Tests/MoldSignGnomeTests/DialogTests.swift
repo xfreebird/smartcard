@@ -382,6 +382,29 @@ final class DialogTests: GnomeTestCase {
         XCTAssertEqual(cancelled, 1)
     }
 
+    /// Xvfb has no window manager, so the prompt never gets the focus: the notification is asked for, and taken
+    /// back when the request is answered.
+    func testAPromptWithoutTheFocusAsksForANotificationUntilItIsAnswered() throws {
+        let previous = (SigningPromptAttention.notify, SigningPromptAttention.withdraw)
+        defer { (SigningPromptAttention.notify, SigningPromptAttention.withdraw) = previous }
+        var titles: [String] = [], withdrawn = 0
+        SigningPromptAttention.notify = { titles.append($0) }
+        SigningPromptAttention.withdraw = { withdrawn += 1 }
+        gtk_widget_set_visible(window.widget, 0)
+        GTKTest.pump()
+        let request = BridgeRequest(origin: "https://msign.gov.md", operation: .signPDF,
+                                    documentName: "contract.pdf", format: "PAdES-T", pinIncluded: false)
+        presentConsentDialog(parent: window.widget, consent: ConsentRequest(request: request, holder: "ION", hasStoredPIN: false)) { _ in }
+        let prompt = try XCTUnwrap(gtk_widget_get_root(try browserDialog().widget)?.cast(GtkWindow.self))
+        try XCTSkipIf(gtk_window_is_active(prompt) != 0, "This display focuses new windows")
+        XCTAssertTrue(GTKTest.pump(until: { !titles.isEmpty }, timeout: 3))
+        XCTAssertEqual(titles, [localized(.linux_consent_heading, "msign.gov.md")], "No document name on the desktop")
+        gtk_window_close(prompt)
+        XCTAssertTrue(GTKTest.pump(until: { withdrawn == 1 }, timeout: 2))
+        GTKTest.pump(1)
+        XCTAssertEqual(titles.count, 1)
+    }
+
     func testClosingBackgroundConsentDeniesEvenWithASavedPIN() throws {
         gtk_widget_set_visible(window.widget, 0)
         GTKTest.pump()

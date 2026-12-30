@@ -19,7 +19,7 @@ internal static partial class UsbTokenPresentation
         row.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
         row.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
         FrameworkElement art = image is null ? new FontIcon { Glyph = "\uE88E", FontSize = 28 }
-            : new Image { Source = new BitmapImage(new Uri(image)), Stretch = Microsoft.UI.Xaml.Media.Stretch.Uniform };
+            : new Image { Source = new BitmapImage { DecodePixelType = DecodePixelType.Logical, DecodePixelWidth = 96, UriSource = new Uri(image) }, Stretch = Microsoft.UI.Xaml.Media.Stretch.Uniform };
         (art.Width, art.Height, art.VerticalAlignment) = (64, 48, VerticalAlignment.Center);
         AutomationProperties.SetAccessibilityView(art, AccessibilityView.Raw);
         row.Children.Add(art);

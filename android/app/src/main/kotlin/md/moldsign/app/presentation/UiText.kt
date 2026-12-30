@@ -37,7 +37,7 @@ fun errorText(context: Context, e: Throwable): String = when (e) {
     is CardError.CardChanged -> context.appString(R.string.error_card_changed)
     is CardError.CardStateStuck -> context.appString(R.string.error_card_stuck)
     is CardError.SmOutOfSync -> context.appString(R.string.error_sm_out_of_sync)
-    is CardError.Network -> context.appString(R.string.operation_failed_safe)
+    is CardError.Network -> context.appString(if (e.isTimestampFailure) R.string.timestamp_failed else R.string.operation_failed_safe)
     is CardError.Format -> when (e.message) {
         // The core says why a PDF cannot be signed; any other format failure has no sentence of its own.
         PdfSigningFailure.ENCRYPTED -> context.withRecovery(R.string.error_pdf_encrypted, R.string.error_pdf_encrypted_recovery)
@@ -56,6 +56,9 @@ fun errorText(context: Context, e: Throwable): String = when (e) {
     is md.moldsign.core.UnsupportedTokenException -> context.appString(R.string.token_recognized_unsupported, e.family.displayName)
     else -> context.appString(R.string.operation_failed_safe)
 }
+
+/** The timestamp service did not answer: the document can still be signed as XML without internet. */
+val Throwable.isTimestampFailure: Boolean get() = this is CardError.Network && service.contains("TSA")
 
 /** What went wrong and what to do about it, as one message. */
 private fun Context.withRecovery(@StringRes what: Int, @StringRes recovery: Int): String = "${appString(what)}. ${appString(recovery)}"

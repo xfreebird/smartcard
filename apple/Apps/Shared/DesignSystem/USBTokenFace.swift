@@ -57,7 +57,7 @@ struct USBTokenFace: View {
                 Spacer(minLength: 18 * scale)
                 if let artwork = token.artwork {
                     Image(artwork, bundle: Self.artworkBundle)
-                        .resizable().scaledToFit()
+                        .resizable().interpolation(.high).antialiased(true).scaledToFit()
                         .frame(width: (reservesOptions ? 108 : 140) * scale)
                         .rotationEffect(.degrees(-10))
                         .shadow(color: .black.opacity(0.32), radius: 4 * scale, y: 4 * scale)

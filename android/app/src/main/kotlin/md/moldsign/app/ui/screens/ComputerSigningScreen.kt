@@ -61,7 +61,6 @@ import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
-import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
@@ -80,6 +79,7 @@ import md.moldsign.app.phonesigner.PhoneSignerBluetoothAccess
 import md.moldsign.app.phonesigner.PhoneSignerPhone
 import md.moldsign.app.presentation.MainViewModel
 import md.moldsign.app.presentation.tokenBrand
+import md.moldsign.app.ui.components.artworkPainter
 import md.moldsign.app.ui.theme.LocalStatusColors
 import md.moldsign.core.phonesigner.PhoneSigner
 import md.moldsign.core.phonesigner.PhoneSignerPeer
@@ -217,7 +217,7 @@ private fun ComputerChoiceRow(choice: MainViewModel.ComputerChoice, computer: St
             .padding(12.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
             Surface(shape = RoundedCornerShape(12.dp), color = MaterialTheme.colorScheme.surfaceContainerHigh) {
                 Box(Modifier.size(64.dp, 48.dp).padding(6.dp), contentAlignment = Alignment.Center) {
-                    if (brand != null) Image(painterResource(brand.artwork), null, Modifier.fillMaxWidth())
+                    if (brand != null) Image(brand.artworkPainter(), null, Modifier.fillMaxWidth())
                     else Icon(if (choice.reader != null) Icons.Outlined.CreditCard else Icons.Outlined.Nfc, null,
                         tint = MaterialTheme.colorScheme.primary)
                 }

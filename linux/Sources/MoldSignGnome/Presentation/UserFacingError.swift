@@ -16,6 +16,9 @@ enum UserFacingError {
         return text.message + ". " + text.recovery
     }
 
+    /// The shown line is the missing timestamp: "Signing without internet" belongs beside it.
+    static func explainsOffline(_ line: String) -> Bool { line == L10n.text(.timestamp_failed) }
+
     // MARK: - Errors (docs/09 §3.3)
 
     /// A photo transfer never signs or asks for a PIN. Only a missing saved
@@ -104,7 +107,7 @@ enum UserFacingError {
                                                || message.hasPrefix("CryptoMate64 PIN outcome unknown"):
             return (L10n.text(.token_epass_pin_unknown), "")
         case CardError.signFailed(let message) where message.hasPrefix("TSA"):
-            return (L10n.text(.ui_the_timestamp_service_is_not_responding), L10n.text(.ui_check_the_connection_and_try_again))
+            return (L10n.text(.timestamp_failed), "")
         case CardError.signFailed:
             return (L10n.text(.error_sign_failed), L10n.text(.ui_try_again))
         case is TrustServices.NetworkError:

@@ -55,7 +55,7 @@ let package = Package(
                           "Services/NFCIdentityReader.swift", "Services/NFCBrowserCoordinator.swift", "Services/NFCSigningSession.swift",
                           "Services/SigningCardChoice.swift", "Services/PortalBrowserProxy.swift", "PhoneSigner/ComputerSigningViews.swift",
                           "PhoneSigner/PhoneSignerPeripheral.swift", "PhoneSigner/PhoneSignerPhone.swift"],
-                sources: ["PhoneSigner/PhonePairingLifecycle.swift", "SharedDocumentInbox.swift", "Services/NFCBrowserTransport.swift", "Services/MobileCertificateDiscovery.swift", "Services/MobileIdentityPreview.swift", "Services/MobileIdentityShare.swift", "Services/MobileIdentityVault.swift"]),
+                sources: ["PhoneSigner/PhonePairingLifecycle.swift", "SharedDelivery.swift", "SharedDocumentInbox.swift", "Services/NFCBrowserTransport.swift", "Services/MobileCertificateDiscovery.swift", "Services/MobileIdentityPreview.swift", "Services/MobileIdentityShare.swift", "Services/MobileIdentityVault.swift"]),
         .testTarget(name: "MobileServicesTests", dependencies: ["MobileServices", .product(name: "MoldSignKit", package: "MoldSignKit")],
                     path: "Tests/MobileServicesTests"),
         .testTarget(name: "MainWindowPolicyTests", dependencies: ["MainWindowPolicy"], path: "Tests/MainWindowPolicyTests")

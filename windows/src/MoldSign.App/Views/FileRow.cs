@@ -38,9 +38,12 @@ public sealed class FileRow(string path) : INotifyPropertyChanged
     public string Error
     {
         get => _error;
-        set { _error = value; PropertyChanged?.Invoke(this, new(nameof(Error))); PropertyChanged?.Invoke(this, new(nameof(ErrorVisibility))); }
+        set { _error = value; PropertyChanged?.Invoke(this, new(nameof(Error))); PropertyChanged?.Invoke(this, new(nameof(ErrorVisibility))); PropertyChanged?.Invoke(this, new(nameof(OfflineHelpVisibility))); }
     }
     public Visibility ErrorVisibility => string.IsNullOrEmpty(Error) ? Visibility.Collapsed : Visibility.Visible;
+    /// <summary>The timestamp did not come: the row explains why a PDF needs it and what works without internet.</summary>
+    public Visibility OfflineHelpVisibility => Error == AppState.ErrorText(CardErrorKind.Network) ? Visibility.Visible : Visibility.Collapsed;
+    public string OfflineHelpLabel => Loc.Get("offline_help_action");
     public string RetryLabel => Loc.Get("File_Retry");
     private readonly List<SignatureFormat> _formats = [.. SignatureFormats.Allowed(path)];
 

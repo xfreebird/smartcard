@@ -41,7 +41,6 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
-import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.liveRegion
@@ -70,6 +69,7 @@ import md.moldsign.app.presentation.tokenBrand
 import md.moldsign.app.presentation.tokenPinEndLines
 import md.moldsign.app.presentation.tokenPinStep
 import md.moldsign.app.presentation.tooFewToChange
+import md.moldsign.app.ui.components.artworkPainter
 import md.moldsign.app.ui.components.ProtectShownPin
 import md.moldsign.app.ui.components.UsbTokenBrand
 import md.moldsign.app.ui.components.pinFieldSemantics
@@ -352,7 +352,7 @@ private fun PinChangeHeader(subject: PinChangeSubject) {
         horizontalArrangement = Arrangement.spacedBy(12.dp)) {
         Surface(shape = RoundedCornerShape(12.dp), color = MaterialTheme.colorScheme.surfaceContainerHigh) {
             Box(Modifier.size(76.dp, 52.dp).padding(8.dp), contentAlignment = Alignment.Center) {
-                if (subject.brand != null) Image(painterResource(subject.brand.artwork), null, Modifier.fillMaxWidth())
+                if (subject.brand != null) Image(subject.brand.artworkPainter(), null, Modifier.fillMaxWidth())
                 else Icon(Icons.Outlined.CreditCard, null, tint = MaterialTheme.colorScheme.primary)
             }
         }

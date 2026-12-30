@@ -3,6 +3,7 @@ package md.moldsign.app.ui.screens
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.combinedClickable
+import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.text.TextAutoSize
@@ -108,6 +109,7 @@ internal fun SigningIdentityHome(vm: MainViewModel, nfc: Boolean, idle: Boolean,
             vm.selectSigningCard(cards.pages[index])
         }
     }
+    val deviceOnly = cards.selected.reader?.problem is md.moldsign.core.UnsupportedTokenException || selected == null && status.wallet.readers.any { it.id == cards.selected.reader?.readerId && it.dedicatedToken }
     val token = selected?.isUsbToken == true || cards.selected.reader?.choices?.any { it.isUsbToken } == true
     TokenPinActionSheets(vm, tokenPins, onManageSavedPins = onOpenTokenPins)
     changingPin?.let {
@@ -120,7 +122,8 @@ internal fun SigningIdentityHome(vm: MainViewModel, nfc: Boolean, idle: Boolean,
             labels = cards.pages.map { it.certificate?.commonName ?: it.reader?.readerName ?: other },
             selectedIndex = cards.index, enabled = enabled, onChoose = choosePage,
             action = {
-                if (!nfc && !token) SigningCardOptions(vm, selected, enabled, tokenPins, onChangePin = { changingPin = it }) { open() }
+                // A card's options stand on its face. A device without a face yet keeps them here.
+                if (!nfc && !token && deviceOnly) SigningCardOptions(vm, selected, enabled, tokenPins, onChangePin = { changingPin = it }) { open() }
             },
         ) { index, active ->
             val page = cards.pages[index]
@@ -164,7 +167,7 @@ internal fun SigningIdentityHome(vm: MainViewModel, nfc: Boolean, idle: Boolean,
                         else if (face.tokenBrand != null) {
                             UsbTokenFace(face, tap.semantics { contentDescription = label }, reserveOptions = !nfc)
                             if (!nfc && active) SigningCardOptions(vm, certificate, enabled, tokenPins, onChangePin = { changingPin = it },
-                                onTokenFace = true, modifier = Modifier.align(Alignment.TopEnd).padding(4.dp)) {
+                                onFace = true, modifier = Modifier.align(Alignment.TopEnd).padding(4.dp)) {
                                 tokenDetails = certificate
                             }
                         }
@@ -172,6 +175,13 @@ internal fun SigningIdentityHome(vm: MainViewModel, nfc: Boolean, idle: Boolean,
                             reserveDisclosure = action,
                             modifier = tap.semantics { contentDescription = label }
                                 .then(if (active && face.savedCopy) Modifier.testTag("sign.savedFace") else Modifier))
+                        if (!nfc && active && face.tokenBrand == null && face.usbStatus == null) {
+                            // In the free column over the chip: the names end before it and the status is below.
+                            val height = maxWidth / Tokens.IdCardRatio
+                            SigningCardOptions(vm, certificate, enabled, tokenPins, onChangePin = { changingPin = it }, onFace = true,
+                                modifier = Modifier.align(Alignment.TopEnd)
+                                    .offset(x = -(maxWidth * .095f - 24.dp).coerceAtLeast(0.dp), y = height * .315f - 24.dp)) { open() }
+                        }
                         if (action) DetailsBadge(viewing = document != null || certificateOnly, saved = hasSaved,
                             enabled = eligible, onClick = open, readNfc = nfc && document == null && !hasSaved)
                     }

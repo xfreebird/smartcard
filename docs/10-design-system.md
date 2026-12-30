@@ -393,6 +393,10 @@ Colors are semantic. Each platform maps them onto its own system palette where o
 | `surfaceRaised` | `#FFFFFF` | `#1E1F24` | cards, sheets (or platform material) |
 | `textPrimary` / `textSecondary` | system label / secondary label | | |
 
+Both Windows apps use a darker set, because they draw much of their text at 12 px: `success` `#11662F`, `warning` `#8F4005`,
+`danger` `#B01F1F` / `#FF8A8A` and secondary text `#454952` / `#D0D2D8`. Text keeps at least 4.5:1 on every surface, secondary
+text 7:1, and the edge of a field 3:1; the Windows 7 app's `foundations` check measures its palette.
+
 Contrast notes from the mock-up review (F-15): `warning` text reaches 4.5:1 only on raised (white) surfaces or
 its soft fill, so never put it on the grey window background. Light-mode secondary text is `#5F636B` (6:1)
 where the platform grey is too light. `accent` (1.8:1 on white) is decoration only, never text.
