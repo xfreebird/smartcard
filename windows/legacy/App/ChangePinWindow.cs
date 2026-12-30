@@ -8,7 +8,7 @@ using static MoldSign.Legacy.TextCatalog;
 namespace MoldSign.Legacy;
 
 /// <summary>One selected insertion and one manual submission. Never offered for a saved or remote identity.</summary>
-internal static class ChangePinWindow
+internal static partial class ChangePinWindow
 {
     internal static void Show(Window owner, LegacySigningService service, SigningPage page,
         LegacyCertificate selected, CancellationToken session)
@@ -24,6 +24,9 @@ internal static class ChangePinWindow
         var current = Box("PinChange_Current", "PinChangeCurrent");
         var replacement = Box("PinChange_New", "PinChangeNew");
         var repeated = Box("PinChange_Repeat", "PinChangeRepeat");
+        PinField[] fields = [new(current), new(replacement), new(repeated)];
+        var (reveal, hide) = PinField.Toggle(fields);
+        reveal.Margin = new Thickness(0, 8, 0, 0);
         var hint = Ui.Text("", 13, Ui.Warning);
         var result = Ui.Text("", 14, bold: true);
         var progress = Ui.Text("", 14, Ui.Brand);
@@ -41,10 +44,10 @@ internal static class ChangePinWindow
         var heading = Ui.Text("", 16, bold: true);
         heading.Text = CardDetailsView.Display(selected.Holder);
         var reader = Ui.Text("", 12, Ui.Muted);
-        reader.Text = CardDetailsView.Display(selected.Reader) + " · SHA-256 " + selected.Sha256;
+        reader.Text = CardDetailsView.Display(selected.Reader) + "\n" + MoldSign.Desktop.CertificateFingerprint.Labelled(selected.Sha256);
         reader.Margin = new Thickness(0, 4, 0, 0);
         var form = Ui.Stack(Ui.Text(Get("PinChange_Intro"), 13, Ui.Muted),
-            Labeled(current), Labeled(replacement), Labeled(repeated), hint);
+            Labeled(fields[0]), Labeled(fields[1]), Labeled(fields[2]), reveal, hint);
         var vault = service.PinVault;
         if (vault?.HasRecord(selected) == true)
         {
@@ -147,6 +150,7 @@ internal static class ChangePinWindow
 
                 oldPin = current.Password;
                 newPin = replacement.Password;
+                hide();
                 Clear();
                 var updated = await Task.Run(() =>
                     service.ChangePin(oldPin, newPin, selected.Reader, sha1, Step, der, token), token);
@@ -214,14 +218,14 @@ internal static class ChangePinWindow
         }
     }
 
-    private static StackPanel Labeled(PasswordBox box) =>
-        new() { Children = { Ui.Text(AutomationProperties.GetName(box), 13, bold: true), box } };
+    private static StackPanel Labeled(PinField field) =>
+        new() { Margin = new Thickness(0, 8, 0, 0), Children = { Ui.Text(AutomationProperties.GetName(field.Box), 13, bold: true), field } };
 
-    private static PasswordBox Box(string label, string id)
+    private static PasswordBox Box(string label, string id, int length = CardPinRules.Length)
     {
         var box = new PasswordBox
         {
-            AllowDrop = false, ContextMenu = null, MaxLength = CardPinRules.Length,
+            AllowDrop = false, ContextMenu = null, MaxLength = length,
             Background = Ui.Surface, Foreground = Ui.Ink, BorderBrush = Ui.Stroke, CaretBrush = Ui.Ink,
             FontSize = 18, Padding = new Thickness(10, 5, 10, 5), Margin = new Thickness(0, 4, 0, 0)
         };

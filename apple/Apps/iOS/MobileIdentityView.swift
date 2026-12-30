@@ -641,7 +641,7 @@ struct IdentitySession: View {
     private func loadSample(_ mode: String) {
         useNFC = !["dongle", "home-reader", "reader-recheck"].contains(mode)
         do {
-            if ["home", "home-locked", "home-reader-other", "home-reader-saved"].contains(mode) {
+            if ["home", "home-locked", "home-reader-other", "home-reader-saved", "home-saved-card"].contains(mode) {
                 accounts = [try MobileIdentitySample.copy(0).account]
             }
             if mode == "saved" || mode == "restored" || mode == "home-multiple" {
@@ -672,18 +672,5 @@ extension IdentitySession {
 private extension View {
     func panel() -> some View {
         background(Color(uiColor: .secondarySystemGroupedBackground), in: RoundedRectangle(cornerRadius: 16))
-    }
-}
-
-extension IdentityCardContent {
-    static func mobile(_ document: IdentityDocument, saved: Bool, sample: Bool = false) -> IdentityCardContent {
-        let source = L10n.text(sample ? .demo_card_source : (saved ? .identity_preview_source : .identity_chip))
-        let labels = IdentityCardLabels(surname: L10n.text(.ui_surname), givenNames: L10n.text(.ui_given_names),
-                                        validUntil: L10n.text(.identity_expiry), issuer: L10n.text(.identity_state),
-                                        selected: source, reading: source, signing: source, ready: source)
-        return IdentityCardContent(reader: source, surname: document.surname, givenNames: document.givenNames,
-                                   validUntil: IdentityCardContent.documentExpiryDate(document.expiryDate),
-                                   issuer: document.issuingState, hasIdentity: true, problem: nil,
-                                   hueShift: 0, accessibilityLabel: source, labels: labels)
     }
 }

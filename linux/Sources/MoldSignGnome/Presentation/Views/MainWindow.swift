@@ -33,7 +33,7 @@ final class MainWindow {
         let win = adw_application_window_new(app.cast())!
         window = win.cast()
         gtk_window_set_title(window, "eSemnBun")
-        gtk_window_set_default_size(window, 900, 640)
+        gtk_window_set_default_size(window, 960, 640)
         gtk_widget_set_size_request(win, 360, 420)
 
         var windowRef: UnsafeMutablePointer<GtkWindow>?
@@ -111,8 +111,13 @@ final class MainWindow {
         }
         // Where the card is: in a reader, or on a paired phone (PS-12). A window-level choice, so it sits in the
         // header bar; it concerns signing only, so it shows on the Sign page.
-        let readerSource = Self.sourceToggle("auth-smartcard-symbolic", L10n.text(.phone_source_reader))
+        let readerSource = Self.sourceToggle("auth-smartcard-symbolic", L10n.text(.phone_source_reader_short))
+        // The short word keeps the page names whole at the default width; the full one is a hover away.
+        gtk_widget_set_tooltip_text(readerSource.button, L10n.text(.phone_source_reader))
+        setAccessibleLabel(readerSource.button, L10n.text(.phone_source_reader))
         let phoneSource = Self.sourceToggle("phone-symbolic", L10n.text(.phone_source_phone))
+        // The phone is not only an NFC reader: say what it can sign with.
+        gtk_widget_set_tooltip_text(phoneSource.button, L10n.text(.phone_source_detail))
         gtk_toggle_button_set_group(phoneSource.button.cast(), readerSource.button.cast())
         let source = hbox(classes: ["linked", "source-switch"], [readerSource.button, phoneSource.button])
         setAccessibleLabel(source, L10n.text(.phone_source_label))
@@ -164,7 +169,7 @@ final class MainWindow {
         // narrower still, the wallet draws compact cards (260 × 164 instead of 340 × 214). Before that, the
         // source switch drops its words and keeps the icons (the last matching breakpoint wins, so each
         // narrower one repeats it).
-        for (query, movesSwitcher, compactCards) in [("max-width: 860sp", false, false), ("max-width: 550sp", true, false),
+        for (query, movesSwitcher, compactCards) in [("max-width: 940sp", false, false), ("max-width: 550sp", true, false),
                                                      ("max-width: 420sp", true, true)] {
             guard let condition = adw_breakpoint_condition_parse(query) else { continue }
             let breakpoint = adw_breakpoint_new(condition)!
@@ -241,7 +246,19 @@ final class MainWindow {
     func toast(_ text: String) {
         let toast = adw_toast_new(escapeMarkup(text))
         adw_toast_set_timeout(toast, 5)
-        adw_toast_overlay_add_toast(toasts, toast)
+        // Under an open dialog the window's own toasts cannot be read.
+        let dialog = adw_application_window_get_visible_dialog(window.cast())
+        adw_toast_overlay_add_toast(dialog.flatMap { Self.toastOverlay(in: $0.widget) } ?? toasts, toast)
+    }
+
+    private static func toastOverlay(in widget: Widget) -> OpaquePointer? {
+        if g_type_check_instance_is_a(widget.cast(GTypeInstance.self), adw_toast_overlay_get_type()) != 0 { return widget.opaque }
+        var child = gtk_widget_get_first_child(widget)
+        while let current = child {
+            if let found = toastOverlay(in: current) { return found }
+            child = gtk_widget_get_next_sibling(current)
+        }
+        return nil
     }
 
     /// Outcome toast with one action ("Document semnat" · "Arată").

@@ -34,20 +34,21 @@ Select the certificate by holder, expiry and SHA-256 fingerprint. An expired pre
 ## Scope and credential handling
 
 - The existing offline chain policy requires a current signing leaf issued by MDQSign under mdtrustca. The source of a driver download grants no trust to a certificate issuer. GlobalSign certificates and other chains outside this policy will not appear as eligible.
-- Supported keys use RSA with exponent 65537 and a 2048, 3072 or 4096 bit modulus. The original MD 930 profile excludes 3072-bit keys. The leaf must permit digital signatures or content commitment. Native SafeNet document signing requires SHA-256 and PKCS#1 v1.5. The md940 also implements the captured SHA-1 MPass login contract (MSE algorithm reference `0x02`, full `DigestInfo` input), but only for the exact gated MPass request on a user-role identity; general SHA-1 stays refused. EC, FIDO, NFC, decryption, token PIN changes and protected PIN entry are outside this implementation.
+- Supported keys use RSA with exponent 65537 and a 2048, 3072 or 4096 bit modulus. The original MD 930 profile excludes 3072-bit keys. The leaf must permit digital signatures or content commitment. Native SafeNet document signing requires SHA-256 and PKCS#1 v1.5. The md940 also implements the captured SHA-1 MPass login contract (MSE algorithm reference `0x02`, full `DigestInfo` input), but only for the exact gated MPass request on a user-role identity; general SHA-1 stays refused. EC, FIDO, NFC, decryption and protected PIN entry are outside this implementation.
 - The apps can optionally save native token PINs in separate family-and-role accounts. A browser must obtain fresh local approval before protected lookup. A dedicated signature PIN requires a separate approval and PIN entry or protected lookup for each document. Installed clients require fresh approval and accept a separately saved credential through a protected lookup. Some multi-file requests must be split. General SHA-1 XML requests are refused.
 - Before submitting a PIN, the driver checks the reader, profile and exact selected certificate again. The native path also rechecks the key and PIN role. One attempt is allowed per operation. A missing reply is an uncertain outcome. Stop and check with the issuer before another attempt. Returned signatures must verify against the selected public key before use.
 
 The exact Fusion token successfully logged into MPass through **Semnătura electronică** using
 official MoldSign 2.4.14. The [vendor SHA-1 capture](reports/safenet-browser-auth-capture-2026-12-30.md)
 established the md940 card contract, and the native driver-free SHA-1 MPass path is now implemented
-in the Swift, Kotlin and both C# cores for that exact login request only. The cores allow it by default
-under the owner's validation override of 2026-12-30; an app with an MPass setting applies that setting.
-Android has no such setting. iOS and phone signing still refuse it. No live login through this path has been
+in the Swift, Kotlin and both C# cores for that exact login request only. It is on by default in every app
+under the owner's validation override of 2026-12-30, and the desktop apps have a setting that turns it off. A token
+in a phone can also answer that login for a paired computer. The user PIN can be saved after a verified login; it is
+the same saved entry that document signing uses. No live login through this path has been
 accepted yet, and general SHA-1 signing remains refused. The compatibility work and native
 web-login acceptance are tracked in the [web-login report](reports/token-web-login-acceptance-plan-2026-12-29.md).
 
-The macOS candidate adds a separate, default-off MPass setting in **Cards & tokens → USB tokens**.
+An installed-client route also exists for hosts that prefer it; the apps use the built-in route.
 It requires a compatible, separately installed SafeNet Authentication Client. The app checks the
 MD 940 user role, exact certificate and installed IDPrime extension before approval. Each login
 requires explicit approval. Enter the SafeNet Authentication Client PIN or unlock its separate
@@ -63,7 +64,7 @@ and find **Safenet**. Choose the supported operating system and processor archit
 [client downloads](https://support.globalsign.com/digital-certificates/manage-safeNet-eToken/safenet-drivers).
 eSemnBun does not ship the client. If the token was already connected during Mac installation,
 reinsert it once before starting a login. Do not remove it while an operation is in progress.
-This option is unavailable in the mobile apps. The native SafeNet PDF, ePass2003 and eID reader
+The installed-client route is unavailable in the mobile apps. The native SafeNet PDF, ePass2003 and eID reader
 paths work independently of this installation.
 
 ## Saved PINs and device selection

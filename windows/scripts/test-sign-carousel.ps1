@@ -102,7 +102,6 @@ try {
     Assert-Selected $window 1 'POPESCU'
     if ($WithoutReader) {
         $null=Wait-Id $window 'SignInsertCard'
-        Wait-Gone $window 'SignCardDetails'
         Invoke-Element (Wait-Id $window 'CardPage2')
         Assert-Selected $window 2 'RUSU'
         $null=Wait-Id $window 'SignInsertCard'
@@ -112,13 +111,12 @@ try {
             Set-Content (Join-Path $Output 'sign-carousel-proof.json') -Encoding UTF8
         return
     }
-    $null=Wait-Id $window 'SignCardDetails'
+    $null=Wait-Id $window 'SignCardOptions'
     if ($WithDocuments -and -not (Wait-Id $window 'SignDocuments').Current.IsEnabled) {throw 'Cannot sign a demo document with the inserted card'}
     Capture $handle 'after-connected'
     Invoke-Element (Wait-Id $window 'CardNext')
     Assert-Selected $window 2 'RUSU'
     $null=Wait-Id $window 'SignInsertCard'
-    Wait-Gone $window 'SignCardDetails'
     if ($WithDocuments -and (Wait-Id $window 'SignDocuments').Current.IsEnabled) {throw 'A saved preview can sign with another card'}
     if (-not $WithDocuments) {Wait-Gone $window 'SignDocuments'}
     Capture $handle 'after-saved'
@@ -132,7 +130,7 @@ try {
     Invoke-Element (Wait-Id $window 'CardPrevious')
     Assert-Selected $window 1 'POPESCU'
     Wait-Gone $window 'SignInsertCard'
-    $null=Wait-Id $window 'SignCardDetails'
+    $null=Wait-Id $window 'SignCardOptions'
     if ($WithDocuments -and -not (Wait-Id $window 'SignDocuments').Current.IsEnabled) {throw 'Returning to the connected card did not restore Sign'}
     @{Deduplicated=$true;Arrows=$true;Dots=$true;Keyboard=$true;SavedGuidance=$true;ReaderDetailsRestored=$true;DocumentsQueued=$WithDocuments.IsPresent;PreviewSigningDisabled=$true}|ConvertTo-Json|
         Set-Content (Join-Path $Output 'sign-carousel-proof.json') -Encoding UTF8

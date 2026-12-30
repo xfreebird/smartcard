@@ -296,7 +296,7 @@ class ComputerSigningTest {
         val release = CountDownLatch(1)
         val blockingReader = object : SigningService by reader {
             override fun signDigestInfo(digestInfo: ByteArray, documentName: String, consent: Consent, requester: String?,
-                                        reader: String?, expectedCertificateSha1: String?): RawSignature {
+                                        reader: String?, expectedCertificateSha1: String?, mpassLogin: Boolean): RawSignature {
                 entered.countDown()
                 assertTrue(release.await(5, TimeUnit.SECONDS))
                 return this@ComputerSigningTest.reader.signDigestInfo(digestInfo, documentName, consent, requester, reader, expectedCertificateSha1)
@@ -338,9 +338,27 @@ class ComputerSigningTest {
         val unsupported = PhoneSignerSignRequest("two", req.batch, 0, req.documents, null,
             req.certificateSHA256, XadesDigest.SHA1.digestInfo(byteArrayOf(1)))
         assertEquals(PhoneSignerFailureCode.InvalidRequest, code(sign(unsupported).first))
+        // The signature-PIN role and other sites stay refused; the exact MPass login does not (test below).
+        for ((origin, card) in listOf("https://mpass.gov.md" to token.copy(usesSignaturePin = true), "https://msign.gov.md" to token)) {
+            signing.card = { ComputerSigningCard(card, "usb-1") }
+            assertEquals(PhoneSignerFailureCode.InvalidRequest, code(sign(PhoneSignerSignRequest("three", req.batch, 0,
+                req.documents.take(1), origin, req.certificateSHA256, XadesDigest.SHA1.digestInfo(byteArrayOf(1)))).first))
+        }
         assertTrue(prompts.isEmpty())
         assertTrue(reader.calls.isEmpty())
         assertTrue(radio.calls.isEmpty())
+    }
+
+    @Test fun safeNetInTheReaderSignsTheExactMPassLoginForAComputer() {
+        signing.card = { ComputerSigningCard(certificate.copy(isIDPrime = true), "usb-1") }
+        reader.credential = { it.copy(isIDPrime = true) }
+        val req = request("one")
+        val login = PhoneSignerSignRequest("mpass", req.batch, 0, listOf("XAdES-T"), "https://mpass.gov.md",
+            req.certificateSHA256, XadesDigest.SHA1.digestInfo(byteArrayOf(1)))
+        assertTrue(login.isMPassLogin)
+        assertTrue(verified(sign(login).first, login))
+        assertEquals(1, prompts.size)
+        assertEquals(listOf(true), reader.mpassLogins)
     }
 
     @Test fun inAReaderOneApprovalServesTheBatchUntilItEnds() {

@@ -1,4 +1,5 @@
 using System.Xml.Linq;
+using MoldSign.App.Controls;
 using MoldSign.App.Presentation;
 using MoldSign.Desktop.Identity;
 
@@ -17,6 +18,21 @@ public sealed class UsbTokenPresentationTests
         Der = [2], SerialNumber = "02", Sha1 = new string('2', 40), IssuerName = "SECOND DEMO CA",
         NotAfter = s_first.NotAfter.AddYears(1),
     };
+
+    [Theory]
+    [InlineData(496)]
+    [InlineData(430)]
+    [InlineData(300)]
+    public void On_Sign_the_face_keeps_its_size_for_no_card_a_card_a_token_and_any_number_of_them(double outer)
+    {
+        var sizes = from cards in new[] { 0, 1, 2, 5 } from token in new[] { false, true }
+                    select CardWalletLayout.FaceWidth(outer, compact: false, steady: true, cards, token);
+        Assert.Single(sizes.Distinct());
+        // The tray and the Card page keep their own sizes.
+        Assert.Equal(280, CardWalletLayout.FaceWidth(400, compact: true, steady: false, 1, token: true));
+        Assert.Equal(352, CardWalletLayout.FaceWidth(560, compact: false, steady: false, 1, token: false));
+        Assert.Equal(400, CardWalletLayout.FaceWidth(560, compact: false, steady: false, 1, token: true));
+    }
 
     [Fact]
     public void Sign_menu_binds_to_the_shown_live_token_never_a_preview_or_a_stale_snapshot()
@@ -151,16 +167,14 @@ public sealed class UsbTokenPresentationTests
     }
 
     [Fact]
-    public void Compact_selector_uses_only_the_fingerprint_while_menu_entries_keep_the_full_holder_and_expiry()
+    public void Menu_entries_keep_the_full_holder_and_expiry_with_a_short_fingerprint()
     {
         foreach (var certificate in new[] { s_first, s_renewal })
         {
-            var compact = UsbTokenPresentation.Fingerprint(certificate.Sha256);
-            Assert.Equal($"SHA-256 {certificate.Sha256[..16]}", compact);
             var menu = UsbTokenPresentation.MenuLabel(certificate);
             Assert.Contains(certificate.CommonName, menu);
             Assert.Contains(certificate == s_first ? "23 09 2030" : "23 09 2031", menu);
-            Assert.Contains(compact, menu);
+            Assert.Contains("SHA-256 " + certificate.Sha256[..16].ToUpperInvariant(), menu);
         }
     }
 

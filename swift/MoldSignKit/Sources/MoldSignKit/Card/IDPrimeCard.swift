@@ -256,7 +256,7 @@ extension IDPrimeCard {
                        holderConsent: Bool,
                        evidence: TokenPINChangeEvidence = TokenPINChangeEvidenceRegistry.md940User,
                        mode: TokenPINLinkMode = TokenPINChangeEvidenceRegistry.md940UserMode,
-                       progress: ((TokenPINChangeStep) -> Void)? = nil) throws -> TokenPINChangeOutcome {
+                       progress: ((TokenPINChangeStep) throws -> Void)? = nil) throws -> TokenPINChangeOutcome {
         try stateLock.withLock {
             guard !consumed else { throw CardError.cardChanged }
             consumed = true
@@ -276,11 +276,11 @@ extension IDPrimeCard {
         }
         try checkEnabled()
         try session.transport.prepareForTokenSigning()
-        progress?(.checkingCard)
+        try progress?(.checkingCard)
         guard session.transport.atr == session.atr, try session.discover().contains(selected) else {
             throw TokenPINChangeStop.cardChanged
         }
-        progress?(.readingStatus)
+        try progress?(.readingStatus)
         let retries: TokenPINRetries
         do { retries = try userPINStatus() } catch { throw TokenPINChangeStop.statusUnknown }
         guard retries.hasExactRemaining, let remaining = retries.value, remaining >= 2, !retries.low else {
@@ -307,7 +307,8 @@ extension IDPrimeCard {
         guard session.transport.atr == session.atr, try session.discover().contains(selected) else {
             throw TokenPINChangeStop.cardChanged
         }
-        progress?(.changing)
+        // Last stop: an error thrown here ends the change with no PIN sent.
+        try progress?(.changing)
         var command = Data(count: 37)
         defer { command.resetBytes(in: 0..<command.count) }
         command[1] = 0x24
@@ -348,7 +349,7 @@ extension IDPrimeCard {
 
     private func finish(reply: TokenPINChangeReply, trusted: Bool, refusalProvesNoMutation: Bool,
                         remaining: Int?, accounts: Set<String>,
-                        progress: ((TokenPINChangeStep) -> Void)?) -> TokenPINChangeOutcome {
+                        progress: ((TokenPINChangeStep) throws -> Void)?) -> TokenPINChangeOutcome {
         var result = TokenPINChangeContract.classify(stage: .changeDispatched, reply: reply, trusted: trusted,
                                                      refusalProvesNoMutation: refusalProvesNoMutation, remaining: remaining)
         if result.kind == .changed {
@@ -357,7 +358,7 @@ extension IDPrimeCard {
             result = TokenPINChangeContract.classify(stage: .changeConfirmed, reply: .success, trusted: true,
                                                      postcheckUnavailable: !postcheck)
         }
-        progress?(.done)
+        try? progress?(.done)
         return TokenPINChangeOutcome(result: result,
                                      affectedAccounts: result.vaultImpact == .invalidateAffected ? accounts : [])
     }

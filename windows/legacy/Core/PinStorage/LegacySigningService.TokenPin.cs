@@ -51,7 +51,8 @@ public sealed partial class LegacySigningService
     /// is sent, which also covers a process exit or an unanswered change; without that removal nothing is sent.
     /// </summary>
     public TokenPinChangeOutcome ChangeTokenPin(string current, string replacement, string confirmation, LegacyCertificate selected,
-        bool holderConsent, Action<TokenPinChangeStep>? progress = null, CancellationToken cancellation = default)
+        bool holderConsent, Action<TokenPinChangeStep>? progress = null, CancellationToken cancellation = default,
+        Action? sending = null)
     {
         if (ValidateTokenPinChange(selected, current, replacement, confirmation) is { } issue) throw TokenPinChangeStop.Input(issue);
         return WithReader(selected.Reader, selected, (choices, _, token) =>
@@ -69,17 +70,18 @@ public sealed partial class LegacySigningService
                 try { progress?.Invoke(step); }
                 catch (Exception error) when (error is not OutOfMemoryException) { }
                 // The drivers report this step after their last identity check and before the secret.
-                if (step != TokenPinChangeStep.Changing || vault == null) return;
-                if (!vault.Available) throw new SavedPinRemovalException();
-                foreach (var affected in choices.Where(CanManageTokenPin))
+                if (step != TokenPinChangeStep.Changing) return;
+                if (vault is { Available: false }) throw new SavedPinRemovalException();
+                foreach (var affected in vault == null ? [] : choices.Where(CanManageTokenPin))
                 {
-                    vault.ClearTrust(affected);
+                    vault!.ClearTrust(affected);
                     if (!vault.Forget(affected)) throw new SavedPinRemovalException();
                     // The installed SafeNet client asks for the same physical PIN: its saved copy would spend an attempt.
                     if (affected.Family == TokenFamily.IdPrime && !vault.Forget(affected.ForMpassCredential()))
                         throw new SavedPinRemovalException();
                 }
                 Enabled();
+                sending?.Invoke();
             }
 
             var der = selected.CopyDer();
@@ -93,6 +95,35 @@ public sealed partial class LegacySigningService
                 _ => throw Changed()
             };
         }, cancellation);
+    }
+
+    /// <summary><see cref="ChangeTokenPin"/> for the app: every ending becomes one summary without a PIN.</summary>
+    public MoldSign.Desktop.TokenPinChangeSummary RunTokenPinChange(string current, string replacement, string confirmation,
+        LegacyCertificate selected, Action<TokenPinChangeStep>? progress = null, CancellationToken cancellation = default)
+    {
+        var mayHaveBeenSent = false;
+        var saved = PinVault?.HasRecord(selected) == true;
+        bool Deleted() => saved && PinVault?.HasRecord(selected) == false;
+        try
+        {
+            var outcome = ChangeTokenPin(current, replacement, confirmation, selected, holderConsent: true, progress, cancellation,
+                () => mayHaveBeenSent = true);
+            return MoldSign.Desktop.TokenPinChangeSummary.From(outcome.Result, Deleted());
+        }
+        catch (SavedPinRemovalException) { return new(MoldSign.Desktop.TokenPinEnd.SavedPinNotDeleted); }
+        catch (Exception error) when (error is not OutOfMemoryException)
+        {
+            return MoldSign.Desktop.TokenPinChangeSummary.From(error, mayHaveBeenSent, Deleted());
+        }
+    }
+
+    /// <summary>Keeps a PIN the token has just confirmed, after its holder asked for it on the result of a change.</summary>
+    public bool SaveConfirmedTokenPin(LegacyCertificate selected, string pin)
+    {
+        RequireTokenPin(selected);
+        ArgumentNullException.ThrowIfNull(pin);
+        return PinVault is { } vault && vault.BeginApproval(selected)?.Stage(pin, remember: true) == true &&
+            vault.Confirm(selected, pin) && vault.HasSaved(selected);
     }
 
     private static void RequireTokenPin(LegacyCertificate selected)

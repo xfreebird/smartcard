@@ -269,13 +269,16 @@ class SavedCardsUiTest : AppUiTest() {
             val vm = model(scenario)
             val userId = requireNotNull(user.pinAccountId)
             val signatureId = requireNotNull(signature.pinAccountId)
+            assertFalse(showsTag("saved_token_$userId"))
+            clickTag("saved_cards_back")
+            clickTag("settings.usbTokens")
             awaitTag("saved_token_$userId")
             awaitTag("saved_token_$signatureId")
             assertTrue(shows(string(R.string.token_saved_user_pin)))
             assertTrue(shows(string(R.string.token_saved_signature_pin)))
             assertEquals(listOf(second.sha1Hex), vm.knownCards.value.map { it.sha1Hex })
             tag("saved_token_remove_$signatureId").assertContentDescriptionEquals(listOf(
-                string(R.string.eidui_pin_remove), "SafeNet eToken · ${signature.signingHolder}",
+                string(R.string.pin_stored_delete), "SafeNet eToken · ${signature.signingHolder}",
                 string(R.string.token_saved_signature_pin), signatureId.takeLast(8)).joinToString(" · "))
             clickTag("saved_token_remove_$signatureId")
             awaitText(string(R.string.token_saved_pin_remove_hint))
@@ -319,7 +322,7 @@ class SavedCardsUiTest : AppUiTest() {
             assertFalse(showsTag("saved_card_${second.sha1Hex}"))
             assertFalse(showsTag("identity.manual"))
             tag("saved_token_remove_$orphanId").assertContentDescriptionEquals(listOf(
-                string(R.string.eidui_pin_remove), "ePass2003", string(R.string.token_saved_user_pin),
+                string(R.string.pin_stored_delete), "ePass2003", string(R.string.token_saved_user_pin),
                 orphanId.takeLast(8)).joinToString(" · "))
             clickTag("saved_token_remove_$signatureId")
             awaitText(string(R.string.token_saved_pin_remove_hint))
@@ -348,7 +351,7 @@ class SavedCardsUiTest : AppUiTest() {
             navigate("settings")
             clickTag("settings.usbTokens")
             awaitTag("usb_tokens_empty")
-            assertTrue(shows(string(R.string.token_saved_pins_empty)))
+            assertTrue(shows(string(R.string.token_list_empty_title)))
             assertFalse(showsTag("identity.manual"))
             assertNull(app.container.consentBroker.pending.value)
         }

@@ -71,6 +71,7 @@ private struct DefaultCardBadge: View {
     }
 }
 
+/// ID cards only: USB tokens and their saved PINs have a page of their own.
 /// Showing the list neither unlocks personal data nor changes the selected card.
 struct SavedCardPINsView: View {
     @Environment(AppModel.self) private var model
@@ -107,12 +108,9 @@ struct SavedCardPINsView: View {
                         .accessibilityIdentifier("savedCard.identity.\(card.id)")
                     }
                 }
-            } else if model.savedTokenCertificates.isEmpty {
+            } else {
                 Label(L10n.text(.card_saved_empty), systemImage: "person.text.rectangle")
                     .foregroundStyle(.secondary)
-            }
-            if !model.savedTokenCertificates.isEmpty {
-                Section(L10n.text(.token_native_title)) { SavedTokenPINRows() }
             }
             if !model.demoMode && (windowSize != .regular || cards.isEmpty) {
                 Section {
@@ -247,6 +245,13 @@ struct RegisteredMobileCardView: View {
                         .accessibilityIdentifier("savedCard.changePIN.\(id)")
                     }
                     if card.hasPIN {
+                        if let certificate, model.demoMode || certificate.der == card.certificateDER {
+                            Button { pinRequest = MobilePINRequest(certificate: certificate, replacing: true) } label: {
+                                Label(L10n.text(.saved_pin_change), systemImage: "key")
+                            }
+                            .disabled(!model.canReplaceSavedPIN(for: certificate))
+                            .accessibilityIdentifier("savedPIN.change.\(id)")
+                        }
                         Button(role: .destructive) { removal = .pin(id) } label: {
                             MobileCardRemovalLabel(title: .card_pin_remove)
                         }
@@ -284,7 +289,7 @@ struct RegisteredMobileCardView: View {
         .modifier(SavedCardRemovalAlert(removal: $removal, didForget: { dismiss() }))
         .sheet(item: $viewer) { MobileSettingsSheet(destination: .identity, identitySource: $0.source) }
         .sheet(item: $demoSample) { MobileDemoCardSheet(sample: $0) }
-        .sheet(item: $pinRequest) { MobileSavePINSheet(certificate: $0.certificate) }
+        .sheet(item: $pinRequest) { MobileSavePINSheet(certificate: $0.certificate, replacing: $0.replacing) }
         .pinChangeDestination($changingPINFor)
     }
 

@@ -184,6 +184,8 @@ continue signing unchanged. Pairing, reconnection, browser and agent requests ne
 
 1. Accept `digestInfo` only in these exact forms: SHA-256 (`3031300D060960864801650304020105000420` ‖ 32
    bytes) or SHA-1 (`3021300906052B0E03021A05000414` ‖ 20 bytes; the portal asks for it in XAdES).
+   A SafeNet token signs SHA-256, and SHA-1 only for one document from exactly `https://mpass.gov.md`
+   with its user-PIN key.
    Anything else, including a bare hash or a raw RSA block, is `invalidRequest` before the owner is asked.
 2. Refuse a request whose `certificateSHA256` is not the card the phone currently signs with
    (`cardChanged`), before the owner is asked.
@@ -225,7 +227,7 @@ While the owner has chosen the phone, the computer's browser bridge (docs/04) si
    card, kept by `keep_pin_session=1`, used within 5 minutes). One approval and one PIN entry on the phone
    then serve the page's batch, as one consent and one PIN do on the computer. The approval names the
    first document; unnamed content is named by its format (`XAdES-T`).
-5. XAdES honours the digest the page asks for (the portal: SHA-1, phone rule 1); PAdES stays SHA-256.
+5. XAdES honours the digest the page asks for (the portal: SHA-1, phone rule 1; a SafeNet token: only the MPass login); PAdES stays SHA-256.
 6. A failure reported by the phone says nothing about a PIN saved on the computer for the same card: the
    computer keeps it.
 

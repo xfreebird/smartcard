@@ -96,8 +96,39 @@ class FakeSigningService(var certificate: CertificateSummary = testCertificate()
                            reader: String?, expectedCertificateSha1: String?, digest: XadesDigest) =
         sign(files.first().name, consent, requester, "XAdES-${level.name}")
     override fun signDigestInfo(digestInfo: ByteArray, documentName: String, consent: Consent, requester: String?, reader: String?,
-                                expectedCertificateSha1: String?): RawSignature = throw CardError.NoReader()
+                                expectedCertificateSha1: String?, mpassLogin: Boolean): RawSignature = throw CardError.NoReader()
     override fun verify(file: Document, detachedDocuments: List<Document>) = verification
+
+    /** Token PIN changes that got past the last step before the PIN is sent. PINs are not kept. */
+    val tokenPinChanges = mutableListOf<String>()
+    /** What the token answers once the PIN is sent, or an exception instead of an answer. */
+    var tokenPinAnswer: () -> TokenPinChangeResult = { TokenPinChangeResult(TokenPinChangeResultKind.CHANGED) }
+    /** Thrown before anything is sent, as the core's own checks do. */
+    var tokenPinStop: Exception? = null
+    var tokenRetries: TokenPinRetries? = null
+    /** Runs right after the last step was announced, at the moment the PIN would go out. */
+    var onTokenPinSent: () -> Unit = {}
+
+    override fun safeNetPINChangeCapability() = TokenPinChangeCapability(emptyList(), true)
+    override fun ePassPINChangeCapability() = TokenPinChangeCapability(emptyList(), true)
+    override fun safeNetUserPINStatus(reader: String, expectedCertificate: ByteArray) = tokenRetries ?: throw CardError.NoReader()
+    override fun ePassUserPINLimit(reader: String, expectedCertificate: ByteArray) = tokenRetries ?: throw CardError.NoReader()
+    override fun changeSafeNetUserPIN(current: String, new: String, confirmation: String, reader: String, expectedCertificate: ByteArray,
+        insertion: String, holderConsent: Boolean, progress: (TokenPinChangeStep) -> Unit) = tokenChange("safenet", reader, insertion, progress)
+    override fun changeEPassUserPIN(current: String, new: String, confirmation: String, reader: String, expectedCertificate: ByteArray,
+        insertion: String, holderConsent: Boolean, progress: (TokenPinChangeStep) -> Unit) = tokenChange("epass", reader, insertion, progress)
+
+    private fun tokenChange(family: String, reader: String, insertion: String, progress: (TokenPinChangeStep) -> Unit): TokenPinChangeOutcome {
+        progress(TokenPinChangeStep.CHECKING_CARD)
+        progress(TokenPinChangeStep.READING_STATUS)
+        tokenPinStop?.let { throw it }
+        progress(TokenPinChangeStep.CHANGING)
+        onTokenPinSent()
+        tokenPinChanges += "$family:$reader:$insertion"
+        val result = tokenPinAnswer()
+        progress(TokenPinChangeStep.DONE)
+        return TokenPinChangeOutcome(result, emptySet())
+    }
 
     /** PIN changes that reached the "card": reader and expected certificate. The PINs themselves are not kept. */
     val pinChanges = mutableListOf<Pair<String?, String?>>()

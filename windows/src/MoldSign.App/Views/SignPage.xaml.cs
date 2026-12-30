@@ -18,7 +18,7 @@ public sealed partial class SignPage : Page
     {
         InitializeComponent();
         ReaderCards.TokenOptionsFactory = () => !State.IsBusy && !UsePhone && !ShowingSaved
-            ? CardDetailsButton.Flyout as MenuFlyout : null;
+            ? TokenFaceMenu.Create(State.SelectedReader, action => TokenPinActions.Run(this, action)) : null;
         DetachedOption.Content = Loc.Get("Packaging_Detached");
         EnvelopingOption.Content = Loc.Get("Packaging_Enveloping");
         SignedResultsTitle.Text = Loc.Get("saved_signed");
@@ -84,6 +84,8 @@ public sealed partial class SignPage : Page
 
     private async Task RefreshSignaturePreviews()
     {
+        if (_signaturePreviewsActive && DemoMode.ExistingSignatures is { } fictional)
+            foreach (var row in Files.Where(row => row.Reports is null)) row.Reports = fictional;
         if (_inspectingSignatures || !_signaturePreviewsActive || Services.IsDemo) return;
         _inspectingSignatures = true;
         try
@@ -94,15 +96,13 @@ public sealed partial class SignPage : Page
                 if (!string.Equals(Path.GetExtension(row.Path), ".pdf", StringComparison.OrdinalIgnoreCase)) continue;
                 var version = PdfSignatureInspection.Version(row.Path);
                 if (version == row.SignatureVersion) continue;
-                row.ExistingSignatures = "";
+                row.Reports = null;
                 IReadOnlyList<VerificationReport>? reports = null;
                 try { reports = await Task.Run(() => PdfSignatureInspection.InspectFile(row.Path)); }
                 catch (Exception error) when (error is IOException or UnauthorizedAccessException or CardException or ArgumentException or System.Security.Cryptography.CryptographicException) { }
                 if (!_signaturePreviewsActive || !Files.Contains(row) || version != PdfSignatureInspection.Version(row.Path)) continue;
                 row.SignatureVersion = version;
-                if (reports is not null) row.ExistingSignatures = string.Join("\n", PdfSignatureInspection.Describe(reports,
-                    Loc.Get("file_no_signature"), signer => Loc.Format("file_signed_by", signer),
-                    verdict => Loc.Get(verdict == Verdict.Valid ? "Verdict_Valid" : verdict == Verdict.Invalid ? "Verdict_Invalid" : "Verdict_Unknown")));
+                row.Reports = reports;
             }
         }
         finally { _inspectingSignatures = false; }
@@ -197,10 +197,16 @@ public sealed partial class SignPage : Page
         var certificate = selected?.Certificate;
         CardDetailsButton.Visibility = certificate is null || certificate.IsUsbToken ? Visibility.Collapsed : Visibility.Visible;
         CardDetailsButton.IsEnabled = !State.IsBusy;
-        CardDetailsLabel.Text = Loc.Get(certificate?.IsUsbToken == true ? "token_options" : "card_actions");
+        CardDetailsLabel.Text = Loc.Get("card_actions");
         Microsoft.UI.Xaml.Automation.AutomationProperties.SetName(CardDetailsButton, CardDetailsLabel.Text);
         var menu = new MenuFlyout();
-        if (certificate is null) { CardDetailsButton.Flyout = menu; return; }
+        if (!UsePhone && ShowingSaved && _carousel.Selected?.Certificate is { } saved)
+        {
+            ShowSavedActions(menu, saved);
+            return;
+        }
+        // A token has its own menu, on its face.
+        if (certificate is null || certificate.IsUsbToken) { CardDetailsButton.Flyout = menu; return; }
         bool Current() => !UsePhone && !ShowingSaved && !State.IsBusy && ReferenceEquals(selected, State.SelectedCard) &&
             State.Certificate is { } live && live.Der.AsSpan().SequenceEqual(certificate.Der) &&
             live.UsesSignaturePin == certificate.UsesSignaturePin;
@@ -211,31 +217,9 @@ public sealed partial class SignPage : Page
         {
             if (!Current()) return;
             if (target is not null) await ShowDetailsAsync(target);
-            else await new ContentDialog
-            {
-                XamlRoot = XamlRoot, Title = Loc.Get("cert_label_certificate_details"), CloseButtonText = Loc.Get("saved_close"),
-                Content = new TextBlock { Text = $"{certificate.SigningLabel}\n{certificate.IssuerName}\nSHA-256 {certificate.Sha256}",
-                    TextWrapping = TextWrapping.Wrap, IsTextSelectionEnabled = true },
-            }.ShowAsync();
+            else await TokenPinActions.ShowCertificateAsync(this, certificate);
         };
         menu.Items.Add(details);
-        if (certificate.IsUsbToken)
-        {
-            var unsupported = new MenuFlyoutItem { Text = Loc.Get("Token_PinChangeNotImplemented"), IsEnabled = false };
-            Microsoft.UI.Xaml.Automation.AutomationProperties.SetAutomationId(unsupported, "TokenChangePinNotImplemented");
-            menu.Items.Add(unsupported);
-        }
-        if (TokenPinIdentity.FromCertificate(certificate) is not null)
-        {
-            var help = new MenuFlyoutItem { Text = Loc.Get("Token_PinChangeHelpTitle") };
-            Microsoft.UI.Xaml.Automation.AutomationProperties.SetAutomationId(help, "SignTokenPinHelp");
-            help.Click += async (_, _) =>
-            {
-                if (Current() && await TokenPinHelpDialog.ShowAsync(this, certificate))
-                    App.Current.EnsureMainWindow(activate: true).ShowTokenSettings();
-            };
-            menu.Items.Add(help);
-        }
         var pinTarget = CardPinChangeTarget.Capture(selected, UsePhone, Services.IsDemo);
         if (pinTarget is not null)
         {
@@ -247,11 +231,40 @@ public sealed partial class SignPage : Page
                     await ChangePinDialog.ShowAsync(this, pinTarget);
             };
             menu.Items.Add(change);
+            var puk = new MenuFlyoutItem { Text = Loc.Get(TokenPinMenu.NewWithPuk.TextKey), IsEnabled = false };
+            Microsoft.UI.Xaml.Automation.AutomationProperties.SetAutomationId(puk, "SignCardNewPinPuk");
+            menu.Items.Add(puk);
         }
         var reread = new MenuFlyoutItem { Text = Loc.Get("Wallet_Reread") };
         reread.Click += (_, _) => { if (Current()) Services.RereadCards(selected!.Reader); };
         menu.Items.Add(reread);
         CardDetailsButton.Flyout = menu;
+    }
+
+    /// <summary>A saved card is not in a reader: its photo and details, and its certificate.</summary>
+    private void ShowSavedActions(MenuFlyout menu, CertificateSummary certificate)
+    {
+        CardDetailsButton.Visibility = Visibility.Visible;
+        CardDetailsButton.Flyout = menu;
+        bool Current() => !UsePhone && !State.IsBusy && ShowingSaved && _carousel.Selected?.Certificate is { } live &&
+            live.Sha1 == certificate.Sha1 && live.Der.AsSpan().SequenceEqual(certificate.Der);
+        void Add(string key, string id, Func<Task> action)
+        {
+            var item = new MenuFlyoutItem { Text = Loc.Get(key) };
+            Microsoft.UI.Xaml.Automation.AutomationProperties.SetAutomationId(item, id);
+            item.Click += async (_, _) =>
+            {
+                if (!Current()) return;
+                try { await action(); }
+                catch (Exception error) { AppLog.Error(error); }
+            };
+            menu.Items.Add(item);
+        }
+        // Locked again, by time or by the computer: the same entry says Unlock again. It opens this card's details at once.
+        if (Services.IsDemo ? DemoIdentity.Person(certificate) is not null : Services.HasSavedDetails(certificate.Sha1))
+            Add(Services.IsSavedFaceOpen(certificate) ? "card_document_view" : "identity_preview_open", "SignCardDetails",
+                () => ShowDetailsAsync(new CardDetailsTarget(certificate, Saved: new SavedCard(certificate.Sha1, certificate.Der, HasPin: false, HasDetails: true))));
+        Add("cert_label_certificate_details", "SignSavedCertificate", () => TokenPinActions.ShowCertificateAsync(this, certificate));
     }
 
     private async Task ShowDetailsAsync(CardDetailsTarget? target)
@@ -508,6 +521,8 @@ public sealed partial class SignPage : Page
     /// </summary>
     private void UpdateSignButton()
     {
+        var signer = UsePhone ? (PhoneState.CanSign ? PhoneState.Certificate?.Der : null) : ShowingSaved ? null : State.Certificate?.Der;
+        foreach (var row in Files) row.Signer = signer;
         if (UsePhone && State.IsBusy && _phonePreview is null)
         {
             SignButton.IsEnabled = true;

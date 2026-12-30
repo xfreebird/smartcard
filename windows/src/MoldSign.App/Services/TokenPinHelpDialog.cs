@@ -30,7 +30,7 @@ internal static class TokenPinHelpDialog
         {
             Text(certificate.SigningLabel, "TokenPinHelpIdentity");
             Text(identity.Product + " · " + Loc.Get(identity.RoleKey), "TokenPinHelpRole");
-            Text("SHA-256 " + identity.CertificateSha256[..16], "TokenPinHelpReference");
+            Text(CertificateFingerprint.Labelled(identity.CertificateSha256), "TokenPinHelpReference");
         }
         Text(Loc.Get("Token_PinChangeHelpDetail"), "TokenPinHelpReadOnly");
         if (identity?.Family == "epass2003") Text(Loc.Get("Token_PinChangeHelpEpass"), "TokenPinHelpFamily");

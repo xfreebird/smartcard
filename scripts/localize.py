@@ -55,11 +55,20 @@ enum L10n {
     enum Key: String, CaseIterable {
 '''+cases+'''
     }
+    #if DEBUG
+    private final class BundleMarker {}
+    /// The screen tests compile these sources into a test bundle, whose main bundle is the test runner.
+    private static let resources = ProcessInfo.processInfo.environment["MSIGN_QA_NO_HARDWARE"] == "1"
+        && Bundle.main.path(forResource: "ro", ofType: "lproj") == nil ? Bundle(for: BundleMarker.self) : .main
+    #else
+    private static let resources = Bundle.main
+    #endif
+
     static func text(_ key: Key, _ arguments: CVarArg...) -> String {
         let preference = AppPreferencesStore.defaults.string(forKey: "appLanguage") ?? "system"
         let language = preference == "system" ? Locale.preferredLanguages.first : preference
         let code = language.map { String($0.prefix(2)) } ?? "ro"
-        let bundle = Bundle.main.path(forResource: code, ofType: "lproj").flatMap(Bundle.init(path:)) ?? .main
+        let bundle = resources.path(forResource: code, ofType: "lproj").flatMap(Bundle.init(path:)) ?? .main
         let template = bundle.localizedString(forKey: key.rawValue, value: nil, table: nil)
         return arguments.isEmpty ? template : String(format: template, locale: Locale(identifier: code), arguments: arguments)
     }

@@ -96,7 +96,7 @@ internal sealed class SettingsPage : StackPanel
         {
             // SavedPinsPage owns its heading. Keep the shared back action alongside it.
             back.VerticalAlignment = VerticalAlignment.Top;
-            var pins = new SavedPinsPage(vault, _notify, details => _showCard(details, false))
+            var pins = new SavedPinsPage(vault, _notify, details => _showCard(details, false), changeSaved: entry => ChangeSavedPin?.Invoke(entry))
                 { Margin = new Thickness(0, 6, 0, 0) };
             Add(new DockPanel { Children = { back, pins } });
             return;
@@ -162,7 +162,7 @@ internal sealed class SettingsPage : StackPanel
             else _notify(T("PIN-urile salvate nu sunt disponibile.", "Saved PINs are unavailable.",
                 "Сохранённые PIN-коды недоступны."));
         });
-        Category("SettingsUsbTokens", "usb", "Token_NativeTitle", detail: Get("Token_SettingsDetail"));
+        Category("SettingsUsbTokens", "key", "Token_NativeTitle", detail: Get("Token_SettingsDetail"));
     }
 
     private void Save(bool appearance = false)
@@ -430,9 +430,14 @@ internal sealed class SettingsPage : StackPanel
         });
     }
 
+    internal Func<IReadOnlyList<LegacyCertificate>>? ConnectedCards { get; set; }
+    internal Action<LegacyCertificate>? ManageTokenPin { get; set; }
+    internal Action<LegacySavedPin>? ChangeSavedPin { get; set; }
+
     internal void RefreshCard()
     {
-        if (_category == "Settings_ConnectedDevices") Refresh();
+        if (_category == "Token_NativeTitle") (_tokenPins as SavedPinsPage)?.Refresh();
+        if (_category is "Settings_ConnectedDevices" or "SettingsPins.Text") Refresh();
     }
 
     private void SelectedCard()
@@ -462,7 +467,7 @@ internal sealed class SettingsPage : StackPanel
         var validity = CardDetailsView.ValidityIssue(entry);
         var expiry = validity ?? T("Valabil până la ", "Valid until ", "Действует до ") + entry.NotAfter.ToString("d");
         var fields = Ui.Stack(holder, reader, Ui.Text(expiry, 13, validity == null ? Ui.Muted : Ui.Danger),
-            Ui.Text("SHA-256  " + entry.Sha256, 12, Ui.Muted));
+            Ui.Fingerprint(entry.Sha256, "SettingsFingerprint"));
         var actions = new WrapPanel();
         void ActionButton(string label, string id, Action click)
         {
@@ -496,7 +501,7 @@ internal sealed class SettingsPage : StackPanel
     {
         if (_preview) return;
         var question = Get("card_forget_question") + "\n\n" + CardDetailsView.Display(entry.Holder) +
-            "\nSHA-256  " + entry.Sha256;
+            "\n" + MoldSign.Desktop.CertificateFingerprint.Labelled(entry.Sha256);
         if (MessageBox.Show(Window.GetWindow(this), question, Get("card_forget"), MessageBoxButton.YesNo,
             MessageBoxImage.Question, MessageBoxResult.No) != MessageBoxResult.Yes) return;
         if (_cards.Forget(entry.Sha256)) Refresh();
@@ -513,6 +518,11 @@ internal sealed class SettingsPage : StackPanel
             _preferences.NativeTokensEnabled = _service.NativeTokensEnabled = value;
             TokenChange();
         }, Get("Token_NativeDetail")).IsEnabled = !_preview;
+        Toggle("SettingsMpassSac", Get("Token_MpassSacTitle"), !_preview && _preferences.NativeSafeNetMpass, value =>
+        {
+            _preferences.NativeSafeNetMpass = _service.SafeNetMpassEnabled = value;
+            TokenChange();
+        }, Get("Token_MpassSacDetail")).IsEnabled = !_preview;
         var help = Ui.Button(Get("Token_PinChangeHelpTitle"), () =>
         {
             if (Window.GetWindow(this) is { } owner && TokenPinHelpWindow.Show(owner)) ShowSavedTokenPins();
@@ -523,7 +533,9 @@ internal sealed class SettingsPage : StackPanel
         _tokenPins = null;
         if (!_preview && PinVault is { } vault)
         {
-            _tokenPins = new SavedPinsPage(vault, _notify, details => _showCard(details, false), tokensOnly: true) { Focusable = true };
+            _tokenPins = new SavedPinsPage(vault, _notify, details => _showCard(details, false), tokensOnly: true,
+                connected: () => ConnectedCards?.Invoke() ?? [], changePin: card => ManageTokenPin?.Invoke(card),
+                changeSaved: entry => ChangeSavedPin?.Invoke(entry)) { Focusable = true };
             AutomationProperties.SetName(_tokenPins, Get("Token_SavedPinsTitle"));
             Add(_tokenPins, 20);
         }
@@ -533,11 +545,6 @@ internal sealed class SettingsPage : StackPanel
             Note(Get("Token_SavedPinsEmpty"));
         }
         Add(Ui.Text(Get("Token_InstalledClientsSection"), 16, bold: true), 20);
-        Toggle("SettingsMpassSac", Get("Token_MpassSacTitle"), !_preview && _preferences.SafeNetMpass, value =>
-        {
-            _preferences.SafeNetMpass = _service.SafeNetMpassEnabled = value;
-            TokenChange();
-        }, Get("Token_MpassSacDetail")).IsEnabled = !_preview;
         Add(Ui.Text(T($"Pentru eToken 5110 Java sau CryptoMate64, clientul instalat ({Architecture}) primește PIN-ul la semnare. eSemnBun nu trece automat la altă metodă.",
             $"For an eToken 5110 Java or CryptoMate64, the installed client ({Architecture}) receives the PIN when signing. eSemnBun never switches methods automatically.",
             $"Для eToken 5110 Java и CryptoMate64 установленный клиент ({Architecture}) получает PIN при подписании. eSemnBun не переключает способ автоматически."), 13, Ui.Muted), 16);

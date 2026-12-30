@@ -497,8 +497,8 @@ eSemnBun</value></data>
   <data name="phone_source_phone" xml:space="preserve"><value>Telefon</value></data>
   <data name="phone_pin_on_phone" xml:space="preserve"><value>PIN-ul îl introduci pe telefon și nu ajunge niciodată pe acest computer.</value></data>
   <data name="automation_approve_phone" xml:space="preserve"><value>Cardul este pe telefon: apoi confirmă pe {0} și introdu PIN-ul acolo.</value></data>
-  <data name="phone_intro_title" xml:space="preserve"><value>Semnează cu cardul de la telefon</value></data>
-  <data name="phone_intro_body" xml:space="preserve"><value>Apropie cartea de identitate de telefon. PIN-ul îl introduci pe telefon și nu ajunge niciodată pe acest computer.</value></data>
+  <data name="phone_intro_title" xml:space="preserve"><value>Semnează cu telefonul</value></data>
+  <data name="phone_intro_body" xml:space="preserve"><value>Telefonul poate folosi un card prin NFC, un cititor de carduri sau un token USB. Introduci PIN-ul pe telefon; nu ajunge niciodată la acest computer.</value></data>
   <data name="phone_connect_action" xml:space="preserve"><value>Conectează un telefon…</value></data>
   <data name="phone_status_searching" xml:space="preserve"><value>Deschide eSemnBun pe {0}</value></data>
   <data name="phone_status_searching_hint" xml:space="preserve"><value>Ține telefonul aproape, cu aplicația deschisă.</value></data>
@@ -550,19 +550,19 @@ eSemnBun</value></data>
   <data name="Token_NativeTitle" xml:space="preserve"><value>Tokenuri USB</value></data>
   <data name="Token_NativeDetail" xml:space="preserve"><value>Activează suportul direct pentru profilurile ePass2003 și SafeNet eToken IDPrime compatibile. Alege certificatul de semnare înainte de a continua.</value></data>
   <data name="Token_SettingsDetail" xml:space="preserve"><value>Gestionează suportul pentru tokenuri USB și PIN-urile salvate.</value></data>
-  <data name="Token_PinChangeHelpTitle" xml:space="preserve"><value>Cum schimbi PIN-ul</value></data>
-  <data name="Token_PinChangeHelpDetail" xml:space="preserve"><value>Folosește programul desktop de administrare a tokenului aprobat de emitent și respectă regulile PIN ale emitentului. eSemnBun nu schimbă PIN-urile tokenurilor USB. Schimbarea PIN-ului în aplicație este disponibilă pentru carduri eID compatibile.</value></data>
-  <data name="Token_PinChangeHelpSettingsDetail" xml:space="preserve"><value>Folosește programul desktop aprobat de emitent și actualizează PIN-urile salvate pe fiecare dispozitiv.</value></data>
-  <data name="Token_PinChangeHelpEpass" xml:space="preserve"><value>Pentru ePass2003, urmează instrucțiunile emitentului pentru schimbarea PIN-ului utilizatorului.</value></data>
-  <data name="Token_PinChangeHelpSafenet" xml:space="preserve"><value>Pentru SafeNet, confirmă rolul PIN-ului folosit de certificat înainte de a-l schimba: PIN utilizator sau PIN de semnare.</value></data>
-  <data name="Token_PinChangeHelpSafenetUser" xml:space="preserve"><value>Acest certificat folosește PIN-ul utilizatorului SafeNet. Urmează instrucțiunile emitentului pentru schimbarea acestui PIN.</value></data>
-  <data name="Token_PinChangeHelpSafenetSignature" xml:space="preserve"><value>Acest certificat folosește PIN-ul de semnare SafeNet. Urmează instrucțiunile emitentului pentru schimbarea acestui PIN.</value></data>
+  <data name="Token_PinChangeHelpTitle" xml:space="preserve"><value>Ajutor pentru PIN</value></data>
+  <data name="Token_PinChangeHelpDetail" xml:space="preserve"><value>Poți schimba aici PIN-ul de utilizator al unui token ePass2003 sau SafeNet conectat la acest computer. Respectă regulile emitentului pentru PIN.</value></data>
+  <data name="Token_PinChangeHelpSettingsDetail" xml:space="preserve"><value>Ce poți schimba aici și ce rămâne la emitent.</value></data>
+  <data name="Token_PinChangeHelpEpass" xml:space="preserve"><value>ePass2003: PIN-ul nou are 8–16 cifre. Tokenul nu spune câte încercări au rămas.</value></data>
+  <data name="Token_PinChangeHelpSafenet" xml:space="preserve"><value>SafeNet: aici se schimbă PIN-ul de utilizator, cu 8–16 cifre. PIN-ul de semnătură se schimbă doar cu programul emitentului.</value></data>
+  <data name="Token_PinChangeHelpSafenetUser" xml:space="preserve"><value>Acest certificat folosește PIN-ul de utilizator SafeNet, care se poate schimba aici.</value></data>
+  <data name="Token_PinChangeHelpSafenetSignature" xml:space="preserve"><value>Acest certificat folosește PIN-ul de semnătură SafeNet. Se schimbă doar cu programul emitentului.</value></data>
   <data name="Token_PinChangeHelpLinked" xml:space="preserve"><value>Unele profiluri SafeNet leagă PIN-ul utilizatorului de PIN-ul de semnare. Confirmă cu emitentul care PIN-uri se vor schimba.</value></data>
-  <data name="Token_PinChangeHelpSaved" xml:space="preserve"><value>După schimbare, șterge intrările afectate din Setări → Carduri și dispozitive → Tokenuri USB → PIN-uri de token salvate. Fă acest lucru pe fiecare dispozitiv unde ai salvat PIN-ul. Introdu noul PIN când semnezi și salvează-l din nou dacă dorești.</value></data>
-  <data name="Token_ManageSavedPins" xml:space="preserve"><value>Gestionează PIN-urile de token salvate</value></data>
+  <data name="Token_PinChangeHelpSaved" xml:space="preserve"><value>PIN-ul salvat pe acest computer se șterge înainte de schimbare. Îl poți salva pe cel nou după aceea. Șterge-l și de pe celelalte dispozitive unde l-ai salvat.</value></data>
+  <data name="Token_ManageSavedPins" xml:space="preserve"><value>Tokenuri și PIN-uri salvate</value></data>
   <data name="Token_SupportSection" xml:space="preserve"><value>Suport pentru tokenuri USB</value></data>
-  <data name="Token_SavedPinsTitle" xml:space="preserve"><value>PIN-uri de token salvate</value></data>
-  <data name="Token_SavedPinsEmpty" xml:space="preserve"><value>Nu există PIN-uri de token salvate. Salvează un PIN după o semnare reușită.</value></data>
+  <data name="Token_SavedPinsTitle" xml:space="preserve"><value>Tokenuri USB și PIN-uri salvate</value></data>
+  <data name="Token_SavedPinsEmpty" xml:space="preserve"><value>Niciun token USB încă. Conectează un token și îl vei vedea aici; PIN-ul lui se poate salva după o semnătură reușită.</value></data>
   <data name="Token_InstalledClientsSection" xml:space="preserve"><value>Software client instalat</value></data>
   <data name="Token_SigningCertificates" xml:space="preserve"><value>Certificate de semnare</value></data>
   <data name="Token_ChooseCertificate" xml:space="preserve"><value>Alege certificatul de semnare</value></data>
@@ -575,8 +575,8 @@ eSemnBun</value></data>
   <data name="Token_SafenetSignaturePinSingle" xml:space="preserve"><value>Această cheie semnează câte un document pe rând.</value></data>
   <data name="Token_SafenetClientTitle" xml:space="preserve"><value>SafeNet Authentication Client</value></data>
   <data name="Token_SafenetClientDetail" xml:space="preserve"><value>Pentru modelul original eToken 5110 Java. Pentru IDPrime folosește suportul USB integrat.</value></data>
-  <data name="Token_MpassSacTitle" xml:space="preserve"><value>MPass cu programul SafeNet instalat</value></data>
-  <data name="Token_MpassSacDetail" xml:space="preserve"><value>Pentru autentificarea în MPass cu un IDPrime MD 940 compatibil, instalează SafeNet Authentication Client recomandat de emitent și activează tokenurile USB. Poți salva separat PIN-ul clientului după o semnătură verificată. Fiecare autentificare necesită în continuare confirmare și deblocare protejată. Semnarea PDF rămâne nativă.</value></data>
+  <data name="Token_MpassSacTitle" xml:space="preserve"><value>Autentificare MPass cu SafeNet</value></data>
+  <data name="Token_MpassSacDetail" xml:space="preserve"><value>Funcționează fără alt program. Se folosește doar pentru autentificarea MPass, iar fiecare autentificare cere aprobarea ta.</value></data>
   <data name="Token_MpassSacPinSource" xml:space="preserve"><value>MPass folosește SafeNet Authentication Client. Confirmă ce PIN solicită clientul înainte de a continua. PIN-ul salvat este separat de PIN-urile pentru semnarea nativă. Fiecare autentificare necesită o nouă confirmare și deblocare protejată când folosești PIN-ul salvat. Autorizarea site-ului nu se aplică.</value></data>
   <data name="Token_MpassSacPinLabel" xml:space="preserve"><value>PIN pentru SafeNet Authentication Client</value></data>
   <data name="Token_MpassSacPinHint" xml:space="preserve"><value>Introdu 4–16 cifre. PIN-ul poate fi diferit de cel folosit la semnarea PDF-urilor. Dacă nu ești sigur, anulează. Un PIN greșit consumă o încercare.</value></data>
@@ -856,7 +856,7 @@ eSemnBun</value></data>
   <data name="Token_SignaturePin" xml:space="preserve"><value>PIN de semnare</value></data>
   <data name="Token_SavedPin" xml:space="preserve"><value>PIN salvat · Windows Hello</value></data>
   <data name="Token_SavedPinReference" xml:space="preserve"><value>SHA-256 certificat {0}</value></data>
-  <data name="Token_PinSaveHint" xml:space="preserve"><value>Introdu PIN-ul existent al acestui token. Se salvează doar pe acest dispozitiv, după o semnătură verificată, și necesită Windows Hello la semnare. Această acțiune nu schimbă PIN-ul tokenului.</value></data>
+  <data name="Token_PinSaveHint" xml:space="preserve"><value>Se păstrează pe acest dispozitiv, protejat de Windows Hello, după ce tokenul acceptă PIN-ul.</value></data>
   <data name="Pin_Description" xml:space="preserve"><value>Introdu 4–8 cifre. Un PIN incorect consumă o încercare.</value></data>
   <data name="Pin_FormatError" xml:space="preserve"><value>Verifică formatul PIN-ului indicat mai sus. Niciun PIN nu a fost trimis.</value></data>
   <data name="token_options" xml:space="preserve"><value>Opțiuni pentru token</value></data>
@@ -865,11 +865,56 @@ eSemnBun</value></data>
   <data name="Token_PinStorageUnavailable" xml:space="preserve"><value>Stocarea securizată a PIN-ului nu este disponibilă. Introdu PIN-ul pentru această solicitare; nu va fi salvat.</value></data>
   <data name="Token_DownloadSafeNet" xml:space="preserve"><value>Descărcări SafeNet · GlobalSign</value></data>
   <data name="Token_DownloadCryptoMate" xml:space="preserve"><value>Descărcări CryptoMate64 · STISC</value></data>
-  <data name="Token_PinChangeNotImplemented" xml:space="preserve"><value>Schimbă PIN-ul — Neimplementat</value></data>
   <data name="Token_PinScopeNative" xml:space="preserve"><value>Semnare integrată</value></data>
   <data name="Token_PinScopeClient" xml:space="preserve"><value>Client instalat</value></data>
   <data name="Token_DeviceOptions" xml:space="preserve"><value>Opțiuni dispozitiv</value></data>
   <data name="Token_ConnectedDevicesTitle" xml:space="preserve"><value>Tokenuri USB conectate</value></data>
   <data name="Token_ConnectedDevicesEmpty" xml:space="preserve"><value>Conectează un token USB pentru a-l vedea aici.</value></data>
   <data name="Token_PinNotChecked" xml:space="preserve"><value>Neverificat</value></data>
+  <data name="Token_ActionChangePin" xml:space="preserve"><value>Schimbă PIN-ul tokenului USB…</value></data>
+  <data name="Token_ActionNewPinPuk" xml:space="preserve"><value>PIN nou cu PUK — Neimplementat</value></data>
+  <data name="Token_ActionSavePin" xml:space="preserve"><value>Salvează PIN-ul…</value></data>
+  <data name="Token_ActionDeletePin" xml:space="preserve"><value>Șterge PIN-ul salvat</value></data>
+  <data name="Token_SignaturePinNoChange" xml:space="preserve"><value>PIN-ul de semnătură nu poate fi schimbat aici.</value></data>
+  <data name="Token_ConnectToChange" xml:space="preserve"><value>Conectează tokenul pentru a-i schimba PIN-ul.</value></data>
+  <data name="Token_SaveExplain" xml:space="preserve"><value>PIN-ul se salvează la următoarea semnătură, după ce tokenul îl acceptă. Opțiunea de memorare va fi deja bifată. Aici nu se trimite niciun PIN.</value></data>
+  <data name="Pin_Show" xml:space="preserve"><value>Arată</value></data>
+  <data name="Pin_Hide" xml:space="preserve"><value>Ascunde</value></data>
+  <data name="TokenChange_Title" xml:space="preserve"><value>Schimbă PIN-ul tokenului USB</value></data>
+  <data name="TokenChange_Submit" xml:space="preserve"><value>Schimbă PIN-ul</value></data>
+  <data name="TokenChange_Current" xml:space="preserve"><value>PIN-ul actual</value></data>
+  <data name="TokenChange_New" xml:space="preserve"><value>PIN-ul nou</value></data>
+  <data name="TokenChange_Repeat" xml:space="preserve"><value>Repetă PIN-ul nou</value></data>
+  <data name="TokenChange_RuleFormat" xml:space="preserve"><value>8–16 cifre</value></data>
+  <data name="TokenChange_RuleDifferent" xml:space="preserve"><value>Diferit de cel actual</value></data>
+  <data name="TokenChange_RuleMatch" xml:space="preserve"><value>Ambele coincid</value></data>
+  <data name="TokenChange_Shared" xml:space="preserve"><value>Se schimbă pentru toate certificatele de pe acest token care folosesc PIN-ul. PIN-ul se trimite o singură dată.</value></data>
+  <data name="TokenChange_AttemptsUpTo" xml:space="preserve"><value>Cel mult {0} încercări; tokenul nu spune câte au rămas.</value></data>
+  <data name="TokenChange_TooFew" xml:space="preserve"><value>Au rămas prea puține încercări pentru a schimba PIN-ul în siguranță. Nu s-a trimis niciun PIN.</value></data>
+  <data name="TokenChange_StepCard" xml:space="preserve"><value>Se verifică tokenul…</value></data>
+  <data name="TokenChange_StepStatus" xml:space="preserve"><value>Se citesc încercările rămase…</value></data>
+  <data name="TokenChange_StepChanging" xml:space="preserve"><value>Se schimbă PIN-ul. Nu scoate tokenul…</value></data>
+  <data name="TokenChange_Wrong" xml:space="preserve"><value>PIN-ul actual este greșit. Nu s-a schimbat nimic. Încercări rămase: {0}</value></data>
+  <data name="TokenChange_WrongNoCount" xml:space="preserve"><value>PIN-ul actual este greșit. Nu s-a schimbat nimic. S-a consumat o încercare.</value></data>
+  <data name="TokenChange_Blocked" xml:space="preserve"><value>PIN-ul tokenului este blocat. Contactează emitentul tokenului.</value></data>
+  <data name="TokenChange_Unknown" xml:space="preserve"><value>Nu se știe dacă PIN-ul s-a schimbat. Oprește-te și verifică tokenul înainte de altă încercare.</value></data>
+  <data name="TokenChange_Refused" xml:space="preserve"><value>Tokenul nu a acceptat PIN-ul nou. PIN-ul actual a rămas valabil. Alege alt PIN nou.</value></data>
+  <data name="TokenChange_SavedNotDeleted" xml:space="preserve"><value>PIN-ul salvat nu a putut fi șters, așa că nu s-a trimis niciun PIN. Șterge-l din Setări și încearcă din nou.</value></data>
+  <data name="TokenChange_CardChanged" xml:space="preserve"><value>Tokenul a fost scos sau înlocuit. Nu s-a trimis niciun PIN. Conectează-l și deschide din nou schimbarea PIN-ului.</value></data>
+  <data name="TokenChange_Stopped" xml:space="preserve"><value>Oprit înainte de trimiterea PIN-ului. Nu s-a schimbat nimic.</value></data>
+  <data name="TokenChange_NoPostcheck" xml:space="preserve"><value>Tokenul a confirmat schimbarea, dar nu a răspuns la verificarea de după ea.</value></data>
+  <data name="TokenChange_SaveNew" xml:space="preserve"><value>Salvează PIN-ul nou pe acest dispozitiv</value></data>
+  <data name="TokenChange_SaveNewDone" xml:space="preserve"><value>PIN-ul nou a fost salvat pe acest dispozitiv.</value></data>
+  <data name="TokenChange_SaveNewFailed" xml:space="preserve"><value>PIN-ul nou nu a putut fi salvat. Pe token este schimbat.</value></data>
+  <data name="Token_PinSavedLabel" xml:space="preserve"><value>PIN salvat</value></data>
+  <data name="Token_PinNotSavedLabel" xml:space="preserve"><value>PIN nesalvat</value></data>
+  <data name="Token_ConnectedLabel" xml:space="preserve"><value>Conectat</value></data>
+  <data name="Token_MoreDetails" xml:space="preserve"><value>Detalii tehnice</value></data>
+  <data name="Token_ActionChangeSavedPin" xml:space="preserve"><value>Schimbă PIN-ul salvat…</value></data>
+  <data name="SavedPin_ChangeTitle" xml:space="preserve"><value>Schimbă PIN-ul salvat</value></data>
+  <data name="Token_ActionChangePinDetail" xml:space="preserve"><value>Schimbă PIN-ul din interiorul tokenului.</value></data>
+  <data name="Token_ActionChangeSavedPinDetail" xml:space="preserve"><value>Înlocuiește doar PIN-ul păstrat pe acest dispozitiv.</value></data>
+  <data name="file_signatures_existing" xml:space="preserve"><value>Semnat deja</value></data>
+  <data name="file_signed_by_you" xml:space="preserve"><value>Ai semnat deja acest document.</value></data>
+  <data name="file_signatures_all" xml:space="preserve"><value>Arată toate semnăturile ({0})</value></data>
 </root>

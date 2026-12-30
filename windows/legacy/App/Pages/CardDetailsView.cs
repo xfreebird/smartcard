@@ -28,7 +28,7 @@ internal sealed class CardDetailsView : StackPanel
         fields.Children.Add(Field("Valabil", issue == null ? dates : dates + " · " + issue,
             color: issue == null ? Ui.Ink : Ui.Danger));
         fields.Children.Add(Field("Număr de serie", details.SerialNumber, mono: true));
-        fields.Children.Add(Field("SHA-256", details.Sha256, mono: true));
+        fields.Children.Add(Field("SHA-256", MoldSign.Desktop.CertificateFingerprint.Full(details.Sha256), mono: true));
         fields.Children.Add(Field("SHA-1", details.Sha1, mono: true));
         var subject = Local("Subiect", "Subject", "Субъект");
         fields.Children.Add(new Expander
@@ -48,6 +48,11 @@ internal sealed class CardDetailsView : StackPanel
         AddAction(Local("Exportă certificatul", "Export certificate", "Экспорт сертификата"),
             "ExportCertificate", () => Export(details));
         if (connected && managePin != null) AddAction(TextCatalog.Get("PinChange_Title"), "ChangePinButton", managePin);
+        if (connected && managePin != null)
+        {
+            AddAction(TextCatalog.Get(MoldSign.Desktop.TokenPinMenu.NewWithPuk.TextKey), "NewPinPukButton", () => { });
+            ((Button)actions.Children[actions.Children.Count - 1]).IsEnabled = false;
+        }
         if (connected && save != null)
             AddAction(Local("Salvează cardul", "Save card", "Сохранить карту"), "SaveCard", save);
         if (forget != null) AddAction("Uită cardul", "ForgetCard", forget);

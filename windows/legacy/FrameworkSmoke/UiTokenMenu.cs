@@ -70,15 +70,128 @@ internal static partial class Program
                             throw new InvalidOperationException();
                         options.RaiseEvent(new RoutedEventArgs(ButtonBase.ClickEvent, options));
                         var menu = options.ContextMenu ?? throw new InvalidOperationException();
-                        var stub = menu.Items.OfType<MenuItem>().Single(i => AutomationProperties.GetAutomationId(i) == "TokenChangePinNotImplemented");
-                        if (!menu.IsOpen || stub.IsEnabled || (string)stub.Header != TextCatalog.Get("Token_PinChangeNotImplemented"))
+                        var native = family is TokenFamily.EPass2003 or TokenFamily.IdPrime;
+                        var pinItems = menu.Items.OfType<MenuItem>().Where(i => AutomationProperties.GetAutomationId(i).StartsWith("TokenPin", StringComparison.Ordinal)).ToArray();
+                        if (!menu.IsOpen || !pinItems.Select(AutomationProperties.GetAutomationId).SequenceEqual(native
+                                ? new[] { "TokenPinChange", "TokenPinNewWithPuk", "TokenPinSave", "TokenPinHelp" } : []))
                             throw new InvalidOperationException();
+                        if (native && (!pinItems[0].IsEnabled || pinItems[1].IsEnabled || !pinItems[2].IsEnabled ||
+                            (string)pinItems[0].Header != TextCatalog.Get("Token_ActionChangePin") ||
+                            (string)pinItems[1].Header != TextCatalog.Get("Token_ActionNewPinPuk"))) throw new InvalidOperationException();
                         CaptureForm(owner, "legacy-token-menu-" + stage.ToLowerInvariant());
+                        CaptureElement(menu, "legacy-token-menu-open-" + stage.ToLowerInvariant());
                         // A replaced card cannot reopen the removed token's menu.
                         wallet.Update([], TextCatalog.Get("Status_NoCard"));
                         options.RaiseEvent(new RoutedEventArgs(ButtonBase.ClickEvent, options));
                         if (menu.IsOpen || forbidden != 0) throw new InvalidOperationException();
-                        Console.WriteLine("TOKEN_MENU " + stage + " ON_FACE STUB_DISABLED IDENTITY_BOUND NO_DEVICE_ACCESS");
+                        Console.WriteLine("TOKEN_MENU " + stage + " ON_FACE CHANGE_PUK_STUB_SAVE_HELP IDENTITY_BOUND NO_DEVICE_ACCESS");
+                    }
+                    // Nothing under the wallet moves between no card, an ID card, a token, a saved card and several of them.
+                    foreach (var language in new[] { "ro", "en", "ru" })
+                    {
+                        stage = "NO_JUMP_" + language;
+                        TextCatalog.Use(language);
+                        owner.Width = 760;
+                        LegacyCertificate Card(TokenFamily? family)
+                        {
+                            var cert = new LegacyCertificate("Fictional " + (family?.ToString() ?? "reader"), [], der, null);
+                            typeof(LegacyCertificate).GetField("<Family>k__BackingField", BindingFlags.Instance | BindingFlags.NonPublic)!.SetValue(cert, family);
+                            return cert;
+                        }
+                        using var page = new SigningPage(owner, service, () => [],
+                            new AppPreferences { Language = language, OutputDirectory = folder }, DocumentHistory.InMemory(),
+                            new LegacyCardStore(null, _ => throw Forbidden(), _ => throw Forbidden()),
+                            true, _ => { }, _ => { }, _ => { }, _ => { }, _ => { });
+                        owner.Content = page;
+                        var wallet = Descendants<CardWalletView>(page).Single();
+                        var row = (FrameworkElement)VisualTreeHelper.GetParent(Elements<Button>(page, "SignCardOptions").Single());
+                        LegacyCertificate eid = Card(null), token = Card(TokenFamily.EPass2003), second = Card(TokenFamily.IdPrime);
+                        var tops = new List<double>();
+                        async Task Measure(string name)
+                        {
+                            typeof(SigningPage).GetMethod("UpdateStatus", BindingFlags.Instance | BindingFlags.NonPublic)!.Invoke(page, null);
+                            owner.UpdateLayout();
+                            await Task.Delay(30);
+                            tops.Add(row.TransformToAncestor(page).Transform(new Point(0, row.ActualHeight)).Y);
+                            CaptureForm(owner, "legacy-sign-" + name + "-" + language);
+                        }
+                        wallet.Update([], TextCatalog.Get("Status_NoReader")); await Measure("empty");
+                        wallet.Update([], TextCatalog.Get("Status_Reading"), busy: true); await Measure("reading");
+                        wallet.Update([eid], ""); await Measure("card");
+                        wallet.Update([token], ""); await Measure("token");
+                        wallet.Update([], "", saved: [eid.Details]); await Measure("saved");
+                        wallet.Update([token, second, eid], ""); await Measure("choose");
+                        if (!wallet.Select(second)) throw new InvalidOperationException();
+                        await Measure("second");
+                        if (!wallet.Select(eid)) throw new InvalidOperationException();
+                        await Measure("third");
+                        Console.WriteLine("SIGN_ROW_BOTTOM " + language + " " + string.Join(" ", tops.Select(y => y.ToString("F1", System.Globalization.CultureInfo.InvariantCulture))));
+                        if (tops.Max() - tops.Min() > 0.5) throw new InvalidOperationException();
+                    }
+                    // Who already signed: under the choices for the new signature; a row opens that signature's details.
+                    var contract = Path.Combine(folder, "Contract.pdf");
+                    File.WriteAllText(contract, "%PDF-1.7 fictional");
+                    foreach (var dark in new[] { false, true })
+                    foreach (var language in new[] { "ro", "en", "ru" })
+                    {
+                        stage = "EXISTING_" + language + (dark ? "_DARK" : "");
+                        TextCatalog.Use(language);
+                        Ui.ApplyTheme(dark);
+                        owner.Background = Ui.Canvas;
+                        owner.Width = 760;
+                        owner.Height = 900;
+                        var eid = new LegacyCertificate("Fictional reader", [], der, null);
+                        using var page = new SigningPage(owner, service, () => [],
+                            new AppPreferences { Language = language, OutputDirectory = folder }, DocumentHistory.InMemory(),
+                            new LegacyCardStore(null, _ => throw Forbidden(), _ => throw Forbidden()),
+                            true, _ => { }, _ => { }, _ => { }, _ => { }, _ => { });
+                        owner.Content = page;
+                        Descendants<CardWalletView>(page).Single().Update([eid], "");
+                        page.AddDocuments([contract]);
+                        var row = ((System.Collections.IEnumerable)typeof(SigningPage).GetField("_files", BindingFlags.Instance | BindingFlags.NonPublic)!.GetValue(page)!).Cast<object>().Single();
+                        void Render(IReadOnlyList<VerificationReport> reports)
+                        {
+                            row.GetType().GetField("Reports", BindingFlags.Instance | BindingFlags.NonPublic)!.SetValue(row, reports);
+                            typeof(SigningPage).GetMethod("RenderQueue", BindingFlags.Instance | BindingFlags.NonPublic)!.Invoke(page, null);
+                            owner.UpdateLayout();
+                        }
+                        VerificationReport Signed(int index, bool valid = true, bool mine = false) => new()
+                        {
+                            Kind = "PAdES", Name = "Signature" + index, Level = "PAdES-B-T", Signer = "FICTIONAL SIGNER " + index, ContentIntact = valid,
+                            SignatureValid = true, ChainTrusted = true, TimestampImprintValid = true, SigningTime = $"2026-12-1{index}T09:15:00Z",
+                            TimestampTime = $"2026-12-1{index}T09:15:02Z",
+                            CertificateDetails = new Dictionary<string, string> { ["Subject · Organization"] = "Exemplu de Companie SRL 1000000000000",
+                                ["SHA-256 fingerprint"] = mine ? eid.Sha256 : new string('0', 64) }
+                        };
+                        int Rows() => Enumerable.Range(1, 9).Count(i => Elements<Button>(page, "SignExistingSigner" + i).Any());
+                        bool You() => Elements<TextBlock>(page, "SignExistingYou").Any();
+                        Render([]);
+                        if (Rows() != 0 || Elements<TextBlock>(page, "SignExistingSignatures").Single().Text != TextCatalog.Get("file_no_signature")) throw new InvalidOperationException();
+                        Render([Signed(1), Signed(2, valid: false), Signed(3), Signed(4), Signed(5, mine: true)]);
+                        if (Rows() != 3 || !You() || !Elements<Button>(page, "SignExistingSigner2").Any() || !Elements<Button>(page, "SignExistingSigner5").Any() ||
+                            Descendants<TextBlock>(page).Any(t => t.Text.Contains("1000000000000"))) throw new InvalidOperationException();
+                        CaptureForm(owner, "legacy-existing-signatures-" + language + (dark ? "-dark" : ""));
+                        var details = DetailsAsync();
+                        Elements<Button>(page, "SignExistingSigner2").Single().RaiseEvent(new RoutedEventArgs(ButtonBase.ClickEvent));
+                        if (!await details) throw new InvalidOperationException();
+                        Elements<Button>(page, "SignExistingAll").Single().RaiseEvent(new RoutedEventArgs(ButtonBase.ClickEvent));
+                        owner.UpdateLayout();
+                        if (Rows() != 5 || Elements<Button>(page, "SignExistingAll").Any()) throw new InvalidOperationException();
+                        // Another person's card is chosen: the note goes.
+                        Render([Signed(1)]);
+                        if (Rows() != 1 || You()) throw new InvalidOperationException();
+                        async Task<bool> DetailsAsync()
+                        {
+                            await Task.Delay(100);
+                            var modal = owner.OwnedWindows.OfType<Window>().Single();
+                            try
+                            {
+                                CaptureForm(modal, "legacy-existing-details-" + language + (dark ? "-dark" : ""));
+                                return AutomationProperties.GetAutomationId(modal) == "SignatureDetailsDialog" &&
+                                    Descendants<TextBox>(modal).Any(t => t.Text == "FICTIONAL SIGNER 2");
+                            }
+                            finally { modal.Close(); }
+                        }
                     }
                     passed = forbidden == 0;
                 }
@@ -86,7 +199,7 @@ internal static partial class Program
                 finally { app.Shutdown(passed ? 0 : 1); }
             };
             if (app.Run(owner) != 0 || !passed) throw new InvalidOperationException();
-            Console.WriteLine("APP_UI_TOKEN_MENU PASS THREE_LANGUAGES FOUR_FAMILIES TWO_WIDTHS NO_DEVICE_OR_PROTECTED_ACCESS");
+            Console.WriteLine("APP_UI_TOKEN_MENU PASS THREE_LANGUAGES FOUR_FAMILIES TWO_WIDTHS NO_JUMP EXISTING_SIGNERS NO_DEVICE_OR_PROTECTED_ACCESS");
             return 0;
         }
         catch (Exception) { Console.Error.WriteLine("APP_UI_TOKEN_MENU FAIL " + stage); return 1; }

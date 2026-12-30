@@ -887,14 +887,15 @@ public final class MoldSignServer {
             request.batchSession = nil
             request.certificateHolder = token.holder
             let sha256 = xadesAlgorithm.map { ["SHA-256", "SHA256"].contains($0.uppercased()) } ?? true
-            #if os(iOS)
-            // iOS has the native USB reader only. Never suggest installing a desktop extension.
-            if mpassLogin, family == .idPrime { throw IDPrimeMPassError.mobileUnsupported }
-            #endif
             let selection: IDPrimeMPassSelection?
             var nativeIDPrimeMPass = false
             if mpassLogin, family == .idPrime, !token.usesSignaturePIN {
+                #if os(iOS)
+                // iOS has the native USB reader only. Never suggest installing a desktop client.
+                guard bridgeSigningService.safeNetMPassEnabled else { throw IDPrimeMPassError.mobileUnsupported }
+                #else
                 guard bridgeSigningService.safeNetMPassEnabled else { throw IDPrimeMPassError.unavailable }
+                #endif
                 if bridgeSigningService.prefersInstalledIDPrimeMPass, bridgeSigningService.idPrimeMPassProvider != nil {
                     selection = try bridgeSigningService.prepareIDPrimeMPass(reader: entry.reader, certificate: token.der)
                     request.usesIDPrimeMPassProvider = true

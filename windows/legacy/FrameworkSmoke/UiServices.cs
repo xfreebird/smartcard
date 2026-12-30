@@ -98,7 +98,7 @@ internal static partial class Program
                     await Review();
                     success = true;
                 }
-                catch (Exception) { success = false; }
+                catch (Exception error) { Console.Error.WriteLine(error.GetType().Name + " " + error.StackTrace); success = false; }
                 finally { if (!app.Dispatcher.HasShutdownStarted) app.Shutdown(success ? 0 : 1); }
             };
             Directory.CreateDirectory(_folder);
@@ -264,6 +264,23 @@ internal static partial class Program
                 controller.SetWanted(false);
                 Check(!radio.Running && controller.Capture() == null);
             }
+            Stage = "PHONE_INTRO";
+            foreach (var dark in new[] { false, true })
+            {
+                // Before a phone is connected the choice says that the phone can use a card or a USB token.
+                using var none = new PairingStore();
+                Ui.ApplyTheme(dark);
+                _owner.Background = Ui.Canvas;
+                using var controller = new PhoneController(_owner, () => { }, _ => failures++, (_, _) => new PhoneSignerComputer(none,
+                    () => new Radio(), "Fixture", new DispatcherSynchronizationContext(_owner.Dispatcher)));
+                _owner.Content = controller.Panel;
+                controller.SetWanted(true);
+                await Until(() => Tree<TextBlock>(controller.Panel).Any(text => text.Text == TextCatalog.Get("phone_intro_body")));
+                CaptureForm(_owner, "legacy-phone-intro" + (dark ? "-dark" : ""));
+                controller.SetWanted(false);
+            }
+            Ui.ApplyTheme(false);
+            _owner.Background = Ui.Canvas;
             Check(failures == 0);
             _owner.Content = null;
         }
@@ -367,7 +384,7 @@ internal static partial class Program
                         {
                             var preview = One<PdfPreview>(dialog);
                             await Until(() => preview.IsReady);
-                            Check(hash.Text.Contains(requests[index].Hash) && hash.Text.Contains(_signer.Sha256) && hash.Text.Contains(review));
+                            Check(hash.Text.Contains(requests[index].Hash) && hash.Text.Contains(MoldSign.Desktop.CertificateFingerprint.Full(_signer.Sha256)) && hash.Text.Contains(review));
                             Check(name.Text == names[index]);
                         }
                         await Rendered(0);

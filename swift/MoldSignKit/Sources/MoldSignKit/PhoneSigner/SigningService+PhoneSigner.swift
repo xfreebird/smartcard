@@ -6,20 +6,22 @@ import Foundation
 extension SigningService {
     /// Phone side: one card signature for a paired computer. The card's exact certificate is compared
     /// before VERIFY, the PIN is sent once, and the result is checked against that certificate before it
-    /// is returned. Same card order as the browser-bridge signature (docs/09 §3.1b).
+    /// is returned. `mpassLogin` is `PhoneSignerSignRequest.isMPassLogin`: only then a SafeNet user key signs SHA-1.
+    /// Same card order as the browser-bridge signature (docs/09 §3.1b).
     public func signDigestInfo(_ digestInfo: Data, pin: String, reader: String? = nil, expectedCertificateDER: Data,
                                expectedEPass2003: Bool = false, expectedIDPrime: Bool = false,
-                               expectedSignaturePIN: Bool = false,
+                               expectedSignaturePIN: Bool = false, mpassLogin: Bool = false,
                                progress: ((Step) -> Void)? = nil) throws -> Data {
         guard let algorithm = PhoneSignerDigestPolicy.algorithm(of: digestInfo),
-              !expectedIDPrime || algorithm == .sha256 else {
+              !expectedIDPrime || algorithm == .sha256 || mpassLogin && !expectedSignaturePIN && safeNetMPassEnabled else {
             throw PhoneSignerFailure(.invalidRequest)
         }
+        let nativeMPass = mpassLogin && expectedIDPrime && algorithm == .sha1
         let route = try Route(ePass2003: expectedEPass2003, idPrime: expectedIDPrime)
         return try withCredential(reader: reader, route: route, progress: progress) { credential in
             let signature = try credential.withSignature(expectedDER: expectedCertificateDER,
                                                           expectedSignaturePIN: expectedSignaturePIN,
-                                                          askingPIN: { _ in pin }, progress: progress) { _, sign in
+                                                          askingPIN: { _ in pin }, progress: progress, idPrimeMPassSHA1: nativeMPass) { _, sign in
                 try sign(digestInfo)
             }
             guard PhoneSignerDigestPolicy.verify(signature: signature, digestInfo: digestInfo,

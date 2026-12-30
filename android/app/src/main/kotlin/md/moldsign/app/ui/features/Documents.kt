@@ -85,6 +85,7 @@ import md.moldsign.app.R
 import md.moldsign.app.application.SignItem
 import md.moldsign.app.presentation.errorText
 import md.moldsign.app.ui.theme.Tokens
+import md.moldsign.core.CertificateSummary
 import md.moldsign.core.SignFormat
 
 /**
@@ -159,6 +160,8 @@ fun DocumentList(
     onStamp: (SignItem) -> Unit = {},
     onBatchStamp: (SignItem) -> Unit = {},
     onRemoveGroup: () -> Unit,
+    /** Who is about to sign. */
+    certificate: CertificateSummary? = null,
 ) {
     val grouped = LocalConfiguration.current.screenWidthDp < 600 && items.size > 1
     var stackExpanded by rememberSaveable { mutableStateOf(false) }
@@ -259,7 +262,7 @@ fun DocumentList(
             DocumentRow(item.doc, item.format, { onFormat(item, it) }, { onRemove(item) },
                 summary = listOfNotNull(item.format.displayLabel(), stampSummary).joinToString(" · "),
                 onStamp = if (item.format == SignFormat.PadesT) ({ onStamp(item) }) else null,
-                hasStamp = item.stamp != null, optionsEnabled = retryEnabled, stampSummary = stampSummary)
+                hasStamp = item.stamp != null, optionsEnabled = retryEnabled, stampSummary = stampSummary, certificate = certificate)
                 }
             }
             item.error?.let { error ->
@@ -283,7 +286,7 @@ fun DocumentList(
 
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
-fun DocumentRow(doc: PickedDocument, format: SignFormat?, onFormat: ((SignFormat) -> Unit)?, onRemove: () -> Unit, summary: String? = null, onStamp: (() -> Unit)? = null, hasStamp: Boolean = false, optionsEnabled: Boolean = true, stampSummary: String? = null) {
+fun DocumentRow(doc: PickedDocument, format: SignFormat?, onFormat: ((SignFormat) -> Unit)?, onRemove: () -> Unit, summary: String? = null, onStamp: (() -> Unit)? = null, hasStamp: Boolean = false, optionsEnabled: Boolean = true, stampSummary: String? = null, certificate: CertificateSummary? = null) {
     var optionsOpen by remember { mutableStateOf(false) }
     val context = LocalContext.current
     val fileActions: @Composable () -> Unit = {
@@ -325,16 +328,17 @@ fun DocumentRow(doc: PickedDocument, format: SignFormat?, onFormat: ((SignFormat
                         style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                     fileActions()
                 }
-                if (doc.isPdf) ExistingPdfSignatures(doc)
                 FlowRow(Modifier.padding(start = 28.dp, end = 4.dp), horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
                     SelectionTag(format.displayLabel(), if (format == SignFormat.PadesT) Icons.Outlined.PictureAsPdf else Icons.Outlined.Description)
                     stampSummary?.let { SelectionTag(it, Icons.Outlined.Draw, stamp = true, active = hasStamp) }
                 }
+                if (doc.isPdf) Box(Modifier.padding(end = 4.dp)) { ExistingPdfSignatures(doc, certificate) }
             }
         }
     } else {
+    Column(Modifier.padding(4.dp).border(1.dp,MaterialTheme.colorScheme.outlineVariant,RoundedCornerShape(12.dp)).clip(RoundedCornerShape(12.dp))
+        .background(MaterialTheme.colorScheme.surfaceContainerLow)) {
     ListItem(
-        modifier=Modifier.padding(4.dp).border(1.dp,MaterialTheme.colorScheme.outlineVariant,RoundedCornerShape(12.dp)).clip(RoundedCornerShape(12.dp)),
         leadingContent = {
             Icon(
                 if (doc.isPdf) Icons.Outlined.PictureAsPdf else if (doc.mime?.contains("xml") == true) Icons.Outlined.Description else Icons.AutoMirrored.Outlined.InsertDriveFile,
@@ -346,7 +350,6 @@ fun DocumentRow(doc: PickedDocument, format: SignFormat?, onFormat: ((SignFormat
         supportingContent = {
             Column {
                 if (doc.size >= 0) Text(Formatter.formatShortFileSize(context, doc.size))
-                if (format != null && doc.isPdf) ExistingPdfSignatures(doc)
                 if (format != null) FlowRow(horizontalArrangement=Arrangement.spacedBy(6.dp), verticalArrangement=Arrangement.spacedBy(4.dp)) {
                     SelectionTag(format.displayLabel(), if(format==SignFormat.PadesT) Icons.Outlined.PictureAsPdf else Icons.Outlined.Description)
                     stampSummary?.let { SelectionTag(it,Icons.Outlined.Draw,stamp=true,active=hasStamp) }
@@ -356,6 +359,8 @@ fun DocumentRow(doc: PickedDocument, format: SignFormat?, onFormat: ((SignFormat
         trailingContent = fileActions,
         colors = ListItemDefaults.colors(containerColor = MaterialTheme.colorScheme.surfaceContainerLow),
     )
+    if (format != null && doc.isPdf) Box(Modifier.padding(start = 16.dp, end = 16.dp, bottom = 8.dp)) { ExistingPdfSignatures(doc, certificate) }
+    }
     }
 }
 

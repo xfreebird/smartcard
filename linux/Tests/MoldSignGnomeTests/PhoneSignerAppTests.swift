@@ -205,7 +205,7 @@ final class PhoneSignerAppTests: GnomeTestCase {
         XCTAssertNil(intro.face)
         XCTAssertTrue(intro.offersConnect)
         XCTAssertFalse(intro.offersOptions)
-        XCTAssertEqual(intro.title, "Sign with the card on your phone")
+        XCTAssertEqual(intro.title, "Sign with your phone")
 
         let searching = PhonePanelContent(panel: PhoneSignerPanel(kind: .searching, phone: "Pixel"), stage: nil, busy: false)
         XCTAssertNil(searching.face)
@@ -221,7 +221,7 @@ final class PhoneSignerAppTests: GnomeTestCase {
 
         let choose = PhonePanelContent(panel: PhoneSignerPanel(kind: .chooseCard, phone: "Pixel"), stage: nil, busy: false)
         XCTAssertNil(choose.face)
-        XCTAssertEqual(choose.title, "Choose the card on the phone")
+        XCTAssertEqual(choose.title, "Choose the card or token on the phone")
         XCTAssertEqual(choose.placeholderStatus, "Pixel is connected")
         XCTAssertEqual(choose.indicator, .light(.ready))
 

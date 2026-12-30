@@ -71,7 +71,7 @@ class SigningBridgeRoutesTest {
 
         override fun signDigestInfo(
             digestInfo: ByteArray, documentName: String, consent: Consent,
-            requester: String?, reader: String?, expectedCertificateSha1: String?,
+            requester: String?, reader: String?, expectedCertificateSha1: String?, mpassLogin: Boolean,
         ): RawSignature = TODO("unused")
 
         override fun verify(file: Document, detachedDocuments: List<Document>): List<ValidationReport> = TODO("unused")

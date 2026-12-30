@@ -51,6 +51,23 @@ final class FloatingActionUITests: XCTestCase {
         attach(name: "floating-sign-accessibility-text")
     }
 
+    func testEarlierSignersFollowTheNewSignaturesChoicesAndOpenTheirDetails() {
+        let app = launch("ready-multiple", files: "fixture-single")
+        let second = app.buttons["sign.existing.signer.2"].firstMatch
+        XCTAssertTrue(second.waitForPresence(timeout: 10))
+        XCTAssertTrue(second.label.contains("Rusu Ana"), second.label)
+        let format = app.descendants(matching: .any).matching(NSPredicate(format: "identifier BEGINSWITH %@", "sign.selectedFormat.")).firstMatch
+        XCTAssertLessThan(format.frame.maxY, app.buttons["sign.existing.signer.1"].firstMatch.frame.minY)
+        attach(name: "existing-signers")
+        second.tapWhenReady()
+        let done = app.buttons["sign.existing.done"]
+        XCTAssertTrue(done.waitForPresence(timeout: 5))
+        XCTAssertTrue(app.navigationBars["Signature 2"].exists)
+        attach(name: "existing-signer-details")
+        done.tapWhenReady()
+        XCTAssertTrue(done.waitForNonExistence(timeout: 5))
+    }
+
     func testBrowserActionsRetainMinimumTouchTargets() throws {
         let url = try localBookmarkFixtureURL()
         let app = XCUIApplication(bundleIdentifier: "md.esemnbun.ios")
@@ -61,7 +78,7 @@ final class FloatingActionUITests: XCTestCase {
         let menu = app.buttons["browser.bookmarks"].firstMatch
         XCTAssertTrue(app.buttons["browser.tile.mpass"].waitForPresence(timeout: 15))
         let authentication = app.buttons["browser.authentication"].firstMatch
-        XCTAssertEqual(authentication.label, "Card reader")
+        XCTAssertEqual(authentication.label, "Card reader or USB token")
         XCTAssertFalse((authentication.value as? String ?? "").isEmpty)
         XCTAssertFalse(app.switches.firstMatch.exists, "The iOS signing connection is automatic")
         if UIDevice.current.userInterfaceIdiom == .pad {
@@ -190,11 +207,11 @@ final class FloatingActionUITests: XCTestCase {
     }
 
     private func launch(_ scenario: String, theme: String = "light", accessibilityText: Bool = false,
-                        tab: String = "sign") -> XCUIApplication {
+                        tab: String = "sign", files: String = "fixture") -> XCUIApplication {
         XCUIDevice.shared.orientation = .portrait
         let app = XCUIApplication(bundleIdentifier: "md.esemnbun.ios")
         app.launchEnvironment = ["MSIGN_QA_NO_HARDWARE": "1", "MSIGN_SCREENSHOT_CAPTURE": "1",
-            "MSIGN_DEMO_PREVIEW": "0", "MSIGN_DEMO_CARDS": "2", "MSIGN_DEMO_FILES": "fixture",
+            "MSIGN_DEMO_PREVIEW": "0", "MSIGN_DEMO_CARDS": "2", "MSIGN_DEMO_FILES": files,
             "MSIGN_DEMO_TAB": tab, "MSIGN_DEMO_SCENARIO": scenario, "MSIGN_UI_TEST_SCENARIO": "sign-success",
             "MSIGN_DEMO_PREFERENCES_SUITE": "md.esemnbun.qa.floating.\(UUID().uuidString)"]
         app.launchArguments = ["-appLanguage", "en", "-AppleLanguages", "(en)", "-appTheme", theme, "-bridgeEnabled", "NO"]

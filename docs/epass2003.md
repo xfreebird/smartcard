@@ -58,7 +58,7 @@ The token signs PAdES and XAdES through the existing document writers. A paired 
 also ask a phone with a connected USB reader for a signature. Each token session allows one
 login and one signature. A paired computer receives the certificate and may label the
 remote credential as a generic card. The apps stop the batch on a token failure. NFC, eID identity data,
-file decryption remain unavailable for this USB profile. The apps cannot change its PIN; the CLI can (see below).
+file decryption remain unavailable for this USB profile. The apps and the CLI can change its user PIN (see below).
 
 ## Saved PINs and device selection
 

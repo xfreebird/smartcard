@@ -1,5 +1,6 @@
 package md.moldsign.app.ui.components
 
+import androidx.compose.foundation.Image
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.relocation.BringIntoViewRequester
@@ -7,10 +8,11 @@ import androidx.compose.foundation.relocation.bringIntoViewRequester
 import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardActions
+import androidx.compose.foundation.text.selection.SelectionContainer
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.outlined.Lock
+import androidx.compose.material.icons.outlined.CreditCard
 import androidx.compose.material.icons.outlined.WarningAmber
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
@@ -20,13 +22,13 @@ import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.testTagsAsResourceId
 import androidx.compose.ui.text.input.ImeAction
-import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
@@ -48,6 +50,7 @@ fun PinSheet(
     var pin by remember(request) { mutableStateOf("") }
     var validationRequested by remember(request) { mutableStateOf(false) }
     var rememberPin by remember(request) { mutableStateOf(false) }
+    var visible by remember(request) { mutableStateOf(false) }
     val focus = remember { FocusRequester() }
     val field = remember { BringIntoViewRequester() }
     val token = request.tokenBrand
@@ -60,6 +63,7 @@ fun PinSheet(
         if (!valid) { validationRequested = true; return }
         val chars = pin.toCharArray()
         pin = ""
+        visible = false
         onConfirm(chars, rememberPin)
     }
 
@@ -67,6 +71,7 @@ fun PinSheet(
         onDismissRequest = onDismiss,
         properties = DialogProperties(usePlatformDefaultWidth = false, decorFitsSystemWindows = false),
     ) {
+        ProtectShownPin(visible)
         val imeBottom = WindowInsets.ime.getBottom(LocalDensity.current)
         BoxWithConstraints(
             Modifier.fillMaxSize()
@@ -85,10 +90,19 @@ fun PinSheet(
                 Column(Modifier.padding(if (shortViewport) 8.dp else 20.dp)) {
                     Row(Modifier.fillMaxWidth().padding(bottom = 12.dp), verticalAlignment = Alignment.CenterVertically,
                         horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                        Icon(Icons.Outlined.Lock, contentDescription = null,
-                            tint = MaterialTheme.colorScheme.primary, modifier = Modifier.size(24.dp))
+                        if (token != null) Surface(shape = RoundedCornerShape(12.dp), color = MaterialTheme.colorScheme.surfaceContainerHighest) {
+                            Box(Modifier.size(if (shortViewport) 48.dp else 68.dp, if (shortViewport) 32.dp else 46.dp).padding(6.dp),
+                                contentAlignment = Alignment.Center) {
+                                Image(painterResource(token.artwork), null, Modifier.fillMaxWidth().testTag("pin.artwork"))
+                            }
+                        } else Icon(Icons.Outlined.CreditCard, contentDescription = null,
+                            tint = MaterialTheme.colorScheme.primary, modifier = Modifier.size(28.dp))
+                        Column(Modifier.weight(1f)) {
+                            if (token != null) Text(token.product, style = MaterialTheme.typography.labelLarge,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant)
                         Text(stringResource(if (token != null) R.string.token_pin_title else R.string.pin_title),
                             style = MaterialTheme.typography.titleLarge)
+                        }
                     }
                     Column(
                         Modifier.weight(1f, fill = false).fillMaxWidth()
@@ -96,10 +110,12 @@ fun PinSheet(
                         horizontalAlignment = Alignment.Start,
                         verticalArrangement = Arrangement.spacedBy(8.dp),
                     ) {
-                        Text(stringResource(R.string.pin_for, request.holder),
-                            modifier = Modifier.fillMaxWidth().testTag("pin.identity"),
-                            textAlign = TextAlign.Start, style = MaterialTheme.typography.bodyMedium,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant)
+                        SelectionContainer {
+                            Text(stringResource(R.string.pin_for, request.holder),
+                                modifier = Modifier.fillMaxWidth().testTag("pin.identity"),
+                                textAlign = TextAlign.Start, style = MaterialTheme.typography.bodyMedium,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant)
+                        }
                         Text(
                             stringResource(R.string.consent_title, request.requester ?: stringResource(R.string.consent_you)) +
                                 "\n" + request.documentNames.joinToString() +
@@ -113,7 +129,7 @@ fun PinSheet(
                         val description = request.pinHint?.let { stringResource(it) }
                             ?: stringResource(R.string.pin_title)
                         val fieldModifier = Modifier.focusRequester(focus).bringIntoViewRequester(field)
-                            .testTag("pin.field").semantics { contentDescription = description }
+                            .testTag("pin.field").pinFieldSemantics(pin.length).semantics { contentDescription = description }
                         // Keep the exact input, including invalid paste, until the person corrects it.
                         OutlinedTextField(
                                 value = pin, onValueChange = { value ->
@@ -128,7 +144,8 @@ fun PinSheet(
                                     Text(stringResource(if (invalid) request.invalidInputHelp else request.pinHelp),
                                         modifier = Modifier.testTag(if (invalid) "pin.validation" else "pin.help"))
                                 },
-                                visualTransformation = PasswordVisualTransformation(),
+                                visualTransformation = pinTransformation(visible),
+                                trailingIcon = { PinVisibilityButton(visible, enabled = !loadingSaved) { visible = !visible } },
                                 keyboardOptions = KeyboardOptions(
                                     keyboardType = if (token == UsbTokenBrand.EPASS2003) KeyboardType.Password else KeyboardType.NumberPassword,
                                     imeAction = ImeAction.Done,
@@ -155,8 +172,11 @@ fun PinSheet(
                                 .semantics(mergeDescendants = true) {}
                                 .toggleable(rememberPin, enabled = !loadingSaved, role = Role.Switch) { rememberPin = it },
                                 verticalAlignment = Alignment.CenterVertically) {
-                                Text(stringResource(R.string.pin_remember), Modifier.weight(1f),
-                                    style = MaterialTheme.typography.bodyLarge)
+                                Column(Modifier.weight(1f).padding(end = 12.dp)) {
+                                    Text(stringResource(R.string.pin_remember), style = MaterialTheme.typography.bodyLarge)
+                                    Text(stringResource(R.string.pin_remember_hint), style = MaterialTheme.typography.bodySmall,
+                                        color = MaterialTheme.colorScheme.onSurfaceVariant)
+                                }
                                 Switch(checked = rememberPin, enabled = !loadingSaved, onCheckedChange = null)
                             }
                         }

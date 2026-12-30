@@ -9,6 +9,7 @@ struct MoldSigniOSApp: App {
     @UIApplicationDelegateAdaptor(QuickActionsAppDelegate.self) private var appDelegate
     @State private var model = AppModel()
     @Environment(\.scenePhase) private var scenePhase
+    @State private var wasInBackground = false
 
     init() { ESemnBunShortcuts.updateAppShortcutParameters() }
 
@@ -38,6 +39,7 @@ struct MoldSigniOSApp: App {
         .onChange(of: scenePhase) { _, phase in
             // R-01: iOS suspends us in the background; the bridge only serves while we are foreground
             if phase == .active {
+                if wasInBackground { wasInBackground = false; model.recoverReaders() }
                 HomeScreenQuickActions.refresh()
                 DocumentDiscovery.refresh()
                 let shared = SharedDocumentInbox.takeDocuments()
@@ -47,6 +49,8 @@ struct MoldSigniOSApp: App {
                 model.setComputerSigningActive(true)
             }
             if phase == .background {
+                wasInBackground = true
+                model.pauseReaderRecovery()
                 DocumentWidgetSnapshot.refresh()
                 HomeScreenQuickActions.refresh()
                 model.stopBridge()

@@ -101,8 +101,8 @@ internal sealed class UsbTokenFace : Grid
             ? new Image
             {
                 Source = new BitmapImage(new Uri(path)),
-                Width = DesignWidth * 0.37, Height = 56, Stretch = Stretch.Uniform,
-                Margin = new Thickness(0, 0, 4, 0),
+                Width = 132, Height = 52, Stretch = Stretch.Uniform,
+                Margin = new Thickness(0, 0, 2, 0),
                 RenderTransformOrigin = new Point(0.5, 0.5), RenderTransform = new RotateTransform { Angle = -10 },
             }
             : new FontIcon
@@ -117,7 +117,8 @@ internal sealed class UsbTokenFace : Grid
             {
                 new Viewbox
                 {
-                    HorizontalAlignment = HorizontalAlignment.Left, MaxWidth = 190, StretchDirection = StretchDirection.DownOnly,
+                    // Clear space before the picture, also for "SafeNet eToken" and the picture turned.
+                    HorizontalAlignment = HorizontalAlignment.Left, MaxWidth = 172, StretchDirection = StretchDirection.DownOnly,
                     Child = new StackPanel { Children = { brand, product } },
                 },
                 artwork,

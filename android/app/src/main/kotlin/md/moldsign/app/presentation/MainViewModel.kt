@@ -13,6 +13,8 @@ import md.moldsign.app.application.AppDiagnostics
 
 import md.moldsign.app.MoldSignApp
 import md.moldsign.app.R
+import md.moldsign.app.application.TokenPinChangeEnd
+import md.moldsign.app.application.TokenPinTarget
 import md.moldsign.app.application.AppStatus
 import md.moldsign.app.application.DocumentDataProvider
 import md.moldsign.app.infrastructure.LiveDocumentDataProvider
@@ -211,9 +213,11 @@ class MainViewModel @JvmOverloads constructor(
     val identityPreviewAvailable: Boolean get() = !container.isDemo
     val identityVaultAvailable: Boolean get() = !container.isDemo && container.identityVault.isAvailable()
     private val previewReader = CardPreviewReader(container)
-    val savedPinIds = (if (container.isDemo) kotlinx.coroutines.flow.flowOf(emptySet()) else container.pinVault.accounts)
+    val savedPinIds = (if (container.isDemo) kotlinx.coroutines.flow.flowOf(emptySet()) else combine(container.pinVault.accounts,
+        container.demoSavedTokens) { saved, preview -> preview?.mapNotNull { it.pinAccountId }?.toSet() ?: saved })
         .stateIn(viewModelScope, SharingStarted.Eagerly, emptySet())
-    internal val savedTokenCards = (if (container.isDemo) kotlinx.coroutines.flow.flowOf(emptyList()) else container.pinVault.tokens)
+    internal val savedTokenCards = (if (container.isDemo) kotlinx.coroutines.flow.flowOf(emptyList()) else combine(container.pinVault.tokens,
+        container.demoSavedTokens) { saved, preview -> preview ?: saved })
         .stateIn(viewModelScope, SharingStarted.Eagerly, emptyList())
     private val identityChanges = kotlinx.coroutines.sync.Mutex()
     private val _pendingPinSave = container.pendingPinSave
@@ -404,11 +408,23 @@ class MainViewModel @JvmOverloads constructor(
     /** Call when opening a credential form, before it presents PIN input or waits for the owner. */
     internal fun pinSaveAuthority(): (String) -> Boolean = container.pinVault.authorizeSave()
 
+    /** The same, and withdrawn when the device locks before the PIN is stored. */
+    internal fun unlockedPinSaveAuthority(): (String) -> Boolean {
+        val lock = identityLockGeneration.value
+        val save = pinSaveAuthority()
+        return { save(it) && lock == identityLockGeneration.value }
+    }
+
+    private val canReplaceSavedPin: Boolean
+        get() = !_working.value && !container.busy.value && pendingConsent.value == null && pendingStamp.value == null
+
+    /** [replacing] writes over the PIN already saved for this card. The PIN in the card stays as it is. */
     suspend fun setCardPin(activity: FragmentActivity, id: String, pin: CharArray,
-                           approval: (String) -> Boolean = pinSaveAuthority()): Boolean {
+                           approval: (String) -> Boolean = pinSaveAuthority(), replacing: Boolean = false): Boolean {
         try {
             if (!approval(id) || container.isDemo || pin.size !in 4..8 || pin.any { it !in '0'..'9' }) return false
             return identityChanges.withLock {
+                if (replacing && (!canReplaceSavedPin || id !in container.pinVault.accounts.first())) return@withLock false
                 val card = findCertificate(id)?.takeUnless { it.isUsbToken } ?: return@withLock false
                 // Explicit setup only stores the PIN. It must never consume an attempt on the card.
                 if (!container.pinVault.save(activity, id, pin, text(R.string.pin_remember), card.commonName, approval))
@@ -429,6 +445,7 @@ class MainViewModel @JvmOverloads constructor(
     }
 
     fun forgetPin(id: String) {
+        container.demoSavedTokens.value?.let { shown -> container.demoSavedTokens.value = shown.filter { it.pinAccountId != id } }
         if (container.isDemo || container.busy.value) return
         container.pinVault.revokeSave(id)
         runJob(busyLight = false) { identityChanges.withLock { deletePin(id) } }
@@ -455,6 +472,46 @@ class MainViewModel @JvmOverloads constructor(
             _message.value = UiMessage.Text(R.string.pin_save_failed)
         } finally { pending.pin.fill('\u0000'); _pendingPinSave.compareAndSet(pending, null) }
     }
+    /** The step of a running token PIN change. */
+    val tokenPinStep = container.tokenPins.step
+    fun tokenPinAvailability(target: TokenPinTarget) = container.tokenPins.availability(target)
+    fun tokenPinIssue(certificate: CertificateSummary, current: String, new: String, confirmation: String) =
+        container.tokenPins.validate(certificate, current, new, confirmation)
+    suspend fun tokenPinAttempts(target: TokenPinTarget) = container.tokenPins.attempts(target)
+    fun cancelTokenPinChange(): Boolean = container.tokenPins.cancel()
+    /** Fictional cards may show the save step; a phone without a biometric lock may not. */
+    val canSaveNewTokenPin: Boolean get() = container.isDemo || container.pinVault.isAvailable()
+
+    /** Changes the user PIN of a token in the reader. Sent at most once; the arrays are wiped. */
+    suspend fun changeTokenPin(target: TokenPinTarget, current: CharArray, new: CharArray, confirmation: CharArray): TokenPinChangeEnd {
+        if (!_working.compareAndSet(false, true)) {
+            listOf(current, new, confirmation).forEach { it.fill('\u0000') }
+            return TokenPinChangeEnd.Unavailable
+        }
+        try {
+            return container.tokenPins.change(target, current, new, confirmation).also {
+                if (it is TokenPinChangeEnd.Stopped && it.reason is md.moldsign.core.TokenPinChangeStop.CardChanged) container.rereadCards()
+            }
+        } finally { _working.value = false }
+    }
+
+    /** A separate step after a confirmed change, never automatic. */
+    suspend fun saveNewTokenPin(activity: FragmentActivity, certificate: CertificateSummary, pin: CharArray): Boolean =
+        identityChanges.withLock { container.tokenPins.saveNew(activity, certificate, pin, text(R.string.pin_remember)) }
+
+    suspend fun setTokenPin(activity: FragmentActivity, certificate: CertificateSummary, pin: CharArray,
+                            approval: (String) -> Boolean): Boolean =
+        identityChanges.withLock { container.tokenPins.saveTyped(activity, certificate, pin, text(R.string.pin_remember), approval) }
+
+    /** Replaces only the PIN kept on this device. Works without the token, which is never asked. */
+    suspend fun replaceTokenPin(activity: FragmentActivity, certificate: CertificateSummary, pin: CharArray,
+                                approval: (String) -> Boolean): Boolean {
+        try {
+            return identityChanges.withLock { canReplaceSavedPin &&
+                container.tokenPins.replaceSaved(activity, certificate, pin, text(R.string.pin_remember), approval) }
+        } finally { pin.fill('\u0000') }
+    }
+
     /** How a PIN change ended, for its sheet. */
     sealed class PinChangeOutcome {
         /** All three of the card's PINs are the new one; [status] is null when the card could not be read once more. */
@@ -793,6 +850,27 @@ class MainViewModel @JvmOverloads constructor(
 
     /** Nothing is paired, identified or served while the app shows fictional cards. */
     val computerSigningAvailable get() = !container.isDemo
+
+    /** Something this phone can sign with for a computer: a token or card in a reader, or a card known over NFC. */
+    data class ComputerChoice(val certificate: CertificateSummary, val reader: WalletCard?, val selected: Boolean)
+
+    val computerChoices: StateFlow<List<ComputerChoice>> = combine(signingMethod, nfcIdentity, container.wallet) { method, nfc, wallet ->
+        val usesReader = method == SigningMethod.Reader
+        wallet.cards.filter { it.problem == null }.flatMap { card ->
+            card.certificates.filter { it.der != null }.map { certificate ->
+                ComputerChoice(certificate, card, usesReader && card.readerId == wallet.selectedCard?.readerId && card.certificate === certificate)
+            }
+        } + listOfNotNull(nfc?.takeIf { !container.isDemo && nfcAvailable && !it.isUsbToken && it.der != null }?.let { ComputerChoice(it, null, !usesReader) })
+    }.stateIn(viewModelScope, SharingStarted.Eagerly, emptyList())
+
+    fun selectComputerChoice(choice: ComputerChoice) {
+        if (_working.value || container.busy.value) return
+        val reader = choice.reader
+        if (reader == null) { selectSigningMethod(SigningMethod.NFC); return }
+        selectSigningMethod(SigningMethod.Reader)
+        selectCard(reader.readerId)
+        if (reader.choices.isNotEmpty()) selectCertificate(reader, choice.certificate)
+    }
 
     /** The card a paired computer is told about and signs with: the one chosen for signing on this phone. */
     val computerCard: StateFlow<ComputerSigningCard?> = combine(signingMethod, nfcIdentity, container.wallet) { _, _, _ -> currentComputerCard() }

@@ -44,10 +44,16 @@ struct CardSlot: Equatable {
     func fingerprint(_ cert: SigningService.CertificateSummary) -> String {
         let hash = cert.der.sha256()
         let ambiguous = certificateChoices.contains { $0.der != cert.der && $0.der.sha256().starts(with: hash.prefix(8)) }
-        return ambiguous ? hash.hexString : hash.prefix(8).hexString
+        return ambiguous ? Format.fingerprint(hash.hexString) : Format.shortFingerprint(hash.hexString)
     }
 
-    /// Shared by the picker and approval prompts. Keep the distinguishing fields before long names.
+    /// Who an approval prompt is about. The prompt shows a token's whole fingerprint beside it.
+    func approvalIdentity(_ cert: SigningService.CertificateSummary) -> String {
+        guard cert.isUSBToken else { return cert.holder }
+        return [cert.notAfter.map(Format.tokenDate), cert.holder, cert.organizationName].compactMap { $0 }.joined(separator: " · ")
+    }
+
+    /// One line for the picker and the card face. Keep the distinguishing fields before long names.
     func certificateLabel(_ cert: SigningService.CertificateSummary) -> String {
         guard cert.isUSBToken else { return cert.holder }
         return [cert.notAfter.map(Format.tokenDate), fingerprint(cert), cert.holder, cert.organizationName].compactMap { $0 }.joined(separator: " · ")

@@ -183,6 +183,11 @@ class PhoneSignerSignRequest(
     /** Lowercase hex SHA-256 of the certificate the computer built the signature for. */
     val certificateSHA256: String = certificateSHA256.lowercase(Locale.ROOT)
 
+    /** The MPass login: one document with SHA-1, for exactly that site. The only SHA-1 a SafeNet token in the phone signs. */
+    val isMPassLogin: Boolean
+        get() = origin == "https://mpass.gov.md" && documents.size == 1 &&
+            PhoneSignerDigestPolicy.algorithm(digestInfo) == XadesDigest.SHA1
+
     /** Structural rules every phone enforces before showing anything. */
     val isWellFormed: Boolean
         get() = id.isNotEmpty() && id.toByteArray().size <= 64 && batch.isNotEmpty() && batch.toByteArray().size <= 64 &&

@@ -88,7 +88,7 @@ internal sealed partial class MainWindow : Window
         _service.NativeTokensEnabled = _preferences.NativeTokensEnabled;
         _service.ExperimentalTokens = _preferences.ExperimentalTokens;
         _service.SafeNetClientEnabled = _preferences.ExperimentalTokens && _preferences.SafeNetClient;
-        _service.SafeNetMpassEnabled = _preferences.SafeNetMpass;
+        _service.SafeNetMpassEnabled = _preferences.NativeSafeNetMpass;
         _service.CryptoMateClientEnabled = _preferences.ExperimentalTokens && _preferences.CryptoMateClient;
         Title = "eSemnBun";
         WindowStartupLocation = WindowStartupLocation.CenterScreen;
@@ -149,12 +149,16 @@ internal sealed partial class MainWindow : Window
         _sign.ShowSavedCard = details => ShowCard(details, false);
         _sign.ManagePin = ManagePin;
         _sign.TokenSettingsRequested = () => { _shell.Navigate("settings"); _settings.ShowUsbTokenPins(); };
+        _sign.TokenPinRequested = TokenPinAction;
         _sign.SignerChanged += SignerChanged;
         _settings = new SettingsPage(_preferences, _service, _cards, () => _sign.Selected,
             Notify, AppearanceChanged, ShowCard, _preview)
         {
             TokenSettingsChanged = _sign.ClearCards,
             ManagePin = ManagePin,
+            ConnectedCards = () => _sign.ConnectedCards,
+            ChangeSavedPin = entry => ChangeSavedPin(entry.Account),
+            ManageTokenPin = card => { if (_sign.Select(card)) ManagePin(card); },
             BridgeActive = () => _bridge?.IsRunning == true && _bridge.HasTls,
             BridgeHost = () => _bridge,
             StartBridge = EnsureBridge,
@@ -391,15 +395,70 @@ internal sealed partial class MainWindow : Window
         if (managePin && !lifetime.IsCancellationRequested) ManagePin(selected);
     }
 
+    private void TokenPinAction(LegacyCertificate token, MoldSign.Desktop.TokenPinAction action)
+    {
+        switch (action)
+        {
+            case MoldSign.Desktop.TokenPinAction.Change:
+                ManagePin(token);
+                break;
+            case MoldSign.Desktop.TokenPinAction.ChangeSaved:
+                ChangeSavedPin(LegacyPinVault.Account(token));
+                break;
+            case MoldSign.Desktop.TokenPinAction.Save:
+                // Never saved unverified: the next approval has the choice ticked, and a verified signature saves it.
+                ApprovalWindow.OfferToRemember(token);
+                MessageBox.Show(this, Get("Token_SaveExplain"), "eSemnBun", MessageBoxButton.OK, MessageBoxImage.Information);
+                break;
+            case MoldSign.Desktop.TokenPinAction.Delete:
+                if (_service.PinVault is not { } vault || MessageBox.Show(this, CardDetailsView.Display(token.SigningHolder) + "\n" +
+                        TokenHeader.Product(token.Family) + " · " + Get(token.UsesSignaturePin ? "Token_SignaturePin" : "Token_UserPin") +
+                        "\n\n" + Get("card_remove_pin_question"), "eSemnBun", MessageBoxButton.YesNo, MessageBoxImage.Question,
+                        MessageBoxResult.No) != MessageBoxResult.Yes) return;
+                if (!vault.Forget(token)) Notify(Get("Error_Generic"));
+                break;
+            case MoldSign.Desktop.TokenPinAction.Help:
+                if (TokenPinHelpWindow.Show(this, token)) _sign.TokenSettingsRequested?.Invoke();
+                break;
+        }
+    }
+
     private void ManagePin(LegacyCertificate selected)
     {
         if (_preview || _busy || _approving || _quitting || _closed || _sessionLocked ||
             _readerIdentity != null || _sign.UsesPhone || !ReferenceEquals(selected, _sign.Selected) ||
-            !LegacySigningService.CanManagePin(selected)) return;
+            !(LegacySigningService.CanManagePin(selected) || LegacySigningService.CanManageTokenPin(selected))) return;
         using var lifetime = new CancellationTokenSource();
         _readerIdentity = lifetime;
         SetBusy(true);
-        try { ChangePinWindow.Show(this, _service, _sign, selected, lifetime.Token); }
+        try
+        {
+            if (selected.Family == null) ChangePinWindow.Show(this, _service, _sign, selected, lifetime.Token);
+            else ChangePinWindow.ShowToken(this, _service, _sign, selected, lifetime.Token);
+        }
+        finally
+        {
+            _readerIdentity = null;
+            SetBusy(false);
+            if (_shell.Current == "settings") _settings.RefreshCard();
+        }
+    }
+
+    /// <summary>Only the PIN kept on this computer: no reader is opened. The window owns the form, not the list it came from.</summary>
+    private void ChangeSavedPin(string account)
+    {
+        bool Ready() => !_preview && !_approving && !_quitting && !_closed && !_sessionLocked;
+        if (!Ready() || _busy || _readerIdentity != null || _service.PinVault is not { } vault) return;
+        var entry = vault.SavedPins().FirstOrDefault(saved => saved.Account == account);
+        if (entry?.Certificate == null || vault.BeginReplacement(account, Ready) is not { } change) return;
+        using var lifetime = new CancellationTokenSource();
+        _readerIdentity = lifetime;
+        SetBusy(true);
+        try
+        {
+            if (SavedPinWindow.Show(this, change, entry.Certificate, lifetime.Token) == MoldSign.Desktop.SavedPinOutcome.Withdrawn)
+                Notify(Get("card_pin_save_failed"));
+        }
         finally
         {
             _readerIdentity = null;

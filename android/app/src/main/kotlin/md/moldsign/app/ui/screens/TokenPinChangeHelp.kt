@@ -13,6 +13,7 @@ import androidx.compose.ui.unit.dp
 import md.moldsign.app.R
 import md.moldsign.app.pin.TokenPinIdentity
 import md.moldsign.app.pin.pinAccountId
+import md.moldsign.app.presentation.groupedFingerprint
 import md.moldsign.app.ui.components.UsbTokenBrand
 import md.moldsign.core.CertificateSummary
 
@@ -35,9 +36,7 @@ internal fun TokenPinChangeHelp(certificate: CertificateSummary? = null, onDismi
                     Column(Modifier.testTag("token.pinChangeHelp.identity"), verticalArrangement = Arrangement.spacedBy(4.dp)) {
                         Text("$product · $role", style = MaterialTheme.typography.titleMedium)
                         Text(certificate.signingHolder, style = MaterialTheme.typography.bodyMedium)
-                        Text("${stringResource(R.string.cert_label_sha_256_fingerprint)} · ${identity.certificateSha256.takeLast(8)}",
-                            style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant,
-                            modifier = Modifier.testTag("token.pinChangeHelp.fingerprint"))
+                        TokenFingerprint(groupedFingerprint(identity.certificateSha256), Modifier.testTag("token.pinChangeHelp.fingerprint"))
                     }
                 }
                 Text(stringResource(R.string.token_pin_change_help_detail))

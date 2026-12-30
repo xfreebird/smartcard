@@ -396,6 +396,7 @@ internal static partial class Program
                 settings.UpdateLayout();
             }
             void Back() => Open("SettingsBack");
+            Open("SettingsCardsAndDevices");
             Open("SettingsCardDetails");
             Expect(!Find<Button>(settings, "SettingsViewCertificate").Any());
             selected = _card;
@@ -428,6 +429,7 @@ internal static partial class Program
             settings.PinVault = empty;
             Open("SettingsSavedPins");
             Expect(One<SavedPinsPage>(settings).IsVisible);
+            Back();
             Back();
             Open("SettingsAbout");
             settings.UpdateLayout();

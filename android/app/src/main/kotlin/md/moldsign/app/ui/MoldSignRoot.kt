@@ -154,6 +154,8 @@ fun MoldSignRoot(vm: MainViewModel = viewModel(), demoPage: String? = null, demo
         mutableStateOf(when (captureDialog) {
             "about" -> "about"
             "saved-cards" -> "pins"
+            "tokens" -> "tokens"
+            "computer" -> "computer"
             else -> "settings"
         })
     }
@@ -224,7 +226,7 @@ fun MoldSignRoot(vm: MainViewModel = viewModel(), demoPage: String? = null, demo
 
     LaunchedEffect(demoGeneration, captureDialog, navigationReady) {
         if (DemoMode.screenshotCapture(captureIntent)) {
-            if (navigationReady && captureDialog in listOf("settings", "about")) nav.go(Dest.Settings)
+            if (navigationReady && captureDialog in listOf("settings", "about", "tokens", "computer")) nav.go(Dest.Settings)
             confirmDemoEnable = captureDialog == "demo-confirm"
         }
     }
@@ -398,6 +400,10 @@ fun MoldSignRoot(vm: MainViewModel = viewModel(), demoPage: String? = null, demo
                 })
             } },
             confirmButton = { TextButton(onClick = vm::cancelNfc) { Text(stringResource(R.string.action_cancel)) } })
+    }
+    // Debug captures only: release builds never report a capture dialog.
+    captureDialog?.takeIf { it.startsWith("token-change-") }?.let {
+        md.moldsign.app.ui.screens.TokenPinSheetPreview(status.wallet, it.removePrefix("token-change-"))
     }
     // A computer's connection code was scanned, here or with the phone's camera (PS-09).
     md.moldsign.app.ui.screens.ComputerPairingSheet(vm.phoneSigner)

@@ -34,7 +34,7 @@ final class EPass2003PINChangeTests: XCTestCase {
                         current: String? = nil, new: String? = nil, confirmation: String? = nil,
                         consent: Bool = true, reader: String? = nil,
                         evidence: TokenPINChangeEvidence? = nil,
-                        progress: ((TokenPINChangeStep) -> Void)? = nil) throws -> TokenPINChangeOutcome {
+                        progress: ((TokenPINChangeStep) throws -> Void)? = nil) throws -> TokenPINChangeOutcome {
         try card.changeUserPIN(current: current ?? currentPIN, new: new ?? newPIN,
                                confirmation: confirmation ?? new ?? newPIN,
                                reader: reader ?? token.readerName, insertion: "fixture-insertion",
@@ -64,6 +64,23 @@ final class EPass2003PINChangeTests: XCTestCase {
         XCTAssertTrue(token.disconnected)
         XCTAssertThrowsError(try change(card, token, cert: cert), "One operation per session")
         XCTAssertEqual(token.changeAttempts, 1)
+    }
+
+    func testTheCallerCanStopAtEveryStepBeforeThePINIsSentAndNeverAfter() throws {
+        struct Stopped: Error {}
+        for stop in [TokenPINChangeStep.checkingCard, .readingStatus, .changing, .done] {
+            let (token, card, cert) = try fixture()
+            token.expectedChangePayload = expectedPayload
+            let run = { try self.change(card, token, cert: cert) { if $0 == stop { throw Stopped() } } }
+            if stop == .done {
+                XCTAssertEqual(try run().result.kind, .changed, "A confirmed change is reported whatever the caller does")
+            } else {
+                XCTAssertThrowsError(try run()) { XCTAssertTrue($0 is Stopped) }
+                XCTAssertEqual(token.pinAttempts, 0)
+                XCTAssertEqual(token.changeAttempts, 0)
+            }
+            XCTAssertTrue(token.disconnected)
+        }
     }
 
     func testWrongCurrentRefusesAtAuthenticationBeforeAnyChange() throws {

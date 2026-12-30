@@ -27,7 +27,16 @@ public sealed class AppPreferences
         set => _experimentalTokens = value;
     }
     [DataMember] public bool SafeNetClient { get; set; }
-    [DataMember] public bool SafeNetMpass { get; set; }
+    private bool? _nativeSafeNetMpass;
+    /// <summary>
+    /// MPass sign-in with a SafeNet token over the built-in driver. On unless the person turns it off. The older
+    /// SafeNetMpass meant the installed client and was saved as false, so it is not read.
+    /// </summary>
+    [DataMember] public bool NativeSafeNetMpass
+    {
+        get => _nativeSafeNetMpass ?? true;
+        set => _nativeSafeNetMpass = value;
+    }
     [DataMember] public bool CryptoMateClient { get; set; }
 
     [OnDeserialized]

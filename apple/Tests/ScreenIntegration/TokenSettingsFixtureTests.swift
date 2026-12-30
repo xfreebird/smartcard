@@ -46,7 +46,8 @@ final class TokenSettingsFixtureTests: XCTestCase {
         }
     }
 
-    private func fixture() throws -> (AppModel, SigningService.CertificateSummary) {
+    func fixture(vault: any PinStoring = MemoryPinVault(), monitor: MockReaderMonitor = MockReaderMonitor(),
+                 certificateReader: (any CertificateReading)? = nil) throws -> (AppModel, SigningService.CertificateSummary) {
         let env = ProcessInfo.processInfo.environment
         guard env["MSIGN_QA_NO_HARDWARE"] == "1",
               env["MSIGN_DEMO_PREFERENCES_SUITE"]?.hasPrefix("md.esemnbun.qa.") == true,
@@ -66,9 +67,9 @@ final class TokenSettingsFixtureTests: XCTestCase {
         defaults.set("light", forKey: "appTheme")
         defaults.set(true, forKey: "nativeTokensEnabled")
         defaults.set(false, forKey: "experimentalTokensEnabled")
-        defaults.set(false, forKey: "safeNetMPassEnabled")
-        let model = AppModel(service: SigningService(), monitor: MockReaderMonitor(), vault: MemoryPinVault(),
-            activityStore: MemoryActivityStore(), transportFactory: { _ in XCTFail("No fixture may use a token"); throw CardError.noReader })
+        defaults.removeObject(forKey: AppModel.safeNetMPassDefaultsKey)
+        let model = AppModel(service: SigningService(), monitor: monitor, vault: vault,
+            certificateReader: certificateReader, activityStore: MemoryActivityStore(), transportFactory: { _ in XCTFail("No fixture may use a token"); throw CardError.noReader })
         let root = (0..<4).reduce(URL(fileURLWithPath: #filePath)) { url, _ in url.deletingLastPathComponent() }
         let der = try Data(contentsOf: root.appendingPathComponent("spec/vectors/encryption/test-signing-only.der"))
         let certificate = SigningService.CertificateSummary(der: der, isIDPrime: true, usesSignaturePIN: true)
@@ -149,7 +150,7 @@ final class TokenSettingsFixtureTests: XCTestCase {
                 let name = "saved-token-list-\(language)-\(dark ? "dark" : "light")"
                 let rows = Form {
                     Section(L10n.text(.token_support_section)) { NativeTokenSupportSettings() }
-                    Section(L10n.text(.token_saved_pins_title)) { SavedTokenPINRows() }
+                    SavedTokenPINSections(title: .token_saved_pins_title, actions: SavedTokenActions())
                 }.formStyle(.grouped)
                 #if os(macOS)
                 try await capture(rows, model: model, name: name, size: CGSize(width: 480, height: 900), appearance: appearance)
@@ -186,7 +187,7 @@ final class TokenSettingsFixtureTests: XCTestCase {
             try await capture(settings, model: model, name: "client-links-\(language)",
                               size: CGSize(width: 500, height: 405))
             XCTAssertTrue(model.nativeTokensEnabled)
-            XCTAssertFalse(model.experimentalTokens || model.safeNetClientEnabled || model.safeNetMPassEnabled)
+            XCTAssertFalse(model.experimentalTokens || model.safeNetClientEnabled)
             XCTAssertEqual(model.selectedCard, token)
         }
     }
@@ -225,11 +226,13 @@ final class TokenSettingsFixtureTests: XCTestCase {
         let settings = Form {
             Section { SafeNetMPassSettings() }
         }.formStyle(.grouped)
-        XCTAssertFalse(model.safeNetMPassEnabled || model.service.safeNetMPassEnabled)
-        try await capture(settings, model: model, name: "mpass-settings-default-off", size: CGSize(width: 560, height: 440))
+        XCTAssertTrue(model.safeNetMPassEnabled && model.service.safeNetMPassEnabled)
+        model.safeNetMPassEnabled = false
+        XCTAssertFalse(model.service.safeNetMPassEnabled)
+        try await capture(settings, model: model, name: "mpass-settings-off", size: CGSize(width: 560, height: 440))
         model.safeNetMPassEnabled = true
         XCTAssertFalse(model.experimentalTokens || model.service.safeNetClientEnabled)
-        try await capture(settings, model: model, name: "mpass-settings-opted-in", size: CGSize(width: 560, height: 440))
+        try await capture(settings, model: model, name: "mpass-settings-default-on", size: CGSize(width: 560, height: 440))
         model.nativeTokensEnabled = false
         XCTAssertTrue(model.safeNetMPassEnabled)
         XCTAssertFalse(model.service.safeNetMPassEnabled)
@@ -309,14 +312,14 @@ final class TokenSettingsFixtureTests: XCTestCase {
         XCTAssertNil(model.consentRequest)
     }
 
-    private var pageSize: CGSize {
+    var pageSize: CGSize {
         #if os(macOS)
         CGSize(width: 560, height: 760)
         #else
         CGSize(width: 390, height: 844)
         #endif
     }
-    private var pinSize: CGSize {
+    var pinSize: CGSize {
         #if os(macOS)
         CGSize(width: 440, height: 510)
         #else
@@ -324,7 +327,7 @@ final class TokenSettingsFixtureTests: XCTestCase {
         #endif
     }
 
-    private func capture(_ content: some View, model: AppModel, name: String, size: CGSize,
+    func capture(_ content: some View, model: AppModel, name: String, size: CGSize,
                          appearance: ColorScheme = .light) async throws {
         // The hosted fixture models an active foreground presentation; production
         // persistence still remains disabled by the no-hardware/identity-offline gate.
@@ -363,8 +366,11 @@ final class TokenSettingsFixtureTests: XCTestCase {
         let format = UIGraphicsImageRendererFormat()
         format.preferredRange = .standard
         let renderer = UIGraphicsImageRenderer(size: size, format: format)
-        let rendered = renderer.image { _ in
-            XCTAssertTrue(view.drawHierarchy(in: CGRect(origin: .zero, size: size), afterScreenUpdates: true))
+        let rendered = renderer.image { context in
+            // A test bundle without a host app has no screen to copy; its layers can still be drawn.
+            if !view.drawHierarchy(in: CGRect(origin: .zero, size: size), afterScreenUpdates: true) {
+                view.layer.render(in: context.cgContext)
+            }
         }
         let pixels = try XCTUnwrap(rendered.cgImage)
         let bytes = try XCTUnwrap(pixels.dataProvider?.data) as Data

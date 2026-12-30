@@ -53,6 +53,14 @@ public sealed class TokenPinStore(string folder, IPinVault pins)
         .Select(TokenPinIdentity.Parse).OfType<TokenPinIdentity>()
         .Select(identity => new SavedTokenPin(identity, Read(identity))).ToArray();
 
+    /// <summary>Whether a PIN is kept for the account. Unknown counts as kept, so that it is deleted.</summary>
+    public bool HasPin(TokenPinIdentity identity)
+    {
+        ArgumentNullException.ThrowIfNull(identity);
+        try { return pins.Contains(identity.Account); }
+        catch (Exception error) when (error is not OutOfMemoryException) { return true; }
+    }
+
     public bool Remember(CertificateSummary certificate, TokenPinIdentity? credential = null)
     {
         var identity = credential ?? TokenPinIdentity.FromCertificate(certificate);
@@ -296,6 +304,75 @@ public sealed class TokenPinSession(IPinVault pins, TokenPinStore metadata)
             ? ConsentResult.Cancelled : Approve(approval, pin, remember: true);
     }
 
+    /// <summary>
+    /// Keeps a PIN the token itself has just confirmed, after its holder asked for it on the result of a PIN change.
+    /// The protected vault is the one every verified signature uses.
+    /// </summary>
+    public bool SaveConfirmed(CertificateSummary certificate, string pin)
+    {
+        ArgumentNullException.ThrowIfNull(certificate);
+        ArgumentException.ThrowIfNullOrEmpty(pin);
+        if (TokenPinIdentity.FromCertificate(certificate) is not { IsProvider: false }) return false;
+        try { return Commit(BeginApproval(certificate), pin) && HasSaved(certificate); }
+        catch (Exception error) when (error is not OutOfMemoryException) { return false; }
+    }
+
+    /// <summary>"Change saved PIN" for a native token, connected or not. Null when no PIN is saved for exactly this account.</summary>
+    public SavedPinReplacement? BeginReplacement(TokenPinIdentity identity, Func<bool> ready)
+    {
+        ArgumentNullException.ThrowIfNull(identity);
+        ArgumentNullException.ThrowIfNull(ready);
+        // Client and provider credentials are saved only by their own verified signature.
+        if (identity.IsProvider || TokenPinIdentity.Parse(identity.Account) != identity) return null;
+        var snapshot = metadata.Capture(identity);
+        // A deletion since the form opened changes the revision, also when another PIN was saved after it.
+        var form = new SavedPinReplacement(SavedPinReplacement.KindOf(identity),
+            () => pins.Contains(identity.Account) && metadata.IsCurrent(identity, snapshot), pin => Replace(identity, snapshot, pin), ready);
+        return form.IsAvailable ? form : null;
+    }
+
+    private bool Replace(TokenPinIdentity identity, TokenPinSnapshot? snapshot, string pin)
+    {
+        var written = false;
+        var done = metadata.ConfirmSave(identity, snapshot, () =>
+        {
+            if (!pins.Contains(identity.Account)) return;
+            pins.Save(pin, identity.Account);
+            // What an earlier signature said was about the old PIN.
+            metadata.Confirm(identity);
+            written = pins.Contains(identity.Account);
+        });
+        if (!done || !written) return false;
+        lock (_invalidated) _invalidated.Remove(identity.Account);
+        return true;
+    }
+
+    private bool Commit(TokenPinApproval approval, string pin)
+    {
+        if (approval.IsCancelled) return false;
+        var identity = approval.Identity;
+        var committed = false;
+        void DiscardIfCancelled()
+        {
+            lock (_invalidated) _invalidated.Add(identity.Account);
+            try { metadata.DiscardPendingSave(identity); }
+            finally { pins.Delete(identity.Account); }
+        }
+        metadata.ConfirmSave(identity, approval.Snapshot, () =>
+        {
+            if (approval.IsCancelled) throw new OperationCanceledException();
+            pins.Save(pin, identity.Account);
+            if (approval.IsCancelled) { DiscardIfCancelled(); return; }
+            metadata.Remember(approval.Selected, identity);
+            if (approval.IsCancelled) { DiscardIfCancelled(); return; }
+            metadata.Confirm(identity);
+            if (approval.IsCancelled) { DiscardIfCancelled(); return; }
+            committed = true;
+        });
+        if (committed) lock (_invalidated) _invalidated.Remove(identity.Account);
+        return committed;
+    }
+
     internal ConsentResult Approve(TokenPinApproval approval, string pin, bool remember)
     {
         if (!IsCurrent(approval)) return ConsentResult.Cancelled;
@@ -314,28 +391,7 @@ public sealed class TokenPinSession(IPinVault pins, TokenPinStore metadata)
                 }
                 return;
             }
-            if (remember && !approval.IsCancelled)
-            {
-                var committed = false;
-                void DiscardIfCancelled()
-                {
-                    lock (_invalidated) _invalidated.Add(identity.Account);
-                    try { metadata.DiscardPendingSave(identity); }
-                    finally { pins.Delete(identity.Account); }
-                }
-                metadata.ConfirmSave(identity, approval.Snapshot, () =>
-                {
-                    if (approval.IsCancelled) throw new OperationCanceledException();
-                    pins.Save(pin, identity.Account);
-                    if (approval.IsCancelled) { DiscardIfCancelled(); return; }
-                    metadata.Remember(selected, identity);
-                    if (approval.IsCancelled) { DiscardIfCancelled(); return; }
-                    metadata.Confirm(identity);
-                    if (approval.IsCancelled) { DiscardIfCancelled(); return; }
-                    committed = true;
-                });
-                if (committed) lock (_invalidated) _invalidated.Remove(identity.Account);
-            }
+            if (remember) Commit(approval, pin);
         }, () => IsCurrent(approval));
     }
 }

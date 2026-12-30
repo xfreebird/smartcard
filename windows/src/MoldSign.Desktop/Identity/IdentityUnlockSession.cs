@@ -74,6 +74,9 @@ public sealed class IdentityUnlockSession
     public bool Contains(ReadOnlySpan<byte> certificateDer) =>
         _grants.TryGetValue(CertificateScope(certificateDer), out var grant) && Active(grant);
 
+    /// <summary>A copy opened without its card is still covered by its own confirmation.</summary>
+    public bool ContainsLocalCopy(string account) => _grants.TryGetValue(new Scope(account, true), out var grant) && Active(grant);
+
     private static Scope CertificateScope(ReadOnlySpan<byte> der) => new(Convert.ToHexString(SHA256.HashData(der)), false);
 
     private TimeSpan Clock => _time.GetElapsedTime(_started);

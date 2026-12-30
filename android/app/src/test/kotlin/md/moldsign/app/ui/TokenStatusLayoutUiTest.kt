@@ -63,7 +63,7 @@ class TokenStatusLayoutUiTest : AppUiTest() {
             assertTrue(button.left >= outer.left && button.right <= outer.right && button.top >= outer.top && button.bottom <= outer.bottom)
             assertTrue("Artwork leaves the options target clear", art.right <= button.left)
             val product = node("token.product").fetchSemanticsNode().boundsInRoot
-            assertTrue("Product label leaves a gap before artwork", product.right < art.left)
+            assertTrue("Clear space between the name and the tilted picture", art.left - product.right >= outer.width * .04f)
             assertFits(node("token.product"))
             assertTrue(panel.left >= outer.left && panel.right <= outer.right && panel.bottom <= outer.bottom)
             if (selected) {

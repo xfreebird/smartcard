@@ -448,8 +448,8 @@ Swift imports the GTK headers directly. The helper layer only fills the gaps the
   command already underway may finish, but remaining local or agent batch documents cannot reuse its cached PIN
   after deletion. A lost connection
   can still cost an attempt; no token operation is retried automatically.
-  Public display metadata is separate in `token-pins.json`; the PIN stays in Secret Service. **USB tokens** and **Saved cards** can
-  remove entries for disconnected tokens too. Installed SafeNet/ACS clients retain separate opt-ins and fresh
+  Public display metadata is separate in `token-pins.json`; the PIN stays in Secret Service. **USB tokens** lists
+  every saved token PIN, also for a disconnected token, and can replace or delete it; **Saved cards** lists ID cards only. Installed SafeNet/ACS clients retain separate opt-ins and fresh
   manual PIN entry. See [ePass2003](../docs/epass2003.md) and [SafeNet](../docs/safenet.md) for supported profiles.
 * **eID PIN (LNX-10).** The PIN dialog takes 4–8 digits and shows the remaining attempts. "Ține minte PIN-ul"
   stores the PIN in the Secret Service, keyed by the certificate SHA-1, and only after the card accepted it.

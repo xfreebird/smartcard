@@ -42,7 +42,11 @@ public class DesktopPreferences : IJsonOnDeserialized
         set => _experimentalTokensEnabled = value;
     }
     public bool SafeNetClientEnabled { get; set; }
-    public bool SafeNetMpassEnabled { get; set; }
+    /// <summary>
+    /// MPass sign-in with a SafeNet token over the built-in driver. On unless the person turns it off. The older
+    /// <c>SafeNetMpassEnabled</c> meant the installed client and was saved as false, so it is not read.
+    /// </summary>
+    public bool NativeSafeNetMpass { get; set; } = true;
     public bool CryptoMateClientEnabled { get; set; }
 
     void IJsonOnDeserialized.OnDeserialized()

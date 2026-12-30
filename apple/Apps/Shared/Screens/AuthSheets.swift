@@ -12,6 +12,7 @@ struct PinEntryView: View {
     @State private var pin = L10n.text(.ui_)
     @State private var remember: Bool
     @State private var documentsExpanded = false
+    @State private var shown = false
     init(request: PinRequest, onSubmit: @escaping (String, Bool) -> Void, onCancel: @escaping () -> Void) {
         self.request = request
         self.onSubmit = onSubmit
@@ -78,7 +79,8 @@ struct PinEntryView: View {
 
     private var context: some View {
         VStack(alignment: .leading, spacing: shortViewport ? 8 : 14) {
-            PINIdentityHeader(holder: request.holder, identity: request.identity, compact: shortViewport)
+            PINIdentityHeader(holder: request.holder, identity: request.identity, compact: shortViewport,
+                              family: request.tokenPIN?.family)
             if let origin = request.origin {
                 Label {
                     Text(verbatim: origin).font(.subheadline.weight(.semibold))
@@ -146,6 +148,7 @@ struct PinEntryView: View {
                 tokenPIN(kind)
             } else {
                 PINFieldHeading(title: .ui_qscd_pin, format: .card_pin_format)
+                HStack { Spacer(); PINShowButton(shown: $shown) }.padding(.vertical, -6)
                 cardPIN.frame(maxWidth: .infinity)
                 if cardFormatError {
                     Label(L10n.text(.card_pin_format), systemImage: "exclamationmark.circle.fill")
@@ -159,19 +162,17 @@ struct PinEntryView: View {
             }
             if request.canRemember {
                 Toggle(isOn: $remember) {
-                    #if os(macOS)
-                    Text(L10n.text(.pin_save_mac))
-                    #else
-                    Text(L10n.text(.card_pin_save))
-                        .accessibilityHint(L10n.text(request.isUSBToken ? .token_pin_remember : .ui_remember_pin_touch_id_face_id))
-                        .fixedSize(horizontal: false, vertical: true)
-                    #endif
+                    VStack(alignment: .leading, spacing: 2) {
+                        Text(L10n.text(.token_pin_remember))
+                        #if os(macOS)
+                        Text(L10n.text(.pin_save_mac_help)).font(.caption).foregroundStyle(.secondary)
+                        #else
+                        Text(L10n.text(.pin_storage_line)).font(.caption).foregroundStyle(.secondary)
+                        #endif
+                    }
+                    .fixedSize(horizontal: false, vertical: true)
                 }
                 .accessibilityIdentifier("pin.remember")
-                #if os(macOS)
-                .accessibilityHint(L10n.text(.pin_save_mac_help))
-                .help(L10n.text(.pin_save_mac_help))
-                #endif
             }
         }
     }
@@ -184,8 +185,8 @@ struct PinEntryView: View {
             kind == .safeNetSignature ? .pin_signature_notice : .pin_attempt_notice
         return VStack(alignment: .leading, spacing: 8) {
             PINFieldHeading(title: request.usesIDPrimeMPassProvider ? .ui_pin : title, format: kind.formatLabel)
-            // Keep paste and editing native. Never normalize a credential or display its contents.
-            SecureField("", text: $pin)
+            // Keep paste and editing native. Never normalize a credential. It is visible only on request.
+            RevealablePINField(text: $pin, shown: shown)
                 .focused($focused)
                 .signingPINField(kind: kind, focused: focused, invalid: error != nil)
                 .contentShape(Rectangle())
@@ -199,6 +200,8 @@ struct PinEntryView: View {
                     Image(systemName: "exclamationmark.circle.fill").accessibilityHidden(true)
                 }
                 Text(L10n.text(error ?? notice)).fixedSize(horizontal: false, vertical: true)
+                Spacer(minLength: 8)
+                PINShowButton(shown: $shown)
             }
             .font(.callout)
             .foregroundStyle(error != nil ? Theme.danger : Color.secondary)
@@ -232,7 +235,12 @@ struct PinEntryView: View {
                     RoundedRectangle(cornerRadius: 6)
                         .strokeBorder(cardFormatError ? Theme.danger : i == pin.count && focused ? Theme.brand : .secondary.opacity(0.4), lineWidth: 1.5)
                         .frame(maxWidth: 40, minHeight: 48, maxHeight: 48)
-                        .overlay { if i < pin.count { Circle().frame(width: 8, height: 8) } }
+                        .overlay {
+                            if i < pin.count {
+                                if shown { Text(verbatim: String(Array(pin)[i])).font(.title3.monospacedDigit()).accessibilityHidden(true) }
+                                else { Circle().frame(width: 8, height: 8) }
+                            }
+                        }
                 }
             }
             .frame(maxWidth: 376)
@@ -265,6 +273,7 @@ struct PinEntryView: View {
     private func submit() {
         guard valid else { return }
         focused = false
+        shown = false
         onSubmit(pin, remember && request.canRemember)
     }
 }
@@ -273,10 +282,13 @@ struct PINIdentityHeader: View {
     let holder: String
     let identity: PINPromptIdentity?
     var compact = false
+    var family: SavedTokenIdentityStore.Entry.Family? = nil
 
     var body: some View {
         HStack(alignment: .top, spacing: 12) {
-            if !compact {
+            if let family, !compact {
+                TokenDeviceArtwork(family: family)
+            } else if !compact {
                 Image(systemName: "person.text.rectangle")
                     .font(.system(size: 20, weight: .medium))
                     .foregroundStyle(Theme.brand)
@@ -285,6 +297,7 @@ struct PINIdentityHeader: View {
                     .accessibilityHidden(true)
             }
             VStack(alignment: .leading, spacing: 4) {
+                if let family { Text(verbatim: family.productName).font(.caption.weight(.semibold)).foregroundStyle(.secondary) }
                 Text(verbatim: identity?.holder ?? holder)
                     .font(.title3.weight(.semibold))
                 if let identity {
@@ -366,6 +379,7 @@ struct PINSaveFields: View {
     let validPIN: Bool
     var focus: FocusState<PINSaveField?>.Binding
     let save: () -> Void
+    @State private var shown = false
 
     private var inputError: L10n.Key? {
         if let kind { return kind.formatError(pin, editing: focus.wrappedValue == .pin) }
@@ -380,7 +394,7 @@ struct PINSaveFields: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 8) {
             PINFieldHeading(title: kind?.entryLabel ?? .ui_pin, format: kind?.formatLabel ?? .card_pin_format)
-            SecureField("", text: $pin)
+            RevealablePINField(text: $pin, shown: shown)
                 .focused(focus, equals: .pin)
                 .signingPINField(kind: kind, focused: focus.wrappedValue == .pin, invalid: inputError != nil)
                 .contentShape(Rectangle())
@@ -394,9 +408,12 @@ struct PINSaveFields: View {
                     confirmation = ""
                     if !value.isEmpty { saveFailed = false }
                 }
-            Text(L10n.text(.card_pin_confirm)).font(.headline).padding(.top, 4)
-                .accessibilityHidden(true)
-            SecureField("", text: $confirmation)
+            HStack {
+                Text(L10n.text(.card_pin_confirm)).font(.headline).accessibilityHidden(true)
+                Spacer(minLength: 8)
+                PINShowButton(shown: $shown)
+            }.padding(.top, 4)
+            RevealablePINField(text: $confirmation, shown: shown)
                 .focused(focus, equals: .confirmation)
                 .signingPINField(kind: kind, focused: focus.wrappedValue == .confirmation, invalid: mismatch)
                 .contentShape(Rectangle())

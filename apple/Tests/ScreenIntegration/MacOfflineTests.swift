@@ -26,7 +26,7 @@ final class MacOfflineTests: XCTestCase {
     func testNativeUSBDefaultsOnAndMigratesAnExplicitOldOptOutWithoutGrantingClients() throws {
         try MacScreenFixture.prepare(demo: false)
         let defaults = AppPreferencesStore.defaults
-        let keys = ["nativeTokensEnabled", "experimentalTokensEnabled", "safeNetClientEnabled", "safeNetMPassEnabled", "cryptoMateClientEnabled", "nativeTokenDefaultsVersion"]
+        let keys = ["nativeTokensEnabled", "experimentalTokensEnabled", "safeNetClientEnabled", "safeNetMPassEnabled", AppModel.safeNetMPassDefaultsKey, "cryptoMateClientEnabled", "nativeTokenDefaultsVersion"]
         for key in keys { defaults.removeObject(forKey: key) }
         defer { for key in keys { defaults.removeObject(forKey: key) } }
         func launch() -> AppModel {
@@ -37,7 +37,7 @@ final class MacOfflineTests: XCTestCase {
         let fresh = launch()
         XCTAssertTrue(fresh.nativeTokensEnabled && fresh.service.nativeTokensEnabled)
         XCTAssertFalse(fresh.experimentalTokens)
-        XCTAssertFalse(fresh.safeNetMPassEnabled || fresh.service.safeNetMPassEnabled)
+        XCTAssertTrue(fresh.safeNetMPassEnabled && fresh.service.safeNetMPassEnabled)
         XCTAssertFalse(fresh.service.safeNetClientEnabled || fresh.service.cryptoMateClientEnabled)
         defaults.removeObject(forKey: "nativeTokensEnabled")
         defaults.set(false, forKey: "experimentalTokensEnabled")
@@ -62,10 +62,10 @@ final class MacOfflineTests: XCTestCase {
         XCTAssertFalse(independent.nativeTokensEnabled)
     }
 
-    func testMPassOptInDefaultsOffAndSurvivesNativeOptOutWithoutGrantingOtherClients() throws {
+    func testMPassLoginDefaultsOnUnderItsOwnKeyAndSurvivesNativeOptOutWithoutGrantingOtherClients() throws {
         try MacScreenFixture.prepare(demo: false)
         let defaults = AppPreferencesStore.defaults
-        let keys = ["nativeTokensEnabled", "experimentalTokensEnabled", "safeNetClientEnabled", "safeNetMPassEnabled", "cryptoMateClientEnabled"]
+        let keys = ["nativeTokensEnabled", "experimentalTokensEnabled", "safeNetClientEnabled", "safeNetMPassEnabled", AppModel.safeNetMPassDefaultsKey, "cryptoMateClientEnabled"]
         for key in keys { defaults.removeObject(forKey: key) }
         defer { for key in keys { defaults.removeObject(forKey: key) } }
         func launch() -> AppModel {
@@ -73,8 +73,13 @@ final class MacOfflineTests: XCTestCase {
                      documentVault: MemoryPinVault(), previewVault: MemoryPinVault(),
                      activityStore: MemoryActivityStore(), transportFactory: { _ in throw CardError.noReader })
         }
+        // The old key meant the installed client and was stored as false on every Mac.
+        defaults.set(false, forKey: "safeNetMPassEnabled")
         let first = launch()
-        XCTAssertFalse(first.safeNetMPassEnabled || first.service.safeNetMPassEnabled)
+        XCTAssertTrue(first.safeNetMPassEnabled && first.service.safeNetMPassEnabled)
+        first.safeNetMPassEnabled = false
+        let off = launch()
+        XCTAssertFalse(off.safeNetMPassEnabled || off.service.safeNetMPassEnabled, "The switch still turns it off")
         first.safeNetMPassEnabled = true
         XCTAssertTrue(first.safeNetMPassEnabled && first.service.safeNetMPassEnabled)
         XCTAssertFalse(first.experimentalTokens || first.service.safeNetClientEnabled || first.service.cryptoMateClientEnabled)
@@ -121,13 +126,13 @@ final class MacOfflineTests: XCTestCase {
         defaults.set(true, forKey: "nativeTokensEnabled")
         defaults.set(tokenSigner != nil, forKey: "experimentalTokensEnabled")
         defaults.set(tokenSigner?.kind == .safeNetClient, forKey: "safeNetClientEnabled")
-        defaults.set(false, forKey: "safeNetMPassEnabled")
+        defaults.set(false, forKey: AppModel.safeNetMPassDefaultsKey)
         defaults.set(cryptoMate, forKey: "cryptoMateClientEnabled")
         defer {
             defaults.removeObject(forKey: "nativeTokensEnabled")
             defaults.removeObject(forKey: "experimentalTokensEnabled")
             defaults.removeObject(forKey: "safeNetClientEnabled")
-            defaults.removeObject(forKey: "safeNetMPassEnabled")
+            defaults.removeObject(forKey: AppModel.safeNetMPassDefaultsKey)
             defaults.removeObject(forKey: "cryptoMateClientEnabled")
         }
         let model = AppModel(service: SigningService(), monitor: monitor, vault: pinVault ?? MemoryPinVault(),
@@ -1787,6 +1792,34 @@ final class MacOfflineTests: XCTestCase {
         XCTAssertTrue(model.forgetIdentityPreview(certID: f.id))
         XCTAssertEqual(model.registeredCards.first?.hasPreview, false)
         XCTAssertEqual(model.signingCertificate, f.certificate)
+    }
+
+    func testCardsOnTheSignPageMoveNothingBelowThem() async throws {
+        let f = try makeFixture(), model = f.model
+        try f.previews.save(f.document.savedPreview(certificateDER: f.certificate.der).base64EncodedString(), certID: f.id)
+        model.cards = [f.slot]
+        _ = try await model.loadRegisteredPreview(certID: f.id)
+        model.clearRegisteredPreview()
+        func height(_ slots: [CardSlot]) -> CGFloat {
+            model.cards = slots
+            var height: CGFloat = 0
+            MacScreenFixture.render(CardSelector(size: .large, home: true), model: model, width: 632) { host in
+                // The selector learns its width in the first layout pass.
+                RunLoop.main.run(until: Date().addingTimeInterval(0.2))
+                host.layoutSubtreeIfNeeded()
+                height = host.fittingSize.height
+            }
+            XCTAssertGreaterThan(height, 250)
+            return height
+        }
+        let inserted = height([f.slot])
+        XCTAssertFalse(model.waitingForHomeCard)
+        var other = CardSlot(reader: "Second reader", generation: 1)
+        try other.setCertificates(f.slot.certificate.map { [$0] } ?? [])
+        XCTAssertEqual(height([f.slot, other]), inserted, accuracy: 1)
+        XCTAssertGreaterThan(model.homeReaderPages.count, 1)
+        XCTAssertEqual(height([]), inserted, accuracy: 1)
+        XCTAssertTrue(model.waitingForHomeCard, "The remembered card stays in front")
     }
 
     func testInvalidAndMismatchedCopiesDoNotEraseOldScanOrGrantAccess() async throws {

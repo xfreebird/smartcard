@@ -32,34 +32,18 @@ struct TokenDeviceArtwork: View {
     }
 }
 
-/// Shared entry into USB-token settings. Explicit text colours prevent an
-/// enclosing Button's accent tint from lowering the description's contrast.
-struct USBTokenSettingsEntry: View {
-    let action: () -> Void
-
+#if os(iOS)
+/// The words of the entry into USB-token settings, in the style of the rows around it.
+struct USBTokenSettingsLabel: View {
     var body: some View {
-        Button(action: action) {
-            HStack(spacing: 12) {
-                Image(systemName: "key.horizontal")
-                    #if os(macOS)
-                    .font(.title2)
-                    #endif
-                    .foregroundStyle(Theme.brand)
-                    .frame(width: 28).accessibilityHidden(true)
-                VStack(alignment: .leading, spacing: 4) {
-                    Text(L10n.text(.token_native_title)).font(.headline)
-                    Text(L10n.text(.token_settings_detail)).font(.caption)
-                        .fixedSize(horizontal: false, vertical: true)
-                }
-                .foregroundStyle(Color.primary)
-                .frame(maxWidth: .infinity, alignment: .leading)
-                Image(systemName: "chevron.right")
-                    .foregroundStyle(Color.secondary).accessibilityHidden(true)
+        Label {
+            VStack(alignment: .leading, spacing: 3) {
+                Text(L10n.text(.token_native_title)).foregroundStyle(Color.primary)
+                Text(L10n.text(.token_settings_detail)).font(.caption).foregroundStyle(Color.secondary)
+                    .fixedSize(horizontal: false, vertical: true)
             }
-            .padding(.vertical, 5)
-            .contentShape(Rectangle())
-        }
-        .buttonStyle(.plain)
-        .accessibilityIdentifier("settings.tokens")
+            .multilineTextAlignment(.leading)
+        } icon: { Image(systemName: "key").foregroundStyle(Theme.brand) }
     }
 }
+#endif

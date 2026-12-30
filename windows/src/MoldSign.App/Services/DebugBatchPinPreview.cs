@@ -16,6 +16,7 @@ internal static class DebugBatchPinPreview
     internal static async Task ShowAsync()
     {
         var appearance = Environment.GetEnvironmentVariable("MSIGN_DEMO_DARK") == "1" ? ElementTheme.Dark : ElementTheme.Light;
+        WindowHelpers.PreviewTheme = appearance == ElementTheme.Dark ? "dark" : "light";
         var role = Environment.GetEnvironmentVariable("MSIGN_DEMO_PIN_ROLE");
         if (role == "review") { await ShowReviewAsync(); return; }
         if (role is "help-epass" or "help-signature" or "help-generic") { await ShowReviewAsync(role); return; }
@@ -26,8 +27,15 @@ internal static class DebugBatchPinPreview
         };
         string[] details = role is "signature" or "client" or "cryptomate" or "mpass" ? ["authentication.txt · XAdES-T"]
             : ["contract.pdf · PAdES-T", "cerere.pdf · PAdES-T", "anexa.txt · XAdES-BES"];
-        var window = new PinWindow(Loc.Format("Pin_For", "POPESCU ION"), details,
-            remember: false, attemptsLeft: null, appearance: appearance, tokenFamily: family, usesSignaturePin: role == "signature", usesMpassSac: role == "mpass");
+        var holder = Desktop.Identity.DemoIdentity.Certificate() with
+        {
+            CommonName = "POPESCU ION", IsEPass2003 = family == TokenFamily.EPass2003, IsIDPrime = family == TokenFamily.IdPrime,
+            IsSafeNetClient = family == TokenFamily.SafeNetJava, IsCryptoMateClient = family == TokenFamily.CryptoMate64, UsesSignaturePin = role == "signature",
+        };
+        var site = Environment.GetEnvironmentVariable("MSIGN_DEMO_PIN_SITE");
+        int? attempts = int.TryParse(Environment.GetEnvironmentVariable("MSIGN_DEMO_PIN_ATTEMPTS"), out var left) ? left : null;
+        var window = new PinWindow(holder, string.IsNullOrEmpty(site) ? null : Loc.Format("Consent_Title", site), details,
+            remember: false, attemptsLeft: attempts, appearance: appearance, tokenFamily: family, usesSignaturePin: role == "signature", usesMpassSac: role == "mpass");
         window.ClearPreviewPlaceholder();
         var readyPath = Environment.GetEnvironmentVariable("MSIGN_DEMO_READY_FILE");
         var frames = 0;

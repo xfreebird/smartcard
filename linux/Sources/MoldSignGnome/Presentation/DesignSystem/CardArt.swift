@@ -87,7 +87,7 @@ enum CardArt {
     /// What the face shows. Values are nil while the card is read (placeholder bars are drawn instead).
     struct Face: Equatable {
         /// `away`: the card is on a paired phone that is not connected now; one neutral line (the phone's name).
-        enum State: Equatable { case ready, reading, chooseCertificate, busy, problem(String), away(String), saved(String) }
+        enum State: Equatable { case ready, reading, chooseCertificate, busy, changingPIN, problem(String), away(String), saved(String) }
         var surname: String?
         var givenNames: String?
         var validUntil: String?
@@ -353,6 +353,7 @@ enum CardArt {
         case .reading: (color, line) = (statusAmber, L10n.text(.ui_reading_the_card))
         case .chooseCertificate: (color, line) = (statusAmber, L10n.text(.token_choose_certificate))
         case .busy: (color, line) = (statusBlue, L10n.text(.ui_signing))
+        case .changingPIN: (color, line) = (statusBlue, L10n.text(.ui_changing_pin))
         case .problem(let message): (color, line) = (statusRed, message)
         case .away(let phone): (color, line) = (statusGrey, phone)
         case .saved: (color, line) = (statusGrey, L10n.text(.linux_wallet_saved))

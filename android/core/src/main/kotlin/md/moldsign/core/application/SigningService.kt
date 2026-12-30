@@ -176,6 +176,8 @@ interface SigningService {
         requester: String? = null,
         reader: String? = null,
         expectedCertificateSha1: String? = null,
+        /** [PhoneSignerSignRequest.isMPassLogin]: only then a SafeNet user key signs SHA-1. */
+        mpassLogin: Boolean = false,
     ): RawSignature
 
     fun verify(file: Document, detachedDocuments: List<Document> = emptyList()): List<ValidationReport>
@@ -308,10 +310,11 @@ class CardSigningService(
         requester: String?,
         reader: String?,
         expectedCertificateSha1: String?,
+        mpassLogin: Boolean,
     ): RawSignature = withSigningCard(reader, expectedCertificateSha1) { card ->
         val certDer = requireNotNull(card.certificate.der)
         val request = ConsentRequest(requester, listOf(documentName), "PKCS#1", card.certificate)
-        val sig = cardSigner(card, request, consent).sign(digestInfo)
+        val sig = cardSigner(card, request, consent, idPrimeMPassSHA1 = mpassLogin).sign(digestInfo)
         step(SigningStep.Done)
         RawSignature(sig, certDer)
     }

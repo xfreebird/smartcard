@@ -86,7 +86,7 @@ final class CardCarouselUITests: XCTestCase {
         swipeCard(forward: true)
         assertPage(3, holder: holders[1])
         XCTAssertFalse(insert.exists)
-        XCTAssertFalse(changePIN.exists)
+        XCTAssertFalse(app.buttons["reader.changePIN"].exists)
         attach("nfc-after-swipe-ana")
     }
 

@@ -44,20 +44,21 @@ struct USBTokenFace: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 0) {
-            HStack {
+            HStack(spacing: 0) {
                 VStack(alignment: .leading, spacing: 2 * scale) {
                     Text(verbatim: token.brand)
                         .font(.system(size: max(10, 12 * scale), weight: .semibold))
                         .tracking(2 * scale).foregroundStyle(secondaryInk)
                     Text(verbatim: token.title)
-                        .font(.system(size: 26 * scale, weight: .bold, design: .rounded))
+                        .font(.system(size: 24 * scale, weight: .bold, design: .rounded))
                         .lineLimit(1).minimumScaleFactor(0.78)
                 }
-                Spacer(minLength: 0)
+                // The artwork is tilted past its own frame: keep it clear of the title.
+                Spacer(minLength: 18 * scale)
                 if let artwork = token.artwork {
                     Image(artwork, bundle: Self.artworkBundle)
                         .resizable().scaledToFit()
-                        .frame(width: (reservesOptions ? 120 : 148) * scale)
+                        .frame(width: (reservesOptions ? 108 : 140) * scale)
                         .rotationEffect(.degrees(-10))
                         .shadow(color: .black.opacity(0.32), radius: 4 * scale, y: 4 * scale)
                         .padding(.trailing, 4 * scale)
@@ -68,7 +69,7 @@ struct USBTokenFace: View {
                         .background(.white.opacity(0.13), in: Circle())
                 }
             }
-            .padding(.trailing, reservesOptions ? 40 : 0)
+            .padding(.trailing, reservesOptions ? 34 : 0)
             .frame(height: 60 * scale)
             VStack(alignment: .leading, spacing: 5 * scale) {
                 if let certificate = token.selection {

@@ -79,6 +79,20 @@ internal static partial class Ui
         TextWrapping = TextWrapping.Wrap, VerticalAlignment = VerticalAlignment.Center
     };
 
+    /// <summary>The complete SHA-256 of a certificate: it wraps and can be selected.</summary>
+    internal static TextBox Fingerprint(string sha256, string id)
+    {
+        var text = new TextBox
+        {
+            Text = MoldSign.Desktop.CertificateFingerprint.Labelled(sha256), IsReadOnly = true, TextWrapping = TextWrapping.Wrap,
+            Padding = new Thickness(0), BorderThickness = new Thickness(0), Background = Brushes.Transparent, Foreground = Muted,
+            FontFamily = new FontFamily("Consolas"), FontSize = 12, CaretBrush = Ink
+        };
+        AutomationProperties.SetAutomationId(text, id);
+        AutomationProperties.SetName(text, "SHA-256");
+        return text;
+    }
+
     internal static StackPanel Stack(params UIElement[] children)
     {
         var panel = new StackPanel();
@@ -195,6 +209,32 @@ internal static partial class Ui
         AutomationProperties.SetHelpText(button, Translate(hint));
         return button;
     }
+
+    /// <summary>One action of a list entry, as wide as its card: icon, title and one line under it.</summary>
+    internal static Button ActionRow(string icon, string title, string detail, Action click, bool destructive = false)
+    {
+        var button = Button(title, click);
+        button.HorizontalAlignment = button.HorizontalContentAlignment = HorizontalAlignment.Stretch;
+        button.Background = Brushes.Transparent;
+        button.BorderThickness = new Thickness(0);
+        button.Padding = new Thickness(16, 9, 16, 9);
+        button.MinHeight = 52;
+        button.Content = ActionContent(icon, title, detail, destructive ? Danger : null);
+        AutomationProperties.SetHelpText(button, detail);
+        return button;
+    }
+
+    internal static DockPanel ActionContent(string icon, string title, string detail, Brush? color = null)
+    {
+        var mark = Icon(icon, 16, color);
+        mark.Margin = new Thickness(0, 0, 14, 0);
+        mark.VerticalAlignment = VerticalAlignment.Center;
+        var labels = new StackPanel { VerticalAlignment = VerticalAlignment.Center, Children = { Text(title, 14, color) } };
+        if (detail.Length > 0) labels.Children.Add(Text(detail, 12, Muted));
+        return new DockPanel { Children = { mark, labels } };
+    }
+
+    internal static Border Line() => new() { Height = 1, Background = Stroke };
 
     internal static TextBox Field(string accessibleName)
     {

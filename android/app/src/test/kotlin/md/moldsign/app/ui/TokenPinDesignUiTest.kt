@@ -111,6 +111,30 @@ class TokenPinDesignUiTest : AppUiTest() {
         } finally { operation.close(); app.container.consentBroker.cancelPending(); executor.shutdownNow() }
     }
 
+    /** A PIN remembered at one MPass login is offered at the next, only for the same token role and only after a prompt. */
+    @Test fun mpassLoginOffersThePinSavedForTheSafeNetUserRole() {
+        val user = signer.certificate.copy(usesSignaturePin = false)
+        val request = PinRequest("https://mpass.gov.md", listOf("document.xml"), "XAdES-T", user)
+        val executor = Executors.newSingleThreadExecutor()
+        try {
+            launch(capture = false).use {
+                for (saved in listOf(false, true)) {
+                    if (saved) runBlocking { app.pinStore.edit {
+                        it[stringPreferencesKey("pin_v2_${user.pinAccountId}")] = "opaque fixture ciphertext"
+                    } }
+                    val result = executor.submit<ConsentResult> { app.container.consentBroker.obtainPin(request) }
+                    awaitTag("pin.field")
+                    assertTrue(shows("mpass.gov.md"))
+                    until("saved PIN offered: $saved") { showsTag("pin.useSaved") == saved }
+                    assertFalse("Nothing is answered without the holder", result.isDone)
+                    clickTag("pin.cancel")
+                    assertSame(ConsentResult.Cancelled, result.get(2, TimeUnit.SECONDS))
+                    until("the prompt closing") { !showsTag("pin.field") }
+                }
+            }
+        } finally { app.container.consentBroker.cancelPending(); executor.shutdownNow() }
+    }
+
     @Test @Config(qualifiers = "ru-rRU-w320dp-h720dp-xhdpi")
     fun signatureRoleLabelFitsANarrowRussianPhone() = pinSheet(saved = false, artifactSuffix = "-ru-320")
 

@@ -19,6 +19,21 @@ struct DemoServices: DemoServiceProviding {
 
     func protectionPreview(scenario: String) -> ProtectionPreview? { ProtectionPreview(scenario: scenario) }
 
+    /// Fictional tokens. Their "certificates" are plain labels, so nothing can be signed or verified with them.
+    static func tokens() -> [CardSlot] {
+        let expiry = Calendar(identifier: .gregorian).date(from: DateComponents(year: 2028, month: 11, day: 14, hour: 12))
+        func token(_ reader: String, _ holder: String, _ organization: String?, epass: Bool) -> CardSlot {
+            let label = Data("DEMO \(reader)".utf8)
+            let certificate = SigningService.CertificateSummary(
+                der: label, holder: holder, subjectDN: "CN=\(holder),C=MD", issuer: "CN=DEMO ONLY,C=MD", issuerName: "DEMO ONLY",
+                serialDecimal: "1298074214877499210738125554536950", sha1Hex: String(label.sha256().hexString.lowercased().prefix(40)),
+                notAfter: expiry, organization: organization, isEPass2003: epass, isIDPrime: !epass)
+            return CardSlot(reader: reader, generation: 1, certificate: certificate, tokenCertificates: [certificate])
+        }
+        return [token("Feitian ePass2003", "Popescu Ion", nil, epass: true),
+                token("SafeNet eToken 5110", "Rusu Ana", "Exemplu SRL", epass: false)]
+    }
+
     func cards(count: Int, certificates: [SigningService.CertificateSummary]?) -> [CardSlot] {
         var firstHolder = "Popescu Ion"
         #if DEBUG

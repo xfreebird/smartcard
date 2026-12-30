@@ -526,6 +526,56 @@ public sealed class BridgeHostTests : IAsyncLifetime
         Assert.Equal(1, pki.TimestampRequests);
     }
 
+    /// <summary>The PIN remembered at an MPass login is the one document signing uses, and each reuse is approved first.</summary>
+    [Fact]
+    public async Task NativeMPassRemembersThePinAfterAVerifiedSignatureAndReusesItOnlyAfterApproval()
+    {
+        using var identity = new SigningCoreTests.TestIdentity();
+        using var pki = new SigningCoreTests.FakePki(identity);
+        using var files = new SigningCoreTests.TestFiles();
+        var tokens = new List<SimulatedIDPrime>();
+        var service = IDPrimeTests.Service(() => { var token = new SimulatedIDPrime(identity); tokens.Add(token); return token; }, identity, pki);
+        service.SafeNetMpassEnabled = true;
+        await RestartWithSigningAsync(service);
+        var vault = new TokenPinIdentityTests.Vault();
+        var pins = new MoldSign.Desktop.TokenPinSession(vault, new MoldSign.Desktop.TokenPinStore(Path.Combine(files.DirectoryPath, "TokenPins"), vault));
+        var selected = CertificateSummary.FromDer(identity.Certificate) with { IsIDPrime = true };
+        var account = MoldSign.Desktop.TokenPinIdentity.FromCertificate(selected)!.Account;
+        _cards = [new(SimulatedIDPrime.Name, selected)];
+        _client.DefaultRequestHeaders.Remove("Origin");
+        _client.DefaultRequestHeaders.Add("Origin", "https://mpass.gov.md");
+        var approve = true;
+        _server.AuthorizeCancellable = (request, _) =>
+        {
+            Assert.True(request.UsesNativeMpass && !request.UsesMpassSac);
+            var approval = pins.BeginApproval(request.Certificate, usesMpassSac: request.UsesMpassSac);
+            if (pins.HasSaved(request.Certificate))
+                return approval.ReuseSavedAsync("fixture", _ => Task.FromResult(approve)).GetAwaiter().GetResult();
+            Assert.Empty(vault.Values); // Typed, not yet accepted by the token.
+            return approval.Approve(SimulatedIDPrime.UserPin, remember: true);
+        };
+        async Task<HttpStatusCode> LoginAsync()
+        {
+            using var certificates = JsonDocument.Parse(await _client.GetStringAsync("/certificates?private_only=true"));
+            using var created = await PostAsync(JsonSerializer.Serialize(new
+            {
+                algorithm = "SHA-1", certificate = certificates.RootElement.GetProperty("certificateModel")[0], signatureType = "Embedded",
+                contentType = "Text", signFormat = "XAdES-T", data = Convert.ToBase64String("Synthetic MPass challenge"u8.ToArray()),
+            }));
+            using var polled = await _client.GetAsync(created.Headers.Location);
+            return polled.StatusCode;
+        }
+        Assert.Equal(HttpStatusCode.OK, await LoginAsync());
+        Assert.Equal([account], vault.Values.Keys);
+        Assert.Equal(0, vault.LoadCalls);
+        approve = false;
+        Assert.NotEqual(HttpStatusCode.OK, await LoginAsync());
+        Assert.Equal((0, 1), (vault.LoadCalls, tokens.Sum(token => token.PinAttempts)));
+        approve = true;
+        Assert.Equal(HttpStatusCode.OK, await LoginAsync());
+        Assert.Equal((1, 2, account), (vault.LoadCalls, tokens.Sum(token => token.PinAttempts), vault.LoadedAccount));
+    }
+
     [Theory]
     [InlineData("absent", true)]
     [InlineData("null", false)]

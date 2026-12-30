@@ -107,10 +107,12 @@ try{
   if($rows.Count -ne $(if($saved){3}else{0})){throw 'Wrong fictional role count.'}
   if(-not$saved){$null=One $panel 'SavedTokenPinsEmpty'}
   Capture $handle ('modern-usb-tokens-'+$name)
+  if((Find $panel 'SavedTokenPinChangeSaved').Count -ne $rows.Count){throw 'Every saved native PIN can be changed.'}
   if($saved){
-   $rows[2].GetCurrentPattern([System.Windows.Automation.ExpandCollapsePattern]::Pattern).Expand()
+   $details=(Find $panel 'SavedTokenPinDetails')[2]
+   $details.GetCurrentPattern([System.Windows.Automation.ExpandCollapsePattern]::Pattern).Expand()
    $scroll=$null
-   if($rows[2].TryGetCurrentPattern([System.Windows.Automation.ScrollItemPattern]::Pattern,[ref]$scroll)){$scroll.ScrollIntoView()}
+   if($details.TryGetCurrentPattern([System.Windows.Automation.ScrollItemPattern]::Pattern,[ref]$scroll)){$scroll.ScrollIntoView()}
    Start-Sleep -Milliseconds 180
    Capture $handle 'modern-usb-saved-signature-role'
   }
@@ -162,7 +164,7 @@ try{
  $role=One $window 'TokenReviewRole';$certificate=One $window 'TokenReviewCertificate'
  $document=One $window 'TokenReviewDocument'
  if($origin.Current.Name -notlike '*example.test*' -or $role.Current.Name -notlike '*SafeNet*' -or
-    $certificate.Current.Name -notmatch '[a-f0-9]{64}' -or $document.Current.Name -ne 'authentication.txt'){
+    $certificate.Current.Name -cnotmatch '([0-9A-F]{8} ){7}[0-9A-F]{8}' -or $document.Current.Name -ne 'authentication.txt'){
   throw 'Saved PIN review omits the origin, exact certificate, role or document.'
  }
  Capture $handle 'modern-saved-token-review'

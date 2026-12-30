@@ -1,5 +1,6 @@
 using MoldSign.App.Controls;
 using MoldSign.App.Services;
+using MoldSign.Desktop;
 using MoldSign.Desktop.Identity;
 
 namespace MoldSign.App.Presentation;
@@ -35,19 +36,21 @@ internal static class CardWalletContentMapper
 
     private static CertificateChoice[] Choices(MoldSign.Core.WalletCard card, Action<MoldSign.Core.CertificateSummary> select) =>
         card.Certificates.Select(certificate => new CertificateChoice(UsbTokenPresentation.MenuLabel(certificate),
-            UsbTokenPresentation.Fingerprint(certificate.Sha256), certificate.Sha256,
+            CertificateFingerprint.TwoLines(certificate.Sha256), CertificateFingerprint.Labelled(certificate.Sha256),
             certificate.Sha256 == card.Certificate?.Sha256, () => select(certificate))).ToArray();
 
     private static IdentityCardContent Saved(MoldSign.Core.CertificateSummary certificate, int index, int count, bool selected)
     {
         var (surname, given) = certificate.NameParts();
-        var expiry = CardExpiry.Of(certificate, null);
+        // The photo and the document's date only while the person's confirmation for exactly this card holds.
+        var (portrait, documentExpiry) = App.Current.Services.OpenSavedFace(certificate);
+        var expiry = CardExpiry.Of(certificate, documentExpiry);
         var status = Loc.Get("HomeCardSaved");
         return new IdentityCardContent
         {
             IsCard = true, IsSelected = selected, Surname = surname, GivenNames = given, ValidUntil = expiry.Date,
             Issuer = certificate.IssuerName, HueOffset = CardArt.HueOffset(certificate.Sha1), Labels = Labels(expiry),
-            Tone = CardStatusTone.Saved, StatusText = status,
+            Portrait = portrait, Tone = CardStatusTone.Saved, StatusText = status,
             AccessibilityLabel = Loc.Format("Wallet_CardName", certificate.CommonName,
                 $"{Loc.Get(expiry.LabelKey)} {expiry.Date}", index, count) + ", " + status,
         };

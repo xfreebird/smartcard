@@ -23,6 +23,8 @@ enum Style {
     /* FormatChip: small capsule */
     .file-row { border: 1px solid alpha(currentColor, 0.18); border-radius: 10px; margin: 3px; }
     .file-tag { border-radius: 6px; padding: 2px 5px; font-size: 0.8em; }
+    .existing-signer { font-weight: 500; }
+    button.existing-signature { padding: 6px 4px; font-weight: normal; }
     .file-tag image { -gtk-icon-size: 12px; }
     .format-tag { background: alpha(@accent_bg_color, 0.14); color: @accent_color; }
     .stamp-tag { background: alpha(@success_color, 0.12); color: @success_color; }
@@ -36,6 +38,7 @@ enum Style {
         background-color: alpha(@accent_bg_color, 0.14);
         color: @accent_color;
     }
+    .chip.connected { background-color: alpha(@success_color, 0.14); color: @success_color; }
     dropdown.chip > button { min-height: 0; padding: 2px 6px; background: none; color: inherit; }
 
     /* StepProgress */
@@ -130,7 +133,7 @@ enum Style {
     button.identity-details:hover { background: #edf3ff; }
     button.identity-details:active { background: #d6e4ff; }
 
-    button.wallet-dot { min-width: 20px; min-height: 20px; padding: 0; }
+    .wallet-dot { min-width: 20px; min-height: 20px; padding: 0; }
 
     .wallet-placeholder .placeholder-title { font-weight: bold; font-size: 1.1em; }
     .wallet-placeholder .placeholder-caption { opacity: 0.7; font-size: 0.9em; }
@@ -146,8 +149,9 @@ enum Style {
 
     .monospace-subtitle .subtitle { font-family: monospace; }
     /* Descriptions remain readable in both themes without inheriting link tint. */
+    row.saved-pin-action:disabled .subtitle { filter: none; opacity: 0.8; }
+    row.saved-pin-action:disabled image { opacity: 0.5; }
     row.token-settings-row .subtitle { color: @window_fg_color; opacity: 0.85; }
-    .saved-token-identity .title { font-weight: 600; }
     .saved-token-art {
         background: alpha(@accent_bg_color, 0.10); border-radius: 10px;
         border: 1px solid alpha(currentColor, 0.12); padding: 6px;

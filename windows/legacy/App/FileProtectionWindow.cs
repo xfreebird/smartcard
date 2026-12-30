@@ -417,7 +417,7 @@ internal static class FileProtectionWindow
             if (_identity != null && !string.Equals(_identity.Fingerprint, fingerprint, StringComparison.OrdinalIgnoreCase)) throw new InvalidOperationException();
             _recipient.Text = Get("protect_recipient") + " · " + Display(certificate.GetNameInfo(X509NameType.SimpleName, false)) +
                 "\n" + Get("CardIssuer.Text") + " · " + Display(certificate.GetNameInfo(X509NameType.SimpleName, true)) +
-                $"\n{certificate.NotBefore:d} – {certificate.NotAfter:d}\nSHA-256  {fingerprint}" +
+                $"\n{certificate.NotBefore:d} – {certificate.NotAfter:d}\n{MoldSign.Desktop.CertificateFingerprint.Labelled(fingerprint)}" +
                 (_card == null ? "" : "\n" + Get("CardReader.Text") + " · " + Display(_card.Reader));
             Notice("");
         }

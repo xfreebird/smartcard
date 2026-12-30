@@ -145,6 +145,7 @@ class MainActivity : AppCompatActivity() {
         super.onStart()
         (application as MoldSignApp).container.inForeground = true
         (application as MoldSignApp).container.setComputerSigningActive(true)
+        (application as MoldSignApp).container.recoverReaders()
         md.moldsign.app.widget.DocumentsWidget.refresh(this)
     }
 
@@ -153,6 +154,7 @@ class MainActivity : AppCompatActivity() {
             (application as MoldSignApp).container.inForeground = false
             // Nothing is signed for a computer from the background (spec/phone-signer.md §5).
             (application as MoldSignApp).container.setComputerSigningActive(false)
+            (application as MoldSignApp).container.pauseReaderRecovery()
         }
         md.moldsign.app.widget.DocumentsWidget.refresh(this)
         super.onStop()

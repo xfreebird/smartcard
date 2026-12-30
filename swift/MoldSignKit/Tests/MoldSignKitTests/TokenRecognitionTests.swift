@@ -312,6 +312,7 @@ final class USBTokenRoutingTests: XCTestCase {
 
     func testDisabledSafeNetAndUnsupportedProfileCannotOpenASigningSession() {
         let service = SigningService()
+        service.nativeTokensEnabled = false // Built-in tokens are on by default.
         let disabled = rejectingReader(safeNet)
         service.transportFactory = { _ in disabled }
         XCTAssertThrowsError(try service.readCertificates(reader: disabled.readerName)) {
@@ -323,6 +324,7 @@ final class USBTokenRoutingTests: XCTestCase {
             XCTAssertEqual(($0 as? UnsupportedTokenError)?.family, .idPrime)
         }
         #endif
+        service.nativeTokensEnabled = true
         service.experimentalTokens = true
         let unsupported = rejectingReader(Data(hex: "3BFF1800008131804380318065B0A1B2C3D412021082900055"))
         service.transportFactory = { _ in unsupported }

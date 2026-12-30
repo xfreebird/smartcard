@@ -14,12 +14,26 @@ public sealed class FileRow(string path) : INotifyPropertyChanged
 {
     public event PropertyChangedEventHandler? PropertyChanged;
     internal string SignatureVersion = "";
-    private string _existingSignatures = "";
-    public string ExistingSignatures
+    private IReadOnlyList<VerificationReport>? _reports;
+    /// <summary>The signatures already in the PDF; null while unread or unreadable.</summary>
+    internal IReadOnlyList<VerificationReport>? Reports
     {
-        get => _existingSignatures;
-        set { _existingSignatures = value; PropertyChanged?.Invoke(this, new(nameof(ExistingSignatures))); }
+        get => _reports;
+        set { _reports = value; ShowsAllSignatures = false; PropertyChanged?.Invoke(this, new(nameof(Reports))); }
     }
+    private byte[]? _signer;
+    /// <summary>The certificate that would sign now.</summary>
+    internal byte[]? Signer
+    {
+        get => _signer;
+        set
+        {
+            if (ReferenceEquals(_signer, value) || _signer is not null && value is not null && _signer.AsSpan().SequenceEqual(value)) return;
+            _signer = value;
+            PropertyChanged?.Invoke(this, new(nameof(Signer)));
+        }
+    }
+    internal bool ShowsAllSignatures { get; set; }
     private string _error = "";
     public string Error
     {

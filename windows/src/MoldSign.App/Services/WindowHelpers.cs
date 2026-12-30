@@ -240,11 +240,32 @@ internal static partial class WindowHelpers
             ? value as Style
             : null;
 
+    /// <summary>The theme of a preview that runs without the app's services.</summary>
+    internal static string? PreviewTheme { get; set; }
+
     /// <summary>Brush from the merged theme dictionaries (Themes/Tokens.xaml), or a fallback.</summary>
-    public static Brush ThemeBrush(string key) =>
-        Application.Current.Resources.TryGetValue(key, out var value) && value is Brush brush
+    public static Brush ThemeBrush(string key)
+    {
+        // A plain lookup answers for the theme of Windows; the app may have been set to the other one.
+        var chosen = (PreviewTheme ?? App.Current.Services?.Settings.Theme) switch { "dark" => ApplicationTheme.Dark, "light" => ApplicationTheme.Light, _ => Application.Current.RequestedTheme };
+        if (chosen != Application.Current.RequestedTheme && !new Windows.UI.ViewManagement.AccessibilitySettings().HighContrast &&
+            Themed(Application.Current.Resources, key, chosen) is { } themed) return themed;
+        return Application.Current.Resources.TryGetValue(key, out var value) && value is Brush brush
             ? brush
             : new SolidColorBrush(Colors.Gray);
+    }
+
+    private static Brush? Themed(ResourceDictionary resources, string key, ApplicationTheme theme)
+    {
+        // WinUI names its dark dictionary "Default".
+        foreach (var name in theme == ApplicationTheme.Dark ? new[] { "Dark", "Default" } : ["Light"])
+            if (resources.ThemeDictionaries.TryGetValue(name, out var found) && found is ResourceDictionary dictionary &&
+                dictionary.TryGetValue(key, out var value) && value is Brush brush) return brush;
+        // The last dictionary wins, as in the lookup by XAML.
+        for (var i = resources.MergedDictionaries.Count - 1; i >= 0; i--)
+            if (Themed(resources.MergedDictionaries[i], key, theme) is { } brush) return brush;
+        return null;
+    }
 
     [LibraryImport("user32.dll")]
     private static partial uint GetDpiForWindow(nint hwnd);

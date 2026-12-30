@@ -13,7 +13,14 @@ internal static class SignatureDetails
     private static bool s_open;
 
     /// <summary>True when the person pressed <paramref name="action"/> (offered only when given).</summary>
-    internal static async Task<bool> ShowAsync(XamlRoot root, ElementTheme theme, string path, string action = "")
+    internal static Task<bool> ShowAsync(XamlRoot root, ElementTheme theme, string path, string action = "") =>
+        ShowAsync(root, theme, action, details => details.VerifyFilesAsync(new[] { path }));
+
+    /// <summary>One signature that was already checked, as Verify shows it.</summary>
+    internal static Task ShowAsync(XamlRoot root, ElementTheme theme, string path, MoldSign.Core.VerificationReport report, int number) =>
+        ShowAsync(root, theme, "", details => { details.ShowReport(path, report, number); return Task.CompletedTask; });
+
+    private static async Task<bool> ShowAsync(XamlRoot root, ElementTheme theme, string action, Func<VerifyPage, Task> fill)
     {
         if (s_open) return false;
         s_open = true;
@@ -29,7 +36,7 @@ internal static class SignatureDetails
                 PrimaryButtonText = action, CloseButtonText = Loc.Get("saved_close"), DefaultButton = ContentDialogButton.Close,
             };
             Microsoft.UI.Xaml.Automation.AutomationProperties.SetAutomationId(dialog, "SignatureDetailsDialog");
-            dialog.Opened += async (_, _) => await details.VerifyFilesAsync(new[] { path });
+            dialog.Opened += async (_, _) => await fill(details);
             dialog.Closed += (_, _) => details.CancelInspection();
             return await dialog.ShowAsync() == ContentDialogResult.Primary;
         }

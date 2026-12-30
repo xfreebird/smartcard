@@ -146,6 +146,38 @@ public class IdentityUnlockSessionTests
         Assert.False(session.IsUnlocked);
     }
 
+    [Theory]
+    [InlineData("expired")]
+    [InlineData("locked")]
+    [InlineData("forgotten")]
+    public async Task AnUnlockedSavedCopyStaysOnItsFaceExactlyAsLongAsItsConfirmation(string end)
+    {
+        var session = Create(1);
+        var copies = new OpenSavedCopies<string>(session);
+        var hidden = 0;
+        copies.Expired += () => hidden++;
+        var document = DemoIdentity.Document(DemoIdentity.Certificate(),
+            File.ReadAllBytes(Path.Combine(VectorFile.RepoRoot, "windows", "src", "MoldSign.App", "Assets", "Demo", "portrait-1.jpg")))!;
+        Assert.False(copies.Keep("first", s_first, document, "photo")); // nothing was confirmed
+        await session.LoadLocalCopyAsync("first", (_, _) => Task.FromResult<byte[]?>([1]));
+        Assert.True(copies.Keep("first", s_first, document, "photo"));
+        Assert.Equal("photo", copies.Find(s_first)!.Portrait);
+        Assert.Null(copies.Find(s_second)); // only the exact certificate
+        Assert.False(session.Contains(s_first)); // never a grant for a live card
+        switch (end)
+        {
+            case "expired": _time.Advance(60); session.ExpireDue(); break;
+            case "locked": session.Lock(); break;
+            default: session.Forget("first"); break;
+        }
+        Assert.Null(copies.Find(s_first));
+        Assert.Equal(end == "expired" ? 1 : 0, hidden);
+
+        session.Configure(0); // "every time": shown in its window only
+        await session.LoadLocalCopyAsync("first", (_, _) => Task.FromResult<byte[]?>([1]));
+        Assert.False(copies.Keep("first", s_first, document, "photo"));
+    }
+
     [Fact]
     public async Task ADeclinedOrFailedReadCreatesNoGrantAndEndsAnExistingOne()
     {

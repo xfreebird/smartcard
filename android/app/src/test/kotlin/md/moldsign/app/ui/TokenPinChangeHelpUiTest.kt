@@ -9,6 +9,7 @@ import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.semantics.getOrNull
 import androidx.compose.ui.test.isRoot
 import androidx.compose.ui.test.performScrollTo
+import androidx.compose.ui.test.assertIsEnabled
 import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.datastore.preferences.core.edit
 import androidx.datastore.preferences.core.stringPreferencesKey
@@ -19,6 +20,7 @@ import md.moldsign.app.application.AppContainer
 import md.moldsign.app.pin.SavedTokenIdentities
 import md.moldsign.app.pin.pinAccountId
 import md.moldsign.app.pin.pinStore
+import md.moldsign.app.presentation.groupedFingerprint
 import md.moldsign.app.testing.FakeReaderGateway
 import md.moldsign.app.testing.FakeSigningService
 import md.moldsign.app.testing.awaitMain
@@ -56,19 +58,36 @@ class TokenPinChangeHelpUiTest : AppUiTest() {
         assertTrue("Token options retain a 48dp touch target", menu.width >= 48 * app.resources.displayMetrics.density - 1)
         capture("token-face-${if (signer.certificate.isEPass2003) "epass2003" else "safenet"}", "signing.token.face")
         clickTag("sign.cardOptions")
-        tag("sign.tokenChangePin.notImplemented").assertIsNotEnabled()
-        assertTrue(shows(string(R.string.token_pin_change_not_implemented)))
+        assertMenu()
         assertTrue(signer.pinChanges.isEmpty())
-        capture("token-menu-${if (signer.certificate.isEPass2003) "epass2003" else "safenet"}", "sign.tokenChangePin.notImplemented")
+        capture("token-menu-${if (signer.certificate.isEPass2003) "epass2003" else "safenet"}", "token.changePin")
         clickTag("sign.tokenPinChangeHelp")
         awaitTag("token.pinChangeHelp")
         assertTrue(shows(string(R.string.token_pin_change_help_title)))
         assertTrue(shows(signer.certificate.signingHolder))
-        assertTrue(shows(requireNotNull(signer.certificate.pinAccountId).takeLast(8)))
+        assertTrue(shows(groupedFingerprint(requireNotNull(signer.certificate.pinAccountId).takeLast(64))))
         assertTrue(shows(string(R.string.cert_label_sha_256_fingerprint)))
         assertFalse(showsTag("pin.field"))
         assertTrue(showsTag("settings.close"))
         assertTrue(showsTag("token.pinChangeHelp.manage"))
+    }
+
+    /** The same items in the same order for both families: change, PUK (not possible yet), save or delete, help. */
+    private fun assertMenu() {
+        val certificate = signer.certificate
+        val saved = requireNotNull(certificate.pinAccountId) in savedAccounts()
+        val order = listOf("token.changePin", "pin.puk.notImplemented") +
+            (if (saved) listOf("token.replacePin", "token.deletePin") else listOf("token.savePin")) + "sign.tokenPinChangeHelp"
+        val tops = order.map { tag(it).fetchSemanticsNode().boundsInRoot.top }
+        assertEquals("Menu order", tops.sorted(), tops)
+        assertFalse(showsTag(if (saved) "token.savePin" else "token.deletePin"))
+        assertTrue(shows(string(R.string.token_change_pin)))
+        assertTrue(shows(string(R.string.pin_puk_not_implemented)))
+        tag("pin.puk.notImplemented").assertIsNotEnabled()
+        if (certificate.usesSignaturePin) {
+            tag("token.changePin").assertIsNotEnabled()
+            assertTrue(shows(string(R.string.token_change_signature_reason)))
+        } else tag("token.changePin").assertIsEnabled()
     }
 
     private fun savedAccounts() = runBlocking { app.container.pinVault.accounts.first() }
@@ -164,7 +183,10 @@ class TokenPinChangeHelpUiTest : AppUiTest() {
         launch(capture = false).use {
             clickTag("sign.cardOptions")
             assertFalse(showsTag("sign.tokenPinChangeHelp"))
-            assertTrue(showsTag("sign.changePin"))
+            tag("sign.changePin").assertIsEnabled()
+            assertFalse(showsTag("token.changePin"))
+            tag("pin.puk.notImplemented").assertIsNotEnabled()
+            assertTrue(shows(string(R.string.pin_puk_not_implemented)))
         }
     }
 

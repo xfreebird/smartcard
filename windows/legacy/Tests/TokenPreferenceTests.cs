@@ -50,6 +50,22 @@ public sealed class TokenPreferenceTests
         Assert.Equal(native, Reload(settings).NativeTokensEnabled);
     }
 
+    [Fact]
+    public void MPass_with_SafeNet_is_on_by_default_and_ignores_the_older_installed_client_choice()
+    {
+        Assert.True(new AppPreferences().NativeSafeNetMpass);
+        Assert.False(Reload(new AppPreferences { NativeSafeNetMpass = false }).NativeSafeNetMpass);
+        var serializer = new DataContractSerializer(typeof(AppPreferences));
+        using var data = new MemoryStream();
+        serializer.WriteObject(data, new AppPreferences { NativeSafeNetMpass = false });
+        data.Position = 0;
+        var root = XElement.Load(data);
+        // Settings of an earlier version: only the old name, saved as off.
+        root.Element(root.Name.Namespace + nameof(AppPreferences.NativeSafeNetMpass))!.Name = root.Name.Namespace + "SafeNetMpass";
+        using var older = root.CreateReader();
+        Assert.True(((AppPreferences)serializer.ReadObject(older)!).NativeSafeNetMpass);
+    }
+
     private static AppPreferences Reload(AppPreferences settings, bool omitUsbSwitch = false, bool omitMigration = false, bool omitNative = false)
     {
         var serializer = new DataContractSerializer(typeof(AppPreferences));

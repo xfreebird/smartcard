@@ -67,7 +67,7 @@ internal object DemoMode {
         val mixedToken = scenario in setOf("token-saved-documents", "epass-saved-documents", "token-pin", "token-signature-pin", "epass-pin")
         val safeNet = scenario in setOf("token-saved-documents", "token-pin", "token-signature-pin")
         val tokenReader = r1.copy(name = if (safeNet) "SafeNet eToken Fusion" else "ePass2003", dedicatedToken = true)
-        val tokenCertificate = ionPopescu.copy(isIDPrime = safeNet, isEPass2003 = !safeNet, usesSignaturePin = scenario == "token-signature-pin", sha1Hex = "7".repeat(40))
+        val tokenCertificate = ionPopescu.copy(der = "Fictional token certificate".toByteArray(), isIDPrime = safeNet, isEPass2003 = !safeNet, usesSignaturePin = scenario == "token-signature-pin", sha1Hex = "7".repeat(40))
         val demoToken = WalletCard(tokenReader.id, tokenReader.name, tokenReader.generation, tokenCertificate)
         val state = when (scenario) {
             "token-saved-documents", "epass-saved-documents", "token-pin", "token-signature-pin", "epass-pin" -> WalletState(listOf(tokenReader), listOf(demoToken), tokenReader.id)
@@ -82,7 +82,10 @@ internal object DemoMode {
         val saved = if (mixedToken) listOf(anaRusu) else if (scenario == "saved-cards") listOf(anaRusu,
             certificate("DAN MUNTEANU", "MUNTEANU", "DAN", "3".repeat(40), notAfterYear = 2035, month = 7)
         ) else emptyList()
-        container.showDemo(state, saved) { card ->
+        // The token list: this token's PIN is saved too, and another token's PIN without the token.
+        val savedTokens = if (mixedToken) listOf(tokenCertificate, anaRusu.copy(der = "Another fictional token".toByteArray(),
+            isIDPrime = !safeNet, isEPass2003 = safeNet)) else emptyList()
+        container.showDemo(state, saved, savedTokens) { card ->
             Thread.sleep(1_200)
             if (mixedToken) tokenCertificate else if (card.readerId == r2.id) anaRusu else ionPopescu
         }

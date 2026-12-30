@@ -67,15 +67,8 @@ fun SigningMethodPicker(vm: MainViewModel, onOpenCard: () -> Unit, compact: Bool
         }
     }
     val identityIdle = enabled && !help && !methods
-    val token = signCards.selected.reader?.takeIf {
-        !nfc && (it.needsCertificateChoice || it.certificate?.isUsbToken == true)
-    }
     val previewPane: @Composable () -> Unit = {
-        Column(Modifier.widthIn(max = 442.dp).fillMaxWidth(), horizontalAlignment = Alignment.CenterHorizontally,
-            verticalArrangement = Arrangement.spacedBy(8.dp)) {
-            identityHome(nfc, identityIdle, onOpenCard)
-            if (token != null && token.choices.isNotEmpty()) TokenCertificatePicker(vm, token, enabled, signing = true)
-        }
+        Box(Modifier.widthIn(max = 442.dp).fillMaxWidth()) { identityHome(nfc, identityIdle, onOpenCard) }
     }
     val controls: @Composable () -> Unit = {
         if (!compact) {
@@ -169,9 +162,9 @@ internal fun TokenCertificatePicker(vm: MainViewModel, card: WalletCard, enabled
                 if (fingerprint == null) {
                     Text(title, modifier = Modifier.weight(1f), style = MaterialTheme.typography.bodyMedium)
                 } else {
-                    Text(fingerprint, modifier = Modifier.weight(1f), maxLines = 1, softWrap = false,
+                    Text(fingerprint, modifier = Modifier.weight(1f), maxLines = 3,
                         fontFamily = FontFamily.Monospace, fontWeight = FontWeight.Medium,
-                        autoSize = TextAutoSize.StepBased(with(LocalDensity.current) { 7.dp.toSp() }, 16.sp))
+                        autoSize = TextAutoSize.StepBased(with(LocalDensity.current) { 7.dp.toSp() }, 12.sp))
                 }
                 Icon(Icons.Outlined.UnfoldMore, contentDescription = null, tint = MaterialTheme.colorScheme.onSurfaceVariant,
                     modifier = Modifier.size(18.dp))
@@ -204,28 +197,30 @@ internal fun TokenCertificatePicker(vm: MainViewModel, card: WalletCard, enabled
 
 @Composable
 fun ChoiceRow(icon: androidx.compose.ui.graphics.vector.ImageVector, title: String, modifier: Modifier = Modifier,
-              caption: String? = null, enabled: Boolean = true, captionColor: Color? = null, captionAfterTitle: Boolean = false, onClick: () -> Unit) {
+              caption: String? = null, enabled: Boolean = true, captionAfterTitle: Boolean = false, onClick: () -> Unit) {
     Surface(onClick = onClick, enabled = enabled, color = Color.Transparent, modifier = modifier.fillMaxWidth()) {
         Row(Modifier.padding(18.dp).heightIn(min = 28.dp), verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(14.dp)) {
             Icon(icon, null, Modifier.size(24.dp), tint = MaterialTheme.colorScheme.primary)
             Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
                 if (caption != null && !captionAfterTitle) Text(caption, style = MaterialTheme.typography.labelMedium,
-                    color = captionColor ?: MaterialTheme.colorScheme.onSurfaceVariant)
+                    color = MaterialTheme.colorScheme.onSurfaceVariant)
                 Text(title, style = MaterialTheme.typography.bodyLarge, fontWeight = FontWeight.Medium,
                     color = MaterialTheme.colorScheme.onSurface)
                 if (caption != null && captionAfterTitle) Text(caption, style = MaterialTheme.typography.bodyMedium,
-                    color = captionColor ?: MaterialTheme.colorScheme.onSurfaceVariant)
+                    color = MaterialTheme.colorScheme.onSurfaceVariant)
             }
             Icon(Icons.AutoMirrored.Outlined.KeyboardArrowRight, null, Modifier.size(18.dp), tint = MaterialTheme.colorScheme.onSurfaceVariant)
         }
     }
 }
 
+internal val ILLUSTRATION_HEIGHT = 214.dp
+
 @Composable
 internal fun SigningCardIllustration(locked: Boolean = false, choose: Boolean = false, enabled: Boolean = true, onRead: (() -> Unit)? = null) {
     val brand = MaterialTheme.colorScheme.primary
-    Box(Modifier.width(240.dp).height(214.dp)) {
+    Box(Modifier.width(240.dp).height(ILLUSTRATION_HEIGHT)) {
         Box(Modifier.size(230.dp, 175.dp), contentAlignment = Alignment.Center) {
             Box(Modifier.size(210.dp, 140.dp).rotate(7f).background(brand.copy(alpha = 0.07f), RoundedCornerShape(22.dp)))
             Row(Modifier.size(192.dp, 122.dp).rotate(-6f)

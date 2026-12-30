@@ -138,7 +138,7 @@ fun SignScreen(vm: MainViewModel, padding: PaddingValues, onOpenCard: () -> Unit
                 if (items.isEmpty()) {
                     DocumentPickZone(onPick = pick, compact = LocalConfiguration.current.screenHeightDp < 400)
                 } else {
-                    DocumentList(items, onFormat = vm::setFormat, onRemove = vm::remove, onRetry = vm::retry, retryEnabled = !working, onStamp = { editingBatchStamp = false; editingStamp = it }, onBatchStamp = { editingBatchStamp = true; editingStamp = it }, onRemoveGroup = vm::removeGroup)
+                    DocumentList(items, onFormat = vm::setFormat, onRemove = vm::remove, onRetry = vm::retry, retryEnabled = !working, onStamp = { editingBatchStamp = false; editingStamp = it }, onBatchStamp = { editingBatchStamp = true; editingStamp = it }, onRemoveGroup = vm::removeGroup, certificate = holder)
                     TextButton(onClick = pick, modifier = Modifier.testTag("sign.addFiles")) {
                         Text(stringResource(R.string.guided_add))
                     }

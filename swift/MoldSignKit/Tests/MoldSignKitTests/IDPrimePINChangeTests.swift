@@ -65,6 +65,24 @@ final class IDPrimePINChangeTests: XCTestCase {
         XCTAssertEqual(token.changeAttempts, 1)
     }
 
+    func testTheCallerCanStopAtEveryStepBeforeThePINIsSentAndNeverAfter() throws {
+        struct Stopped: Error {}
+        for stop in [TokenPINChangeStep.checkingCard, .readingStatus, .changing, .done] {
+            let (token, card, certs) = try fixture()
+            let run = { try card.changeUserPIN(current: self.current, new: self.new, confirmation: self.new,
+                                               reader: token.readerName, insertion: "fixture-insertion",
+                                               expectedCertificate: certs[0], holderConsent: true, evidence: self.evidence,
+                                               mode: .unlinked, progress: { if $0 == stop { throw Stopped() } }) }
+            if stop == .done {
+                XCTAssertEqual(try run().result.kind, .changed, "A confirmed change is reported whatever the caller does")
+            } else {
+                XCTAssertThrowsError(try run()) { XCTAssertTrue($0 is Stopped) }
+                XCTAssertEqual(token.changeAttempts, 0)
+            }
+            XCTAssertTrue(token.disconnected)
+        }
+    }
+
     func testT0OmitsStatusLeAndKeepsChangeFraming() throws {
         let (token, card, certs) = try fixture()
         token.usesPCSCT0 = true

@@ -135,7 +135,7 @@ final class PhonePanel {
             return
         }
         let panel = c.phonePanel
-        var next = PhonePanelContent(panel: panel, stage: c.phone.stage, busy: c.isSigning)
+        var next = PhonePanelContent(panel: panel, stage: c.phone.stage, busy: c.isSigning, changingPIN: c.isChangingPIN)
         selection = panel.kind == .connected ? PhoneCardSelection(c) : nil
         if c.isDemo {
             let id = panel.kind == .connected ? panel.certificate?.sha1Hex : nil

@@ -35,7 +35,9 @@ internal static class TokenPinHelpWindow
             Text(certificate.SigningHolder, "TokenPinHelpIdentity");
             Text((certificate.Family == TokenFamily.EPass2003 ? "ePass2003" : "SafeNet eToken") + " · " +
                 Get(certificate.UsesSignaturePin ? "Token_SignaturePin" : "Token_UserPin"), "TokenPinHelpRole");
-            Text("SHA-256 " + certificate.Sha256.Substring(0, 16).ToLowerInvariant(), "TokenPinHelpReference");
+            var reference = Ui.Fingerprint(certificate.Sha256, "TokenPinHelpReference");
+            reference.Margin = new Thickness(0, 0, 0, 12);
+            body.Children.Add(reference);
         }
         Text(Get("Token_PinChangeHelpDetail"), "TokenPinHelpReadOnly");
         if (certificate?.Family == TokenFamily.EPass2003) Text(Get("Token_PinChangeHelpEpass"), "TokenPinHelpFamily");

@@ -2,8 +2,8 @@
 
 The user-PIN change is implemented in the Swift, Kotlin, modern C# and legacy C# cores and in the
 macOS, Linux and Windows CLIs. It is on under the owner's validation override of 2026-12-30
-(`ownerValidating`), with the evidence gaps below still open. The apps have no change screen yet:
-their **Change PIN** entry stays a disabled stub. No core has changed a real token's PIN.
+(`ownerValidating`), with the evidence gaps below still open. Every app offers it in the token's options
+menu ("App screens" below). No core has changed a real token's PIN.
 
 The local ePass2003 driver
 can read the [configured limit](../docs/epass2003.md#user-pin-metadata) separately
@@ -125,6 +125,21 @@ the explicitly established affected scope before a future operation; early stop
 and an affirmative unchanged policy refusal retain it. No automatic PIN retry or
 stored-PIN substitution follows any result. A future successful flow may save a
 new value only through its normal separate user choice after confirmation.
+
+## App screens
+
+- **Change USB token PIN** is offered for a native ePass2003 or SafeNet user-PIN certificate in a local reader that is ready
+  and not busy. The dedicated SafeNet signature PIN cannot be changed there.
+- The screen names the token, the holder and the reader, and shows the public status without a PIN: the attempts left
+  on SafeNet, only the configured maximum on ePass2003. It checks the new PIN while it is typed. Submitting is the consent.
+- The saved PIN of that role is removed before the current PIN is sent. If it cannot be removed, nothing is sent.
+- A wrong current PIN is cleared and never sent again by the app. An unknown outcome ends the screen with an
+  instruction to check the token.
+- Only after a confirmed change can the person choose to save the new PIN on the device.
+- **Change saved PIN** is a different action: it replaces only the value kept on the device, never reaches the token,
+  works while the token is disconnected, and drops the "checked" mark until the token accepts the new value. The two
+  actions are named and explained separately ("Change USB token PIN" / "Change saved PIN") in every app.
+- **New PIN with PUK** is a disabled entry marked as not implemented, for tokens and ID cards. No app sends a PUK.
 
 ## Evidence still missing
 

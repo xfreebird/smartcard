@@ -83,9 +83,12 @@ final class AppController {
     /// A browser request was approved and the card is signing it (blue status light until `onSignResult`).
     private(set) var bridgeSigning = false
 
+    /// A card or token PIN is being changed. `isSigning` is set too: it keeps every other card operation out.
+    var isChangingPIN: Bool { pinChangeStep != nil || tokenPINChangeStep != nil }
+
     /// docs/10 §0.1 five-state status light, shown in the window (Sign page action bar, UX-01).
     var statusLight: StatusLight {
-        StatusLight.from(status: status, cardCount: cards.count, busy: isSigning || bridgeSigning,
+        StatusLight.from(status: status, cardCount: cards.count, busy: isSigning || bridgeSigning, changingPIN: isChangingPIN,
                          isUSBToken: selectedCard?.isUSBToken == true, hasUSBToken: cards.contains(where: \.isUSBToken))
     }
 
@@ -259,6 +262,7 @@ final class AppController {
             guard let self else { return }
             self.renderScheduled = false
             guard !self.stopped else { return }
+            if let form = self.savedPINForm, !self.isCurrent(form) { form.close?() }
             self.observers.keys.sorted().forEach { self.observers[$0]?() }
         }
     }
@@ -271,6 +275,7 @@ final class AppController {
             signedDocuments = []
             preferences.update { $0.bridgeEnabled = false }
             identityCards.startDemo(demo.identities)
+            demo.savedTokens.forEach { identityCards.rememberToken($0) }
             readers.apply(demo.snapshot)
             #if MOLDSIGN_DEMO
             after(milliseconds: 900) { [weak self] in self?.prepareDemoScenario() }
@@ -345,6 +350,7 @@ final class AppController {
 
     func shutdown() {
         stopped = true
+        tokenPINChangeGate?.cancel()
         identityCards.lock()
         cancelPhoneSigning()
         endPhonePairing()
@@ -477,6 +483,129 @@ final class AppController {
         }
     }
 
+    // MARK: - Replace a saved PIN
+
+    /// The open form. It belongs to one account and dies with its saved PIN, a lock or another operation.
+    private final class SavedPINForm {
+        let account: String
+        let permit: PINSavePermit
+        let lockGeneration: Int
+        /// A failed write may have removed the old value; the form is then offered once more.
+        var writeFailed = false
+        var close: (() -> Void)?
+
+        init(account: String, permit: PINSavePermit, lockGeneration: Int) {
+            self.account = account
+            self.permit = permit
+            self.lockGeneration = lockGeneration
+        }
+    }
+    private var savedPINForm: SavedPINForm?
+
+    /// Whether this computer can write that account now. Nothing reaches the card or token, so it may be away.
+    private func canWriteSavedPIN(_ account: String) -> Bool {
+        let supported = SavedTokenPIN(id: account)?.isNative ?? SavedCardIndex.valid(account)
+        return supported && !stopped && (isDemo || vaultProblem == nil) && !isSigning && !bridgeSigning
+            && browserPINGrant == nil && !identityCards.busy && phone.stage == nil
+    }
+
+    /// Only where a PIN is already saved for exactly this account.
+    func canReplaceSavedPIN(_ account: String) -> Bool {
+        guard canWriteSavedPIN(account) else { return false }
+        if SavedTokenPIN(id: account) != nil {
+            return identityCards.tokenPINs.contains { $0.id == account }
+                || cards.contains { $0.storedPINCredentialIDs.contains(account) }
+        }
+        return identityCards.index.cards.contains { $0.id == account && $0.pin }
+            || cards.contains { $0.hasStoredPIN && $0.certificate?.linuxPINCredentialID == account }
+    }
+
+    private func isCurrent(_ form: SavedPINForm) -> Bool {
+        form.permit.isCurrent && form.lockGeneration == identityCards.lockGeneration
+            && (form.writeFailed ? canWriteSavedPIN(form.account) : canReplaceSavedPIN(form.account))
+    }
+
+    /// Replaces only the PIN this computer keeps. The old value is never read; the card or token is not used.
+    func replaceSavedPIN(account: String) {
+        guard savedPINForm == nil, canReplaceSavedPIN(account) else { return }
+        askForSavedPIN(SavedPINForm(account: account, permit: pinSaves.permit(for: account),
+                                    lockGeneration: identityCards.lockGeneration))
+    }
+
+    private func askForSavedPIN(_ form: SavedPINForm, problem: String? = nil) {
+        guard let ask = askPIN else { return }
+        let account = form.account
+        let connected = cards.flatMap(\.availableCertificates).first { $0.linuxPINCredentialIDs.contains(account) }
+        let entry = SavedTokenPIN(id: account)
+        let saved = identityCards.tokenPINs.first { $0.id == account }
+        let certificate = connected ?? (entry == nil ? identityCards.preview(account)?.certificate : nil)
+        let holder = certificate?.holder ?? saved?.holder ?? (entry == nil ? "…" + account.suffix(8).uppercased() : "")
+        let kind: PinRequest.TokenPIN? = entry.map {
+            $0.family == .ePass2003 ? .ePass2003 : $0.signaturePIN ? .safeNetSignature : .safeNetUser
+        }
+        let about = entry.map { $0.displayName + (holder.isEmpty ? "" : "\n" + holder) } ?? holder
+        let hint = L10n.text(entry == nil ? .linux_cards_pin_hint : .saved_pin_change_detail)
+        var request = PinRequest(holder: holder, purpose: about + "\n" + hint, attemptsLeft: nil, canRemember: false,
+                                 vaultProblem: nil, tokenPIN: kind, certificateFingerprint: entry?.fingerprint)
+        request.saveOnly = true
+        request.replacing = true
+        request.saveProblem = problem
+        request.presented = { [weak form] close in form?.close = close }
+        savedPINForm = form
+        let accepts = request.accepts
+        ask(request) { [weak self] answer in
+            guard let self else { return }
+            let current = self.isCurrent(form)
+            self.savedPINForm = nil
+            form.close = nil
+            guard let answer else { return }
+            guard current, accepts(answer.pin) else { self.toast?(Self.savedPINFailure); return }
+            self.writeSavedPIN(answer.pin, holder: holder, form: form)
+        }
+    }
+
+    private static var savedPINFailure: String {
+        localized(.ui_pin_cannot_be_saved_value, L10n.text(.linux_keyring_unavailable))
+    }
+
+    private func writeSavedPIN(_ pin: String, holder: String, form: SavedPINForm) {
+        let account = form.account
+        guard !isDemo else { toast?(L10n.text(.ui_demo_data_no_real_card_pin_or_signatures)); return }
+        // A pending approval or Remember choice must not bring the old PIN back.
+        pinSaves.revoke(account)
+        let next = SavedPINForm(account: account, permit: pinSaves.permit(for: account), lockGeneration: form.lockGeneration)
+        let retry = form.writeFailed
+        if SavedTokenPIN(id: account) == nil { bridge.forgetCard(certificateSHA1: account) }
+        for cert in cards.flatMap(\.availableCertificates) where cert.linuxPINCredentialIDs.contains(account) {
+            bridge.forgetCard(certificateSHA1: cert.sha1Hex)
+        }
+        let vault = self.vault
+        vaultQueue.async { [weak self] in
+            // Deleted meanwhile, also by another program: there is nothing to replace.
+            let present = retry || vault.hasPIN(certID: account)
+            var removed = false
+            let saved = present && next.permit.perform({ try vault.save(pin, certID: account, holder: holder) },
+                                                       ifRevoked: { removed = vault.delete(certID: account) })
+            onMain { [weak self] in
+                guard let self, !self.stopped else { return }
+                guard next.permit.isCurrent else {
+                    if removed { self.setStoredPIN(false, certID: account) }
+                    return
+                }
+                if saved {
+                    self.setStoredPIN(true, certID: account)
+                    self.toast?(L10n.text(.ui_the_pin_is_saved_in_gnome_keyring))
+                } else {
+                    if removed { self.setStoredPIN(false, certID: account) }
+                    next.writeFailed = true
+                    if present, self.isCurrent(next) { self.askForSavedPIN(next, problem: Self.savedPINFailure) }
+                    else { self.toast?(Self.savedPINFailure) }
+                }
+                self.changed()
+            }
+        }
+    }
+
     func removeIdentity(_ id: String, entireCard: Bool, completion: @escaping (Bool) -> Void) {
         guard !isSigning, !bridgeSigning, !identityCards.busy, SavedCardIndex.valid(id) else {
             return completion(false)
@@ -587,11 +716,11 @@ final class AppController {
         changed()
         for index in signItems.indices where items.contains(where: { $0.id == signItems[index].id }) { signItems[index].error = nil }
         let what = items.count == 1 ? items[0].url.lastPathComponent : localized(.ui_value_documents, String(items.count))
-        let holder = card.certificateLabel(cert)
+        let holder = card.approvalIdentity(cert)
         let storedIdentity: String
         if cert.isUSBToken {
             let role: L10n.Key = cert.isIDPrime ? (cert.usesSignaturePIN ? .token_safenet_signature_pin_hint : .token_safenet_pin_hint) : .token_epass_pin_hint
-            storedIdentity = holder + "\n" + L10n.text(role)
+            storedIdentity = [holder, Self.fingerprintLine(cert.der.sha256().hexString), L10n.text(role)].joined(separator: "\n")
         } else { storedIdentity = cert.holder }
         let pinSavePermit = cert.linuxPINCredentialID.map { pinSaves.permit(for: $0) }
         obtainPIN(certID: cert.linuxPINCredentialID, holder: holder, tokenPIN: PinRequest.TokenPIN(cert),
@@ -679,6 +808,8 @@ final class AppController {
                 if !cert.isUSBToken {
                     lastAttemptsLeft = remaining
                     setStoredPIN(false, certID: certID)
+                } else if let account = cert.linuxPINCredentialID {
+                    tokenAttemptsLeft[account] = remaining
                 }
             case CardError.pinBlocked:
                 if !cert.isUSBToken { setStoredPIN(false, certID: certID) }
@@ -704,6 +835,7 @@ final class AppController {
             toast?(lastError.map { $0.recovery.isEmpty ? $0.message : "\($0.message). \($0.recovery)" } ?? L10n.text(.ui_signing_failed))
         } else {
             lastAttemptsLeft = nil
+            if let account = cert.linuxPINCredentialID { tokenAttemptsLeft[account] = nil }
             announceSigned()
         }
         changed()
@@ -721,8 +853,13 @@ final class AppController {
 
     /// The name on the visible signature of the card that signs next: the reader's, or the phone's.
     var signingHolder: String {
-        if usesPhone { return phonePanel.certificate?.holder ?? "" }
-        return preview == nil ? certificate?.holder ?? "" : ""
+        signingCertificate?.holder ?? ""
+    }
+
+    /// The certificate that would sign now.
+    var signingCertificate: SigningService.CertificateSummary? {
+        if usesPhone { return phonePanel.certificate }
+        return preview == nil ? certificate : nil
     }
 
     /// The choice between reader and phone is offered. The demo has no phone (it never uses Bluetooth).
@@ -735,7 +872,7 @@ final class AppController {
 
     /// Footer of the Sign page: the reader's light, or the phone's while it holds the card.
     var signStatusLight: StatusLight {
-        if usesPhone { return StatusLight.from(phone: phonePanel, stage: phone.stage, busy: isSigning) }
+        if usesPhone { return StatusLight.from(phone: phonePanel, stage: phone.stage, busy: isSigning, changingPIN: isChangingPIN) }
         if case .saved(let id) = signingWallet.selected {
             return StatusLight(light: .idle, text: L10n.text(.linux_wallet_saved) + " · " + id.suffix(8).uppercased())
         }
@@ -951,7 +1088,7 @@ final class AppController {
                 if case .unavailable = lookup {
                     self.vaultProblem = self.vaultProblem ?? L10n.text(.linux_keyring_unavailable)
                 }
-                let request = PinRequest(holder: holder, purpose: purpose, attemptsLeft: tokenPIN == nil ? self.lastAttemptsLeft : nil,
+                let request = PinRequest(holder: holder, purpose: purpose, attemptsLeft: tokenPIN == nil ? self.lastAttemptsLeft : self.tokenAttemptsLeft[certID],
                                          canRemember: allowRemember && (tokenPIN != nil || self.vaultProblem == nil),
                                          vaultProblem: allowRemember ? self.vaultProblem : nil,
                                          fromBrowser: fromBrowser, tokenPIN: tokenPIN,
@@ -978,6 +1115,14 @@ final class AppController {
         case failed(message: String, recovery: String)
         /// No card in a reader of this computer.
         case unavailable
+        /// The token answered, or its answer was lost: the core's classification of the one command sent.
+        case token(TokenPINChangeResult, savedRemoved: Bool)
+        /// The core stopped before it sent the PIN.
+        case tokenStopped(TokenPINChangeStop, savedRemoved: Bool)
+        /// A saved PIN could not be deleted, so nothing was sent.
+        case savedPINKept
+        /// The person cancelled before the PIN was sent; saved PINs are untouched.
+        case tokenCancelled
     }
 
     /// The step of a running PIN change.
@@ -991,12 +1136,14 @@ final class AppController {
     struct PINChangeTarget: Equatable {
         let insertion: String
         let certificateDER: Data
+        /// A native USB token's family; nil for an identity card.
+        var family: TokenFamily?
     }
 
     var pinChangeTarget: PINChangeTarget? {
         guard !stopped, !usesPhone, let card = selectedCard, !card.reader.isEmpty,
-              !card.isUSBToken,
               let cert = card.certificate, !cert.der.isEmpty else { return nil }
+        if card.isUSBToken { return tokenPINChangeTarget(card, cert) }
         return PINChangeTarget(insertion: card.key, certificateDER: cert.der)
     }
 
@@ -1008,7 +1155,7 @@ final class AppController {
     /// signs (`PINChangeError.savedPINAction`). `completion` runs once, on the main thread.
     func changeCardPIN(for target: PINChangeTarget, current: String, new: String,
                        completion: @escaping (PINChangeOutcome) -> Void) {
-        guard canChangeCardPIN, pinChangeTarget == target, let card = selectedCard,
+        guard target.family == nil, canChangeCardPIN, pinChangeTarget == target, let card = selectedCard,
               let cert = card.certificate else { return completion(.unavailable) }
         do {
             try CardPINRules.validateChange(current: current, new: new)
@@ -1020,7 +1167,7 @@ final class AppController {
         }
         isSigning = true
         pinChangeStep = .checkingCard
-        status = .busy(reader: card.reader, holder: cert.holder)
+        status = .changingPIN(reader: card.reader, holder: cert.holder)
         changed()
         let service = self.service, vault = self.vault, demo = isDemo, certID = cert.sha1Hex
         // A browser batch must not send the old PIN after the card changes it.
@@ -1079,6 +1226,234 @@ final class AppController {
                 self.changed()
             }
         }
+    }
+
+    // MARK: - PIN change (a native USB token)
+
+    private(set) var tokenPINChangeStep: TokenPINChangeStep?
+    private var tokenPINChangeGate: TokenPINChangeGate?
+    /// Attempts a token named when it last refused a PIN, by PIN account. Shown at the next prompt.
+    private var tokenAttemptsLeft: [String: Int] = [:]
+
+    /// The token's side; nil = the signing service's (tests answer without a token).
+    var tokenPINChanger: ((_ current: String, _ new: String, _ confirmation: String, _ reader: String, _ target: PINChangeTarget,
+                           _ progress: @escaping (TokenPINChangeStep) throws -> Void) throws -> TokenPINChangeOutcome)?
+    var tokenPINStatusReader: ((_ reader: String, _ target: PINChangeTarget) throws -> TokenPINRetries)?
+
+    /// Change PIN is offered for the user PIN of the two native families, never for a signature PIN or an
+    /// installed client's token.
+    func tokenPINChangeTarget(_ card: CardSlot, _ cert: SigningService.CertificateSummary) -> PINChangeTarget? {
+        guard !stopped, !card.reader.isEmpty, !cert.der.isEmpty, !cert.usesSignaturePIN,
+              settings.nativeTokensEnabled, card.availableCertificates.contains(cert) else { return nil }
+        let available: Bool
+        switch cert.tokenFamily {
+        case .ePass2003: available = service.ePassPINChangeCapability().isAvailable
+        case .idPrime: available = service.safeNetPINChangeCapability().isAvailable
+        default: return nil
+        }
+        guard available || isDemo else { return nil }
+        return PINChangeTarget(insertion: card.key, certificateDER: cert.der, family: cert.tokenFamily)
+    }
+
+    /// The connected token a saved PIN belongs to, if its PIN can be changed here.
+    func pinChangeTarget(for entry: SavedTokenPIN) -> PINChangeTarget? {
+        for card in cards {
+            for cert in card.availableCertificates where entry.matches(cert) {
+                if let target = tokenPINChangeTarget(card, cert) { return target }
+            }
+        }
+        return nil
+    }
+
+    /// The reader and certificate a form was opened for, while exactly that insertion is present.
+    func pinChangeCard(_ target: PINChangeTarget) -> (card: CardSlot, certificate: SigningService.CertificateSummary)? {
+        guard target.family != nil else {
+            guard pinChangeTarget == target, let card = selectedCard, let cert = card.certificate else { return nil }
+            return (card, cert)
+        }
+        guard let card = cards.first(where: { $0.key == target.insertion }),
+              let cert = card.availableCertificates.first(where: { $0.der == target.certificateDER }),
+              tokenPINChangeTarget(card, cert) == target else { return nil }
+        return (card, cert)
+    }
+
+    func canChangePIN(for target: PINChangeTarget) -> Bool {
+        pinChangeCard(target) != nil && !isSigning && !bridgeSigning && !identityCards.busy
+    }
+
+    /// Public attempt counter or limit, read without a PIN and off the main thread. Nil when the token did not say.
+    func readTokenPINStatus(for target: PINChangeTarget, completion: @escaping (TokenPINRetries?) -> Void) {
+        guard let family = target.family, let reader = pinChangeCard(target)?.card.reader, !isSigning, !bridgeSigning else {
+            return completion(nil)
+        }
+        if isDemo {
+            return completion(DemoTokens.status(family))
+        }
+        let service = self.service
+        let read = tokenPINStatusReader ?? { reader, target in
+            target.family == .idPrime
+                ? try service.safeNetUserPINStatus(reader: reader, expectedCertificate: target.certificateDER)
+                : try service.ePassUserPINLimit(reader: reader, expectedCertificate: target.certificateDER)
+        }
+        cardQueue.async {
+            let status = try? read(reader, target)
+            onMain { completion(status) }
+        }
+    }
+
+    func tokenPINIssue(_ target: PINChangeTarget, current: String, new: String, confirmation: String) -> TokenPINInputIssue? {
+        target.family == .idPrime
+            ? service.validateSafeNetPINChange(current: current, new: new, confirmation: confirmation)
+            : service.validateEPassPINChange(current: current, new: new, confirmation: confirmation)
+    }
+
+    /// Saved PINs that hold this token's user PIN: every user certificate of the insertion, by any route.
+    private func savedUserPINAccounts(_ card: CardSlot, family: TokenFamily) -> [String] {
+        let certificates = card.availableCertificates.filter { $0.tokenFamily == family && !$0.usesSignaturePIN }
+        let fingerprints = Set(certificates.map { $0.der.sha256().hexString.lowercased() })
+        var accounts = certificates.flatMap(\.linuxPINCredentialIDs)
+        for entry in identityCards.tokenPINs where !entry.signaturePIN && fingerprints.contains(entry.fingerprint)
+            && !accounts.contains(entry.id) {
+            accounts.append(entry.id)
+        }
+        return accounts
+    }
+
+    /// Changes the user PIN of a connected token with one command. At `.changing`, the core's last stop before the
+    /// command, the saved PINs it affects are deleted; if one cannot be, nothing is sent. An earlier stop or
+    /// `cancelTokenPINChange` leaves them alone. Nothing is retried and the new PIN is never saved here.
+    /// `completion` runs once, on the main thread.
+    func changeTokenPIN(for target: PINChangeTarget, current: String, new: String, confirmation: String,
+                        completion: @escaping (PINChangeOutcome) -> Void) {
+        guard let family = target.family, canChangePIN(for: target), let (card, cert) = pinChangeCard(target) else {
+            return completion(.unavailable)
+        }
+        if let issue = tokenPINIssue(target, current: current, new: new, confirmation: confirmation) {
+            return completion(.tokenStopped(.input(issue), savedRemoved: false))
+        }
+        isSigning = true
+        tokenPINChangeStep = .checkingCard
+        status = .changingPIN(reader: card.reader, holder: cert.holder)
+        let gate = TokenPINChangeGate()
+        tokenPINChangeGate = gate
+        changed()
+        let accounts = savedUserPINAccounts(card, family: family)
+        // A pending browser approval or Remember choice must not outlive the PIN it was given for.
+        accounts.forEach { pinSaves.revoke($0) }
+        if !isDemo { card.availableCertificates.forEach { bridge.forgetCard(certificateSHA1: $0.sha1Hex) } }
+        let known = Set(accounts.filter { id in
+            card.storedPINCredentialIDs.contains(id) || identityCards.tokenPINs.contains { $0.id == id }
+        })
+        let reader = card.reader
+        let service = self.service, demo = isDemo, vault = self.vault, vaultQueue = self.vaultQueue
+        let change = tokenPINChanger ?? { current, new, confirmation, reader, target, progress in
+            target.family == .idPrime
+                ? try service.changeSafeNetUserPIN(current: current, new: new, confirmation: confirmation, reader: reader,
+                    expectedCertificate: target.certificateDER, insertion: target.insertion, holderConsent: true, progress: progress)
+                : try service.changeEPassUserPIN(current: current, new: new, confirmation: confirmation, reader: reader,
+                    expectedCertificate: target.certificateDER, insertion: target.insertion, holderConsent: true, progress: progress)
+        }
+        let progress: (TokenPINChangeStep) throws -> Void = { [weak self] step in
+            // On the card queue. The keyring's own queue is waited for; it never waits for the main loop.
+            try gate.pass(step) {
+                vaultQueue.sync { Self.removeSavedPINs(accounts, known: known, vault: vault) }
+            }
+            onMain {
+                guard let self, self.tokenPINChangeGate === gate else { return }
+                self.tokenPINChangeStep = step
+                self.changed()
+            }
+        }
+        cardQueue.async { [weak self] in
+            let result = Result {
+                demo ? try DemoTokens.change(progress: progress)
+                    : try change(current, new, confirmation, reader, target, progress)
+            }
+            onMain { [weak self] in
+                guard let self else { return }
+                gate.removed.forEach { self.setStoredPIN(false, certID: $0) }
+                let removed = !gate.removed.isEmpty
+                let outcome: PINChangeOutcome
+                switch (result, gate.state) {
+                case (.success(let answer), _):
+                    outcome = .token(answer.result, savedRemoved: removed)
+                    for account in accounts {
+                        self.tokenAttemptsLeft[account] = answer.result.kind == .wrongCurrent ? answer.result.remaining : nil
+                    }
+                    let others = answer.affectedAccounts.subtracting(accounts)
+                    if !demo, !others.isEmpty {
+                        self.vaultQueue.async { others.forEach { _ = vault.delete(certID: $0) } }
+                        others.forEach { self.pinSaves.revoke($0); self.setStoredPIN(false, certID: $0) }
+                    }
+                case (.failure, .cancelled): outcome = .tokenCancelled
+                case (.failure, .savedPINKept): outcome = .savedPINKept
+                case (.failure, .released):
+                    // The core was already allowed to send: whatever the error says, the PIN may have changed.
+                    self.rereadCards()
+                    outcome = .token(TokenPINChangeContract.classify(stage: .changeDispatched, reply: .transportFailure),
+                                     savedRemoved: removed)
+                case (.failure(let stop as TokenPINChangeStop), _):
+                    if stop == .cardChanged { self.rereadCards() }
+                    outcome = .tokenStopped(stop, savedRemoved: removed)
+                case (.failure(let error), _):
+                    if case CardError.cardChanged = error { self.rereadCards() }
+                    let text = Self.describe(error)
+                    outcome = .failed(message: text.message, recovery: text.recovery)
+                }
+                self.finishTokenPINChange(outcome, completion)
+            }
+        }
+    }
+
+    /// True while a running token change can still be stopped with no PIN sent.
+    var canCancelTokenPINChange: Bool { tokenPINChangeGate?.state == .open }
+
+    /// Stops a running change before the PIN is sent; false when it is too late.
+    @discardableResult func cancelTokenPINChange() -> Bool {
+        let cancelled = tokenPINChangeGate?.cancel() ?? false
+        changed()
+        return cancelled
+    }
+
+    private static func removeSavedPINs(_ accounts: [String], known: Set<String>,
+                                        vault: any PINStoring) -> (removed: Set<String>, kept: Bool) {
+        var removed = Set<String>()
+        var kept = false
+        for account in accounts {
+            switch vault.load(certID: account) {
+            case .missing: if known.contains(account) { removed.insert(account) }
+            case .found: if vault.delete(certID: account) { removed.insert(account) } else { kept = true }
+            // A computer without a keyring has nothing saved, unless the app remembers saving it.
+            case .unavailable: if known.contains(account) { kept = true }
+            }
+        }
+        return (removed, kept)
+    }
+
+    private func finishTokenPINChange(_ outcome: PINChangeOutcome, _ completion: (PINChangeOutcome) -> Void) {
+        isSigning = false
+        tokenPINChangeStep = nil
+        tokenPINChangeGate = nil
+        readers.refreshSnapshot()   // the token may have been removed meanwhile
+        completion(outcome)
+        changed()
+    }
+
+    /// The separate choice after a confirmed change: the new PIN goes to the same account signing uses.
+    func saveChangedTokenPIN(_ pin: String, for certificate: SigningService.CertificateSummary,
+                             completion: @escaping (Bool) -> Void) {
+        guard !isDemo else { return completion(true) }   // shown, never stored
+        guard vaultProblem == nil, let account = certificate.linuxPINCredentialID else { return completion(false) }
+        persistVerifiedPIN(PinEntry(pin: pin, remember: true), certificate: certificate, account: account,
+                           permit: pinSaves.permit(for: account), completion: completion)
+    }
+
+    /// Saved token PINs, connected tokens first.
+    var orderedTokenPINs: [SavedTokenPIN] {
+        let connected = cards.flatMap(\.availableCertificates)
+        let entries = identityCards.tokenPINs
+        func present(_ entry: SavedTokenPIN) -> Bool { connected.contains { entry.matches($0) } }
+        return entries.filter(present) + entries.filter { !present($0) }
     }
 
     func forgetPIN() {
@@ -1300,11 +1675,11 @@ final class AppController {
         let items = zip(documents, urls).map { document, url in
             agentPreview(url: url, pdf: document.bytes, suggestion: document.stamp)
         }
-        let certificateLabel = card?.certificateLabel(cert) ?? cert.holder
+        let certificateLabel = card?.approvalIdentity(cert) ?? cert.holder
         let role: String? = cert.isIDPrime ? L10n.text(cert.usesSignaturePIN ? .token_safenet_signature_pin_hint : .token_safenet_pin_hint) : nil
         let signingIdentity = [certificateLabel, role].compactMap { $0 }.joined(separator: " · ")
         let details = documents.map { document in
-            var text = localized(.automation_mcp_approval, document.filename, signingIdentity, document.hash, certificateHash)
+            var text = localized(.automation_mcp_approval, document.filename, signingIdentity, document.hash, Format.fingerprint(certificateHash))
             if viaPhone, let device = phone.phones.first?.name {
                 text += "\n\n" + localized(.automation_approve_phone, device)
             }
@@ -1321,7 +1696,8 @@ final class AppController {
                 self.obtainPIN(certID: cert.linuxPINCredentialID, holder: signingIdentity, tokenPIN: PinRequest.TokenPIN(cert),
                                purpose: cert.isUSBToken ? signingIdentity + "\n" + purpose : purpose,
                                confirmStored: cert.isUSBToken ? (L10n.text(.token_use_saved_pin_title),
-                                   localized(.token_use_saved_pin_detail, signingIdentity, purpose)) : nil,
+                                   localized(.token_use_saved_pin_detail,
+                                             signingIdentity + " · " + Self.fingerprintLine(certificateHash), purpose)) : nil,
                                allowRemember: cert.isUSBToken,
                                isCurrent: { authorized() && nativePINPermit?.isCurrent != false }) { entry in
                     guard let entry, authorized(), nativePINPermit?.isCurrent != false else {
@@ -1550,7 +1926,8 @@ final class AppController {
         let clients = offersTokenClients && settings.experimentalTokensEnabled
         service.safeNetClientEnabled = clients && settings.safeNetClientEnabled
         service.cryptoMateClientEnabled = clients && settings.cryptoMateClientEnabled
-        service.safeNetMPassEnabled = offersTokenClients && settings.nativeTokensEnabled && settings.safeNetMPassEnabled
+        // The native route needs no installed client, so a sandboxed package has it too.
+        service.safeNetMPassEnabled = settings.nativeTokensEnabled && settings.safeNetMPassEnabled
     }
 
     private func revokeTokenPINApprovals() {
@@ -1603,7 +1980,7 @@ final class AppController {
     }
 
     func setSafeNetMPassEnabled(_ on: Bool) {
-        guard offersTokenClients, (!on || settings.nativeTokensEnabled), on != settings.safeNetMPassEnabled else { return }
+        guard !on || settings.nativeTokensEnabled, on != settings.safeNetMPassEnabled else { return }
         revokeTokenPINApprovals()
         preferences.update { $0.safeNetMPassEnabled = on }
         applyTokenSettings()
@@ -1802,6 +2179,10 @@ final class AppController {
             guard let self else { return }
             let grant = self.browserPINGrant.flatMap { $0.matches(request) ? $0 : nil }
             if grant != nil { self.browserPINGrant = nil }
+            if let grant {
+                if error == nil { self.tokenAttemptsLeft[grant.account] = nil }
+                if case CardError.wrongPIN(let remaining)? = error { self.tokenAttemptsLeft[grant.account] = remaining }
+            }
             if error == nil, let grant, grant.approved, let entry = grant.entry {
                 self.persistVerifiedPIN(entry, certificate: grant.certificate, account: grant.account, permit: grant.permit)
             }
@@ -1917,7 +2298,7 @@ final class AppController {
             holder = cert.holder
         } else {
             target = bridgeTarget(request)
-            holder = target.flatMap { slot in slot.certificate.map(slot.certificateLabel) } ?? request.certificateHolder ?? "—"
+            holder = target.flatMap { slot in slot.certificate.map(slot.approvalIdentity) } ?? request.certificateHolder ?? "—"
         }
         let token = request.isUSBToken
         guard token == (target?.isUSBToken == true) else {
@@ -1944,6 +2325,17 @@ final class AppController {
                   !request.remoteCard, !request.contactlessCard, request.inputPaths.isEmpty, request.outputPath == nil,
                   let certificate = target?.certificate, !certificate.usesSignaturePIN,
                   request.tokenCertificateDER == certificate.der else {
+                authorization.resetTrust()
+                return completion(.deny)
+            }
+        }
+        if request.usesNativeIDPrimeMPass {
+            // The driver-free MPass login: the same exact operation, with the token's own user PIN and its account.
+            guard service.safeNetMPassEnabled, request.isIDPrime, !request.usesSignaturePIN,
+                  request.operation == .signData, request.origin == "https://mpass.gov.md",
+                  request.documentCount == 1, request.batchSession == nil, !request.remoteCard,
+                  request.inputPaths.isEmpty, request.outputPath == nil,
+                  request.tokenCertificateDER == target?.certificate?.der else {
                 authorization.resetTrust()
                 return completion(.deny)
             }
@@ -1976,7 +2368,7 @@ final class AppController {
                 let pinKind: PinRequest.TokenPIN? = request.usesIDPrimeMPassProvider ? .safeNetMPass :
                     target?.certificate.flatMap(PinRequest.TokenPIN.init)
                 let identity = grant.flatMap { SavedTokenPIN($0.certificate, account: $0.account) }.map {
-                    [holder, $0.displayName, L10n.text($0.roleLabel), $0.fingerprint.prefix(16).uppercased()].joined(separator: " · ")
+                    [holder, $0.displayName, L10n.text($0.roleLabel), Self.fingerprintLine($0.fingerprint)].joined(separator: " · ")
                 } ?? holder
                 self.obtainPIN(certID: token ? grant?.account : certID, holder: holder, tokenPIN: pinKind,
                                purpose: token ? holder + "\n" + purpose : purpose,
@@ -1986,7 +2378,7 @@ final class AppController {
                                isCurrent: { [weak self] in
                                    isCurrent() && grant?.permit.isCurrent != false &&
                                        (!token || (self?.browserPINGrant === grant && self?.bridgeTarget(request)?.key == target?.key)) &&
-                                       (!request.usesIDPrimeMPassProvider || self?.service.safeNetMPassEnabled == true)
+                                       (!(request.usesIDPrimeMPassProvider || request.usesNativeIDPrimeMPass) || self?.service.safeNetMPassEnabled == true)
                                }) { entry in
                     grant?.entry = entry
                     answer(entry?.pin)
@@ -2011,21 +2403,24 @@ final class AppController {
     }
 
     private func persistVerifiedPIN(_ entry: PinEntry, certificate: SigningService.CertificateSummary,
-                                    account: String, permit: PINSavePermit) {
-        guard entry.remember, permit.isCurrent, !isDemo, !stopped else { return }
+                                    account: String, permit: PINSavePermit, completion: ((Bool) -> Void)? = nil) {
+        guard entry.remember, permit.isCurrent, !isDemo, !stopped else { completion?(false); return }
         let vault = self.vault
         vaultQueue.async { [weak self] in
             let saved = permit.perform({ try vault.save(entry.pin, certID: account, holder: certificate.holder) },
                                        ifRevoked: { _ = vault.delete(certID: account) })
             onMain { [weak self] in
-                guard let self, !self.stopped, permit.isCurrent else { return }
-                guard saved else { self.toast?(L10n.text(.token_saved_pin_save_failed)); return }
+                guard let self, !self.stopped, permit.isCurrent else { completion?(false); return }
+                guard saved else { self.toast?(L10n.text(.token_saved_pin_save_failed)); completion?(false); return }
                 self.setStoredPIN(true, certID: account)
                 self.identityCards.rememberToken(certificate, account: account)
                 self.changed()
+                completion?(true)
             }
         }
     }
+
+    private static func fingerprintLine(_ hex: String) -> String { "SHA-256 " + Format.fingerprint(hex) }
 
     /// Approved browser request: the card is about to sign (cleared by `onSignResult`).
     private func markBridgeSigning() {

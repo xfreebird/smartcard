@@ -2,7 +2,7 @@ import Foundation
 import MoldSignKit
 
 /// The status light (docs/10 §0.1, UX-01): green = a card is ready, amber = reader only / card being read,
-/// blue = signing, red = error, none = nothing connected. Never the only signal: `text` always says the same.
+/// blue = signing or changing the PIN, red = error, none = nothing connected. Never the only signal: `text` always says the same.
 /// GNOME has no tray: it goes to the Background portal (Quick Settings → Background Apps) and to the
 /// Sign page's action bar.
 struct StatusLight: Equatable {
@@ -14,8 +14,9 @@ struct StatusLight: Equatable {
     var detail: String? = nil
     var countText: String? = nil
 
-    static func from(status: ReaderStatus, cardCount: Int, busy: Bool,
+    static func from(status: ReaderStatus, cardCount: Int, busy: Bool, changingPIN: Bool = false,
                      isUSBToken: Bool = false, hasUSBToken: Bool = false) -> StatusLight {
+        if changingPIN { return StatusLight(light: .busy, text: L10n.text(.ui_changing_pin)) }
         if busy { return StatusLight(light: .busy, text: L10n.text(.ui_signing)) }
         switch status {
         case .ready(_, let holder, _):
@@ -32,6 +33,8 @@ struct StatusLight: Equatable {
             return StatusLight(light: .reader, text: L10n.text(.ui_reader_connected_insert_your_card))
         case .busy:
             return StatusLight(light: .busy, text: L10n.text(.ui_signing))
+        case .changingPIN:
+            return StatusLight(light: .busy, text: L10n.text(.ui_changing_pin))
         case .error(let message, let recovery):
             return StatusLight(light: .error, text: recovery.isEmpty ? message : "\(message). \(recovery)")
         case .noReader:
@@ -42,8 +45,9 @@ struct StatusLight: Equatable {
 
 extension StatusLight {
     /// Sign page footer while the card is on a paired phone (PS-12).
-    static func from(phone panel: PhoneSignerPanel, stage: PhoneSignerStage?, busy: Bool) -> StatusLight {
+    static func from(phone panel: PhoneSignerPanel, stage: PhoneSignerStage?, busy: Bool, changingPIN: Bool = false) -> StatusLight {
         if let stage { return StatusLight(light: .busy, text: stage.label) }
+        if changingPIN { return StatusLight(light: .busy, text: L10n.text(.ui_changing_pin)) }
         if busy { return StatusLight(light: .busy, text: L10n.text(.ui_signing)) }
         switch panel.kind {
         case .intro: return StatusLight(light: .idle, text: L10n.text(.phone_settings_none))

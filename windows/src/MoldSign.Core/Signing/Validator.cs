@@ -47,6 +47,7 @@ public sealed record VerificationReport
     public bool RevocationValidated { get; init; }
     public string? SignerIDNP => CertificateDetails.TryGetValue("Subject · Personal identifier", out var value) &&
         value.Length == 13 && value.All(c => c >= '0' && c <= '9') ? value : null;
+    internal string? CertificateSha256 => CertificateDetails.TryGetValue("SHA-256 fingerprint", out var value) ? value : null;
     public string Notes { get; init; } = "";
     public IReadOnlyDictionary<string, string> CertificateDetails { get; init; } = new Dictionary<string, string>();
     // Machine-readable validity for PDF reports. The display dictionary uses local time and omits seconds.
@@ -484,6 +485,13 @@ public static class Validator
 
     private const string OfflineLimits = "Offline integrity/RSA and current-time pinned CA path only. " +
         "Timestamp imprint checked when present; TSA signature/path and revocation evidence are not validated.";
+
+    /// <summary>The names and fingerprint of one certificate, read as those of a signer are. It is no verdict.</summary>
+    internal static VerificationReport Describe(byte[] certificate)
+    {
+        using var cert = SigningAsn.Certificate(certificate);
+        return new() { Kind = "", Name = "", Signer = "", CertificateDetails = DescribeCertificate(cert) };
+    }
 
     private static Dictionary<string, string> DescribeCertificate(X509Certificate2 cert)
     {

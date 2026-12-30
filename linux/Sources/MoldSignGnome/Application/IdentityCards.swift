@@ -31,6 +31,8 @@ final class IdentityCards {
 
     private(set) var index: SavedCardIndex
     private(set) var tokenPINs: [SavedTokenPIN]
+    /// ID cards and tokens together: what "Delete all PINs" deletes.
+    var savedPINCount: Int { index.cards.filter(\.pin).count + tokenPINs.count }
     private(set) var busy = false
     private(set) var lockGeneration = 0
     private(set) var revision = 0

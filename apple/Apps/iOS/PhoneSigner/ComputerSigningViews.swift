@@ -107,10 +107,8 @@ struct ComputerSigningScreen: View {
 
     private var cardRow: some View {
         VStack(alignment: .leading, spacing: 12) {
-            if model.signingMethod == .reader, let slot = model.selectedCard, slot.tokenCertificates.count > 1 {
-                row(icon: "person.crop.circle", caption: L10n.text(.computer_section_card),
-                    title: slot.certificate?.holder ?? slot.reader, padded: false)
-                TokenCertificateMenu(slot: slot)
+            if model.signingMethod == .reader, let slot = model.selectedCard, slot.isToken {
+                tokenRow(slot)
             } else if let certificate = model.signingCertificate {
                 row(icon: "person.crop.circle", caption: L10n.text(.computer_section_card),
                     title: certificate.signingLabel, padded: false)
@@ -129,7 +127,41 @@ struct ComputerSigningScreen: View {
                 .disabled(!model.canReadCardDetails || model.demoMode)
                 .accessibilityIdentifier("computer.readCard")
             }
+            ForEach(otherTokens) { slot in
+                Divider()
+                TokenIdentityHeader(family: Self.family(slot), holder: slot.certificate?.holder ?? L10n.text(.token_choose_certificate),
+                                    detail: slot.reader)
+                Button {
+                    model.selectSigningMethod(.reader)
+                    model.selectCard(slot.reader)
+                } label: {
+                    Label(L10n.text(.computer_token_use), systemImage: "cable.connector").frame(maxWidth: .infinity, minHeight: 32)
+                }
+                .nativeButtonStyle(.automatic).tint(Theme.brand)
+                .disabled(!model.canChangeSigningMethod)
+                .accessibilityIdentifier("computer.useToken")
+            }
         }.padding(16)
+    }
+
+    private static func family(_ slot: CardSlot) -> SavedTokenIdentityStore.Entry.Family { slot.isSafeNet ? .idPrime : .ePass2003 }
+
+    /// Tokens plugged into this phone that are not the chosen signer yet, for example while NFC is selected.
+    private var otherTokens: [CardSlot] {
+        model.cards.filter { $0.isToken && $0.problemText == nil && !(model.signingMethod == .reader && $0 == model.selectedCard) }
+    }
+
+    @ViewBuilder private func tokenRow(_ slot: CardSlot) -> some View {
+        Text(L10n.text(.computer_token_section)).font(.caption).foregroundStyle(.secondary)
+        TokenIdentityHeader(family: Self.family(slot), holder: slot.certificate?.holder ?? L10n.text(.token_choose_certificate),
+                            detail: slot.certificate?.signingExpiry ?? slot.reader)
+        if slot.tokenCertificates.count > 1 { TokenCertificateMenu(slot: slot) }
+        if slot.certificate != nil {
+            Label(signer.connected.map { L10n.text(.computer_token_ready, $0.name) } ?? L10n.text(.computer_token_ready_any),
+                  systemImage: "checkmark.circle.fill")
+                .font(.subheadline.weight(.medium)).foregroundStyle(Theme.success)
+                .accessibilityIdentifier("computer.tokenReady")
+        }
     }
 
     private func computerRow(_ computer: PhoneSignerPeer) -> some View {

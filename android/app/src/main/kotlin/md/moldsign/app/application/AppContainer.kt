@@ -8,7 +8,9 @@ import md.moldsign.app.infrastructure.SignedFileStore
 import md.moldsign.app.infrastructure.UsbReaderGateway
 import md.moldsign.app.infrastructure.demo.DemoReaderGateway
 import md.moldsign.app.infrastructure.demo.DemoSigningService
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.cancel
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.isActive
 
 import android.app.Application
@@ -33,6 +35,7 @@ import md.moldsign.app.phonesigner.PhoneSignerRadioFactory
 import md.moldsign.app.pin.PinVault
 import md.moldsign.app.presentation.appString
 import md.moldsign.core.BridgeCard
+import md.moldsign.core.CardError
 import md.moldsign.core.CardSigningService
 import md.moldsign.core.CertificateSummary
 import md.moldsign.core.ChainCerts
@@ -151,6 +154,9 @@ class AppContainer(
         }
     }
 
+    /** PIN change of a USB token in a reader of this phone. Never through NFC, a browser or a computer. */
+    val tokenPins = TokenPinChanger(this)
+
     /** Stable native ePass2003/IDPrime support, independent of other experimental profiles. */
     var nativeTokensEnabled: Boolean
         get() = nativeTokenPreferences.enabled
@@ -229,12 +235,44 @@ class AppContainer(
         toRead.forEach(::readCertificate)
     }
 
+    /** Readers whose certificate is being read. */
+    private val reading: MutableSet<String> = java.util.concurrent.ConcurrentHashMap.newKeySet()
+
     private fun readCertificate(card: WalletCard) = scope.launch(Dispatchers.IO) {
-        val result = runCatching { certificateSource(card) }
+        reading += card.readerId
+        val result = try { runCatching { certificateSource(card) } } finally { reading -= card.readerId }
         result.exceptionOrNull()?.let { Log.w(TAG, "certificate read failed: ${it.javaClass.simpleName}") }
         // Ignored by WalletState when the card was removed or replaced meanwhile (generation check).
         _wallet.update { w -> result.fold({ w.withCertificates(card, it) }, { w.withProblem(card, it) }) }
     }
+
+    private var readerRecovery: Job? = null
+
+    /**
+     * Back on screen: find a token or reader that lost power while the phone was locked, and repeat a public
+     * certificate read that got no answer meanwhile. Three attempts, since a reader can take seconds to return. Never
+     * during an operation, never with a PIN; a card that did answer, with a refusal too, is not asked again (R-07).
+     */
+    fun recoverReaders() {
+        readerRecovery?.cancel()
+        if (isDemo) return
+        readerRecovery = scope.launch {
+            for (wait in listOf(0L, 1_000L, 3_000L)) {
+                delay(wait)
+                if (isDemo) return@launch
+                if (_busy.value) continue
+                val silent = _wallet.value.cards.filter { it.problem.gotNoAnswer }
+                if (wait > 0 && silent.isEmpty() && _wallet.value.cards.any { it.certificates.isNotEmpty() }) return@launch
+                readerMonitor.recover()
+                silent.filter { it.readerId !in reading }.forEach(::readCertificate)
+            }
+        }
+    }
+
+    fun pauseReaderRecovery() { readerRecovery?.cancel() }
+
+    private val Throwable?.gotNoAnswer: Boolean
+        get() = this is CardError.CardNotResponding || this is CardError.NoCard || this is CardError.NoReader
 
     /** "Recitește cardul": forget what is known about the inserted cards and read them again. */
     fun rereadCards() {
@@ -307,10 +345,15 @@ class AppContainer(
     internal var demoSavedCards: List<CertificateSummary> = emptyList()
         private set
 
+    /** Fictional tokens with a "saved" PIN for a debug preview. Null outside one: the real vault is shown. */
+    internal val demoSavedTokens = MutableStateFlow<List<CertificateSummary>?>(null)
+
     internal fun showDemo(state: WalletState, saved: List<CertificateSummary> = emptyList(),
+                          savedTokens: List<CertificateSummary> = emptyList(),
                           source: (WalletCard) -> CertificateSummary) {
         isDemo = true
         demoSavedCards = saved
+        demoSavedTokens.value = savedTokens
         setComputerSigningActive(false)
         readerMonitor.stop()
         followMonitor = false

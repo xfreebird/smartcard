@@ -114,7 +114,8 @@ class ComputerSigning(
         val card = card() ?: throw PhoneSignerFailure(PhoneSignerFailureCode.NoCard)
         val certificate = card.certificate
         if (certificate.isUsbToken && card.readerId.isNullOrBlank()) throw PhoneSignerFailure(PhoneSignerFailureCode.NoCard)
-        if (certificate.isIDPrime && PhoneSignerDigestPolicy.algorithm(request.digestInfo) != XadesDigest.SHA256)
+        if (certificate.isIDPrime && PhoneSignerDigestPolicy.algorithm(request.digestInfo) != XadesDigest.SHA256 &&
+            (certificate.usesSignaturePin || !request.isMPassLogin))
             throw PhoneSignerFailure(PhoneSignerFailureCode.InvalidRequest)
         val der = certificate.der?.copyOf() ?: throw PhoneSignerFailure(PhoneSignerFailureCode.NoCard)
         if (PhoneSignerDigestPolicy.certificateHash(der) != request.certificateSHA256) {
@@ -138,7 +139,7 @@ class ComputerSigning(
                         progress(PhoneSignerStage.Signing)
                         withContext(Dispatchers.IO) {
                             reader.signDigestInfo(request.digestInfo, name, bound(certificate, der, pin, card.readerId), computer.name,
-                                card.readerId, certificate.sha1Hex).also {
+                                card.readerId, certificate.sha1Hex, request.isMPassLogin).also {
                                 if (!it.certificateDer.contentEquals(der)) throw CardError.CardChanged(certificate.sha1Hex, "")
                             }.signature
                         }

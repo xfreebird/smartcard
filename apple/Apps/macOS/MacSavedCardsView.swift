@@ -22,7 +22,8 @@ struct MacSavedCardsView: View {
                     deviceRow(.settings_connected, detail: .settings_connected_hint,
                               icon: "cable.connector", id: "settings.card") { showsConnected = true }
                     Divider().padding(.leading, 40)
-                    USBTokenSettingsEntry { showsTokens = true }.padding(.vertical, 8)
+                    deviceRow(.token_native_title, detail: .token_settings_detail,
+                              icon: "key", id: "settings.tokens") { showsTokens = true }
                     if model.phoneSigner.phone != nil {
                         Divider()
                         PhoneSignerSettingsRow().padding(.vertical, 12)
@@ -140,6 +141,7 @@ private struct MacCardRow: View {
     @Binding var changingPIN: CardSlot?
     @Environment(AppModel.self) private var model
     @State private var showCertificate = false
+    @State private var replacingPIN = false
     @State private var touchID = false
 
     private var isExpanded: Bool { expanded == record.id }
@@ -249,11 +251,19 @@ private struct MacCardRow: View {
         }
         .padding(.horizontal, 16)
         .cardPanel()
+        .sheet(isPresented: $replacingPIN) {
+            if let certificate { SaveSigningPINSheet(replacing: certificate) }
+        }
     }
 
     private var options: some View {
         Menu {
             if record.hasPIN {
+                if let certificate {
+                    Button(L10n.text(.saved_pin_change) + "…") { replacingPIN = true }
+                        .disabled(!model.canReplaceSavedPIN(for: certificate))
+                        .accessibilityIdentifier("savedPIN.change.\(record.id)")
+                }
                 Button(L10n.text(.card_pin_remove) + "…", role: .destructive) { removal = .pin(record.id) }
                     .accessibilityIdentifier("savedPIN.delete.\(record.id)")
             }
@@ -534,6 +544,8 @@ struct ReaderRequestSheet: View {
 
 struct RegisteredCopySheet: View {
     let record: CardRecord
+    /// The card on Home goes on showing what was unlocked, until it is locked or another card is in front.
+    var staysOpen = false
     @Environment(AppModel.self) private var model
     @Environment(\.dismiss) private var dismiss
     @State private var message: L10n.Key?
@@ -580,6 +592,9 @@ struct RegisteredCopySheet: View {
             loading = false
         }
         .onChange(of: open) { _, visible in if !visible { dismiss() } }
-        .onDisappear { model.clearRegisteredPreview() }
+        .onDisappear {
+            // "Ask every time" keeps nothing after the sheet.
+            if !staysOpen || model.identityUnlockMinutes == 0 { model.clearRegisteredPreview() }
+        }
     }
 }

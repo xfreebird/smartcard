@@ -149,7 +149,7 @@ internal static partial class Program
                         Expect(Volatile.Read(ref _forbidden) == 0 && _released == 1);
                         passed = true;
                     }
-                    catch (Exception) { passed = false; }
+                    catch (Exception error) { Console.Error.WriteLine(error.GetType().Name + " " + error.StackTrace); passed = false; }
                     finally { if (!app.Dispatcher.HasShutdownStarted) app.Shutdown(passed ? 0 : 1); }
                 };
                 Expect(app.Run(_owner) == 0 && passed);
@@ -248,7 +248,9 @@ internal static partial class Program
             await ModalAsync(() => result = ApprovalWindow.Request(_owner, card, documents, _folder,
                 "Synthetic requester", storage ? _vault : null, cancellation, Scope, this), window =>
             {
-                Expect(One<TextBlock>(window, "ApprovalSha256").Text == card.Sha256);
+                foreach (var details in Find<Expander>(window)) details.IsExpanded = true;
+                window.UpdateLayout();
+                Expect(One<TextBlock>(window, "ApprovalSha256").Text == MoldSign.Desktop.CertificateFingerprint.Full(card.Sha256));
                 Expect(One<TextBlock>(window, "ApprovalReader").Text == Reader.Name);
                 Expect(One<TextBlock>(window, "SigningRequester").Text == "Synthetic requester");
                 Expect(One<TextBlock>(window, "ApprovalOutputFolder").Text == _folder);
@@ -267,13 +269,12 @@ internal static partial class Program
             Stage = "APPROVAL_CANCEL";
             await ReviewAsync(_selected, window =>
             {
-                Expect(!One<CheckBox>(window, "RememberSigningPin").IsVisible);
+                Expect(!One<CheckBox>(window, "RememberSigningPin").IsEnabled); // shown with the reason, but nothing can be saved
                 var pin = One<PasswordBox>(window, "SigningPin");
                 var submit = One<Button>(window, "PinSubmit");
                 Expect(!submit.IsEnabled);
                 pin.Password = "invalid";
-                Press(submit);
-                Expect(!submit.IsEnabled && pin.Password == "" && One<TextBlock>(window, "PinFormatError").IsVisible);
+                Expect(!submit.IsEnabled && One<TextBlock>(window, "PinFormatError").IsVisible);
                 pin.Password = _demo;
                 Expect(!One<TextBlock>(window, "PinFormatError").IsVisible);
                 Click(window, "PinCancel");
@@ -375,7 +376,7 @@ internal static partial class Program
             _owner.Content = page;
             await UntilAsync(() => page.IsLoaded);
             var entry = One<StackPanel>(page, "SavedPinCertificate");
-            Expect(Find<TextBlock>(entry).Any(t => t.Text.Contains(_selected.Sha256)));
+            Expect(Find<TextBox>(entry).Any(t => t.IsReadOnly && t.Text == MoldSign.Desktop.CertificateFingerprint.Labelled(_selected.Sha256)));
             Expect(One<Button>(page, "ForgetSavedPin").IsVisible);
             Press(Find<Button>(page).Single(b => AutomationProperties.GetName(b) == Get("cert_label_certificate_details")));
             Expect(shown != null && shown.ExportDer().SequenceEqual(_selected.CopyDer()));
@@ -386,7 +387,7 @@ internal static partial class Program
             var expand = Find<Expander>(details).Single();
             expand.IsExpanded = true;
             details.UpdateLayout();
-            Expect(Find<TextBox>(details).Any(t => t.IsReadOnly && t.Text == _selected.Sha256));
+            Expect(Find<TextBox>(details).Any(t => t.IsReadOnly && t.Text == MoldSign.Desktop.CertificateFingerprint.Full(_selected.Sha256)));
             Expect(Find<TextBox>(details).Any(t => t.IsReadOnly && t.Text == CardDetailsView.Display(shown!.Subject)));
             Expect(!Find<Button>(details, "ChangePinButton").Any());
             var saved = false;

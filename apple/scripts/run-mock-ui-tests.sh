@@ -69,10 +69,10 @@ for suite in "${suites[@]}"; do
         PINActionsUITests) expected=2 ;;
         CardCarouselUITests|DocumentsUITests) expected=3 ;;
         NFCSigningChoiceUITests) expected=8 ;;
-        FloatingActionUITests) expected=4 ;;
-        SharedCardPINUITests) expected=5 ;;
+        FloatingActionUITests) expected=5 ;;
+        SharedCardPINUITests) expected=9 ;;
         SettingsNavigationUITests) expected=5 ;;
-        MobileIdentityUITests) expected=18 ;;
+        MobileIdentityUITests) expected=19 ;;
         DemoModeUITests|ProtectionFlowUITests|MacBrowserUITests) expected=1 ;;
     esac
     if ! xcrun xcresulttool get test-results summary --path "$out/$suite/$result" |

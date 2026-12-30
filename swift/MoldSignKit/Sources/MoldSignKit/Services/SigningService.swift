@@ -446,58 +446,6 @@ public final class SigningService: @unchecked Sendable {
         try withUSBToken(reader: reader, family: family) { try $0.certificates() }
     }
 
-    /// Explicit local operation only. Never part of reader enumeration, signing or the bridge.
-    func ePass2003UserPINLimit(reader: String, expectedCertificate: Data) throws -> TokenPINRetries {
-        try withUSBToken(reader: reader, family: .ePass2003) { token in
-            guard case let .ePass2003(card) = token else { throw CardError.cardChanged }
-            return try card.readUserPINLimit(reader: reader, certificate: expectedCertificate)
-        }
-    }
-
-    /// Public configured user-PIN maximum of the native ePass2003 profile. The remaining
-    /// count is not disclosed by this read; no PIN is sent and no attempt is spent.
-    public func ePassUserPINLimit(reader: String, expectedCertificate: Data) throws -> TokenPINRetries {
-        try ePass2003UserPINLimit(reader: reader, expectedCertificate: expectedCertificate)
-    }
-
-    /// Evidence-gated availability of the native ePass2003 COS 40 08 18 user-PIN change.
-    /// Unavailable until the issuer policy and the non-consuming status probe are
-    /// evidenced and the owner has physically accepted the native change on this platform.
-    public func ePassPINChangeCapability() -> TokenPINChangeCapability {
-        let accepted = TokenPINChangeAcceptance.acceptedPlatforms.contains(TokenPINChangeAcceptance.currentPlatform)
-        if TokenPINChangeAcceptance.ownerValidating && accepted {
-            return TokenPINChangeCapability(issues: [], platformAccepted: true)
-        }
-        return TokenPINChangeCapability(
-            issues: TokenPINChangeEvidenceRegistry.ePass2003UserGateIssues, platformAccepted: accepted)
-    }
-
-    /// Local proposal check against the ePass2003 user-role envelope, before a reader is opened.
-    public func validateEPassPINChange(current: String, new: String, confirmation: String) -> TokenPINInputIssue? {
-        TokenPINChangeContract.validate(current: current, new: new, confirmation: confirmation,
-                                        policy: TokenPINChangeEvidenceRegistry.ePass2003UserPolicy)
-    }
-
-    /// One authenticated holder change of the ePass2003 user PIN, behind the full evidence
-    /// gate. Local reader only; never part of the bridge, MCP, phone link, Shortcuts or the
-    /// unattended service. Stops categorically on any refusal or loss.
-    public func changeEPassUserPIN(current: String, new: String, confirmation: String, reader: String,
-                                   expectedCertificate: Data, insertion: String, holderConsent: Bool,
-                                   progress: ((TokenPINChangeStep) -> Void)? = nil) throws -> TokenPINChangeOutcome {
-        let outcome = try withUSBToken(reader: reader, family: .ePass2003) { token in
-            guard case let .ePass2003(card) = token else { throw CardError.cardChanged }
-            return try card.changeUserPIN(current: current, new: new, confirmation: confirmation, reader: reader,
-                                          insertion: insertion, expectedCertificate: expectedCertificate,
-                                          holderConsent: holderConsent, progress: progress)
-        }
-        let log = DiagnosticLog.shared
-        if log.isEnabled {
-            log.record("token.pin.change", ["result": .code(outcome.result.kind.rawValue),
-                                            "remaining": .int(outcome.result.remaining ?? -1)])
-        }
-        return outcome
-    }
-
     /// The live certificate selects the PIN prompt. A true value means the dedicated signature PIN.
     public func withUSBTokenSignature<T>(reader: String, family: TokenFamily, expectedSHA256: String,
                                          askingPIN: (Bool) throws -> String,
@@ -862,7 +810,7 @@ public final class SigningService: @unchecked Sendable {
     /// Shortcuts or the unattended service. Stops categorically on any refusal or loss.
     public func changeSafeNetUserPIN(current: String, new: String, confirmation: String, reader: String,
                                      expectedCertificate: Data, insertion: String, holderConsent: Bool,
-                                     progress: ((TokenPINChangeStep) -> Void)? = nil) throws -> TokenPINChangeOutcome {
+                                     progress: ((TokenPINChangeStep) throws -> Void)? = nil) throws -> TokenPINChangeOutcome {
         let outcome = try withSafeNetToken(reader: reader) { card in
             try card.changeUserPIN(current: current, new: new, confirmation: confirmation, reader: reader,
                                    insertion: insertion, expectedCertificate: expectedCertificate,
@@ -876,17 +824,76 @@ public final class SigningService: @unchecked Sendable {
         return outcome
     }
 
+    /// Explicit local operation only. Never part of reader enumeration, signing or the bridge.
+    func ePass2003UserPINLimit(reader: String, expectedCertificate: Data) throws -> TokenPINRetries {
+        try withEPassToken(reader: reader) { card in
+            try card.readUserPINLimit(reader: reader, certificate: expectedCertificate)
+        }
+    }
+
+    /// Public configured user-PIN maximum of the native ePass2003 profile. The remaining
+    /// count is not disclosed by this read; no PIN is sent and no attempt is spent.
+    public func ePassUserPINLimit(reader: String, expectedCertificate: Data) throws -> TokenPINRetries {
+        try ePass2003UserPINLimit(reader: reader, expectedCertificate: expectedCertificate)
+    }
+
+    /// Evidence-gated availability of the native ePass2003 COS 40 08 18 user-PIN change.
+    /// Unavailable until the issuer policy and the non-consuming status probe are
+    /// evidenced and the owner has physically accepted the native change on this platform.
+    public func ePassPINChangeCapability() -> TokenPINChangeCapability {
+        let accepted = TokenPINChangeAcceptance.acceptedPlatforms.contains(TokenPINChangeAcceptance.currentPlatform)
+        if TokenPINChangeAcceptance.ownerValidating && accepted {
+            return TokenPINChangeCapability(issues: [], platformAccepted: true)
+        }
+        return TokenPINChangeCapability(
+            issues: TokenPINChangeEvidenceRegistry.ePass2003UserGateIssues, platformAccepted: accepted)
+    }
+
+    /// Local proposal check against the ePass2003 user-role envelope, before a reader is opened.
+    public func validateEPassPINChange(current: String, new: String, confirmation: String) -> TokenPINInputIssue? {
+        TokenPINChangeContract.validate(current: current, new: new, confirmation: confirmation,
+                                        policy: TokenPINChangeEvidenceRegistry.ePass2003UserPolicy)
+    }
+
+    /// One authenticated holder change of the ePass2003 user PIN, behind the full evidence
+    /// gate. Local reader only; never part of the bridge, MCP, phone link, Shortcuts or the
+    /// unattended service. Stops categorically on any refusal or loss.
+    public func changeEPassUserPIN(current: String, new: String, confirmation: String, reader: String,
+                                   expectedCertificate: Data, insertion: String, holderConsent: Bool,
+                                   progress: ((TokenPINChangeStep) throws -> Void)? = nil) throws -> TokenPINChangeOutcome {
+        let outcome = try withEPassToken(reader: reader) { card in
+            try card.changeUserPIN(current: current, new: new, confirmation: confirmation, reader: reader,
+                                          insertion: insertion, expectedCertificate: expectedCertificate,
+                                          holderConsent: holderConsent, progress: progress)
+        }
+        let log = DiagnosticLog.shared
+        if log.isEnabled {
+            log.record("token.pin.change", ["result": .code(outcome.result.kind.rawValue),
+                                            "remaining": .int(outcome.result.remaining ?? -1)])
+        }
+        return outcome
+    }
+
     private func withSafeNetToken<T>(reader: String, _ body: (IDPrimeCard) throws -> T) throws -> T {
+        try withLocalToken(reader: reader, family: .idPrime) { credential in
+            guard case let .idPrime(card) = credential else { throw CardError.cardChanged }
+            return try body(card)
+        }
+    }
+
+    private func withEPassToken<T>(reader: String, _ body: (EPass2003Card) throws -> T) throws -> T {
+        try withLocalToken(reader: reader, family: .ePass2003) { credential in
+            guard case let .ePass2003(card) = credential else { throw CardError.cardChanged }
+            return try body(card)
+        }
+    }
+
+    /// PIN status and PIN change: a token in a local reader only, on every platform.
+    private func withLocalToken<T>(reader: String, family: TokenFamily, _ body: (SigningCredential) throws -> T) throws -> T {
         #if os(macOS) || os(Linux)
-        return try withUSBToken(reader: reader, family: .idPrime) { credential in
-            guard case let .idPrime(card) = credential else { throw CardError.cardChanged }
-            return try body(card)
-        }
+        return try withUSBToken(reader: reader, family: family, body)
         #else
-        return try withCredential(reader: reader, route: .token(.idPrime), requireLocalReader: true) { credential in
-            guard case let .idPrime(card) = credential else { throw CardError.cardChanged }
-            return try body(card)
-        }
+        return try withCredential(reader: reader, route: .token(family), requireLocalReader: true, body)
         #endif
     }
 

@@ -258,7 +258,7 @@ internal sealed class VerificationPage : StackPanel
         file.Row.Child = Ui.Card(content);
     }
 
-    private static (string Icon, Brush Color, string Label) Outcome(Verdict? verdict) => verdict switch
+    internal static (string Icon, Brush Color, string Label) Outcome(Verdict? verdict) => verdict switch
     {
         Verdict.Valid => ("check", Ui.Success, "Semnătură validă"),
         Verdict.Invalid => ("close", Ui.Danger, "Semnătură invalidă"),
@@ -266,14 +266,14 @@ internal sealed class VerificationPage : StackPanel
         _ => ("info", Ui.Muted, "Nu s-au găsit semnături")
     };
 
-    private static (string Icon, Brush Color, string Label) IncompleteOutcome() =>
+    internal static (string Icon, Brush Color, string Label) IncompleteOutcome() =>
         ("warning", Ui.Warning, Local("Verificarea nu a putut fi finalizată",
             "Verification could not complete", "Не удалось завершить проверку"));
 
     private static string Display(string value) => new(value.Replace('\n', ' ').Where(c =>
         !char.IsControl(c) && char.GetUnicodeCategory(c) != UnicodeCategory.Format).ToArray());
 
-    private static string Time(string value) =>
+    internal static string Time(string value) =>
         DateTimeOffset.TryParse(value, CultureInfo.InvariantCulture, DateTimeStyles.None, out var instant)
             ? instant.ToLocalTime().ToString("G", CultureInfo.CurrentCulture) : value;
 
@@ -287,7 +287,7 @@ internal sealed class VerificationPage : StackPanel
         _ => kind
     });
 
-    private static Border Signature(VerificationReport report, int index)
+    internal static Border Signature(VerificationReport report, int index)
     {
         if (report.VerificationIncomplete) return IncompleteSignature(report, index);
         var panel = new StackPanel();
@@ -333,7 +333,8 @@ internal sealed class VerificationPage : StackPanel
                 Margin = new Thickness(0, 12, 0, 6), Child = limits });
 
         panel.Children.Add(Disclosure("Detalii certificat", "VerifyCertificateDetails", () =>
-            report.CertificateDetails.Select(field => Field(CertificateLabel(field.Key), field.Value))));
+            report.CertificateDetails.Select(field => Field(CertificateLabel(field.Key),
+                field.Key == "SHA-256 fingerprint" ? MoldSign.Desktop.CertificateFingerprint.Full(field.Value) : field.Value))));
         panel.Children.Add(Disclosure("Detalii tehnice", "VerifyTechnicalDetails", () =>
         [
             Field("Format", report.Kind), Field("Identificator", report.Name), Field("Nivel", report.Level),

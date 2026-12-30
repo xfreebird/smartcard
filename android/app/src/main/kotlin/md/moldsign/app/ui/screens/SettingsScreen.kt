@@ -58,7 +58,7 @@ fun SettingsScreen(vm: MainViewModel, enabled: Boolean, page: String, onPageChan
                 SettingsDivider()
                 ChoiceRow(Icons.Outlined.Usb, stringResource(R.string.token_native_title),
                     caption = stringResource(R.string.token_settings_detail),
-                    captionColor = MaterialTheme.colorScheme.onSurface, captionAfterTitle = true,
+                    captionAfterTitle = true,
                     onClick = { onPageChange("tokens") }, modifier = Modifier.testTag("settings.usbTokens"))
                 if (!vm.demoMode) {
                     SettingsDivider()
@@ -133,7 +133,10 @@ internal fun SettingsGroup(content: @Composable ColumnScope.() -> Unit) {
 /** A centred task on a tablet, a dismissible sheet on a phone; neither replaces Settings. */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-internal fun FocusedTaskSheet(title: String, scrollable: Boolean = true, onDismiss: () -> Unit, content: @Composable () -> Unit) {
+internal fun FocusedTaskSheet(title: String, scrollable: Boolean = true, dismissible: Boolean = true, onDismiss: () -> Unit,
+                              content: @Composable () -> Unit) {
+    // A swipe hides the sheet before anyone is asked, so work that must show its result keeps it open.
+    val mayHide by rememberUpdatedState(dismissible)
     val configuration = LocalConfiguration.current
     val body: @Composable () -> Unit = {
         Column(Modifier.fillMaxWidth().heightIn(max = (configuration.screenHeightDp * .85f).dp).testTag("settings.task")) {
@@ -155,6 +158,7 @@ internal fun FocusedTaskSheet(title: String, scrollable: Boolean = true, onDismi
                 color = MaterialTheme.colorScheme.surface) { body() }
         }
     } else {
-        ModalBottomSheet(onDismissRequest = onDismiss, sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)) { body() }
+        ModalBottomSheet(onDismissRequest = onDismiss, sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true,
+            confirmValueChange = { it != SheetValue.Hidden || mayHide })) { body() }
     }
 }

@@ -24,7 +24,7 @@ struct PhonePanelContent: Equatable {
     /// One sentence for screen readers.
     var label: String
 
-    init(panel: PhoneSignerPanel, stage: PhoneSignerStage?, busy: Bool) {
+    init(panel: PhoneSignerPanel, stage: PhoneSignerStage?, busy: Bool, changingPIN: Bool = false) {
         switch panel.kind {
         case .intro:
             title = L10n.text(.phone_intro_title)
@@ -46,7 +46,7 @@ struct PhonePanelContent: Equatable {
                 title = stage.label
                 indicator = .working
             } else if busy {
-                title = L10n.text(.ui_signing)
+                title = L10n.text(changingPIN ? .ui_changing_pin : .ui_signing)
                 indicator = .working
             } else {
                 title = localized(.phone_status_connected, panel.phone)
@@ -74,7 +74,7 @@ struct PhonePanelContent: Equatable {
         let connected = panel.kind == .connected
         face = CardArt.Face(surname: certificate.surname, givenNames: certificate.givenNames,
                             validUntil: certificate.notAfter.map(Format.cardDate), issuer: certificate.issuerName,
-                            state: connected ? (busy ? .busy : .ready) : .away(panel.phone), reader: panel.phone,
+                            state: connected ? (busy && !changingPIN ? .busy : .ready) : .away(panel.phone), reader: panel.phone,
                             hueShift: CardArt.hueShift(sha1Hex: certificate.sha1Hex, fallback: panel.phone),
                             showsReader: false, reservesDisclosure: false)   // the line under the card names the phone
         label = "\(localized(.linux_identity_holder, certificate.holder)), \(label)"

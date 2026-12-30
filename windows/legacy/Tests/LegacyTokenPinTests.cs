@@ -1,4 +1,5 @@
 using MoldSign.Cli;
+using MoldSign.Desktop;
 using static MoldSign.Core.Tests.SigningCoreTests;
 using static MoldSign.Core.Tests.TokenPinChangeCardTests;
 
@@ -82,6 +83,60 @@ public sealed class LegacyTokenPinTests
         service.PinVault = null;
         service.NativeTokensEnabled = false;
         Assert.Throws<CardException>(() => Change(selected));
+        Assert.All(tokens, token => Assert.Empty(token.ChangeCommands));
+    }
+
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public void The_app_gets_one_summary_and_saves_the_new_PIN_only_when_asked(bool safeNet)
+    {
+        using var identity = new TestIdentity();
+        using var pki = new FakePki(identity);
+        using var files = new TestFiles();
+        using var cipher = new PinStorageTests.Cipher();
+        var primes = new List<SimulatedIDPrime>();
+        var feitians = new List<SimulatedEPass2003>();
+        var service = LegacySigningTests.Service(identity, pki, () =>
+        {
+            if (safeNet) { primes.Add(SafeNet(identity)); return primes[^1]; }
+            feitians.Add(EPass(identity));
+            return feitians[^1];
+        });
+        var current = safeNet ? SimulatedIDPrime.UserPin : EPassCurrent;
+        var selected = Assert.Single(service.Certificates(safeNet ? SimulatedIDPrime.Name : SimulatedEPass2003.Name));
+        using var vault = new LegacyPinVault(Path.Combine(files.DirectoryPath, "Pins"), cipher.Seal, cipher.Open);
+        service.PinVault = vault;
+        Assert.True(vault.Stage(selected, current, true) && vault.Confirm(selected, current));
+        var wrong = service.RunTokenPinChange("111111", New, New, selected);
+        Assert.Equal((TokenPinEnd.WrongCurrent, true, false), (wrong.End, wrong.SavedDeleted, wrong.IsFinal));
+        Assert.False(vault.HasRecord(selected));
+        Assert.True(vault.Stage(selected, current, true) && vault.Confirm(selected, current));
+        var changed = service.RunTokenPinChange(current, New, New, selected);
+        Assert.Equal((TokenPinEnd.Changed, true), (changed.End, changed.SavedDeleted));
+        Assert.False(vault.HasRecord(selected));
+        Assert.True(service.SaveConfirmedTokenPin(selected, New));
+        Assert.True(vault.HasSaved(selected));
+        Assert.Equal(1, primes.Sum(token => token.Mutations) + feitians.Sum(token => token.Mutations));
+    }
+
+    [Fact]
+    public void The_app_reports_a_vault_that_cannot_delete_and_disabled_support_as_nothing_sent()
+    {
+        using var identity = new TestIdentity();
+        using var pki = new FakePki(identity);
+        var tokens = new List<SimulatedIDPrime>();
+        var service = LegacySigningTests.Service(identity, pki, () => { tokens.Add(SafeNet(identity)); return tokens[^1]; });
+        var selected = Assert.Single(service.Certificates(SimulatedIDPrime.Name));
+        using (var vault = new LegacyPinVault(null, (_, _) => [], (_, _) => []))
+        {
+            service.PinVault = vault;
+            Assert.Equal(TokenPinEnd.SavedPinNotDeleted, service.RunTokenPinChange(SimulatedIDPrime.UserPin, New, New, selected).End);
+        }
+        service.PinVault = null;
+        Assert.Equal(TokenPinEnd.Stopped, service.RunTokenPinChange(SimulatedIDPrime.UserPin, "123", "123", selected).End);
+        service.NativeTokensEnabled = false;
+        Assert.Equal(TokenPinEnd.Stopped, service.RunTokenPinChange(SimulatedIDPrime.UserPin, New, New, selected).End);
         Assert.All(tokens, token => Assert.Empty(token.ChangeCommands));
     }
 

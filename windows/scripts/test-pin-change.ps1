@@ -74,6 +74,7 @@ try {
     Start-Sleep -Milliseconds 700
     $window=[System.Windows.Automation.AutomationElement]::FromHandle($handle)
 
+    Invoke-Element (Wait-Id $window 'SettingsCardsAndDevices')
     Invoke-Element (Wait-Id $window 'SettingsCardDetails')
     $null=Wait-Id $window 'CardScroll'
     # The PIN actions sit below the card's details: bring them into view as a user scrolling would.

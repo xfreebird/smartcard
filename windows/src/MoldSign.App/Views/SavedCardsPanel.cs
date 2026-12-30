@@ -3,6 +3,7 @@ using Microsoft.UI.Text;
 using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Automation;
 using Microsoft.UI.Xaml.Controls;
+using MoldSign.App.Presentation;
 using MoldSign.App.Services;
 using MoldSign.Core;
 using MoldSign.Desktop;
@@ -11,7 +12,8 @@ using MoldSign.Desktop.Identity;
 namespace MoldSign.App.Views;
 
 /// <summary>
-/// Settings, "Saved cards": every card this computer knows, what is kept for each, and how to remove it. A card of an
+/// Settings, "Saved cards": every ID card this computer knows, what is kept for each, and how to remove it. USB tokens
+/// are listed on their own page only (<c>tokensOnly</c>), also disconnected ones and those of an installed client. A card of an
 /// earlier version is known only by its PIN until it is inserted again. Nothing here touches a card or tries a PIN.
 /// </summary>
 internal sealed class SavedCardsPanel : StackPanel
@@ -64,8 +66,9 @@ internal sealed class SavedCardsPanel : StackPanel
         _cards.Children.Clear();
         // The fictional cards stand for saved ones; a person's own are not shown beside them.
         IReadOnlyList<SavedCard> cards = _tokensOnly ? [] : _services.IsDemo
-            ? [.. DemoCertificates().Select(found => new SavedCard(found.Sha1, null, HasPin: false, HasDetails: true))] : _services.Cards.List();
-        IReadOnlyList<SavedTokenPin> tokens = !_tokensOnly ? [] : _services.IsDemo ? DemoMode.SavedTokenPins : _services.TokenPins.List();
+            ? [.. DemoCertificates().Select(found => new SavedCard(found.Sha1, null, HasPin: DemoMode.SavedPins, HasDetails: true))] : _services.Cards.List();
+        IReadOnlyList<SavedTokenRow> tokens = !_tokensOnly ? [] : _services.IsDemo ? DemoMode.TokenRows(AppState.Current.WalletCards)
+            : SavedTokenRow.List(_services.TokenPins.List(), AppState.Current.WalletCards);
         if (cards.Count == 0 && tokens.Count == 0)
         {
             var empty = Text(Loc.Get(_tokensOnly ? "Token_SavedPinsEmpty" : "card_saved_empty"));
@@ -87,34 +90,126 @@ internal sealed class SavedCardsPanel : StackPanel
         }
     }
 
-    private Expander TokenRow(SavedTokenPin token)
+    private Border TokenRow(SavedTokenRow token)
     {
         var identity = token.Identity;
-        var role = $"{identity.Product} · {Loc.Get(identity.RoleKey)}";
-        var header = new StackPanel { Spacing = 4, Padding = new Thickness(0, 12, 0, 12) };
-        var title = Text(token.Certificate?.CommonName ?? role);
+        var role = Loc.Get(identity.RoleKey);
+        var words = new StackPanel { Spacing = 2, VerticalAlignment = VerticalAlignment.Center };
+        var title = Text(token.Certificate is { } known ? UsbTokenPresentation.Holder(known) : identity.Product);
         title.FontWeight = FontWeights.SemiBold;
-        header.Children.Add(title);
-        header.Children.Add(Text(token.Certificate is null ? Loc.Get("Token_SavedPin") : role, caption: true));
-        var content = new StackPanel { Spacing = 14 };
-        content.Children.Add(Text(Loc.Format("Token_SavedPinReference", identity.CertificateSha256), caption: true));
-        if (token.Certificate is { } certificate) content.Children.Add(Certificate(certificate));
-        var delete = new Button { Content = Loc.Get("card_pin_remove"), IsEnabled = !_services.IsDemo };
-        AutomationProperties.SetAutomationId(delete, "SavedTokenPinDelete");
-        AutomationProperties.SetName(delete, $"{Loc.Get("card_pin_remove")} · {role}");
-        delete.Click += async (_, _) => await RemoveAsync("card_remove_pin_question", "card_remove_pin_info", "ui_delete",
-            () => _services.TokenPins.Forget(identity), "Error_Generic",
-            $"{token.Certificate?.CommonName ?? identity.Product}\n{role}\nSHA-256  {identity.CertificateSha256[..16]}");
-        content.Children.Add(delete);
-        var row = new Expander { Header = header, Content = content, HorizontalAlignment = HorizontalAlignment.Stretch,
-            HorizontalContentAlignment = HorizontalAlignment.Stretch };
-        AutomationProperties.SetAutomationId(row, "SavedTokenPin");
-        AutomationProperties.SetName(row, $"{token.Certificate?.CommonName} · {role}");
+        words.Children.Add(title);
+        words.Children.Add(Text($"{identity.Product} · {role}", caption: true));
+        if (token.Certificate is { } dated)
+            words.Children.Add(Text($"{Loc.Get("Card_LabelValidUntil")} {UsbTokenPresentation.Expiry(dated)}", caption: true));
+        var state = new StackPanel { Spacing = 4, VerticalAlignment = VerticalAlignment.Center, HorizontalAlignment = HorizontalAlignment.Right };
+        if (token.IsConnected) state.Children.Add(Badge("Token_ConnectedLabel", "SuccessBrush"));
+        state.Children.Add(Badge(token.HasPin ? "Token_PinSavedLabel" : "Token_PinNotSavedLabel", token.HasPin ? "BrandBrush" : "TextFillColorSecondaryBrush"));
+
+        var name = $"{token.Certificate?.CommonName ?? identity.Product} · {role}";
+        var header = UsbTokenPresentation.Row(UsbTokenPresentation.Image(identity.Family), words, state);
+        header.Margin = new Thickness(16, 14, 16, 14);
+        // One group: which token, then its actions as full-width rows.
+        var content = new StackPanel { Children = { header } };
+        void Add(string glyph, string key, string detail, string id, bool enabled, Func<Task> action, bool destructive = false)
+        {
+            content.Children.Add(Divider());
+            var button = ActionRow(glyph, Loc.Get(key), detail, destructive && enabled);
+            button.IsEnabled = enabled;
+            AutomationProperties.SetAutomationId(button, id);
+            AutomationProperties.SetName(button, $"{Loc.Get(key)} · {name}");
+            AutomationProperties.SetHelpText(button, detail);
+            button.Click += async (_, _) =>
+            {
+                try { await action(); }
+                catch (Exception error) { AppLog.Error(error); }
+                Show();
+            };
+            content.Children.Add(button);
+        }
+        if (!identity.IsProvider)
+        {
+            var target = CardPinChangeTarget.CaptureToken(token.Card, token.Card?.Certificates.Append(token.Card.Certificate).OfType<CertificateSummary>()
+                .FirstOrDefault(found => _services.IsDemo || TokenPinIdentity.FromCertificate(found) == identity), _services.UsePhone, _services.IsDemo);
+            var change = token.UsesUserPin && target is not null && !_services.IsOperationActive && (_services.IsDemo || _services.Settings.NativeTokensEnabled);
+            // A row that cannot be used says why in its second line.
+            Add("\uE8D7", "Token_ActionChangePin", Loc.Get(!token.UsesUserPin ? "Token_SignaturePinNoChange"
+                : token.IsConnected ? "Token_ActionChangePinDetail" : "Token_ConnectToChange"), "SavedTokenPinChange", change,
+                () => target is null ? Task.CompletedTask : ChangePinDialog.ShowAsync(this, target));
+            if (token.HasPin) Add("\uE70F", "Token_ActionChangeSavedPin", Loc.Get("Token_ActionChangeSavedPinDetail"), "SavedTokenPinChangeSaved",
+                !_services.IsOperationActive, () => SavedPinDialog.ChangeAsync(this, identity, token.Certificate));
+        }
+        if (token.HasPin) Add("\uE74D", "Token_ActionDeletePin", Loc.Get("Token_SavedPin"), "SavedTokenPinDelete", true,
+            async () => await TokenPinActions.DeleteAsync(this, identity, token.Certificate), destructive: true);
+
+        var technical = new StackPanel { Spacing = 10 };
+        var reference = Text(Loc.Format("Token_SavedPinReference", CertificateFingerprint.Full(identity.CertificateSha256)), caption: true);
+        reference.IsTextSelectionEnabled = true;
+        AutomationProperties.SetAutomationId(reference, "SavedTokenFingerprint");
+        technical.Children.Add(reference);
+        if (token.Certificate is { } certificate) technical.Children.Add(Certificate(certificate));
+        var more = new Expander { Header = RowContent("\uE946", Loc.Get("Token_MoreDetails"), null), Content = technical,
+            HorizontalAlignment = HorizontalAlignment.Stretch, HorizontalContentAlignment = HorizontalAlignment.Stretch, Margin = new Thickness(4) };
+        var clear = new Microsoft.UI.Xaml.Media.SolidColorBrush(Microsoft.UI.Colors.Transparent);
+        foreach (var part in new[] { "ExpanderHeaderBackground", "ExpanderContentBackground", "ExpanderHeaderBorderBrush", "ExpanderContentBorderBrush" })
+            more.Resources[part] = clear;
+        more.Resources["ExpanderHeaderPadding"] = new Thickness(12, 0, 0, 0);
+        AutomationProperties.SetAutomationId(more, "SavedTokenPinDetails");
+        AutomationProperties.SetName(more, $"{Loc.Get("Token_MoreDetails")} · {name}");
+        content.Children.Add(Divider());
+        content.Children.Add(more);
+        var row = new Border
+        {
+            Child = content, CornerRadius = new CornerRadius(8), BorderThickness = new Thickness(1),
+            BorderBrush = WindowHelpers.ThemeBrush("CardStrokeColorDefaultBrush"), Background = WindowHelpers.ThemeBrush("CardBackgroundFillColorDefaultBrush"),
+        };
+        // Panels have no automation element of their own: the title names the row.
+        AutomationProperties.SetAutomationId(title, "SavedTokenPin");
+        AutomationProperties.SetName(title, name);
         return row;
     }
 
+    private static Border Divider() => new() { Height = 1, Background = WindowHelpers.ThemeBrush("DividerStrokeColorDefaultBrush") };
+
+    /// <summary>A whole-width row: icon, title and one line under it.</summary>
+    private static Button ActionRow(string glyph, string title, string detail, bool destructive)
+    {
+        var button = new Button
+        {
+            Content = RowContent(glyph, title, detail), HorizontalAlignment = HorizontalAlignment.Stretch,
+            HorizontalContentAlignment = HorizontalAlignment.Stretch, Padding = new Thickness(12, 8, 12, 8), Margin = new Thickness(4), MinHeight = 52,
+            BorderThickness = new Thickness(0), CornerRadius = new CornerRadius(4),
+            Background = new Microsoft.UI.Xaml.Media.SolidColorBrush(Microsoft.UI.Colors.Transparent),
+        };
+        button.Resources["ButtonBackgroundDisabled"] = new Microsoft.UI.Xaml.Media.SolidColorBrush(Microsoft.UI.Colors.Transparent);
+        if (!destructive) return button;
+        var danger = WindowHelpers.ThemeBrush("DangerBrush");
+        button.Foreground = danger;
+        button.Resources["ButtonForegroundPointerOver"] = button.Resources["ButtonForegroundPressed"] = danger;
+        return button;
+    }
+
+    private static Grid RowContent(string glyph, string title, string? detail)
+    {
+        var row = new Grid { ColumnSpacing = 12 };
+        row.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(24) });
+        row.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
+        row.Children.Add(new FontIcon { Glyph = glyph, FontSize = 16 });
+        var words = new StackPanel { Spacing = 2, VerticalAlignment = VerticalAlignment.Center, Children = { Text(title) } };
+        if (detail is not null) words.Children.Add(Text(detail, caption: true));
+        Grid.SetColumn(words, 1);
+        row.Children.Add(words);
+        return row;
+    }
+
+    private static TextBlock Badge(string key, string brush) => new()
+    {
+        Text = Loc.Get(key), FontSize = 12, FontWeight = FontWeights.SemiBold, Foreground = WindowHelpers.ThemeBrush(brush),
+        HorizontalAlignment = HorizontalAlignment.Right,
+    };
+
     private static IEnumerable<CertificateSummary> DemoCertificates() =>
-        AppState.Current.WalletItems.Select(item => item.Certificate).OfType<CertificateSummary>().Where(found => DemoIdentity.Person(found) is not null);
+        AppState.Current.WalletItems.Select(item => item.Certificate).OfType<CertificateSummary>()
+            .Where(found => !found.IsUsbToken && DemoIdentity.Person(found) is not null); // tokens have their own page
 
     private CertificateSummary? Summary(SavedCard card)
     {
@@ -153,12 +248,16 @@ internal sealed class SavedCardsPanel : StackPanel
             AutomationProperties.SetAutomationId(change, "SavedCardChangePin");
             change.Click += async (_, _) => { await ChangePinDialog.ShowAsync(this, pinTarget); Show(); };
             content.Children.Add(change);
+            var puk = new Button { Content = Loc.Get(TokenPinMenu.NewWithPuk.TextKey), IsEnabled = false };
+            AutomationProperties.SetAutomationId(puk, "SavedCardNewPinPuk");
+            content.Children.Add(puk);
         }
         if (certificate is not null) content.Children.Add(Certificate(certificate));
         else content.Children.Add(Text(Loc.Get("card_insert_same"), caption: true));
         var menu = new MenuFlyout();
         if (card.HasDetails) menu.Items.Add(Item("card_delete_details", "SavedCardDeleteDetails", () => RemoveAsync("card_delete_details", "card_delete_details_info",
             "ui_delete", () => _services.DeleteDetails(card.Id), "identity_access_delete_failed")));
+        if (card.HasPin) menu.Items.Add(Item("Token_ActionChangeSavedPin", "SavedCardChangeSavedPin", () => ChangeSavedPinAsync(card)));
         if (card.HasPin) menu.Items.Add(Item("card_pin_remove", "SavedCardDeletePin", () => DeletePinAsync(card)));
         menu.Items.Add(Item("card_forget", "SavedCardForget", () => RemoveAsync("card_forget_question", "identity_forget_hint", "card_forget",
             () => _services.ForgetCard(card.Id), "identity_access_delete_failed")));
@@ -230,7 +329,10 @@ internal sealed class SavedCardsPanel : StackPanel
             AutomationProperties.SetName(delete, Loc.Get("card_pin_remove"));
             AutomationProperties.SetAutomationId(delete, "SavedCardPinDelete");
             delete.Click += async (_, _) => await DeletePinAsync(card);
-            return Line(Loc.Get("card_signing_pin"), Loc.Get("card_pin_saved"), delete);
+            var change = new Button { Content = Loc.Get("Token_ActionChangeSavedPin"), IsEnabled = !_services.IsOperationActive };
+            AutomationProperties.SetAutomationId(change, "SavedCardPinChangeSaved");
+            change.Click += async (_, _) => await ChangeSavedPinAsync(card);
+            return Line(Loc.Get("card_signing_pin"), Loc.Get("card_pin_saved"), change, delete);
         }
         var save = new Button { Content = Loc.Get("card_pin_save"), IsEnabled = certificate is not null && !_services.IsDemo };
         AutomationProperties.SetAutomationId(save, "SavedCardPinSave");
@@ -356,57 +458,22 @@ internal sealed class SavedCardsPanel : StackPanel
         finally { _busy = false; }
     }
 
-    /// <summary>Typed twice and kept by Windows. The card is not asked: a wrong PIN here must not cost an attempt.</summary>
-    private async Task SavePinAsync(SavedCard card)
+    private Task SavePinAsync(SavedCard card) => _services.IsDemo ? Task.CompletedTask : FormAsync(() => SavedPinDialog.SaveAsync(this, card));
+
+    private Task ChangeSavedPinAsync(SavedCard card) => FormAsync(() => SavedPinDialog.ChangeAsync(this, card.Id, Summary(card)?.CommonName));
+
+    /// <summary>The panel owns the form: the row it was opened from may disappear meanwhile.</summary>
+    private async Task FormAsync(Func<Task> form)
     {
-        if (_busy || _services.IsDemo) return;
+        if (_busy) return;
         _busy = true;
-        var pin = new PasswordBox { Header = Loc.Get("PinChange_Current"), MaxLength = 8 };
-        var again = new PasswordBox { Header = Loc.Get("card_pin_confirm"), MaxLength = 8 };
         try
         {
-            AutomationProperties.SetAutomationId(pin, "SavedCardPin");
-            AutomationProperties.SetAutomationId(again, "SavedCardPinAgain");
-            var problem = Text("", caption: true);
-            AutomationProperties.SetLiveSetting(problem, Microsoft.UI.Xaml.Automation.Peers.AutomationLiveSetting.Polite);
-            var content = new StackPanel { Spacing = 12, Width = 360 };
-            foreach (var element in new UIElement[] { pin, again, problem, Text(Loc.Get("card_pin_save_hint"), caption: true) }) content.Children.Add(element);
-            var dialog = new ContentDialog
-            {
-                XamlRoot = XamlRoot, RequestedTheme = ActualTheme, Title = Loc.Get("card_pin_save"), Content = content,
-                PrimaryButtonText = Loc.Get("card_pin_save"), CloseButtonText = Loc.Get("Action_Cancel"), DefaultButton = ContentDialogButton.Primary,
-                IsPrimaryButtonEnabled = false,
-            };
-            AutomationProperties.SetAutomationId(dialog, "SavedCardPinDialog");
-            void Check()
-            {
-                var formed = pin.Password.Length is >= 4 and <= 8 && pin.Password.All(char.IsAsciiDigit);
-                problem.Text = pin.Password.Length == 0 ? Loc.Get("card_pin_format") : !formed ? Loc.Get("card_pin_format")
-                    : again.Password.Length > 0 && again.Password != pin.Password ? Loc.Get("card_pin_mismatch") : "";
-                dialog.IsPrimaryButtonEnabled = formed && again.Password == pin.Password;
-            }
-            pin.PasswordChanged += (_, _) => Check();
-            again.PasswordChanged += (_, _) => Check();
-            Check();
-            if (await dialog.ShowAsync() != ContentDialogResult.Primary) return;
             _status.IsOpen = false;
-            try
-            {
-                _services.Pins.Save(pin.Password, card.Id);
-                _services.Settings.RememberPin = true;
-                _services.Settings.Save();
-            }
-            catch (Exception error)
-            {
-                AppLog.Error(error);
-                Say("card_pin_save_failed", InfoBarSeverity.Warning);
-            }
-            Show();
+            await form();
         }
-        finally
-        {
-            pin.Password = again.Password = "";
-            _busy = false;
-        }
+        catch (Exception error) { AppLog.Error(error); }
+        finally { _busy = false; }
+        Show();
     }
 }

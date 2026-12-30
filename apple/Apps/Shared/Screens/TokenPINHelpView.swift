@@ -1,6 +1,6 @@
 import SwiftUI
 
-/// Issuer guidance only: no PIN fields, provider calls, application launch or deletion.
+/// Guidance only: no PIN fields, provider calls, application launch or deletion.
 struct TokenPINHelpView: View {
     var context: TokenPINHelpContext? = nil
     var showsManagementLink = true
@@ -12,8 +12,6 @@ struct TokenPINHelpView: View {
                     VStack(alignment: .leading, spacing: 6) {
                         Text(context.certificate.holder).font(.headline)
                         Text(L10n.text(context.role.label)).font(.subheadline)
-                        Text(context.certificate.signingFingerprint)
-                            .font(.caption.monospaced()).foregroundStyle(.secondary)
                     }
                     .accessibilityIdentifier("tokenPINHelp.identity")
                 }

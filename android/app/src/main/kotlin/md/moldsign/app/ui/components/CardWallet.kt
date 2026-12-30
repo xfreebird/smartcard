@@ -145,6 +145,8 @@ fun CardWallet(
     selectionEnabled: Boolean = true,
     selectedAction: (@Composable BoxWithConstraintsScope.() -> Unit)? = null,
     onOpen: (() -> Unit)? = null,
+    /** PIN items for a token's menu; the wallet itself holds no device or vault. */
+    tokenMenu: (@Composable (readerId: String, close: () -> Unit) -> Unit)? = null,
 ) {
     val cards = wallet.cards
     val maxCard = if (large) 480.dp else 420.dp
@@ -186,7 +188,7 @@ fun CardWallet(
                 expanded = true, large = large, canOpen = onOpen != null,
                 onTap = { if (selectionEnabled) { if (i != selectedIndex) onSelect(card.readerId) else onOpen?.invoke() } },
                 onPick = { index -> if (selectionEnabled) cards.getOrNull(index)?.let { onSelect(it.readerId) } },
-                onToggle = {}, onReread = onReread, selectionEnabled = selectionEnabled,
+                onToggle = {}, onReread = onReread, selectionEnabled = selectionEnabled, tokenMenu = tokenMenu,
                 action = selectedAction.takeIf { card.readerId == wallet.selectedId && card.hasIdentity && card.problem == null },
             )
         }
@@ -231,6 +233,7 @@ private fun WalletCardItem(
     onToggle: () -> Unit,
     onReread: () -> Unit,
     selectionEnabled: Boolean,
+    tokenMenu: (@Composable (readerId: String, close: () -> Unit) -> Unit)?,
     action: (@Composable BoxWithConstraintsScope.() -> Unit)?,
 ) {
     var contextMenu by remember(card.readerId, card.description, selected, selectionEnabled, card.tokenBusy) { mutableStateOf(false) }
@@ -321,6 +324,7 @@ private fun WalletCardItem(
             )
         }
         DropdownMenu(expanded = contextMenu, onDismissRequest = { contextMenu = false }) {
+            if (card.tokenBrand != null) tokenMenu?.invoke(card.readerId) { contextMenu = false }
             DropdownMenuItem(
                 text = { Text(rereadLabel) },
                 leadingIcon = { Icon(Icons.Rounded.Refresh, contentDescription = null) },
@@ -330,10 +334,6 @@ private fun WalletCardItem(
                     onReread()
                 },
             )
-            if (card.tokenBrand != null) DropdownMenuItem(
-                text = { Text(stringResource(R.string.token_pin_change_not_implemented)) },
-                enabled = false, onClick = {},
-                modifier = Modifier.testTag("sign.tokenChangePin.notImplemented"))
             cards.forEachIndexed { i, other ->
                 if (i == index) return@forEachIndexed
                 DropdownMenuItem(

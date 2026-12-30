@@ -117,6 +117,37 @@ final class IDPrimeTests: XCTestCase {
         XCTAssertEqual(Array(token.signingCommands.dropFirst()), [Data(hash.dropLast()), Data(hex: "002A9E9A00")])
     }
 
+    func testPhoneSignsTheExactMPassLoginAndNoOtherSHA1() throws {
+        let identity = try TestIdentity(commonName: "PHONE MPASS", signing: true)
+        let info = XAdESSigner.DigestAlgorithm.sha1.digestInfo(of: Data("login".utf8))
+        let hash = identity.certDER.sha256().hexString
+        func request(_ origin: String?, documents: [String] = ["document.xml"], digest: Data? = nil) -> PhoneSignerSignRequest {
+            PhoneSignerSignRequest(batch: "b", index: 0, documents: documents, origin: origin, certificateSHA256: hash,
+                                   digestInfo: digest ?? info)
+        }
+        XCTAssertTrue(request("https://mpass.gov.md").isMPassLogin)
+        for other in [request(nil), request("https://msign.gov.md"), request("https://mpass.gov.md.example"),
+                      request("https://mpass.gov.md", documents: ["a", "b"]),
+                      request("https://mpass.gov.md", digest: XAdESSigner.DigestAlgorithm.sha256.digestInfo(of: Data()))] {
+            XCTAssertFalse(other.isMPassLogin)
+        }
+        for (login, signaturePIN, enabled, signs) in [(true, false, true, true), (false, false, true, false),
+                                                      (true, true, true, false), (true, false, false, false)] {
+            let token = try SimulatedIDPrime(identities: [identity], signaturePIN: signaturePIN)
+            let service = SigningService(tokenIssuers: [identity.certDER])
+            service.transportFactory = { _ in token }
+            service.safeNetMPassEnabled = enabled
+            let sign = { try service.signDigestInfo(info, pin: SimulatedIDPrime.pin, expectedCertificateDER: identity.certDER,
+                                                    expectedIDPrime: true, expectedSignaturePIN: signaturePIN, mpassLogin: login) }
+            if signs {
+                XCTAssertTrue(PhoneSignerDigestPolicy.verify(signature: try sign(), digestInfo: info, certificateDER: identity.certDER))
+            } else {
+                XCTAssertThrowsError(try sign())
+            }
+            XCTAssertEqual(token.pinAttempts, signs ? 1 : 0)
+        }
+    }
+
     func testSHA1RequiresMD940AndTheMPassGate() throws {
         let identity = try TestIdentity(commonName: "SHA1 HOLDER", signing: true)
         let info = XAdESSigner.DigestAlgorithm.sha1.digestInfo(of: Data("x".utf8))

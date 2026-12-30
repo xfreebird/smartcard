@@ -46,7 +46,12 @@ final class SettingsNavigationUITests: XCTestCase {
         XCTAssertTrue(app.descendants(matching: .any).matching(NSPredicate(format: "label CONTAINS %@", "Popescu Ion")).firstMatch.exists)
         capture(app, "sign-portrait-actual-reader-card")
         XCTAssertFalse(app.buttons["sign.cardDetails"].exists)
-        openAndCancelPINChange(from: readerChange, in: app)
+        // The change is an entry of the card's menu, which closes when it is chosen.
+        let options = app.buttons["reader.options"]
+        options.tapWhenReady()
+        XCTAssertTrue(readerChange.waitForPresence(timeout: 5))
+        XCTAssertFalse(app.buttons["pin.newWithPUK.unavailable"].isEnabled)
+        openAndCancelPINChange(from: readerChange, returningTo: options, in: app)
         selectTab("Settings", in: app)
         let method = app.buttons["settings.signingMethod"]
         assertSelection("Card reader", in: method)
@@ -123,7 +128,9 @@ final class SettingsNavigationUITests: XCTestCase {
         XCTAssertFalse(app.switches["settings.experimentalTokens"].exists)
         XCTAssertFalse(app.switches["settings.diagnosticLog"].exists)
         capture(app, "settings-usb-tokens-ro")
-        closeSheet(app, returningTo: tokens)
+        // The page is pushed like Saved cards, not presented over Settings.
+        app.navigationBars.buttons.firstMatch.tapWhenReady()
+        XCTAssertTrue(tokens.waitUntilReady())
         let about = app.buttons["settings.about"]
         for _ in 0..<5 where !about.isHittable { app.swipeUp() }
         XCTAssertTrue(about.isHittable)
@@ -231,13 +238,14 @@ final class SettingsNavigationUITests: XCTestCase {
         app.selectMainTab(title)
     }
 
-    private func openAndCancelPINChange(from button: XCUIElement, in app: XCUIApplication) {
+    private func openAndCancelPINChange(from button: XCUIElement, returningTo origin: XCUIElement? = nil,
+                                        in app: XCUIApplication) {
         button.tapWhenReady()
         let current = app.secureTextFields["pinChange.current"]
         XCTAssertTrue(current.waitForPresence(timeout: 5))
         app.buttons["pinChange.cancel"].tapWhenReady()
         XCTAssertTrue(current.waitForNonExistence(timeout: 5))
-        _ = button.waitUntilReady()
+        _ = (origin ?? button).waitUntilReady()
     }
 
     private func assertSelection(_ text: String, in control: XCUIElement) {

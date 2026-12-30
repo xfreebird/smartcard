@@ -60,12 +60,15 @@ final class MPassPolicyTests: GnomeTestCase {
         controller.shutdown()
     }
 
-    func testMPassPreferenceNeverMigratesFromNativeOrOptionalClientConsent() throws {
-        for json in ["{}", #"{"experimentalTokensEnabled":true}"#,
+    func testMPassIsOnByDefaultUnderItsNewKeyAndIndependentOfInstalledClients() throws {
+        // On under its new key. The old one meant the installed client and was stored as false.
+        for json in ["{}", #"{"safeNetMPassEnabled":false}"#, #"{"experimentalTokensEnabled":true}"#,
                      #"{"nativeTokensEnabled":true,"safeNetClientEnabled":true}"#] {
             let settings = try JSONDecoder().decode(AppSettings.self, from: Data(json.utf8))
-            XCTAssertFalse(settings.safeNetMPassEnabled)
+            XCTAssertTrue(settings.safeNetMPassEnabled)
         }
+        XCTAssertFalse(try JSONDecoder().decode(AppSettings.self,
+            from: Data(#"{"safeNetNativeMPassEnabled":false}"#.utf8)).safeNetMPassEnabled)
         let h = make(enabled: false)
         XCTAssertFalse(h.controller.service.safeNetMPassEnabled)
         h.controller.setSafeNetMPassEnabled(true)
@@ -87,7 +90,7 @@ final class MPassPolicyTests: GnomeTestCase {
                        h.controller.settings)
     }
 
-    func testMPassInstalledProviderIsUnavailableInSandboxedPackagesDespiteSavedOptIn() {
+    func testNativeMPassWorksInSandboxedPackagesWithoutInstalledClients() {
         for variable in ["FLATPAK_ID", "SNAP"] {
             let previous = ProcessInfo.processInfo.environment[variable]
             setenv(variable, "fixture-package", 1)
@@ -97,7 +100,8 @@ final class MPassPolicyTests: GnomeTestCase {
             let h = make()
             XCTAssertTrue(h.controller.settings.safeNetMPassEnabled)
             XCTAssertFalse(h.controller.offersTokenClients)
-            XCTAssertFalse(h.controller.service.safeNetMPassEnabled)
+            XCTAssertFalse(h.controller.service.safeNetClientEnabled)
+            XCTAssertTrue(h.controller.service.safeNetMPassEnabled)
             XCTAssertTrue(h.controller.service.nativeTokensEnabled)
             XCTAssertTrue(h.vault.loads.isEmpty && h.vault.saves.isEmpty)
             h.controller.shutdown()
@@ -157,6 +161,56 @@ final class MPassPolicyTests: GnomeTestCase {
         XCTAssertEqual(h.vault.stored[native], "987654")
         XCTAssertFalse(h.vault.loads.contains(native))
         XCTAssertEqual(h.vault.saves.count, 1)
+    }
+
+    func testNativeMPassRemembersUnderTheTokenAccountAndReusesItAfterFreshApproval() throws {
+        let h = make()
+        let cert = try XCTUnwrap(h.controller.certificate)
+        let account = try XCTUnwrap(cert.savedPINCredentialID)
+        var native = try request(h)
+        native.usesIDPrimeMPassProvider = false
+        native.usesNativeIDPrimeMPass = true
+        var decision: BridgeDecision?
+        h.bridge.authorize?(native) { decision = $0 }
+        XCTAssertFalse(h.consents[0].request.hasStoredPIN)
+        XCTAssertNil(h.consents[0].request.trustOrigin)
+        h.consents[0].answer(.sign)
+        XCTAssertTrue(h.settle(until: { h.pinRequests.count == 1 }))
+        XCTAssertEqual(h.pinRequests[0].request.tokenPIN, .safeNetUser, "The PIN that signs documents")
+        XCTAssertTrue(h.pinRequests[0].request.canRemember)
+        h.pinRequests[0].answer(PinEntry(pin: "123456", remember: true))
+        guard case .allow("123456", _, nil)? = decision else { return XCTFail("Expected approval") }
+        h.settle()
+        XCTAssertTrue(h.vault.saves.isEmpty, "Saved only after the signature verified")
+        h.bridge.onSignResult?(native, nil)
+        XCTAssertTrue(h.settle(until: { h.controller.identityCards.tokenPINs.contains { $0.id == account } }, timeout: 3))
+        XCTAssertEqual(h.vault.stored, [account: "123456"])
+
+        decision = nil
+        h.bridge.authorize?(native) { decision = $0 }
+        XCTAssertTrue(h.consents[1].request.hasStoredPIN)
+        XCTAssertNil(decision)
+        h.consents[1].answer(.sign)
+        XCTAssertTrue(h.settle(until: { h.confirmations.count == 1 }))
+        XCTAssertNil(decision, "A saved PIN waits for its own approval")
+        h.confirmations[0].answer(true)
+        guard case .allow("123456", _, nil)? = decision else { return XCTFail("Expected approved reuse") }
+        XCTAssertEqual(h.pinRequests.count, 1)
+        h.bridge.onSignResult?(native, CardError.wrongPIN(remaining: 2))
+        XCTAssertTrue(h.settle(until: { h.vault.stored[account] == nil }, timeout: 3))
+
+        // The next prompt names what the token said, and switching MPass off denies it.
+        decision = nil
+        h.bridge.authorize?(native) { decision = $0 }
+        h.consents[2].answer(.sign)
+        XCTAssertTrue(h.settle(until: { h.pinRequests.count == 2 }))
+        XCTAssertEqual(h.pinRequests[1].request.attemptsLeft, 2)
+        h.controller.setSafeNetMPassEnabled(false)
+        h.pinRequests[1].answer(PinEntry(pin: "123456", remember: true))
+        guard case .deny? = decision else { return XCTFail("Switched off while the PIN was asked") }
+        decision = nil
+        h.bridge.authorize?(native) { decision = $0 }
+        guard case .deny? = decision else { return XCTFail("MPass is off") }
     }
 
     func testMPassRefusesBroaderRequestsBeforeConsentOrPIN() throws {

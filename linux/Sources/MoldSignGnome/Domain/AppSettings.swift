@@ -20,8 +20,9 @@ struct AppSettings: Codable, Equatable {
     /// Separate opt-ins for each installed desktop token client.
     var safeNetClientEnabled = false
     var cryptoMateClientEnabled = false
-    /// Separate default-off permission for the installed SAC MPass compatibility operation.
-    var safeNetMPassEnabled = false
+    /// The driver-free MPass sign-in with a SafeNet token. On unless switched off. The key is new: the old
+    /// `safeNetMPassEnabled` meant the installed client and was stored as false.
+    var safeNetMPassEnabled = true
     /// First-run onboarding (docs/10 §4.7): shown until any dismissal completes it.
     var onboardingCompleted = false
     var theme = "system"
@@ -39,7 +40,8 @@ struct AppSettings: Codable, Equatable {
     var diagnosticLogEnabled = false
 
     private enum CodingKeys: String, CodingKey {
-        case safeNetClientEnabled, cryptoMateClientEnabled, safeNetMPassEnabled, nativeTokenDefaultsVersion, nativeTokensEnabled
+        case safeNetClientEnabled, cryptoMateClientEnabled, nativeTokenDefaultsVersion, nativeTokensEnabled
+        case safeNetMPassEnabled = "safeNetNativeMPassEnabled"
         case mcp, browserStampsEnabled, bridgeEnabled, legacyDesktopClientEnabled, runInBackground, showOnCardInsertion, launchAtLogin, showWindowAtLaunch, experimentalTokensEnabled, onboardingCompleted, theme, language, signWithPhone, browserExternal, signatureReason, stampPicture, stampShowsAppName, diagnosticLogEnabled
     }
 
@@ -62,7 +64,7 @@ struct AppSettings: Codable, Equatable {
         // A missing USB preference must never activate a previously dormant client.
         safeNetClientEnabled = try savedTokens == true && values.decodeIfPresent(Bool.self, forKey: .safeNetClientEnabled) == true
         cryptoMateClientEnabled = try savedTokens == true && values.decodeIfPresent(Bool.self, forKey: .cryptoMateClientEnabled) == true
-        safeNetMPassEnabled = try values.decodeIfPresent(Bool.self, forKey: .safeNetMPassEnabled) ?? false
+        safeNetMPassEnabled = try values.decodeIfPresent(Bool.self, forKey: .safeNetMPassEnabled) ?? true
         onboardingCompleted = try values.decodeIfPresent(Bool.self, forKey: .onboardingCompleted) ?? false
         theme = try values.decodeIfPresent(String.self, forKey: .theme) ?? "system"
         language = try values.decodeIfPresent(String.self, forKey: .language) ?? "system"

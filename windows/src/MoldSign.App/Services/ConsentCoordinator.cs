@@ -25,6 +25,26 @@ public sealed class ConsentCoordinator(DispatcherQueue ui, IPinVault pins, AppSe
     /// <summary>Remaining attempts to show in the next dialog after a wrong PIN.</summary>
     public int? LastRemainingAttempts { get; set; }
 
+    private readonly HashSet<string> _offerToRemember = [];
+
+    /// <summary>
+    /// "Save PIN…": the token's next prompt has "Remember PIN" ticked. The PIN is saved as always, after a verified signature.
+    /// </summary>
+    internal void OfferToRemember(CertificateSummary certificate)
+    {
+        if (TokenPinIdentity.FromCertificate(certificate) is { } identity) lock (_offerToRemember) _offerToRemember.Add(identity.Account);
+    }
+
+    internal bool SaveConfirmed(CertificateSummary certificate, string pin) => tokenPins.SaveConfirmed(certificate, pin);
+
+    internal SavedPinReplacement? BeginReplacement(TokenPinIdentity identity, Func<bool> ready) => tokenPins.BeginReplacement(identity, ready);
+
+    private bool TakeOffer(ConsentRequest request)
+    {
+        if (TokenPinIdentity.FromCertificate(request.Certificate, request.UsesMpassSac) is not { } identity) return false;
+        lock (_offerToRemember) return _offerToRemember.Remove(identity.Account);
+    }
+
     public ConsentResult Request(ConsentRequest request) => Request(request, CancellationToken.None);
 
     public ConsentResult Request(ConsentRequest request, CancellationToken cancellationToken)
@@ -47,7 +67,7 @@ public sealed class ConsentCoordinator(DispatcherQueue ui, IPinVault pins, AppSe
         CancellationToken cancellationToken)
     {
         cancellationToken.ThrowIfCancellationRequested();
-        bool Disabled() => (request.UsesMpassSac || request.UsesNativeMpass) && (!settings.NativeTokensEnabled || !settings.SafeNetMpassEnabled) || request.Certificate.IsUsbToken &&
+        bool Disabled() => (request.UsesMpassSac || request.UsesNativeMpass) && (!settings.NativeTokensEnabled || !settings.NativeSafeNetMpass) || request.Certificate.IsUsbToken &&
             (request.Certificate.UsesInstalledClient
                 ? !settings.ExperimentalTokensEnabled || request.Certificate.IsSafeNetClient && !settings.SafeNetClientEnabled ||
                     request.Certificate.IsCryptoMateClient && !settings.CryptoMateClientEnabled
@@ -122,15 +142,13 @@ public sealed class ConsentCoordinator(DispatcherQueue ui, IPinVault pins, AppSe
     /// <summary>Manual entry with an optional, role-bound save for a supported native token.</summary>
     private Task<(string? Pin, bool Remember)> ShowPinWindowAsync(ConsentRequest request, CancellationToken cancellationToken)
     {
-        var heading = request.Requester == "Tu"
-            ? Loc.Format("Pin_For", request.Certificate.SigningLabel)
-            : $"{Loc.Format("Consent_Title", request.Requester)}\n{request.Certificate.SigningLabel}";
+        var heading = request.Requester == "Tu" ? null : Loc.Format("Consent_Title", request.Requester);
         var details = request.Documents.Count > 0
             ? request.Documents.Concat(new[] { request.Format }).ToArray()
             : [];
         var attempts = request.Certificate.IsUsbToken ? request.RemainingAttempts : LastRemainingAttempts;
-        var remember = settings.RememberPin && (!request.Certificate.IsUsbToken || tokenPins.HasSaved(request.Certificate, request.UsesMpassSac));
-        var window = new PinWindow(heading, details, remember, attempts,
+        var remember = TakeOffer(request) || settings.RememberPin && (!request.Certificate.IsUsbToken || tokenPins.HasSaved(request.Certificate, request.UsesMpassSac));
+        var window = new PinWindow(request.Certificate, heading, details, remember, attempts,
             tokenFamily: request.Certificate.IsCryptoMateClient ? TokenFamily.CryptoMate64
                 : request.Certificate.IsSafeNetClient ? TokenFamily.SafeNetJava
                 : request.Certificate.IsIDPrime ? TokenFamily.IdPrime

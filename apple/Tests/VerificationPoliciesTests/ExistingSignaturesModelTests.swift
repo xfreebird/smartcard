@@ -76,6 +76,37 @@ final class ExistingSignaturesModelTests: XCTestCase {
         report.signer = "?"
         XCTAssertNil(report.signerLabel)
     }
+
+    private func signature(trusted: Bool = true, person: String? = nil) -> Validator.Report {
+        var report = Validator.Report(kind: "PAdES", name: "Signature", signer: "Test Semnatar",
+                                      contentIntact: true, signatureValid: true, chainTrusted: trusted,
+                                      signingTime: "-", timestampTime: nil, level: "PAdES-B-B")
+        report.certificateDetails["Subject · Personal identifier"] = person
+        return report
+    }
+
+    func testAShortListNeverHidesASignatureWithAProblem() {
+        XCTAssertEqual(ExistingSigner.visible([], all: false), [])
+        XCTAssertEqual(ExistingSigner.visible((0..<3).map { _ in signature() }, all: false), [0, 1, 2])
+        var reports = (0..<6).map { _ in signature() }
+        XCTAssertEqual(ExistingSigner.visible(reports, all: false), [3, 4, 5])
+        XCTAssertEqual(ExistingSigner.visible(reports, all: true), Array(0..<6))
+        reports[1] = signature(trusted: false)
+        XCTAssertEqual(ExistingSigner.visible(reports, all: false), [1, 4, 5])
+        reports = (0..<6).map { signature(trusted: $0 > 3) }
+        XCTAssertEqual(ExistingSigner.visible(reports, all: false), [0, 1, 2, 3])
+    }
+
+    func testAlreadySignedByYouComparesThePersonAndNotTheName() throws {
+        let certificate = SigningService.CertificateSummary(der: ChainCerts.mdQSign)
+        XCTAssertFalse(ExistingSigner.includes(nil, in: [signature()]))
+        XCTAssertFalse(ExistingSigner.includes(certificate, in: [signature(), signature(person: "2000000000001")]))
+        var exact = signature()
+        exact.certificateDetails["SHA-256 fingerprint"] = certificate.der.sha256().hexString
+        XCTAssertTrue(ExistingSigner.includes(certificate, in: [signature(), exact]))
+        exact.signatureValid = false
+        XCTAssertFalse(ExistingSigner.includes(certificate, in: [exact]), "A broken signature proves nothing")
+    }
 }
 
 private actor RecordingVerifier: DocumentVerifying {

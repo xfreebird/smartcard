@@ -86,7 +86,7 @@ class TokenWalletUiTest : AppUiTest() {
     }
 
     private fun fingerprint(certificate: CertificateSummary) =
-        "SHA-256 ${Sha.sha256(requireNotNull(certificate.der)).toHex().take(16)}"
+        "SHA-256 " + Sha.sha256(requireNotNull(certificate.der)).toHex().uppercase().chunked(8).also { assertEquals(8, it.size) }.joinToString(" ")
 
     private fun optionDetails(certificate: CertificateSummary): String {
         val date = DateFormat.getDateInstance(DateFormat.MEDIUM)
@@ -138,8 +138,8 @@ class TokenWalletUiTest : AppUiTest() {
                 val layouts = mutableListOf<TextLayoutResult>()
                 compose.onNodeWithText(prefix, useUnmergedTree = true)
                     .performSemanticsAction(SemanticsActions.GetTextLayoutResult) { it(layouts) }
-                assertEquals(1, layouts.single().lineCount)
-                assertFalse(layouts.single().isLineEllipsized(0))
+                assertTrue(layouts.single().lineCount in 1..3)
+                assertFalse((0 until layouts.single().lineCount).any(layouts.single()::isLineEllipsized))
                 assertFalse(layouts.single().hasVisualOverflow)
             }
             clickTag("sign.cardOptions")

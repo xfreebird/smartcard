@@ -18,6 +18,8 @@
     <Compile Include="$(Shared)/../MoldSign.Desktop/Identity/PortraitPage.cs" Link="Identity/PortraitPage.cs" />
     <Compile Include="$(Shared)/../MoldSign.Desktop/Identity/IdentityEntry.cs" Link="Identity/IdentityEntry.cs" />
     <Compile Include="$(Shared)/../MoldSign.Desktop/CardPinChange.cs" Link="PinStorage/CardPinChange.cs" />
+    <Compile Include="$(Shared)/../MoldSign.Desktop/TokenPinView.cs" Link="PinStorage/TokenPinView.cs" />
+    <Compile Include="$(Shared)/../MoldSign.Desktop/SavedPinForm.cs;$(Shared)/../MoldSign.Desktop/SavedPinReplacement.cs;$(Shared)/../MoldSign.Desktop/CertificateFingerprint.cs" Link="PinStorage/%(Filename)%(Extension)" />
     <Compile Include="$(Shared)/../MoldSign.Desktop/Mcp/*.cs" Link="Mcp/%(Filename)%(Extension)" />
     <Compile Include="$(Shared)/Bridge/BridgeOriginPolicy.cs;$(Shared)/../MoldSign.App/Services/BridgeTls.cs" />
     <EmbeddedResource Include="$(MoldSignRepoRoot)/spec/bridge/allowed-origins.properties" LogicalName="MoldSign.Core.Bridge.allowed-origins.properties" />

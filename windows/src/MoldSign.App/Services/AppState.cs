@@ -100,6 +100,9 @@ public sealed class AppState : INotifyPropertyChanged
         .Where(c => c.Problem is null)
         .SelectMany(c => c.Certificates, (card, certificate) => new CardEntry(card.Reader, certificate)).ToArray();
 
+    /// <summary>Every card or token in a reader.</summary>
+    internal IReadOnlyList<WalletCard> WalletCards => _wallet.Cards;
+
     public string? SelectedReader => _wallet.Selected?.Reader;
 
     /// <summary>The selected card can sign right now.</summary>

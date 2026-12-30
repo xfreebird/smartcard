@@ -8,11 +8,10 @@ struct NativeTokenSupportSettings: View {
         @Bindable var model = model
         Toggle(isOn: $model.nativeTokensEnabled) {
             VStack(alignment: .leading, spacing: 5) {
-                Text(L10n.text(.token_native_title))
-                Text(L10n.text(.token_native_detail)).font(.caption)
+                Text(L10n.text(.token_native_title)).foregroundStyle(Color.primary)
+                Text(L10n.text(.token_native_detail)).font(.caption).foregroundStyle(Color.secondary)
                     .fixedSize(horizontal: false, vertical: true)
             }
-            .foregroundStyle(Color.primary)
         }
         .accessibilityIdentifier("settings.nativeTokens")
         .disabled(!model.canChangeSigningMethod)
@@ -20,7 +19,7 @@ struct NativeTokenSupportSettings: View {
 }
 
 #if os(macOS)
-/// Independent, default-off permission for the compatible installed MPass provider.
+/// The built-in MPass login with SafeNet: on by default, needs no other software.
 struct SafeNetMPassSettings: View {
     @Environment(AppModel.self) private var model
 
@@ -32,7 +31,6 @@ struct SafeNetMPassSettings: View {
         }
         .accessibilityIdentifier("settings.safeNetMPass")
         .disabled(!model.nativeTokensEnabled || !model.canChangeSigningMethod)
-        Text(L10n.text(.token_safenet_mpass_compatibility)).font(.caption).foregroundStyle(.secondary)
     }
 }
 #endif

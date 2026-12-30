@@ -26,6 +26,7 @@ final class BrowserPINGrant {
         request.certificateSHA1 == other.certificateSHA1 && request.usesSignaturePIN == other.usesSignaturePIN &&
         request.isEPass2003 == other.isEPass2003 && request.isIDPrime == other.isIDPrime &&
         request.isSafeNetClient == other.isSafeNetClient && request.isCryptoMateClient == other.isCryptoMateClient &&
+        request.usesNativeIDPrimeMPass == other.usesNativeIDPrimeMPass &&
         request.usesIDPrimeMPassProvider == other.usesIDPrimeMPassProvider && !other.remoteCard && !other.contactlessCard
     }
 }

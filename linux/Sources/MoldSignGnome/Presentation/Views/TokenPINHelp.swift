@@ -21,8 +21,11 @@ func presentTokenPINHelp(parent: Widget, controller: AppController, selected: Sa
         gtk_list_box_append(identity.opaque, actionRow(title: selected.displayName,
             subtitle: L10n.text(role), icon: "drive-removable-media-symbolic"))
         let holder = selected.holder.flatMap { $0.isEmpty ? nil : $0 } ?? L10n.text(.ui_signing_certificate)
-        gtk_list_box_append(identity.opaque, actionRow(title: holder,
-            subtitle: L10n.text(.cert_label_sha_256_fingerprint) + ": " + selected.fingerprint.prefix(16).uppercased() + "…"))
+        gtk_list_box_append(identity.opaque, actionRow(title: holder))
+        let fingerprint = actionRow(title: L10n.text(.cert_label_sha_256_fingerprint),
+            subtitle: Format.fingerprint(selected.fingerprint), subtitleSelectable: true)
+        addClasses(fingerprint, ["monospace-subtitle"])
+        gtk_list_box_append(identity.opaque, fingerprint)
         append(body, identity)
     }
     func paragraph(_ key: L10n.Key) { append(body, label(L10n.text(key), wrap: true)) }

@@ -69,17 +69,12 @@ func presentPINDialog(parent: Widget, request: PinRequest, completion: @escaping
     case .cryptoMateClient: token = (.cryptoMate64, .token_pin_role_user, .token_pin_format_characters_4_64, .token_cryptomate_client_pin_description)
     case nil: token = nil
     }
-    let heading = request.tokenPIN == .safeNetMPass ? L10n.text(.token_mpass_pin_title) :
+    let heading = request.replacing ? L10n.text(.saved_pin_change) : request.tokenPIN == .safeNetMPass ? L10n.text(.token_mpass_pin_title) :
         token.map { $0.family.signingDeviceName }
             ?? L10n.text(request.saveOnly ? .linux_cards_set_pin : .ui_pin)
     var body = [request.purpose]
     if !request.holder.isEmpty && !request.purpose.components(separatedBy: "\n").contains(request.holder) {
         body.append(request.holder)
-    }
-    if token != nil {
-        if let fingerprint = request.certificateFingerprint, !fingerprint.isEmpty {
-            body.append(L10n.text(.cert_label_sha_256_fingerprint) + ": " + fingerprint.prefix(16).uppercased() + "…")
-        }
     }
     let dialog = alert(heading: heading, body: nil)
     addResponse(dialog, "cancel", L10n.text(.ui_cancel))
@@ -91,9 +86,17 @@ func presentPINDialog(parent: Widget, request: PinRequest, completion: @escaping
     let content = vbox(spacing: 12)
     gtk_widget_set_margin_top(content, 12)
     gtk_widget_set_margin_bottom(content, 12)
+    // What the PIN belongs to comes first: the token's own picture, or a card.
+    let art = token.map { tokenIllustration($0.family) } ?? image("auth-smartcard-symbolic", size: 40, classes: ["accent"])
+    gtk_widget_set_halign(art, GTK_ALIGN_CENTER)
+    append(content, art)
     let context = label(body.joined(separator: "\n"), classes: ["dim-label"], wrap: true)
     gtk_widget_set_name(context, "pin-context")
     append(content, context)
+    if token != nil, let fingerprint = request.certificateFingerprint, !fingerprint.isEmpty {
+        append(content, vbox(spacing: 2, [label(L10n.text(.cert_label_sha_256_fingerprint), classes: ["dim-label", "caption"]),
+                                          fingerprintLabel(fingerprint)]))
+    }
     let field = vbox(spacing: 6)
     let role = token?.role ?? .ui_qscd_pin
     let roleLabel = label(L10n.text(role), classes: ["heading"], wrap: true)
@@ -107,6 +110,7 @@ func presentPINDialog(parent: Widget, request: PinRequest, completion: @escaping
     gtk_widget_set_hexpand(entry, 1)
     gtk_widget_set_halign(entry, GTK_ALIGN_FILL)
     setProperty(entry, "activates-default", bool: true)   // Enter = "Semnează" (when enabled)
+    setProperty(entry, "show-peek-icon", bool: true)
     setProperty(entry, "placeholder-text", string: L10n.text(token?.format ?? .ui_48_digits))
     setAccessibleLabel(entry, L10n.text(role) + ". " + L10n.text(token?.format ?? .ui_48_digits))
     append(field, entry)
@@ -114,6 +118,23 @@ func presentPINDialog(parent: Widget, request: PinRequest, completion: @escaping
     gtk_widget_set_name(format, "pin-format")
     append(field, format)
     append(content, field)
+    // A PIN that replaces the saved one is typed twice: a slip here would cost an attempt later.
+    let repeated = request.replacing ? gtk_password_entry_new() : nil
+    let mismatch = label(L10n.text(.pin_change_mismatch), classes: ["warning", "caption"], wrap: true)
+    if let repeated {
+        let title = L10n.text(.token_change_repeat)
+        if token == nil { addClasses(repeated, ["pin-entry"]) }
+        gtk_editable_set_max_width_chars(repeated.opaque, token != nil ? 20 : 12)
+        gtk_widget_set_size_request(repeated, 320, 52)
+        setProperty(repeated, "activates-default", bool: true)
+        setProperty(repeated, "show-peek-icon", bool: true)
+        setAccessibleLabel(repeated, title)
+        setVisible(mismatch, false)
+        append(content, vbox(spacing: 6, [label(title, classes: ["heading"], wrap: true), repeated, mismatch]))
+    }
+    if let problem = request.saveProblem {
+        append(content, label(problem, classes: ["error"], wrap: true))
+    }
 
     if let left = request.attemptsLeft {
         let line = hbox(spacing: 6, [image("dialog-warning-symbolic"), label(localized(.ui_attempts_remaining_value, String(left)))])
@@ -123,7 +144,7 @@ func presentPINDialog(parent: Widget, request: PinRequest, completion: @escaping
     }
 
     var rememberRow: Widget?
-    if let token {
+    if let token, !request.replacing {
         append(content, label(L10n.text(token.description), classes: ["dim-label", "caption"], wrap: true))
     }
     if request.canRemember && (request.tokenPIN?.supportsSavedPIN ?? true) {
@@ -143,28 +164,58 @@ func presentPINDialog(parent: Widget, request: PinRequest, completion: @escaping
 
     // Keep the token password exact. Reject an unsupported character or length without rewriting it.
     var filtering = false
-    onSignal(entry, "changed") {
-        guard !filtering else { return }
-        let text = String(cString: gtk_editable_get_text(entry.opaque))
-        let candidate = token != nil ? text : String(text.filter(\.isASCII).filter(\.isNumber).prefix(8))
-        if candidate != text {
-            filtering = true
-            gtk_editable_set_text(entry.opaque, candidate)
-            gtk_editable_set_position(entry.opaque, -1)
-            filtering = false
+    func typed(_ field: Widget) -> String { String(cString: gtk_editable_get_text(field.opaque)) }
+    func agrees(_ pin: String) -> Bool { repeated.map { typed($0) == pin } ?? true }
+    for field in [entry, repeated].compactMap({ $0 }) {
+        onSignal(field, "changed") {
+            guard !filtering else { return }
+            let text = typed(field)
+            let candidate = token != nil ? text : String(text.filter(\.isASCII).filter(\.isNumber).prefix(8))
+            if candidate != text {
+                filtering = true
+                gtk_editable_set_text(field.opaque, candidate)
+                gtk_editable_set_position(field.opaque, -1)
+                filtering = false
+            }
+            let pin = typed(entry)
+            if let repeated {
+                let again = typed(repeated)
+                setVisible(mismatch, !again.isEmpty && again != pin && again.count >= pin.count)
+            }
+            adw_alert_dialog_set_response_enabled(dialog.cast(), "sign", request.accepts(pin) && agrees(pin) ? 1 : 0)
         }
-        adw_alert_dialog_set_response_enabled(dialog.cast(), "sign", request.accepts(candidate) ? 1 : 0)
     }
 
-    onResponse(dialog, ifUnanswered: { completion(nil) }) { response in
-        let pin = String(cString: gtk_editable_get_text(entry.opaque))
+    var answered = false
+    onResponse(dialog, ifUnanswered: { answered = true; completion(nil) }) { response in
+        answered = true
+        let pin = typed(entry)
+        let matches = agrees(pin)
         gtk_editable_set_text(entry.opaque, "")
-        guard response == "sign", request.accepts(pin) else { return completion(nil) }
+        if let repeated { gtk_editable_set_text(repeated.opaque, "") }
+        guard response == "sign", request.accepts(pin), matches else { return completion(nil) }
         let remember = request.vaultProblem == nil && (rememberRow.map { adw_switch_row_get_active($0.opaque) != 0 } ?? false)
         completion(PinEntry(pin: pin, remember: remember))
     }
     adw_dialog_set_focus(dialog, entry)
     presentSigningPrompt(dialog, parent: parent, fromBrowser: request.fromBrowser)
+    request.presented? {
+        guard !answered else { return }
+        for field in [entry, repeated].compactMap({ $0 }) { gtk_editable_set_text(field.opaque, "") }
+        adw_dialog_force_close(dialog)
+        // libadwaita 1.5 ignores a close until the dialog has opened.
+        if !answered { onFrame(dialog.widget) { if !answered { adw_dialog_force_close(dialog) } } }
+    }
+}
+
+/// The whole SHA-256 of a certificate, to compare and to copy.
+func fingerprintLabel(_ hex: String) -> Widget {
+    let value = label(Format.fingerprint(hex), classes: ["caption", "monospace"], wrap: true, selectable: true)
+    gtk_widget_set_name(value, "certificate-fingerprint")
+    gtk_label_set_max_width_chars(value.opaque, 36)
+    // It would take the focus from the PIN field, and then select all of itself.
+    gtk_widget_set_focusable(value, 0)
+    return value
 }
 
 // MARK: - Consent (ConsentSheet, SEC-02)
@@ -203,7 +254,9 @@ func presentConsentDialog(parent: Widget, consent: ConsentRequest, completion: @
     else if request.isIDPrime { certificate = TokenFamily.idPrime.signingDeviceName }
     else if request.isEPass2003 { certificate = TokenFamily.ePass2003.signingDeviceName }
     else { certificate = L10n.text(.ui_mdqsign_certificate) }
-    gtk_list_box_append(list.opaque, actionRow(title: consent.holder, subtitle: certificate,
+    let fingerprint = request.isUSBToken ? request.tokenCertificateDER.map { "SHA-256 " + Format.fingerprint($0.sha256().hexString) } : nil
+    gtk_list_box_append(list.opaque, actionRow(title: consent.holder,
+                                               subtitle: [certificate, fingerprint].compactMap { $0 }.joined(separator: "\n"),
                                                icon: "auth-smartcard-symbolic"))
     if request.isIDPrime {
         let role: L10n.Key = request.usesIDPrimeMPassProvider ? .token_mpass_sac_pin_label :
@@ -404,7 +457,6 @@ func presentPreferences(parent: Widget, controller: AppController) {
                                          subtitle: L10n.text(.token_settings_detail), icon: "drive-removable-media-symbolic") {
         presentUSBTokenSettings(parent: parent, controller: controller)
     }
-    addClasses(tokenSettings, ["token-settings-row"])
     groupAdd(cardsGroup, tokenSettings)
     groupAdd(cardsGroup, preferencesAction(title: L10n.text(.linux_saved_cards), icon: "folder-symbolic") {
         showSavedCards(parent: parent, controller: controller)

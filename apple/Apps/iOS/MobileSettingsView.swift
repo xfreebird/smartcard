@@ -63,7 +63,8 @@ struct MobileSettingsView: View {
                     NavigationLink { SavedCardPINsView() } label: {
                         Label(L10n.text(.card_saved_identities_title), systemImage: "person.text.rectangle")
                     }.accessibilityIdentifier("card.savedPINs")
-                    USBTokenSettingsEntry { presentedSetting = .tokens }
+                    NavigationLink { USBTokenSettingsView() } label: { USBTokenSettingsLabel() }
+                        .accessibilityIdentifier("settings.tokens")
                     #if DEBUG && targetEnvironment(simulator)
                     if model.identitySample != nil && !model.demoMode {
                         setting(.identity, title: .identity_title, icon: "person.crop.rectangle.stack", id: "settings.identity")
@@ -130,8 +131,9 @@ struct MobileSettingsView: View {
         Button { presentedSetting = destination } label: {
             Label {
                 VStack(alignment: .leading, spacing: 3) {
-                    Text(L10n.text(title)).foregroundStyle(.primary)
-                    if let detail { Text(L10n.text(detail)).font(.caption).foregroundStyle(.secondary) }
+                    // A button's tint would otherwise turn hierarchical styles blue.
+                    Text(L10n.text(title)).foregroundStyle(Color.primary)
+                    if let detail { Text(L10n.text(detail)).font(.caption).foregroundStyle(Color.secondary) }
                 }
             }
                 icon: { Image(systemName: icon).foregroundStyle(Theme.brand) }

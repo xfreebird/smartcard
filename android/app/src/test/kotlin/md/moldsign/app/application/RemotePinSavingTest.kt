@@ -143,4 +143,27 @@ class RemotePinSavingTest {
         assertFalse(candidate.approval(requireNotNull(req.certificate?.pinAccountId)))
         assertTrue(candidate.pin.all { it == '\u0000' })
     }
+
+    /** The thread of a finished login goes back to its pool; an interrupt there must not undo the holder's choice. */
+    @Test fun anInterruptAfterASafeNetMPassLoginKeepsTheSaveUnderTheTokenAccount() {
+        val token = eid.copy(isIDPrime = true)
+        val broker = ConsentBroker()
+        val req = request(token)
+        val published = mutableListOf<PinToSave>()
+        val host = BrowserPinSaving(broker, published::add) { true }
+        answer(broker) {
+            host.sign(ConsentRequest(req.requester, req.documentNames, req.format, token)) {
+                (broker.obtainPin(req) as ConsentResult.Pin).pin.fill('\u0000')
+                SignResult(byteArrayOf(1), token, req.format)
+            }
+            Thread.currentThread().interrupt()
+        }
+        val candidate = published.single()
+        assertEquals(token.pinAccountId, candidate.certificate.pinAccountId)
+        assertNotEquals("Never the account of an ID card", eid.pinAccountId, candidate.certificate.pinAccountId)
+        assertTrue(candidate.approval(requireNotNull(token.pinAccountId)))
+        assertFalse(candidate.approval(requireNotNull(token.copy(usesSignaturePin = true).pinAccountId)))
+        candidate.pin.fill('\u0000')
+        host.close()
+    }
 }

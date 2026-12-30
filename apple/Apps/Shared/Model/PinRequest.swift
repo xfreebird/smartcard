@@ -103,7 +103,7 @@ struct PINPromptIdentity: Equatable {
 extension SigningService.CertificateSummary {
     var pinPromptIdentity: PINPromptIdentity {
         PINPromptIdentity(holder: holder, organization: organizationName, expiry: signingExpiry,
-                          fingerprint: signingFingerprint)
+                          fingerprint: fullFingerprint)
     }
 }
 

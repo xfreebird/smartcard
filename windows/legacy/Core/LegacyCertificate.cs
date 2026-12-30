@@ -8,7 +8,7 @@ public sealed class LegacyCertificate
 {
     private readonly byte[] _der;
     private readonly byte[] _atr;
-    private readonly Func<IUsbSigningToken?, bool> _sameDevice;
+    private Func<IUsbSigningToken?, bool> _sameDevice;
     private readonly Lazy<LegacyCardDetails> _details;
 
     internal LegacyCertificate(string reader, byte[] atr, byte[] der, IUsbSigningToken? token)
@@ -36,8 +36,8 @@ public sealed class LegacyCertificate
     }
 
     public string Reader { get; }
-    public TokenFamily? Family { get; }
-    public bool UsesSignaturePin { get; }
+    public TokenFamily? Family { get; private set; }
+    public bool UsesSignaturePin { get; private set; }
     public bool UsesMpassSacPin { get; private set; }
     public bool UsesProviderPin => UsesMpassSacPin || Family is TokenFamily.SafeNetJava or TokenFamily.CryptoMate64;
     public string Sha256 { get; }
@@ -54,6 +54,12 @@ public sealed class LegacyCertificate
     internal bool MatchesAtr(byte[]? atr) => _atr.AsSpan().SequenceEqual(atr);
     internal bool MatchesDer(byte[] der) => _der.AsSpan().SequenceEqual(der);
     internal byte[] CopyDer() => (byte[])_der.Clone();
+    /// <summary>The certificate of a saved PIN, without a device: it names an account and never signs.</summary>
+    internal static LegacyCertificate Saved(byte[] der, TokenFamily? family, bool signaturePin) => new("", [], der, null)
+    {
+        Family = family, UsesSignaturePin = signaturePin, _sameDevice = _ => false
+    };
+
     internal LegacyCertificate ForMpassCredential()
     {
         if (Family != TokenFamily.IdPrime || UsesSignaturePin || TokenRecognizer.IDPrimeProfileFor(_atr) != IDPrimeProfile.Md940)

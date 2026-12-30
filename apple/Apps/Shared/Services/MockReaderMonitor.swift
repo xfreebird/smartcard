@@ -7,5 +7,7 @@ final class MockReaderMonitor: ReaderMonitoring {
     init(snapshot: ReaderMonitor.Snapshot = .init()) { self.snapshot = snapshot }
     func start() { onChange?(snapshot) }
     func stop() {}
+    private(set) var refreshes = 0
+    func refresh() { refreshes += 1; onChange?(snapshot) }
     func send(_ snapshot: ReaderMonitor.Snapshot) { self.snapshot = snapshot; onChange?(snapshot) }
 }

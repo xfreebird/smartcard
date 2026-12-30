@@ -41,12 +41,20 @@ internal fun CardPinChangeAction(vm: MainViewModel, certificate: CertificateSumm
             Text(stringResource(R.string.pin_change_title))
         }
     }
+    // Not possible yet for any card: shown so nobody looks for it elsewhere in the app.
+    if (certificate != null && !certificate.isUsbToken) OutlinedButton(onClick = {}, enabled = false,
+        modifier = Modifier.fillMaxWidth().testTag("pin.puk.notImplemented")) {
+        Icon(Icons.Outlined.LockReset, null)
+        Spacer(Modifier.width(8.dp))
+        Text(stringResource(R.string.pin_puk_not_implemented))
+    }
 }
 
-/** The selected card owns secondary actions; changing a PIN is never a primary signing control. */
+/** The selected card's secondary actions. The page shows what they open: a card page can go away under an open form. */
 @Composable
 internal fun SigningCardOptions(vm: MainViewModel, certificate: CertificateSummary?, enabled: Boolean,
-                                onOpenTokenPins: () -> Unit = {}, onTokenFace: Boolean = false, modifier: Modifier = Modifier, onDetails: () -> Unit) {
+                                tokenPins: TokenPinActions, onChangePin: (WalletCard) -> Unit, onTokenFace: Boolean = false,
+                                modifier: Modifier = Modifier, onDetails: () -> Unit) {
     val cards by vm.signCards.collectAsStateWithLifecycle()
     val reader = cards.selected.reader
     val token = certificate?.isUsbToken == true || reader?.choices?.any { it.isUsbToken } == true
@@ -55,39 +63,30 @@ internal fun SigningCardOptions(vm: MainViewModel, certificate: CertificateSumma
             it.certificate?.der.contentEquals(certificate.der) && vm.isCurrentPinChangeCard(it)
     }
     var expanded by remember(certificate?.sha1Hex, reader?.readerId, reader?.generation, enabled) { mutableStateOf(false) }
-    var changing by remember { mutableStateOf<WalletCard?>(null) }
-    var tokenHelp by remember { mutableStateOf<CertificateSummary?>(null) }
-    changing?.let { ChangePinSheet(vm, it, selected = it == target, idle = enabled) { changing = null } }
-    tokenHelp?.let { TokenPinChangeHelp(it, onDismiss = { tokenHelp = null }, onManageSavedPins = onOpenTokenPins) }
-    if (certificate != null || reader != null) Box(
-        modifier = modifier.then(if (onTokenFace) Modifier else Modifier.fillMaxWidth()), contentAlignment = Alignment.TopEnd) {
-        Box {
-            if (onTokenFace) TokenOptionsButton(enabled = enabled, onClick = { expanded = true })
-            else IconButton(onClick = { expanded = true }, enabled = enabled, modifier = Modifier.testTag("sign.cardOptions")) {
-                Icon(Icons.Outlined.MoreHoriz, stringResource(if (token) R.string.token_options else R.string.card_options))
+    val tokenTarget = if (token) reader?.tokenPinTarget(certificate) else null
+    if (certificate != null || reader != null) Box(modifier) {
+        if (onTokenFace) TokenOptionsButton(enabled = enabled, onClick = { expanded = true })
+        else IconButton(onClick = { expanded = true }, enabled = enabled, modifier = Modifier.testTag("sign.cardOptions")) {
+            Icon(Icons.Outlined.MoreHoriz, stringResource(if (token) R.string.token_options else R.string.card_options))
+        }
+        DropdownMenu(expanded = expanded, onDismissRequest = { expanded = false }) {
+            if (tokenTarget != null) {
+                TokenPinMenuItems(vm, tokenTarget, enabled) { expanded = false; tokenPins.choose(it, tokenTarget) }
+                HorizontalDivider()
             }
-            DropdownMenu(expanded = expanded, onDismissRequest = { expanded = false }) {
-                if (certificate != null) DropdownMenuItem(
-                    text = { Text(stringResource(if (token) R.string.token_details else R.string.card_details_title)) },
-                    leadingIcon = { Icon(Icons.Outlined.Badge, null) }, enabled = enabled,
-                    onClick = { expanded = false; onDetails() }, modifier = Modifier.testTag("sign.cardDetails"))
-                if (reader != null) DropdownMenuItem(
-                    text = { Text(stringResource(if (token) R.string.token_reread else R.string.action_reread)) },
-                    leadingIcon = { Icon(Icons.Outlined.Refresh, null) }, enabled = enabled,
-                    onClick = { expanded = false; vm.rereadCards() }, modifier = Modifier.testTag("sign.reread"))
-                if (target != null) DropdownMenuItem(
-                    text = { Text(stringResource(R.string.pin_change_title)) },
-                    leadingIcon = { Icon(Icons.Outlined.Password, null) }, enabled = enabled,
-                    onClick = { expanded = false; changing = target }, modifier = Modifier.testTag("sign.changePin"))
-                if (token) DropdownMenuItem(
-                    text = { Text(stringResource(R.string.token_pin_change_not_implemented)) },
-                    leadingIcon = { Icon(Icons.Outlined.Password, null) }, enabled = false,
-                    onClick = {}, modifier = Modifier.testTag("sign.tokenChangePin.notImplemented"))
-                if (certificate?.tokenPinHelpIdentity != null) DropdownMenuItem(
-                    text = { Text(stringResource(R.string.token_pin_change_help_title)) },
-                    leadingIcon = { Icon(Icons.Outlined.HelpOutline, null) }, enabled = enabled,
-                    onClick = { expanded = false; tokenHelp = certificate }, modifier = Modifier.testTag("sign.tokenPinChangeHelp"))
-            }
+            if (certificate != null) DropdownMenuItem(
+                text = { Text(stringResource(if (token) R.string.token_details else R.string.card_details_title)) },
+                leadingIcon = { Icon(Icons.Outlined.Badge, null) }, enabled = enabled,
+                onClick = { expanded = false; onDetails() }, modifier = Modifier.testTag("sign.cardDetails"))
+            if (reader != null) DropdownMenuItem(
+                text = { Text(stringResource(if (token) R.string.token_reread else R.string.action_reread)) },
+                leadingIcon = { Icon(Icons.Outlined.Refresh, null) }, enabled = enabled,
+                onClick = { expanded = false; vm.rereadCards() }, modifier = Modifier.testTag("sign.reread"))
+            if (target != null) DropdownMenuItem(
+                text = { Text(stringResource(R.string.pin_change_title)) },
+                leadingIcon = { Icon(Icons.Outlined.Password, null) }, enabled = enabled,
+                onClick = { expanded = false; onChangePin(target) }, modifier = Modifier.testTag("sign.changePin"))
+            if (!token) PukMenuItem()
         }
     }
 }

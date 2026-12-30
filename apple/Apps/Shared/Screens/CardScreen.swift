@@ -101,7 +101,7 @@ struct CardScreen: View {
         .modifier(SavedCardRemovalAlert(removal: $removal, didForget: {
             if detailsOnly && !showsReaderCard { dismiss() }
         }))
-        .sheet(item: $savingTokenPIN) { MobileSavePINSheet(certificate: $0.certificate) }
+        .sheet(item: $savingTokenPIN) { MobileSavePINSheet(certificate: $0.certificate, replacing: $0.replacing) }
         .onChange(of: detailCertificate?.sha1Hex) { _, _ in removal = nil }
         #endif
         #if os(macOS)
@@ -167,6 +167,16 @@ struct CardScreen: View {
             }
             .disabled(!model.canChangeCardPIN(for: card))
             .accessibilityIdentifier("card.pin.change")
+            NewPINWithPUKStub()
+        } else if certificate.isUSBToken, let card = model.selectedCard, card.certificate == certificate,
+                  case .changePIN(let enabled, let reason)? = model.tokenMenu(for: card).items.first {
+            Button { changingPINFor = card } label: {
+                Label(L10n.text(.token_change_pin), systemImage: "rectangle.and.pencil.and.ellipsis")
+            }
+            .disabled(!enabled)
+            .accessibilityIdentifier("card.pin.change")
+            if let reason { Text(L10n.text(reason)).font(.caption).foregroundStyle(.secondary) }
+            NewPINWithPUKStub()
         }
     }
 
@@ -207,6 +217,7 @@ struct CardScreen: View {
                             Text(L10n.text(.token_pin_unverified)).font(.caption).foregroundStyle(.secondary)
                         }
                         if saved {
+                            changeSavedPINButton(for: cert)
                             Button(role: .destructive) { removal = .pin(account) } label: {
                                 MobileCardRemovalLabel(title: .card_pin_remove)
                             }.accessibilityIdentifier("card.pin.remove")
@@ -218,7 +229,8 @@ struct CardScreen: View {
                             .accessibilityIdentifier("card.pin.save")
                         }
                     }
-                    Label(L10n.text(kind.instructions), systemImage: "key")
+                    if showsReaderCard { changePINButton(for: cert) }
+                    Text(L10n.text(kind.instructions)).font(.footnote).foregroundStyle(.secondary)
                         .accessibilityIdentifier("card.pin.status")
                 }
             } else {
@@ -280,7 +292,7 @@ struct CardScreen: View {
                             }
                         } else if let card = model.selectedCard, card.certificate?.der == cert.der {
                             readerPIN(card, certificate: cert)
-                            changePINButton(for: cert)
+                            VStack(alignment: .leading, spacing: 10) { changePINButton(for: cert) }
                                 .buttonStyle(.borderless)
                                 .frame(maxWidth: .infinity, alignment: .leading)
                                 .padding(.horizontal, 16).padding(.bottom, 14)
@@ -399,6 +411,14 @@ struct CardScreen: View {
         }
     }
     #else
+    private func changeSavedPINButton(for cert: SigningService.CertificateSummary) -> some View {
+        Button { savingTokenPIN = MobilePINRequest(certificate: cert, replacing: true) } label: {
+            Label(L10n.text(.saved_pin_change), systemImage: "key")
+        }
+        .disabled(!model.canReplaceSavedPIN(for: cert))
+        .accessibilityIdentifier("card.pin.replace")
+    }
+
     private func pinSection(for cert: SigningService.CertificateSummary) -> some View {
         let saved = model.hasStoredPIN(certID: cert.sha1Hex)
         let known = saved || model.knownSigningCertificates.contains { $0.sha1Hex == cert.sha1Hex }
@@ -406,6 +426,7 @@ struct CardScreen: View {
             Label(L10n.text(saved ? .ui_pin_is_saved : .ui_pin_is_not_saved), systemImage: saved ? "key.fill" : "key")
                 .accessibilityIdentifier("card.pin.status")
             if saved {
+                changeSavedPINButton(for: cert)
                 Button(role: .destructive) { removal = .pin(cert.sha1Hex) } label: {
                     MobileCardRemovalLabel(title: .card_pin_remove)
                 }
@@ -513,34 +534,52 @@ struct MacCertificateFields: View {
 
 /// Keep the original slot throughout the sheet. A new insertion can reuse the same reader name.
 struct SaveSigningPINSheet: View {
-    let card: CardSlot
+    let card: CardSlot?
+    let certificate: SigningService.CertificateSummary?
+    /// Replaces the PIN already saved for the certificate, also while its device is disconnected.
+    let replacing: Bool
+
+    init(card: CardSlot) { (self.card, certificate, replacing) = (card, card.certificate, false) }
+    init(replacing certificate: SigningService.CertificateSummary) {
+        (card, self.certificate, replacing) = (nil, certificate, true)
+    }
+
     @Environment(AppModel.self) private var model
     @Environment(\.dismiss) private var dismiss
     @State private var pin = ""
     @State private var confirmation = ""
     @State private var saveFailed = false
+    @State private var writeFailed = false
     @State private var closing = false
     @State private var saveAuthority: AppModel.PINSaveAuthority?
     @FocusState private var focus: PINSaveField?
 
     private var available: Bool {
-        model.selectedCard == card && model.canSaveSigningPIN(for: card) &&
-            (saveAuthority.map { model.pinSaveAuthorityIsCurrent($0, for: card.certificate) } ?? true)
+        canStore && (saveAuthority.map { model.pinSaveAuthorityIsCurrent($0, for: certificate) } ?? true)
+    }
+
+    private var canStore: Bool {
+        if replacing, let certificate {
+            return writeFailed ? model.canWriteSavedPIN(for: certificate) : model.canReplaceSavedPIN(for: certificate)
+        }
+        guard let card else { return false }
+        return model.selectedCard == card && model.canSaveSigningPIN(for: card)
     }
 
     private var validPIN: Bool {
-        card.certificate?.acceptsSigningPIN(pin) == true
+        certificate?.acceptsSigningPIN(pin) == true
     }
 
     var body: some View {
         VStack(alignment: .leading, spacing: 16) {
-            Text(L10n.text(.card_pin_save)).font(.title2.weight(.semibold))
-            if let certificate = card.certificate {
-                PINIdentityHeader(holder: certificate.holder, identity: certificate.isUSBToken ? certificate.pinPromptIdentity : nil)
+            Text(L10n.text(replacing ? .saved_pin_change : .card_pin_save)).font(.title2.weight(.semibold))
+            if let certificate {
+                PINIdentityHeader(holder: certificate.holder, identity: certificate.isUSBToken ? certificate.pinPromptIdentity : nil,
+                                  family: certificate.tokenPIN?.family)
             }
-            Text(L10n.text(card.isToken ? .token_pin_save_hint : .card_pin_save_hint))
+            Text(L10n.text(certificate?.isUSBToken == true ? .token_pin_save_hint : .card_pin_save_hint))
                 .font(.callout).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
-            PINSaveFields(kind: card.certificate?.tokenPIN, pin: $pin, confirmation: $confirmation,
+            PINSaveFields(kind: certificate?.tokenPIN, pin: $pin, confirmation: $confirmation,
                           saveFailed: $saveFailed, validPIN: validPIN, focus: $focus, save: save)
             Divider()
             HStack {
@@ -555,7 +594,7 @@ struct SaveSigningPINSheet: View {
         .padding(24).frame(width: 440).fixedSize(horizontal: false, vertical: true)
         .privacySensitive()
         .onAppear {
-            if saveAuthority == nil { saveAuthority = model.pinSaveAuthority(for: card.certificate) }
+            if saveAuthority == nil { saveAuthority = model.pinSaveAuthority(for: certificate) }
             focus = .pin
         }
         .onChange(of: available, initial: true) { _, ready in if !ready { close() } }
@@ -570,11 +609,13 @@ struct SaveSigningPINSheet: View {
         guard available, let saveAuthority else { return close() }
         guard validPIN, pin == confirmation else { return }
         do {
-            try model.saveSigningPIN(pin, for: card, authority: saveAuthority)
+            if replacing, let certificate { try model.replaceSavedPIN(pin, for: certificate, authority: saveAuthority) }
+            else if let card { try model.saveSigningPIN(pin, for: card, authority: saveAuthority) }
             close()
         } catch {
-            clear()
             saveFailed = true
+            writeFailed = true
+            clear()
             focus = .pin
         }
     }

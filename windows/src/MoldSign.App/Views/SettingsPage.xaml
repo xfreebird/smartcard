@@ -175,13 +175,13 @@
             <TextBlock x:Name="TokenSupportHeading" Style="{StaticResource MsSectionHeaderTextStyle}" />
             <ToggleSwitch x:Name="NativeTokensToggle" AutomationProperties.AutomationId="SettingsNativeTokens" Toggled="OnNativeTokensToggled" />
             <TextBlock x:Name="NativeTokensDescription" Style="{StaticResource MsCaptionTextStyle}" TextWrapping="Wrap" />
+            <ToggleSwitch x:Name="MpassSacToggle" AutomationProperties.AutomationId="SettingsMpassSac" Toggled="OnMpassSacToggled" />
+            <TextBlock x:Name="MpassSacDescription" Style="{StaticResource MsCaptionTextStyle}" TextWrapping="Wrap" />
             <HyperlinkButton x:Name="TokenPinHelpButton" AutomationProperties.AutomationId="SettingsTokenPinHelp" Click="OnTokenPinHelpClick" HorizontalAlignment="Left" />
 
             <StackPanel x:Name="TokenPinsHost" />
             <Expander x:Name="TokenClientsExpander" AutomationProperties.AutomationId="TokenInstalledClients" HorizontalAlignment="Stretch" HorizontalContentAlignment="Stretch">
                 <StackPanel Spacing="12">
-            <ToggleSwitch x:Name="MpassSacToggle" AutomationProperties.AutomationId="SettingsMpassSac" Toggled="OnMpassSacToggled" />
-            <TextBlock x:Name="MpassSacDescription" Style="{StaticResource MsCaptionTextStyle}" TextWrapping="Wrap" />
             <ToggleSwitch x:Name="SafeNetClientToggle" AutomationProperties.AutomationId="SettingsSafeNetClient" Toggled="OnSafeNetClientToggled" />
             <TextBlock x:Name="SafeNetClientDescription" Style="{StaticResource MsCaptionTextStyle}" TextWrapping="Wrap" />
             <HyperlinkButton x:Name="DownloadSafeNet" AutomationProperties.AutomationId="TokenDownloadSafeNet"

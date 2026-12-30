@@ -22,6 +22,7 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import md.moldsign.app.R
 import md.moldsign.app.presentation.errorText
+import md.moldsign.app.presentation.sha256Groups
 import md.moldsign.app.ui.theme.LocalStatusColors
 import md.moldsign.app.ui.theme.Tokens
 import md.moldsign.core.WalletCard
@@ -61,6 +62,7 @@ internal fun CardDetails(cert: md.moldsign.core.CertificateSummary?, problem: Th
                 row(R.string.card_issuer, cert.issuerCommonName ?: cert.issuerDn)
                 row(R.string.card_validity, "${fmt.format(cert.notBefore)} – ${fmt.format(cert.notAfter)}")
                 row(R.string.card_serial, cert.serialHex)
+                if (cert.isUsbToken) cert.sha256Groups?.let { row(R.string.cert_label_sha_256_fingerprint, it) }
                 row(R.string.card_fingerprint, cert.sha1Hex)
             }
         }

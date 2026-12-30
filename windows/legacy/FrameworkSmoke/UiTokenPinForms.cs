@@ -118,7 +118,7 @@ internal static partial class Program
                                 if (Elements<PasswordBox>(modal, "SigningPin").Any() ||
                                     Elements<TextBlock>(modal, "TokenPinHelpIdentity").Single().Text != cert.SigningHolder ||
                                     !Elements<TextBlock>(modal, "TokenPinHelpRole").Single().Text.Contains(TextCatalog.Get(helpRole == "signature" ? "Token_SignaturePin" : "Token_UserPin")) ||
-                                    Elements<TextBlock>(modal, "TokenPinHelpReference").Single().Text != "SHA-256 " + cert.Sha256.Substring(0, 16).ToLowerInvariant())
+                                    Elements<TextBox>(modal, "TokenPinHelpReference").Single().Text != MoldSign.Desktop.CertificateFingerprint.Labelled(cert.Sha256))
                                     throw new InvalidOperationException();
                                 CaptureForm(modal, "legacy-token-pin-help-" + helpRole);
                             }
@@ -144,6 +144,28 @@ internal static partial class Program
         if (root is T value && AutomationProperties.GetAutomationId(value) == id) yield return value;
         for (var i = 0; i < VisualTreeHelper.GetChildrenCount(root); i++)
             foreach (var child in Elements<T>(VisualTreeHelper.GetChild(root, i), id)) yield return child;
+    }
+
+    private static void CaptureElement(FrameworkElement element, string name)
+    {
+        var directory = Environment.GetEnvironmentVariable("MSIGN_QA_CAPTURE_DIRECTORY");
+        if (string.IsNullOrEmpty(directory)) return;
+        Directory.CreateDirectory(directory);
+        element.UpdateLayout();
+        var drawing = new DrawingVisual();
+        using (var context = drawing.RenderOpen())
+        {
+            var all = new Rect(0, 0, element.ActualWidth, element.ActualHeight);
+            context.DrawRectangle(Ui.Canvas, null, all);
+            context.DrawRectangle(new VisualBrush(element) { Stretch = Stretch.None }, null, all);
+        }
+        var bitmap = new RenderTargetBitmap(Math.Max(1, (int)Math.Ceiling(element.ActualWidth)), Math.Max(1, (int)Math.Ceiling(element.ActualHeight)),
+            96, 96, PixelFormats.Pbgra32);
+        bitmap.Render(drawing);
+        var encoder = new PngBitmapEncoder();
+        encoder.Frames.Add(BitmapFrame.Create(bitmap));
+        using var output = new FileStream(Path.Combine(directory, name + ".png"), FileMode.CreateNew);
+        encoder.Save(output);
     }
 
     private static void CaptureForm(Window window, string name)

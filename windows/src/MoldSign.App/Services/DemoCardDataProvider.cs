@@ -11,6 +11,7 @@ public sealed class DemoCardDataProvider(string? scenario) : ICardDataProvider
         "blocked" => new CardDataResult(Problem: CardErrorKind.PinBlocked),
         "stuck" => new CardDataResult(Problem: CardErrorKind.CardStateStuck),
 #if DEBUG
+        "tokens" => Token(reader, epass: reader.EndsWith('2')),
         "token-epass" => Token(reader, epass: true),
         "token-safenet" => Token(reader),
         "token-company" => Token(reader, company: true),

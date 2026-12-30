@@ -23,7 +23,7 @@ internal static class SavedPinReview
         if (TokenPinIdentity.FromCertificate(request.Certificate, request.UsesMpassSac) is { } identity)
         {
             Line($"{identity.Product} · {Loc.Get(identity.RoleKey)}", "TokenReviewRole");
-            Line(Loc.Format("Token_SavedPinReference", identity.CertificateSha256), "TokenReviewCertificate");
+            Line(Loc.Format("Token_SavedPinReference", CertificateFingerprint.Full(identity.CertificateSha256)), "TokenReviewCertificate");
         }
         Line(SignatureLabels.Human(request.Format), "TokenReviewFormat");
         foreach (var document in request.Documents) Line(document, "TokenReviewDocument");

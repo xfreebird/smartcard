@@ -16,7 +16,7 @@ public sealed partial class CardWallet : UserControl
 {
     public const double CompactMaxWidth = 480;
     public const double LargeMaxWidth = 560;
-    private const double Pad = 4;
+    private const double Pad = CardWalletLayout.Pad;
     private readonly ScrollViewer _scroller = new()
     {
         HorizontalScrollMode = ScrollMode.Enabled,
@@ -34,9 +34,11 @@ public sealed partial class CardWallet : UserControl
     private readonly Button _certificatePicker = new()
     {
         HorizontalAlignment = HorizontalAlignment.Center, HorizontalContentAlignment = HorizontalAlignment.Stretch,
-        Height = 38, Margin = new Thickness(0, 6, 0, 0), Padding = new Thickness(12, 0, 12, 0),
+        Height = CardWalletLayout.PickerHeight, Margin = new Thickness(0, CardWalletLayout.PickerMargin, 0, 0), Padding = new Thickness(12, 0, 12, 0),
         CornerRadius = new CornerRadius(9), Visibility = Visibility.Collapsed,
     };
+    // The certificate picker, or what the page shows in its place.
+    private readonly Grid _below = new();
     private readonly Button _previous;
     private readonly Button _next;
     private double _width;
@@ -65,7 +67,8 @@ public sealed partial class CardWallet : UserControl
         panel.Children.Add(_viewport);
         panel.Children.Add(_navigation);
         AutomationProperties.SetAutomationId(_certificatePicker, "WalletCertificate");
-        panel.Children.Add(_certificatePicker);
+        _below.Children.Add(_certificatePicker);
+        panel.Children.Add(_below);
         Content = panel;
         _scroller.ViewChanged += (_, e) =>
         {
@@ -110,7 +113,22 @@ public sealed partial class CardWallet : UserControl
     }
     public event EventHandler<string>? CardSelected;
     public event EventHandler<int>? PageSelected;
+    /// <summary>
+    /// Sign: the neighbouring pages show, and the wallet takes the same height for a card, a token, a saved card or none,
+    /// so that nothing under it moves when a card comes, leaves or is swiped to.
+    /// </summary>
     public bool ShowNeighbours { get; set; }
+
+    /// <summary>The page's own row, in the place of the certificate picker.</summary>
+    public UIElement? Accessory
+    {
+        get => _below.Children.Count > 1 ? _below.Children[1] : null;
+        set
+        {
+            while (_below.Children.Count > 1) _below.Children.RemoveAt(1);
+            if (value is not null) _below.Children.Add(value);
+        }
+    }
     public bool IsCompact { get; set; } = true;
     // Kept for existing tray sizing: the carousel never expands vertically.
     public double MaxExpandedHeight { get; set; } = double.PositiveInfinity;
@@ -118,7 +136,7 @@ public sealed partial class CardWallet : UserControl
     public bool IsSelectionCentered => Wallet.CardCount < 2 || Math.Abs(_scroller.HorizontalOffset - TargetOffset) < 1;
     private double TargetOffset => Math.Max(0, Wallet.SelectedIndex) * _pageWidth;
     public double CollapsedHeight => _width / IdCardFace.AspectRatio + 2 * Pad +
-        (Wallet.CardCount > 1 ? 34 : 0) + (Wallet.Certificates.Count > 1 ? 48 : 0);
+        (Wallet.CardCount > 1 ? 34 : 0) + (Wallet.Certificates.Count > 1 ? CardWalletLayout.PickerHeight + CardWalletLayout.PickerMargin + 4 : 0);
     public double ExpandedExtraHeight => 0;
     public event EventHandler? ExpandedChanged;
     public event EventHandler? CardActivated;
@@ -132,10 +150,8 @@ public sealed partial class CardWallet : UserControl
         var outer = double.IsInfinity(availableSize.Width) ? fallback : Math.Max(1, availableSize.Width);
         // Only Sign reveals the neighbouring pages. Equal end insets keep even the first and last centered.
         var peek = ShowNeighbours && Wallet.CardCount > 1;
-        var gutter = Wallet.CardCount > 1 ? Math.Min(peek ? 104 : 88, Math.Max(0, outer - 120)) : 8;
-        var largeToken = (!IsCompact || outer >= 420) && Wallet.Items.Any(item => item.IsSelected && item.Token is not null);
-        var maximum = largeToken ? 408 : IsCompact ? 288 : 360;
-        var width = Math.Max(1, Math.Floor(Math.Min(maximum, outer - gutter) - 2 * Pad));
+        var width = CardWalletLayout.FaceWidth(outer, IsCompact, ShowNeighbours, Wallet.CardCount,
+            Wallet.Items.Any(item => item.IsSelected && item.Token is not null));
         var page = peek ? Math.Min(outer, width + 2 * Pad + 6) : outer;
         var inset = (outer - page) / 2;
         _cards.Padding = new Thickness(inset, 0, inset, 0);
@@ -226,7 +242,7 @@ public sealed partial class CardWallet : UserControl
                     // Re-resolve the live menu on activation. Wallet refreshes and swipes cannot reuse an old one.
                     if (!Wallet.Items.Any(live => ReferenceEquals(live, item) && live.IsSelected)) return;
                     var menu = TokenOptionsFactory is { } custom ? custom()
-                        : Services.TokenFaceMenu.Create(item.Reader);
+                        : Services.TokenFaceMenu.Create(item.Reader, Services.TokenPinActions.RunOnMainWindow);
                     _tokenMenu = menu;
                     menu?.ShowAt(options);
                 };
@@ -234,7 +250,9 @@ public sealed partial class CardWallet : UserControl
             }
             _cards.Children.Add(page);
         }
-        _navigation.Visibility = Wallet.CardCount > 1 ? Visibility.Visible : Visibility.Collapsed;
+        _navigation.Visibility = ShowNeighbours || Wallet.CardCount > 1 ? Visibility.Visible : Visibility.Collapsed;
+        _navigation.MinHeight = CardWalletLayout.DotsHeight;
+        _below.Height = ShowNeighbours ? CardWalletLayout.PickerHeight + CardWalletLayout.PickerMargin : double.NaN;
         _navigation.Children.Clear();
         for (var index = 0; index < Wallet.CardCount; index++)
         {
@@ -283,7 +301,7 @@ public sealed partial class CardWallet : UserControl
         {
             var item = new RadioMenuFlyoutItem { Text = choice.Label, IsChecked = choice.Selected };
             AutomationProperties.SetAutomationId(item, $"WalletCertificate{menu.Items.Count + 1}");
-            ToolTipService.SetToolTip(item, $"{choice.Label}\nSHA-256 {choice.Sha256}");
+            ToolTipService.SetToolTip(item, $"{choice.Label}\n{choice.FullFingerprint}");
             item.Click += (_, _) => { if (!Wallet.IsBusy) choice.Select(); };
             menu.Items.Add(item);
         }
@@ -291,7 +309,7 @@ public sealed partial class CardWallet : UserControl
         _certificatePicker.Width = _width;
         _certificatePicker.Content = PickerContent(selected?.Fingerprint ?? Wallet.CertificatePrompt, selected is not null);
         AutomationProperties.SetName(_certificatePicker, selected?.Label ?? Wallet.CertificatePrompt);
-        ToolTipService.SetToolTip(_certificatePicker, selected is null ? Wallet.CertificatePrompt : $"SHA-256 {selected.Sha256}");
+        ToolTipService.SetToolTip(_certificatePicker, selected is null ? Wallet.CertificatePrompt : selected.FullFingerprint);
         _certificatePicker.Flyout = menu;
     }
 
@@ -308,8 +326,8 @@ public sealed partial class CardWallet : UserControl
             BorderBrush = accent, BorderThickness = new Thickness(1.5),
             Child = new FontIcon { Glyph = "\uE73E", FontSize = 10, Foreground = accent },
         });
-        // A scaled single line keeps every fingerprint digit visible beside both chevrons.
-        var caption = new TextBlock { Text = title, TextWrapping = TextWrapping.NoWrap, FontSize = 14 };
+        // Both lines of the fingerprint keep every digit; a narrow tray scales them down together.
+        var caption = new TextBlock { Text = title, TextWrapping = TextWrapping.NoWrap, FontSize = selected ? 12 : 14 };
         if (selected) caption.FontFamily = new FontFamily("Consolas");
         var fitted = new Viewbox
         {

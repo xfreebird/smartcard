@@ -116,6 +116,94 @@ public sealed class PinStorageTests
     }
 
     [Theory]
+    [InlineData(null, false)]
+    [InlineData(TokenFamily.EPass2003, false)]
+    [InlineData(TokenFamily.IdPrime, false)]
+    [InlineData(TokenFamily.IdPrime, true)]
+    public async Task Change_saved_PIN_replaces_only_its_own_account_and_never_reads_the_old_value(TokenFamily? family, bool signature)
+    {
+        const string replacement = "13572468";
+        using var identity = new TestIdentity();
+        using var files = new TestFiles();
+        using var cipher = new Cipher();
+        using var vault = new LegacyPinVault(Folder(files), cipher.Seal, cipher.Open);
+        var cert = LegacyCertificate.Saved(identity.Certificate, family, signature); // disconnected
+        var account = LegacyPinVault.Account(cert);
+        // Nothing is saved for this account: there is nothing to change.
+        Assert.Null(vault.BeginReplacement(account, () => true));
+        var accounts = new[] { LegacyCertificate.Saved(identity.Certificate, null, false), LegacyCertificate.Saved(identity.Certificate, TokenFamily.EPass2003, false),
+            LegacyCertificate.Saved(identity.Certificate, TokenFamily.IdPrime, false), LegacyCertificate.Saved(identity.Certificate, TokenFamily.IdPrime, true) };
+        foreach (var other in accounts) { Assert.True(vault.Stage(other, "00000000", true)); Assert.True(vault.Confirm(other, "00000000")); }
+        var ready = true;
+        Assert.Null(vault.BeginReplacement(account, () => false));
+        var change = vault.BeginReplacement(account, () => ready)!;
+        Assert.Equal(MoldSign.Desktop.SavedPinOutcome.Invalid, change.Save(replacement, "13572460"));
+        ready = false;
+        Assert.Equal(MoldSign.Desktop.SavedPinOutcome.Withdrawn, change.Save(replacement, replacement));
+        ready = true;
+        Assert.Equal(MoldSign.Desktop.SavedPinOutcome.Saved, change.Save(replacement, replacement));
+        Assert.Equal(0, cipher.Opens);
+        Assert.Equal(4, vault.SavedPins().Count);
+        foreach (var other in accounts)
+            Assert.Equal(LegacyPinVault.Account(other) == account ? replacement : "00000000",
+                await vault.UnlockForReviewAsync(other, Scope, false, new Fingerprint()));
+    }
+
+    [Fact]
+    public void Change_saved_PIN_is_withdrawn_when_the_PIN_was_deleted_or_replaced_and_a_refused_write_is_no_success()
+    {
+        using var identity = new TestIdentity();
+        using var files = new TestFiles();
+        using var cipher = new Cipher();
+        var refuse = false;
+        using var vault = new LegacyPinVault(Folder(files), (plain, purpose) => refuse ? throw new CryptographicException() : cipher.Seal(plain, purpose), cipher.Open);
+        using var other = new LegacyPinVault(Folder(files), cipher.Seal, cipher.Open);
+        var cert = LegacyCertificate.Saved(identity.Certificate, TokenFamily.EPass2003, false);
+        var account = LegacyPinVault.Account(cert);
+        void Remember(string pin) { Assert.True(other.Stage(cert, pin, true)); Assert.True(other.Confirm(cert, pin)); }
+        Remember("00000000");
+        var change = vault.BeginReplacement(account, () => true)!;
+        Assert.True(other.Forget(cert));
+        Assert.False(change.IsAvailable);
+        Assert.Equal(MoldSign.Desktop.SavedPinOutcome.Withdrawn, change.Save("13572468", "13572468"));
+        Assert.False(other.HasRecord(cert));
+
+        Remember("00000000");
+        change = vault.BeginReplacement(account, () => true)!;
+        Remember("24681357");
+        Assert.Equal(MoldSign.Desktop.SavedPinOutcome.Withdrawn, change.Save("13572468", "13572468"));
+
+        change = vault.BeginReplacement(account, () => true)!;
+        refuse = true;
+        Assert.Equal(MoldSign.Desktop.SavedPinOutcome.Failed, change.Save("13572468", "13572468"));
+        Assert.False(vault.HasSaved(cert)); // what is left is not used either
+        refuse = false;
+        Assert.Equal(MoldSign.Desktop.SavedPinOutcome.Saved, change.Save("13572468", "13572468"));
+        Assert.True(vault.HasSaved(cert));
+
+        change = vault.BeginReplacement(account, () => true)!;
+        change.Withdraw();
+        Assert.Equal(MoldSign.Desktop.SavedPinOutcome.Withdrawn, change.Save("24681357", "24681357"));
+    }
+
+    [Fact]
+    public void Installed_client_PINs_can_only_be_deleted()
+    {
+        using var identity = new TestIdentity();
+        using var files = new TestFiles();
+        using var cipher = new Cipher();
+        using var vault = new LegacyPinVault(Folder(files), cipher.Seal, cipher.Open);
+        foreach (var family in new[] { TokenFamily.SafeNetJava, TokenFamily.CryptoMate64 })
+        {
+            var cert = LegacyCertificate.Saved(identity.Certificate, family, false);
+            Assert.True(vault.Stage(cert, "00000000", true));
+            Assert.True(vault.Confirm(cert, "00000000"));
+            Assert.Null(vault.BeginReplacement(LegacyPinVault.Account(cert), () => true));
+            Assert.True(vault.Forget(cert));
+        }
+    }
+
+    [Theory]
     [InlineData(BiometricAvailability.NoDevice)]
     [InlineData(BiometricAvailability.NotEnrolled)]
     public async Task Account_only_release_requires_explicit_opt_in_and_a_fresh_absence_check(BiometricAvailability state)

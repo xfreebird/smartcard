@@ -32,14 +32,14 @@ internal sealed partial class PinWindow : Window
         Padding = new Thickness(20, 10, 20, 10),
         HorizontalContentAlignment = HorizontalAlignment.Center,
         PlaceholderText = "",
-        MaxWidth = 300,
         HorizontalAlignment = HorizontalAlignment.Stretch,
         InputScope = new InputScope { Names = { new InputScopeName(InputScopeNameValue.NumericPin) } },
     };
     private readonly CheckBox _remember = new() { Content = Loc.Get("Pin_Remember") };
     private readonly Button _sign = new() { Content = Loc.Get("Action_Sign"), IsEnabled = false, MinWidth = 120 };
 
-    public PinWindow(string heading, IReadOnlyList<string> details, bool remember, int? attemptsLeft,
+    /// <param name="heading">Which site or program asks; null when the person signs in the app.</param>
+    public PinWindow(CertificateSummary holder, string? heading, IReadOnlyList<string> details, bool remember, int? attemptsLeft,
                      ElementTheme? appearance = null, TokenFamily? tokenFamily = null, bool usesSignaturePin = false, bool usesMpassSac = false)
     {
         _tokenFamily = tokenFamily;
@@ -87,20 +87,15 @@ internal sealed partial class PinWindow : Window
         WindowHelpers.ApplyMica(this);
 
         var text = new StackPanel { Spacing = 6 };
-        text.Children.Add(new FontIcon
-        {
-            Glyph = "\uE72E", // Lock
-            FontSize = 28,
-            HorizontalAlignment = HorizontalAlignment.Left,
-            Foreground = WindowHelpers.ThemeBrush("BrandBrush"),
-        });
+        // Whose PIN comes first: the picture and the name on the card or token.
+        text.Children.Add(holder.IsUsbToken ? Presentation.UsbTokenPresentation.Header(holder) : CardHeader(holder));
         text.Children.Add(new TextBlock
         {
             Text = title, FontSize = 20, FontWeight = FontWeights.SemiBold, TextWrapping = TextWrapping.Wrap,
             TextAlignment = TextAlignment.Left,
             HorizontalAlignment = HorizontalAlignment.Stretch,
         });
-        text.Children.Add(new TextBlock
+        if (heading is not null) text.Children.Add(new TextBlock
         {
             Text = heading, TextWrapping = TextWrapping.Wrap, TextAlignment = TextAlignment.Left,
             HorizontalAlignment = HorizontalAlignment.Stretch,
@@ -147,7 +142,23 @@ internal sealed partial class PinWindow : Window
                 TextAlignment = TextAlignment.Left,
             });
         }
-        form.Children.Add(_box);
+        // One Show/Hide beside the field; hidden at first and again on submit.
+        _box.PasswordRevealMode = PasswordRevealMode.Hidden;
+        var reveal = new Button { Content = Loc.Get("Pin_Show"), VerticalAlignment = VerticalAlignment.Stretch, MinWidth = 88 };
+        Microsoft.UI.Xaml.Automation.AutomationProperties.SetAutomationId(reveal, "PinReveal");
+        reveal.Click += (_, _) =>
+        {
+            var show = _box.PasswordRevealMode == PasswordRevealMode.Hidden;
+            _box.PasswordRevealMode = show ? PasswordRevealMode.Visible : PasswordRevealMode.Hidden;
+            reveal.Content = Loc.Get(show ? "Pin_Hide" : "Pin_Show");
+        };
+        var entry = new Grid { ColumnSpacing = 8 };
+        entry.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
+        entry.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
+        entry.Children.Add(_box);
+        Grid.SetColumn(reveal, 1);
+        entry.Children.Add(reveal);
+        form.Children.Add(entry);
         var formatError = new TextBlock
         {
             Text = Loc.Get("Pin_FormatError"), TextWrapping = TextWrapping.Wrap,
@@ -166,6 +177,16 @@ internal sealed partial class PinWindow : Window
         _box.PasswordChanged += (_, _) => RefreshInput();
         _box.LostFocus += (_, _) => { showFormatError = true; RefreshInput(); };
         form.Children.Add(formatError);
+        if (attemptsLeft is { } left)
+        {
+            var attempts = new TextBlock
+            {
+                Text = Loc.Format("Pin_Attempts", left),
+                Foreground = WindowHelpers.ThemeBrush(left <= 2 ? "WarningBrush" : "TextFillColorSecondaryBrush"),
+            };
+            Microsoft.UI.Xaml.Automation.AutomationProperties.SetAutomationId(attempts, "PinAttempts");
+            form.Children.Add(attempts);
+        }
         if (canRemember)
         {
             form.Children.Add(_remember);
@@ -181,14 +202,6 @@ internal sealed partial class PinWindow : Window
             Text = Loc.Get("Token_MpassSacPinSource"), TextWrapping = TextWrapping.Wrap,
             TextAlignment = TextAlignment.Left, Opacity = 0.75,
         });
-        if (attemptsLeft is { } left)
-        {
-            form.Children.Add(new TextBlock
-            {
-                Text = Loc.Format("Pin_Attempts", left),
-                Foreground = WindowHelpers.ThemeBrush(left <= 2 ? "WarningBrush" : "TextFillColorSecondaryBrush"),
-            });
-        }
 
         var cancel = new Button { Content = Loc.Get("Action_Cancel"), MinWidth = 120 };
         Microsoft.UI.Xaml.Automation.AutomationProperties.SetAutomationId(cancel, "PinCancel");
@@ -226,6 +239,21 @@ internal sealed partial class PinWindow : Window
         Content = _root;
 
         AppWindow.Closing += (_, _) => _result.TrySetResult((null, false));
+    }
+
+    private static Grid CardHeader(CertificateSummary holder)
+    {
+        var row = new Grid { ColumnSpacing = 14 };
+        row.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
+        row.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
+        row.Children.Add(new FontIcon { Glyph = "\uE779", FontSize = 28, Foreground = WindowHelpers.ThemeBrush("BrandBrush") });
+        var name = new TextBlock
+        {
+            Text = holder.SigningLabel, FontWeight = FontWeights.SemiBold, TextWrapping = TextWrapping.Wrap, VerticalAlignment = VerticalAlignment.Center,
+        };
+        Grid.SetColumn(name, 1);
+        row.Children.Add(name);
+        return row;
     }
 
 #if DEBUG

@@ -63,6 +63,10 @@ struct SavedTokenPIN: Codable, Equatable {
     func matches(_ certificate: SigningService.CertificateSummary) -> Bool {
         certificate.linuxPINCredentialIDs.contains(id)
     }
+    /// A token the app drives itself, not an installed client's or provider's account.
+    var isNative: Bool { ["epass2003", "idprime"].contains(provider) }
+    /// The account of a native token's user PIN: the one PIN that can be changed here.
+    var isNativeUserPIN: Bool { isNative && !signaturePIN }
     var signaturePIN: Bool { Self.parts(id)?[2] == "signature" }
     var fingerprint: String { String(Self.parts(id)?.last ?? "") }
 }

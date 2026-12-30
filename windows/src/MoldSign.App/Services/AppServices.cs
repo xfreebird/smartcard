@@ -373,7 +373,7 @@ public sealed partial class AppServices : IAsyncDisposable
         Signing.NativeTokensEnabled = !IsDemo && Settings.NativeTokensEnabled;
         Signing.ExperimentalTokens = !IsDemo && Settings.ExperimentalTokensEnabled;
         Signing.SafeNetClientEnabled = Signing.ExperimentalTokens && Settings.SafeNetClientEnabled;
-        Signing.SafeNetMpassEnabled = !IsDemo && Settings.SafeNetMpassEnabled;
+        Signing.SafeNetMpassEnabled = !IsDemo && Settings.NativeSafeNetMpass;
         Signing.CryptoMateClientEnabled = Signing.ExperimentalTokens && Settings.CryptoMateClientEnabled;
     }
 
@@ -402,8 +402,8 @@ public sealed partial class AppServices : IAsyncDisposable
 
     public void SetSafeNetMpass(bool on)
     {
-        if (IsDemo || Settings.SafeNetMpassEnabled == on) return;
-        Settings.SafeNetMpassEnabled = on;
+        if (IsDemo || Settings.NativeSafeNetMpass == on) return;
+        Settings.NativeSafeNetMpass = on;
         SaveTokenSettings();
     }
 
@@ -527,6 +527,91 @@ public sealed partial class AppServices : IAsyncDisposable
             SetBusy(false);
         }
     }
+
+    // MARK: - USB token PIN
+
+    /// <summary>The PIN entries of a token's menu; none for an installed client.</summary>
+    internal IReadOnlyList<TokenPinMenuItem> TokenPinMenuItems(WalletCard? card, CertificateSummary certificate)
+    {
+        var identity = TokenPinIdentity.FromCertificate(certificate);
+        return TokenPinMenu.Items(
+            native: !certificate.UsesInstalledClient && certificate.IsUsbToken, certificate.UsesSignaturePin,
+            ready: card is { Problem: null } && !UsePhone && !IsOperationActive && (IsDemo || Settings.NativeTokensEnabled),
+            TokenPinOperation.IsAvailable(Signing, certificate),
+            saved: IsDemo ? DemoMode.SavedTokenPins.Count > 0 : identity is not null && TokenPins.HasPin(identity), canSave: true);
+    }
+
+    /// <summary>
+    /// "Change saved PIN": only the PIN kept on this computer, also for a token that is not connected. Null when none is
+    /// saved for exactly this account or something is running.
+    /// </summary>
+    internal SavedPinReplacement? BeginSavedPinChange(TokenPinIdentity identity) =>
+        IsDemo ? SavedPinReplacement.Fictional(SavedPinReplacement.KindOf(identity)) : Consent.BeginReplacement(identity, IsIdle);
+
+    /// <summary>The same for an ID card, by its certificate's SHA-1.</summary>
+    internal SavedPinReplacement? BeginSavedPinChange(string certificateSha1) =>
+        IsDemo ? SavedPinReplacement.Fictional(SavedPinKind.IdentityCard) : SavedPinReplacement.ForCard(Pins, certificateSha1, IsIdle);
+
+    private bool IsIdle() => !_disposed && !IsOperationActive;
+
+    /// <summary>The token's public attempt counter; null when it says nothing.</summary>
+    internal async Task<TokenPinRetries?> TokenPinStatusAsync(CardPinChangeTarget target)
+    {
+        if (IsDemo)
+            return target.Certificate.IsEPass2003 ? new(TokenPinCounterMeaning.Unknown, Maximum: 10)
+                : new(TokenPinCounterMeaning.Remaining, DemoMode.TokenChange == "low" ? 1 : 5, 5);
+        if (_disposed || UsePhone || IsOperationActive) return null;
+        Interlocked.Increment(ref _activeOperations);
+        try { return await Task.Run(() => TokenPinOperation.Status(Signing, target.Certificate, target.Reader)); }
+        finally { Interlocked.Decrement(ref _activeOperations); }
+    }
+
+    /// <summary>
+    /// Changes a token's user PIN once (<see cref="TokenPinOperation.Run"/>). Saved PINs of the token are deleted before
+    /// anything is sent. <paramref name="progress"/> runs on the UI thread.
+    /// </summary>
+    internal async Task<TokenPinChangeSummary> ChangeTokenPinAsync(CardPinChangeTarget target, string current, string replacement,
+        string repeated, Action<TokenPinChangeStep> progress)
+    {
+        // The status read shares the reader; it is short and sends no PIN.
+        for (var wait = 0; wait < 50 && !State.IsBusy && IsOperationActive; wait++) await Task.Delay(100);
+        if (_disposed || UsePhone || IsOperationActive || !target.IsToken) return new(TokenPinEnd.Stopped);
+        if (!target.Matches(State.SelectedCard, State.WalletCards, UsePhone, IsDemo)) return new(TokenPinEnd.CardChanged);
+        void Report(TokenPinChangeStep step) => _ui.TryEnqueue(() => { if (!_disposed) progress(step); });
+        var demo = IsDemo;
+        SetBusy(true);
+        try
+        {
+            var summary = await Task.Run(() => demo
+                ? TokenPinChange.Simulate(DemoMode.TokenChange, Report, TimeSpan.FromMilliseconds(400))   // fictional tokens: nothing is sent
+                : TokenPinOperation.Run(Signing, TokenPins, target.Certificate, target.Certificates, target.Reader,
+                    current, replacement, repeated, Report));
+            if (summary.End == TokenPinEnd.CardChanged) RereadCards(target.Reader);
+            return summary;
+        }
+        finally
+        {
+            SetBusy(false);
+            RaiseDetailsChanged();
+        }
+    }
+
+    /// <summary>Keeps the PIN the token has just confirmed, because the person asked for it.</summary>
+    internal async Task<bool> SaveChangedTokenPinAsync(CardPinChangeTarget target, string pin)
+    {
+        if (IsDemo) return true;
+        if (_disposed) return false;
+        var saved = await Task.Run(() => Consent.SaveConfirmed(target.Certificate, pin));
+        if (saved)
+        {
+            Settings.RememberPin = true;
+            Settings.Save();
+        }
+        RaiseDetailsChanged();
+        return saved;
+    }
+
+    internal void RaiseDetailsChanged() => DetailsChanged?.Invoke();
 
     // MARK: - Signing
 

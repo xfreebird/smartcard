@@ -18,7 +18,7 @@ internal static partial class Program
         try
         {
             fixture.Run();
-            Console.WriteLine("APP_UI_TOKEN_SETTINGS PASS HIERARCHY SINGLE_NATIVE_SWITCH SAVED_PINS CLIENTS_SEPARATE NO_DEVICE_ACCESS");
+            Console.WriteLine("APP_UI_TOKEN_SETTINGS PASS HIERARCHY SINGLE_NATIVE_SWITCH SAVED_PINS_SEPARATE CLIENTS_SEPARATE NO_DEVICE_ACCESS");
             return 0;
         }
         catch (Exception) { Console.Error.WriteLine("APP_UI_TOKEN_SETTINGS FAIL " + fixture.Stage); return 1; }
@@ -83,8 +83,9 @@ internal static partial class Program
                 record.Write(0x314E4950); record.Write((byte)1); record.Write(entry.Item2); record.Write(DateTime.UtcNow.Ticks);
                 record.Write(der.Length); record.Write(der); record.Write(16); record.Write(Guid.NewGuid().ToByteArray());
             }
+            var asked = new List<LegacySavedPin>();
             var page = new SettingsPage(new AppPreferences { Language = "en", NativeTokensEnabled = true }, service, cards,
-                () => null, _ => throw Forbidden(), () => throw Forbidden(), (_, _) => throw Forbidden()) { PinVault = vault };
+                () => null, _ => throw Forbidden(), () => throw Forbidden(), (_, _) => throw Forbidden()) { PinVault = vault, ChangeSavedPin = asked.Add };
             var scroll = new ScrollViewer { Content = page, VerticalScrollBarVisibility = ScrollBarVisibility.Auto, Margin = new Thickness(24) };
             var window = new Window { Title = "eSemnBun · Fictional USB settings fixture", Width = 720, Height = 680,
                 Content = scroll, Background = Ui.Canvas, Foreground = Ui.Ink, FontFamily = new FontFamily("Segoe UI"), FontSize = 14 };
@@ -114,13 +115,28 @@ internal static partial class Program
                         await Task.Delay(40);
                     Expect(Find<StackPanel>(page, "SavedPinCertificate").Count() == 3 && vault.SavedPins().Count == 4);
                     Stage = "USB_ROLE_LABELS";
-                    Expect(Find<TextBlock>(page).Any(t => t.Text.Contains("SafeNet eToken") && t.Text.Contains(TextCatalog.Get("Token_SignaturePin"))));
+                    Expect(Find<TextBlock>(page).Any(t => t.Text == TextCatalog.Get("Token_SignaturePin")) &&
+                        Find<TextBlock>(page).Any(t => t.Text == "SafeNet eToken"));
                     Expect(!Find<Button>(page, "SettingsSaveCard").Any() && !Find<ComboBox>(page, "SavedCardsUnlockTime").Any());
                     await Task.Delay(80);
                     Capture(window, "legacy-usb-tokens");
                     scroll.ScrollToBottom();
                     await Task.Delay(80);
                     Capture(window, "legacy-usb-clients");
+                    Stage = "USB_ROWS";
+                    foreach (var id in new[] { "SavedTokenPinChange", "ChangeSavedPin", "ForgetSavedPin", "SavedTokenPinDetails" })
+                        Expect(Find<Button>(page, id).Count() == 3);
+                    Expect(Find<Button>(page, "ChangeSavedPin").All(b => b.IsEnabled) && Find<Button>(page, "SavedTokenPinChange").All(b => !b.IsEnabled));
+                    Find<Button>(page, "ChangeSavedPin").First().RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+                    Expect(asked.Count == 1 && asked[0].Account.StartsWith("token-v1:", StringComparison.Ordinal));
+                    var details = Find<Button>(page, "SavedTokenPinDetails").First();
+                    details.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+                    window.UpdateLayout();
+                    var fingerprint = Find<TextBox>(page, "SavedTokenFingerprint").Single(t => t.IsVisible);
+                    Expect(fingerprint.IsReadOnly && fingerprint.Text == MoldSign.Desktop.CertificateFingerprint.Labelled(digest));
+                    details.BringIntoView();
+                    await Task.Delay(80);
+                    Capture(window, "legacy-usb-token-details");
                     Stage = "READ_ONLY_PIN_HELP";
                     var help = ObserveHelpAsync();
                     Press(window, "SettingsTokenPinHelp");
@@ -130,6 +146,15 @@ internal static partial class Program
                     Stage = "BACK_TO_CARDS";
                     Press(window, "SettingsBack");
                     Expect(Find<Button>(page, "SettingsUsbTokens").Single().IsVisible);
+                    Stage = "SAVED_PINS_ID_CARDS_ONLY";
+                    Press(window, "SettingsSavedPins");
+                    var cardsOnly = DateTime.UtcNow.AddSeconds(5);
+                    while (!Find<StackPanel>(page, "SavedPinCertificate").Any() && DateTime.UtcNow < cardsOnly) await Task.Delay(40);
+                    Expect(Find<StackPanel>(page, "SavedPinCertificate").Count() == 1 && Find<Button>(page, "ForgetSavedPin").Count() == 1);
+                    Press(window, "ChangeSavedPin");
+                    Expect(asked.Count == 2 && asked[1].Family == null && asked[1].Account == LegacyPinVault.Account(eid));
+                    Capture(window, "legacy-saved-pins-id-cards");
+                    Press(window, "SettingsBack");
                     Press(window, "SettingsBack");
                     Stage = "DIAGNOSTICS_SEPARATE";
                     Press(window, "SettingsDiagnostics");

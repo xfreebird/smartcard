@@ -399,6 +399,57 @@ public sealed class LegacyPinVault : IDisposable
         return saved;
     }
 
+    /// <summary>
+    /// "Change saved PIN": replaces the saved value of exactly this account. No reader is opened and the old value is
+    /// never decrypted. Null when nothing is saved there, or it belongs to an installed client.
+    /// </summary>
+    public MoldSign.Desktop.SavedPinReplacement? BeginReplacement(string account, Func<bool> ready)
+    {
+        ArgumentNullException.ThrowIfNull(account);
+        ArgumentNullException.ThrowIfNull(ready);
+        LegacyCertificate certificate;
+        byte[]? shown;
+        lock (_gate)
+        {
+            if (!Available || !ValidAccount(account)) return null;
+            using var record = Read(account);
+            if (record == null || record.Mpass || record.Family is not (null or TokenFamily.EPass2003 or TokenFamily.IdPrime)) return null;
+            certificate = LegacyCertificate.Saved(record.Certificate, record.Family, record.SignaturePin);
+            account = Account(certificate);
+            shown = CaptureMarker(account);
+        }
+        // Deleted or replaced elsewhere while the form is open: nothing is written.
+        bool Saved()
+        {
+            lock (_gate) return Available && shown != null && HasRecord(certificate) && Same(shown, Marker(account));
+        }
+        bool Write(string pin)
+        {
+            bool saved;
+            lock (_gate)
+            {
+                if (!certificate.IsValidPin(pin) || !Saved()) return false;
+                _generation++;
+                RemoveTrust(account);
+                ClearPendingAccount(account);
+                using var pending = new Pending(certificate.CopyDer(), Encoding.ASCII.GetBytes(pin), true, null, false, shown, CancellationToken.None);
+                saved = Commit(account, pending, certificate.Family, certificate.UsesSignaturePin, false, out _);
+                if (saved) _invalidated.Remove(account);
+                else { _invalidated.Add(account); shown = Marker(account); }
+            }
+            if (saved) Notify();
+            return saved;
+        }
+        var kind = certificate.Family switch
+        {
+            null => MoldSign.Desktop.SavedPinKind.IdentityCard,
+            TokenFamily.EPass2003 => MoldSign.Desktop.SavedPinKind.EPass2003,
+            _ => certificate.UsesSignaturePin ? MoldSign.Desktop.SavedPinKind.SafeNetSignature : MoldSign.Desktop.SavedPinKind.SafeNetUser
+        };
+        var form = new MoldSign.Desktop.SavedPinReplacement(kind, Saved, Write, ready);
+        return form.IsAvailable ? form : null;
+    }
+
     /// <summary>A failed or indeterminate PIN command cannot be automatically retried with the saved value.</summary>
     internal void Failed(LegacyCertificate certificate, bool pinMayHaveBeenSent)
     {

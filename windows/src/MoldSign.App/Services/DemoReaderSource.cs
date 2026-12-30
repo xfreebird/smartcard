@@ -14,7 +14,7 @@ public sealed class DemoReaderSource(string scenario) : IReaderSource
             "none" => [],
             "empty" => [new("Demo reader", SlotState.Empty, 1)],
             "mute" => [new("Demo reader", SlotState.Mute, 1)],
-            "2" or "multiple" or "multiple-second" => [new("Demo reader 1", SlotState.Card, 1), new("Demo reader 2", SlotState.Card, 1)],
+            "2" or "tokens" or "multiple" or "multiple-second" => [new("Demo reader 1", SlotState.Card, 1), new("Demo reader 2", SlotState.Card, 1)],
             "3" => [new("Demo reader 1", SlotState.Card, 1), new("Demo reader 2", SlotState.Card, 1), new("Demo reader 3", SlotState.Card, 1)],
             _ => [new("Demo reader 1", SlotState.Card, 1)],
         };

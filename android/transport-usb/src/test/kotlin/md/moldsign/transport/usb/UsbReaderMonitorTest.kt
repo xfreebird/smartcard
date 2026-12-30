@@ -29,6 +29,7 @@ class UsbReaderMonitorTest {
         val simulated = HashMap<String, SimulatedCcidReader>()
         val failOpen = mutableSetOf<String>()
         val requests = mutableListOf<String>()
+        val opened = mutableListOf<String>()
         var events: UsbHost.Events? = null
         var listening = false
 
@@ -44,6 +45,7 @@ class UsbReaderMonitorTest {
         override fun hasPermission(reader: UsbHost.Reader) = reader.id in permitted
         override fun open(reader: UsbHost.Reader): CcidTransport {
             if (reader.id in failOpen) throw CardError.NoReader("Cannot open ${reader.name}")
+            opened += reader.id
             return CcidTransport(requireNotNull(simulated[reader.id]), null, reader.name, SimulatedCcidReader.SHORT_APDU, 100, reader.id)
         }
         override fun requestPermission(reader: UsbHost.Reader) { requests += reader.id }
@@ -179,6 +181,64 @@ class UsbReaderMonitorTest {
         reader.receiveTimeout = false
         nextPoll()
         assertEquals(ReaderSlot.State.Card, slot.state)
+    }
+
+    @Test fun aReaderThatCouldNotBeOpenedIsOpenedAgainOnRecovery() {
+        host.plug("r1")
+        host.failOpen += "r1"
+        monitor.start()
+        settle()
+        host.failOpen.clear()
+        monitor.rescan()
+        settle()
+        assertEquals("A scan alone does not help", ReaderSlot.State.Error, slot.state)
+        monitor.recover()
+        monitor.recover() // still opening
+        settle()
+        assertEquals(ReaderSlot.State.Card, slot.state)
+        assertEquals(listOf("r1"), host.opened)
+    }
+
+    @Test fun aConnectionThatDiedWithoutADetachIsReplacedOnRecovery() {
+        val dead = host.plug("r1")
+        monitor.start()
+        settle()
+        val first = slot.generation
+        dead.receiveTimeout = true
+        nextPoll()
+        assertEquals(ReaderSlot.State.Error, slot.state)
+        // The device is powered again. The old connection never answers.
+        host.simulated["r1"] = SimulatedCcidReader(apdu = { it }).apply { atr = SimulatedCcidReader.T0_ATR }
+        nextPoll()
+        assertEquals(ReaderSlot.State.Error, slot.state)
+        monitor.recover()
+        settle()
+        assertTrue("The old connection is let go first", dead.released)
+        assertEquals(ReaderSlot.State.Card, slot.state)
+        assertTrue("It is read as a new insertion", slot.generation != first)
+        nextPoll()
+        assertEquals(ReaderSlot.State.Card, slot.state)
+    }
+
+    @Test fun recoveryLeavesWorkingReadersAndSessionsAlone() {
+        val reader = host.plug("r1")
+        host.plug("r2", permission = false)
+        monitor.start()
+        settle()
+        val before = monitor.readers.value
+        monitor.recover()
+        settle()
+        assertEquals(before, monitor.readers.value)
+        reader.receiveTimeout = true
+        nextPoll()
+        reader.receiveTimeout = false
+        val session = monitor.transportProvider.open("r1")
+        monitor.recover()
+        settle()
+        assertFalse(reader.released)
+        session.close()
+        assertEquals(listOf("r1"), host.opened)
+        assertTrue(host.requests.isEmpty())
     }
 
     @Test fun sessionsGoToTheNamedReaderAndPausePolling() {

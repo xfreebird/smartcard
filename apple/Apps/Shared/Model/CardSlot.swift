@@ -70,6 +70,13 @@ extension SigningService.CertificateSummary {
         return isEPass2003 ? .ePass2003 : nil
     }
 
+    /// The whole certificate hash in groups a person can compare; it wraps between groups.
+    var fullFingerprint: String {
+        let digest = Array(der.sha256().hexString.uppercased())
+        return "SHA-256 " + stride(from: 0, to: digest.count, by: 8)
+            .map { String(digest[$0..<min($0 + 8, digest.count)]) }.joined(separator: " ")
+    }
+
     /// Display only. Signing always uses the complete certificate, never the abbreviated hash.
     var signingFingerprint: String {
         "SHA-256 \(der.sha256().hexString.prefix(16).uppercased())"

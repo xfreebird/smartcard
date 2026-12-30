@@ -20,8 +20,7 @@ func presentUSBTokenSettings(parent: Widget, controller: AppController) {
     }
     let support = preferencesGroup(title: L10n.text(.token_support_section))
     let native = tokenSwitch(support, .token_native_title, .token_native_detail)
-    let mpass = tokenSwitch(support, .token_mpass_sac_title, .token_mpass_sac_detail)
-    setVisible(mpass, controller.offersTokenClients)
+    let mpass = tokenSwitch(support, .token_mpass_title, .token_mpass_detail)
     let help = actionRow(title: L10n.text(.token_pin_change_help_title),
         subtitle: L10n.text(.token_pin_change_help_settings_detail), icon: "help-about-symbolic",
         suffix: [image("go-next-symbolic")])
@@ -62,8 +61,7 @@ func presentUSBTokenSettings(parent: Widget, controller: AppController) {
         updating = true
         adw_switch_row_set_active(native.opaque, controller.settings.nativeTokensEnabled ? 1 : 0)
         adw_switch_row_set_active(mpass.opaque, controller.settings.safeNetMPassEnabled ? 1 : 0)
-        setSensitive(mpass, controller.offersTokenClients &&
-            (controller.settings.nativeTokensEnabled || controller.settings.safeNetMPassEnabled))
+        setSensitive(mpass, controller.settings.nativeTokensEnabled || controller.settings.safeNetMPassEnabled)
         adw_switch_row_set_active(experimental.opaque, controller.settings.experimentalTokensEnabled ? 1 : 0)
         adw_switch_row_set_active(safeNet.opaque, controller.settings.safeNetClientEnabled ? 1 : 0)
         adw_switch_row_set_active(cryptoMate.opaque, controller.settings.cryptoMateClientEnabled ? 1 : 0)
@@ -84,10 +82,15 @@ func presentUSBTokenSettings(parent: Widget, controller: AppController) {
                                                        icon: "dialog-password-symbolic"))
             append(savedBody, list)
         }
-        for entry in directory.tokenPINs {
+        for entry in controller.orderedTokenPINs {
             let list = savedTokenPINList(parent: parent, controller: controller, entry: entry)
             setSensitive(list, !busy)
             append(savedBody, list)
+        }
+        if !directory.tokenPINs.isEmpty, directory.savedPINCount > 1 {
+            let all = deleteAllPINsList(parent: parent, controller: controller)
+            setSensitive(all, !busy)
+            append(savedBody, all)
         }
     }
     onSignal(native, "notify::active") { _ in
@@ -127,49 +130,112 @@ enum TokenClientDownloads {
     ]
 }
 
-/// Shared with Saved cards so an account has the same identity and deletion policy at either entry.
+/// The saved PIN of one token is deleted only after this question, wherever it is asked from.
+func confirmTokenPINDeletion(parent: Widget, controller: AppController, account: String) {
+    presentConfirmDialog(parent: parent, heading: L10n.text(.ui_delete_the_saved_pin),
+        body: L10n.text(.ui_you_will_enter_the_pin_again_the_next_time_you_sign),
+        action: L10n.text(.ui_delete), defaultApprove: false, destructive: true) { approved in
+        if approved { controller.forgetPIN(forCertificateID: account) }
+    }
+}
+
+/// A full-width action: icon, title and one line that says what it does or why it cannot be used.
+func savedPINActionRow(_ title: L10n.Key, detail: L10n.Key? = nil, icon: String, destructive: Bool = false, enabled: Bool,
+                       action: @escaping () -> Void) -> Widget {
+    let suffix = destructive || !enabled ? [] : [image("go-next-symbolic")]
+    let row = actionRow(title: L10n.text(title), subtitle: detail.map { L10n.text($0) }, icon: icon, suffix: suffix)
+    addClasses(row, destructive ? ["saved-pin-action", "error"] : ["saved-pin-action"])
+    gtk_list_box_row_set_activatable(row.cast(), 1)
+    setSensitive(row, enabled)
+    onSignal(row, "activated", action)
+    return row
+}
+
+/// One saved token PIN as a group: whose it is, its actions, and the technical details behind a disclosure.
+/// The forms belong to the window: a PIN change deletes this entry and the open form stays.
 func savedTokenPINList(parent: Widget, controller: AppController, entry: SavedTokenPIN) -> Widget {
     let certificate = controller.cards.flatMap(\.availableCertificates).first { entry.matches($0) }
     let list = boxedList()
-    let title = certificate?.holder ?? entry.holder ?? entry.displayName
-    let expiry = (certificate?.notAfter ?? entry.notAfter).map {
-        L10n.text(.ui_valid_until) + " " + Format.cardDate($0)
+    gtk_list_box_append(list.opaque, savedTokenIdentity(entry, certificate: certificate))
+
+    if entry.isNative {
+        let target = entry.isNativeUserPIN ? controller.pinChangeTarget(for: entry) : nil
+        let reason: L10n.Key?
+        if entry.signaturePIN { reason = .token_change_signature_refused }
+        else if certificate == nil { reason = .token_change_connect }
+        else { reason = target == nil ? .token_change_unsupported : nil }
+        gtk_list_box_append(list.opaque, savedPINActionRow(.token_change_pin, detail: reason ?? .token_change_pin_detail,
+            icon: "document-edit-symbolic", enabled: target.map(controller.canChangePIN) == true) {
+            guard let target else { return }
+            showChangePIN(controller: controller, target: target, parent: parent)
+        })
+        gtk_list_box_append(list.opaque, savedPINActionRow(.saved_pin_change, detail: .saved_pin_change_detail,
+            icon: "dialog-password-symbolic", enabled: controller.canReplaceSavedPIN(entry.id)) {
+            controller.replaceSavedPIN(account: entry.id)
+        })
     }
-    let subtitle = [entry.displayName, expiry].compactMap { $0 }.joined(separator: "\n")
-    let identity = actionRow(title: title, subtitle: subtitle)
-    addClasses(identity, ["token-settings-row", "saved-token-identity"])
-    adw_action_row_set_title_lines(identity.cast(), 2)
-    adw_action_row_set_subtitle_lines(identity.cast(), 3)
-    adw_action_row_add_prefix(identity.cast(), savedTokenIllustration(entry))
-    gtk_list_box_append(list.opaque, identity)
-    let remove = iconButton("user-trash-symbolic", tooltip: L10n.text(.ui_delete_the_saved_pin)) {
-        presentConfirmDialog(parent: parent, heading: L10n.text(.ui_delete_the_saved_pin),
-            body: L10n.text(.ui_you_will_enter_the_pin_again_the_next_time_you_sign),
-            action: L10n.text(.ui_delete), defaultApprove: false, destructive: true) { approved in
-            if approved { controller.forgetPIN(forCertificateID: entry.id) }
-        }
-    }
-    let credential = actionRow(title: L10n.text(entry.roleLabel),
-        subtitle: [L10n.text(.token_saved_title), L10n.text(.ui_the_pin_is_saved_in_gnome_keyring)].joined(separator: "\n"), suffix: [remove])
-    addClasses(credential, ["token-settings-row"])
-    adw_action_row_set_subtitle_lines(credential.cast(), 0)
-    gtk_list_box_append(list.opaque, credential)
+    gtk_list_box_append(list.opaque, savedPINActionRow(.ui_delete_the_saved_pin,
+        detail: .ui_you_will_enter_the_pin_again_the_next_time_you_sign, icon: "user-trash-symbolic",
+        destructive: true, enabled: true) {
+        confirmTokenPINDeletion(parent: parent, controller: controller, account: entry.id)
+    })
+
+    let details = adw_expander_row_new()!
+    adw_preferences_row_set_title(details.cast(), L10n.text(.token_row_details))
+    adw_expander_row_add_prefix(details.cast(), image("dialog-information-symbolic"))
     let copy = iconButton("edit-copy-symbolic", tooltip: localized(.identity_copy_value,
         L10n.text(.cert_label_sha_256_fingerprint))) { copyToClipboard(entry.fingerprint.uppercased()) }
     let fingerprint = actionRow(title: L10n.text(.cert_label_sha_256_fingerprint),
-        subtitle: String(entry.fingerprint.prefix(16)).uppercased(), suffix: [copy], subtitleSelectable: true)
-    gtk_widget_set_tooltip_text(fingerprint, entry.fingerprint.uppercased())
-    setAccessibleLabel(fingerprint, L10n.text(.cert_label_sha_256_fingerprint) + " " + entry.fingerprint.uppercased())
+        subtitle: Format.fingerprint(entry.fingerprint), suffix: [copy], subtitleSelectable: true)
     addClasses(fingerprint, ["token-settings-row", "monospace-subtitle"])
-    gtk_list_box_append(list.opaque, fingerprint)
+    adw_expander_row_add_row(details.cast(), fingerprint)
+    adw_expander_row_add_row(details.cast(), actionRow(title: L10n.text(.ui_the_pin_is_saved_in_gnome_keyring)))
+    gtk_list_box_append(list.opaque, details)
+    return list
+}
+
+/// Picture, name, holder, PIN and expiry, then what is true of it now.
+private func savedTokenIdentity(_ entry: SavedTokenPIN, certificate: SigningService.CertificateSummary?) -> Widget {
+    let expiry = (certificate?.notAfter ?? entry.notAfter).map {
+        L10n.text(.ui_valid_until) + " " + Format.cardDate($0)
+    }
+    let texts = vbox(spacing: 2, [label(entry.displayName, classes: ["heading"], wrap: true)])
+    gtk_widget_set_hexpand(texts, 1)
+    if let holder = certificate?.holder ?? entry.holder, !holder.isEmpty { append(texts, label(holder, wrap: true)) }
+    append(texts, label(L10n.text(entry.roleLabel), classes: ["dim-label", "caption"], wrap: true))
+    if let expiry { append(texts, label(expiry, classes: ["dim-label", "caption"], wrap: true)) }
+    let badges = hbox(spacing: 6, [label(L10n.text(.token_pin_saved), classes: ["chip"])])
+    if certificate != nil { append(badges, label(L10n.text(.token_status_connected), classes: ["chip", "connected"])) }
+    gtk_widget_set_margin_top(badges, 6)
+    append(texts, badges)
+    let content = hbox(spacing: 14, [tokenIllustration(entry.family), texts])
+    margins(content, 12)
+    let row = gtk_list_box_row_new()!
+    gtk_list_box_row_set_child(row.cast(), content)
+    gtk_list_box_row_set_activatable(row.cast(), 0)
+    addClasses(row, ["saved-token-identity"])
+    return row
+}
+
+/// Deletes the PINs of ID cards and tokens alike. Offered on either page while it lists one of several.
+func deleteAllPINsList(parent: Widget, controller: AppController) -> Widget {
+    let list = boxedList()
+    gtk_list_box_append(list.opaque, savedPINActionRow(.ui_delete_all_pins, icon: "user-trash-symbolic",
+                                                       destructive: true, enabled: true) {
+        presentConfirmDialog(parent: parent, heading: L10n.text(.ui_delete_all_saved_pins),
+            body: L10n.text(.ui_you_will_enter_the_pin_again_the_next_time_you_sign),
+            action: L10n.text(.ui_delete), defaultApprove: false, destructive: true) { approved in
+            if approved { controller.forgetAllPINs() }
+        }
+    })
     return list
 }
 
 /// Reuse the wallet's immutable device illustration. No generic key stands in
 /// for a known token family and no identity or credential is read to render it.
-private func savedTokenIllustration(_ entry: SavedTokenPIN) -> Widget {
+func tokenIllustration(_ token: TokenFamily) -> Widget {
     let family: CardArt.USBToken
-    switch entry.family {
+    switch token {
     case .ePass2003: family = .ePass2003
     case .idPrime, .safeNetJava: family = .safeNet
     case .cryptoMate64: family = .cryptoMate64

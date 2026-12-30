@@ -5356,9 +5356,9 @@
       "platform": "apple",
       "key": "ui_remember_pin_touch_id_face_id",
       "translations": {
-        "ro": "Ține minte PIN-ul (Touch ID / Face ID)",
-        "en": "Remember PIN (Touch ID / Face ID)",
-        "ru": "Запомнить PIN-код (Touch ID / Face ID)"
+        "ro": "Ține minte PIN-ul",
+        "en": "Remember PIN",
+        "ru": "Запомнить PIN"
       }
     },
     {
@@ -6187,6 +6187,15 @@
         "ro": "Se semnează…",
         "en": "Signing…",
         "ru": "Подписание…"
+      }
+    },
+    {
+      "platform": "linux",
+      "key": "ui_changing_pin",
+      "translations": {
+        "ro": "Se schimbă PIN-ul…",
+        "en": "Changing the PIN…",
+        "ru": "Смена PIN-кода…"
       }
     },
     {
@@ -17693,33 +17702,6 @@
     },
     {
       "platform": "android",
-      "key": "pin_change_current",
-      "translations": {
-        "ro": "PIN-ul actual al cardului",
-        "en": "Current card PIN",
-        "ru": "Текущий ПИН карты"
-      }
-    },
-    {
-      "platform": "android",
-      "key": "pin_change_new",
-      "translations": {
-        "ro": "Noul PIN al cardului (8 cifre)",
-        "en": "New card PIN (8 digits)",
-        "ru": "Новый ПИН карты (8 цифр)"
-      }
-    },
-    {
-      "platform": "android",
-      "key": "pin_change_repeat",
-      "translations": {
-        "ro": "Repetă noul PIN al cardului",
-        "en": "Repeat new card PIN",
-        "ru": "Повторите новый ПИН карты"
-      }
-    },
-    {
-      "platform": "android",
       "key": "pin_change_new_format",
       "translations": {
         "ro": "PIN-ul nou trebuie să aibă exact 8 cifre.",
@@ -19729,9 +19711,9 @@
       "platform": "android",
       "key": "computer_intro_body",
       "translations": {
-        "ro": "Documentele rămân pe computer. Fiecare semnătură o aprobi aici, cu PIN-ul și cardul tău.",
-        "en": "Documents stay on the computer. You approve each signature here, with your PIN and your card.",
-        "ru": "Документы остаются на компьютере. Каждую подпись вы подтверждаете здесь, своим PIN и картой."
+        "ro": "Documentele rămân pe computer. Fiecare semnătură o aprobi aici, cu PIN-ul și cardul sau tokenul USB.",
+        "en": "Documents stay on the computer. You approve each signature here, with your PIN and your card or USB token.",
+        "ru": "Документы остаются на компьютере. Каждую подпись вы подтверждаете здесь, своим PIN и картой или USB-токеном."
       }
     },
     {
@@ -19864,27 +19846,27 @@
       "platform": "android",
       "key": "computer_section_card",
       "translations": {
-        "ro": "Cardul folosit",
-        "en": "Card used",
-        "ru": "Используемая карта"
+        "ro": "Cu ce semnezi",
+        "en": "What signs",
+        "ru": "Чем подписывать"
       }
     },
     {
       "platform": "android",
       "key": "computer_card_none",
       "translations": {
-        "ro": "Niciun card ales",
-        "en": "No card chosen",
-        "ru": "Карта не выбрана"
+        "ro": "Niciun card sau token ales",
+        "en": "No card or token chosen",
+        "ru": "Карта или токен не выбраны"
       }
     },
     {
       "platform": "android",
       "key": "computer_card_none_hint",
       "translations": {
-        "ro": "Computerul trebuie să știe cu ce card semnezi. Nu se solicită PIN-ul.",
-        "en": "The computer needs to know which card signs. No PIN is required.",
-        "ru": "Компьютеру нужно знать, какой картой вы подписываете. PIN не требуется."
+        "ro": "Computerul trebuie să știe cu ce semnezi. Nu se solicită PIN-ul.",
+        "en": "The computer needs to know what signs. No PIN is required.",
+        "ru": "Компьютеру нужно знать, чем вы подписываете. PIN не требуется."
       }
     },
     {
@@ -20683,18 +20665,18 @@
       "platform": "apple",
       "key": "phone_intro_title",
       "translations": {
-        "ro": "Semnează cu cardul de la telefon",
-        "en": "Sign with the card on your phone",
-        "ru": "Подписывайте картой с телефона"
+        "ro": "Semnează cu telefonul",
+        "en": "Sign with your phone",
+        "ru": "Подписывайте с помощью телефона"
       }
     },
     {
       "platform": "apple",
       "key": "phone_intro_body",
       "translations": {
-        "ro": "Apropie cartea de identitate de telefon. PIN-ul îl introduci pe telefon și nu ajunge niciodată pe acest computer.",
-        "en": "Hold your identity card to your phone. You enter the PIN on the phone; it never reaches this computer.",
-        "ru": "Приложите удостоверение личности к телефону. PIN вводится на телефоне и никогда не попадает на этот компьютер."
+        "ro": "Telefonul poate folosi cartea de identitate prin NFC, un cititor de carduri sau un token USB. PIN-ul îl introduci pe telefon și nu ajunge niciodată pe acest computer.",
+        "en": "The phone can use an identity card over NFC, a card reader or a USB token. You enter the PIN on the phone; it never reaches this computer.",
+        "ru": "Телефон может использовать удостоверение личности через NFC, считыватель карт или USB-токен. PIN вводится на телефоне и никогда не попадает на этот компьютер."
       }
     },
     {
@@ -20737,9 +20719,9 @@
       "platform": "apple",
       "key": "phone_status_no_card",
       "translations": {
-        "ro": "Alege cardul pe telefon",
-        "en": "Choose the card on the phone",
-        "ru": "Выберите карту на телефоне"
+        "ro": "Alege cardul sau tokenul pe telefon",
+        "en": "Choose the card or token on the phone",
+        "ru": "Выберите карту или токен на телефоне"
       }
     },
     {
@@ -21070,9 +21052,9 @@
       "platform": "apple",
       "key": "computer_intro_body",
       "translations": {
-        "ro": "Documentele rămân pe computer. Fiecare semnătură o aprobi aici, cu PIN-ul și cardul tău.",
-        "en": "Documents stay on the computer. You approve each signature here, with your PIN and your card.",
-        "ru": "Документы остаются на компьютере. Каждую подпись вы подтверждаете здесь, своим PIN и картой."
+        "ro": "Documentele rămân pe computer. Fiecare semnătură o aprobi aici, cu PIN-ul și cardul sau tokenul tău USB.",
+        "en": "Documents stay on the computer. You approve each signature here, with your PIN and your card or USB token.",
+        "ru": "Документы остаются на компьютере. Каждую подпись вы подтверждаете здесь, своим PIN и картой или USB-токеном."
       }
     },
     {
@@ -21169,9 +21151,9 @@
       "platform": "apple",
       "key": "computer_card_none_hint",
       "translations": {
-        "ro": "Computerul trebuie să știe cu ce card semnezi. Nu se solicită PIN-ul.",
-        "en": "The computer needs to know which card signs. No PIN is required.",
-        "ru": "Компьютеру нужно знать, какой картой вы подписываете. PIN не требуется."
+        "ro": "Adaugă un card sau conectează un token USB la telefon, ca să știe computerul cu ce semnezi. Nu se solicită PIN-ul.",
+        "en": "Add a card or connect a USB token to the phone, so the computer knows what signs. No PIN is required.",
+        "ru": "Добавьте карту или подключите USB-токен к телефону, чтобы компьютер знал, чем вы подписываете. PIN не требуется."
       }
     },
     {
@@ -21412,18 +21394,18 @@
       "platform": "windows",
       "key": "phone_intro_title",
       "translations": {
-        "ro": "Semnează cu cardul de la telefon",
-        "en": "Sign with the card on your phone",
-        "ru": "Подписывайте картой с телефона"
+        "ro": "Semnează cu telefonul",
+        "en": "Sign with your phone",
+        "ru": "Подписывайте с помощью телефона"
       }
     },
     {
       "platform": "windows",
       "key": "phone_intro_body",
       "translations": {
-        "ro": "Apropie cartea de identitate de telefon. PIN-ul îl introduci pe telefon și nu ajunge niciodată pe acest computer.",
-        "en": "Hold your identity card to your phone. You enter the PIN on the phone; it never reaches this computer.",
-        "ru": "Приложите удостоверение личности к телефону. PIN вводится на телефоне и никогда не попадает на этот компьютер."
+        "ro": "Telefonul poate folosi un card prin NFC, un cititor de carduri sau un token USB. Introduci PIN-ul pe telefon; nu ajunge niciodată la acest computer.",
+        "en": "The phone can use a card over NFC, a card reader or a USB token. You enter the PIN on the phone; it never reaches this computer.",
+        "ru": "Телефон может использовать карту по NFC, считыватель карт или USB-токен. PIN вводится на телефоне и никогда не попадает на этот компьютер."
       }
     },
     {
@@ -21824,6 +21806,15 @@
     },
     {
       "platform": "linux",
+      "key": "phone_source_reader_short",
+      "translations": {
+        "ro": "Cititor/token",
+        "en": "Reader/token",
+        "ru": "Ридер/токен"
+      }
+    },
+    {
+      "platform": "linux",
       "key": "phone_source_reader",
       "translations": {
         "ro": "Cititor de carduri sau token USB",
@@ -21842,20 +21833,29 @@
     },
     {
       "platform": "linux",
+      "key": "phone_source_detail",
+      "translations": {
+        "ro": "Telefonul poate folosi un card prin NFC, un cititor de carduri sau un token USB",
+        "en": "The phone can use a card over NFC, a card reader or a USB token",
+        "ru": "Телефон может использовать карту по NFC, картридер или USB-токен"
+      }
+    },
+    {
+      "platform": "linux",
       "key": "phone_intro_title",
       "translations": {
-        "ro": "Semnează cu cardul de la telefon",
-        "en": "Sign with the card on your phone",
-        "ru": "Подписывайте картой с телефона"
+        "ro": "Semnează cu telefonul",
+        "en": "Sign with your phone",
+        "ru": "Подписывайте с телефона"
       }
     },
     {
       "platform": "linux",
       "key": "phone_intro_body",
       "translations": {
-        "ro": "Apropie cartea de identitate de telefon. PIN-ul îl introduci pe telefon și nu ajunge niciodată pe acest computer.",
-        "en": "Hold your identity card to your phone. You enter the PIN on the phone; it never reaches this computer.",
-        "ru": "Приложите удостоверение личности к телефону. PIN вводится на телефоне и никогда не попадает на этот компьютер."
+        "ro": "Telefonul poate folosi un card prin NFC, un cititor de carduri sau un token USB. PIN-ul îl introduci pe telefon și nu ajunge niciodată pe acest computer.",
+        "en": "The phone can use a card over NFC, a card reader or a USB token. You enter the PIN on the phone; it never reaches this computer.",
+        "ru": "Телефон может использовать карту по NFC, картридер или USB-токен. PIN вводится на телефоне и никогда не попадает на этот компьютер."
       }
     },
     {
@@ -21898,9 +21898,9 @@
       "platform": "linux",
       "key": "phone_status_no_card",
       "translations": {
-        "ro": "Alege cardul pe telefon",
-        "en": "Choose the card on the phone",
-        "ru": "Выберите карту на телефоне"
+        "ro": "Alege cardul sau tokenul pe telefon",
+        "en": "Choose the card or token on the phone",
+        "ru": "Выберите карту или токен на телефоне"
       }
     },
     {
@@ -22339,63 +22339,63 @@
       "platform": "apple",
       "key": "token_pin_change_help_title",
       "translations": {
-        "ro": "Cum schimbi PIN-ul",
-        "en": "How to change the PIN",
-        "ru": "Как изменить PIN-код"
+        "ro": "Ajutor pentru PIN",
+        "en": "PIN help",
+        "ru": "Справка о PIN"
       }
     },
     {
       "platform": "apple",
       "key": "token_pin_change_help_detail",
       "translations": {
-        "ro": "Folosește programul desktop de administrare a tokenului aprobat de emitent și respectă regulile PIN ale emitentului. eSemnBun nu schimbă PIN-urile tokenurilor USB. Schimbarea PIN-ului în aplicație este disponibilă pentru carduri eID compatibile.",
-        "en": "Use the issuer-approved desktop token manager and follow the issuer’s PIN policy. eSemnBun does not change USB token PINs. In-app PIN change is available for supported eID cards.",
-        "ru": "Используйте одобренную поставщиком настольную программу управления токеном и соблюдайте его правила PIN-кодов. eSemnBun не меняет PIN-коды USB-токенов. Изменение PIN-кода в приложении доступно для поддерживаемых eID-карт."
+        "ro": "Poți schimba PIN-ul de utilizator din meniul „…” al tokenului conectat. Ai nevoie de PIN-ul actual.",
+        "en": "You can change the user PIN from the “…” menu of the connected token. You need the current PIN.",
+        "ru": "PIN пользователя можно изменить в меню «…» подключённого токена. Нужен текущий PIN."
       }
     },
     {
       "platform": "apple",
       "key": "token_pin_change_help_settings_detail",
       "translations": {
-        "ro": "Folosește programul desktop aprobat de emitent și actualizează PIN-urile salvate pe fiecare dispozitiv.",
-        "en": "Use issuer-approved desktop software and update saved PINs on every device.",
-        "ru": "Используйте одобренную поставщиком настольную программу и обновите сохранённые PIN-коды на каждом устройстве."
+        "ro": "Cum schimbi PIN-ul și ce faci cu PIN-urile salvate.",
+        "en": "How to change the PIN and what to do with saved PINs.",
+        "ru": "Как изменить PIN и что делать с сохранёнными PIN."
       }
     },
     {
       "platform": "apple",
       "key": "token_pin_change_help_epass",
       "translations": {
-        "ro": "Pentru ePass2003, urmează instrucțiunile emitentului pentru schimbarea PIN-ului utilizatorului.",
-        "en": "For ePass2003, follow your issuer’s instructions for changing the user PIN.",
-        "ru": "Для ePass2003 следуйте инструкциям поставщика по изменению PIN-кода пользователя."
+        "ro": "ePass2003: PIN-ul nou are 8–16 cifre. Tokenul nu arată câte încercări au rămas.",
+        "en": "ePass2003: the new PIN has 8–16 digits. The token does not show how many attempts are left.",
+        "ru": "ePass2003: новый PIN состоит из 8–16 цифр. Токен не показывает, сколько попыток осталось."
       }
     },
     {
       "platform": "apple",
       "key": "token_pin_change_help_safenet",
       "translations": {
-        "ro": "Pentru SafeNet, confirmă rolul PIN-ului folosit de certificat înainte de a-l schimba: PIN utilizator sau PIN de semnare.",
-        "en": "For SafeNet, confirm which PIN role your certificate uses before changing it: user PIN or signature PIN.",
-        "ru": "Для SafeNet перед изменением уточните, какую роль PIN-кода использует сертификат: PIN-код пользователя или подписи."
+        "ro": "SafeNet: PIN-ul de utilizator poate fi schimbat aici. PIN-ul de semnare, dacă există, nu poate fi schimbat aici.",
+        "en": "SafeNet: the user PIN can be changed here. A separate signature PIN, if there is one, cannot.",
+        "ru": "SafeNet: PIN пользователя можно изменить здесь. Отдельный PIN подписи, если он есть, — нельзя."
       }
     },
     {
       "platform": "apple",
       "key": "token_pin_change_help_safenet_user",
       "translations": {
-        "ro": "Acest certificat folosește PIN-ul utilizatorului SafeNet. Urmează instrucțiunile emitentului pentru schimbarea acestui PIN.",
-        "en": "This certificate uses the SafeNet user PIN. Follow your issuer’s instructions for changing that PIN.",
-        "ru": "Этот сертификат использует PIN-код пользователя SafeNet. Следуйте инструкциям поставщика по изменению этого PIN-кода."
+        "ro": "Acest certificat folosește PIN-ul de utilizator SafeNet. PIN-ul nou are 8–16 cifre.",
+        "en": "This certificate uses the SafeNet user PIN. The new PIN has 8–16 digits.",
+        "ru": "Этот сертификат использует PIN пользователя SafeNet. Новый PIN состоит из 8–16 цифр."
       }
     },
     {
       "platform": "apple",
       "key": "token_pin_change_help_safenet_signature",
       "translations": {
-        "ro": "Acest certificat folosește PIN-ul de semnare SafeNet. Urmează instrucțiunile emitentului pentru schimbarea acestui PIN.",
-        "en": "This certificate uses the SafeNet signature PIN. Follow your issuer’s instructions for changing that PIN.",
-        "ru": "Этот сертификат использует PIN-код подписи SafeNet. Следуйте инструкциям поставщика по изменению этого PIN-кода."
+        "ro": "Acest certificat folosește PIN-ul de semnare SafeNet, care nu poate fi schimbat aici. Urmează instrucțiunile emitentului.",
+        "en": "This certificate uses the SafeNet signature PIN, which cannot be changed here. Follow your issuer’s instructions.",
+        "ru": "Этот сертификат использует PIN подписи SafeNet, который нельзя изменить здесь. Следуйте инструкциям поставщика."
       }
     },
     {
@@ -22411,9 +22411,9 @@
       "platform": "apple",
       "key": "token_pin_change_help_saved",
       "translations": {
-        "ro": "După schimbare, șterge PIN-urile afectate din secțiunea Tokenuri USB pe fiecare dispozitiv. Poți salva noul PIN la următoarea semnare.",
-        "en": "After changing the PIN, remove the affected saved PINs under USB tokens on each device. You can save the new PIN the next time you sign.",
-        "ru": "После смены удалите соответствующие сохранённые PIN-коды в разделе «USB-токены» на каждом устройстве. Новый PIN-код можно сохранить при следующем подписании."
+        "ro": "PIN-ul salvat pe acest dispozitiv se șterge la schimbare; îl poți salva din nou după aceea. Pe celelalte dispozitive șterge-l din Tokenuri USB.",
+        "en": "The PIN saved on this device is deleted when you change it; you can save the new one afterwards. On your other devices, delete it under USB tokens.",
+        "ru": "PIN, сохранённый на этом устройстве, удаляется при изменении; новый можно сохранить после этого. На других устройствах удалите его в разделе «USB-токены»."
       }
     },
     {
@@ -22447,9 +22447,9 @@
       "platform": "apple",
       "key": "token_saved_pins_empty",
       "translations": {
-        "ro": "Nu există PIN-uri de token salvate. Salvează un PIN când semnezi sau din detaliile tokenului conectat.",
-        "en": "No saved token PINs. Save a PIN when signing or from the connected token’s details.",
-        "ru": "Нет сохранённых PIN-кодов токенов. Сохраните PIN-код при подписании или в сведениях о подключённом токене."
+        "ro": "Niciun PIN salvat. Când semnezi, poți alege să ții minte PIN-ul tokenului.",
+        "en": "No saved PINs yet. When you sign, you can choose to remember the token’s PIN.",
+        "ru": "Сохранённых PIN пока нет. При подписании можно выбрать запоминание PIN токена."
       }
     },
     {
@@ -22582,9 +22582,9 @@
       "platform": "apple",
       "key": "token_pin_remember",
       "translations": {
-        "ro": "Salvează PIN-ul pe acest dispozitiv (Touch ID / Face ID)",
-        "en": "Save PIN on this device (Touch ID / Face ID)",
-        "ru": "Сохранить PIN-код на этом устройстве (Touch ID / Face ID)"
+        "ro": "Ține minte PIN-ul",
+        "en": "Remember PIN",
+        "ru": "Запомнить PIN"
       }
     },
     {
@@ -22708,9 +22708,9 @@
       "platform": "apple",
       "key": "token_mpass_mobile_unsupported",
       "translations": {
-        "ro": "MPass solicită o metodă de semnare pe care acest token SafeNet nu o poate folosi în aplicația mobilă. Nu a fost trimis niciun PIN. Alege o altă metodă de autentificare MPass.",
-        "en": "MPass requests a signing method this SafeNet token cannot use in the mobile app. No PIN was sent. Choose another MPass login method.",
-        "ru": "MPass запрашивает способ подписи, который этот токен SafeNet не может использовать в мобильном приложении. PIN-код не отправлялся. Выберите другой способ входа в MPass."
+        "ro": "Autentificarea MPass cu acest token este oprită. Activează tokenurile USB în Setări. PIN-ul nu a fost trimis.",
+        "en": "MPass login with this token is off. Turn on USB tokens in Settings. No PIN was sent.",
+        "ru": "Вход в MPass с этим токеном выключен. Включите USB-токены в настройках. PIN не отправлен."
       }
     },
     {
@@ -22735,27 +22735,18 @@
       "platform": "apple",
       "key": "token_safenet_mpass_title",
       "translations": {
-        "ro": "Folosește SafeNet Authentication Client pentru MPass",
-        "en": "Use SafeNet Authentication Client for MPass",
-        "ru": "Использовать SafeNet Authentication Client для MPass"
+        "ro": "Autentificare MPass cu SafeNet",
+        "en": "MPass login with SafeNet",
+        "ru": "Вход в MPass с SafeNet"
       }
     },
     {
       "platform": "apple",
       "key": "token_safenet_mpass_detail",
       "translations": {
-        "ro": "Pentru tokenurile IDPrime MD 940 compatibile, instalează SafeNet Authentication Client recomandat de emitent și activează tokenurile USB. Poți salva separat PIN-ul pentru MPass. Semnarea PDF rămâne nativă.",
-        "en": "For supported IDPrime MD 940 tokens, install the issuer-recommended SafeNet Authentication Client and enable USB tokens. You can save the MPass PIN separately. PDF signing stays native.",
-        "ru": "Для совместимых IDPrime MD 940 установите рекомендованный поставщиком SafeNet Authentication Client и включите USB-токены. PIN-код MPass можно сохранить отдельно. Для подписи PDF используется встроенный драйвер."
-      }
-    },
-    {
-      "platform": "apple",
-      "key": "token_safenet_mpass_compatibility",
-      "translations": {
-        "ro": "Doar pentru profiluri IDPrime acceptate. Necesită furnizorul de sistem CryptoTokenKit Thales semnat, din SafeNet Authentication Client instalat. Separat de opțiunea pentru profilul Java original.",
-        "en": "For supported IDPrime profiles only. Requires the signed Thales system CryptoTokenKit provider from the installed SafeNet Authentication Client. Separate from the original Java-profile option.",
-        "ru": "Только для поддерживаемых профилей IDPrime. Нужен подписанный системный провайдер Thales CryptoTokenKit из установленного SafeNet Authentication Client. Эта настройка отдельна от варианта для исходного профиля Java."
+        "ro": "Funcționează fără alte programe și se folosește doar la autentificarea în MPass.",
+        "en": "Works without other software and is used only for the MPass sign-in.",
+        "ru": "Работает без других программ и используется только для входа в MPass."
       }
     },
     {
@@ -22798,9 +22789,9 @@
       "platform": "apple",
       "key": "token_mpass_unavailable",
       "translations": {
-        "ro": "Autentificarea SafeNet necesită un SafeNet Authentication Client compatibil și opțiunea MPass activată în Tokenuri USB.",
-        "en": "SafeNet sign-in requires a compatible SafeNet Authentication Client and the MPass option enabled under USB tokens.",
-        "ru": "Для входа с SafeNet нужен совместимый SafeNet Authentication Client и включённая опция MPass в разделе USB-токены."
+        "ro": "Autentificarea SafeNet nu este disponibilă. Verifică dacă „Autentificare MPass cu SafeNet” este activată la Tokenuri USB, apoi încearcă din nou.",
+        "en": "SafeNet sign-in is not available. Check that “MPass login with SafeNet” is on under USB tokens, then sign in again.",
+        "ru": "Вход с SafeNet недоступен. Проверьте, что «Вход в MPass с SafeNet» включён в разделе «USB-токены», и войдите снова."
       }
     },
     {
@@ -22951,63 +22942,63 @@
       "platform": "linux",
       "key": "token_pin_change_help_title",
       "translations": {
-        "ro": "Cum schimbi PIN-ul",
-        "en": "How to change the PIN",
-        "ru": "Как изменить PIN-код"
+        "ro": "Ajutor pentru PIN",
+        "en": "PIN help",
+        "ru": "Справка о PIN"
       }
     },
     {
       "platform": "linux",
       "key": "token_pin_change_help_detail",
       "translations": {
-        "ro": "Folosește programul desktop de administrare a tokenului aprobat de emitent și respectă regulile PIN ale emitentului. eSemnBun nu schimbă PIN-urile tokenurilor USB. Schimbarea PIN-ului în aplicație este disponibilă pentru carduri eID compatibile.",
-        "en": "Use the issuer-approved desktop token manager and follow the issuer’s PIN policy. eSemnBun does not change USB token PINs. In-app PIN change is available for supported eID cards.",
-        "ru": "Используйте одобренную поставщиком настольную программу управления токеном и соблюдайте его правила PIN-кодов. eSemnBun не меняет PIN-коды USB-токенов. Изменение PIN-кода в приложении доступно для поддерживаемых eID-карт."
+        "ro": "Poți schimba PIN-ul utilizatorului pentru ePass2003 și SafeNet în eSemnBun: conectează tokenul, deschide meniul lui și alege „Schimbă PIN-ul tokenului USB”. Respectă regulile PIN ale emitentului.",
+        "en": "You can change the user PIN of an ePass2003 or SafeNet token in eSemnBun: connect the token, open its menu and choose “Change USB token PIN”. Follow the issuer’s PIN rules.",
+        "ru": "PIN пользователя для ePass2003 и SafeNet можно изменить в eSemnBun: подключите токен, откройте его меню и выберите «Изменить PIN USB-токена». Соблюдайте правила поставщика."
       }
     },
     {
       "platform": "linux",
       "key": "token_pin_change_help_settings_detail",
       "translations": {
-        "ro": "Folosește programul desktop aprobat de emitent și actualizează PIN-urile salvate pe fiecare dispozitiv.",
-        "en": "Use issuer-approved desktop software and update saved PINs on every device.",
-        "ru": "Используйте одобренную поставщиком настольную программу и обновите сохранённые PIN-коды на каждом устройстве."
+        "ro": "Schimbă PIN-ul din meniul tokenului sau din lista de mai jos.",
+        "en": "Change the PIN from the token’s menu or from the list below.",
+        "ru": "Измените PIN в меню токена или в списке ниже."
       }
     },
     {
       "platform": "linux",
       "key": "token_pin_change_help_epass",
       "translations": {
-        "ro": "Pentru ePass2003, urmează instrucțiunile emitentului pentru schimbarea PIN-ului utilizatorului.",
-        "en": "For ePass2003, follow your issuer’s instructions for changing the user PIN.",
-        "ru": "Для ePass2003 следуйте инструкциям поставщика по изменению PIN-кода пользователя."
+        "ro": "ePass2003: PIN-ul nou are 8–16 cifre. Tokenul nu spune câte încercări au rămas.",
+        "en": "ePass2003: the new PIN has 8–16 digits. The token does not say how many attempts are left.",
+        "ru": "ePass2003: новый PIN содержит 8–16 цифр. Токен не сообщает, сколько попыток осталось."
       }
     },
     {
       "platform": "linux",
       "key": "token_pin_change_help_safenet",
       "translations": {
-        "ro": "Pentru SafeNet, confirmă rolul PIN-ului folosit de certificat înainte de a-l schimba: PIN utilizator sau PIN de semnare.",
-        "en": "For SafeNet, confirm which PIN role your certificate uses before changing it: user PIN or signature PIN.",
-        "ru": "Для SafeNet перед изменением уточните, какую роль PIN-кода использует сертификат: PIN-код пользователя или подписи."
+        "ro": "SafeNet: aici se schimbă doar PIN-ul utilizatorului (8–16 cifre). PIN-ul de semnare nu poate fi schimbat aici.",
+        "en": "SafeNet: only the user PIN can be changed here (8–16 digits). The signature PIN cannot be changed here.",
+        "ru": "SafeNet: здесь можно изменить только PIN пользователя (8–16 цифр). PIN подписи здесь изменить нельзя."
       }
     },
     {
       "platform": "linux",
       "key": "token_pin_change_help_safenet_user",
       "translations": {
-        "ro": "Acest certificat folosește PIN-ul utilizatorului SafeNet. Urmează instrucțiunile emitentului pentru schimbarea acestui PIN.",
-        "en": "This certificate uses the SafeNet user PIN. Follow your issuer’s instructions for changing that PIN.",
-        "ru": "Этот сертификат использует PIN-код пользователя SafeNet. Следуйте инструкциям поставщика по изменению этого PIN-кода."
+        "ro": "Acest certificat folosește PIN-ul utilizatorului SafeNet. Îl poți schimba aici (8–16 cifre).",
+        "en": "This certificate uses the SafeNet user PIN. You can change it here (8–16 digits).",
+        "ru": "Этот сертификат использует PIN пользователя SafeNet. Его можно изменить здесь (8–16 цифр)."
       }
     },
     {
       "platform": "linux",
       "key": "token_pin_change_help_safenet_signature",
       "translations": {
-        "ro": "Acest certificat folosește PIN-ul de semnare SafeNet. Urmează instrucțiunile emitentului pentru schimbarea acestui PIN.",
-        "en": "This certificate uses the SafeNet signature PIN. Follow your issuer’s instructions for changing that PIN.",
-        "ru": "Этот сертификат использует PIN-код подписи SafeNet. Следуйте инструкциям поставщика по изменению этого PIN-кода."
+        "ro": "Acest certificat folosește PIN-ul de semnare SafeNet, care nu poate fi schimbat aici. Urmează instrucțiunile emitentului.",
+        "en": "This certificate uses the SafeNet signature PIN, which cannot be changed here. Follow your issuer’s instructions.",
+        "ru": "Этот сертификат использует PIN подписи SafeNet, который нельзя изменить здесь. Следуйте инструкциям поставщика."
       }
     },
     {
@@ -23023,9 +23014,9 @@
       "platform": "linux",
       "key": "token_pin_change_help_saved",
       "translations": {
-        "ro": "După schimbare, șterge intrările afectate din Preferințe → Carduri și dispozitive → Tokenuri USB → PIN-uri de token salvate. Fă acest lucru pe fiecare dispozitiv unde ai salvat PIN-ul. Introdu noul PIN când semnezi și salvează-l din nou dacă dorești.",
-        "en": "After the change, remove affected entries in Preferences → Cards and devices → USB tokens → Saved token PINs. Do this on every device where you saved the PIN. Enter the new PIN when signing and save it again if you choose.",
-        "ru": "После изменения откройте Параметры → Карты и устройства → USB-токены → Сохранённые PIN-коды токенов и удалите затронутые записи. Сделайте это на каждом устройстве, где вы сохраняли PIN-код. При подписании введите новый PIN-код и при желании сохраните его снова."
+        "ro": "La schimbare, PIN-ul salvat pe acest dispozitiv este șters. Îl poți salva din nou după schimbare. Pe celelalte dispozitive, șterge PIN-ul vechi din Preferințe → Tokenuri USB.",
+        "en": "A change deletes the PIN saved on this device. You can save the new one afterwards. On other devices, delete the old PIN in Preferences → USB tokens.",
+        "ru": "При изменении сохранённый на этом устройстве PIN удаляется. Затем можно сохранить новый. На других устройствах удалите старый PIN в разделе Параметры → USB-токены."
       }
     },
     {
@@ -23059,9 +23050,9 @@
       "platform": "linux",
       "key": "token_saved_pins_empty",
       "translations": {
-        "ro": "Nu există PIN-uri de token salvate. Salvează un PIN după o semnare sau autentificare reușită.",
-        "en": "No saved token PINs. Save a PIN after successful signing or sign-in.",
-        "ru": "Нет сохранённых PIN-кодов токенов. Сохраните PIN-код после успешной подписи или входа."
+        "ro": "Niciun PIN de token salvat. Îl poți salva când semnezi sau te autentifici cu tokenul.",
+        "en": "No saved token PINs yet. You can save one when you sign or log in with a token.",
+        "ru": "Сохранённых PIN токенов пока нет. PIN можно сохранить при подписи или входе с токеном."
       }
     },
     {
@@ -23086,18 +23077,18 @@
       "platform": "linux",
       "key": "token_save_on_sign_detail",
       "translations": {
-        "ro": "Salvează acest PIN după o semnătură reușită.",
-        "en": "Save this PIN after a successful signature.",
-        "ru": "Сохраните этот PIN-код после успешного подписания."
+        "ro": "Bifează „Ține minte PIN-ul” la următoarea semnare. PIN-ul se salvează după o semnătură reușită.",
+        "en": "Turn on “Remember PIN” the next time you sign. The PIN is saved after a successful signature.",
+        "ru": "Включите «Запомнить PIN-код» при следующей подписи. PIN сохраняется после успешной подписи."
       }
     },
     {
       "platform": "linux",
       "key": "token_remember_detail",
       "translations": {
-        "ro": "Doar pentru acest certificat, rol PIN și metodă de semnare.",
-        "en": "Only for this certificate, PIN role and signing method.",
-        "ru": "Только для этого сертификата, роли PIN-кода и способа подписи."
+        "ro": "Se păstrează în GNOME Keyring, doar pentru acest certificat și acest PIN.",
+        "en": "Kept in GNOME Keyring, only for this certificate and this PIN.",
+        "ru": "Хранится в GNOME Keyring, только для этого сертификата и этого PIN."
       }
     },
     {
@@ -23197,24 +23188,6 @@
         "ro": "Pentru modelul original eToken 5110 Java. Pentru IDPrime folosește suportul USB integrat.",
         "en": "For the original eToken 5110 Java. For IDPrime, use built-in USB support.",
         "ru": "Для оригинального eToken 5110 Java. Для IDPrime используйте встроенную поддержку USB."
-      }
-    },
-    {
-      "platform": "linux",
-      "key": "token_mpass_sac_title",
-      "translations": {
-        "ro": "MPass cu programul SafeNet instalat",
-        "en": "MPass with installed SafeNet software",
-        "ru": "MPass через установленное ПО SafeNet"
-      }
-    },
-    {
-      "platform": "linux",
-      "key": "token_mpass_sac_detail",
-      "translations": {
-        "ro": "Opțiune separată, dezactivată implicit, pentru autentificarea MPass acceptată cu IDPrime MD 940 și SafeNet Authentication Client aprobat de emitent, deja instalat. Tokenurile USB trebuie activate. Semnarea SafeNet obișnuită rămâne SHA-256. Fiecare autentificare necesită aprobare locală. PIN-ul poate fi salvat în siguranță, separat de PIN-urile SafeNet native.",
-        "en": "Separate option, off by default, for supported MPass sign-in with IDPrime MD 940 and issuer-approved SafeNet Authentication Client already installed. USB tokens must be enabled. Normal SafeNet signing remains SHA-256. Each sign-in needs local approval. Its PIN can be saved securely, separately from native SafeNet PINs.",
-        "ru": "Отдельная опция, по умолчанию выключенная, для поддерживаемого входа в MPass с IDPrime MD 940 и установленным SafeNet Authentication Client, одобренным поставщиком. USB-токены должны быть включены. Обычная подпись SafeNet использует SHA-256. Каждый вход требует локального подтверждения. PIN-код можно безопасно сохранить отдельно от PIN-кодов встроенной поддержки SafeNet."
       }
     },
     {
@@ -23401,72 +23374,72 @@
       "platform": "android",
       "key": "token_settings_detail",
       "translations": {
-        "ro": "Gestionează suportul pentru tokenuri USB și PIN-urile salvate.",
-        "en": "Manage USB token support and saved PINs.",
-        "ru": "Управляйте поддержкой USB-токенов и сохранёнными PIN-кодами."
+        "ro": "Vezi tokenurile, schimbă PIN-ul și gestionează PIN-urile salvate.",
+        "en": "See your tokens, change the PIN and manage saved PINs.",
+        "ru": "Просматривайте токены, меняйте PIN и управляйте сохранёнными PIN-кодами."
       }
     },
     {
       "platform": "android",
       "key": "token_pin_change_help_title",
       "translations": {
-        "ro": "Cum schimbi PIN-ul",
-        "en": "How to change the PIN",
-        "ru": "Как изменить PIN-код"
+        "ro": "Ajutor PIN",
+        "en": "PIN help",
+        "ru": "Справка о PIN"
       }
     },
     {
       "platform": "android",
       "key": "token_pin_change_help_detail",
       "translations": {
-        "ro": "Folosește programul desktop de administrare a tokenului aprobat de emitent și respectă regulile PIN ale emitentului. eSemnBun nu schimbă PIN-urile tokenurilor USB. Schimbarea PIN-ului în aplicație este disponibilă pentru carduri eID compatibile.",
-        "en": "Use the issuer-approved desktop token manager and follow the issuer’s PIN policy. eSemnBun does not change USB token PINs. In-app PIN change is available for supported eID cards.",
-        "ru": "Используйте одобренную поставщиком настольную программу управления токеном и соблюдайте его правила PIN-кодов. eSemnBun не меняет PIN-коды USB-токенов. Изменение PIN-кода в приложении доступно для поддерживаемых eID-карт."
+        "ro": "Conectează tokenul la telefon, apoi alege „Schimbă PIN-ul tokenului USB” din opțiunile lui. PIN-ul nou are 8–16 cifre. Un PIN actual greșit consumă o încercare.",
+        "en": "Connect the token to the phone, then choose “Change USB token PIN” in its options. The new PIN has 8–16 digits. A wrong current PIN uses up one attempt.",
+        "ru": "Подключите токен к телефону и выберите «Изменить PIN USB-токена» в его параметрах. Новый PIN содержит 8–16 цифр. Неверный текущий PIN расходует одну попытку."
       }
     },
     {
       "platform": "android",
       "key": "token_pin_change_help_settings_detail",
       "translations": {
-        "ro": "Folosește programul desktop aprobat de emitent și actualizează PIN-urile salvate pe fiecare dispozitiv.",
-        "en": "Use issuer-approved desktop software and update saved PINs on every device.",
-        "ru": "Используйте одобренную поставщиком настольную программу и обновите сохранённые PIN-коды на каждом устройстве."
+        "ro": "Cum schimbi PIN-ul și ce se întâmplă cu PIN-urile salvate.",
+        "en": "How to change the PIN and what happens to saved PINs.",
+        "ru": "Как изменить PIN и что происходит с сохранёнными PIN-кодами."
       }
     },
     {
       "platform": "android",
       "key": "token_pin_change_help_epass",
       "translations": {
-        "ro": "Pentru ePass2003, urmează instrucțiunile emitentului pentru schimbarea PIN-ului utilizatorului.",
-        "en": "For ePass2003, follow your issuer’s instructions for changing the user PIN.",
-        "ru": "Для ePass2003 следуйте инструкциям поставщика по изменению PIN-кода пользователя."
+        "ro": "ePass2003 folosește un singur PIN pentru toate certificatele sale. Tokenul nu spune câte încercări au rămas.",
+        "en": "ePass2003 uses one PIN for all its certificates. The token does not say how many attempts are left.",
+        "ru": "ePass2003 использует один PIN для всех своих сертификатов. Токен не сообщает, сколько попыток осталось."
       }
     },
     {
       "platform": "android",
       "key": "token_pin_change_help_safenet",
       "translations": {
-        "ro": "Pentru SafeNet, confirmă rolul PIN-ului folosit de certificat înainte de a-l schimba: PIN utilizator sau PIN de semnare.",
-        "en": "For SafeNet, confirm which PIN role your certificate uses before changing it: user PIN or signature PIN.",
-        "ru": "Для SafeNet перед изменением уточните, какую роль PIN-кода использует сертификат: PIN-код пользователя или подписи."
+        "ro": "La SafeNet se poate schimba aici PIN-ul utilizatorului. PIN-ul de semnare se schimbă cu programul emitentului.",
+        "en": "For SafeNet, the user PIN can be changed here. The signature PIN is changed with the issuer’s software.",
+        "ru": "Для SafeNet здесь можно изменить PIN пользователя. PIN подписи меняется в программе поставщика."
       }
     },
     {
       "platform": "android",
       "key": "token_pin_change_help_safenet_user",
       "translations": {
-        "ro": "Acest certificat folosește PIN-ul utilizatorului SafeNet. Urmează instrucțiunile emitentului pentru schimbarea acestui PIN.",
-        "en": "This certificate uses the SafeNet user PIN. Follow your issuer’s instructions for changing that PIN.",
-        "ru": "Этот сертификат использует PIN-код пользователя SafeNet. Следуйте инструкциям поставщика по изменению этого PIN-кода."
+        "ro": "Acest certificat folosește PIN-ul utilizatorului SafeNet, care se poate schimba aici.",
+        "en": "This certificate uses the SafeNet user PIN, which can be changed here.",
+        "ru": "Этот сертификат использует PIN пользователя SafeNet, его можно изменить здесь."
       }
     },
     {
       "platform": "android",
       "key": "token_pin_change_help_safenet_signature",
       "translations": {
-        "ro": "Acest certificat folosește PIN-ul de semnare SafeNet. Urmează instrucțiunile emitentului pentru schimbarea acestui PIN.",
-        "en": "This certificate uses the SafeNet signature PIN. Follow your issuer’s instructions for changing that PIN.",
-        "ru": "Этот сертификат использует PIN-код подписи SafeNet. Следуйте инструкциям поставщика по изменению этого PIN-кода."
+        "ro": "Acest certificat folosește PIN-ul de semnare SafeNet, care nu se poate schimba aici. Folosește programul emitentului.",
+        "en": "This certificate uses the SafeNet signature PIN, which cannot be changed here. Use the issuer’s software.",
+        "ru": "Этот сертификат использует PIN подписи SafeNet, здесь его изменить нельзя. Используйте программу поставщика."
       }
     },
     {
@@ -23482,9 +23455,9 @@
       "platform": "android",
       "key": "token_pin_change_help_saved",
       "translations": {
-        "ro": "După schimbare, șterge intrările afectate din Setări → Carduri și dispozitive → Tokenuri USB → PIN-uri de token salvate. Fă acest lucru pe fiecare dispozitiv unde ai salvat PIN-ul. Introdu noul PIN când semnezi și salvează-l din nou dacă dorești.",
-        "en": "After the change, remove affected entries in Settings → Cards and devices → USB tokens → Saved token PINs. Do this on every device where you saved the PIN. Enter the new PIN when signing and save it again if you choose.",
-        "ru": "После изменения откройте Настройки → Карты и устройства → USB-токены → Сохранённые PIN-коды токенов и удалите затронутые записи. Сделайте это на каждом устройстве, где вы сохраняли PIN-код. При подписании введите новый PIN-код и при желании сохраните его снова."
+        "ro": "PIN-ul salvat pe acest telefon este șters înainte de schimbare. După schimbare poți salva PIN-ul nou. Pe alte dispozitive, șterge PIN-ul vechi salvat.",
+        "en": "The PIN saved on this phone is removed before the change. Afterwards you can save the new PIN. On other devices, delete the old saved PIN.",
+        "ru": "PIN, сохранённый на этом телефоне, удаляется перед изменением. После изменения можно сохранить новый PIN. На других устройствах удалите старый сохранённый PIN."
       }
     },
     {
@@ -23503,24 +23476,6 @@
         "ro": "Suport pentru tokenuri USB",
         "en": "USB token support",
         "ru": "Поддержка USB-токенов"
-      }
-    },
-    {
-      "platform": "android",
-      "key": "token_saved_pins_title",
-      "translations": {
-        "ro": "PIN-uri de token salvate",
-        "en": "Saved token PINs",
-        "ru": "Сохранённые PIN-коды токенов"
-      }
-    },
-    {
-      "platform": "android",
-      "key": "token_saved_pins_empty",
-      "translations": {
-        "ro": "Nu există PIN-uri de token salvate. Salvează un PIN după o semnare reușită.",
-        "en": "No saved token PINs. Save a PIN after successful signing.",
-        "ru": "Нет сохранённых PIN-кодов токенов. Сохраните PIN-код после успешного подписания."
       }
     },
     {
@@ -23662,9 +23617,9 @@
       "platform": "android",
       "key": "token_mpass_mobile_unsupported",
       "translations": {
-        "ro": "MPass solicită o metodă de semnare pe care acest token SafeNet nu o poate folosi în aplicația mobilă. Nu a fost trimis niciun PIN. Alege o altă metodă de autentificare MPass.",
-        "en": "MPass requests a signing method this SafeNet token cannot use in the mobile app. No PIN was sent. Choose another MPass login method.",
-        "ru": "MPass запрашивает способ подписи, который этот токен SafeNet не может использовать в мобильном приложении. PIN-код не отправлялся. Выберите другой способ входа в MPass."
+        "ro": "Autentificarea MPass funcționează doar cu certificatul SafeNet care folosește PIN-ul utilizatorului. Nu a fost trimis niciun PIN. Alege alt certificat sau altă metodă MPass.",
+        "en": "MPass sign-in works only with the SafeNet certificate that uses the user PIN. No PIN was sent. Choose another certificate or another MPass method.",
+        "ru": "Вход в MPass работает только с сертификатом SafeNet, который использует PIN пользователя. PIN не отправлялся. Выберите другой сертификат или другой способ входа в MPass."
       }
     },
     {
@@ -23734,63 +23689,63 @@
       "platform": "windows",
       "key": "Token_PinChangeHelpTitle",
       "translations": {
-        "ro": "Cum schimbi PIN-ul",
-        "en": "How to change the PIN",
-        "ru": "Как изменить PIN-код"
+        "ro": "Ajutor pentru PIN",
+        "en": "PIN help",
+        "ru": "Справка о PIN"
       }
     },
     {
       "platform": "windows",
       "key": "Token_PinChangeHelpDetail",
       "translations": {
-        "ro": "Folosește programul desktop de administrare a tokenului aprobat de emitent și respectă regulile PIN ale emitentului. eSemnBun nu schimbă PIN-urile tokenurilor USB. Schimbarea PIN-ului în aplicație este disponibilă pentru carduri eID compatibile.",
-        "en": "Use the issuer-approved desktop token manager and follow the issuer’s PIN policy. eSemnBun does not change USB token PINs. In-app PIN change is available for supported eID cards.",
-        "ru": "Используйте одобренную поставщиком настольную программу управления токеном и соблюдайте его правила PIN-кодов. eSemnBun не меняет PIN-коды USB-токенов. Изменение PIN-кода в приложении доступно для поддерживаемых eID-карт."
+        "ro": "Poți schimba aici PIN-ul de utilizator al unui token ePass2003 sau SafeNet conectat la acest computer. Respectă regulile emitentului pentru PIN.",
+        "en": "You can change the user PIN of an ePass2003 or SafeNet token connected to this computer. Follow your issuer’s PIN policy.",
+        "ru": "Здесь можно изменить PIN пользователя токена ePass2003 или SafeNet, подключённого к этому компьютеру. Соблюдайте правила издателя для PIN."
       }
     },
     {
       "platform": "windows",
       "key": "Token_PinChangeHelpSettingsDetail",
       "translations": {
-        "ro": "Folosește programul desktop aprobat de emitent și actualizează PIN-urile salvate pe fiecare dispozitiv.",
-        "en": "Use issuer-approved desktop software and update saved PINs on every device.",
-        "ru": "Используйте одобренную поставщиком настольную программу и обновите сохранённые PIN-коды на каждом устройстве."
+        "ro": "Ce poți schimba aici și ce rămâne la emitent.",
+        "en": "What you can change here and what stays with the issuer.",
+        "ru": "Что можно изменить здесь, а что остаётся за издателем."
       }
     },
     {
       "platform": "windows",
       "key": "Token_PinChangeHelpEpass",
       "translations": {
-        "ro": "Pentru ePass2003, urmează instrucțiunile emitentului pentru schimbarea PIN-ului utilizatorului.",
-        "en": "For ePass2003, follow your issuer’s instructions for changing the user PIN.",
-        "ru": "Для ePass2003 следуйте инструкциям поставщика по изменению PIN-кода пользователя."
+        "ro": "ePass2003: PIN-ul nou are 8–16 cifre. Tokenul nu spune câte încercări au rămas.",
+        "en": "ePass2003: the new PIN has 8–16 digits. The token does not say how many attempts are left.",
+        "ru": "ePass2003: новый PIN содержит 8–16 цифр. Токен не сообщает, сколько попыток осталось."
       }
     },
     {
       "platform": "windows",
       "key": "Token_PinChangeHelpSafenet",
       "translations": {
-        "ro": "Pentru SafeNet, confirmă rolul PIN-ului folosit de certificat înainte de a-l schimba: PIN utilizator sau PIN de semnare.",
-        "en": "For SafeNet, confirm which PIN role your certificate uses before changing it: user PIN or signature PIN.",
-        "ru": "Для SafeNet перед изменением уточните, какую роль PIN-кода использует сертификат: PIN-код пользователя или подписи."
+        "ro": "SafeNet: aici se schimbă PIN-ul de utilizator, cu 8–16 cifre. PIN-ul de semnătură se schimbă doar cu programul emitentului.",
+        "en": "SafeNet: the user PIN can be changed here, 8–16 digits. The signature PIN is changed only with the issuer’s software.",
+        "ru": "SafeNet: здесь меняется PIN пользователя, 8–16 цифр. PIN подписи меняется только программой издателя."
       }
     },
     {
       "platform": "windows",
       "key": "Token_PinChangeHelpSafenetUser",
       "translations": {
-        "ro": "Acest certificat folosește PIN-ul utilizatorului SafeNet. Urmează instrucțiunile emitentului pentru schimbarea acestui PIN.",
-        "en": "This certificate uses the SafeNet user PIN. Follow your issuer’s instructions for changing that PIN.",
-        "ru": "Этот сертификат использует PIN-код пользователя SafeNet. Следуйте инструкциям поставщика по изменению этого PIN-кода."
+        "ro": "Acest certificat folosește PIN-ul de utilizator SafeNet, care se poate schimba aici.",
+        "en": "This certificate uses the SafeNet user PIN, which can be changed here.",
+        "ru": "Этот сертификат использует PIN пользователя SafeNet, его можно изменить здесь."
       }
     },
     {
       "platform": "windows",
       "key": "Token_PinChangeHelpSafenetSignature",
       "translations": {
-        "ro": "Acest certificat folosește PIN-ul de semnare SafeNet. Urmează instrucțiunile emitentului pentru schimbarea acestui PIN.",
-        "en": "This certificate uses the SafeNet signature PIN. Follow your issuer’s instructions for changing that PIN.",
-        "ru": "Этот сертификат использует PIN-код подписи SafeNet. Следуйте инструкциям поставщика по изменению этого PIN-кода."
+        "ro": "Acest certificat folosește PIN-ul de semnătură SafeNet. Se schimbă doar cu programul emitentului.",
+        "en": "This certificate uses the SafeNet signature PIN. It is changed only with the issuer’s software.",
+        "ru": "Этот сертификат использует PIN подписи SafeNet. Он меняется только программой издателя."
       }
     },
     {
@@ -23806,18 +23761,18 @@
       "platform": "windows",
       "key": "Token_PinChangeHelpSaved",
       "translations": {
-        "ro": "După schimbare, șterge intrările afectate din Setări → Carduri și dispozitive → Tokenuri USB → PIN-uri de token salvate. Fă acest lucru pe fiecare dispozitiv unde ai salvat PIN-ul. Introdu noul PIN când semnezi și salvează-l din nou dacă dorești.",
-        "en": "After the change, remove affected entries in Settings → Cards and devices → USB tokens → Saved token PINs. Do this on every device where you saved the PIN. Enter the new PIN when signing and save it again if you choose.",
-        "ru": "После изменения откройте Настройки → Карты и устройства → USB-токены → Сохранённые PIN-коды токенов и удалите затронутые записи. Сделайте это на каждом устройстве, где вы сохраняли PIN-код. При подписании введите новый PIN-код и при желании сохраните его снова."
+        "ro": "PIN-ul salvat pe acest computer se șterge înainte de schimbare. Îl poți salva pe cel nou după aceea. Șterge-l și de pe celelalte dispozitive unde l-ai salvat.",
+        "en": "The PIN saved on this computer is deleted before the change. You can save the new one afterwards. Delete it on other devices where you saved it too.",
+        "ru": "PIN, сохранённый на этом компьютере, удаляется перед изменением. Новый можно сохранить после. Удалите его и на других устройствах, где он сохранён."
       }
     },
     {
       "platform": "windows",
       "key": "Token_ManageSavedPins",
       "translations": {
-        "ro": "Gestionează PIN-urile de token salvate",
-        "en": "Manage saved token PINs",
-        "ru": "Управление сохранёнными PIN-кодами токенов"
+        "ro": "Tokenuri și PIN-uri salvate",
+        "en": "Tokens and saved PINs",
+        "ru": "Токены и сохранённые PIN"
       }
     },
     {
@@ -23833,18 +23788,18 @@
       "platform": "windows",
       "key": "Token_SavedPinsTitle",
       "translations": {
-        "ro": "PIN-uri de token salvate",
-        "en": "Saved token PINs",
-        "ru": "Сохранённые PIN-коды токенов"
+        "ro": "Tokenuri USB și PIN-uri salvate",
+        "en": "USB tokens and saved PINs",
+        "ru": "USB-токены и сохранённые PIN"
       }
     },
     {
       "platform": "windows",
       "key": "Token_SavedPinsEmpty",
       "translations": {
-        "ro": "Nu există PIN-uri de token salvate. Salvează un PIN după o semnare reușită.",
-        "en": "No saved token PINs. Save a PIN after successful signing.",
-        "ru": "Нет сохранённых PIN-кодов токенов. Сохраните PIN-код после успешного подписания."
+        "ro": "Niciun token USB încă. Conectează un token și îl vei vedea aici; PIN-ul lui se poate salva după o semnătură reușită.",
+        "en": "No USB tokens yet. Connect one to see it here; its PIN can be saved after a successful signature.",
+        "ru": "Пока нет USB-токенов. Подключите токен, и он появится здесь; его PIN можно сохранить после успешной подписи."
       }
     },
     {
@@ -23959,18 +23914,18 @@
       "platform": "windows",
       "key": "Token_MpassSacTitle",
       "translations": {
-        "ro": "MPass cu programul SafeNet instalat",
-        "en": "MPass with installed SafeNet software",
-        "ru": "MPass через установленное ПО SafeNet"
+        "ro": "Autentificare MPass cu SafeNet",
+        "en": "MPass login with SafeNet",
+        "ru": "Вход в MPass с SafeNet"
       }
     },
     {
       "platform": "windows",
       "key": "Token_MpassSacDetail",
       "translations": {
-        "ro": "Pentru autentificarea în MPass cu un IDPrime MD 940 compatibil, instalează SafeNet Authentication Client recomandat de emitent și activează tokenurile USB. Poți salva separat PIN-ul clientului după o semnătură verificată. Fiecare autentificare necesită în continuare confirmare și deblocare protejată. Semnarea PDF rămâne nativă.",
-        "en": "To sign in to MPass with a supported IDPrime MD 940, install the SafeNet Authentication Client recommended by your issuer and enable USB tokens. You can save the client PIN separately after a verified signature. Each sign-in still needs approval and protected unlocking. PDF signing stays native.",
-        "ru": "Для входа в MPass с поддерживаемым IDPrime MD 940 установите SafeNet Authentication Client, рекомендованный издателем, и включите USB-токены. PIN-код клиента можно сохранить отдельно после проверенной подписи. Каждый вход по-прежнему требует подтверждения и защищённой разблокировки. Подписание PDF остаётся встроенным."
+        "ro": "Funcționează fără alt program. Se folosește doar pentru autentificarea MPass, iar fiecare autentificare cere aprobarea ta.",
+        "en": "Works without other software. Used only for the MPass sign-in, and each sign-in needs your approval.",
+        "ru": "Работает без другой программы. Используется только для входа в MPass, и каждый вход требует вашего согласия."
       }
     },
     {
@@ -26363,7 +26318,7 @@
       "key": "card_pin_remove",
       "translations": {
         "ro": "Șterge PIN-ul salvat",
-        "en": "Remove saved PIN",
+        "en": "Delete saved PIN",
         "ru": "Удалить сохранённый ПИН"
       }
     },
@@ -32302,9 +32257,9 @@
       "platform": "windows",
       "key": "Token_PinSaveHint",
       "translations": {
-        "ro": "Introdu PIN-ul existent al acestui token. Se salvează doar pe acest dispozitiv, după o semnătură verificată, și necesită Windows Hello la semnare. Această acțiune nu schimbă PIN-ul tokenului.",
-        "en": "Enter this token’s existing PIN. It is saved on this device only after a verified signature and requires Windows Hello when signing. This does not change the token PIN.",
-        "ru": "Введите существующий PIN-код этого токена. Он сохраняется только на этом устройстве после проверенной подписи и требует Windows Hello при подписании. Это не изменяет PIN-код токена."
+        "ro": "Se păstrează pe acest dispozitiv, protejat de Windows Hello, după ce tokenul acceptă PIN-ul.",
+        "en": "Kept on this device, protected by Windows Hello, once the token accepts the PIN.",
+        "ru": "Хранится на этом устройстве под защитой Windows Hello, когда токен примет PIN."
       }
     },
     {
@@ -32542,39 +32497,309 @@
       }
     },
     {
-      "platform": "apple",
-      "key": "token_pin_change_not_implemented",
+      "platform": "linux",
+      "key": "token_change_pin",
       "translations": {
-        "ro": "Schimbă PIN-ul — Neimplementat",
-        "en": "Change PIN — Not implemented",
-        "ru": "Изменить PIN — Не реализовано"
-      }
-    },
-    {
-      "platform": "android",
-      "key": "token_pin_change_not_implemented",
-      "translations": {
-        "ro": "Schimbă PIN-ul — Neimplementat",
-        "en": "Change PIN — Not implemented",
-        "ru": "Изменить PIN — Не реализовано"
+        "ro": "Schimbă PIN-ul tokenului USB",
+        "en": "Change USB token PIN",
+        "ru": "Изменить PIN USB-токена"
       }
     },
     {
       "platform": "linux",
-      "key": "token_pin_change_not_implemented",
+      "key": "token_new_pin_with_puk_stub",
       "translations": {
-        "ro": "Schimbă PIN-ul — Neimplementat",
-        "en": "Change PIN — Not implemented",
-        "ru": "Изменить PIN — Не реализовано"
+        "ro": "PIN nou cu PUK — Neimplementat",
+        "en": "New PIN with PUK — Not implemented",
+        "ru": "Новый PIN с PUK — Не реализовано"
       }
     },
     {
-      "platform": "windows",
-      "key": "Token_PinChangeNotImplemented",
+      "platform": "linux",
+      "key": "token_save_pin_menu",
       "translations": {
-        "ro": "Schimbă PIN-ul — Neimplementat",
-        "en": "Change PIN — Not implemented",
-        "ru": "Изменить PIN — Не реализовано"
+        "ro": "Salvează PIN-ul…",
+        "en": "Save PIN…",
+        "ru": "Сохранить PIN…"
+      }
+    },
+    {
+      "platform": "linux",
+      "key": "token_pin_help",
+      "translations": {
+        "ro": "Ajutor pentru PIN",
+        "en": "PIN help",
+        "ru": "Справка о PIN"
+      }
+    },
+    {
+      "platform": "linux",
+      "key": "token_change_signature_refused",
+      "translations": {
+        "ro": "PIN-ul de semnare nu poate fi schimbat aici",
+        "en": "The signature PIN cannot be changed here",
+        "ru": "PIN подписи нельзя изменить здесь"
+      }
+    },
+    {
+      "platform": "linux",
+      "key": "token_change_connect",
+      "translations": {
+        "ro": "Conectează tokenul ca să-i schimbi PIN-ul",
+        "en": "Connect the token to change its PIN",
+        "ru": "Подключите токен, чтобы изменить его PIN"
+      }
+    },
+    {
+      "platform": "linux",
+      "key": "token_change_current",
+      "translations": {
+        "ro": "PIN-ul actual",
+        "en": "Current PIN",
+        "ru": "Текущий PIN"
+      }
+    },
+    {
+      "platform": "linux",
+      "key": "token_change_new",
+      "translations": {
+        "ro": "PIN-ul nou",
+        "en": "New PIN",
+        "ru": "Новый PIN"
+      }
+    },
+    {
+      "platform": "linux",
+      "key": "token_change_repeat",
+      "translations": {
+        "ro": "Repetă PIN-ul nou",
+        "en": "Repeat the new PIN",
+        "ru": "Повторите новый PIN"
+      }
+    },
+    {
+      "platform": "linux",
+      "key": "token_change_scope",
+      "translations": {
+        "ro": "Se schimbă pentru toate certificatele de pe acest token care folosesc acest PIN. PIN-ul se trimite o singură dată.",
+        "en": "Every certificate that uses this PIN on this token changes with it. The PIN is sent once.",
+        "ru": "Изменение коснётся всех сертификатов на этом токене, которые используют этот PIN. PIN отправляется один раз."
+      }
+    },
+    {
+      "platform": "linux",
+      "key": "token_change_check_length",
+      "translations": {
+        "ro": "8–16 cifre",
+        "en": "8–16 digits",
+        "ru": "8–16 цифр"
+      }
+    },
+    {
+      "platform": "linux",
+      "key": "token_change_check_different",
+      "translations": {
+        "ro": "Diferit de PIN-ul actual",
+        "en": "Different from the current PIN",
+        "ru": "Отличается от текущего PIN"
+      }
+    },
+    {
+      "platform": "linux",
+      "key": "token_change_check_match",
+      "translations": {
+        "ro": "Cele două introduceri coincid",
+        "en": "Both entries match",
+        "ru": "Оба ввода совпадают"
+      }
+    },
+    {
+      "platform": "linux",
+      "key": "token_change_limit",
+      "translations": {
+        "ro": "Cel mult %1$s încercări; tokenul nu spune câte au rămas",
+        "en": "Up to %1$s attempts; the token does not say how many are left",
+        "ru": "Не более %1$s попыток; токен не сообщает, сколько осталось"
+      }
+    },
+    {
+      "platform": "linux",
+      "key": "token_change_low",
+      "translations": {
+        "ro": "Au rămas prea puține încercări ca să schimbi PIN-ul în siguranță. Nu se trimite nimic.",
+        "en": "Too few attempts are left to change the PIN safely. Nothing is sent.",
+        "ru": "Осталось слишком мало попыток, чтобы безопасно изменить PIN. Ничего не отправляется."
+      }
+    },
+    {
+      "platform": "linux",
+      "key": "token_change_step_token",
+      "translations": {
+        "ro": "Se verifică tokenul…",
+        "en": "Checking the token…",
+        "ru": "Проверка токена…"
+      }
+    },
+    {
+      "platform": "linux",
+      "key": "token_change_step_changing",
+      "translations": {
+        "ro": "Se schimbă PIN-ul. Nu scoate tokenul.",
+        "en": "Changing the PIN. Do not remove the token.",
+        "ru": "PIN изменяется. Не извлекайте токен."
+      }
+    },
+    {
+      "platform": "linux",
+      "key": "token_change_postcheck",
+      "translations": {
+        "ro": "Tokenul nu a răspuns la ultima verificare. Folosește PIN-ul nou.",
+        "en": "The token did not answer the last check. Use the new PIN.",
+        "ru": "Токен не ответил на последнюю проверку. Используйте новый PIN."
+      }
+    },
+    {
+      "platform": "linux",
+      "key": "token_change_wrong",
+      "translations": {
+        "ro": "PIN actual incorect. Nu s-a schimbat nimic.",
+        "en": "Incorrect current PIN. Nothing was changed.",
+        "ru": "Неверный текущий PIN. Ничего не изменено."
+      }
+    },
+    {
+      "platform": "linux",
+      "key": "token_change_blocked",
+      "translations": {
+        "ro": "PIN-ul este blocat. Nu s-a schimbat nimic. Contactează emitentul tokenului.",
+        "en": "The PIN is blocked. Nothing was changed. Contact the token’s issuer.",
+        "ru": "PIN заблокирован. Ничего не изменено. Обратитесь к поставщику токена."
+      }
+    },
+    {
+      "platform": "linux",
+      "key": "token_change_unknown",
+      "translations": {
+        "ro": "Nu se știe dacă PIN-ul s-a schimbat. Oprește-te și verifică tokenul înainte de altă încercare.",
+        "en": "It is not known whether the PIN changed. Stop and check the token before another attempt.",
+        "ru": "Неизвестно, изменился ли PIN. Остановитесь и проверьте токен перед новой попыткой."
+      }
+    },
+    {
+      "platform": "linux",
+      "key": "token_change_refused",
+      "translations": {
+        "ro": "Tokenul a refuzat PIN-ul nou. Nu s-a schimbat nimic.",
+        "en": "The token refused the new PIN. Nothing was changed.",
+        "ru": "Токен отклонил новый PIN. Ничего не изменено."
+      }
+    },
+    {
+      "platform": "linux",
+      "key": "token_change_stopped",
+      "translations": {
+        "ro": "Oprit înainte de schimbare. PIN-ul a rămas același.",
+        "en": "Stopped before the change. The PIN is still the same.",
+        "ru": "Остановлено до изменения. PIN остался прежним."
+      }
+    },
+    {
+      "platform": "linux",
+      "key": "token_change_unverified",
+      "translations": {
+        "ro": "Tokenul nu a putut fi verificat. PIN-ul nu a fost trimis.",
+        "en": "The token could not be checked. The PIN was not sent.",
+        "ru": "Не удалось проверить токен. PIN не отправлен."
+      }
+    },
+    {
+      "platform": "linux",
+      "key": "token_change_unsupported",
+      "translations": {
+        "ro": "PIN-ul acestui model de token nu poate fi schimbat aici. PIN-ul nu a fost trimis.",
+        "en": "The PIN of this token model cannot be changed here. The PIN was not sent.",
+        "ru": "PIN этой модели токена нельзя изменить здесь. PIN не отправлен."
+      }
+    },
+    {
+      "platform": "linux",
+      "key": "token_change_current_format",
+      "translations": {
+        "ro": "PIN-ul actual nu are formatul acestui token. PIN-ul nu a fost trimis.",
+        "en": "The current PIN does not have this token’s format. The PIN was not sent.",
+        "ru": "Текущий PIN не соответствует формату этого токена. PIN не отправлен."
+      }
+    },
+    {
+      "platform": "linux",
+      "key": "token_change_saved_kept",
+      "translations": {
+        "ro": "PIN-ul salvat nu a putut fi șters, așa că nu s-a trimis nimic tokenului.",
+        "en": "The saved PIN could not be deleted, so nothing was sent to the token.",
+        "ru": "Не удалось удалить сохранённый PIN, поэтому токену ничего не отправлено."
+      }
+    },
+    {
+      "platform": "linux",
+      "key": "token_change_save_new",
+      "translations": {
+        "ro": "Salvează PIN-ul nou pe acest dispozitiv",
+        "en": "Save the new PIN on this device",
+        "ru": "Сохранить новый PIN на этом устройстве"
+      }
+    },
+    {
+      "platform": "linux",
+      "key": "token_status_connected",
+      "translations": {
+        "ro": "Conectat",
+        "en": "Connected",
+        "ru": "Подключён"
+      }
+    },
+    {
+      "platform": "linux",
+      "key": "token_pin_saved",
+      "translations": {
+        "ro": "PIN salvat",
+        "en": "PIN saved",
+        "ru": "PIN сохранён"
+      }
+    },
+    {
+      "platform": "linux",
+      "key": "token_row_details",
+      "translations": {
+        "ro": "Amprentă și stocare",
+        "en": "Fingerprint and storage",
+        "ru": "Отпечаток и хранение"
+      }
+    },
+    {
+      "platform": "linux",
+      "key": "pin_hide",
+      "translations": {
+        "ro": "Ascunde",
+        "en": "Hide",
+        "ru": "Скрыть"
+      }
+    },
+    {
+      "platform": "linux",
+      "key": "token_mpass_title",
+      "translations": {
+        "ro": "Autentificare MPass cu SafeNet",
+        "en": "MPass login with SafeNet",
+        "ru": "Вход в MPass с SafeNet"
+      }
+    },
+    {
+      "platform": "linux",
+      "key": "token_mpass_detail",
+      "translations": {
+        "ro": "Funcționează fără alte programe, doar pentru autentificarea MPass.",
+        "en": "Works without other software, only for the MPass sign-in.",
+        "ru": "Работает без других программ, только для входа в MPass."
       }
     },
     {
@@ -32641,12 +32866,480 @@
       }
     },
     {
-      "platform": "android",
-      "key": "token_pin_scope_native",
+      "platform": "apple",
+      "key": "token_change_pin",
       "translations": {
-        "en": "Built-in signing",
-        "ro": "Semnare integrată",
-        "ru": "Встроенное подписание"
+        "ro": "Schimbă PIN-ul tokenului USB",
+        "en": "Change USB token PIN",
+        "ru": "Изменить PIN USB-токена"
+      }
+    },
+    {
+      "platform": "apple",
+      "key": "pin_new_with_puk_stub",
+      "translations": {
+        "ro": "PIN nou cu PUK — Neimplementat",
+        "en": "New PIN with PUK — Not implemented",
+        "ru": "Новый PIN с PUK — Не реализовано"
+      }
+    },
+    {
+      "platform": "apple",
+      "key": "token_save_pin",
+      "translations": {
+        "ro": "Salvează PIN-ul",
+        "en": "Save PIN",
+        "ru": "Сохранить PIN"
+      }
+    },
+    {
+      "platform": "apple",
+      "key": "token_delete_saved_pin",
+      "translations": {
+        "ro": "Șterge PIN-ul salvat",
+        "en": "Delete saved PIN",
+        "ru": "Удалить сохранённый PIN"
+      }
+    },
+    {
+      "platform": "apple",
+      "key": "token_pin_help",
+      "translations": {
+        "ro": "Ajutor pentru PIN",
+        "en": "PIN help",
+        "ru": "Справка о PIN"
+      }
+    },
+    {
+      "platform": "apple",
+      "key": "pin_show",
+      "translations": {
+        "ro": "Arată",
+        "en": "Show",
+        "ru": "Показать"
+      }
+    },
+    {
+      "platform": "apple",
+      "key": "pin_hide",
+      "translations": {
+        "ro": "Ascunde",
+        "en": "Hide",
+        "ru": "Скрыть"
+      }
+    },
+    {
+      "platform": "apple",
+      "key": "token_pin_saved",
+      "translations": {
+        "ro": "PIN salvat",
+        "en": "PIN saved",
+        "ru": "PIN сохранён"
+      }
+    },
+    {
+      "platform": "apple",
+      "key": "token_connected",
+      "translations": {
+        "ro": "Conectat",
+        "en": "Connected",
+        "ru": "Подключён"
+      }
+    },
+    {
+      "platform": "apple",
+      "key": "token_connect_to_change",
+      "translations": {
+        "ro": "Conectează tokenul ca să-i schimbi PIN-ul",
+        "en": "Connect the token to change its PIN",
+        "ru": "Подключите токен, чтобы изменить его PIN"
+      }
+    },
+    {
+      "platform": "apple",
+      "key": "token_signature_pin_fixed",
+      "translations": {
+        "ro": "PIN-ul de semnare nu poate fi schimbat aici",
+        "en": "The signature PIN cannot be changed here",
+        "ru": "PIN подписи нельзя изменить здесь"
+      }
+    },
+    {
+      "platform": "apple",
+      "key": "token_attempts_up_to",
+      "translations": {
+        "ro": "Până la %lld încercări; tokenul nu spune câte au rămas",
+        "en": "Up to %lld attempts; the token does not say how many are left",
+        "ru": "До %lld попыток; токен не сообщает, сколько осталось"
+      }
+    },
+    {
+      "platform": "apple",
+      "key": "token_attempts_low",
+      "translations": {
+        "ro": "Au rămas prea puține încercări ca să schimbi PIN-ul în siguranță.",
+        "en": "Too few attempts are left to change the PIN safely.",
+        "ru": "Осталось слишком мало попыток, чтобы безопасно изменить PIN."
+      }
+    },
+    {
+      "platform": "apple",
+      "key": "token_change_note",
+      "translations": {
+        "ro": "Se schimbă pentru toate certificatele de pe acest token care folosesc PIN-ul. PIN-ul este trimis o singură dată.",
+        "en": "Every certificate that uses this PIN on this token changes with it. The PIN is sent once.",
+        "ru": "PIN изменится для всех сертификатов на этом токене, которые его используют. PIN отправляется один раз."
+      }
+    },
+    {
+      "platform": "apple",
+      "key": "token_change_current",
+      "translations": {
+        "ro": "PIN actual",
+        "en": "Current PIN",
+        "ru": "Текущий PIN"
+      }
+    },
+    {
+      "platform": "apple",
+      "key": "token_change_new",
+      "translations": {
+        "ro": "PIN nou",
+        "en": "New PIN",
+        "ru": "Новый PIN"
+      }
+    },
+    {
+      "platform": "apple",
+      "key": "token_change_repeat",
+      "translations": {
+        "ro": "Repetă PIN-ul nou",
+        "en": "Repeat the new PIN",
+        "ru": "Повторите новый PIN"
+      }
+    },
+    {
+      "platform": "apple",
+      "key": "pin_rule_length_token",
+      "translations": {
+        "ro": "8–16 cifre",
+        "en": "8–16 digits",
+        "ru": "8–16 цифр"
+      }
+    },
+    {
+      "platform": "apple",
+      "key": "pin_rule_length_card",
+      "translations": {
+        "ro": "8 cifre",
+        "en": "8 digits",
+        "ru": "8 цифр"
+      }
+    },
+    {
+      "platform": "apple",
+      "key": "pin_rule_different",
+      "translations": {
+        "ro": "Diferit de PIN-ul actual",
+        "en": "Different from the current PIN",
+        "ru": "Отличается от текущего PIN"
+      }
+    },
+    {
+      "platform": "apple",
+      "key": "pin_rule_match",
+      "translations": {
+        "ro": "PIN-ul nou este repetat identic",
+        "en": "Both entries of the new PIN match",
+        "ru": "Оба ввода нового PIN совпадают"
+      }
+    },
+    {
+      "platform": "apple",
+      "key": "pin_rule_met",
+      "translations": {
+        "ro": "îndeplinit",
+        "en": "met",
+        "ru": "выполнено"
+      }
+    },
+    {
+      "platform": "apple",
+      "key": "pin_rule_unmet",
+      "translations": {
+        "ro": "neîndeplinit",
+        "en": "not met",
+        "ru": "не выполнено"
+      }
+    },
+    {
+      "platform": "apple",
+      "key": "token_change_step_card",
+      "translations": {
+        "ro": "Se verifică tokenul…",
+        "en": "Checking the token…",
+        "ru": "Проверка токена…"
+      }
+    },
+    {
+      "platform": "apple",
+      "key": "token_change_step_status",
+      "translations": {
+        "ro": "Se citește starea PIN-ului…",
+        "en": "Reading the PIN status…",
+        "ru": "Чтение состояния PIN…"
+      }
+    },
+    {
+      "platform": "apple",
+      "key": "token_change_step_changing",
+      "translations": {
+        "ro": "Se schimbă PIN-ul. Nu scoate tokenul.",
+        "en": "Changing the PIN. Do not remove the token.",
+        "ru": "PIN изменяется. Не извлекайте токен."
+      }
+    },
+    {
+      "platform": "apple",
+      "key": "token_change_wrong",
+      "translations": {
+        "ro": "PIN actual greșit. Nu s-a schimbat nimic.",
+        "en": "Wrong current PIN. Nothing was changed.",
+        "ru": "Неверный текущий PIN. Ничего не изменено."
+      }
+    },
+    {
+      "platform": "apple",
+      "key": "token_change_blocked",
+      "translations": {
+        "ro": "PIN-ul este blocat. Nu s-a schimbat nimic.",
+        "en": "The PIN is blocked. Nothing was changed.",
+        "ru": "PIN заблокирован. Ничего не изменено."
+      }
+    },
+    {
+      "platform": "apple",
+      "key": "token_change_blocked_help",
+      "translations": {
+        "ro": "Cere emitentului tokenului să îl deblocheze.",
+        "en": "Ask the issuer of the token to unblock it.",
+        "ru": "Обратитесь к поставщику токена, чтобы разблокировать его."
+      }
+    },
+    {
+      "platform": "apple",
+      "key": "token_change_unknown",
+      "translations": {
+        "ro": "Nu se știe dacă PIN-ul s-a schimbat. Oprește-te și verifică tokenul înainte de altă încercare.",
+        "en": "It is not known whether the PIN changed. Stop and check the token before another attempt.",
+        "ru": "Неизвестно, изменился ли PIN. Остановитесь и проверьте токен перед новой попыткой."
+      }
+    },
+    {
+      "platform": "apple",
+      "key": "token_change_postcheck",
+      "translations": {
+        "ro": "Tokenul nu a răspuns la verificarea finală, dar a confirmat schimbarea.",
+        "en": "The token confirmed the change but did not answer the final check.",
+        "ru": "Токен подтвердил изменение, но не ответил на последнюю проверку."
+      }
+    },
+    {
+      "platform": "apple",
+      "key": "token_change_refused",
+      "translations": {
+        "ro": "Tokenul nu a acceptat PIN-ul nou. Nu s-a schimbat nimic.",
+        "en": "The token did not accept the new PIN. Nothing was changed.",
+        "ru": "Токен не принял новый PIN. Ничего не изменено."
+      }
+    },
+    {
+      "platform": "apple",
+      "key": "token_change_not_sent",
+      "translations": {
+        "ro": "PIN-ul nu a fost trimis și nu s-a schimbat nimic.",
+        "en": "The PIN was not sent and nothing was changed.",
+        "ru": "PIN не отправлен, ничего не изменено."
+      }
+    },
+    {
+      "platform": "apple",
+      "key": "token_change_other_token",
+      "translations": {
+        "ro": "Reconectează același token și încearcă din nou.",
+        "en": "Connect the same token and try again.",
+        "ru": "Подключите тот же токен и повторите попытку."
+      }
+    },
+    {
+      "platform": "apple",
+      "key": "token_change_status_unreadable",
+      "translations": {
+        "ro": "Tokenul nu a răspuns. Reconectează-l și încearcă din nou.",
+        "en": "The token did not answer. Reconnect it and try again.",
+        "ru": "Токен не ответил. Подключите его снова и повторите попытку."
+      }
+    },
+    {
+      "platform": "apple",
+      "key": "token_change_unsupported",
+      "translations": {
+        "ro": "Acest model de token nu permite schimbarea PIN-ului aici.",
+        "en": "The PIN of this token model cannot be changed here.",
+        "ru": "PIN этой модели токена нельзя изменить здесь."
+      }
+    },
+    {
+      "platform": "apple",
+      "key": "token_change_check_fields",
+      "translations": {
+        "ro": "Verifică PIN-urile introduse.",
+        "en": "Check the PINs you entered.",
+        "ru": "Проверьте введённые PIN."
+      }
+    },
+    {
+      "platform": "apple",
+      "key": "token_change_removal_failed",
+      "translations": {
+        "ro": "PIN-ul salvat nu a putut fi șters de pe acest dispozitiv.",
+        "en": "The saved PIN could not be deleted from this device.",
+        "ru": "Не удалось удалить сохранённый PIN с этого устройства."
+      }
+    },
+    {
+      "platform": "apple",
+      "key": "token_change_saved_removed",
+      "translations": {
+        "ro": "PIN-ul salvat anterior a fost șters de pe acest dispozitiv.",
+        "en": "The previously saved PIN was deleted from this device.",
+        "ru": "Ранее сохранённый PIN удалён с этого устройства."
+      }
+    },
+    {
+      "platform": "apple",
+      "key": "token_change_save_new",
+      "translations": {
+        "ro": "Salvează PIN-ul nou pe acest dispozitiv",
+        "en": "Save the new PIN on this device",
+        "ru": "Сохранить новый PIN на этом устройстве"
+      }
+    },
+    {
+      "platform": "apple",
+      "key": "token_change_new_saved",
+      "translations": {
+        "ro": "PIN-ul nou este salvat pe acest dispozitiv.",
+        "en": "The new PIN is saved on this device.",
+        "ru": "Новый PIN сохранён на этом устройстве."
+      }
+    },
+    {
+      "platform": "apple",
+      "key": "pin_storage_line",
+      "translations": {
+        "ro": "Rămâne doar pe acest dispozitiv, protejat de Face ID, Touch ID sau parola dispozitivului.",
+        "en": "Stays only on this device, protected by Face ID, Touch ID or the device password.",
+        "ru": "Хранится только на этом устройстве под защитой Face ID, Touch ID или пароля устройства."
+      }
+    },
+    {
+      "platform": "apple",
+      "key": "token_details_disclosure",
+      "translations": {
+        "ro": "Detalii",
+        "en": "Details",
+        "ru": "Подробности"
+      }
+    },
+    {
+      "platform": "apple",
+      "key": "computer_token_ready",
+      "translations": {
+        "ro": "Pregătit pentru %@",
+        "en": "Ready for %@",
+        "ru": "Готов для %@"
+      }
+    },
+    {
+      "platform": "apple",
+      "key": "computer_token_ready_any",
+      "translations": {
+        "ro": "Pregătit pentru computer",
+        "en": "Ready for the computer",
+        "ru": "Готов для компьютера"
+      }
+    },
+    {
+      "platform": "apple",
+      "key": "computer_token_section",
+      "translations": {
+        "ro": "Token USB folosit",
+        "en": "USB token used",
+        "ru": "Используемый USB-токен"
+      }
+    },
+    {
+      "platform": "apple",
+      "key": "computer_token_use",
+      "translations": {
+        "ro": "Folosește acest token",
+        "en": "Use this token",
+        "ru": "Использовать этот токен"
+      }
+    },
+    {
+      "platform": "apple",
+      "key": "token_change_pin_detail",
+      "translations": {
+        "ro": "Schimbă PIN-ul din interiorul tokenului.",
+        "en": "Changes the PIN inside the token.",
+        "ru": "Меняет PIN в самом токене."
+      }
+    },
+    {
+      "platform": "apple",
+      "key": "saved_pin_change",
+      "translations": {
+        "ro": "Schimbă PIN-ul salvat",
+        "en": "Change saved PIN",
+        "ru": "Изменить сохранённый PIN"
+      }
+    },
+    {
+      "platform": "apple",
+      "key": "saved_pin_change_detail",
+      "translations": {
+        "ro": "Înlocuiește doar PIN-ul păstrat pe acest dispozitiv.",
+        "en": "Replaces only the PIN kept on this device.",
+        "ru": "Заменяет только PIN, сохранённый на этом устройстве."
+      }
+    },
+    {
+      "platform": "apple",
+      "key": "file_signatures_existing",
+      "translations": {
+        "ro": "Semnat deja",
+        "en": "Already signed",
+        "ru": "Уже подписано"
+      }
+    },
+    {
+      "platform": "apple",
+      "key": "file_signed_by_you",
+      "translations": {
+        "ro": "Ai semnat deja acest document.",
+        "en": "You have already signed this document.",
+        "ru": "Вы уже подписали этот документ."
+      }
+    },
+    {
+      "platform": "apple",
+      "key": "file_signatures_all",
+      "translations": {
+        "ro": "Arată toate semnăturile (%lld)",
+        "en": "Show all signatures (%lld)",
+        "ru": "Показать все подписи (%lld)"
       }
     },
     {
@@ -32669,29 +33362,605 @@
     },
     {
       "platform": "android",
-      "key": "token_connected_devices_title",
-      "translations": {
-        "en": "Connected USB tokens",
-        "ro": "Tokenuri USB conectate",
-        "ru": "Подключённые USB-токены"
-      }
-    },
-    {
-      "platform": "android",
-      "key": "token_connected_devices_empty",
-      "translations": {
-        "en": "Connect a USB token to see it here.",
-        "ro": "Conectează un token USB pentru a-l vedea aici.",
-        "ru": "Подключите USB-токен, чтобы увидеть его здесь."
-      }
-    },
-    {
-      "platform": "android",
       "key": "token_pin_not_checked",
       "translations": {
         "en": "Not checked",
         "ro": "Neverificat",
         "ru": "Не проверен"
+      }
+    },
+    {
+      "platform": "android",
+      "key": "token_change_pin",
+      "translations": {
+        "ro": "Schimbă PIN-ul tokenului USB…",
+        "en": "Change USB token PIN…",
+        "ru": "Изменить PIN USB-токена…"
+      }
+    },
+    {
+      "platform": "android",
+      "key": "token_change_pin_title",
+      "translations": {
+        "ro": "Schimbă PIN-ul tokenului USB",
+        "en": "Change USB token PIN",
+        "ru": "Изменить PIN USB-токена"
+      }
+    },
+    {
+      "platform": "android",
+      "key": "pin_puk_not_implemented",
+      "translations": {
+        "ro": "PIN nou cu PUK — Neimplementat",
+        "en": "New PIN with PUK — Not implemented",
+        "ru": "Новый PIN с PUK — Не реализовано"
+      }
+    },
+    {
+      "platform": "android",
+      "key": "token_change_signature_reason",
+      "translations": {
+        "ro": "PIN-ul de semnare nu poate fi schimbat aici.",
+        "en": "The signature PIN cannot be changed here.",
+        "ru": "PIN подписи здесь изменить нельзя."
+      }
+    },
+    {
+      "platform": "android",
+      "key": "token_change_unavailable",
+      "translations": {
+        "ro": "Schimbarea PIN-ului nu este disponibilă pentru acest token.",
+        "en": "PIN change is not available for this token.",
+        "ru": "Изменение PIN для этого токена недоступно."
+      }
+    },
+    {
+      "platform": "android",
+      "key": "token_change_connect",
+      "translations": {
+        "ro": "Conectează tokenul pentru a-i schimba PIN-ul.",
+        "en": "Connect the token to change its PIN.",
+        "ru": "Подключите токен, чтобы изменить его PIN."
+      }
+    },
+    {
+      "platform": "android",
+      "key": "token_save_pin",
+      "translations": {
+        "ro": "Salvează PIN-ul…",
+        "en": "Save PIN…",
+        "ru": "Сохранить PIN…"
+      }
+    },
+    {
+      "platform": "android",
+      "key": "token_save_pin_hint",
+      "translations": {
+        "ro": "PIN-ul este salvat criptat pe acest dispozitiv, protejat de amprentă sau față. Tokenul îl verifică abia la prima semnătură.",
+        "en": "The PIN is stored encrypted on this device and protected by your fingerprint or face. The token checks it only when you sign.",
+        "ru": "PIN хранится на этом устройстве в зашифрованном виде под защитой отпечатка или лица. Токен проверит его только при подписании."
+      }
+    },
+    {
+      "platform": "android",
+      "key": "token_save_pin_failed",
+      "translations": {
+        "ro": "PIN-ul nu a fost salvat.",
+        "en": "The PIN was not saved.",
+        "ru": "PIN не сохранён."
+      }
+    },
+    {
+      "platform": "android",
+      "key": "token_pin_help",
+      "translations": {
+        "ro": "Ajutor PIN",
+        "en": "PIN help",
+        "ru": "Справка о PIN"
+      }
+    },
+    {
+      "platform": "android",
+      "key": "pin_show",
+      "translations": {
+        "ro": "Arată",
+        "en": "Show",
+        "ru": "Показать"
+      }
+    },
+    {
+      "platform": "android",
+      "key": "pin_hide",
+      "translations": {
+        "ro": "Ascunde",
+        "en": "Hide",
+        "ru": "Скрыть"
+      }
+    },
+    {
+      "platform": "android",
+      "key": "pin_current",
+      "translations": {
+        "ro": "PIN-ul actual",
+        "en": "Current PIN",
+        "ru": "Текущий PIN"
+      }
+    },
+    {
+      "platform": "android",
+      "key": "pin_new",
+      "translations": {
+        "ro": "PIN-ul nou",
+        "en": "New PIN",
+        "ru": "Новый PIN"
+      }
+    },
+    {
+      "platform": "android",
+      "key": "pin_new_repeat",
+      "translations": {
+        "ro": "Repetă PIN-ul nou",
+        "en": "Repeat the new PIN",
+        "ru": "Повторите новый PIN"
+      }
+    },
+    {
+      "platform": "android",
+      "key": "pin_rule_length",
+      "translations": {
+        "ro": "8–16 cifre",
+        "en": "8–16 digits",
+        "ru": "8–16 цифр"
+      }
+    },
+    {
+      "platform": "android",
+      "key": "pin_rule_length_card",
+      "translations": {
+        "ro": "Exact 8 cifre",
+        "en": "Exactly 8 digits",
+        "ru": "Ровно 8 цифр"
+      }
+    },
+    {
+      "platform": "android",
+      "key": "pin_rule_different",
+      "translations": {
+        "ro": "Diferit de PIN-ul actual",
+        "en": "Different from the current PIN",
+        "ru": "Отличается от текущего PIN"
+      }
+    },
+    {
+      "platform": "android",
+      "key": "pin_rule_match",
+      "translations": {
+        "ro": "Ambele introduceri coincid",
+        "en": "Both entries match",
+        "ru": "Оба ввода совпадают"
+      }
+    },
+    {
+      "platform": "android",
+      "key": "pin_rule_met",
+      "translations": {
+        "ro": "îndeplinit",
+        "en": "met",
+        "ru": "выполнено"
+      }
+    },
+    {
+      "platform": "android",
+      "key": "pin_rule_unmet",
+      "translations": {
+        "ro": "neîndeplinit",
+        "en": "not met",
+        "ru": "не выполнено"
+      }
+    },
+    {
+      "platform": "android",
+      "key": "pin_rule_pending",
+      "translations": {
+        "ro": "neverificat încă",
+        "en": "not checked yet",
+        "ru": "ещё не проверено"
+      }
+    },
+    {
+      "platform": "android",
+      "key": "token_change_consent",
+      "translations": {
+        "ro": "Se schimbă pentru toate certificatele care folosesc acest PIN pe acest token. PIN-ul este trimis o singură dată.",
+        "en": "Every certificate that uses this PIN on this token changes with it. The PIN is sent once.",
+        "ru": "PIN изменится для всех сертификатов этого токена, которые его используют. PIN отправляется один раз."
+      }
+    },
+    {
+      "platform": "android",
+      "key": "token_attempts_left",
+      "translations": {
+        "ro": "Încercări rămase: %1$d",
+        "en": "Attempts left: %1$d",
+        "ru": "Осталось попыток: %1$d"
+      }
+    },
+    {
+      "platform": "android",
+      "key": "token_attempts_limit",
+      "translations": {
+        "ro": "Cel mult %1$d încercări; tokenul nu spune câte au rămas.",
+        "en": "Up to %1$d attempts; the token does not say how many are left.",
+        "ru": "Не более %1$d попыток; токен не сообщает, сколько осталось."
+      }
+    },
+    {
+      "platform": "android",
+      "key": "token_attempts_too_few",
+      "translations": {
+        "ro": "Au rămas prea puține încercări. PIN-ul nu poate fi schimbat aici, ca tokenul să nu se blocheze.",
+        "en": "Too few attempts are left. The PIN cannot be changed here, so that the token is not blocked.",
+        "ru": "Осталось слишком мало попыток. Чтобы токен не заблокировался, изменить PIN здесь нельзя."
+      }
+    },
+    {
+      "platform": "android",
+      "key": "token_step_card",
+      "translations": {
+        "ro": "Se verifică tokenul…",
+        "en": "Checking the token…",
+        "ru": "Проверка токена…"
+      }
+    },
+    {
+      "platform": "android",
+      "key": "token_step_status",
+      "translations": {
+        "ro": "Se citesc încercările rămase…",
+        "en": "Reading the attempts left…",
+        "ru": "Чтение числа попыток…"
+      }
+    },
+    {
+      "platform": "android",
+      "key": "token_step_changing",
+      "translations": {
+        "ro": "Se schimbă PIN-ul. Nu deconecta tokenul.",
+        "en": "Changing the PIN. Keep the token connected.",
+        "ru": "PIN меняется. Не отключайте токен."
+      }
+    },
+    {
+      "platform": "android",
+      "key": "token_changed_postcheck",
+      "translations": {
+        "ro": "Tokenul a confirmat schimbarea, dar nu a răspuns la verificarea de după.",
+        "en": "The token confirmed the change but did not answer the check that follows it.",
+        "ru": "Токен подтвердил изменение, но не ответил на последующую проверку."
+      }
+    },
+    {
+      "platform": "android",
+      "key": "token_changed_saved_removed",
+      "translations": {
+        "ro": "PIN-ul vechi a fost șters de pe acest dispozitiv.",
+        "en": "The old PIN was removed from this device.",
+        "ru": "Старый PIN удалён с этого устройства."
+      }
+    },
+    {
+      "platform": "android",
+      "key": "token_change_wrong",
+      "translations": {
+        "ro": "PIN-ul actual este greșit. Nu s-a schimbat nimic.",
+        "en": "The current PIN is wrong. Nothing was changed.",
+        "ru": "Текущий PIN неверен. Ничего не изменилось."
+      }
+    },
+    {
+      "platform": "android",
+      "key": "token_change_blocked",
+      "translations": {
+        "ro": "PIN-ul este blocat. Nu s-a schimbat nimic. Contactează emitentul tokenului.",
+        "en": "The PIN is blocked. Nothing was changed. Contact the issuer of the token.",
+        "ru": "PIN заблокирован. Ничего не изменилось. Обратитесь к поставщику токена."
+      }
+    },
+    {
+      "platform": "android",
+      "key": "token_change_unknown",
+      "translations": {
+        "ro": "Nu se știe dacă PIN-ul s-a schimbat. Oprește-te și verifică tokenul înainte de altă încercare.",
+        "en": "It is not known whether the PIN changed. Stop and check the token before another attempt.",
+        "ru": "Неизвестно, изменился ли PIN. Остановитесь и проверьте токен перед новой попыткой."
+      }
+    },
+    {
+      "platform": "android",
+      "key": "token_change_refused",
+      "translations": {
+        "ro": "Tokenul nu a acceptat PIN-ul nou. PIN-ul a rămas neschimbat.",
+        "en": "The token did not accept the new PIN. The PIN is unchanged.",
+        "ru": "Токен не принял новый PIN. PIN не изменился."
+      }
+    },
+    {
+      "platform": "android",
+      "key": "token_change_stopped",
+      "translations": {
+        "ro": "Schimbarea s-a oprit înainte de trimiterea PIN-ului nou. PIN-ul a rămas neschimbat.",
+        "en": "The change stopped before the new PIN was sent. The PIN is unchanged.",
+        "ru": "Изменение остановлено до отправки нового PIN. PIN не изменился."
+      }
+    },
+    {
+      "platform": "android",
+      "key": "token_change_nothing_sent",
+      "translations": {
+        "ro": "Nu a fost trimis niciun PIN. Nu s-a schimbat nimic.",
+        "en": "No PIN was sent. Nothing was changed.",
+        "ru": "PIN не отправлялся. Ничего не изменилось."
+      }
+    },
+    {
+      "platform": "android",
+      "key": "token_change_other_token",
+      "translations": {
+        "ro": "Tokenul a fost scos sau înlocuit. Deschide din nou schimbarea PIN-ului.",
+        "en": "The token was removed or replaced. Open the PIN change again.",
+        "ru": "Токен извлечён или заменён. Откройте изменение PIN снова."
+      }
+    },
+    {
+      "platform": "android",
+      "key": "token_change_status_unknown",
+      "translations": {
+        "ro": "Tokenul nu a spus câte încercări au rămas.",
+        "en": "The token did not say how many attempts are left.",
+        "ru": "Токен не сообщил, сколько попыток осталось."
+      }
+    },
+    {
+      "platform": "android",
+      "key": "token_change_saved_not_removed",
+      "translations": {
+        "ro": "PIN-ul salvat nu a putut fi șters de pe acest dispozitiv, așa că schimbarea s-a oprit.",
+        "en": "The saved PIN could not be removed from this device, so the change stopped.",
+        "ru": "Не удалось удалить сохранённый PIN с этого устройства, поэтому изменение остановлено."
+      }
+    },
+    {
+      "platform": "android",
+      "key": "token_change_current_format",
+      "translations": {
+        "ro": "PIN-ul actual nu are formatul potrivit pentru acest token.",
+        "en": "The current PIN does not have the right format for this token.",
+        "ru": "Формат текущего PIN не подходит для этого токена."
+      }
+    },
+    {
+      "platform": "android",
+      "key": "token_save_new_pin",
+      "translations": {
+        "ro": "Salvează PIN-ul nou pe acest dispozitiv",
+        "en": "Save the new PIN on this device",
+        "ru": "Сохранить новый PIN на этом устройстве"
+      }
+    },
+    {
+      "platform": "android",
+      "key": "token_save_new_done",
+      "translations": {
+        "ro": "PIN-ul nou a fost salvat pe acest dispozitiv.",
+        "en": "The new PIN is saved on this device.",
+        "ru": "Новый PIN сохранён на этом устройстве."
+      }
+    },
+    {
+      "platform": "android",
+      "key": "token_valid_until",
+      "translations": {
+        "ro": "Valabil până la %1$s",
+        "en": "Valid until %1$s",
+        "ru": "Действителен до %1$s"
+      }
+    },
+    {
+      "platform": "android",
+      "key": "token_connected",
+      "translations": {
+        "ro": "Conectat",
+        "en": "Connected",
+        "ru": "Подключён"
+      }
+    },
+    {
+      "platform": "android",
+      "key": "token_not_connected",
+      "translations": {
+        "ro": "Neconectat",
+        "en": "Not connected",
+        "ru": "Не подключён"
+      }
+    },
+    {
+      "platform": "android",
+      "key": "token_pin_not_saved",
+      "translations": {
+        "ro": "PIN-ul nu este salvat",
+        "en": "PIN not saved",
+        "ru": "PIN не сохранён"
+      }
+    },
+    {
+      "platform": "android",
+      "key": "token_more_details",
+      "translations": {
+        "ro": "Detalii despre certificat și stocare",
+        "en": "Certificate and storage details",
+        "ru": "Сведения о сертификате и хранении"
+      }
+    },
+    {
+      "platform": "android",
+      "key": "token_storage_details",
+      "translations": {
+        "ro": "PIN-ul salvat este criptat în Android Keystore și se deschide doar cu amprenta sau fața ta.",
+        "en": "The saved PIN is encrypted with the Android Keystore and opens only with your fingerprint or face.",
+        "ru": "Сохранённый PIN зашифрован через Android Keystore и открывается только по отпечатку или лицу."
+      }
+    },
+    {
+      "platform": "android",
+      "key": "token_list_title",
+      "translations": {
+        "ro": "Tokenurile tale",
+        "en": "Your tokens",
+        "ru": "Ваши токены"
+      }
+    },
+    {
+      "platform": "android",
+      "key": "token_list_empty_title",
+      "translations": {
+        "ro": "Niciun token USB încă",
+        "en": "No USB token yet",
+        "ru": "USB-токенов пока нет"
+      }
+    },
+    {
+      "platform": "android",
+      "key": "token_list_empty",
+      "translations": {
+        "ro": "Conectează un token ePass2003 sau SafeNet la telefon. Îl vei vedea aici, cu acțiunile pentru PIN.",
+        "en": "Connect an ePass2003 or SafeNet token to the phone. It appears here, with its PIN actions.",
+        "ru": "Подключите к телефону токен ePass2003 или SafeNet. Он появится здесь вместе с действиями для PIN."
+      }
+    },
+    {
+      "platform": "android",
+      "key": "pin_remember_hint",
+      "translations": {
+        "ro": "Criptat pe acest dispozitiv, se deschide cu amprenta sau fața.",
+        "en": "Encrypted on this device, opened with your fingerprint or face.",
+        "ru": "Хранится зашифрованным на этом устройстве, открывается по отпечатку или лицу."
+      }
+    },
+    {
+      "platform": "android",
+      "key": "computer_ready",
+      "translations": {
+        "ro": "Pregătit pentru computer",
+        "en": "Ready for the computer",
+        "ru": "Готов для компьютера"
+      }
+    },
+    {
+      "platform": "android",
+      "key": "computer_ready_for",
+      "translations": {
+        "ro": "Pregătit pentru %1$s",
+        "en": "Ready for %1$s",
+        "ru": "Готов для %1$s"
+      }
+    },
+    {
+      "platform": "android",
+      "key": "computer_choice_token",
+      "translations": {
+        "ro": "Token USB",
+        "en": "USB token",
+        "ru": "USB-токен"
+      }
+    },
+    {
+      "platform": "android",
+      "key": "computer_choice_reader",
+      "translations": {
+        "ro": "Card în cititor",
+        "en": "Card in the reader",
+        "ru": "Карта в считывателе"
+      }
+    },
+    {
+      "platform": "android",
+      "key": "computer_choice_nfc",
+      "translations": {
+        "ro": "Card prin NFC",
+        "en": "Card over NFC",
+        "ru": "Карта по NFC"
+      }
+    },
+    {
+      "platform": "android",
+      "key": "computer_choice_hint",
+      "translations": {
+        "ro": "Alege cu ce semnezi: un card prin NFC, un card în cititor sau un token USB conectat la telefon.",
+        "en": "Choose what signs: a card over NFC, a card in a reader or a USB token connected to the phone.",
+        "ru": "Выберите, чем подписывать: картой по NFC, картой в считывателе или USB-токеном, подключённым к телефону."
+      }
+    },
+    {
+      "platform": "android",
+      "key": "saved_pin_change",
+      "translations": {
+        "ro": "Schimbă PIN-ul salvat…",
+        "en": "Change saved PIN…",
+        "ru": "Изменить сохранённый PIN…"
+      }
+    },
+    {
+      "platform": "android",
+      "key": "saved_pin_change_title",
+      "translations": {
+        "ro": "Schimbă PIN-ul salvat",
+        "en": "Change saved PIN",
+        "ru": "Изменить сохранённый PIN"
+      }
+    },
+    {
+      "platform": "android",
+      "key": "token_change_pin_detail",
+      "translations": {
+        "ro": "Schimbă PIN-ul din interiorul tokenului.",
+        "en": "Changes the PIN inside the token.",
+        "ru": "Меняет PIN в самом токене."
+      }
+    },
+    {
+      "platform": "android",
+      "key": "saved_pin_change_detail",
+      "translations": {
+        "ro": "Înlocuiește doar PIN-ul păstrat pe acest dispozitiv.",
+        "en": "Replaces only the PIN kept on this device.",
+        "ru": "Заменяет только PIN, сохранённый на этом устройстве."
+      }
+    },
+    {
+      "platform": "android",
+      "key": "file_signatures_existing",
+      "translations": {
+        "ro": "Semnat deja",
+        "en": "Already signed",
+        "ru": "Уже подписано"
+      }
+    },
+    {
+      "platform": "android",
+      "key": "file_signed_by_you",
+      "translations": {
+        "ro": "Ai semnat deja acest document.",
+        "en": "You have already signed this document.",
+        "ru": "Вы уже подписали этот документ."
+      }
+    },
+    {
+      "platform": "android",
+      "key": "file_signatures_all",
+      "translations": {
+        "ro": "Arată toate semnăturile (%1$d)",
+        "en": "Show all signatures (%1$d)",
+        "ru": "Показать все подписи (%1$d)"
       }
     },
     {
@@ -32746,6 +34015,60 @@
         "en": "Not checked",
         "ro": "Neverificat",
         "ru": "Не проверен"
+      }
+    },
+    {
+      "platform": "linux",
+      "key": "saved_pin_change",
+      "translations": {
+        "ro": "Schimbă PIN-ul salvat",
+        "en": "Change saved PIN",
+        "ru": "Изменить сохранённый PIN"
+      }
+    },
+    {
+      "platform": "linux",
+      "key": "token_change_pin_detail",
+      "translations": {
+        "ro": "Schimbă PIN-ul din interiorul tokenului.",
+        "en": "Changes the PIN inside the token.",
+        "ru": "Меняет PIN в самом токене."
+      }
+    },
+    {
+      "platform": "linux",
+      "key": "saved_pin_change_detail",
+      "translations": {
+        "ro": "Înlocuiește doar PIN-ul păstrat pe acest dispozitiv.",
+        "en": "Replaces only the PIN kept on this device.",
+        "ru": "Заменяет только PIN, сохранённый на этом устройстве."
+      }
+    },
+    {
+      "platform": "linux",
+      "key": "file_signatures_existing",
+      "translations": {
+        "ro": "Semnat deja",
+        "en": "Already signed",
+        "ru": "Уже подписано"
+      }
+    },
+    {
+      "platform": "linux",
+      "key": "file_signed_by_you",
+      "translations": {
+        "ro": "Ai semnat deja acest document.",
+        "en": "You have already signed this document.",
+        "ru": "Вы уже подписали этот документ."
+      }
+    },
+    {
+      "platform": "linux",
+      "key": "file_signatures_all",
+      "translations": {
+        "ro": "Arată toate semnăturile (%1$s)",
+        "en": "Show all signatures (%1$s)",
+        "ru": "Показать все подписи (%1$s)"
       }
     },
     {
@@ -32800,6 +34123,420 @@
         "en": "Not checked",
         "ro": "Neverificat",
         "ru": "Не проверен"
+      }
+    },
+    {
+      "platform": "windows",
+      "key": "Token_ActionChangePin",
+      "translations": {
+        "ro": "Schimbă PIN-ul tokenului USB…",
+        "en": "Change USB token PIN…",
+        "ru": "Изменить PIN USB-токена…"
+      }
+    },
+    {
+      "platform": "windows",
+      "key": "Token_ActionNewPinPuk",
+      "translations": {
+        "ro": "PIN nou cu PUK — Neimplementat",
+        "en": "New PIN with PUK — Not implemented",
+        "ru": "Новый PIN с PUK — Не реализовано"
+      }
+    },
+    {
+      "platform": "windows",
+      "key": "Token_ActionSavePin",
+      "translations": {
+        "ro": "Salvează PIN-ul…",
+        "en": "Save PIN…",
+        "ru": "Сохранить PIN…"
+      }
+    },
+    {
+      "platform": "windows",
+      "key": "Token_ActionDeletePin",
+      "translations": {
+        "ro": "Șterge PIN-ul salvat",
+        "en": "Delete saved PIN",
+        "ru": "Удалить сохранённый PIN"
+      }
+    },
+    {
+      "platform": "windows",
+      "key": "Token_SignaturePinNoChange",
+      "translations": {
+        "ro": "PIN-ul de semnătură nu poate fi schimbat aici.",
+        "en": "The signature PIN cannot be changed here.",
+        "ru": "PIN подписи здесь изменить нельзя."
+      }
+    },
+    {
+      "platform": "windows",
+      "key": "Token_ConnectToChange",
+      "translations": {
+        "ro": "Conectează tokenul pentru a-i schimba PIN-ul.",
+        "en": "Connect the token to change its PIN.",
+        "ru": "Подключите токен, чтобы изменить его PIN."
+      }
+    },
+    {
+      "platform": "windows",
+      "key": "Token_SaveExplain",
+      "translations": {
+        "ro": "PIN-ul se salvează la următoarea semnătură, după ce tokenul îl acceptă. Opțiunea de memorare va fi deja bifată. Aici nu se trimite niciun PIN.",
+        "en": "The PIN is saved with your next signature, once the token accepts it. The remember option will already be ticked. No PIN is sent now.",
+        "ru": "PIN сохранится при следующей подписи, когда токен его примет. Пункт запоминания уже будет отмечен. Сейчас PIN не отправляется."
+      }
+    },
+    {
+      "platform": "windows",
+      "key": "Pin_Show",
+      "translations": {
+        "ro": "Arată",
+        "en": "Show",
+        "ru": "Показать"
+      }
+    },
+    {
+      "platform": "windows",
+      "key": "Pin_Hide",
+      "translations": {
+        "ro": "Ascunde",
+        "en": "Hide",
+        "ru": "Скрыть"
+      }
+    },
+    {
+      "platform": "windows",
+      "key": "TokenChange_Title",
+      "translations": {
+        "ro": "Schimbă PIN-ul tokenului USB",
+        "en": "Change USB token PIN",
+        "ru": "Изменить PIN USB-токена"
+      }
+    },
+    {
+      "platform": "windows",
+      "key": "TokenChange_Submit",
+      "translations": {
+        "ro": "Schimbă PIN-ul",
+        "en": "Change PIN",
+        "ru": "Изменить PIN"
+      }
+    },
+    {
+      "platform": "windows",
+      "key": "TokenChange_Current",
+      "translations": {
+        "ro": "PIN-ul actual",
+        "en": "Current PIN",
+        "ru": "Текущий PIN"
+      }
+    },
+    {
+      "platform": "windows",
+      "key": "TokenChange_New",
+      "translations": {
+        "ro": "PIN-ul nou",
+        "en": "New PIN",
+        "ru": "Новый PIN"
+      }
+    },
+    {
+      "platform": "windows",
+      "key": "TokenChange_Repeat",
+      "translations": {
+        "ro": "Repetă PIN-ul nou",
+        "en": "Repeat the new PIN",
+        "ru": "Повторите новый PIN"
+      }
+    },
+    {
+      "platform": "windows",
+      "key": "TokenChange_RuleFormat",
+      "translations": {
+        "ro": "8–16 cifre",
+        "en": "8–16 digits",
+        "ru": "8–16 цифр"
+      }
+    },
+    {
+      "platform": "windows",
+      "key": "TokenChange_RuleDifferent",
+      "translations": {
+        "ro": "Diferit de cel actual",
+        "en": "Different from the current one",
+        "ru": "Отличается от текущего"
+      }
+    },
+    {
+      "platform": "windows",
+      "key": "TokenChange_RuleMatch",
+      "translations": {
+        "ro": "Ambele coincid",
+        "en": "Both match",
+        "ru": "Оба совпадают"
+      }
+    },
+    {
+      "platform": "windows",
+      "key": "TokenChange_Shared",
+      "translations": {
+        "ro": "Se schimbă pentru toate certificatele de pe acest token care folosesc PIN-ul. PIN-ul se trimite o singură dată.",
+        "en": "Every certificate that uses this PIN on this token changes with it. The PIN is sent once.",
+        "ru": "Он изменится для всех сертификатов на этом токене, которые используют этот PIN. PIN отправляется один раз."
+      }
+    },
+    {
+      "platform": "windows",
+      "key": "TokenChange_AttemptsUpTo",
+      "translations": {
+        "ro": "Cel mult {0} încercări; tokenul nu spune câte au rămas.",
+        "en": "Up to {0} attempts; the token does not say how many are left.",
+        "ru": "Не более {0} попыток; токен не сообщает, сколько осталось."
+      }
+    },
+    {
+      "platform": "windows",
+      "key": "TokenChange_TooFew",
+      "translations": {
+        "ro": "Au rămas prea puține încercări pentru a schimba PIN-ul în siguranță. Nu s-a trimis niciun PIN.",
+        "en": "Too few attempts are left to change the PIN safely here. No PIN was sent.",
+        "ru": "Осталось слишком мало попыток, чтобы безопасно изменить PIN здесь. PIN не отправлен."
+      }
+    },
+    {
+      "platform": "windows",
+      "key": "TokenChange_StepCard",
+      "translations": {
+        "ro": "Se verifică tokenul…",
+        "en": "Checking the token…",
+        "ru": "Проверка токена…"
+      }
+    },
+    {
+      "platform": "windows",
+      "key": "TokenChange_StepStatus",
+      "translations": {
+        "ro": "Se citesc încercările rămase…",
+        "en": "Reading the attempts left…",
+        "ru": "Чтение оставшихся попыток…"
+      }
+    },
+    {
+      "platform": "windows",
+      "key": "TokenChange_StepChanging",
+      "translations": {
+        "ro": "Se schimbă PIN-ul. Nu scoate tokenul…",
+        "en": "Changing the PIN. Do not remove the token…",
+        "ru": "PIN изменяется. Не извлекайте токен…"
+      }
+    },
+    {
+      "platform": "windows",
+      "key": "TokenChange_Wrong",
+      "translations": {
+        "ro": "PIN-ul actual este greșit. Nu s-a schimbat nimic. Încercări rămase: {0}",
+        "en": "The current PIN is wrong. Nothing was changed. Attempts left: {0}",
+        "ru": "Текущий PIN неверен. Ничего не изменено. Осталось попыток: {0}"
+      }
+    },
+    {
+      "platform": "windows",
+      "key": "TokenChange_WrongNoCount",
+      "translations": {
+        "ro": "PIN-ul actual este greșit. Nu s-a schimbat nimic. S-a consumat o încercare.",
+        "en": "The current PIN is wrong. Nothing was changed. One attempt was used.",
+        "ru": "Текущий PIN неверен. Ничего не изменено. Использована одна попытка."
+      }
+    },
+    {
+      "platform": "windows",
+      "key": "TokenChange_Blocked",
+      "translations": {
+        "ro": "PIN-ul tokenului este blocat. Contactează emitentul tokenului.",
+        "en": "The token PIN is blocked. Contact the token’s issuer.",
+        "ru": "PIN токена заблокирован. Обратитесь к тому, кто выдал токен."
+      }
+    },
+    {
+      "platform": "windows",
+      "key": "TokenChange_Unknown",
+      "translations": {
+        "ro": "Nu se știe dacă PIN-ul s-a schimbat. Oprește-te și verifică tokenul înainte de altă încercare.",
+        "en": "It is not known whether the PIN changed. Stop and check the token before another attempt.",
+        "ru": "Неизвестно, изменился ли PIN. Остановитесь и проверьте токен перед новой попыткой."
+      }
+    },
+    {
+      "platform": "windows",
+      "key": "TokenChange_Refused",
+      "translations": {
+        "ro": "Tokenul nu a acceptat PIN-ul nou. PIN-ul actual a rămas valabil. Alege alt PIN nou.",
+        "en": "The token did not accept the new PIN. The current PIN still works. Choose another new PIN.",
+        "ru": "Токен не принял новый PIN. Текущий PIN действует. Выберите другой новый PIN."
+      }
+    },
+    {
+      "platform": "windows",
+      "key": "TokenChange_SavedNotDeleted",
+      "translations": {
+        "ro": "PIN-ul salvat nu a putut fi șters, așa că nu s-a trimis niciun PIN. Șterge-l din Setări și încearcă din nou.",
+        "en": "The saved PIN could not be deleted, so no PIN was sent. Delete it in Settings and try again.",
+        "ru": "Сохранённый PIN не удалось удалить, поэтому PIN не отправлен. Удалите его в настройках и попробуйте снова."
+      }
+    },
+    {
+      "platform": "windows",
+      "key": "TokenChange_CardChanged",
+      "translations": {
+        "ro": "Tokenul a fost scos sau înlocuit. Nu s-a trimis niciun PIN. Conectează-l și deschide din nou schimbarea PIN-ului.",
+        "en": "The token was removed or replaced. No PIN was sent. Connect it and open Change PIN again.",
+        "ru": "Токен извлечён или заменён. PIN не отправлен. Подключите его и снова откройте изменение PIN."
+      }
+    },
+    {
+      "platform": "windows",
+      "key": "TokenChange_Stopped",
+      "translations": {
+        "ro": "Oprit înainte de trimiterea PIN-ului. Nu s-a schimbat nimic.",
+        "en": "Stopped before the PIN was sent. Nothing was changed.",
+        "ru": "Остановлено до отправки PIN. Ничего не изменено."
+      }
+    },
+    {
+      "platform": "windows",
+      "key": "TokenChange_NoPostcheck",
+      "translations": {
+        "ro": "Tokenul a confirmat schimbarea, dar nu a răspuns la verificarea de după ea.",
+        "en": "The token confirmed the change but did not answer the check after it.",
+        "ru": "Токен подтвердил изменение, но не ответил на последующую проверку."
+      }
+    },
+    {
+      "platform": "windows",
+      "key": "TokenChange_SaveNew",
+      "translations": {
+        "ro": "Salvează PIN-ul nou pe acest dispozitiv",
+        "en": "Save the new PIN on this device",
+        "ru": "Сохранить новый PIN на этом устройстве"
+      }
+    },
+    {
+      "platform": "windows",
+      "key": "TokenChange_SaveNewDone",
+      "translations": {
+        "ro": "PIN-ul nou a fost salvat pe acest dispozitiv.",
+        "en": "The new PIN was saved on this device.",
+        "ru": "Новый PIN сохранён на этом устройстве."
+      }
+    },
+    {
+      "platform": "windows",
+      "key": "TokenChange_SaveNewFailed",
+      "translations": {
+        "ro": "PIN-ul nou nu a putut fi salvat. Pe token este schimbat.",
+        "en": "The new PIN could not be saved. It is changed on the token.",
+        "ru": "Не удалось сохранить новый PIN. На токене он изменён."
+      }
+    },
+    {
+      "platform": "windows",
+      "key": "Token_PinSavedLabel",
+      "translations": {
+        "ro": "PIN salvat",
+        "en": "PIN saved",
+        "ru": "PIN сохранён"
+      }
+    },
+    {
+      "platform": "windows",
+      "key": "Token_PinNotSavedLabel",
+      "translations": {
+        "ro": "PIN nesalvat",
+        "en": "PIN not saved",
+        "ru": "PIN не сохранён"
+      }
+    },
+    {
+      "platform": "windows",
+      "key": "Token_ConnectedLabel",
+      "translations": {
+        "ro": "Conectat",
+        "en": "Connected",
+        "ru": "Подключён"
+      }
+    },
+    {
+      "platform": "windows",
+      "key": "Token_MoreDetails",
+      "translations": {
+        "ro": "Detalii tehnice",
+        "en": "Technical details",
+        "ru": "Технические сведения"
+      }
+    },
+    {
+      "platform": "windows",
+      "key": "Token_ActionChangeSavedPin",
+      "translations": {
+        "ro": "Schimbă PIN-ul salvat…",
+        "en": "Change saved PIN…",
+        "ru": "Изменить сохранённый PIN…"
+      }
+    },
+    {
+      "platform": "windows",
+      "key": "SavedPin_ChangeTitle",
+      "translations": {
+        "ro": "Schimbă PIN-ul salvat",
+        "en": "Change saved PIN",
+        "ru": "Изменить сохранённый PIN"
+      }
+    },
+    {
+      "platform": "windows",
+      "key": "Token_ActionChangePinDetail",
+      "translations": {
+        "ro": "Schimbă PIN-ul din interiorul tokenului.",
+        "en": "Changes the PIN inside the token.",
+        "ru": "Меняет PIN в самом токене."
+      }
+    },
+    {
+      "platform": "windows",
+      "key": "Token_ActionChangeSavedPinDetail",
+      "translations": {
+        "ro": "Înlocuiește doar PIN-ul păstrat pe acest dispozitiv.",
+        "en": "Replaces only the PIN kept on this device.",
+        "ru": "Заменяет только PIN, сохранённый на этом устройстве."
+      }
+    },
+    {
+      "platform": "windows",
+      "key": "file_signatures_existing",
+      "translations": {
+        "ro": "Semnat deja",
+        "en": "Already signed",
+        "ru": "Уже подписано"
+      }
+    },
+    {
+      "platform": "windows",
+      "key": "file_signed_by_you",
+      "translations": {
+        "ro": "Ai semnat deja acest document.",
+        "en": "You have already signed this document.",
+        "ru": "Вы уже подписали этот документ."
+      }
+    },
+    {
+      "platform": "windows",
+      "key": "file_signatures_all",
+      "translations": {
+        "ro": "Arată toate semnăturile ({0})",
+        "en": "Show all signatures ({0})",
+        "ru": "Показать все подписи ({0})"
       }
     }
   ],

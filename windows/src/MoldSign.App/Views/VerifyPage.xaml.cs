@@ -128,21 +128,7 @@ public sealed partial class VerifyPage : Page
 
             var verdict = Validator.OverallVerdict(reports);
             VerdictText.Text = outcome.Message;
-            VerdictIcon.Glyph = verdict switch
-            {
-                VerdictKind.Valid => "\uE73E",
-                VerdictKind.Invalid => "\uE783",
-                VerdictKind.Indeterminate => "\uE7BA",
-                _ => "\uE946",
-            };
-            VerdictIcon.Style = (Style)Resources[verdict switch
-            {
-                VerdictKind.Valid => "VerifySuccessIconStyle",
-                VerdictKind.Invalid => "VerifyDangerIconStyle",
-                VerdictKind.Indeterminate => "VerifyWarningIconStyle",
-                _ => "VerifySecondaryIconStyle",
-            }];
-            Verdict.Visibility = Visibility.Visible;
+            ShowVerdict(verdict);
             SignatureCount.Text = Loc.Format("Verify_SignatureCount", reports.Count);
             SignatureCount.Visibility = Visibility.Visible;
             for (var i = 0; i < reports.Count; i++) SignatureCards.Children.Add(SignatureCard(reports[i], i + 1));
@@ -160,6 +146,36 @@ public sealed partial class VerifyPage : Page
                 Spinner.IsActive = false;
             }
         }
+    }
+
+    private void ShowVerdict(VerdictKind? verdict)
+    {
+        VerdictIcon.Glyph = verdict switch
+        {
+            VerdictKind.Valid => "\uE73E",
+            VerdictKind.Invalid => "\uE783",
+            VerdictKind.Indeterminate => "\uE7BA",
+            _ => "\uE946",
+        };
+        VerdictIcon.Style = (Style)Resources[verdict switch
+        {
+            VerdictKind.Valid => "VerifySuccessIconStyle",
+            VerdictKind.Invalid => "VerifyDangerIconStyle",
+            VerdictKind.Indeterminate => "VerifyWarningIconStyle",
+            _ => "VerifySecondaryIconStyle",
+        }];
+        Verdict.Visibility = Visibility.Visible;
+    }
+
+    /// <summary>One signature that was already checked. Nothing is read or recorded.</summary>
+    internal void ShowReport(string path, VerificationReport report, int number)
+    {
+        DocumentName.Text = Path.GetFileName(path);
+        DocumentInfo.Visibility = Visibility.Visible;
+        FileActions.Visibility = Visibility.Collapsed;
+        VerdictText.Text = Loc.Get(report.Verdict switch { VerdictKind.Valid => "Verdict_Valid", VerdictKind.Invalid => "Verdict_Invalid", _ => "Verdict_Unknown" });
+        ShowVerdict(report.Verdict);
+        SignatureCards.Children.Add(SignatureCard(report, number));
     }
 
     private Border SignatureCard(VerificationReport report, int index)
@@ -197,7 +213,7 @@ public sealed partial class VerifyPage : Page
         var disclosures = new StackPanel { Spacing = 4 };
         var certificate = new List<(string Label, string Value)>();
         foreach (var field in report.CertificateDetails)
-            certificate.Add((CertificateLabels.Label(field.Key), field.Value));
+            certificate.Add((CertificateLabels.Label(field.Key), field.Key == "SHA-256 fingerprint" ? MoldSign.Desktop.CertificateFingerprint.Full(field.Value) : field.Value));
         disclosures.Children.Add(Disclosure("cert_label_certificate_details", "VerifyCertificateDetails", "\uE77B", certificate));
 
         var technical = new List<(string Label, string Value)>
@@ -289,7 +305,7 @@ public sealed partial class VerifyPage : Page
         return row;
     }
 
-    private static string FormatTime(string value) =>
+    internal static string FormatTime(string value) =>
         DateTimeOffset.TryParse(value, CultureInfo.InvariantCulture, DateTimeStyles.None, out var date)
             ? date.ToLocalTime().ToString("G", CultureInfo.CurrentCulture)
             : string.IsNullOrWhiteSpace(value) ? Loc.Get("Verify_Unavailable") : value;

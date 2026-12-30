@@ -40,6 +40,12 @@ struct PinRequest {
     /// nil when the vault works; otherwise why "remember" is unavailable.
     let vaultProblem: String?
     var saveOnly = false
+    /// A new value for the PIN already saved here: typed twice, and never sent to the card or token.
+    var replacing = false
+    /// Why the last attempt to save failed.
+    var saveProblem: String?
+    /// Hands over the way to withdraw the prompt, as if it had been cancelled.
+    var presented: ((_ close: @escaping () -> Void) -> Void)?
     var fromBrowser = false
     var tokenPIN: TokenPIN?
     /// Public certificate identity for the native token approval. Never a PIN or vault account.

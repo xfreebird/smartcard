@@ -34,7 +34,7 @@ A mixed list must not describe all devices as ID cards.
 On desktops, let users open the SafeNet download page and CryptoMate64 resources without granting
 client access. macOS and Linux distinguish permission to use external signing software from the
 individual client choices. Windows exposes the choices directly. These controls are independent
-of built-in USB support and the separate SafeNet MPass option. Opening a link changes no settings.
+of built-in USB support and the separate SafeNet MPass option, which is on by default and needs no other software. Opening a link changes no settings.
 The original eToken 5110 Java uses the SafeNet client option. Supported IDPrime profiles sign PDFs
 directly. The ACS page describes the client kit. Only point Windows users to the STISC download
 for CryptoMate64.
@@ -48,10 +48,28 @@ arrives. Token cards show family, holder, certificate expiry and the selected ce
 explicit certificate choice when several qualify. User and dedicated signature PIN roles must be
 distinguishable in PIN prompts and saved entries.
 
-Put secondary actions in the selected device's **…** options menu. **Change PIN** appears there
-only for an eligible local eID and remains tied to the selected insertion and certificate. It does not
-appear as a standalone Sign action or as a native token feature. Existing details and Settings entry
-points may remain. Token PIN changes are not implemented.
+Put secondary actions in the selected device's **…** options menu. For a USB token the order is
+**Change USB token PIN**, **New PIN with PUK** (disabled, not implemented), **Save PIN** or **Change saved PIN** and **Delete saved PIN**, then
+**PIN help**. The first name is the same in every app, so it is not taken for the saved PIN.
+**Change USB token PIN** remains tied to the selected insertion and certificate and does not appear as a standalone Sign
+action. ID cards keep their working **Change PIN** and show the same disabled PUK entry. Existing details and
+Settings entry points may remain. The change screen follows [the token PIN contract](../spec/token-pin-change.md#app-screens).
+
+Every PIN prompt names the device and the PIN role first, then the site or documents, and has a Show/Hide control,
+the attempts left when they are known, and the error beside the field. The saved-token list shows one row per
+token certificate with its artwork, holder, expiry, PIN role and status. Connected tokens come first. Fingerprint
+and storage details stay behind a disclosure. A certificate fingerprint shown to a person is complete, in groups of
+eight; only native menus, which cut long items, use a short one. On Apple each token is a section of its own with its
+actions as full rows, each with one line saying what it changes.
+
+The card area on Home reserves the height of the card strip, its page dots and one row under them. Inserting, removing
+or swiping a card moves nothing below. Saved cards in Settings lists ID cards only: tokens have their own page. A saved card shows its photo and document fields on the card once they are unlocked.
+
+**Existing signatures of a selected document** come after the choices for the new signature, under a divider and in the
+row's full width: "Already signed" with the count, then one row per signature with its status, name, company and time (the
+verified timestamp if there is one). A row opens that signature's details. With more than three, every one with a problem and the
+newest are shown, then "Show all signatures". "You have already signed this document" compares the personal number or the
+certificate, never the name.
 
 Offer **Remember PIN** on supported signing and browser PIN prompts. Save only after the selected
 certificate verifies the signature. Where an explicit **Save PIN** action exists, it accepts a repeated value through the

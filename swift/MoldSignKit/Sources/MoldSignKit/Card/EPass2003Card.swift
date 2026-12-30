@@ -142,7 +142,7 @@ extension EPass2003Card {
                        reader: String, insertion: String, expectedCertificate: Data,
                        holderConsent: Bool,
                        evidence: TokenPINChangeEvidence = TokenPINChangeEvidenceRegistry.ePass2003User,
-                       progress: ((TokenPINChangeStep) -> Void)? = nil) throws -> TokenPINChangeOutcome {
+                       progress: ((TokenPINChangeStep) throws -> Void)? = nil) throws -> TokenPINChangeOutcome {
         guard !consumed else { throw CardError.cardChanged }
         consumed = true
         defer { transport.disconnect() }
@@ -160,7 +160,7 @@ extension EPass2003Card {
         }
         try checkSigningEnabled()
         try transport.prepareForTokenSigning()
-        progress?(.checkingCard)
+        try progress?(.checkingCard)
         // Authoritative maximum from the card; byte 1 stays uninterpreted.
         let limitFile = try Self.readFile(channel, fid: 0x9F00, size: 2)
         guard let maximum = limitFile.first, (1...15).contains(maximum) else {
@@ -170,7 +170,7 @@ extension EPass2003Card {
         guard try refreshIdentities().contains(where: { $0.certificate == expectedCertificate }) else {
             throw TokenPINChangeStop.cardChanged
         }
-        progress?(.readingStatus)
+        try progress?(.readingStatus)
         var retries = TokenPINRetries(maximum: Int(maximum))
         if evidence.nonConsumingStatus || TokenPINChangeAcceptance.ownerValidating, !evidence.statusID.isEmpty {
             retries = try userPINRetries(maximum: Int(maximum))
@@ -202,7 +202,8 @@ extension EPass2003Card {
               try refreshIdentities().contains(where: { $0.certificate == expectedCertificate }) else {
             throw TokenPINChangeStop.cardChanged
         }
-        progress?(.changing)
+        // Last stop: an error thrown here ends the change with no PIN sent.
+        try progress?(.changing)
         let authReply: TokenPINChangeReply
         var authTrusted = false
         var authRemaining: Int?
@@ -221,7 +222,7 @@ extension EPass2003Card {
         if authReply != .success {
             let result = TokenPINChangeContract.classify(stage: .authenticationDispatched, reply: authReply,
                                                          trusted: authTrusted, remaining: authRemaining)
-            progress?(.done)
+            try? progress?(.done)
             return TokenPINChangeOutcome(result: result,
                                          affectedAccounts: result.vaultImpact == .invalidateAffected ? accounts : [])
         }
@@ -244,7 +245,7 @@ extension EPass2003Card {
             result = TokenPINChangeContract.classify(stage: .changeConfirmed, reply: .success, trusted: true,
                                                      postcheckUnavailable: !postcheck)
         }
-        progress?(.done)
+        try? progress?(.done)
         return TokenPINChangeOutcome(result: result,
                                      affectedAccounts: result.vaultImpact == .invalidateAffected ? accounts : [])
     }

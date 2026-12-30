@@ -178,6 +178,12 @@ public struct PhoneSignerSignRequest: Equatable, Sendable {
         self.digestInfo = digestInfo
     }
 
+    /// The MPass login: one document with SHA-1, for exactly that site. It is the only SHA-1 request
+    /// a SafeNet token in the phone answers.
+    public var isMPassLogin: Bool {
+        origin == "https://mpass.gov.md" && documents.count == 1 && PhoneSignerDigestPolicy.algorithm(of: digestInfo) == .sha1
+    }
+
     /// Structural rules every phone enforces before showing anything.
     public var isWellFormed: Bool {
         !id.isEmpty && id.utf8.count <= 64 && !batch.isEmpty && batch.utf8.count <= 64

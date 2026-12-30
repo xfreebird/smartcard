@@ -360,6 +360,7 @@ final class AppControllerTests: GnomeTestCase {
         let observer = h.controller.observe {
             guard let step = h.controller.pinChangeStep, step != steps.last else { return }
             steps.append(step)
+            XCTAssertEqual(h.controller.signStatusLight.text, L10n.text(.ui_changing_pin))
             rendered.signal()
         }
         h.controller.changeCardPIN(for: target, current: current, new: new) { outcome = $0 }
@@ -721,7 +722,7 @@ final class AppControllerTests: GnomeTestCase {
     private func checkTokenBatch(_ h: ControllerHarness, type: PinRequest.TokenPIN, error: String,
                                  firstPIN: String, secondPIN: String) throws {
         XCTAssertFalse(h.controller.hasStoredPIN)
-        XCTAssertNil(h.controller.pinChangeTarget)
+        XCTAssertEqual(h.controller.pinChangeTarget?.family, h.controller.certificate?.tokenFamily)
         XCTAssertNil(h.controller.signingWallet.selected?.account)
         h.controller.saveCurrentPIN()
         XCTAssertTrue(h.pinRequests.isEmpty)
@@ -890,7 +891,7 @@ final class AppControllerTests: GnomeTestCase {
         h.controller.selectCertificate(choices[0].der, on: card.key)
         XCTAssertTrue(h.settle(until: { !h.pinRequests.isEmpty }))
         let prompt = try XCTUnwrap(h.pinRequests.first)
-        XCTAssertTrue(prompt.request.purpose.contains(choices[1].der.sha256().hexString.prefix(16)))
+        XCTAssertEqual(prompt.request.certificateFingerprint?.lowercased(), choices[1].der.sha256().hexString.lowercased())
         prompt.answer(PinEntry(pin: "Test#A", remember: false))
         XCTAssertTrue(h.settle(until: { !h.controller.isSigning }, timeout: 3))
         XCTAssertEqual(h.signer.certificates, [choices[1]])
@@ -965,11 +966,11 @@ final class AppControllerTests: GnomeTestCase {
         XCTAssertTrue(h.consents.isEmpty)
         h.bridge.authorize?(request) { decision = $0 }
         let consent = try XCTUnwrap(h.consents.first)
-        XCTAssertTrue(consent.request.holder.contains(choices[1].der.sha256().hexString.prefix(16)))
+        XCTAssertEqual(consent.request.request.tokenCertificateDER, choices[1].der, "The prompt shows its fingerprint")
         consent.answer(.sign)
         XCTAssertTrue(h.settle(until: { !h.pinRequests.isEmpty }))
         let prompt = try XCTUnwrap(h.pinRequests.first)
-        XCTAssertTrue(prompt.request.purpose.contains(choices[1].der.sha256().hexString.prefix(16)))
+        XCTAssertEqual(prompt.request.certificateFingerprint?.lowercased(), choices[1].der.sha256().hexString.lowercased())
         XCTAssertEqual(prompt.request.tokenPIN, PinRequest.TokenPIN(choices[1]))
         prompt.answer(PinEntry(pin: input, remember: false))
         guard case .allow(_, let sha, nil)? = decision else { return XCTFail("Expected native approval") }
@@ -1069,13 +1070,13 @@ final class AppControllerTests: GnomeTestCase {
                                   authorized: { true }, willSign: { started = true }, completion: { result = $0 })
         try XCTUnwrap(h.stamps.first).answer(.proceed(nil))
         let approval = try XCTUnwrap(h.approvals.first)
-        XCTAssertTrue(approval.body.contains(choices[1].der.sha256().hexString))
-        XCTAssertTrue(approval.body.contains(card.certificateLabel(choices[1])))
+        XCTAssertTrue(approval.body.contains(Format.fingerprint(choices[1].der.sha256().hexString)))
+        XCTAssertTrue(approval.body.contains(card.approvalIdentity(choices[1])))
         approval.answer(true)
         XCTAssertTrue(h.settle(until: { !h.pinRequests.isEmpty }))
         let prompt = try XCTUnwrap(h.pinRequests.first)
         XCTAssertEqual(prompt.request.tokenPIN, type)
-        XCTAssertTrue(prompt.request.purpose.contains(choices[1].der.sha256().hexString.prefix(16)))
+        XCTAssertEqual(prompt.request.certificateFingerprint?.lowercased(), choices[1].der.sha256().hexString.lowercased())
         XCTAssertTrue(prompt.request.canRemember)
         prompt.answer(nil)
         XCTAssertFalse(started)

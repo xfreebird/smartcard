@@ -80,12 +80,13 @@ fun UsbTokenFace(card: IdentityCardContent, modifier: Modifier = Modifier, reser
                     Text(brand.maker, style = secondary.copy(fontSize = font(12), letterSpacing = font(2),
                         fontWeight = FontWeight.Bold), maxLines = 1)
                     Text(brand.product, modifier = Modifier.testTag("token.product"), style = TextStyle(color = Color.White, fontWeight = FontWeight.Bold),
-                        autoSize = TextAutoSize.StepBased(font(15), font(26)), maxLines = 1)
+                        autoSize = TextAutoSize.StepBased(font(15), font(24)), maxLines = 1)
                 }
-                Spacer(Modifier.width(unit * 8))
+                // The picture is tilted past its own frame.
+                Spacer(Modifier.width(unit * 18))
                 val art = painterResource(brand.artwork)
                 Image(art, contentDescription = null,
-                    modifier = Modifier.padding(end = unit * 4).width(unit * (if (reserveOptions) 126 else 148)).testTag("token.artwork")
+                    modifier = Modifier.padding(end = unit * 4).width(unit * (if (reserveOptions) 108 else 140)).testTag("token.artwork")
                         .aspectRatio(art.intrinsicSize.width / art.intrinsicSize.height).rotate(-10f))
             }
             Column(Modifier.fillMaxWidth().weight(1f), verticalArrangement = Arrangement.Center) {

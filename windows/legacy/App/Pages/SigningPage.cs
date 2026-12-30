@@ -6,6 +6,7 @@ using System.Windows.Interop;
 using System.Windows.Threading;
 using Microsoft.Win32;
 using MoldSign.Core;
+using MoldSign.Desktop;
 using MoldSign.Core.PhoneSigner;
 using Forms = System.Windows.Forms;
 using static MoldSign.Legacy.TextCatalog;
@@ -21,7 +22,8 @@ internal sealed class SigningPage : StackPanel, IDisposable
         internal LegacySigningOptions Options = options;
         internal string Error = "";
         internal string SignatureVersion = "";
-        internal string[] ExistingSignatures = [];
+        internal IReadOnlyList<VerificationReport>? Reports;
+        internal bool ShowsAllSignatures;
     }
 
     private readonly Window _owner;
@@ -34,7 +36,10 @@ internal sealed class SigningPage : StackPanel, IDisposable
     private readonly bool _preview;
     private readonly Action<string> _notify, _status, _verify;
     private readonly Action<bool> _busy;
+    private byte[]? _signer; // the certificate that would sign now
     private readonly CardWalletView _wallet;
+    private readonly TextBlock _insert = Ui.Text("", 13, Ui.Muted);
+    private readonly DockPanel _cardRow;
     private readonly Button _details, _action, _chooseOutput;
     private readonly TextBlock _outputFolder = Ui.Text("", 12, Ui.Muted);
     private readonly ComboBox _xml = Ui.Selector(Get("SignPackaging.Header"));
@@ -66,6 +71,22 @@ internal sealed class SigningPage : StackPanel, IDisposable
     public bool UsesPhone { get; private set; }
     public PhoneController? Phone { get; private set; }
     public event Action? SignerChanged;
+    /// <summary>The PIN entries of a token's menu; none for an installed client.</summary>
+    internal IReadOnlyList<TokenPinMenuItem> TokenMenu(LegacyCertificate token)
+    {
+        var native = token.Family is TokenFamily.EPass2003 or TokenFamily.IdPrime;
+        return TokenPinMenu.Items(native, token.UsesSignaturePin, ready: !_running && !_scanning && !_disposed && !UsesPhone,
+            available: LegacySigningService.CanManageTokenPin(token) && LegacySigningService.TokenPinCapability(token).IsAvailable,
+            saved: _service.PinVault?.HasRecord(token) == true, canSave: _preview || _service.PinVault?.Available == true);
+    }
+
+    /// <summary>A PIN action of a token's menu was chosen.</summary>
+    internal Action<LegacyCertificate, TokenPinAction>? TokenPinRequested { get; set; }
+
+    internal IReadOnlyList<LegacyCertificate> ConnectedCards => UsesPhone ? [] : _wallet.Connected;
+
+    internal bool Select(LegacyCertificate certificate) => !_running && !_scanning && !_disposed && !UsesPhone && _wallet.Select(certificate);
+
     public LegacyCertificate? Selected => UsesPhone ? null : _wallet.Selected;
     internal Action<LegacyCardDetails>? ShowSavedCard { get; set; }
     internal Action<LegacyCertificate>? ManagePin { get; set; }
@@ -127,33 +148,29 @@ internal sealed class SigningPage : StackPanel, IDisposable
             var selected = Selected;
             bool Current() => ReferenceEquals(selected, Selected) && !_running && !_scanning && !_disposed && !UsesPhone;
             var menu = new ContextMenu { Background = Ui.Surface, Foreground = Ui.Ink, BorderBrush = Ui.Stroke };
-            var detail = new MenuItem { Header = Get("cert_label_certificate_details") };
-            AutomationProperties.SetAutomationId(detail, "SignCardDetails");
-            detail.Click += (_, _) => { if (Current()) Details(); };
-            menu.Items.Add(detail);
-            if (selected?.Family != null)
+            void Add(string text, string id, Action action, bool enabled = true)
             {
-                var unsupported = new MenuItem { Header = Get("Token_PinChangeNotImplemented"), IsEnabled = false };
-                AutomationProperties.SetAutomationId(unsupported, "TokenChangePinNotImplemented");
-                menu.Items.Add(unsupported);
+                var item = new MenuItem { Header = text, IsEnabled = enabled };
+                AutomationProperties.SetAutomationId(item, id);
+                item.Click += (_, _) => { if (Current()) action(); };
+                menu.Items.Add(item);
             }
-            if (TokenPinHelpWindow.Supports(selected))
+            if (selected?.Family is not null)
             {
-                var help = new MenuItem { Header = Get("Token_PinChangeHelpTitle") };
-                AutomationProperties.SetAutomationId(help, "SignTokenPinHelp");
-                help.Click += (_, _) =>
+                foreach (var entry in TokenMenu(selected))
                 {
-                    if (ReferenceEquals(selected, Selected) && !_running && !_scanning && !_disposed &&
-                        TokenPinHelpWindow.Show(_owner, selected)) TokenSettingsRequested?.Invoke();
-                };
-                menu.Items.Add(help);
+                    Add(Get(entry.TextKey), entry.AutomationId, () => TokenPinRequested?.Invoke(selected, entry.Action), entry.Enabled);
+                    // A disabled entry says why in words.
+                    if (!entry.Enabled && entry.ReasonKey is { } reason)
+                        menu.Items.Add(new MenuItem { Header = Get(reason), IsEnabled = false, FontSize = 12 });
+                }
+                if (menu.Items.Count > 0) menu.Items.Add(new Separator());
             }
-            if (!_preview && selected != null && LegacySigningService.CanManagePin(selected) && ManagePin != null)
+            Add(Get("cert_label_certificate_details"), "SignCardDetails", Details);
+            if (selected != null && LegacySigningService.CanManagePin(selected))
             {
-                var change = new MenuItem { Header = Get("PinChange_Title") };
-                AutomationProperties.SetAutomationId(change, "SignCardChangePin");
-                change.Click += (_, _) => { if (ReferenceEquals(selected, Selected) && !_running && !_scanning) ManagePin?.Invoke(selected); };
-                menu.Items.Add(change);
+                if (!_preview && ManagePin != null) Add(Get("PinChange_Title"), "SignCardChangePin", () => ManagePin?.Invoke(selected));
+                Add(Get(TokenPinMenu.NewWithPuk.TextKey), "SignCardNewPinPuk", () => { }, enabled: false);
             }
             var reread = new MenuItem { Header = Get("Wallet_Reread") };
             reread.Click += async (_, _) => { if (Current()) await RefreshReadersAsync(); };
@@ -165,19 +182,25 @@ internal sealed class SigningPage : StackPanel, IDisposable
         }
         _details = Ui.Button(Get("card_actions"), () => ShowOptions(_details!));
         _wallet.TokenOptionsRequested = ShowOptions;
-        _details.HorizontalAlignment = HorizontalAlignment.Center;
-        _details.Margin = new Thickness(0, 10, 0, 0);
+        // One row of a fixed height: the certificate picker, what to do with a saved card, and the card's actions.
+        _insert.Text = Get("HomeCardInsert");
+        _insert.MaxWidth = 220;
+        _insert.VerticalAlignment = VerticalAlignment.Center;
+        _insert.Margin = new Thickness(0, 0, 14, 0);
+        AutomationProperties.SetAutomationId(_insert, "SignInsertCard");
+        _cardRow = new DockPanel { HorizontalAlignment = HorizontalAlignment.Center, MinHeight = 38, Margin = new Thickness(0, 6, 0, 0),
+            Children = { _wallet.PickerRow, _insert, _details } };
         AutomationProperties.SetAutomationId(_details, "SignCardOptions");
         _results.Visibility = Visibility.Collapsed;
         _results.Margin = new Thickness(0, 0, 0, 12);
         Children.Add(_results);
         Children.Add(_wallet);
-        Children.Add(_details);
+        Children.Add(_cardRow);
         Children.Add(_phonePanel);
 
         _viewport = new ScrollViewer
         {
-            MaxHeight = 240, Margin = new Thickness(0, 16, 0, 0), Content = _queue,
+            MaxHeight = 420, Margin = new Thickness(0, 16, 0, 0), Content = _queue,
             HorizontalScrollBarVisibility = ScrollBarVisibility.Disabled, VerticalScrollBarVisibility = ScrollBarVisibility.Auto
         };
         AutomationProperties.SetAutomationId(_viewport, "SignQueue");
@@ -212,7 +235,7 @@ internal sealed class SigningPage : StackPanel, IDisposable
         outputLocation.Margin = new Thickness(0, 0, 0, 10);
         Footer = new StackPanel { Children = { outputLocation, Ui.Row(progress, _action) } };
         RefreshOutputDirectory();
-        Footer.Visibility = _viewport.Visibility = _compact.Visibility = _details.Visibility = Visibility.Collapsed;
+        Footer.Visibility = _viewport.Visibility = _compact.Visibility = _details.Visibility = _insert.Visibility = Visibility.Collapsed;
         _action.IsEnabled = false;
         _owner.IsVisibleChanged += OwnerVisibilityChanged;
         _timer.Tick += Poll;
@@ -297,7 +320,7 @@ internal sealed class SigningPage : StackPanel, IDisposable
         SourceAppearance();
         _notify("");
         ClearCards();
-        _wallet.Visibility = wanted ? Visibility.Collapsed : Visibility.Visible;
+        _wallet.Visibility = _cardRow.Visibility = wanted ? Visibility.Collapsed : Visibility.Visible;
         _phonePanel.Visibility = wanted ? Visibility.Visible : Visibility.Collapsed;
         if (wanted)
         {
@@ -507,6 +530,12 @@ internal sealed class SigningPage : StackPanel, IDisposable
         if (_running || _disposed) return;
         var card = Selected;
         var details = UsesPhone ? Phone?.Current : card?.Details;
+        var signer = details?.ExportDer();
+        if (signer == null ? _signer != null : _signer == null || !signer.SequenceEqual(_signer))
+        {
+            _signer = signer;
+            if (_files.Any(row => row.Reports is { Count: > 0 })) { RenderQueue(); return; } // comes back here
+        }
         var issue = details == null ? null : CardDetailsView.ValidityIssue(details);
         var previewing = !UsesPhone && _wallet.SavedPreview != null;
         var state = previewing ? Get("HomeCardInsert") : issue ??
@@ -518,6 +547,7 @@ internal sealed class SigningPage : StackPanel, IDisposable
         _details.Content = optionsLabel;
         AutomationProperties.SetName(_details, optionsLabel);
         _details.Visibility = card?.Family == null && (card != null || previewing) ? Visibility.Visible : Visibility.Collapsed;
+        _insert.Visibility = previewing ? Visibility.Visible : Visibility.Collapsed;
         Footer.Visibility = _files.Count == 0 ? Visibility.Collapsed : Visibility.Visible;
         _bar.Visibility = Visibility.Collapsed;
         _progress.Foreground = issue != null ? Ui.Danger : details != null ? Ui.Success : Ui.Muted;
@@ -736,7 +766,8 @@ internal sealed class SigningPage : StackPanel, IDisposable
                 if (!string.Equals(Path.GetExtension(row.Path), ".pdf", StringComparison.OrdinalIgnoreCase)) continue;
                 var version = PdfSignatureInspection.Version(row.Path);
                 if (row.SignatureVersion == version) continue;
-                row.ExistingSignatures = [];
+                row.Reports = null;
+                row.ShowsAllSignatures = false;
                 RenderQueue();
                 IReadOnlyList<VerificationReport>? reports = null;
                 // Finish this bounded read before starting another; late results are discarded below.
@@ -745,9 +776,7 @@ internal sealed class SigningPage : StackPanel, IDisposable
                 catch (Exception error) when (error is IOException or UnauthorizedAccessException or CardException or ArgumentException or System.Security.Cryptography.CryptographicException) { }
                 if (_disposed || !_files.Contains(row) || version != PdfSignatureInspection.Version(row.Path)) continue;
                 row.SignatureVersion = version;
-                if (reports is not null) row.ExistingSignatures = PdfSignatureInspection.Describe(reports,
-                    Get("file_no_signature"), signer => Format("file_signed_by", signer),
-                    verdict => Get(verdict == Verdict.Valid ? "Verdict_Valid" : verdict == Verdict.Invalid ? "Verdict_Invalid" : "Verdict_Unknown"));
+                row.Reports = reports;
                 changed = true;
             }
         }
@@ -818,12 +847,6 @@ internal sealed class SigningPage : StackPanel, IDisposable
                 new WrapPanel { Margin = new Thickness(0, 5, 0, 0), Children = { chip, stamp } }
             }
         };
-        foreach (var signature in row.ExistingSignatures)
-        {
-            var text = Ui.Text(signature, 12, Ui.Muted);
-            AutomationProperties.SetAutomationId(text, "SignExistingSignatures");
-            body.Children.Add(text);
-        }
         if (row.Error.Length > 0)
         {
             var error = Ui.Text(row.Error, 13, Ui.Danger);
@@ -839,7 +862,13 @@ internal sealed class SigningPage : StackPanel, IDisposable
         more.ContextMenu = menu;
         AutomationProperties.SetAutomationId(more, "SignFileOptions");
         AutomationProperties.SetName(more, Get("file_options") + " · " + name.Text);
-        var frame = Ui.Card(Ui.Row(new DockPanel { Children = { icon, body } }, more));
+        var content = new StackPanel { Children = { Ui.Row(new DockPanel { Children = { icon, body } }, more) } };
+        // After the choices for the new signature, over the whole width of the row.
+        if (row.Reports is { } reports)
+            content.Children.Add(ExistingSignaturesView.Create(reports, _signer, row.ShowsAllSignatures,
+                () => { row.ShowsAllSignatures = true; RenderQueue(); },
+                index => ExistingSignaturesView.ShowDetails(_owner, row.Path, reports[index], index)));
+        var frame = Ui.Card(content);
         frame.Padding = new Thickness(10);
         frame.Margin = new Thickness(0, 4, 0, 4);
         return frame;

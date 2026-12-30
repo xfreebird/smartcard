@@ -6,7 +6,7 @@ namespace MoldSign.Core.Tests;
 
 public sealed class TokenPinIdentityTests
 {
-    private sealed class Vault : IPinVault
+    internal sealed class Vault : IPinVault
     {
         internal readonly Dictionary<string, string> Values = [];
         internal bool RefuseDelete;

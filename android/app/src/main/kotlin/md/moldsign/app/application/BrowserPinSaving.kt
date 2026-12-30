@@ -14,8 +14,11 @@ class BrowserPinSaving(private val broker: ConsentBroker, private val publish: (
     private val scopes = Collections.synchronizedMap(WeakHashMap<PinSaveOperation, Boolean>())
     fun sign(request: ConsentRequest, operation: () -> SignResult): SignResult {
         val worker = Thread.currentThread()
+        val signing = AtomicBoolean(true)
         val scope = broker.beginPinSaving(PinRequest(request.requester, request.documentNames, request.format, request.certificate)) {
-            !stopped.get() && !worker.isInterrupted && stillCurrent()
+            // The request's thread counts only until the login is signed. It goes back to a pool afterwards, and an
+            // interrupt it receives there must not take back the save the holder asked for.
+            !stopped.get() && !(signing.get() && worker.isInterrupted) && stillCurrent()
         }
         scopes[scope] = true
         try {
@@ -23,6 +26,7 @@ class BrowserPinSaving(private val broker: ConsentBroker, private val publish: (
             if (stopped.get() || worker.isInterrupted || !stillCurrent()) throw CardError.Cancelled()
             request.certificate.requireSameCard(result.certificate)
             if (result.format != request.format) throw CardError.Cancelled()
+            signing.set(false)
             scope.afterSuccess(result.certificate)?.let(publish)
             return result
         } catch (error: Throwable) { scope.cancel(); throw error }

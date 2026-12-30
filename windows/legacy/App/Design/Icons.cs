@@ -35,6 +35,7 @@ internal static partial class Ui
             "delete" or "trash" => "M3 6 H21 M9 6 V3 H15 V6 M5 6 L6 21 H18 L19 6 M10 10 V17 M14 10 V17",
             "time" or "history" or "clock" => "M12 2 A10 10 0 1 1 11.99 2 Z M12 6 V12 L16 14",
             "open" or "external" => "M10 5 H4 V20 H19 V14 M10 14 L21 3 M13 3 H21 V11",
+            "key" => "M12 2 A5 5 0 1 1 11.99 2 Z M12 12 V22 M12 16 H16 M12 20 H15",
             "lock" => "M5 10 H19 V21 H5 Z M8 10 V7 A4 4 0 0 1 16 7 V10 M12 14 V17",
             "warning" => "M12 2 L23 21 H1 Z M12 9 V14 M12 17 V17.5",
             "person" or "user" => "M12 3 A4.5 4.5 0 1 1 11.99 3 Z M3 21 C4 12 20 12 21 21",
