@@ -280,7 +280,9 @@ docs/15) is signed by the phone's card (PS-13):
   either a computer is paired or a pairing code was just accepted. The computer is the central and scans
   only while its owner has chosen the phone as the card source, or a pairing code is on screen.
 * The service identifier is the same for every phone, so an advertisement says "eSemnBun is open" and
-  nothing about whose phone it is. Bluetooth pairing/bonding is not used.
+  nothing about whose phone it is. Bluetooth pairing/bonding is not used, and a computer must not read other
+  attributes of the phone: an iPhone's battery level, for one, is refused without a system pairing, and a
+  Bluetooth stack that then starts one on its own ends the link (PLAN.md LNX-19).
 * Framed records (§2) are cut to the negotiated packet size: one ATT write per piece toward the phone,
   one notification per piece toward the computer. The bytes of one direction form one stream. A piece is
   never longer than 512 bytes, the largest attribute value: a 517-byte packet has room for 514, but a
@@ -322,7 +324,7 @@ docs/15) is signed by the phone's card (PS-13):
 |---|---|---|---|
 | Computer | macOS | Swift core + `apple/Apps/macOS/PhoneSigner` | CoreBluetooth central |
 | Computer | Windows | C# port `MoldSign.Core/PhoneSigner` (PS-10) | WinRT `BluetoothLEAdvertisementWatcher` + GATT |
-| Computer | Linux (GNOME) | Swift core, OpenSSL backend (PS-12) | BlueZ over the system D-Bus |
+| Computer | Linux (GNOME) | Swift core, OpenSSL backend (PS-12) | BlueZ over the system D-Bus for discovery, the app's own attribute-protocol socket for the link |
 | Phone | iOS | Swift core + `apple/Apps/Shared/Services/PhoneSigner` | CoreBluetooth peripheral |
 | Phone | Android | Kotlin port `md.moldsign.core.phonesigner` + `md.moldsign.app.phonesigner` (PS-09) | `BluetoothGattServer` + LE advertiser |
 

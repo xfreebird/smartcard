@@ -2,10 +2,16 @@ import CAdwaita
 import Foundation
 import MoldSignKit
 
-/// Computer side of the Bluetooth LE profile (spec/phone-signer.md §4) on Linux: BlueZ over the system
-/// D-Bus. Finds phones that advertise the phone-signer service, connects to one at a time and hands it over
-/// as a record link. The phone is the peripheral; Bluetooth pairing is not used, the records are already
-/// authenticated and encrypted above this layer. Nothing scans or connects outside `start()`…`stop()`.
+/// Computer side of the Bluetooth LE profile (spec/phone-signer.md §6) on Linux. Finds phones that advertise the
+/// phone-signer service, connects to one at a time and hands it over as a record link. The phone is the
+/// peripheral; Bluetooth pairing is not used, the records are already authenticated and encrypted above this
+/// layer. Nothing scans or connects outside `start()`…`stop()`.
+///
+/// BlueZ, over the system D-Bus, says whether Bluetooth is on and which phones are in reach. The link itself is the
+/// app's own (`ATTSocket`): a link BlueZ opens is also read by its battery plugin, an iPhone then demands a system
+/// pairing nobody can confirm, and the link ends while the connection code is on screen (LNX-19). BlueZ's client
+/// remains only for a phone whose attribute channel BlueZ already holds (one the owner paired in the system's
+/// settings, where the battery is readable), and where the app may not open Bluetooth sockets.
 ///
 /// Everything here runs on the GTK main thread: GDBus delivers replies and signals to the main loop that
 /// made the call. Inside Flatpak the manifest grants `--system-talk-name=org.bluez`.
@@ -26,10 +32,19 @@ final class BlueZCentral: PhoneSignerScanning, @unchecked Sendable {
         var offers = false
         /// Set up in the system's Bluetooth settings by the owner: never removed by this app.
         var keep = false
+        /// Where the phone answers, and whether that address is "public" or "random".
+        var address: String?, addressType = "random"
+    }
+
+    private struct Adapter {
+        let path: String
+        let address: String, addressType: String
     }
 
     private final class Connection: @unchecked Sendable {
         let device: String
+        /// The app's own link; nil when BlueZ's client is used.
+        var own: ATTSocket?
         var toPhone: String?
         var link: PhoneSignerRecordLink?
         var socket: Int32 = -1
@@ -49,7 +64,8 @@ final class BlueZCentral: PhoneSignerScanning, @unchecked Sendable {
     private var bus: OpaquePointer?
     private var opening = false
     private var wanted = false
-    private var adapter: String?
+    private var radio: Adapter?
+    private var adapter: String? { radio?.path }
     private var discovery: UUID?
     private var devices: [String: Device] = [:]
     private var backoffRound = UUID()
@@ -181,26 +197,29 @@ final class BlueZCentral: PhoneSignerScanning, @unchecked Sendable {
                 // No BlueZ on this system, or the sandbox may not talk to it.
                 let denied = error?.contains("AccessDenied") ?? false
                 logInfo("phone signer: BlueZ unavailable (\(error ?? "-"))")
-                self.adapter = nil
+                self.radio = nil
                 self.radioChanged?(denied ? .unauthorized : .unsupported)
                 return
             }
             defer { g_variant_unref(objects) }
-            var adapter: String?
+            var adapter: Adapter?
             var powered = false
             self.devices = [:]
             Self.entries(objects) { path, interfaces in
                 if adapter == nil, let properties = g_variant_lookup_value(interfaces, Self.adapterInterface, nil) {
-                    adapter = path
+                    adapter = Adapter(path: path, address: Self.string(properties, "Address") ?? "",
+                                      addressType: Self.string(properties, "AddressType") ?? "public")
                     powered = Self.bool(properties, "Powered") ?? false
                     g_variant_unref(properties)
                 }
                 if let properties = g_variant_lookup_value(interfaces, Self.deviceInterface, nil) {
                     self.note(path, properties, known: true)
+                    // A phone the system already holds a connection to may not advertise again: look at it once.
+                    if Self.bool(properties, "Connected") == true { self.reconsider.insert(path) }
                     g_variant_unref(properties)
                 }
             }
-            self.adapter = adapter
+            self.radio = adapter
             guard adapter != nil else {
                 self.radioChanged?(.unsupported)
                 return
@@ -247,6 +266,8 @@ final class BlueZCentral: PhoneSignerScanning, @unchecked Sendable {
     private func note(_ path: String, _ properties: OpaquePointer, known: Bool) {
         let device = devices[path] ?? Device()
         if let uuids = Self.strings(properties, "UUIDs") { device.offers = uuids.contains { $0.lowercased() == Self.service } }
+        if let address = Self.string(properties, "Address") { device.address = address }
+        if let type = Self.string(properties, "AddressType") { device.addressType = type }
         if known || devices[path] == nil {
             // Paired or trusted in the system's settings: the owner's own device entry, not ours to remove.
             device.keep = (Self.bool(properties, "Paired") ?? false) || (Self.bool(properties, "Trusted") ?? false)
@@ -276,7 +297,7 @@ final class BlueZCentral: PhoneSignerScanning, @unchecked Sendable {
         defer { g_variant_unref(pathValue) }
         let path = String(cString: g_variant_get_string(pathValue, nil))
         if path == adapter {
-            adapter = nil
+            radio = nil
             discovery = nil
             if let current { drop(current) }
             if wanted { radioChanged?(.unsupported) }
@@ -351,9 +372,57 @@ final class BlueZCentral: PhoneSignerScanning, @unchecked Sendable {
         let connection = Connection(device: path)
         current = connection
         stopDiscovery()
+        // A phone that went out of range between advertisement and connection must not block the others.
+        let round = backoffRound
+        after(milliseconds: Self.connectTimeout) { [weak self, weak connection] in
+            guard let self, let connection, !connection.ready, !connection.dropped else { return }
+            if self.backoffRound == round { self.ignore(path, for: 5) }
+            self.drop(connection)
+        }
+        openOwnLink(connection)
+    }
+
+    /// Errors that say "not this way" rather than "not this phone": BlueZ holds the phone's attribute channel, or
+    /// this system or sandbox gives the app no Bluetooth socket.
+    private static let needsBlueZ: Set<Int32> = [EBUSY, EAFNOSUPPORT, EPROTONOSUPPORT, ESOCKTNOSUPPORT, EPERM, EACCES]
+
+    private func openOwnLink(_ connection: Connection) {
+        guard let radio, let device = devices[connection.device], let address = device.address,
+              let client = ATTClient(service: Self.service, toPhone: Self.toPhone, toComputer: Self.toComputer) else {
+            return connectThroughBlueZ(connection)
+        }
+        let socket = ATTSocket.open(adapter: radio.address, adapterType: radio.addressType,
+                                    phone: address, phoneType: device.addressType)
+        guard socket >= 0 else {
+            logInfo("phone signer: no link of its own (\(String(cString: strerror(-socket))))")
+            if Self.needsBlueZ.contains(-socket) { return connectThroughBlueZ(connection) }
+            ignore(connection.device, for: 5)
+            return drop(connection)
+        }
+        let own = ATTSocket(descriptor: socket, client: client)
+        connection.own = own
+        own.onReady = { [weak self, weak connection] packet in
+            guard let self, let connection, !connection.dropped else { return }
+            connection.packet = packet
+            self.handOver(connection)
+        }
+        own.onData = { [weak connection] in connection?.link?.received($0) }
+        let round = backoffRound
+        own.onEnd = { [weak self, weak connection] reason in
+            guard let self, let connection, !connection.dropped else { return }
+            logInfo("phone signer: the link ended (\(reason))")
+            // Refused before it was a link: do not ask again in a tight loop.
+            if !connection.ready, self.backoffRound == round { self.ignore(connection.device, for: 5) }
+            self.drop(connection)
+        }
+    }
+
+    private func connectThroughBlueZ(_ connection: Connection) {
+        let path = connection.device
         call(path, Self.deviceInterface, "Connect", timeout: 20_000) { [weak self, weak connection] _, error in
             guard let self, let connection, !connection.dropped else { return }
-            guard error == nil else { return self.drop(connection) }
+            // The reply may come after the services: a late complaint does not end a link that works.
+            guard error == nil else { return connection.ready ? () : self.drop(connection) }
             // Services may be resolved already (the reply can come after the property change).
             self.call(path, "org.freedesktop.DBus.Properties", "Get",
                       moldsign_bluez_property(Self.deviceInterface, "ServicesResolved")) { [weak self, weak connection] reply, _ in
@@ -365,18 +434,11 @@ final class BlueZCentral: PhoneSignerScanning, @unchecked Sendable {
                 if g_variant_get_boolean(value) != 0 { self.resolved(connection) }
             }
         }
-        // A phone that went out of range between advertisement and connection must not block the others.
-        let round = backoffRound
-        after(milliseconds: Self.connectTimeout) { [weak self, weak connection] in
-            guard let self, let connection, !connection.ready, !connection.dropped else { return }
-            if self.backoffRound == round { self.ignore(path, for: 5) }
-            self.drop(connection)
-        }
     }
 
     /// The phone's services are known: find the two characteristics and subscribe.
     private func resolved(_ connection: Connection) {
-        guard !connection.resolving, !connection.ready, !connection.dropped else { return }
+        guard connection.own == nil, !connection.resolving, !connection.ready, !connection.dropped else { return }
         connection.resolving = true
         call("/", "org.freedesktop.DBus.ObjectManager", "GetManagedObjects") { [weak self, weak connection] reply, _ in
             guard let self, let connection, !connection.dropped else { return }
@@ -420,7 +482,8 @@ final class BlueZCentral: PhoneSignerScanning, @unchecked Sendable {
         moldsign_bluez_acquire_notify(bus, characteristic, callback, data)
     }
 
-    private func opened(_ connection: Connection) {
+    /// Subscribed: from here the phone's conversation runs over the link.
+    private func handOver(_ connection: Connection) {
         let link = PhoneSignerRecordLink(write: { [weak self, weak connection] framed in
             try await withCheckedThrowingContinuation { (done: CheckedContinuation<Void, Error>) in
                 onMain {
@@ -439,7 +502,12 @@ final class BlueZCentral: PhoneSignerScanning, @unchecked Sendable {
             }
         })
         connection.link = link
+        connection.ready = true
+        connected?(link, connection.device)
+    }
 
+    /// Reads the notification socket BlueZ handed out.
+    private func opened(_ connection: Connection) {
         // Each notification is one packet on the socket, in order.
         let reader: (Int32) -> Bool = { [weak self, weak connection] socket in
             guard let self, let connection, !connection.dropped else { return false }
@@ -465,8 +533,7 @@ final class BlueZCentral: PhoneSignerScanning, @unchecked Sendable {
         // G_IO_IN | G_IO_ERR | G_IO_HUP
         connection.source = g_unix_fd_add_full(G_PRIORITY_DEFAULT, connection.socket, GIOCondition(rawValue: 1 | 8 | 16),
                                                thunk, Unmanaged.passRetained(Box(reader)).toOpaque(), release)
-        connection.ready = true
-        connected?(link, connection.device)
+        handOver(connection)
     }
 
     /// One framed record, one ATT write per piece, each acknowledged by the phone before the next.
@@ -484,7 +551,7 @@ final class BlueZCentral: PhoneSignerScanning, @unchecked Sendable {
 
     private func writeNext(_ connection: Connection) {
         guard !connection.writing, !connection.writes.isEmpty else { return }
-        guard !connection.dropped, let characteristic = connection.toPhone else {
+        guard !connection.dropped, connection.own != nil || connection.toPhone != nil else {
             let waiting = connection.writes
             connection.writes = []
             waiting.filter(\.last).forEach { $0.done(false) }
@@ -492,13 +559,10 @@ final class BlueZCentral: PhoneSignerScanning, @unchecked Sendable {
         }
         connection.writing = true
         let next = connection.writes.removeFirst()
-        let parameters = next.piece.withUnsafeBytes { bytes in
-            moldsign_bluez_write(bytes.bindMemory(to: guint8.self).baseAddress, gsize(bytes.count))
-        }
-        call(characteristic, Self.characteristicInterface, "WriteValue", parameters) { [weak self, weak connection] _, error in
+        send(next.piece, over: connection) { [weak self, weak connection] sent in
             guard let self, let connection else { return next.done(false) }
             connection.writing = false
-            if error != nil {
+            if !sent {
                 // The rest of this record, and any record queued behind it, cannot be delivered either.
                 let waiting = connection.writes
                 connection.writes = []
@@ -509,6 +573,15 @@ final class BlueZCentral: PhoneSignerScanning, @unchecked Sendable {
             next.done(true)
             self.writeNext(connection)
         }
+    }
+
+    private func send(_ piece: Data, over connection: Connection, done: @escaping (Bool) -> Void) {
+        if let own = connection.own { return own.write(piece, done: done) }
+        guard let characteristic = connection.toPhone else { return done(false) }
+        let parameters = piece.withUnsafeBytes { bytes in
+            moldsign_bluez_write(bytes.bindMemory(to: guint8.self).baseAddress, gsize(bytes.count))
+        }
+        call(characteristic, Self.characteristicInterface, "WriteValue", parameters) { _, error in done(error == nil) }
     }
 
     private func drop(_ connection: Connection) {
@@ -523,6 +596,7 @@ final class BlueZCentral: PhoneSignerScanning, @unchecked Sendable {
             close(connection.socket)
             connection.socket = -1
         }
+        connection.own?.close()
         connection.link?.close()
         let waiting = connection.writes
         connection.writes = []
@@ -532,6 +606,14 @@ final class BlueZCentral: PhoneSignerScanning, @unchecked Sendable {
         let keep = devices[path]?.keep ?? true
         let adapter = adapter
         disconnecting = true
+        if keep, connection.own != nil {
+            // The owner's own device may be in use for something else: closing our channel is enough, and the
+            // kernel ends the radio link two seconds after its last user.
+            return after(milliseconds: 2_500) { [weak self] in
+                self?.disconnecting = false
+                self?.startDiscovery()
+            }
+        }
         call(path, Self.deviceInterface, "Disconnect") { [weak self] _, _ in
             self?.disconnecting = false
             // BlueZ keeps a device it once connected to. Ours was never set up by the owner: take it out of

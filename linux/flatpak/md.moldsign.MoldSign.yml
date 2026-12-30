@@ -36,6 +36,8 @@ finish-args:
   # Phone as the card (PS-12): BlueZ on the system bus, used only while "Phone" is chosen on the Sign page or a
   # connection code is on screen. The app is the Bluetooth LE central; no Bluetooth pairing is made.
   - --system-talk-name=org.bluez
+  # The link to the phone is the app's own Bluetooth socket (LNX-19); the sandbox blocks that socket family otherwise.
+  - --allow=bluetooth
   # Signed files are written next to the original; files picked through the document portal fall back
   # to ~/Documents/MoldSign. Everything else goes through the FileChooser / OpenURI portals.
   - --filesystem=xdg-documents

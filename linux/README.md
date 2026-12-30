@@ -481,18 +481,29 @@ shows or stores that card's PIN, and a PIN saved for the same card is left alone
 | File | Role |
 |---|---|
 | core `PhoneSigner/PhoneSignerComputerController.swift` | Rules shared with macOS: pairing, reconnect, retry delays, what each state shows (`PhoneSignerPanel`, `PhoneSignerPairingView`) |
-| `Infrastructure/PhoneSigner/BlueZCentral.swift` | BlueZ over the system D-Bus (GDBus, main thread): discovery filtered on the service UUID, `Device1.Connect`, notifications through an `AcquireNotify` socket (the `Value` property would merge packets), `WriteValue` with response, one piece at a time |
+| `Infrastructure/PhoneSigner/BlueZCentral.swift` | BlueZ over the system D-Bus (GDBus, main thread) for the adapter's state, discovery filtered on the service UUID and the phone's address; one connection at a time, retry delays. BlueZ's own GATT client (`Connect`, `AcquireNotify`, `WriteValue`) is the fallback described below |
+| `Infrastructure/PhoneSigner/ATTSocket.swift`, `ATTClient.swift` | The app's own link (LNX-19): a Bluetooth packet socket on the main loop, and the attribute protocol without socket or clock (unit-tested in `ATTClientTests`): packet size, service discovery, "Service Changed", subscription, one write with response at a time, replies to the phone's own questions |
 | `Infrastructure/PhoneSigner/PhoneSignerKeyStore.swift` | This computer's key in the Secret Service (schema `md.moldsign.phone-signer`), read off the main thread and only once a phone is paired or a code is asked for; paired phones in `$XDG_DATA_HOME/moldsign/phone-signer.json` |
 | `Presentation/PhonePanelContent.swift`, `Views/PhonePanel.swift` | Content per state (unit-tested without GTK) and its widgets |
 | `Views/PhonePairingDialog.swift` | QR code drawn with cairo from the core's `QRCode`, three steps, then six digits; Preferences › Phone for signing lists the phones with "Forget" |
 
 Bluetooth is used only while "Phone" is chosen and the window is open, or while the connection dialog is open. No
 Bluetooth pairing is made: after a link ends, the device entry BlueZ created is removed again unless the owner had
-paired or trusted that device themselves. Flatpak: `--system-talk-name=org.bluez`. Without BlueZ or an adapter the
-panel says "This computer has no Bluetooth". Not yet run against a phone (the test VM has no adapter). To check on
-hardware first: that connecting to an iPhone raises no Bluetooth pairing request on the phone (BlueZ plugins such as
-battery may read protected characteristics on their own; if so, they must be kept away from this device), the
-negotiated packet size, discovery time, and that the device entry disappears from GNOME Settings after the link ends.
+paired or trusted that device themselves. Flatpak: `--system-talk-name=org.bluez` and `--allow=bluetooth` (the
+sandbox blocks Bluetooth sockets otherwise); the deb and rpm packages need nothing. Without BlueZ or an adapter the
+panel says "This computer has no Bluetooth".
+
+**Why the app opens the link itself (LNX-19).** When BlueZ connects, its battery plugin reads the iPhone's battery
+level. The iPhone answers "Insufficient Authentication", BlueZ raises the security of the link, a system pairing starts
+that nobody can confirm, and the link ends while the six digits are on screen: with 0.2.27 and older an iPhone could
+not be connected on a stock Fedora. The kernel gives a link's attribute channel to whoever opened the link, so with the
+app's own socket (security "low", never raised) `bluetoothd` only notes that the device is connected and reads nothing.
+BlueZ's client is still used when BlueZ already holds the phone's attribute channel (`EBUSY`: a phone the owner paired
+in the system's settings, whose battery is readable) and when the app may not open Bluetooth sockets. In the second case an
+iPhone has the old problem; the log line "no link of its own" names the reason. A device the owner paired is not
+disconnected when the app is done: the app closes its channel only.
+For 0.2.27 and older the workaround is on the system's side: run `bluetoothd` without the plugins (`-P battery,midi`, a
+systemd drop-in for `bluetooth.service`); the computer then shows no battery level for any Bluetooth device.
 
 ### Local MCP server
 
