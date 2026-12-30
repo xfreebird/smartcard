@@ -186,7 +186,7 @@ internal static class McpReview
             if (stage == null || dialog.Dispatcher.HasShutdownStarted) return;
             dialog.Dispatcher.BeginInvoke(new Action(() =>
             {
-                if (dialog.IsVisible && !stop.IsCancellationRequested) status.Text = PhoneController.Stage(stage);
+                if (dialog.IsVisible && !stop.IsCancellationRequested) status.Text = PhoneController.Stage(stage, phone.Session.Announcement.Token);
             }));
         }
 

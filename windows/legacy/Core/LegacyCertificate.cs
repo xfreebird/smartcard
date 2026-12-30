@@ -54,6 +54,8 @@ public sealed class LegacyCertificate
     internal bool MatchesAtr(byte[]? atr) => _atr.AsSpan().SequenceEqual(atr);
     internal bool MatchesDer(byte[] der) => _der.AsSpan().SequenceEqual(der);
     internal byte[] CopyDer() => (byte[])_der.Clone();
+    /// <summary>A USB token in a paired phone, for its picture only. The phone signs, never a reader here.</summary>
+    public static LegacyCertificate OnPhone(byte[] der, TokenFamily family) => Saved(der, family, false);
     /// <summary>The certificate of a saved PIN, without a device: it names an account and never signs.</summary>
     internal static LegacyCertificate Saved(byte[] der, TokenFamily? family, bool signaturePin) => new("", [], der, null)
     {

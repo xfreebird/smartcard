@@ -503,7 +503,7 @@ eSemnBun</value></data>
   <data name="phone_status_searching" xml:space="preserve"><value>Откройте eSemnBun на {0}</value></data>
   <data name="phone_status_searching_hint" xml:space="preserve"><value>Держите телефон рядом с открытым приложением.</value></data>
   <data name="phone_status_connected" xml:space="preserve"><value>{0} подключён</value></data>
-  <data name="phone_status_no_card" xml:space="preserve"><value>Выберите карту на телефоне</value></data>
+  <data name="phone_status_no_card" xml:space="preserve"><value>Выберите карту или токен на телефоне</value></data>
   <data name="phone_status_no_card_hint" xml:space="preserve"><value>В eSemnBun на телефоне: Настройки › Подпись на компьютере.</value></data>
   <data name="phone_bluetooth_off" xml:space="preserve"><value>Включите Bluetooth</value></data>
   <data name="phone_bluetooth_off_hint" xml:space="preserve"><value>Телефон подключается к этому компьютеру по Bluetooth.</value></data>
@@ -511,6 +511,7 @@ eSemnBun</value></data>
   <data name="phone_stage_approval" xml:space="preserve"><value>Подтвердите на телефоне</value></data>
   <data name="phone_stage_card" xml:space="preserve"><value>Приложите карту к телефону</value></data>
   <data name="phone_stage_signing" xml:space="preserve"><value>Подписание… не убирайте карту</value></data>
+  <data name="phone_stage_token" xml:space="preserve"><value>Подписание… не отключайте токен</value></data>
   <data name="phone_menu_another" xml:space="preserve"><value>Подключить другой телефон…</value></data>
   <data name="phone_menu_forget" xml:space="preserve"><value>Забыть {0}</value></data>
   <data name="phone_options" xml:space="preserve"><value>Параметры телефона</value></data>

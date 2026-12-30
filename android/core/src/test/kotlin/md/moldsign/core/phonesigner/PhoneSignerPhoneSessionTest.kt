@@ -13,6 +13,7 @@ import kotlinx.coroutines.test.runTest
 import md.moldsign.core.CardError
 import md.moldsign.core.DigestInfo
 import md.moldsign.core.TestCertificates
+import md.moldsign.core.TokenFamily
 import md.moldsign.core.XadesDigest
 import org.junit.Assert.assertArrayEquals
 import org.junit.Assert.assertEquals
@@ -70,6 +71,7 @@ class PhoneSignerPhoneSessionTest {
 
         var cardCertificate: ByteArray? = certificate
         var preview: (suspend (ByteArray, PhoneSignerPeer) -> ByteArray)? = null
+        var token: TokenFamily? = null
         var signer: suspend (PhoneSignerSignRequest, PhoneSignerPeer, (PhoneSignerStage) -> Unit) -> ByteArray =
             { request, _, progress -> progress(PhoneSignerStage.WaitingForCard); cardSignature(request.digestInfo) }
         var codes: suspend (PhoneSignerPeer, Int?) -> String? = { _, _ -> null }
@@ -83,7 +85,7 @@ class PhoneSignerPhoneSessionTest {
         fun serve(computers: List<PhoneSignerPeer> = listOf(computer), pairing: PhoneSignerPairingOffer? = null) {
             val host = PhoneSignerPhoneHost(
                 phoneName = "Pixel 8",
-                certificate = { cardCertificate },
+                certificate = { cardCertificate }, tokenFamily = { token },
                 sign = { request, peer, progress -> signer(request, peer, progress) },
                 pairingCode = { peer, left -> asked += peer.name to left; codes(peer, left) },
                 paired = { stored += it },
@@ -451,6 +453,21 @@ class PhoneSignerPhoneSessionTest {
         assertTrue(closed())
         assertTrue(serving.await().isSuccess)
         assertTrue(connections.isEmpty())
+    }
+
+    @Test
+    fun aTokenIsAnnouncedAsOneAndOffersNoPreview() = scene { scope ->
+        preview = { _, _ -> ByteArray(1) }
+        token = TokenFamily.EPASS2003
+        serve()
+        connect().let { assertEquals(TokenFamily.EPASS2003, it.token); assertFalse(it.supportsPreview) }
+        scope.runCurrent()
+        token = null
+        cardCertificate = otherCertificate
+        cardChanges.emit(Unit)
+        (next() as PhoneSignerMessage.Identity).let { assertNull(it.token); assertTrue(it.supportsPreview) }
+        wire.computer.close()
+        assertTrue(serving.await().isSuccess)
     }
 
     @Test

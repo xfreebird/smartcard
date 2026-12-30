@@ -304,13 +304,8 @@ public sealed partial class AppServices : IAsyncDisposable
         if (_disposed) return;
         PublishBridgePhone();
         UpdateSourceStatus();
-        State.SetProgressOverride(Phone.Stage switch
-        {
-            PhoneSignerStage.WaitingForApproval => Loc.Get("phone_stage_approval"),
-            PhoneSignerStage.WaitingForCard => Loc.Get("phone_stage_card"),
-            PhoneSignerStage.Signing => Loc.Get("phone_stage_signing"),
-            _ => null,
-        });
+        State.SetProgressOverride(Phone.Stage is { } stage
+            ? Loc.Get(PhoneStatusLight.From(PhonePanelState.From(Phone), stage).TextKey) : null);
     }
 
     private static AppState State => AppState.Current;

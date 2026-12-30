@@ -19,6 +19,10 @@ enum PhonePreview {
         case "away": return PhoneSignerPanel(kind: .searching, phone: phone, certificate: certificate)
         case "choose": return PhoneSignerPanel(kind: .chooseCard, phone: phone)
         case "connected": return PhoneSignerPanel(kind: certificate == nil ? .chooseCard : .connected, phone: phone, certificate: certificate)
+        case "token", "safenet", "token-away":
+            let family = ProcessInfo.processInfo.environment["MSIGN_DEMO_PHONE"]?.lowercased() == "safenet" ? TokenFamily.idPrime : .ePass2003
+            let away = ProcessInfo.processInfo.environment["MSIGN_DEMO_PHONE"]?.lowercased() == "token-away"
+            return PhoneSignerPanel(kind: away ? .searching : .connected, phone: phone, certificate: certificate, token: family)
         case "off": return PhoneSignerPanel(kind: .bluetoothOff, phone: phone)
         case "denied": return PhoneSignerPanel(kind: .bluetoothDenied, phone: phone)
         case "none": return PhoneSignerPanel(kind: .noBluetooth, phone: phone)

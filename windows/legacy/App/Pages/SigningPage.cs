@@ -1105,7 +1105,7 @@ internal sealed class SigningPage : StackPanel, IDisposable
                     {
                         void Stage(PhoneSignerStage? stage)
                         {
-                            if (stage != null) Dispatcher.Invoke(() => Report(PhoneController.Stage(stage)));
+                            if (stage != null) Dispatcher.Invoke(() => Report(PhoneController.Stage(stage, phone.Session.Announcement.Token)));
                         }
                         Report(Get("phone_stage_approval"));
                         await Task.Run(() => phone.SignFile(_service, itemsToSign, i, output, phoneBatch, Stage, stop.Token), stop.Token);

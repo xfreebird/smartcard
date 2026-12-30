@@ -247,13 +247,15 @@ public abstract record PhoneSignerMessage
     /// <param name="Certificate">The certificate's DER.</param>
     /// <param name="Name">The phone's name.</param>
     /// <param name="SupportsPreview">The phone can be asked for the saved preview of its card (§4.1).</param>
-    public sealed record Identity(byte[]? Certificate, string Name, bool SupportsPreview = false) : PhoneSignerMessage
+    /// <param name="Token">The USB token that holds the certificate; null: an identity card, or a phone too old to say.</param>
+    public sealed record Identity(byte[]? Certificate, string Name, bool SupportsPreview = false, TokenFamily? Token = null) : PhoneSignerMessage
     {
         private protected override void WriteFields(Utf8JsonWriter json)
         {
             if (Certificate is not null) json.WriteString("certificate", Convert.ToBase64String(Certificate));
             WriteText(json, "name", PhoneSignerContract.DeviceName(Name));
             if (SupportsPreview) json.WriteBoolean("supportsPreview", true);
+            if (Certificate is not null && Token is { } token) json.WriteString("token", token.Id());
             json.WriteString("type", "identity");
         }
     }
@@ -460,7 +462,7 @@ public abstract record PhoneSignerMessage
         var index = OptionalInt("index");
         var attemptsLeft = OptionalInt("attemptsLeft");
         foreach (var name in (string[])["name", "certificate", "id", "batch", "origin", "certificateSHA256", "digestInfo",
-                                        "stage", "signature", "code", "nonce", "chunk"]) _ = OptionalString(name);
+                                        "stage", "signature", "code", "nonce", "chunk", "token"]) _ = OptionalString(name);
         long? offset = OptionalLong("offset"), total = OptionalLong("total");
         var supportsPreview = wire.TryGetProperty("supportsPreview", out var flag) && flag.ValueKind switch
         {
@@ -481,7 +483,9 @@ public abstract record PhoneSignerMessage
             case "hello":
                 return new Hello(Text("name"), version ?? throw new FormatException());
             case "identity":
-                return new Identity(OptionalBytes("certificate"), Text("name"), supportsPreview);
+                var announced = OptionalBytes("certificate");
+                // A family this version does not know reads like none: the certificate still signs.
+                return new Identity(announced, Text("name"), supportsPreview, announced is null ? null : TokenFamilies.FromId(OptionalString("token")));
             case "previewRequest" or "previewChunk":
                 var id = Text("id");
                 if (Encoding.UTF8.GetByteCount(id) > 64 || OptionalString("certificateSHA256") is not { Length: 64 } card

@@ -513,6 +513,7 @@ enum L10n {
         case phone_stage_approval
         case phone_stage_card
         case phone_stage_signing
+        case phone_stage_token
         case phone_menu_another
         case phone_menu_forget
         case phone_options
@@ -3437,6 +3438,11 @@ enum L10n {
     "ro": "Se semnează… ține cardul nemișcat",
     "en": "Signing… keep the card still",
     "ru": "Подписание… не убирайте карту"
+  },
+  "phone_stage_token": {
+    "ro": "Se semnează… lasă tokenul conectat",
+    "en": "Signing… keep the token connected",
+    "ru": "Подписание… не отключайте токен"
   },
   "phone_menu_another": {
     "ro": "Conectează alt telefon…",

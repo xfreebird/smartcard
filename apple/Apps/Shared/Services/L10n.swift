@@ -744,6 +744,7 @@ enum L10n {
         case phone_stage_approval
         case phone_stage_card
         case phone_stage_signing
+        case phone_stage_token
         case phone_menu_another
         case phone_menu_forget
         case phone_options

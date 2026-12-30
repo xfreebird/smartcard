@@ -1871,6 +1871,33 @@ final class MacOfflineTests: XCTestCase {
         }
     }
 
+    func testATokenInThePhoneIsShownAsATokenAndNeverAsASavedCard() throws {
+        let f = try makeFixture()
+        let model = f.model
+        model.selectSigningSource(.phone)
+        defer { model.selectSigningSource(.reader) }
+        for (name, family, connected) in [("epass", TokenFamily.ePass2003, true), ("safenet", .idPrime, true), ("away", .ePass2003, false)] {
+            model.phoneSigner.showForScreenTest(f.certificate, token: family, connected: connected)
+            XCTAssertNil(model.livePhoneCard)
+            MacScreenFixture.render(PhoneSignerPanel(), model: model, width: 420, height: 330) { view in
+                // A picture for review, only when the caller names a folder.
+                guard let folder = ProcessInfo.processInfo.environment["MSIGN_SCREEN_PICTURES"],
+                      let picture = view.bitmapImageRepForCachingDisplay(in: view.bounds) else { return }
+                view.cacheDisplay(in: view.bounds, to: picture)
+                try? picture.representation(using: .png, properties: [:])?
+                    .write(to: URL(fileURLWithPath: folder).appendingPathComponent("phone-token-\(name).png"))
+            }
+        }
+        XCTAssertTrue(model.registeredCards.isEmpty)
+        let away = USBTokenContent(certificate: f.certificate, family: .ePass2003, reader: "Telefon", count: 1, away: true)
+        XCTAssertEqual(away.selection?.status, "Telefon", "A phone out of reach is not ready to sign")
+        for stage in [PhoneSignerStage.waitingForCard, .signing] {
+            XCTAssertEqual(PhoneSignerPanel.text(stage, token: .ePass2003), L10n.text(.phone_stage_token))
+            XCTAssertNotEqual(PhoneSignerPanel.text(stage, token: nil), L10n.text(.phone_stage_token))
+        }
+        XCTAssertEqual(PhoneSignerPanel.text(.waitingForApproval, token: .ePass2003), L10n.text(.phone_stage_approval))
+    }
+
     func testOfflinePhoneCannotImportOrRegisterACachedCard() async throws {
         let f = try makeFixture()
         let model = f.model

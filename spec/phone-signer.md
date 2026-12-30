@@ -118,7 +118,7 @@ fields are ignored; an unknown `type` ends the link. Lengths of names are counte
 | `type` | Direction | Fields |
 |---|---|---|
 | `hello` | computer → phone | `name` (1…200), `version` (this contract: 1) |
-| `identity` | phone → computer | `name` (1…200), `certificate` (DER, absent when the phone has no card chosen), optional `supportsPreview` (boolean, default false) |
+| `identity` | phone → computer | `name` (1…200), `certificate` (DER, absent when the phone has no card chosen), optional `supportsPreview` (boolean, default false), optional `token` (the USB token that holds the certificate: `epass2003` or `idprime`, the identifiers of `spec/tokens/token-families.json`; absent for an identity card) |
 | `previewRequest` | computer → phone | `id` (1…64 bytes), `certificateSHA256` (64 lowercase hex) |
 | `previewChunk` | phone → computer | `id`, `certificateSHA256`, `offset`, `total`, `chunk` (base64) |
 | `pair` | computer → phone, pairing links only, first message | `name` |
@@ -144,9 +144,17 @@ code reads as `cardError`.
 The phone sends `identity` in answer to `hello` and again, unasked, whenever its owner switches to another
 card or to none; the computer replaces what it knew.
 
+`token` says what the computer draws: the token's picture and product, never an identity card. It decides
+nothing else, and the certificate still names the signer. A computer keeps it with the cached certificate, so the
+same device is shown while the phone is away. Without it (an identity card, or a phone from before this field) and
+for a family the computer does not know, the certificate is shown as an identity card. For a token the phone sends
+`supportsPreview` as absent, and a computer offers no document details, never lists the certificate among the saved
+cards, and does not ask the owner to hold a card to the phone.
+
 ### 4.1 Optional saved card preview
 
 The Swift implementation supports this extension on the paired, encrypted session after `hello`.
+
 The phone sets `supportsPreview: true` in each `identity` only when the app handles preview requests.
 The flag says nothing about whether the owner saved any cards. Older computers ignore the field.
 A computer receiving a missing or false flag sends no preview messages, so existing phones can

@@ -257,6 +257,29 @@ final class PhoneSignerAppTests: GnomeTestCase {
         }
     }
 
+    func testATokenInThePhoneIsDrawnAndNamedAsAToken() {
+        let card = certificate()
+        for (family, drawn, name) in [(TokenFamily.ePass2003, CardArt.USBToken.ePass2003, "Feitian ePass2003"), (.idPrime, .safeNet, "SafeNet IDPrime")] {
+            let connected = PhoneSignerPanel(kind: .connected, phone: "Pixel", certificate: card, token: family)
+            let ready = PhonePanelContent(panel: connected, stage: nil, busy: false)
+            XCTAssertEqual(ready.face?.token, drawn)
+            XCTAssertEqual(ready.face?.tokenHolder, card.holder)
+            XCTAssertEqual(ready.face?.state, .ready)
+            XCTAssertTrue(ready.label.hasPrefix("\(name), \(card.holder)"), ready.label)
+            let away = PhonePanelContent(panel: PhoneSignerPanel(kind: .searching, phone: "Pixel", certificate: card, token: family),
+                                         stage: nil, busy: false)
+            XCTAssertEqual(away.face?.token, drawn)
+            XCTAssertEqual(away.face?.state, .away("Pixel"))
+            for stage in [PhoneSignerStage.waitingForCard, .signing] {
+                let text = "Signing… keep the token connected"
+                XCTAssertEqual(PhonePanelContent(panel: connected, stage: stage, busy: true).title, text)
+                XCTAssertEqual(StatusLight.from(phone: connected, stage: stage, busy: true).text, text)
+            }
+            XCTAssertEqual(PhonePanelContent(panel: connected, stage: .waitingForApproval, busy: true).title, "Confirm on your phone")
+        }
+        XCTAssertNil(PhonePanelContent(panel: PhoneSignerPanel(kind: .connected, phone: "Pixel", certificate: card), stage: nil, busy: false).face?.token)
+    }
+
     func testPhoneFailuresHaveTheirOwnWords() {
         func message(_ error: Error) -> String { UserFacingError.describePhone(error).message }
         XCTAssertEqual(message(PhoneSignerFailure(.busy)), "The phone is busy")

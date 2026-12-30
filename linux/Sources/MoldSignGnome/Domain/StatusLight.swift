@@ -46,7 +46,7 @@ struct StatusLight: Equatable {
 extension StatusLight {
     /// Sign page footer while the card is on a paired phone (PS-12).
     static func from(phone panel: PhoneSignerPanel, stage: PhoneSignerStage?, busy: Bool, changingPIN: Bool = false) -> StatusLight {
-        if let stage { return StatusLight(light: .busy, text: stage.label) }
+        if let stage { return StatusLight(light: .busy, text: stage.label(token: panel.token)) }
         if changingPIN { return StatusLight(light: .busy, text: L10n.text(.ui_changing_pin)) }
         if busy { return StatusLight(light: .busy, text: L10n.text(.ui_signing)) }
         switch panel.kind {
@@ -62,10 +62,11 @@ extension StatusLight {
 }
 
 extension PhoneSignerStage {
-    /// What the owner does on the phone right now.
-    var label: String {
+    /// What the owner does on the phone right now. A token stays plugged in: there is no card to hold.
+    func label(token: TokenFamily?) -> String {
         switch self {
         case .waitingForApproval: return L10n.text(.phone_stage_approval)
+        case .waitingForCard where token != nil, .signing where token != nil: return L10n.text(.phone_stage_token)
         case .waitingForCard: return L10n.text(.phone_stage_card)
         case .signing: return L10n.text(.phone_stage_signing)
         }

@@ -1613,6 +1613,8 @@ final class AppModel {
         if let stage = phoneSigner.stage {
             switch stage {
             case .waitingForApproval: return (.busy, L10n.text(.phone_stage_approval))
+            case .waitingForCard where phoneSigner.tokenFamily != nil, .signing where phoneSigner.tokenFamily != nil:
+                return (.busy, L10n.text(.phone_stage_token))
             case .waitingForCard: return (.busy, L10n.text(.phone_stage_card))
             case .signing: return (.busy, L10n.text(.phone_stage_signing))
             }
@@ -1660,7 +1662,7 @@ final class AppModel {
     var trayLabel: String {
         #if os(macOS)
         if usesPhone {
-            if cardConnected, let holder = phoneSigner.certificate?.holder { return L10n.text(.phone_tray_card_value, holder) }
+            if cardConnected, phoneSigner.tokenFamily == nil, let holder = phoneSigner.certificate?.holder { return L10n.text(.phone_tray_card_value, holder) }
             return "eSemnBun · \(L10n.text(.phone_source_phone)) · \(phoneLight.label)"
         }
         #endif
@@ -1869,6 +1871,10 @@ final class AppModel {
         phoneSigner.setWanted(usesPhone)
         #else
         computerSigner.certificate = { [weak self] in self?.signingCertificate?.der }
+        computerSigner.tokenFamily = { [weak self] der in
+            guard let current = self?.signingCertificate, current.der == der else { return nil }
+            return current.isEPass2003 ? .ePass2003 : current.isIDPrime ? .idPrime : nil
+        }
         computerSigner.registeredCertificates = { [weak self] in self?.knownSigningCertificates.map(\.der) ?? [] }
         computerSigner.canSharePreview = { [weak self] in
             guard let self, self.signingCertificate?.isUSBToken != true else { return false }

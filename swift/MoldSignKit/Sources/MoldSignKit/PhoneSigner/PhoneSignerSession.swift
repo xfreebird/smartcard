@@ -73,6 +73,7 @@ public final class PhoneSignerComputerSession: @unchecked Sendable {
     private let lock = NSLock()
     private var name: String
     private var announced: Data?
+    private var token: TokenFamily?
     private var previewSupported: Bool
     private var pending: Pending?
     private var preview: PendingPreview?
@@ -86,18 +87,22 @@ public final class PhoneSignerComputerSession: @unchecked Sendable {
     public var phoneName: String { lock.withLock { name } }
     /// The certificate of the card the phone signs with, as last announced (nil: none chosen there).
     public var certificate: Data? { lock.withLock { announced } }
+    /// The USB token that holds `certificate`; nil: an identity card, or a phone too old to say.
+    public var tokenFamily: TokenFamily? { lock.withLock { token } }
+    var announcement: (certificate: Data?, token: TokenFamily?) { lock.withLock { (announced, token) } }
     /// Read from the peer's latest encrypted identity. Older peers never receive preview messages.
     public var supportsPreview: Bool { lock.withLock { !closed && previewSupported } }
     public var isOpen: Bool { lock.withLock { !closed } }
 
     private init(link: PhoneSignerLink, channel: PhoneSignerChannel, phoneKey: Data, name: String, certificate: Data?,
-                 supportsPreview: Bool) {
+                 supportsPreview: Bool, token: TokenFamily?) {
         self.link = link
         self.channel = channel
         self.phoneKey = phoneKey
         self.name = name
         announced = certificate
-        previewSupported = supportsPreview
+        self.token = token
+        previewSupported = supportsPreview && token == nil
         outbox = PhoneSignerOutbox(link: link, channel: channel)
     }
 
@@ -157,9 +162,9 @@ public final class PhoneSignerComputerSession: @unchecked Sendable {
                               computerName: String) async throws -> PhoneSignerComputerSession {
         try await link.send(channel.seal(.hello(name: computerName, version: PhoneSigner.protocolVersion)))
         switch try channel.open(try await link.receive()) {
-        case .identity(let certificate, let name, let supportsPreview):
+        case .identity(let certificate, let name, let supportsPreview, let token):
             let session = PhoneSignerComputerSession(link: link, channel: channel, phoneKey: phoneKey, name: name,
-                                                     certificate: certificate, supportsPreview: supportsPreview)
+                                                     certificate: certificate, supportsPreview: supportsPreview, token: token)
             Task { await session.listen() }
             return session
         case .failure(_, let failure):
@@ -345,13 +350,16 @@ public final class PhoneSignerComputerSession: @unchecked Sendable {
         do {
             while true {
                 switch try channel.open(try await link.receive()) {
-                case .identity(let certificate, let name, let supportsPreview):
+                case .identity(let certificate, let name, let announcedPreview, let token):
+                    // A token has no identity document to preview.
+                    let supportsPreview = announcedPreview && token == nil
                     let changed: (@Sendable (Data?) -> Void)? = lock.withLock {
                         if announced != certificate || !supportsPreview {
                             endPreview(.failure(PhoneSignerFailure(.cardChanged)), withdraw: true)
                         }
                         self.name = name
                         announced = certificate
+                        self.token = token
                         previewSupported = supportsPreview
                         return identityChanged
                     }
@@ -403,6 +411,8 @@ public struct PhoneSignerPhoneHost: Sendable {
     public var phoneName: String
     /// Public certificate of the card this phone signs with, or nil when none is chosen.
     public var certificate: @Sendable () async -> Data?
+    /// The USB token that holds this certificate, or nil for an identity card. The computer only draws it.
+    public var tokenFamily: @Sendable (_ certificate: Data) async -> TokenFamily?
     /// Runs approval, PIN and the card for one request and returns the card's signature. Throws
     /// `PhoneSignerFailure` or a `CardError`. Cancelling the task withdraws a request that has not
     /// reached the card yet.
@@ -424,6 +434,7 @@ public struct PhoneSignerPhoneHost: Sendable {
     public var sharePreview: (@Sendable (Data, PhoneSignerPeer) async throws -> Data)?
 
     public init(phoneName: String, certificate: @escaping @Sendable () async -> Data?,
+                tokenFamily: @escaping @Sendable (Data) async -> TokenFamily? = { _ in nil },
                 sign: @escaping @Sendable (PhoneSignerSignRequest, PhoneSignerPeer,
                                            @escaping @Sendable (PhoneSignerStage) -> Void) async throws -> Data,
                 pairingCode: @escaping @Sendable (PhoneSignerPeer, Int?) async -> String? = { _, _ in nil },
@@ -433,12 +444,20 @@ public struct PhoneSignerPhoneHost: Sendable {
                 sharePreview: (@Sendable (Data, PhoneSignerPeer) async throws -> Data)? = nil) {
         self.phoneName = phoneName
         self.certificate = certificate
+        self.tokenFamily = tokenFamily
         self.sign = sign
         self.pairingCode = pairingCode
         self.paired = paired
         self.connected = connected
         self.identityChanges = identityChanges
         self.sharePreview = sharePreview
+    }
+
+    func identity(_ certificate: Data?) async -> PhoneSignerMessage {
+        var token: TokenFamily?
+        if let certificate { token = await tokenFamily(certificate) }
+        return .identity(certificate: certificate, name: phoneName, supportsPreview: sharePreview != nil && token == nil,
+                         token: token)
     }
 }
 
@@ -541,15 +560,13 @@ public enum PhoneSignerPhoneSession {
                     proven = true
                     host.connected(computer)
                     let certificate = await host.certificate()
-                    outbox.send(.identity(certificate: certificate, name: host.phoneName,
-                                          supportsPreview: host.sharePreview != nil))
+                    outbox.send(await host.identity(certificate))
                     if announcer == nil {
                         announcer = Task {
                             var announced = certificate
                             for await _ in host.identityChanges() {
                                 let next = await host.certificate()
-                                outbox.send(.identity(certificate: next, name: host.phoneName,
-                                                      supportsPreview: host.sharePreview != nil))
+                                outbox.send(await host.identity(next))
                                 if next != announced { active.cancel(nil, previewOnly: true) }
                                 announced = next
                             }

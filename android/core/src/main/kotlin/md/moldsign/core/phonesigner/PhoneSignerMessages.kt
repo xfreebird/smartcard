@@ -3,6 +3,7 @@ package md.moldsign.core.phonesigner
 import md.moldsign.core.CardError
 import md.moldsign.core.MiniJson
 import md.moldsign.core.Sha
+import md.moldsign.core.TokenFamily
 import md.moldsign.core.XadesDigest
 import java.nio.ByteBuffer
 import java.nio.charset.CodingErrorAction
@@ -205,8 +206,14 @@ sealed class PhoneSignerMessage {
     /** Computer → phone, first message of every session. Proves the computer's key and names it. */
     class Hello(val name: String, val version: Int) : PhoneSignerMessage()
 
-    /** Phone → computer: the public certificate this phone signs with, or null when none is chosen. */
-    class Identity(val certificate: ByteArray?, val name: String, val supportsPreview: Boolean = false) : PhoneSignerMessage()
+    /**
+     * Phone → computer: the public certificate this phone signs with, or null when none is chosen. [token] is the
+     * USB token that holds it; null is an identity card, or a phone too old to say.
+     */
+    class Identity(val certificate: ByteArray?, val name: String, val supportsPreview: Boolean = false,
+                   token: TokenFamily? = null) : PhoneSignerMessage() {
+        val token: TokenFamily? = token.takeIf { certificate != null }
+    }
 
     /** Separate from signing, with its own explicit approval for the selected certificate. */
     class PreviewRequest(val id: String, val certificateSHA256: String) : PhoneSignerMessage()
@@ -243,6 +250,7 @@ sealed class PhoneSignerMessage {
                 text("type", "identity"); text("name", PhoneSigner.deviceName(name))
                 certificate?.let { bytes("certificate", it) }
                 if (supportsPreview) fields["supportsPreview"] = "true"
+                token?.let { text("token", it.id) }
             }
             is PreviewRequest -> {
                 text("type", "previewRequest"); text("id", id); text("certificateSHA256", certificateSHA256)
@@ -280,7 +288,7 @@ sealed class PhoneSignerMessage {
 
     companion object {
         private val TEXT_FIELDS = listOf("type", "name", "certificate", "id", "batch", "origin", "certificateSHA256",
-            "digestInfo", "stage", "signature", "code", "nonce", "chunk")
+            "digestInfo", "stage", "signature", "code", "nonce", "chunk", "token")
         private val NUMBER_FIELDS = listOf("version", "index", "attemptsLeft", "offset", "total")
 
         fun decode(data: ByteArray): PhoneSignerMessage {
@@ -328,7 +336,9 @@ sealed class PhoneSignerMessage {
 
             return when (texts["type"]) {
                 "hello" -> Hello(text("name"), numbers["version"] ?: throw malformed())
-                "identity" -> Identity(texts["certificate"]?.let { bytes("certificate") }, text("name"), supportsPreview)
+                "identity" -> Identity(texts["certificate"]?.let { bytes("certificate") }, text("name"), supportsPreview,
+                    // A family this version does not know reads like none: the certificate still signs.
+                    TokenFamily.entries.firstOrNull { it.id == texts["token"] })
                 "previewRequest", "previewChunk" -> {
                     val id = text("id")
                     val hash = text("certificateSHA256")

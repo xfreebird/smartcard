@@ -99,6 +99,8 @@ final class PhoneSignerVectorTests: XCTestCase {
             (true, .cancel(id: "7F0F")),
             (false, .failure(id: "7F0F", failure: PhoneSignerFailure(.wrongPIN, attemptsLeft: 2))),
             (false, .identity(certificate: nil, name: fixed.phoneName)),
+            (false, .identity(certificate: fixed.certificate, name: fixed.phoneName, token: .ePass2003)),
+            (false, .identity(certificate: fixed.certificate, name: fixed.phoneName, token: .idPrime)),
         ], toPhone: Data(okm.dropFirst(32).prefix(32)), toComputer: Data(okm.suffix(32)), associatedData: th,
            computer: computerChannel, phone: answered.channel, plaintexts: plaintexts("session"))
 

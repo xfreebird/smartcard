@@ -124,6 +124,13 @@ final class IdentityCards {
         return update { $0.register(id, pin: pin) }
     }
 
+    /// Earlier versions listed every certificate a phone announced as an identity card, USB tokens too.
+    /// Only an entry without a PIN or a preview goes: nothing saved is lost.
+    func unregisterToken(_ id: String) {
+        guard index.cards.contains(where: { $0.id == id.lowercased() && !$0.pin && !$0.preview }) else { return }
+        update { $0.forget(id.lowercased()) }
+    }
+
     func setPIN(_ saved: Bool, id: String) {
         if SavedTokenPIN(id: id) != nil { setTokenPIN(saved, id: id); return }
         if saved || index.cards.contains(where: { $0.id == id }) { register(id, pin: saved) }

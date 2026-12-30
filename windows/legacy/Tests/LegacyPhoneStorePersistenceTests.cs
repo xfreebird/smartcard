@@ -38,6 +38,11 @@ public sealed class LegacyPhoneStorePersistenceTests
         Assert.Equal(key.PublicKey, Assert.IsType<PhoneSignerIdentityKey>(reopened.Identity()).PublicKey);
         Assert.Contains(("identity", false), envelope.Calls);
         Assert.Contains(("pairings", false), envelope.Calls);
+        // The token that holds the certificate is remembered with it, and pairings without one keep the first format.
+        reopened.Save([restored with { Token = TokenFamily.EPass2003 }, Peer("Second")]);
+        var withToken = Store(folder, envelope);
+        Assert.True(withToken.Verified);
+        Assert.Equal(new TokenFamily?[] { TokenFamily.EPass2003, null }, withToken.Peers.Select(p => p.Token).ToArray());
         // A new store without the last-announced certificate is valid too.
         reopened.Save([restored with { Certificate = null }]);
         Assert.Null(Assert.Single(Store(folder, envelope).Peers).Certificate);

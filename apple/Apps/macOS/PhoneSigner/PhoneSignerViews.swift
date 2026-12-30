@@ -237,6 +237,10 @@ struct PhoneSignerPanel: View {
             }
                 .frame(maxWidth: .infinity, minHeight: cardHeight)
                 .fixedSize(horizontal: false, vertical: true)
+        } else if let certificate = phone.certificate, let family = phone.tokenFamily {
+            USBTokenFace(token: .init(certificate: certificate, family: family, reader: device.name, count: 1,
+                                      busy: phone.stage == .signing, away: phone.connection != .connected), width: cardWidth)
+                .opacity(phone.connection == .connected ? 1 : 0.5)
         } else if let certificate = phone.certificate {
             let slot = CardSlot(reader: device.name, generation: 0, certificate: certificate)
             let selected = model.livePhoneCard
@@ -294,7 +298,7 @@ struct PhoneSignerPanel: View {
         HStack(spacing: Theme.Space.s) {
             if let stage = phone.stage {
                 ProgressView().controlSize(.small)
-                Text(Self.text(stage)).font(.callout.weight(.semibold))
+                Text(Self.text(stage, token: phone.tokenFamily)).font(.callout.weight(.semibold))
             } else if phone.connection == .connected {
                 Circle().fill(Theme.success).frame(width: 8, height: 8).accessibilityHidden(true)
                 Text(L10n.text(.phone_status_connected, device.name)).font(.callout).foregroundStyle(.secondary)
@@ -330,8 +334,10 @@ struct PhoneSignerPanel: View {
         }
     }
 
-    static func text(_ stage: PhoneSignerStage) -> String {
+    /// A token stays plugged in: there is no card to hold to the phone.
+    static func text(_ stage: PhoneSignerStage, token: TokenFamily?) -> String {
         switch stage {
+        case .waitingForCard where token != nil, .signing where token != nil: return L10n.text(.phone_stage_token)
         case .waitingForApproval: return L10n.text(.phone_stage_approval)
         case .waitingForCard: return L10n.text(.phone_stage_card)
         case .signing: return L10n.text(.phone_stage_signing)

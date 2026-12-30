@@ -171,7 +171,8 @@ internal sealed class CardWalletView : Grid
         var status = saved ? TextCatalog.Get("HomeCardSaved") : issue ??
             (current == null ? label : Ui.Translate("Pregătit pentru semnare"));
         var face = sample.Connected?.Family is { } family
-            ? TokenFace(family, current?.Connected, status, issue != null)
+            ? TokenFace(family, current?.Connected, status, issue != null, _busy, _choices.Count(c =>
+                c.Connected?.Reader == _choices[0].Connected?.Reader && c.Connected?.Family == family))
             : IdentityFace(current?.Details, status, !saved && issue != null, _busy, saved);
         _face = Ui.Button("", () =>
         {
@@ -446,7 +447,8 @@ internal sealed class CardWalletView : Grid
             }, 224, 125);
     }
 
-    private Canvas TokenFace(TokenFamily family, LegacyCertificate? card, string status, bool invalid)
+    /// <summary>Also a token in a paired phone: the family then comes from the phone, not from a reader here.</summary>
+    internal static Canvas TokenFace(TokenFamily family, LegacyCertificate? card, string status, bool invalid, bool busy, int identities)
     {
         const int secondary = 0xC5DAFF, white = 0xFFFFFF;
         var canvas = Surface(true);
@@ -485,8 +487,6 @@ internal sealed class CardWalletView : Grid
 
         if (card == null)
         {
-            var reader = _choices[0].Connected?.Reader;
-            var identities = _choices.Count(c => c.Connected?.Reader == reader && c.Connected?.Family == family);
             var count = Label($"{Ui.Translate("Certificate de semnare")}\u00A0({identities})", 21, white, 356, true);
             count.TextWrapping = TextWrapping.Wrap;
             count.MaxHeight = 60;
@@ -525,7 +525,7 @@ internal sealed class CardWalletView : Grid
             Place(canvas, content, 22, 139 - content.DesiredSize.Height / 2);
         }
         Place(canvas, new Rectangle { Width = 356, Height = 1, Fill = Paint(white, 56) }, 22, H - 61);
-        var dot = invalid ? 0xFFACAC : _busy || card == null ? 0xFFD16B : 0x65EDBE;
+        var dot = invalid ? 0xFFACAC : busy || card == null ? 0xFFD16B : 0x65EDBE;
         Place(canvas, new Ellipse { Width = 9, Height = 9, Fill = Paint(dot) }, 22, H - 47);
         Place(canvas, Label(status, 14, white, 285, true), 39, H - 52);
         if (card != null)

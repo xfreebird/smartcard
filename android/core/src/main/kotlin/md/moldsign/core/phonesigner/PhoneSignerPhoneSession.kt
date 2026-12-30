@@ -1,5 +1,6 @@
 package md.moldsign.core.phonesigner
 
+import md.moldsign.core.TokenFamily
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineScope
@@ -23,6 +24,8 @@ class PhoneSignerPhoneHost(
     val phoneName: String,
     /** Public certificate of the card this phone signs with, or null when none is chosen. */
     val certificate: suspend () -> ByteArray?,
+    /** The USB token that holds this certificate, or null for an identity card. The computer only draws it. */
+    val tokenFamily: suspend (ByteArray) -> TokenFamily? = { null },
     /**
      * Runs approval, PIN and the card for one request and returns the card's signature. Throws
      * [PhoneSignerFailure] or a `CardError`. Cancelling the coroutine withdraws a request that has not reached
@@ -44,7 +47,13 @@ class PhoneSignerPhoneHost(
     val identityChanges: Flow<Unit> = emptyFlow(),
     /** The owner explicitly approved sharing the saved IDP v1 preview for this certificate and paired peer. */
     val sharePreview: (suspend (ByteArray, PhoneSignerPeer) -> ByteArray)? = null,
-)
+) {
+    /** A token has no identity document to preview. */
+    internal suspend fun identity(certificate: ByteArray?): PhoneSignerMessage.Identity {
+        val token = certificate?.let { tokenFamily(it) }
+        return PhoneSignerMessage.Identity(certificate, phoneName, sharePreview != null && token == null, token)
+    }
+}
 
 /**
  * The phone's end of one link. It answers only computers it is paired with (or the one whose code was just
@@ -208,7 +217,7 @@ object PhoneSignerPhoneSession {
                         proven = true
                         host.connected(computer)
                         val certificate = host.certificate()
-                        outbox.send(PhoneSignerMessage.Identity(certificate, host.phoneName, host.sharePreview != null))
+                        outbox.send(host.identity(certificate))
                         if (!announcing) {
                             announcing = true
                             work.launch(start = CoroutineStart.UNDISPATCHED) {
@@ -217,7 +226,7 @@ object PhoneSignerPhoneSession {
                                     val next = host.certificate()
                                     if (!previous.contentEquals(next)) active.cardChanged()
                                     previous = next
-                                    outbox.send(PhoneSignerMessage.Identity(next, host.phoneName, host.sharePreview != null))
+                                    outbox.send(host.identity(next))
                                 }
                             }
                         }

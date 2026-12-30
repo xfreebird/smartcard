@@ -2,7 +2,7 @@
 name: usb-bluetooth-adapter
 description: Hand the USB Bluetooth adapter on the MacBook Air (TP-Link UB500) to the Windows or Fedora test VM, for tests of the phone as the card; why a plain attach fails, how the firmware gets loaded, what each guest needs
 type: procedure
-updated: 2026-12-19
+updated: 2026-12-30
 ---
 
 # USB Bluetooth adapter in a test VM
@@ -60,7 +60,7 @@ kept in the repository: put `rtl8761bu_fw.bin` and `rtl8761bu_config.bin` of
   and do not need this. For the old ones the VM's Bluetooth service runs without that plugin: `/etc/systemd/system/bluetooth.service.d/10-esemnbun-phone-test.conf`
   with `[Service]`, an empty `ExecStart=` and `ExecStart=/usr/libexec/bluetooth/bluetoothd -P battery,midi`, then
   `sudo systemctl daemon-reload && sudo systemctl restart bluetooth`. With it a trace shows no pairing request.
-  Move the file away to test the app's own fix with a stock service, and for good once an iPhone has confirmed it. An Android phone offers no battery service and should not need it (not tried).
+  An iPhone confirmed the app's own fix with a stock service on 2026-12-30, so the file is switched off (renamed to `.conf.off`); rename it back only to run an old build. An Android phone offers no battery service and should not need it (not tried).
 * **Fedora, the keyring:** the GNOME app keeps the phone connection's keys in the keyring. The VM's login keyring
   was locked with a password nobody had; it was moved to `~/login.keyring.locked-2026-10-27.bak` and a new default
   keyring was made on 2026-12-19. After the keyring service restarts, restart the app too: until then it says

@@ -204,7 +204,11 @@ final class AppController {
             self?.authorization.cancel()
         }
         readers.showOnCardInsertion = { [weak self] in self?.settings.showOnCardInsertion ?? false }
-        phone.onChange = { [weak self] in self?.cardsChanged() }
+        phone.onChange = { [weak self] in
+            guard let self else { return }
+            if self.phone.tokenFamily != nil, let id = self.phone.certificate?.sha1Hex { self.identityCards.unregisterToken(id) }
+            self.cardsChanged()
+        }
         applyTokenSettings()
     }
     private let bridge: any BridgeHosting
@@ -297,7 +301,8 @@ final class AppController {
         identityCards.start()
         for peer in phone.phones {
             if let der = peer.certificate, (1...4096).contains(der.count) {
-                identityCards.register(der.sha1().hexString.lowercased())
+                let id = der.sha1().hexString.lowercased()
+                if peer.token == nil { identityCards.register(id) } else { identityCards.unregisterToken(id) }
             }
         }
         let vault = self.vault
@@ -1654,7 +1659,7 @@ final class AppController {
         changed()
         if !viaPhone { presentWindow?() }
         func finish(_ count: Int, _ error: Error?) {
-            if count > 0 && !cert.isUSBToken { self.identityCards.register(cert.sha1Hex) }
+            if count > 0 && !cert.isUSBToken && !(viaPhone && self.phone.tokenFamily != nil) { self.identityCards.register(cert.sha1Hex) }
             self.isSigning = false
             if viaPhone {
                 self.currentStep = nil
@@ -2192,7 +2197,7 @@ final class AppController {
                 self.authorization.resetTrust()
                 self.diagnostics.recordShown(error)
             }
-            if error == nil, request.remoteCard, let id = request.certificateSHA1 { self.identityCards.register(id) }
+            if error == nil, request.remoteCard, self.phone.tokenFamily == nil, let id = request.certificateSHA1 { self.identityCards.register(id) }
             self.log(Self.bridgeActivity(request, error))
             // A PIN mistyped on the phone says nothing about a PIN saved on this computer.
             guard let error, !request.remoteCard else { return }

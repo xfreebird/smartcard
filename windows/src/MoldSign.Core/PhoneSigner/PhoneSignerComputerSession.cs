@@ -64,6 +64,7 @@ public sealed class PhoneSignerComputerSession
     private readonly Lock _lock = new();
     private string _name;
     private byte[]? _announced;
+    private TokenFamily? _token;
 #if LEGACY
     private long _selectionVersion;
     internal long SelectionVersion { get { lock (_lock) return _selectionVersion; } }
@@ -89,6 +90,12 @@ public sealed class PhoneSignerComputerSession
         get { lock (_lock) return _announced; }
     }
 
+    /// <summary>The certificate and the USB token that holds it (null: an identity card, or a phone too old to say).</summary>
+    public (byte[]? Certificate, TokenFamily? Token) Announcement
+    {
+        get { lock (_lock) return (_announced, _token); }
+    }
+
     /// <summary>From the phone's latest announcement. Older phones never receive preview messages.</summary>
     public bool SupportsPreview
     {
@@ -108,7 +115,8 @@ public sealed class PhoneSignerComputerSession
         PhoneKey = phoneKey;
         _name = identity.Name;
         _announced = identity.Certificate;
-        _previewSupported = identity.SupportsPreview;
+        _token = identity.Token;
+        _previewSupported = identity.SupportsPreview && identity.Token is null;   // a token has no document
         _timeouts = timeouts;
         _outbox = new PhoneSignerOutbox(link, channel);
     }
@@ -427,11 +435,12 @@ public sealed class PhoneSignerComputerSession
                                     Abandon(signing.Id, new PhoneSignerException(PhoneSignerFailureCode.CardChanged));
                             }
 #endif
-                            if (!identity.SupportsPreview || !_announced.AsSpan().SequenceEqual(identity.Certificate))
+                            if (!identity.SupportsPreview || identity.Token is not null || !_announced.AsSpan().SequenceEqual(identity.Certificate))
                                 EndPreview(new PhoneSignerException(PhoneSignerFailureCode.CardChanged), withdraw: true);
                             _name = identity.Name;
                             _announced = identity.Certificate;
-                            _previewSupported = identity.SupportsPreview;
+                            _token = identity.Token;
+                            _previewSupported = identity.SupportsPreview && identity.Token is null;
                             changed = _identityChanged;
                         }
                         changed?.Invoke(identity.Certificate);

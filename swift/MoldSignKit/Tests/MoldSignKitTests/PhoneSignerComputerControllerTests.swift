@@ -231,6 +231,80 @@ final class PhoneSignerComputerControllerTests: XCTestCase {
         serving.cancel()
     }
 
+    func testATokenInThePhoneIsShownAsATokenAlsoWhileAway() async throws {
+        pairedEarlier()   // by a version that did not name the device
+        let computer = make()
+        XCTAssertNil(at { PhoneSignerPanel(computer).token })
+        at { computer.setWanted(true) }
+        let token = TestBox<TokenFamily>(.ePass2003)
+        let changes = AsyncStream<Void>.makeStream()
+        var host = host()
+        host.tokenFamily = { _ in token.value }
+        host.identityChanges = { changes.stream }
+        host.sharePreview = { _, _ in throw PhoneSignerFailure(.declined) }
+        let (link, phoneLink) = Self.carrier()
+        let serving = Task { [host, phoneKey, computerPeer] in
+            try await PhoneSignerPhoneSession.serve(link: phoneLink, identity: phoneKey, computers: [computerPeer], host: host)
+        }
+        central.connected?(link, "phone-1")
+        await eventually("connected") { computer.canSign }
+        XCTAssertEqual(at { PhoneSignerPanel(computer) },
+                       PhoneSignerPanel(kind: .connected, phone: "Telefonul Anei", certificate: SigningService.CertificateSummary(der: identity.certDER),
+                                        token: .ePass2003))
+        XCTAssertEqual(at { computer.liveSession?.supportsPreview }, false, "A token has no identity document")
+        XCTAssertEqual(store.peers.first?.tokenFamily, .ePass2003)
+        XCTAssertEqual(at { computer.certificate?.isUSBToken }, false, "The driver flags belong to tokens in this computer's readers")
+
+        link.close()
+        await eventually("searching") { computer.connection == .searching }
+        XCTAssertEqual(at { PhoneSignerPanel(computer).token }, .ePass2003)
+        serving.cancel()
+        // The next start draws the same device before any Bluetooth.
+        let restarted = make()
+        XCTAssertEqual(at { PhoneSignerPanel(restarted).certificate?.der }, identity.certDER)
+        XCTAssertEqual(at { restarted.tokenFamily }, .ePass2003)
+        // Forgetting the certificate forgets the device with it.
+        XCTAssertTrue(at { restarted.forgetCard(certID: identity.certDER.sha1().hexString) })
+        XCTAssertNil(at { restarted.tokenFamily })
+    }
+
+    func testAnEIDAfterATokenAndSavedPhonesOfOtherVersions() async throws {
+        pairedEarlier()
+        let computer = make()
+        at { computer.setWanted(true) }
+        let token = TestBox<TokenFamily>(.idPrime)
+        let changes = AsyncStream<Void>.makeStream()
+        var host = host()
+        host.tokenFamily = { _ in token.value }
+        host.identityChanges = { changes.stream }
+        let (link, phoneLink) = Self.carrier()
+        let serving = Task { [host, phoneKey, computerPeer] in
+            try await PhoneSignerPhoneSession.serve(link: phoneLink, identity: phoneKey, computers: [computerPeer], host: host)
+        }
+        central.connected?(link, "phone-1")
+        await eventually("token") { computer.tokenFamily == .idPrime }
+        token.clear()
+        changes.continuation.yield()
+        await eventually("identity card") { computer.canSign && computer.tokenFamily == nil }
+        XCTAssertNil(store.peers.first?.token)
+        link.close()
+        serving.cancel()
+
+        // Saved without the field, or with a family of a later version: the pairing stays readable.
+        let old = try JSONEncoder().encode([PhoneSignerPeer(key: phoneKey.publicKey, name: "A", certificate: identity.certDER)])
+        XCTAssertFalse(String(decoding: old, as: UTF8.self).contains("token"))
+        var later = PhoneSignerPeer(key: phoneKey.publicKey, name: "B", certificate: identity.certDER)
+        later.token = "future-token"
+        let read = try JSONDecoder().decode([PhoneSignerPeer].self, from: JSONEncoder().encode([later]))
+        XCTAssertEqual(read.first?.name, "B")
+        XCTAssertNil(read.first?.tokenFamily)
+        guard case .identity(let certificate, _, _, let family) = try PhoneSignerMessage(
+            encoded: Data(#"{"type":"identity","name":"x","certificate":"AQID","token":"future-token"}"#.utf8)) else { return XCTFail("identity") }
+        XCTAssertEqual(certificate, Data([1, 2, 3]))
+        XCTAssertNil(family)
+        XCTAssertThrowsError(try PhoneSignerMessage(encoded: Data(#"{"type":"identity","name":"x","token":1}"#.utf8)))
+    }
+
     func testStrangersAreLeftAloneAndBrokenLinksAreRetriedMoreSlowly() async throws {
         pairedEarlier()
         let computer = make()

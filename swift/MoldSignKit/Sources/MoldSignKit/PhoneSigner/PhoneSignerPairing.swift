@@ -55,15 +55,22 @@ public struct PhoneSignerPeer: Codable, Equatable, Identifiable, Sendable {
     public var pairedAt: Date
     /// Computer side only: the last certificate this phone announced, so its card can be shown while away.
     public var certificate: Data?
+    /// Computer side only: the `TokenFamily` identifier when that certificate is on a USB token. Text, so a
+    /// family from a newer version cannot make the saved phones unreadable.
+    public var token: String?
 
     public var id: String { key.base64EncodedString() }
 
-    public init(key: Data, name: String, pairedAt: Date = Date(), certificate: Data? = nil) {
+    public init(key: Data, name: String, pairedAt: Date = Date(), certificate: Data? = nil,
+                token: TokenFamily? = nil) {
         self.key = key
         self.name = name
         self.pairedAt = pairedAt
         self.certificate = certificate
+        self.token = token?.rawValue
     }
+
+    public var tokenFamily: TokenFamily? { certificate == nil ? nil : token.flatMap(TokenFamily.init(rawValue:)) }
 }
 
 extension Data {

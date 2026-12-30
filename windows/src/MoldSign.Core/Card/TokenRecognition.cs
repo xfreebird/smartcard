@@ -16,6 +16,14 @@ public enum TokenFamily
 
 public static class TokenFamilies
 {
+    /// <summary>The family with this identifier, or null when this version does not know it.</summary>
+    public static TokenFamily? FromId(string? id)
+    {
+        foreach (var family in new[] { TokenFamily.EPass2003, TokenFamily.SafeNetJava, TokenFamily.IdPrime, TokenFamily.CryptoMate64 })
+            if (family.Id() == id) return family;
+        return null;
+    }
+
     /// <summary>Identifier used by the spec file.</summary>
     public static string Id(this TokenFamily family) => family switch
     {

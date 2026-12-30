@@ -156,6 +156,9 @@ public class PhoneSignerPreviewTests
         var hash = new string('a', 64);
         string Text(PhoneSignerMessage message) => Encoding.UTF8.GetString(message.Encode());
         Assert.Equal("{\"name\":\"P\",\"type\":\"identity\"}", Text(new PhoneSignerMessage.Identity(null, "P")));
+        Assert.Equal("{\"certificate\":\"AQID\",\"name\":\"P\",\"token\":\"epass2003\",\"type\":\"identity\"}",
+            Text(new PhoneSignerMessage.Identity([1, 2, 3], "P", Token: TokenFamily.EPass2003)));
+        Assert.Equal("{\"name\":\"P\",\"type\":\"identity\"}", Text(new PhoneSignerMessage.Identity(null, "P", Token: TokenFamily.EPass2003)));
         Assert.Equal("{\"name\":\"P\",\"supportsPreview\":true,\"type\":\"identity\"}", Text(new PhoneSignerMessage.Identity(null, "P", true)));
         Assert.Equal($"{{\"certificateSHA256\":\"{hash}\",\"id\":\"1\",\"type\":\"previewRequest\"}}", Text(new PhoneSignerMessage.PreviewRequest("1", hash)));
         Assert.Equal($"{{\"certificateSHA256\":\"{hash}\",\"chunk\":\"////\",\"id\":\"1\",\"offset\":0,\"total\":3,\"type\":\"previewChunk\"}}",

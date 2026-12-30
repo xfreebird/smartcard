@@ -59,6 +59,9 @@ public final class PhoneSignerComputerController: @unchecked Sendable {
     public private(set) var connection: Connection = .off
     /// The card announced by the connected phone; while searching, the one it announced last time.
     public private(set) var certificate: SigningService.CertificateSummary?
+    /// The USB token that holds `certificate`; nil: an identity card, or a phone too old to say. Kept apart from the
+    /// summary, whose token flags belong to tokens in this computer's readers.
+    public private(set) var tokenFamily: TokenFamily?
     /// Where the phone is with the request in flight.
     public private(set) var stage: PhoneSignerStage?
     public private(set) var pairing: Pairing?
@@ -212,6 +215,7 @@ public final class PhoneSignerComputerController: @unchecked Sendable {
     }
 
     private func restoreCachedCertificate() {
+        tokenFamily = phone?.tokenFamily
         guard certificate?.der != phone?.certificate else { return }
         certificate = phone?.certificate.map { SigningService.CertificateSummary(der: $0) }
     }
@@ -378,12 +382,12 @@ public final class PhoneSignerComputerController: @unchecked Sendable {
     private func adopt(_ session: PhoneSignerComputerSession) {
         self.session = session
         connection = .connected
-        identityChanged(session.certificate, of: session)
+        identityChanged(of: session)
         let home = home
-        session.observe(identityChanged: { [weak self, weak session] certificate in
+        session.observe(identityChanged: { [weak self, weak session] _ in
             home {
                 guard let self, let session, self.session === session else { return }
-                self.identityChanged(certificate, of: session)
+                self.identityChanged(of: session)
                 self.onChange?()
             }
         }, ended: { [weak self, weak session] in
@@ -398,12 +402,16 @@ public final class PhoneSignerComputerController: @unchecked Sendable {
         })
     }
 
-    private func identityChanged(_ der: Data?, of session: PhoneSignerComputerSession) {
+    private func identityChanged(of session: PhoneSignerComputerSession) {
+        let (der, token) = session.announcement
         var peer = phones.first { $0.key == session.phoneKey } ?? PhoneSignerPeer(key: session.phoneKey, name: session.phoneName)
         peer.name = session.phoneName
         // A repeated announcement on this link must not cache a forgotten card again.
         if phone?.key != peer.key || certificate?.der != der { peer.certificate = der }
+        // An app updated on the phone names the token for a card it announced before.
+        peer.token = peer.certificate == nil ? nil : token?.rawValue
         certificate = der.map { SigningService.CertificateSummary(der: $0) }
+        tokenFamily = token
         phones.removeAll { $0.key == peer.key }
         phones.insert(peer, at: 0)
         store.save(phones)
@@ -431,13 +439,17 @@ public struct PhoneSignerPanel: Equatable, Sendable {
     public let phone: String
     /// The phone's card; while searching, the one it announced last time.
     public let certificate: SigningService.CertificateSummary?
+    /// The USB token to draw instead of an identity card.
+    public let token: TokenFamily?
 
     public var canSign: Bool { kind == .connected }
 
-    public init(kind: Kind, phone: String = "", certificate: SigningService.CertificateSummary? = nil) {
+    public init(kind: Kind, phone: String = "", certificate: SigningService.CertificateSummary? = nil,
+                token: TokenFamily? = nil) {
         self.kind = kind
         self.phone = phone
         self.certificate = certificate
+        self.token = certificate == nil ? nil : token
     }
 
     public init(_ computer: PhoneSignerComputerController) {
@@ -451,9 +463,11 @@ public struct PhoneSignerPanel: Equatable, Sendable {
         case .bluetoothDenied: self.init(kind: .bluetoothDenied, phone: phone)
         case .unsupported: self.init(kind: .noBluetooth, phone: phone)
         case .connected:
-            if let card = computer.certificate { self.init(kind: .connected, phone: phone, certificate: card) }
+            if let card = computer.certificate {
+                self.init(kind: .connected, phone: phone, certificate: card, token: computer.tokenFamily)
+            }
             else { self.init(kind: .chooseCard, phone: phone) }
-        case .off, .searching: self.init(kind: .searching, phone: phone, certificate: computer.certificate)
+        case .off, .searching: self.init(kind: .searching, phone: phone, certificate: computer.certificate, token: computer.tokenFamily)
         }
     }
 }

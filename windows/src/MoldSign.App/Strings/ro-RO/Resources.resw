@@ -503,7 +503,7 @@ eSemnBun</value></data>
   <data name="phone_status_searching" xml:space="preserve"><value>Deschide eSemnBun pe {0}</value></data>
   <data name="phone_status_searching_hint" xml:space="preserve"><value>Ține telefonul aproape, cu aplicația deschisă.</value></data>
   <data name="phone_status_connected" xml:space="preserve"><value>{0} este conectat</value></data>
-  <data name="phone_status_no_card" xml:space="preserve"><value>Alege cardul pe telefon</value></data>
+  <data name="phone_status_no_card" xml:space="preserve"><value>Alege cardul sau tokenul pe telefon</value></data>
   <data name="phone_status_no_card_hint" xml:space="preserve"><value>În eSemnBun pe telefon: Setări › Semnează pe un computer.</value></data>
   <data name="phone_bluetooth_off" xml:space="preserve"><value>Pornește Bluetooth</value></data>
   <data name="phone_bluetooth_off_hint" xml:space="preserve"><value>Telefonul se conectează la acest computer prin Bluetooth.</value></data>
@@ -511,6 +511,7 @@ eSemnBun</value></data>
   <data name="phone_stage_approval" xml:space="preserve"><value>Confirmă pe telefon</value></data>
   <data name="phone_stage_card" xml:space="preserve"><value>Apropie cardul de telefon</value></data>
   <data name="phone_stage_signing" xml:space="preserve"><value>Se semnează… ține cardul nemișcat</value></data>
+  <data name="phone_stage_token" xml:space="preserve"><value>Se semnează… lasă tokenul conectat</value></data>
   <data name="phone_menu_another" xml:space="preserve"><value>Conectează alt telefon…</value></data>
   <data name="phone_menu_forget" xml:space="preserve"><value>Uită {0}</value></data>
   <data name="phone_options" xml:space="preserve"><value>Opțiuni pentru telefon</value></data>

@@ -103,8 +103,20 @@ internal static class CardWalletContentMapper
     }
 
     /// <summary>The card a paired phone signs with (spec/phone-signer.md): the same face, named after the phone.</summary>
-    internal static IdentityCardContent FromPhone(MoldSign.Core.CertificateSummary certificate, string phone, bool connected)
+    internal static IdentityCardContent FromPhone(MoldSign.Core.CertificateSummary certificate, string phone, bool connected,
+        MoldSign.Core.TokenFamily? family = null)
     {
+        if (family is { } known)
+        {
+            var token = UsbTokenPresentation.FromPhone(certificate, known, Loc.Get);
+            return new IdentityCardContent
+            {
+                Token = token, IsCard = true, Reader = phone, IsSelected = true,
+                Tone = connected ? CardStatusTone.Ready : CardStatusTone.Reading,
+                StatusText = connected ? Loc.Get("Wallet_StatusReady") : phone,
+                AccessibilityLabel = $"{token.Brand} {token.Product}, {certificate.SigningLabel}, {phone}",
+            };
+        }
         var (surname, given) = certificate.NameParts();
         var expiry = CardExpiry.Of(certificate, App.Current.Services.DocumentExpiryFor(null, certificate));
         return new IdentityCardContent

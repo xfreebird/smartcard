@@ -503,7 +503,7 @@ eSemnBun</value></data>
   <data name="phone_status_searching" xml:space="preserve"><value>Open eSemnBun on {0}</value></data>
   <data name="phone_status_searching_hint" xml:space="preserve"><value>Keep the phone nearby with the app open.</value></data>
   <data name="phone_status_connected" xml:space="preserve"><value>{0} is connected</value></data>
-  <data name="phone_status_no_card" xml:space="preserve"><value>Choose the card on the phone</value></data>
+  <data name="phone_status_no_card" xml:space="preserve"><value>Choose the card or token on the phone</value></data>
   <data name="phone_status_no_card_hint" xml:space="preserve"><value>In eSemnBun on the phone: Settings › Sign on a computer.</value></data>
   <data name="phone_bluetooth_off" xml:space="preserve"><value>Turn on Bluetooth</value></data>
   <data name="phone_bluetooth_off_hint" xml:space="preserve"><value>The phone connects to this computer over Bluetooth.</value></data>
@@ -511,6 +511,7 @@ eSemnBun</value></data>
   <data name="phone_stage_approval" xml:space="preserve"><value>Confirm on your phone</value></data>
   <data name="phone_stage_card" xml:space="preserve"><value>Hold the card to the phone</value></data>
   <data name="phone_stage_signing" xml:space="preserve"><value>Signing… keep the card still</value></data>
+  <data name="phone_stage_token" xml:space="preserve"><value>Signing… keep the token connected</value></data>
   <data name="phone_menu_another" xml:space="preserve"><value>Connect another phone…</value></data>
   <data name="phone_menu_forget" xml:space="preserve"><value>Forget {0}</value></data>
   <data name="phone_options" xml:space="preserve"><value>Phone options</value></data>

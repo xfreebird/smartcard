@@ -9,7 +9,9 @@ using System.Windows.Controls;
 using System.Windows.Controls.Primitives;
 using System.Windows.Interop;
 using MoldSign.Core;
+using MoldSign.Core.PhoneSigner;
 using MoldSign.Desktop;
+using MoldSign.Desktop.PhoneSigner;
 using MoldSign.Legacy.FrameworkSmoke;
 
 namespace MoldSign.Legacy.FrameworkSmoke
@@ -31,7 +33,7 @@ namespace MoldSign.Legacy.FrameworkSmoke
             }
             catch (Exception error)
             {
-                Console.Error.WriteLine("APP_UI_GALLERY FAIL " + gallery.Stage + " " + error.GetType().Name + " " + error.StackTrace);
+                Console.Error.WriteLine("APP_UI_GALLERY FAIL " + gallery.Stage + " " + error);
                 return 1;
             }
         }
@@ -106,7 +108,7 @@ namespace MoldSign.Legacy
                         finally { app.Shutdown(); }
                     };
                     app.Run(window);
-                    if (wrong != null) throw new InvalidOperationException(wrong.StackTrace, wrong);
+                    if (wrong != null) throw new InvalidOperationException(wrong.ToString(), wrong);
                 }
                 finally { Directory.Delete(folder, true); }
             }
@@ -161,6 +163,12 @@ namespace MoldSign.Legacy
                 Press(window, "SettingsSavedCards");
                 await Task.Delay(800);
                 await Shot(window, "saved-cards");
+                Stage = "PHONE_TOKEN";
+                window._shell.Navigate("sign");
+                await PhoneAsync(window, "phone-token-epass", first, TokenFamily.EPass2003, connected: true);
+                await PhoneAsync(window, "phone-token-safenet", second, TokenFamily.IdPrime, connected: true);
+                await PhoneAsync(window, "phone-token-away", first, TokenFamily.EPass2003, connected: false);
+                await PhoneAsync(window, "phone-identity-card", first, null, connected: true);
                 Stage = "SIGNED";
                 window._shell.Navigate("sign");
                 var contract = Path.Combine(folder, "Contract.pdf");
@@ -182,6 +190,72 @@ namespace MoldSign.Legacy
                     try { await Shot(window, "already-signed-details"); }
                     finally { foreach (var modal in window.OwnedWindows.OfType<Window>().ToArray()) modal.Close(); }
                 });
+            }
+
+            // A phone that holds a USB token (or an identity card). No radio and no key agreement: nothing can be signed.
+            private static async Task PhoneAsync(MainWindow window, string name, byte[] der, TokenFamily? family, bool connected)
+            {
+                using var store = new PhoneStore(new PhoneSignerPeer(new byte[65], "iPhone", DateTimeOffset.UtcNow, der, family));
+                PhoneSignerComputer computer = null!;
+                using var controller = new PhoneController(window, () => { }, _ => throw new InvalidOperationException(), (_, _) =>
+                    computer = new PhoneSignerComputer(store, () => new SilentRadio(), "Fixture"));
+                Set(window._sign, "<Phone>k__BackingField", controller);
+                Set(window._sign, "_preview", false); // the preview window leaves the phone alone; this one has no radio
+                window._sign.UsePhone(true);
+                if (connected)
+                {
+                    var session = typeof(PhoneSignerComputerSession).GetConstructors(BindingFlags.Instance | BindingFlags.NonPublic).Single().Invoke(
+                    [
+                        new SilentLink(), new PhoneSignerChannel(new byte[32], new byte[32], new byte[32]), new byte[65],
+                        new PhoneSignerMessage.Identity(der, "iPhone", Token: family), PhoneSignerTimeouts.Default,
+                    ]);
+                    Set(computer, "_session", session);
+                    Set(computer, "<Connection>k__BackingField", PhoneConnection.Connected);
+                }
+                Method(controller, "Render");
+                await Shot(window, name);
+                var product = family switch { TokenFamily.EPass2003 => "ePass2003", TokenFamily.IdPrime => "SafeNet", _ => null };
+                var texts = Texts(controller.Panel).ToArray();
+                if (product != null && !texts.Any(t => t.Contains(product))) throw new InvalidOperationException(name);
+                if (product == null && texts.Any(t => t.Contains("ePass2003") || t.Contains("SafeNet"))) throw new InvalidOperationException(name);
+                window._sign.UsePhone(false);
+                Set(window._sign, "<Phone>k__BackingField", null);
+                Set(window._sign, "_preview", true);
+            }
+
+            private static IEnumerable<string> Texts(DependencyObject parent)
+            {
+                if (parent is TextBlock block) yield return block.Text;
+                for (var i = 0; i < System.Windows.Media.VisualTreeHelper.GetChildrenCount(parent); i++)
+                    foreach (var text in Texts(System.Windows.Media.VisualTreeHelper.GetChild(parent, i))) yield return text;
+            }
+
+            private sealed class PhoneStore(PhoneSignerPeer peer) : IPhoneSignerStore, IDisposable
+            {
+                private readonly PhoneSignerIdentityKey _key = new();
+                public IReadOnlyList<PhoneSignerPeer> Peers { get; private set; } = [peer];
+                public void Save(IReadOnlyList<PhoneSignerPeer> peers) => Peers = peers.ToArray();
+                public PhoneSignerIdentityKey Identity() => _key;
+                public void Reset() => Peers = [];
+                public void Dispose() => _key.Key.Dispose();
+            }
+
+            private sealed class SilentRadio : IPhoneSignerCentral
+            {
+                public event Action<PhoneSignerAvailability>? AvailabilityChanged { add { } remove { } }
+                public event Action<IPhoneSignerLink, string>? Connected { add { } remove { } }
+                public void Start() { }
+                public void Stop() { }
+                public void Ignore(string phone, TimeSpan duration) { }
+                public void ResetBackoff() { }
+            }
+
+            private sealed class SilentLink : IPhoneSignerLink
+            {
+                public bool IsOpen { get; private set; } = true;
+                public Task SendAsync(byte[] record) => throw new InvalidOperationException();
+                public Task<byte[]> ReceiveAsync() => new TaskCompletionSource<byte[]>().Task;
+                public void Close() => IsOpen = false;
             }
 
             private VerificationReport Signed(int index, string name, bool valid)

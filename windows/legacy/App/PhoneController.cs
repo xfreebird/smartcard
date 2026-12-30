@@ -113,8 +113,10 @@ internal sealed class PhoneController : IDisposable
                 "Keep eSemnBun open on the phone. Pair the phone in Windows first. Windows must be able to see the app’s Bluetooth LE service.",
                 "Оставьте eSemnBun открытым на телефоне. Сначала выполните сопряжение в Windows. Служба Bluetooth LE приложения должна быть видна в Windows.");
 
-    internal static string Stage(PhoneSignerStage? stage) => Get(stage switch
+    internal static string Stage(PhoneSignerStage? stage, TokenFamily? token = null) => Get(stage switch
     {
+        // A token stays plugged in: there is no card to hold to the phone.
+        PhoneSignerStage.WaitingForCard or PhoneSignerStage.Signing when token != null => "phone_stage_token",
         PhoneSignerStage.WaitingForCard => "phone_stage_card",
         PhoneSignerStage.Signing => "phone_stage_signing",
         _ => "phone_stage_approval"
@@ -160,7 +162,9 @@ internal sealed class PhoneController : IDisposable
             var face = new Viewbox
             {
                 Width = 288, HorizontalAlignment = HorizontalAlignment.Center,
-                Opacity = active ? 1 : .55, Child = CardWalletView.IdentityFace(card, label, !active, false)
+                Opacity = active ? 1 : .55, Child = state.Token is { } family
+                    ? CardWalletView.TokenFace(family, LegacyCertificate.OnPhone(summary.Der, family), label, !active, false, 1)
+                    : CardWalletView.IdentityFace(card, label, !active, false)
             };
             if (Current is { } shown)
             {

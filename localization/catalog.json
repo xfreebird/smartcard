@@ -20825,6 +20825,15 @@
     },
     {
       "platform": "apple",
+      "key": "phone_stage_token",
+      "translations": {
+        "ro": "Se semnează… lasă tokenul conectat",
+        "en": "Signing… keep the token connected",
+        "ru": "Подписание… не отключайте токен"
+      }
+    },
+    {
+      "platform": "apple",
       "key": "phone_menu_another",
       "translations": {
         "ro": "Conectează alt telefon…",
@@ -21448,9 +21457,9 @@
       "platform": "windows",
       "key": "phone_status_no_card",
       "translations": {
-        "ro": "Alege cardul pe telefon",
-        "en": "Choose the card on the phone",
-        "ru": "Выберите карту на телефоне"
+        "ro": "Alege cardul sau tokenul pe telefon",
+        "en": "Choose the card or token on the phone",
+        "ru": "Выберите карту или токен на телефоне"
       }
     },
     {
@@ -21514,6 +21523,15 @@
         "ro": "Se semnează… ține cardul nemișcat",
         "en": "Signing… keep the card still",
         "ru": "Подписание… не убирайте карту"
+      }
+    },
+    {
+      "platform": "windows",
+      "key": "phone_stage_token",
+      "translations": {
+        "ro": "Se semnează… lasă tokenul conectat",
+        "en": "Signing… keep the token connected",
+        "ru": "Подписание… не отключайте токен"
       }
     },
     {
@@ -21964,6 +21982,15 @@
         "ro": "Se semnează… ține cardul nemișcat",
         "en": "Signing… keep the card still",
         "ru": "Подписание… не убирайте карту"
+      }
+    },
+    {
+      "platform": "linux",
+      "key": "phone_stage_token",
+      "translations": {
+        "ro": "Se semnează… lasă tokenul conectat",
+        "en": "Signing… keep the token connected",
+        "ru": "Подписание… не отключайте токен"
       }
     },
     {

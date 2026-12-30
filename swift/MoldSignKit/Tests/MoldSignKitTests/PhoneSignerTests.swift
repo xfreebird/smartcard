@@ -28,7 +28,9 @@ final class PhoneSignerTests: XCTestCase {
         XCTAssertEqual(request.certificateSHA256, String(repeating: "ab", count: 32))
         let messages: [PhoneSignerMessage] = [
             .hello(name: "MacBook", version: 1), .identity(certificate: Data([1, 2, 3]), name: "iPhone"),
-            .identity(certificate: nil, name: "iPhone"), .pair(name: "MacBook"), .pairingCode("048213"),
+            .identity(certificate: nil, name: "iPhone"),
+            .identity(certificate: Data([1, 2, 3]), name: "iPhone", token: .ePass2003),
+            .identity(certificate: Data([1, 2, 3]), name: "iPhone", token: .idPrime), .pair(name: "MacBook"), .pairingCode("048213"),
             .paired(nonce: Data(repeating: 7, count: 16)), .paired(nonce: nil),
             .failure(id: "pair", failure: PhoneSignerFailure(.wrongCode, attemptsLeft: 2)), .sign(request),
             .progress(id: "r1", stage: .waitingForCard), .signature(id: "r1", signature: Data([9]), certificate: Data([8])),
@@ -416,7 +418,7 @@ final class PhoneSignerTests: XCTestCase {
         try await computerLink.send(handshake.offer)
         let channel = try handshake.finish(answer: try await computerLink.receive())
         try await computerLink.send(channel.seal(.hello(name: "Test Mac", version: PhoneSigner.protocolVersion)))
-        guard case .identity(let announced, _, _) = try channel.open(try await computerLink.receive()) else {
+        guard case .identity(let announced, _, _, _) = try channel.open(try await computerLink.receive()) else {
             return XCTFail("Expected the phone's identity")
         }
         XCTAssertEqual(announced, devices.identity.certDER)

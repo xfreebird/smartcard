@@ -16303,6 +16303,28 @@
         }
       }
     },
+    "phone_stage_token": {
+      "localizations": {
+        "ro": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Se semnează… lasă tokenul conectat"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Signing… keep the token connected"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Подписание… не отключайте токен"
+          }
+        }
+      }
+    },
     "phone_menu_another": {
       "localizations": {
         "ro": {

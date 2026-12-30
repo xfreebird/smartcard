@@ -1,5 +1,6 @@
 package md.moldsign.app.presentation
 
+import md.moldsign.core.TokenFamily
 import md.moldsign.core.protection.CertificateFileProtection
 import md.moldsign.core.protection.ProtectionHeader
 import java.security.cert.CertificateFactory
@@ -887,6 +888,11 @@ class MainViewModel @JvmOverloads constructor(
         container.computerSigning.card = ::currentComputerCard
         container.computerSigning.idle = { !_working.value }
         container.phoneSigner.certificate = { currentComputerCard()?.certificate?.der }
+        container.phoneSigner.tokenFamily = { der ->
+            currentComputerCard()?.certificate?.takeIf { it.der.contentEquals(der) }?.let {
+                if (it.isEPass2003) TokenFamily.EPASS2003 else if (it.isIDPrime) TokenFamily.IDPRIME else null
+            }
+        }
         container.phoneSigner.sign = container.computerSigning::sign
         container.phoneSigner.previewAvailable = { der -> shareableCard(der) != null }
         viewModelScope.launch {
@@ -1307,6 +1313,7 @@ documents.copy(source, target)
         container.phoneSigner.previewAvailable = null
         unlockSession.close()
         container.phoneSigner.certificate = { null }
+        container.phoneSigner.tokenFamily = { null }
         container.computerSigning.card = { null }
         container.computerSigning.idle = { false }
         container.nfc.cancel()

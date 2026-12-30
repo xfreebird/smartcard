@@ -174,6 +174,12 @@ try{
   $null=Launch ('phone-'+$suffix)
   Capture $handle ('modern-phone-'+$suffix)
   Stop-Owned
+  foreach($state in 'token','safenet','token-away'){
+   $env:MSIGN_DEMO_PHONE=$state
+   $null=Launch ('phone-'+$state+'-'+$suffix)
+   Capture $handle ('modern-phone-'+$state+'-'+$suffix)
+   Stop-Owned
+  }
   Set-TestEnvironmentVariable 'MSIGN_DEMO_PHONE' $null
   $env:MSIGN_DEMO_PIN_ONLY='1';$env:MSIGN_DEMO_PIN_SITE='mpass.gov.md';$env:MSIGN_DEMO_PIN_ATTEMPTS='2'
   foreach($role in 'user','epass','signature'){

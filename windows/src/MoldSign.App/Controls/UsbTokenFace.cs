@@ -180,7 +180,7 @@ internal sealed class UsbTokenFace : Grid
                 Width = 9, Height = 9, VerticalAlignment = VerticalAlignment.Top, Margin = new Thickness(0, 4, 0, 0),
                 Fill = new SolidColorBrush(Ink(item.Tone switch
                 {
-                    CardStatusTone.Error => 0xFFACAC, CardStatusTone.Busy => 0xFFD16B, _ => 0x65EDBE,
+                    CardStatusTone.Error => 0xFFACAC, CardStatusTone.Busy or CardStatusTone.Reading => 0xFFD16B, _ => 0x65EDBE,
                 })),
             });
         Grid.SetColumn(status, 1);

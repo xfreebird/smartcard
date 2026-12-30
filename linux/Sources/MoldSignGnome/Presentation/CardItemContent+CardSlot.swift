@@ -1,6 +1,16 @@
 import Foundation
 import MoldSignKit
 
+extension CardArt.USBToken {
+    init(_ family: TokenFamily) {
+        switch family {
+        case .ePass2003: self = .ePass2003
+        case .idPrime, .safeNetJava: self = .safeNet
+        case .cryptoMate64: self = .cryptoMate64
+        }
+    }
+}
+
 extension CardItemContent {
     /// Each field occupies at most one paragraph. Embedded line breaks in a
     /// certificate must not push the issuer or the validity date off the face.
@@ -13,13 +23,7 @@ extension CardItemContent {
 
     init(card: CardSlot, index: Int, count: Int, busy: Bool, changingPIN: Bool = false, selected: Bool, expanded: Bool) {
         let cert = card.certificate
-        let token: CardArt.USBToken? = card.tokenFamily.map { family in
-            switch family {
-            case .ePass2003: return .ePass2003
-            case .idPrime, .safeNetJava: return .safeNet
-            case .cryptoMate64: return .cryptoMate64
-            }
-        }
+        let token = card.tokenFamily.map(CardArt.USBToken.init)
         let state: CardArt.Face.State
         if cert != nil { state = changingPIN ? .changingPIN : busy ? .busy : .ready }
         else if card.needsCertificateChoice { state = .chooseCertificate }

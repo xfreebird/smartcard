@@ -119,7 +119,7 @@ ADW_DEBUG_COLOR_SCHEME=prefer-dark …                    # dark style (libadwai
 Phone states for screenshots (Debug, together with `MSIGN_DEMO_CARDS=1`; nothing uses Bluetooth):
 
 ```bash
-MSIGN_DEMO_PHONE=intro|searching|away|choose|connected|off|denied|none …   # the Sign page with "Phone" chosen
+MSIGN_DEMO_PHONE=intro|searching|away|choose|connected|token|safenet|token-away|off|denied|none …   # the Sign page with "Phone" chosen
 MSIGN_DEMO_PAIRING=scan|code|wrong|expired|failed|off …                    # also opens the connection dialog
 ```
 
