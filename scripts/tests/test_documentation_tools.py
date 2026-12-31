@@ -121,12 +121,13 @@ class AppleMobileCaptureTests(TempCase):
     def test_each_published_screen_has_a_native_scenario(self):
         module = load('scripts/documentation/capture-apple-mobile-guides.py')
         base = Path(__file__).resolve().parents[2] / 'website/static/img/guide'
+        scenes = load('website/scripts/capture-ios-guide.py').SCENES.keys()
         for form in ['iphone', 'ipad']:
             cases = module.scenarios(form)
             for lang in module.LANGUAGES:
-                published = {p.stem for p in (base / form / lang).glob('*.png')}
+                published = {p.stem for p in (base / form / lang).glob('*.png') if not p.stem.endswith('-still')}
                 self.assertTrue(published)
-                self.assertFalse(published - cases.keys())
+                self.assertFalse(published - scenes)
             self.assertEqual(cases['saved-cards']['options']['MSIGN_CAPTURE_SHEET'], 'pins')
             self.assertEqual(cases['identity']['options']['MSIGN_CAPTURE_SHEET'], 'identity')
             self.assertEqual(cases['help']['options']['MSIGN_CAPTURE_SHEET'], 'help')

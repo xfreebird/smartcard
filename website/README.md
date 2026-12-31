@@ -102,9 +102,8 @@ The script preserves dimensions, alpha and all pixels outside the declared clock
 The current iPhone protection screenshots use the native simulator status bar with its clock set to 09:41. Their manifest records identify the refreshed captures.
 
 Crop desktop captures inside the visible app-window bounds: no wallpaper, taskbar, shadow or
-rounded-corner background may remain. Windows guide crops are recorded in
-`static/img/screenshot-window-crops.json`; annotation coordinates in `docs/user-guide/content/`
-are transformed with the same crop, then regenerated with `scripts/docs/organize-user-guides.py`.
+rounded-corner background may remain. The guide pictures, their numbered steps and the short GIFs
+have their own workflow: see `docs/user-guide/README.md`.
 
 `static/img/screenshot-refresh.json` records all 38 reviewed animation captures. Replace the matching
 legacy aliases and documentation overview pairs together, including `macos-story.json`. Bump

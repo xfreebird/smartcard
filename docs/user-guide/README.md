@@ -30,4 +30,4 @@ The guides are published under `/docs/platforms/` in English, Romanian and Russi
 
 ## Earlier captures
 
-Keep dated records for the specific builds they describe. Their counts, hashes and layouts may differ from the latest pages. See the [file protection captures](file-protection-evidence.json), [iPhone and iPad signing actions](ios-signing-refresh-evidence.json), [mobile actions and RSA forms](ui-controls-refresh-2026-11-19.json), and [Apple browser start pages](browser-refresh-2026-12-09.json).
+Keep dated records for the specific builds they describe. Their counts, hashes and layouts may differ from the latest pages, and pictures no guide uses any more are only in the git history. See the [file protection captures](file-protection-evidence.json), [iPhone and iPad signing actions](ios-signing-refresh-evidence.json), [mobile actions and RSA forms](ui-controls-refresh-2026-11-19.json), and [Apple browser start pages](browser-refresh-2026-12-09.json).

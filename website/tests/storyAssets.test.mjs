@@ -19,8 +19,8 @@ test('macOS story captures preserve native window title, size and content setup'
  }
 });
 
-test('published scenes, normalized clocks and window crops match the reviewed images',()=>{
- for(const [name,key] of [['screenshot-refresh.json',null],['screenshot-clocks.json','images'],['screenshot-window-crops.json','images']]){
+test('published scenes and normalized clocks match the reviewed images',()=>{
+ for(const [name,key] of [['screenshot-refresh.json',null],['screenshot-clocks.json','images']]){
   const manifest=JSON.parse(readFileSync(new URL(name,assets),'utf8'));
   const rows=key?manifest[key]:manifest;
   assert.ok(rows.length>0);

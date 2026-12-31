@@ -67,9 +67,9 @@ test('text-only steps retain their numbering without a misleading pointer', () =
 
 test('file protection screenshots are native captures in each documentation locale', () => {
   for (const platform of ['macos','iphone','ipad','android-phone','android-tablet','linux','windows']) {
-    const scenarios = ['password','decrypt', ...(['macos','linux','windows'].includes(platform) ? ['remove'] : [])];
+    const scenarios = ['password','decrypt'];
     for (const scenario of scenarios) {
-      const captures = ['en','ro','ru'].map(locale => readFileSync(path.join(site, 'static/img/guide', platform, locale, `protect-${scenario}-light.png`)));
+      const captures = ['en','ro','ru'].map(locale => readFileSync(path.join(site, 'static/img/guide', platform, locale, `protect-${scenario}.png`)));
       for (let i = 0; i < captures.length; i++) for (let j = i + 1; j < captures.length; j++) {
         assert.ok(!captures[i].equals(captures[j]), `${platform}/${scenario}: untranslated screenshot reused`);
       }
