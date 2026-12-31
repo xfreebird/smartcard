@@ -15,6 +15,7 @@ from pathlib import Path
 import shutil
 import subprocess
 import sys
+import time
 
 sys.path.insert(0, str(Path(__file__).parent))
 from guide_evidence import ROOT, SCENES, install, patch, record  # noqa: E402
@@ -24,7 +25,7 @@ WORK = ROOT / ".local/windows-guide"
 
 
 def ssh(command, **options):
-    return subprocess.run(["ssh", "-p", PORT, "-o", "ConnectTimeout=60", "-o", "ServerAliveInterval=30", HOST, command], check=True, **options)
+    return subprocess.run(["ssh", "-p", PORT, "-o", "ConnectTimeout=60", "-o", "ServerAliveInterval=30", "-o", "ServerAliveCountMax=40", HOST, command], check=True, **options)
 
 
 def scp(*arguments):
@@ -78,6 +79,7 @@ def patched_copy(target):
           ("Documents = [pdf, text];", "Documents = [pdf, text, .. saved];"),
           ('"-DEMO-NOT-SIGNED"', '"-semnat"'), ("File.WriteAllBytes(output, SamplePdf());", "File.Copy(input, output, true);"),
           ('["Issuer · Name"] = "DEMO CA"', '["Issuer · Name"] = "MDQSign"'), ('["Serial number"] = "01"', '["Serial number"] = "4B E1 7C 02"'),
+          ('"01.01.2025"', 'new DateTime(2025, 1, 1).ToString("d")'), ('"01.01.2030"', 'new DateTime(2030, 1, 1).ToString("d")'),
           ('SigningTime = "2026-11-07T12:00:00+02:00", TimestampTime = "2026-11-07T12:00:02+02:00"',
            'SigningTime = "2026-12-29T09:41:00+02:00", TimestampTime = "2026-12-29T09:41:02+02:00"'))
     patch(app / "Services/ScenarioDocumentSigner.cs",
@@ -91,7 +93,9 @@ def patched_copy(target):
           ('Loc.Get(Services.IsDemo ? "demo_sign_success" : "saved_signed")', 'Loc.Get("saved_signed")'),
           ("UsePhone ? _phonePreview is null && PhoneState.CanSign", "UsePhone ? PhoneState.CanSign"),
           ("private async Task SignRowsAsync", "internal async Task SignRowsAsync"))
-    patch(views / "SettingsPage.xaml.cs", ("App.Current.Services.IsDemo", "App.Current.Services.ShowsDemo"))
+    patch(views / "SettingsPage.xaml.cs", ("App.Current.Services.IsDemo", "App.Current.Services.ShowsDemo"),
+          # The two cards on this page have saved PINs.
+          ("RememberPinToggle.IsOn = settings.RememberPin;", "RememberPinToggle.IsOn = true;"))
     patch(views / "BrowserPage.xaml.cs", ("!Services.IsDemo && !Services.Bridge.HasTls", "false"), ("Services.IsDemo", "Services.ShowsDemo"))
     patch(app / "Services/AppServices.cs", ("public bool IsDemo { get; }", "public bool IsDemo { get; }\n    internal bool ShowsDemo => false;"))
     patch(views / "SavedCardsPanel.cs",
@@ -99,9 +103,16 @@ def patched_copy(target):
           ("IsEnabled = !_services.IsDemo", "IsEnabled = true"), ("&& !_services.IsDemo }", "}"))
     patch(views / "CardDetailsDialog.cs", ('_services.IsDemo ? "demo_card_source" : ', '_services.IsDemo ? "identity_preview_source" : '),
           ("if (!_services.IsDemo && (_target.Saved", "if ((_target.Saved"))
-    patch(views / "ChangePinDialog.cs", ('_new.Password = "135724";', '_new.Password = "135724";\n            if (state == "form") _repeat.Password = "135724";'))
+    patch(views / "ChangePinDialog.cs", ('_new.Password = "135724";', '_new.Password = "13572468";\n            if (state == "form") _repeat.Password = "13572468";'), ('_current.Password = "00000000";', '_current.Password = "24681357";'))
     patch(views / "PdfStampEditor.cs", ("var editor = new Window { Title = title };", "var editor = new Window { Title = title };\n        GuideCapture.Editor = editor; GuideCapture.Square(editor);"))
-    patch(app / "Services/PinWindow.cs", ("WindowHelpers.ApplyMica(this);", "WindowHelpers.ApplyMica(this);\n        GuideCapture.Square(this);"))
+    # The settings show the sample stamp in the first language of Windows, not in the language of the app.
+    patch(views / "StampSettingsPanel.cs", ("Microsoft.Windows.Globalization.ApplicationLanguages.Languages.FirstOrDefault()",
+                                            "Microsoft.Windows.Globalization.ApplicationLanguages.PrimaryLanguageOverride"))
+    patch(app / "Services/AppState.cs", ("public bool BrowserAvailable => !_isDemo;", "public bool BrowserAvailable => true;"))
+    patch(app / "Services/PinWindow.cs",
+          ('internal void ClearPreviewPlaceholder() => _box.PlaceholderText = " ";',
+           'internal void ClearPreviewPlaceholder() => _box.PlaceholderText = " ";\n    internal void FillGuidePin() => _box.Password = "135724";'),
+          ("WindowHelpers.ApplyMica(this);", "WindowHelpers.ApplyMica(this);\n        GuideCapture.Square(this);"))
 
 
 def build():
@@ -122,9 +133,17 @@ def capture(languages, scenes):
     ssh(f"$root = \"$HOME\\{GUEST}\"; Remove-Item \"$root\\shots\\done.txt\" -ErrorAction SilentlyContinue; "
         f"$a = New-ScheduledTaskAction -Execute conhost.exe -Argument \"--headless powershell.exe -NoProfile -ExecutionPolicy Bypass -File $root\\capture-windows-guide.ps1 {arguments}\"; "
         "$p = New-ScheduledTaskPrincipal -UserId user -LogonType Interactive; "
-        "Register-ScheduledTask -TaskName esemnbun-docs-guide -Action $a -Principal $p -Force | Out-Null; Start-ScheduledTask esemnbun-docs-guide; "
-        "while (-not (Test-Path \"$root\\shots\\done.txt\")) { Start-Sleep 2 }; Unregister-ScheduledTask esemnbun-docs-guide -Confirm:$false; "
-        "Get-Content \"$root\\shots\\done.txt\"")
+        "Register-ScheduledTask -TaskName esemnbun-docs-guide -Action $a -Principal $p -Force | Out-Null; Start-ScheduledTask esemnbun-docs-guide")
+    # Short calls that may fail: a busy Mac can stop the guest for minutes.
+    done = ""
+    while not done:
+        time.sleep(15)
+        try:
+            done = ssh(f"$f = \"$HOME\\{GUEST}\\shots\\done.txt\"; if (Test-Path $f) {{ Get-Content $f }}", capture_output=True, text=True, timeout=120).stdout
+        except (subprocess.CalledProcessError, subprocess.TimeoutExpired):
+            pass
+    print(done)
+    ssh("Unregister-ScheduledTask esemnbun-docs-guide -Confirm:$false -ErrorAction SilentlyContinue; exit 0")
     raw = WORK / "raw"
     raw.mkdir(parents=True, exist_ok=True)
     for language in languages:

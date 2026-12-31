@@ -27,7 +27,7 @@ SAVED = {"en": "invoice-semnat.pdf;report-semnat.xml", "ro": "factura-semnat.pdf
 
 
 def ssh(command, check=True):
-    return subprocess.run(["ssh", "-p", PORT, "-o", "ConnectTimeout=60", "-o", "ServerAliveInterval=30", HOST, command], check=check)
+    return subprocess.run(["ssh", "-p", PORT, "-o", "ConnectTimeout=60", "-o", "ServerAliveInterval=30", "-o", "ServerAliveCountMax=40", HOST, command], check=check)
 
 
 def patched_copy(target):
@@ -132,7 +132,7 @@ def capture(languages, scenes):
         lines.append(f"mkdir -p shots/{language}")
         for scene in scenes:
             lines += [f"rm -rf profile shots/{language}/{scene}.*; mkdir -p profile/config profile/data",
-                      f"env {scene_environment(language, scene)} timeout 60 linux/.build/debug/esemnbun-gnome > app.log 2>&1 < /dev/null"
+                      f"env {scene_environment(language, scene)} timeout 300 linux/.build/debug/esemnbun-gnome > app.log 2>&1 < /dev/null"
                       f" && test -s shots/{language}/{scene}.json || {{ echo 'FAILED {language} {scene}'; grep -iE 'fatal|error' app.log | head -3; }}"]
     script = WORK / "capture.sh"
     script.parent.mkdir(parents=True, exist_ok=True)

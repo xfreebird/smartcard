@@ -201,7 +201,11 @@ namespace MoldSign.Legacy
                     case "pin":
                         Document(); Show(window, eid);
                         await DialogAsync(window, scene, () => ApprovalWindow.Request(window, eid, [new LegacyBatchItem(Contract, new LegacySigningOptions())],
-                            Folder, vault: _noPins, trustScope: "local:sign"));
+                            Folder, vault: _noPins, trustScope: "local:sign"), 900, dialog =>
+                        {
+                            Program.Within<PasswordBox>(dialog, "SigningPin").Single().Password = "135724"; // made-up digits, seen as dots
+                            return Task.CompletedTask;
+                        });
                         return;
                     case "browser-consent":
                         Show(window, eid);

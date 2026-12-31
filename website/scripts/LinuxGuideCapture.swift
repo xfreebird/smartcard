@@ -43,6 +43,11 @@ enum GuideCapture {
             let holder = controller.certificate!.holder
             controller.askPIN?(PinRequest(holder: holder, purpose: holder + "\ncontract.pdf → \(contract.format.label)", attemptsLeft: nil,
                                           canRemember: true, vaultProblem: nil)) { _ in }
+            after(milliseconds: 800) {
+                guard let entry = find(dialog(of: window)!, where: { isKind($0, gtk_password_entry_get_type()) }) else { fatalError("no PIN field") }
+                gtk_editable_set_text(entry.opaque, "135724")   // made-up digits, seen as dots
+                gtk_editable_set_position(entry.opaque, -1)
+            }
         case "progress":
             controller.signItems = [contract]
             controller.isSigning = true

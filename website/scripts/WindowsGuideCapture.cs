@@ -9,6 +9,7 @@ using Microsoft.UI.Windowing;
 using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Automation;
 using Microsoft.UI.Xaml.Controls;
+using Microsoft.UI.Xaml.Input;
 using Microsoft.UI.Xaml.Media;
 using MoldSign.App.Views;
 using MoldSign.Core;
@@ -36,6 +37,8 @@ internal static class GuideCapture
         if (Scene is null) return;
         var culture = CultureInfo.GetCultureInfo(Environment.GetEnvironmentVariable("MSIGN_GUIDE_CULTURE")!);
         CultureInfo.CurrentCulture = CultureInfo.CurrentUICulture = culture;
+        // The focus stays where the app puts it, without the frame drawn for a person who uses the keyboard.
+        FocusManager.GettingFocus += (_, change) => { if (change.NewFocusedElement is Control control) control.UseSystemFocusVisuals = false; };
         CultureInfo.DefaultThreadCurrentCulture = CultureInfo.DefaultThreadCurrentUICulture = culture;
     }
 
@@ -89,7 +92,12 @@ internal static class GuideCapture
                 }
                 for (var wait = 0; wait < 100 && Editor is null; wait++) await Task.Delay(50);
                 shown = Editor!;
-                await Task.Delay(2500);   // the pages are drawn after the window opens
+                // The pages and the stamp are drawn after the window opens; the button works from then on.
+                var action = Loc.Get(scene == "stamp" ? "Stamp_Save" : "automation_approve");
+                for (var wait = 0; wait < 600 && !Descendants(shown.Content).OfType<Button>().Any(button => action.Equals(button.Content) && button.IsEnabled); wait++)
+                    await Task.Delay(100);
+                main.AppWindow.Move(new Windows.Graphics.PointInt32(40, 6000));   // it showed through the thin frame of the editor
+                await Task.Delay(1500);
                 break;
             }
             case "pin" or "browser-consent":
@@ -98,8 +106,11 @@ internal static class GuideCapture
                     ["contract.pdf", "PAdES-T"], remember: false, attemptsLeft: null, appearance: ElementTheme.Light);
                 window.ClearPreviewPlaceholder();
                 _ = window.ShowAsync(CancellationToken.None);
-                main.AppWindow.Hide();
                 shown = window;
+                await Task.Delay(800);
+                if (scene == "pin") window.FillGuidePin();   // made-up digits, seen as dots
+                SetForegroundWindow(WindowHelpers.Handle(window));   // while this process still has the front
+                main.AppWindow.Hide();
                 break;
             }
             case "progress":
@@ -128,9 +139,18 @@ internal static class GuideCapture
                 details.IsExpanded = true;
                 await Task.Delay(900);
                 details.StartBringIntoView(new BringIntoViewOptions { AnimationDesired = false, VerticalAlignmentRatio = 1 });
+                await Task.Delay(500);
+                // A line of text cut by the upper edge is moved out of the view.
+                DependencyObject ancestor = details;
+                while (ancestor is not ScrollViewer) ancestor = Microsoft.UI.Xaml.Media.VisualTreeHelper.GetParent(ancestor);
+                var view = (ScrollViewer)ancestor;
+                var cut = Descendants(page).OfType<TextBlock>().Where(text => text.ActualHeight > 0)
+                    .Select(text => (Top: text.TransformToVisual(view).TransformPoint(default).Y, text.ActualHeight))
+                    .Where(line => line.Top < 0 && line.Top + line.ActualHeight > 0).Select(line => line.Top + line.ActualHeight + 2).DefaultIfEmpty(0).Max();
+                if (cut > 0) view.ChangeView(null, view.VerticalOffset + cut, null, true);
                 break;
             }
-            case "documents" or "details":
+            case "documents" or "details" or "protect-password" or "protect-decrypt" or "protect-remove":
             {
                 var label = Loc.Get("Activity_Signed");
                 var when = new DateTimeOffset(2026, 12, 28, 10, 24, 0, DateTimeOffset.Now.Offset);
@@ -140,7 +160,7 @@ internal static class GuideCapture
                     state.SignedDocuments.Insert(0, new ActivityItem(Path.GetFileName(path), $"{label} · {format}", when, true, path, true));
                     when = when.AddHours(23.4);
                 }
-                var page = await Show<ActivityPage>("activity");
+                var page = await Show<ActivityPage>("activity");   // opens the dialog named by MSIGN_CAPTURE_DIALOG
                 if (scene == "details")
                     _ = SignatureDetails.ShowAsync(page.XamlRoot, page.ActualTheme, File("contract-semnat.pdf"), Loc.Get("saved_delete"));
                 break;
@@ -177,9 +197,6 @@ internal static class GuideCapture
             case "settings": await Settings(null); break;
             case "stamp-settings": await Settings("stamp"); break;
             case "mcp": await Settings("automation"); break;
-            case "protect-password" or "protect-decrypt" or "protect-remove":
-                await Show<ActivityPage>("activity");   // the page opens the dialog named by MSIGN_CAPTURE_DIALOG
-                break;
             default: throw new InvalidOperationException("Unknown scene " + scene);
         }
 
