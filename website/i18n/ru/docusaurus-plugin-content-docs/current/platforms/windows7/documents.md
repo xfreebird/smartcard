@@ -7,6 +7,7 @@ pagination_prev: "platforms/windows7/saved-cards"
 pagination_next: "platforms/windows7/protect"
 ---
 
+import GuideScreenshot from '@site/src/components/GuideScreenshot';
 
 # Найдите и отправьте подписанные документы
 
@@ -20,8 +21,7 @@ pagination_next: "platforms/windows7/protect"
 
 </div>
 
-1. Откройте **Документы**.
-2. Выберите документ, чтобы увидеть подписи, открыть его или отправить.
+<GuideScreenshot src="/img/guide/windows7/ru/documents.png" alt="Найдите и отправьте подписанные документы" steps={[{"x": 1.2, "y": 23.4, "w": 17.5, "h": 4.6, "text": "Откройте **Документы**."}, {"x": 21.2, "y": 21.4, "w": 76.0, "h": 11.0, "text": "Выберите документ, чтобы увидеть подписи, открыть его или отправить."}]} />
 
 - **PDF:** отправьте только подписанный PDF.
 - **Подпись .xml:** отправьте её вместе с исходным файлом.

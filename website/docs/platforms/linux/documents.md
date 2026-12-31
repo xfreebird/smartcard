@@ -21,7 +21,7 @@ Open, share or check again the documents you signed.
 
 </div>
 
-<GuideScreenshot src="/img/guide/linux/en/documents.png" alt="Find and send signed documents" steps={[{"text": "Open **Documents**."}, {"text": "Choose a document to see its signatures, open it or send it."}]} />
+<GuideScreenshot src="/img/guide/linux/en/documents.png" alt="Find and send signed documents" steps={[{"x": 50.3, "y": 0.4, "w": 9.6, "h": 4.8, "text": "Open **Documents**."}, {"x": 23.8, "y": 21.5, "w": 52.3, "h": 6.3, "text": "Choose a document to see its signatures, open it or send it."}]} />
 
 <GuideScreenshot src="/img/guide/linux/en/details.png" alt="Find and send signed documents" steps={[]} />
 

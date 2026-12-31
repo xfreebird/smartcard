@@ -2016,5 +2016,853 @@
     4.6
    ]
   }
+ },
+ "linux/sign-empty": {
+  "#card": {
+   "box": [
+    36.3,
+    6.8,
+    27.3,
+    25.5
+   ]
+  }
+ },
+ "linux/sign": {
+  "#card": {
+   "box": [
+    36.3,
+    6.8,
+    27.3,
+    25.5
+   ]
+  },
+  "#sign-button": {
+   "box": [
+    87.5,
+    92.8,
+    12,
+    5.9
+   ]
+  }
+ },
+ "linux/sign-token": {
+  "#card": {
+   "box": [
+    36.3,
+    6.8,
+    27.3,
+    25.5
+   ]
+  },
+  "#sign-button": {
+   "box": [
+    87.5,
+    92.8,
+    12,
+    5.9
+   ]
+  }
+ },
+ "linux/sign-signers": {
+  "#signers": {
+   "box": [
+    23.9,
+    57.3,
+    52.4,
+    15
+   ]
+  }
+ },
+ "linux/sign-phone": {
+  "#phone-status": {
+   "box": [
+    36.3,
+    6.8,
+    27.3,
+    29.8
+   ]
+  }
+ },
+ "linux/success": {
+  "#share": {
+   "box": [
+    58.2,
+    10.7,
+    17.2,
+    6.6
+   ],
+   "ru": {
+    "box": [
+     52.8,
+     10.7,
+     22.6,
+     6.6
+    ]
+   }
+  }
+ },
+ "linux/verify": {
+  "#verdict": {
+   "box": [
+    33,
+    7,
+    34,
+    17.8
+   ]
+  },
+  "#signer": {
+   "box": [
+    23.4,
+    35.8,
+    52.8,
+    27
+   ]
+  }
+ },
+ "linux/verify-invalid": {
+  "#verdict": {
+   "box": [
+    33,
+    7,
+    34,
+    17.8
+   ]
+  }
+ },
+ "linux/documents": {
+  "#first-document": {
+   "box": [
+    23.8,
+    21.5,
+    52.3,
+    6.3
+   ]
+  },
+  "{Documents|Files}": {
+   "box": [
+    49.0,
+    0.4,
+    10.3,
+    4.8
+   ],
+   "ru": {
+    "box": [
+     49.4,
+     0.4,
+     11.2,
+     4.8
+    ]
+   },
+   "en": {
+    "box": [
+     50.3,
+     0.4,
+     9.6,
+     4.8
+    ]
+   }
+  }
+ },
+ "linux/cards": {
+  "#first-card": {
+   "box": [
+    30,
+    23.2,
+    39.6,
+    6.5
+   ]
+  }
+ },
+ "linux/browser": {
+  "MPass": {
+   "box": [
+    23.2,
+    38.7,
+    26.5,
+    7
+   ]
+  },
+  "{Browser}": {
+   "box": [
+    60.1,
+    0.4,
+    8.6,
+    4.8
+   ],
+   "ru": {
+    "box": [
+     60.4,
+     0.4,
+     9.7,
+     4.8
+    ]
+   },
+   "en": {
+    "box": [
+     60.1,
+     0.4,
+     9.3,
+     4.8
+    ]
+   }
+  }
+ },
+ "linux/tokens": {
+  "{USB tokens}": {
+   "box": [
+    30,
+    23.3,
+    40,
+    10.8
+   ],
+   "en": {
+    "box": [
+     30,
+     23.3,
+     40,
+     8.6
+    ]
+   }
+  }
+ },
+ "linux/pin": {
+  "#pin-field": {
+   "box": [
+    36.9,
+    46.1,
+    26.2,
+    10
+   ]
+  },
+  "#pin-sign": {
+   "box": [
+    50,
+    70.4,
+    13.2,
+    6.5
+   ]
+  },
+  "{Remember PIN|Remember PIN (Windows Hello)}": {
+   "box": [
+    36.9,
+    59.2,
+    26.2,
+    8.7
+   ]
+  },
+  "contract.pdf": {
+   "box": [
+    36.8,
+    39.6,
+    10.2,
+    3.4
+   ]
+  }
+ },
+ "linux/browser-consent": {
+  "msign.gov.md": {
+   "box": [
+    37.5,
+    35.2,
+    25,
+    4.6
+   ],
+   "ru": {
+    "box": [
+     39.5,
+     34.4,
+     21,
+     7.6
+    ]
+   }
+  },
+  "#approve": {
+   "box": [
+    49.9,
+    58.9,
+    13.3,
+    6.5
+   ],
+   "ru": {
+    "box": [
+     49.6,
+     60,
+     11.8,
+     6.6
+    ]
+   }
+  }
+ },
+ "linux/stamp": {
+  "{Visible stamp|Show stamp|Visible stamp on PDF}": {
+   "box": [
+    35.9,
+    10.2,
+    60.4,
+    7.5
+   ]
+  },
+  "#stamp": {
+   "box": [
+    5.2,
+    43.9,
+    12.7,
+    7.9
+   ]
+  },
+  "{Selected page only|This page only|All pages|Page}": {
+   "box": [
+    35.9,
+    28,
+    60.4,
+    7.7
+   ]
+  },
+  "{Apply|Save|Done}": {
+   "box": [
+    85.7,
+    91.6,
+    11,
+    6.2
+   ],
+   "ru": {
+    "box": [
+     81,
+     91.6,
+     15.7,
+     6.2
+    ]
+   }
+  }
+ },
+ "linux/mcp-review": {
+  "#approve": {
+   "box": [
+    36.7,
+    65.1,
+    26.6,
+    6.4
+   ],
+   "ru": {
+    "box": [
+     36.7,
+     66.4,
+     26.6,
+     6.4
+    ]
+   }
+  }
+ },
+ "linux/phone-scan": {
+  "#qr": {
+   "box": [
+    43.8,
+    32.2,
+    12.2,
+    18
+   ]
+  }
+ },
+ "linux/phone-code": {
+  "#code": {
+   "box": [
+    40.4,
+    47.7,
+    19.2,
+    8
+   ],
+   "ru": {
+    "box": [
+     40.4,
+     46.7,
+     19.2,
+     8
+    ]
+   }
+  }
+ },
+ "linux/pin-change": {
+  "{Current PIN}": {
+   "box": [
+    34,
+    42.1,
+    32.2,
+    6.3
+   ]
+  },
+  "{New PIN}": {
+   "box": [
+    34,
+    48.6,
+    32.2,
+    6.2
+   ]
+  },
+  "#pin-change-button": {
+   "box": [
+    44.1,
+    78.8,
+    22.9,
+    6.6
+   ],
+   "en": {
+    "box": [
+     47.9,
+     78.8,
+     18.4,
+     6.6
+    ]
+   }
+  }
+ },
+ "linux/protect-password": {
+  "{Choose file|Choose file…|Choose a file|Choose a file…}": {
+   "box": [
+    30.3,
+    26.8,
+    39.2,
+    6.1
+   ]
+  },
+  "#protect-button": {
+   "box": [
+    28.8,
+    83,
+    42.4,
+    6.5
+   ]
+  },
+  "{Password}": {
+   "box": [
+    30.6,
+    41.9,
+    7.4,
+    4.1
+   ],
+   "ru": {
+    "box": [
+     30.6,
+     41.9,
+     8.8,
+     4.1
+    ]
+   },
+   "en": {
+    "box": [
+     30.6,
+     41.9,
+     9.2,
+     4.1
+    ]
+   }
+  }
+ },
+ "windows7/connect": {
+  "{Sign|Sign documents}": {
+   "box": [
+    1.2,
+    13.9,
+    17.5,
+    4.6
+   ]
+  }
+ },
+ "windows7/sign-empty": {
+  "#card": {
+   "box": [
+    43.9,
+    17.3,
+    30.7,
+    26.2
+   ]
+  }
+ },
+ "windows7/sign": {
+  "#card": {
+   "box": [
+    43.9,
+    17.3,
+    30.7,
+    26.2
+   ]
+  },
+  "#sign-button": {
+   "box": [
+    81,
+    92.2,
+    16.3,
+    5.4
+   ]
+  }
+ },
+ "windows7/sign-token": {
+  "#card": {
+   "box": [
+    43.9,
+    17.3,
+    30.7,
+    26.2
+   ]
+  },
+  "#sign-button": {
+   "box": [
+    81,
+    92.2,
+    16.3,
+    5.4
+   ]
+  }
+ },
+ "windows7/sign-signers": {
+  "#signers": {
+   "box": [
+    21.5,
+    60.6,
+    75.5,
+    16.7
+   ]
+  }
+ },
+ "windows7/sign-phone": {
+  "#phone-status": {
+   "box": [
+    46.5,
+    17.7,
+    25.3,
+    26.5
+   ]
+  }
+ },
+ "windows7/success": {
+  "#share": {
+   "box": [
+    83.3,
+    22.7,
+    13.4,
+    9.8
+   ],
+   "ru": {
+    "box": [
+     80,
+     22.7,
+     16.7,
+     9.8
+    ]
+   }
+  }
+ },
+ "windows7/verify": {
+  "#verdict": {
+   "box": [
+    22.6,
+    31.6,
+    50,
+    4.9
+   ]
+  },
+  "#signer": {
+   "box": [
+    22.6,
+    37.5,
+    73.7,
+    16.5
+   ]
+  }
+ },
+ "windows7/verify-invalid": {
+  "#verdict": {
+   "box": [
+    22.6,
+    31.6,
+    50,
+    4.9
+   ]
+  }
+ },
+ "windows7/verify-empty": {
+  "{Verify}": {
+   "box": [
+    1.2,
+    18.6,
+    17.5,
+    4.6
+   ]
+  }
+ },
+ "windows7/documents": {
+  "{Documents|Files}": {
+   "box": [
+    1.2,
+    23.4,
+    17.5,
+    4.6
+   ]
+  },
+  "#first-document": {
+   "box": [
+    21.2,
+    21.4,
+    76,
+    11
+   ]
+  }
+ },
+ "windows7/cards": {
+  "#first-card": {
+   "box": [
+    25,
+    21.5,
+    67.7,
+    23.2
+   ]
+  }
+ },
+ "windows7/browser": {
+  "{Browser}": {
+   "box": [
+    1.2,
+    28.2,
+    17.5,
+    4.6
+   ]
+  },
+  "MPass": {
+   "box": [
+    23.9,
+    61.4,
+    35,
+    8.6
+   ]
+  }
+ },
+ "windows7/tokens": {
+  "{USB tokens}": {
+   "box": [
+    25.7,
+    26.2,
+    64.8,
+    9.2
+   ]
+  }
+ },
+ "windows7/pin": {
+  "#pin-field": {
+   "box": [
+    4.4,
+    60.7,
+    76.3,
+    7.8
+   ]
+  },
+  "#pin-sign": {
+   "box": [
+    76.3,
+    90.6,
+    19.6,
+    6.4
+   ]
+  },
+  "{Remember PIN|Remember PIN (Windows Hello)}": {
+   "box": [
+    4.4,
+    70.5,
+    75,
+    4.8
+   ]
+  }
+ },
+ "windows7/browser-consent": {
+  "#approve": {
+   "box": [
+    76.2,
+    90.4,
+    19.4,
+    6.5
+   ]
+  }
+ },
+ "windows7/stamp": {
+  "{Visible stamp|Show stamp|Visible stamp on PDF}": {
+   "box": [
+    4,
+    31.4,
+    31.6,
+    3.8
+   ]
+  },
+  "#stamp": {
+   "box": [
+    51.6,
+    59.4,
+    16.5,
+    10.5
+   ]
+  },
+  "{Selected page only|This page only|All pages|Page}": {
+   "box": [
+    4,
+    38.6,
+    31.9,
+    5.8
+   ]
+  },
+  "{Apply|Save|Done}": {
+   "box": [
+    89.7,
+    91.4,
+    8.5,
+    6.2
+   ],
+   "ru": {
+    "box": [
+     85.8,
+     91.4,
+     12.4,
+     6.2
+    ]
+   }
+  }
+ },
+ "windows7/mcp-review": {
+  "#approve": {
+   "box": [
+    86.5,
+    91.5,
+    11.2,
+    6.1
+   ]
+  }
+ },
+ "windows7/phone-scan": {
+  "#qr": {
+   "box": [
+    6.7,
+    24.2,
+    30.9,
+    40.5
+   ]
+  }
+ },
+ "windows7/phone-code": {
+  "#code": {
+   "box": [
+    4.5,
+    31.9,
+    91,
+    31
+   ]
+  }
+ },
+ "windows7/pin-change": {
+  "{Current PIN}": {
+   "box": [
+    4.4,
+    26.8,
+    91,
+    9.3
+   ]
+  },
+  "{New PIN}": {
+   "box": [
+    4.4,
+    39.1,
+    91,
+    9.3
+   ]
+  },
+  "#pin-change-button": {
+   "box": [
+    70.4,
+    89.6,
+    25,
+    6.5
+   ],
+   "en": {
+    "box": [
+     74.6,
+     89.6,
+     21,
+     6.5
+    ]
+   }
+  }
+ },
+ "windows7/protect-password": {
+  "{Choose file|Choose file…|Choose a file|Choose a file…}": {
+   "box": [
+    71.7,
+    16.1,
+    21,
+    6.4
+   ]
+  },
+  "{Password}": {
+   "box": [
+    4.6,
+    29.2,
+    91,
+    6
+   ]
+  },
+  "#protect-button": {
+   "box": [
+    79.2,
+    89.6,
+    16.5,
+    6.5
+   ],
+   "ru": {
+    "box": [
+     74.3,
+     89.6,
+     21.4,
+     6.5
+    ]
+   }
+  }
+ },
+ "linux/connect": {
+  "{Sign|Sign documents}": {
+   "box": [
+    28.0,
+    0.4,
+    11,
+    4.8
+   ],
+   "en": {
+    "box": [
+     29.8,
+     0.4,
+     8.5,
+     4.8
+    ]
+   }
+  }
+ },
+ "linux/verify-empty": {
+  "{Verify}": {
+   "box": [
+    39.5,
+    0.4,
+    10.1,
+    4.8
+   ],
+   "ru": {
+    "box": [
+     38.7,
+     0.4,
+     10.5,
+     4.8
+    ]
+   },
+   "en": {
+    "box": [
+     40.3,
+     0.4,
+     9.3,
+     4.8
+    ]
+   }
+  }
  }
 }

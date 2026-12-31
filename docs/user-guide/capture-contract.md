@@ -29,7 +29,7 @@ One set of screens for all apps, so one text can describe them. Files go to
 | `nfc-sign` | Phone: Sign page set to NFC. Phones only |
 | `phone-scan`, `phone-code` | Desktop: connection dialog with the QR code, then with the digits. Phone: scanning step, digits step |
 | `stamp` | Stamp editor with the stamp switched on, on the sample contract |
-| `pin` | PIN prompt for `contract.pdf`, empty |
+| `pin` | PIN prompt for `contract.pdf`, filled in (dots), Sign active. The digits exist only in the capture copy |
 | `progress` | Signing in progress |
 | `success` | The signed document with its actions |
 | `sign-failure` | Signing stopped by a network or timestamp problem |
@@ -47,7 +47,7 @@ One set of screens for all apps, so one text can describe them. Files go to
 | `tokens` | USB token settings with one token and its saved PIN |
 | `pin-change` | Change PIN form filled in (dots), all rules met |
 | `pin-changed` | PIN changed |
-| `protect-password`, `protect-decrypt`, `protect-remove` | Protect a file with a password, open it, remove a local file |
+| `protect-password`, `protect-decrypt` | Protect a file with a password, open it |
 | `settings` | Main settings page |
 | `stamp-settings` | Stamp settings |
 | `mcp`, `mcp-review` | Desktop: local automation settings, and a request to approve |

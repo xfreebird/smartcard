@@ -8,6 +8,7 @@ pagination_next: "platforms/linux/saved-cards"
 ---
 
 import GuideScreenshot from '@site/src/components/GuideScreenshot';
+import GuideAnimation from '@site/src/components/GuideAnimation';
 
 # Сохраните или смените PIN
 
@@ -21,19 +22,21 @@ import GuideScreenshot from '@site/src/components/GuideScreenshot';
 
 </div>
 
+<GuideAnimation src="/img/guide/linux/ru/pin.gif" alt="Подписывайте, не вводя PIN каждый раз, или смените PIN карты или токена." />
+
 ## Сохраните PIN на этом устройстве
 При подписании включите **Запомнить PIN-код** перед подтверждением. В следующий раз вы только подтвердите подпись. PIN хранится в связке ключей вашей учётной записи Linux, поэтому блокируйте компьютер, когда уходите.
 
-<GuideScreenshot src="/img/guide/linux/ru/pin.png" alt="Сохраните PIN на этом устройстве" steps={[{"text": "Сохраните PIN на этом устройстве под защитой."}]} />
+<GuideScreenshot src="/img/guide/linux/ru/pin.png" alt="Сохраните PIN на этом устройстве" steps={[{"x": 36.9, "y": 59.2, "w": 26.2, "h": 8.7, "text": "Сохраните PIN на этом устройстве под защитой."}]} />
 
 Сохранение PIN здесь не меняет его на карте. Удалить его можно в любой момент в [сохранённых картах](./saved-cards.md) или в настройках USB-токенов.
 
 ## Смените PIN
 Подключите карту или токен, откройте его меню **⋯** и выберите смену PIN.
 
-1. Введите PIN, который используете сейчас.
-2. Введите новый PIN и повторите его.
-3. Подтвердите и не отключайте карту или токен до конца.
+<GuideScreenshot src="/img/guide/linux/ru/pin-change.png" alt="Смените PIN" steps={[{"x": 34, "y": 42.1, "w": 32.2, "h": 6.3, "text": "Введите PIN, который используете сейчас."}, {"x": 34, "y": 48.6, "w": 32.2, "h": 6.2, "text": "Введите новый PIN и повторите его."}, {"x": 44.1, "y": 78.8, "w": 22.9, "h": 6.6, "text": "Подтвердите и не отключайте карту или токен до конца."}]} />
+
+<GuideScreenshot src="/img/guide/linux/ru/pin-changed.png" alt="Смените PIN" steps={[]} />
 
 | Устройство | Новый PIN |
 | --- | --- |

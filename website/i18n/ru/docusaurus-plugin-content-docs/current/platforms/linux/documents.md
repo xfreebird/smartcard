@@ -21,7 +21,7 @@ import GuideScreenshot from '@site/src/components/GuideScreenshot';
 
 </div>
 
-<GuideScreenshot src="/img/guide/linux/ru/documents.png" alt="Найдите и отправьте подписанные документы" steps={[{"text": "Откройте **Документы**."}, {"text": "Выберите документ, чтобы увидеть подписи, открыть его или отправить."}]} />
+<GuideScreenshot src="/img/guide/linux/ru/documents.png" alt="Найдите и отправьте подписанные документы" steps={[{"x": 49.4, "y": 0.4, "w": 11.2, "h": 4.8, "text": "Откройте **Документы**."}, {"x": 23.8, "y": 21.5, "w": 52.3, "h": 6.3, "text": "Выберите документ, чтобы увидеть подписи, открыть его или отправить."}]} />
 
 <GuideScreenshot src="/img/guide/linux/ru/details.png" alt="Найдите и отправьте подписанные документы" steps={[]} />
 

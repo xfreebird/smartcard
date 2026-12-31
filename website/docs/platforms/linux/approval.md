@@ -33,4 +33,4 @@ The full steps for each assistant are in [Connect an assistant](/docs/integratio
 
 ## Approve a request
 
-1. Check every page and the signer, then approve or reject. You have five minutes.
+<GuideScreenshot src="/img/guide/linux/en/mcp-review.png" alt="Approve a request" steps={[{"x": 36.7, "y": 65.1, "w": 26.6, "h": 6.4, "text": "Check every page and the signer, then approve or reject. You have five minutes."}]} />

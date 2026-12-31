@@ -7,10 +7,13 @@ pagination_prev: "platforms/windows7/protect"
 pagination_next: "platforms/windows7/approval"
 ---
 
+import GuideScreenshot from '@site/src/components/GuideScreenshot';
 
 # Измените настройки
 
 Язык, оформление, штамп, автозапуск и деморежим.
+
+<GuideScreenshot src="/img/guide/windows7/ru/settings.png" alt="Измените настройки" steps={[]} />
 
 | Что вы хотите | Где |
 | --- | --- |

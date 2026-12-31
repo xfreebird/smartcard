@@ -7,6 +7,7 @@ pagination_prev: "platforms/windows7"
 pagination_next: "platforms/windows7/signing"
 ---
 
+import GuideScreenshot from '@site/src/components/GuideScreenshot';
 
 # Pregătește-te să semnezi
 
@@ -28,10 +29,9 @@ Instalează eSemnBun, conectează cardul sau tokenul și verifică dacă este re
 ## Conectează cardul
 Conectează cititorul și introdu cardul cu cipul înainte. Tokenul USB se pune direct în calculator. În acest moment nu ți se cere PIN-ul.
 
-1. Deschide **Semnează**.
+<GuideScreenshot src="/img/guide/windows7/ro/connect.png" alt="Conectează cardul" steps={[{"x": 1.2, "y": 13.9, "w": 17.5, "h": 4.6, "text": "Deschide **Semnează**."}]} />
 
-1. Verifică numele de pe card. Punctul verde arată că poți semna.
-2. Alege primul document.
+<GuideScreenshot src="/img/guide/windows7/ro/sign-empty.png" alt="Conectează cardul" steps={[{"x": 43.9, "y": 17.3, "w": 30.7, "h": 26.2, "text": "Verifică numele de pe card. Punctul verde arată că poți semna."}, {"x": 55.67, "y": 64.09, "w": 7.17, "h": 1.82, "text": "Alege primul document."}]} />
 
 > **Nu ai cititor?** Telefonul poate citi cardul în locul lui. Vezi [Semnează cu telefonul](./phone.md).
 > **Cardul este în cititor, dar nu apare?** Windows 7 poate să nu observe un card introdus dinainte. Scoate-l și pune-l la loc.

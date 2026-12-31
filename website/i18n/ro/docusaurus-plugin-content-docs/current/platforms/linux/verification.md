@@ -8,6 +8,7 @@ pagination_next: "platforms/linux/browser"
 ---
 
 import GuideScreenshot from '@site/src/components/GuideScreenshot';
+import GuideAnimation from '@site/src/components/GuideAnimation';
 
 # Verifică un document semnat
 
@@ -21,10 +22,11 @@ Vezi cine a semnat documentul, când și dacă a fost modificat după aceea.
 
 </div>
 
-1. Deschide **Verifică**.
-2. Alege documentul semnat.
+<GuideAnimation src="/img/guide/linux/ro/verify.gif" alt="Vezi cine a semnat documentul, când și dacă a fost modificat după aceea." />
 
-<GuideScreenshot src="/img/guide/linux/ro/verify.png" alt="Verifică un document semnat" steps={[{"text": "Citește rezultatul."}, {"text": "Deschide un semnatar ca să vezi detaliile."}]} />
+<GuideScreenshot src="/img/guide/linux/ro/verify-empty.png" alt="Verifică un document semnat" steps={[{"x": 39.5, "y": 0.4, "w": 10.1, "h": 4.8, "text": "Deschide **Verifică**."}, {"x": 46.08, "y": 68.47, "w": 7.85, "h": 1.94, "text": "Alege documentul semnat."}]} />
+
+<GuideScreenshot src="/img/guide/linux/ro/verify.png" alt="Verifică un document semnat" steps={[{"x": 33, "y": 7, "w": 34, "h": 17.8, "text": "Citește rezultatul."}, {"x": 23.4, "y": 35.8, "w": 52.8, "h": 27.0, "text": "Deschide un semnatar ca să vezi detaliile."}]} />
 
 ## Ce înseamnă rezultatul
 | Rezultat | Ce înseamnă | Ce faci |
@@ -34,7 +36,7 @@ Vezi cine a semnat documentul, când și dacă a fost modificat după aceea.
 | Neconfirmată | Semnătura poate fi bună, dar aplicația nu poate confirma emitentul sau are nevoie de fișierul original. | Citește explicația afișată, iar pentru fișiere .xml vezi secțiunea următoare. |
 | Fără semnătură | Fișierul nu are semnătură electronică. O semnătură scanată sau imaginea unei ștampile nu contează. | Cere fișierul semnat. |
 
-1. Exemplu de document modificat după semnare.
+<GuideScreenshot src="/img/guide/linux/ro/verify-invalid.png" alt="Ce înseamnă rezultatul" steps={[{"x": 33, "y": 7, "w": 34, "h": 17.8, "text": "Exemplu de document modificat după semnare."}]} />
 
 ## Verifică o semnătură .xml
 Fișierul .xml conține doar semnătura. Când aplicația cere documentul original, alege exact fișierul care a fost semnat, nemodificat.

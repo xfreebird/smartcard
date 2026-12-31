@@ -7,10 +7,13 @@ pagination_prev: "platforms/windows7/protect"
 pagination_next: "platforms/windows7/approval"
 ---
 
+import GuideScreenshot from '@site/src/components/GuideScreenshot';
 
 # Schimbă setările
 
 Limba, aspectul, ștampila, pornirea automată și modul demo.
+
+<GuideScreenshot src="/img/guide/windows7/ro/settings.png" alt="Schimbă setările" steps={[]} />
 
 | Vrei să | Unde |
 | --- | --- |

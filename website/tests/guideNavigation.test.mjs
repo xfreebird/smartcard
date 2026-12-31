@@ -46,7 +46,7 @@ test('task directories preserve panels, device navigation and old localized book
    assert.equal(platform.anchors[locale][bookmark]?.split('/')[0],topic);
   }
  }
- assert.equal(pages,351);assert.equal(panels,861);assert.equal(anchors,675);
+ assert.deepEqual({pages,panels,anchors},{pages:429,panels:828,anchors:675});
 });
 
 test('addresses of earlier task pages forward to the current page', () => {

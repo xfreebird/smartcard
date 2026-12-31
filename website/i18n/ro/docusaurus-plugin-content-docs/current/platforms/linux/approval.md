@@ -33,4 +33,4 @@ Pașii compleți pentru fiecare asistent sunt în [Conectează un asistent](/doc
 
 ## Aprobă o cerere
 
-1. Verifică fiecare pagină și semnatarul, apoi aprobă sau respinge. Ai la dispoziție cinci minute.
+<GuideScreenshot src="/img/guide/linux/ro/mcp-review.png" alt="Aprobă o cerere" steps={[{"x": 36.7, "y": 65.1, "w": 26.6, "h": 6.4, "text": "Verifică fiecare pagină și semnatarul, apoi aprobă sau respinge. Ai la dispoziție cinci minute."}]} />

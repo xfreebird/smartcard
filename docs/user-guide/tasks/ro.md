@@ -138,6 +138,9 @@ desc: Folosește telefonul ca cititor de carduri al acestui calculator, prin Blu
 need: Un iPhone sau un telefon Android cu eSemnBun | Bluetooth pornit pe ambele dispozitive | Cardul tău
 anim: phone
 Nu ai cititor de carduri? Telefonul citește cardul și trimite înapoi doar semnătura. Documentele rămân pe calculator, iar PIN-ul rămâne pe telefon.
+:::if windows7
+> **Pe Windows 7 ai nevoie de un adaptor Bluetooth special.** Cele obișnuite nu funcționează. Îți trebuie un BLED112 sau un adaptor cu cip Broadcom și programul Broadcom pentru Bluetooth LE. Opțiunea este experimentală: un cititor de carduri sau un token USB este mai simplu.
+:::
 
 ## Conectează telefonul o singură dată
 În **{Sign}**, alege **{Phone}**, apoi **{Connect a phone…}**.

@@ -7,6 +7,8 @@ pagination_prev: "platforms/windows7/browser"
 pagination_next: "platforms/windows7/saved-cards"
 ---
 
+import GuideScreenshot from '@site/src/components/GuideScreenshot';
+import GuideAnimation from '@site/src/components/GuideAnimation';
 
 # Сохраните или смените PIN
 
@@ -20,19 +22,21 @@ pagination_next: "platforms/windows7/saved-cards"
 
 </div>
 
+<GuideAnimation src="/img/guide/windows7/ru/pin.gif" alt="Подписывайте, не вводя PIN каждый раз, или смените PIN карты или токена." />
+
 ## Сохраните PIN на этом устройстве
 При подписании отметьте сохранение PIN для вашей учётной записи Windows. В следующий раз выберите сохранённый PIN и подтвердите отпечатком. Если датчика отпечатков нет, можно разрешить использование сохранённого PIN только через учётную запись Windows. В этом случае блокируйте компьютер, когда уходите.
 
-1. Сохраните PIN на этом устройстве под защитой.
+<GuideScreenshot src="/img/guide/windows7/ru/pin.png" alt="Сохраните PIN на этом устройстве" steps={[{"x": 4.4, "y": 70.5, "w": 75.0, "h": 4.8, "text": "Сохраните PIN на этом устройстве под защитой."}]} />
 
 Сохранение PIN здесь не меняет его на карте. Удалить его можно в любой момент в [сохранённых картах](./saved-cards.md) или в настройках USB-токенов.
 
 ## Смените PIN
 Подключите карту или токен, откройте его меню **⋯** и выберите смену PIN.
 
-1. Введите PIN, который используете сейчас.
-2. Введите новый PIN и повторите его.
-3. Подтвердите и не отключайте карту или токен до конца.
+<GuideScreenshot src="/img/guide/windows7/ru/pin-change.png" alt="Смените PIN" steps={[{"x": 4.4, "y": 26.8, "w": 91.0, "h": 9.3, "text": "Введите PIN, который используете сейчас."}, {"x": 4.4, "y": 39.1, "w": 91.0, "h": 9.3, "text": "Введите новый PIN и повторите его."}, {"x": 70.4, "y": 89.6, "w": 25.0, "h": 6.5, "text": "Подтвердите и не отключайте карту или токен до конца."}]} />
+
+<GuideScreenshot src="/img/guide/windows7/ru/pin-changed.png" alt="Смените PIN" steps={[]} />
 
 | Устройство | Новый PIN |
 | --- | --- |

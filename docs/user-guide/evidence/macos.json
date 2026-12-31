@@ -1,0 +1,1131 @@
+{
+ "asset": "macos",
+ "date": "2026-12-31",
+ "build": "Debug, private capture copy (website/scripts/capture-macos-guide.py)",
+ "fixture": "Fictional people and sample documents, no card, token, PIN or website.",
+ "note": "Written from the committed pictures; the capture did not record label positions.",
+ "pictures": [
+  {
+   "language": "en",
+   "scene": "browser-consent",
+   "file": "website/static/img/guide/macos/en/browser-consent.png",
+   "pixels": [
+    760,
+    602
+   ],
+   "sha256": "8f29d591815826360d75c0a5a42e37a918fcf427df06bbcfffd60cd87559e6e5",
+   "pictureCommit": "052be17708aea48f442768fafc10be9509eb73ee"
+  },
+  {
+   "language": "en",
+   "scene": "browser-settings",
+   "file": "website/static/img/guide/macos/en/browser-settings.png",
+   "pixels": [
+    1120,
+    460
+   ],
+   "sha256": "cc4d395beb596955f2dfe15d9bb2b1f0d4a1e8833ce2b026cdaceab4ccb25cd3",
+   "pictureCommit": "052be17708aea48f442768fafc10be9509eb73ee"
+  },
+  {
+   "language": "en",
+   "scene": "browser",
+   "file": "website/static/img/guide/macos/en/browser.png",
+   "pixels": [
+    2240,
+    1644
+   ],
+   "sha256": "b84099e6bea0c23817869d6e3e89185ae98a3f4d2faee9e50312aade4c52de49",
+   "pictureCommit": "052be17708aea48f442768fafc10be9509eb73ee"
+  },
+  {
+   "language": "en",
+   "scene": "card-details",
+   "file": "website/static/img/guide/macos/en/card-details.png",
+   "pixels": [
+    1264,
+    890
+   ],
+   "sha256": "c639c95edbc9a8191064b53dbf7e416c6487d831e59c42ea7b289dd6fae55d2d",
+   "pictureCommit": "052be17708aea48f442768fafc10be9509eb73ee"
+  },
+  {
+   "language": "en",
+   "scene": "cards",
+   "file": "website/static/img/guide/macos/en/cards.png",
+   "pixels": [
+    1120,
+    1044
+   ],
+   "sha256": "1577a4ae7449daba13f075641d2502dcb29d3a6aa63cd9cc0dfcdd2dce91c93d",
+   "pictureCommit": "052be17708aea48f442768fafc10be9509eb73ee"
+  },
+  {
+   "language": "en",
+   "scene": "connect",
+   "file": "website/static/img/guide/macos/en/connect.png",
+   "pixels": [
+    2240,
+    1644
+   ],
+   "sha256": "ac51eb23853d1afdb91d4845fdfb6ef2c3e93c06fdfd31337397c3bbf7f03c47",
+   "pictureCommit": "052be17708aea48f442768fafc10be9509eb73ee"
+  },
+  {
+   "language": "en",
+   "scene": "details",
+   "file": "website/static/img/guide/macos/en/details.png",
+   "pixels": [
+    1040,
+    756
+   ],
+   "sha256": "d6d990d780216d52cb5cb1701f207f3c0e14a9c942de3945e56b15f74fa35163",
+   "pictureCommit": "052be17708aea48f442768fafc10be9509eb73ee"
+  },
+  {
+   "language": "en",
+   "scene": "documents",
+   "file": "website/static/img/guide/macos/en/documents.png",
+   "pixels": [
+    2240,
+    1644
+   ],
+   "sha256": "07214d982a7e3f680bd65df98c082aeb146bd381d213facab14d620e40851152",
+   "pictureCommit": "052be17708aea48f442768fafc10be9509eb73ee"
+  },
+  {
+   "language": "en",
+   "scene": "mcp-client",
+   "file": "website/static/img/guide/macos/en/mcp-client.png",
+   "pixels": [
+    892,
+    708
+   ],
+   "sha256": "d5b79cb8198e6dda82f2c57e8c6c5a1a65d258cd1e6186415ca1fa757b9ba01f",
+   "pictureCommit": "27c058e97027b4292f5021f30144330fe9cf46ec"
+  },
+  {
+   "language": "en",
+   "scene": "mcp-review",
+   "file": "website/static/img/guide/macos/en/mcp-review.png",
+   "pixels": [
+    2080,
+    1680
+   ],
+   "sha256": "771c37176426bc5973d14da02497eb07de661b20dc3dc4c73521483f3b336d23",
+   "pictureCommit": "052be17708aea48f442768fafc10be9509eb73ee"
+  },
+  {
+   "language": "en",
+   "scene": "mcp",
+   "file": "website/static/img/guide/macos/en/mcp.png",
+   "pixels": [
+    1056,
+    862
+   ],
+   "sha256": "f08a511a8f6cf57f6a96280fde0b000b6156a9f8c14c6492a076063f19686ad7",
+   "pictureCommit": "052be17708aea48f442768fafc10be9509eb73ee"
+  },
+  {
+   "language": "en",
+   "scene": "phone-code",
+   "file": "website/static/img/guide/macos/en/phone-code.png",
+   "pixels": [
+    1080,
+    614
+   ],
+   "sha256": "9af5c54c4ffdc71eb665e54736b9b306358544c91ae2ae9b8688436fbc33284a",
+   "pictureCommit": "052be17708aea48f442768fafc10be9509eb73ee"
+  },
+  {
+   "language": "en",
+   "scene": "phone-scan",
+   "file": "website/static/img/guide/macos/en/phone-scan.png",
+   "pixels": [
+    1080,
+    680
+   ],
+   "sha256": "8d5213f0037045032ab427ae7e27fce02cede7085c624f96d7ec7b4d3bec53ef",
+   "pictureCommit": "052be17708aea48f442768fafc10be9509eb73ee"
+  },
+  {
+   "language": "en",
+   "scene": "pin-change",
+   "file": "website/static/img/guide/macos/en/pin-change.png",
+   "pixels": [
+    920,
+    1324
+   ],
+   "sha256": "75bd07169d58d2fa1a2fc74e029d93952b14bcb3ba7d71c6b19a23d8b3de7c15",
+   "pictureCommit": "052be17708aea48f442768fafc10be9509eb73ee"
+  },
+  {
+   "language": "en",
+   "scene": "pin-changed",
+   "file": "website/static/img/guide/macos/en/pin-changed.png",
+   "pixels": [
+    920,
+    654
+   ],
+   "sha256": "e33b6c443e62519779e702c1fd09dbe597378986dc7ca7bb21a65bdfb3165cee",
+   "pictureCommit": "052be17708aea48f442768fafc10be9509eb73ee"
+  },
+  {
+   "language": "en",
+   "scene": "pin",
+   "file": "website/static/img/guide/macos/en/pin.png",
+   "pixels": [
+    880,
+    724
+   ],
+   "sha256": "2f039172bfd05c1e44f0a35916da2a2716b2a37f8e42c47aa66463813f2592b7",
+   "pictureCommit": "052be17708aea48f442768fafc10be9509eb73ee"
+  },
+  {
+   "language": "en",
+   "scene": "progress",
+   "file": "website/static/img/guide/macos/en/progress.png",
+   "pixels": [
+    2240,
+    1644
+   ],
+   "sha256": "b2f3dedc893b11660a32559496f775a6fa2d9383a34c4fe98ceb4ef2e71ca6d9",
+   "pictureCommit": "052be17708aea48f442768fafc10be9509eb73ee"
+  },
+  {
+   "language": "en",
+   "scene": "protect-decrypt",
+   "file": "website/static/img/guide/macos/en/protect-decrypt.png",
+   "pixels": [
+    1120,
+    1464
+   ],
+   "sha256": "1460b6b3e18d131bba5d178cab970cb9614ea8a23a86586654633bede8105631",
+   "pictureCommit": "052be17708aea48f442768fafc10be9509eb73ee"
+  },
+  {
+   "language": "en",
+   "scene": "protect-password",
+   "file": "website/static/img/guide/macos/en/protect-password.png",
+   "pixels": [
+    1120,
+    1464
+   ],
+   "sha256": "41d00fd277e14dcddac8bccda2276182d53ad510db24b94cece05c54de208f67",
+   "pictureCommit": "052be17708aea48f442768fafc10be9509eb73ee"
+  },
+  {
+   "language": "en",
+   "scene": "settings",
+   "file": "website/static/img/guide/macos/en/settings.png",
+   "pixels": [
+    1120,
+    1360
+   ],
+   "sha256": "2c3b7f25f7a85a8ac653f03d7f33f73b71467fd09a80f33e27f0d8e225756ccb",
+   "pictureCommit": "052be17708aea48f442768fafc10be9509eb73ee"
+  },
+  {
+   "language": "en",
+   "scene": "sign-empty",
+   "file": "website/static/img/guide/macos/en/sign-empty.png",
+   "pixels": [
+    2240,
+    1644
+   ],
+   "sha256": "c9ca620ec7e5d22e84e818adc04eda46112aa6e56c822dae3f5981b5369e6f51",
+   "pictureCommit": "052be17708aea48f442768fafc10be9509eb73ee"
+  },
+  {
+   "language": "en",
+   "scene": "sign-failure",
+   "file": "website/static/img/guide/macos/en/sign-failure.png",
+   "pixels": [
+    2240,
+    1644
+   ],
+   "sha256": "af501c18d6f48bf7ba90da5de1fc514ba985d4f8d090ae96edc9c38c52e24e3d",
+   "pictureCommit": "052be17708aea48f442768fafc10be9509eb73ee"
+  },
+  {
+   "language": "en",
+   "scene": "sign-phone",
+   "file": "website/static/img/guide/macos/en/sign-phone.png",
+   "pixels": [
+    2240,
+    1644
+   ],
+   "sha256": "3faf983d59840dbc3d960115c57d6429f7371434537327785dd7f1ab0c611ccc",
+   "pictureCommit": "052be17708aea48f442768fafc10be9509eb73ee"
+  },
+  {
+   "language": "en",
+   "scene": "sign-signers",
+   "file": "website/static/img/guide/macos/en/sign-signers.png",
+   "pixels": [
+    2240,
+    1644
+   ],
+   "sha256": "5bc5e7cf52a80becb79df0c1950503407e349a5c1f3d0df2fd151f8f2212eb94",
+   "pictureCommit": "052be17708aea48f442768fafc10be9509eb73ee"
+  },
+  {
+   "language": "en",
+   "scene": "sign-token",
+   "file": "website/static/img/guide/macos/en/sign-token.png",
+   "pixels": [
+    2240,
+    1644
+   ],
+   "sha256": "85acbf2aeabee05e8ad6ebcefab17c12cabf437ecd82720adf8ac2c5bdad07bb",
+   "pictureCommit": "052be17708aea48f442768fafc10be9509eb73ee"
+  },
+  {
+   "language": "en",
+   "scene": "sign",
+   "file": "website/static/img/guide/macos/en/sign.png",
+   "pixels": [
+    2240,
+    1644
+   ],
+   "sha256": "314f42c53ccb84cc0705927d6f957525074c77946bdde93579e0629b2a6df5bd",
+   "pictureCommit": "052be17708aea48f442768fafc10be9509eb73ee"
+  },
+  {
+   "language": "en",
+   "scene": "stamp-settings",
+   "file": "website/static/img/guide/macos/en/stamp-settings.png",
+   "pixels": [
+    1120,
+    924
+   ],
+   "sha256": "4bc68da19ccdd18e18ded85817243099ba7d193e888f27aac46ec5fffcd55c7a",
+   "pictureCommit": "052be17708aea48f442768fafc10be9509eb73ee"
+  },
+  {
+   "language": "en",
+   "scene": "stamp",
+   "file": "website/static/img/guide/macos/en/stamp.png",
+   "pixels": [
+    1640,
+    1304
+   ],
+   "sha256": "35bffb64d8f1e69c3b44ac8e013d378bd86d14924ec3747a577d8969e32a6881",
+   "pictureCommit": "052be17708aea48f442768fafc10be9509eb73ee"
+  },
+  {
+   "language": "en",
+   "scene": "success",
+   "file": "website/static/img/guide/macos/en/success.png",
+   "pixels": [
+    2240,
+    1644
+   ],
+   "sha256": "5a112223abff8923587277d58a31a3e53fdfc79572c79ea310abe48fbdbfb53c",
+   "pictureCommit": "052be17708aea48f442768fafc10be9509eb73ee"
+  },
+  {
+   "language": "en",
+   "scene": "tokens",
+   "file": "website/static/img/guide/macos/en/tokens.png",
+   "pixels": [
+    1120,
+    1344
+   ],
+   "sha256": "cce8d306c58ce0b85da070b68bfd8d67b068d4acb49ef9314cbd5d3e265d2ac1",
+   "pictureCommit": "052be17708aea48f442768fafc10be9509eb73ee"
+  },
+  {
+   "language": "en",
+   "scene": "verify-details",
+   "file": "website/static/img/guide/macos/en/verify-details.png",
+   "pixels": [
+    2240,
+    1644
+   ],
+   "sha256": "7b22bde6501877ba1567756d0a017597810fc6817d2afddb54946b0c4cdc38d8",
+   "pictureCommit": "052be17708aea48f442768fafc10be9509eb73ee"
+  },
+  {
+   "language": "en",
+   "scene": "verify-empty",
+   "file": "website/static/img/guide/macos/en/verify-empty.png",
+   "pixels": [
+    2240,
+    1644
+   ],
+   "sha256": "924ef969a71794d3245b05c7a20d480f2812b659ade68ac687303f986c93919d",
+   "pictureCommit": "052be17708aea48f442768fafc10be9509eb73ee"
+  },
+  {
+   "language": "en",
+   "scene": "verify-invalid",
+   "file": "website/static/img/guide/macos/en/verify-invalid.png",
+   "pixels": [
+    2240,
+    1644
+   ],
+   "sha256": "2643c9d1b644b62bf0761fde224b6330ad751438c49001d250707dd743cf56b1",
+   "pictureCommit": "052be17708aea48f442768fafc10be9509eb73ee"
+  },
+  {
+   "language": "en",
+   "scene": "verify",
+   "file": "website/static/img/guide/macos/en/verify.png",
+   "pixels": [
+    2240,
+    1644
+   ],
+   "sha256": "5f0dcb85c9d47b2470daaf978417d71a5e9183a0048764f5a5abfdf69b893c8b",
+   "pictureCommit": "052be17708aea48f442768fafc10be9509eb73ee"
+  },
+  {
+   "language": "ro",
+   "scene": "browser-consent",
+   "file": "website/static/img/guide/macos/ro/browser-consent.png",
+   "pixels": [
+    760,
+    602
+   ],
+   "sha256": "fdfd36d76a4fe61e6f6b3c1bb0348ef37f89b850bdc4c98d1d3988e140e5d0ee",
+   "pictureCommit": "052be17708aea48f442768fafc10be9509eb73ee"
+  },
+  {
+   "language": "ro",
+   "scene": "browser-settings",
+   "file": "website/static/img/guide/macos/ro/browser-settings.png",
+   "pixels": [
+    1120,
+    460
+   ],
+   "sha256": "ef30e80ac887d8a27e76d5b0fa977553f6342bf6f2c3d6278b69e4d311bbaf51",
+   "pictureCommit": "052be17708aea48f442768fafc10be9509eb73ee"
+  },
+  {
+   "language": "ro",
+   "scene": "browser",
+   "file": "website/static/img/guide/macos/ro/browser.png",
+   "pixels": [
+    2240,
+    1644
+   ],
+   "sha256": "0f34481efc6257e43d900854dd6e4933522fb3aff87ea6ddf2855b7329e721b7",
+   "pictureCommit": "052be17708aea48f442768fafc10be9509eb73ee"
+  },
+  {
+   "language": "ro",
+   "scene": "card-details",
+   "file": "website/static/img/guide/macos/ro/card-details.png",
+   "pixels": [
+    1264,
+    902
+   ],
+   "sha256": "9c42f6bd9e6b990b9de664fdbd1639f74db5d4e242147115a919bc96612e9def",
+   "pictureCommit": "052be17708aea48f442768fafc10be9509eb73ee"
+  },
+  {
+   "language": "ro",
+   "scene": "cards",
+   "file": "website/static/img/guide/macos/ro/cards.png",
+   "pixels": [
+    1120,
+    1044
+   ],
+   "sha256": "ae740f8736f93befed1323c24238513afb103449b4110aacd08c0f50b8fcef03",
+   "pictureCommit": "052be17708aea48f442768fafc10be9509eb73ee"
+  },
+  {
+   "language": "ro",
+   "scene": "connect",
+   "file": "website/static/img/guide/macos/ro/connect.png",
+   "pixels": [
+    2240,
+    1644
+   ],
+   "sha256": "aa212e9379525d78ea0364ed47dbd1a5f3fee6b3a0c9f7365b450768e1f41c50",
+   "pictureCommit": "052be17708aea48f442768fafc10be9509eb73ee"
+  },
+  {
+   "language": "ro",
+   "scene": "details",
+   "file": "website/static/img/guide/macos/ro/details.png",
+   "pixels": [
+    1040,
+    756
+   ],
+   "sha256": "b16ba237db895d2d4442c1c36f0fdbec2c8368170e9c93d5a6bed66b8e7c32c9",
+   "pictureCommit": "27c058e97027b4292f5021f30144330fe9cf46ec"
+  },
+  {
+   "language": "ro",
+   "scene": "documents",
+   "file": "website/static/img/guide/macos/ro/documents.png",
+   "pixels": [
+    2240,
+    1644
+   ],
+   "sha256": "4084fa553e1536f6416e3229664d606e1635b34b46ebb45e51c524fcd2de28f6",
+   "pictureCommit": "052be17708aea48f442768fafc10be9509eb73ee"
+  },
+  {
+   "language": "ro",
+   "scene": "mcp-client",
+   "file": "website/static/img/guide/macos/ro/mcp-client.png",
+   "pixels": [
+    892,
+    738
+   ],
+   "sha256": "4b37195a27841262c27fedf36d192531c8f1fd04ecfc9c21369be1191f43344f",
+   "pictureCommit": "27c058e97027b4292f5021f30144330fe9cf46ec"
+  },
+  {
+   "language": "ro",
+   "scene": "mcp-review",
+   "file": "website/static/img/guide/macos/ro/mcp-review.png",
+   "pixels": [
+    2080,
+    1624
+   ],
+   "sha256": "d138e91c922c09e8e2a8b7dcd89e363df0b9f39deee6a19059627d19c56d2a9c",
+   "pictureCommit": "052be17708aea48f442768fafc10be9509eb73ee"
+  },
+  {
+   "language": "ro",
+   "scene": "mcp",
+   "file": "website/static/img/guide/macos/ro/mcp.png",
+   "pixels": [
+    1056,
+    862
+   ],
+   "sha256": "175874175525f8c6b4ec9f7f534b7ec476c25436e2ac5329b4cb46e26868a65f",
+   "pictureCommit": "052be17708aea48f442768fafc10be9509eb73ee"
+  },
+  {
+   "language": "ro",
+   "scene": "phone-code",
+   "file": "website/static/img/guide/macos/ro/phone-code.png",
+   "pixels": [
+    1080,
+    614
+   ],
+   "sha256": "37677425ff4e23b3670a1d0eec1c5812c1a68f14a41d36277f1e8150a6f8964c",
+   "pictureCommit": "052be17708aea48f442768fafc10be9509eb73ee"
+  },
+  {
+   "language": "ro",
+   "scene": "phone-scan",
+   "file": "website/static/img/guide/macos/ro/phone-scan.png",
+   "pixels": [
+    1080,
+    680
+   ],
+   "sha256": "603f812554d59abe20fb882c512af75166c2ac1b1b0f2260b37919634c4e9505",
+   "pictureCommit": "052be17708aea48f442768fafc10be9509eb73ee"
+  },
+  {
+   "language": "ro",
+   "scene": "pin-change",
+   "file": "website/static/img/guide/macos/ro/pin-change.png",
+   "pixels": [
+    920,
+    1324
+   ],
+   "sha256": "36ed84df7086183e0a7edb61d743c5c44438a6400ed00a4e94937b10026d20fa",
+   "pictureCommit": "052be17708aea48f442768fafc10be9509eb73ee"
+  },
+  {
+   "language": "ro",
+   "scene": "pin-changed",
+   "file": "website/static/img/guide/macos/ro/pin-changed.png",
+   "pixels": [
+    920,
+    680
+   ],
+   "sha256": "b42ea1423a5f649495b1432b176b58068e9d80a223525dbdfd5143cf140ae1cb",
+   "pictureCommit": "052be17708aea48f442768fafc10be9509eb73ee"
+  },
+  {
+   "language": "ro",
+   "scene": "pin",
+   "file": "website/static/img/guide/macos/ro/pin.png",
+   "pixels": [
+    880,
+    724
+   ],
+   "sha256": "eba943489234febfd7d3b7a843b819ba9b5d2b885e9bae9b516eaaaa424d1aab",
+   "pictureCommit": "052be17708aea48f442768fafc10be9509eb73ee"
+  },
+  {
+   "language": "ro",
+   "scene": "progress",
+   "file": "website/static/img/guide/macos/ro/progress.png",
+   "pixels": [
+    2240,
+    1644
+   ],
+   "sha256": "4465ecc1af17483425964bbdaa176ced8363f590b46ac6f14da6d51f4ba712bb",
+   "pictureCommit": "052be17708aea48f442768fafc10be9509eb73ee"
+  },
+  {
+   "language": "ro",
+   "scene": "protect-decrypt",
+   "file": "website/static/img/guide/macos/ro/protect-decrypt.png",
+   "pixels": [
+    1120,
+    1464
+   ],
+   "sha256": "e314cb3c7534d2a5cc737a6abb601475e10985f307eb2545f379bafa71f77c53",
+   "pictureCommit": "052be17708aea48f442768fafc10be9509eb73ee"
+  },
+  {
+   "language": "ro",
+   "scene": "protect-password",
+   "file": "website/static/img/guide/macos/ro/protect-password.png",
+   "pixels": [
+    1120,
+    1464
+   ],
+   "sha256": "2471c16545b4dc5cbb13f2100ae20c5a3b5fe71e14496fe68a93c0fa7799dfed",
+   "pictureCommit": "052be17708aea48f442768fafc10be9509eb73ee"
+  },
+  {
+   "language": "ro",
+   "scene": "settings",
+   "file": "website/static/img/guide/macos/ro/settings.png",
+   "pixels": [
+    1120,
+    1360
+   ],
+   "sha256": "9e6fa16c89a5b026d4bcd2d4b112bab3214c14f741f6975ab72ebc5967689e51",
+   "pictureCommit": "052be17708aea48f442768fafc10be9509eb73ee"
+  },
+  {
+   "language": "ro",
+   "scene": "sign-empty",
+   "file": "website/static/img/guide/macos/ro/sign-empty.png",
+   "pixels": [
+    2240,
+    1644
+   ],
+   "sha256": "c9b681987378bf7349af3f364795f60e13e02a691d0c04af8ad46b7487c4b5c6",
+   "pictureCommit": "052be17708aea48f442768fafc10be9509eb73ee"
+  },
+  {
+   "language": "ro",
+   "scene": "sign-failure",
+   "file": "website/static/img/guide/macos/ro/sign-failure.png",
+   "pixels": [
+    2240,
+    1644
+   ],
+   "sha256": "caaaa73e9864aa5ceabc6fa451030c9c98e53f7387c5555df6874fbfce536028",
+   "pictureCommit": "052be17708aea48f442768fafc10be9509eb73ee"
+  },
+  {
+   "language": "ro",
+   "scene": "sign-phone",
+   "file": "website/static/img/guide/macos/ro/sign-phone.png",
+   "pixels": [
+    2240,
+    1644
+   ],
+   "sha256": "c6e5790a34d7b19e8b455ae2d00ef72a6eb182d2726c78239cc3853a8710a460",
+   "pictureCommit": "052be17708aea48f442768fafc10be9509eb73ee"
+  },
+  {
+   "language": "ro",
+   "scene": "sign-signers",
+   "file": "website/static/img/guide/macos/ro/sign-signers.png",
+   "pixels": [
+    2240,
+    1644
+   ],
+   "sha256": "e82ee9f80bd3bdde61a1adabf1fc8db032f35365ba5190b8f4c42fa87ce19eb3",
+   "pictureCommit": "052be17708aea48f442768fafc10be9509eb73ee"
+  },
+  {
+   "language": "ro",
+   "scene": "sign-token",
+   "file": "website/static/img/guide/macos/ro/sign-token.png",
+   "pixels": [
+    2240,
+    1644
+   ],
+   "sha256": "410d303f356ccfa7962f295f8de990a0ea525d779d0457d33c0795f28caece5c",
+   "pictureCommit": "052be17708aea48f442768fafc10be9509eb73ee"
+  },
+  {
+   "language": "ro",
+   "scene": "sign",
+   "file": "website/static/img/guide/macos/ro/sign.png",
+   "pixels": [
+    2240,
+    1644
+   ],
+   "sha256": "2280a49fbaf61b36c67e5dda86ec4e8e839488d328af18126da6480f6a896b68",
+   "pictureCommit": "052be17708aea48f442768fafc10be9509eb73ee"
+  },
+  {
+   "language": "ro",
+   "scene": "stamp-settings",
+   "file": "website/static/img/guide/macos/ro/stamp-settings.png",
+   "pixels": [
+    1120,
+    924
+   ],
+   "sha256": "16629dc9ff9609e35276a102971a3955184d9e6fa0fff3ba62247dcbc0dbd03d",
+   "pictureCommit": "052be17708aea48f442768fafc10be9509eb73ee"
+  },
+  {
+   "language": "ro",
+   "scene": "stamp",
+   "file": "website/static/img/guide/macos/ro/stamp.png",
+   "pixels": [
+    1640,
+    1304
+   ],
+   "sha256": "a82530806f25e550124a994e1d04582ce577fbc25e4c99d90964cd240ce3be34",
+   "pictureCommit": "052be17708aea48f442768fafc10be9509eb73ee"
+  },
+  {
+   "language": "ro",
+   "scene": "success",
+   "file": "website/static/img/guide/macos/ro/success.png",
+   "pixels": [
+    2240,
+    1644
+   ],
+   "sha256": "128f2b7d839c41c5aa20589218eb5c734bd7cab33906082f70a3e1819be549d1",
+   "pictureCommit": "052be17708aea48f442768fafc10be9509eb73ee"
+  },
+  {
+   "language": "ro",
+   "scene": "tokens",
+   "file": "website/static/img/guide/macos/ro/tokens.png",
+   "pixels": [
+    1120,
+    1344
+   ],
+   "sha256": "ebfb2169fa4c94a6b024379b9f34520fe0ce9c4b4e4833fc33b55a1a8f29e3c0",
+   "pictureCommit": "052be17708aea48f442768fafc10be9509eb73ee"
+  },
+  {
+   "language": "ro",
+   "scene": "verify-details",
+   "file": "website/static/img/guide/macos/ro/verify-details.png",
+   "pixels": [
+    2240,
+    1644
+   ],
+   "sha256": "03c84e752dd6bbcca80744388a31ecc517e729796689471c4de1ea4742adc737",
+   "pictureCommit": "052be17708aea48f442768fafc10be9509eb73ee"
+  },
+  {
+   "language": "ro",
+   "scene": "verify-empty",
+   "file": "website/static/img/guide/macos/ro/verify-empty.png",
+   "pixels": [
+    2240,
+    1644
+   ],
+   "sha256": "0eb0189fbe131d27c9c77753fdd7345cb3de079639eb7806e4ca89e8375bcbe9",
+   "pictureCommit": "052be17708aea48f442768fafc10be9509eb73ee"
+  },
+  {
+   "language": "ro",
+   "scene": "verify-invalid",
+   "file": "website/static/img/guide/macos/ro/verify-invalid.png",
+   "pixels": [
+    2240,
+    1644
+   ],
+   "sha256": "9b5414772828024c3c23e0b955e6a670672622fc7d56f51bd5d8c4ea82a24799",
+   "pictureCommit": "052be17708aea48f442768fafc10be9509eb73ee"
+  },
+  {
+   "language": "ro",
+   "scene": "verify",
+   "file": "website/static/img/guide/macos/ro/verify.png",
+   "pixels": [
+    2240,
+    1644
+   ],
+   "sha256": "7cc655e619fb512ae21edffdfd164530868f9e0b10e786951d1ceaf334778541",
+   "pictureCommit": "052be17708aea48f442768fafc10be9509eb73ee"
+  },
+  {
+   "language": "ru",
+   "scene": "browser-consent",
+   "file": "website/static/img/guide/macos/ru/browser-consent.png",
+   "pixels": [
+    760,
+    602
+   ],
+   "sha256": "ca7f2284decd0e16616cdd7685b2965cb7fd6ced8d052147aefe4f177f1f6f52",
+   "pictureCommit": "052be17708aea48f442768fafc10be9509eb73ee"
+  },
+  {
+   "language": "ru",
+   "scene": "browser-settings",
+   "file": "website/static/img/guide/macos/ru/browser-settings.png",
+   "pixels": [
+    1120,
+    460
+   ],
+   "sha256": "9c88615066d734658d3c196844d16e1665faabb7f4cef4bc25a94f312cd31aba",
+   "pictureCommit": "052be17708aea48f442768fafc10be9509eb73ee"
+  },
+  {
+   "language": "ru",
+   "scene": "browser",
+   "file": "website/static/img/guide/macos/ru/browser.png",
+   "pixels": [
+    2240,
+    1644
+   ],
+   "sha256": "edef36e94449d05d65757adad0e15ded71e9c56af68d8b260c870d88b5ca7a2c",
+   "pictureCommit": "052be17708aea48f442768fafc10be9509eb73ee"
+  },
+  {
+   "language": "ru",
+   "scene": "card-details",
+   "file": "website/static/img/guide/macos/ru/card-details.png",
+   "pixels": [
+    1264,
+    902
+   ],
+   "sha256": "6a83f3918bec1141c6937ccea6ca6416efec6c1ec64fd4588f6a70aeefa9ded5",
+   "pictureCommit": "052be17708aea48f442768fafc10be9509eb73ee"
+  },
+  {
+   "language": "ru",
+   "scene": "cards",
+   "file": "website/static/img/guide/macos/ru/cards.png",
+   "pixels": [
+    1120,
+    1044
+   ],
+   "sha256": "a49fdfc872e969fbbef3aad2e62b1f85f4446890ca34c7a310097aec8f60a1c5",
+   "pictureCommit": "052be17708aea48f442768fafc10be9509eb73ee"
+  },
+  {
+   "language": "ru",
+   "scene": "connect",
+   "file": "website/static/img/guide/macos/ru/connect.png",
+   "pixels": [
+    2240,
+    1644
+   ],
+   "sha256": "08202e30984ff7b1bd38c9a6c9aa099fc4f3d80da0f8b670851428912aec8794",
+   "pictureCommit": "052be17708aea48f442768fafc10be9509eb73ee"
+  },
+  {
+   "language": "ru",
+   "scene": "details",
+   "file": "website/static/img/guide/macos/ru/details.png",
+   "pixels": [
+    1040,
+    756
+   ],
+   "sha256": "048069434716ff2e9c26cdc77606d28865aef49104e009d24ab482c23d4792ae",
+   "pictureCommit": "27c058e97027b4292f5021f30144330fe9cf46ec"
+  },
+  {
+   "language": "ru",
+   "scene": "documents",
+   "file": "website/static/img/guide/macos/ru/documents.png",
+   "pixels": [
+    2240,
+    1644
+   ],
+   "sha256": "57775927dc79520c1fae5b2e4a5f075766da0db7deb14d371b5761f5323b5285",
+   "pictureCommit": "052be17708aea48f442768fafc10be9509eb73ee"
+  },
+  {
+   "language": "ru",
+   "scene": "mcp-client",
+   "file": "website/static/img/guide/macos/ru/mcp-client.png",
+   "pixels": [
+    892,
+    738
+   ],
+   "sha256": "dbf6529287ff3439488b28f555b1cdbfa6d7c56f6204fb1ce1a00a61f845b9c7",
+   "pictureCommit": "27c058e97027b4292f5021f30144330fe9cf46ec"
+  },
+  {
+   "language": "ru",
+   "scene": "mcp-review",
+   "file": "website/static/img/guide/macos/ru/mcp-review.png",
+   "pixels": [
+    2080,
+    1710
+   ],
+   "sha256": "637092afa76df55f71e07e2be0d1501c26f7fd345a42009818076a215e625a55",
+   "pictureCommit": "052be17708aea48f442768fafc10be9509eb73ee"
+  },
+  {
+   "language": "ru",
+   "scene": "mcp",
+   "file": "website/static/img/guide/macos/ru/mcp.png",
+   "pixels": [
+    1056,
+    924
+   ],
+   "sha256": "54ad32888ab67b5fdf3b11cc396200bfe099873b2f429a4e0e03841fa34229df",
+   "pictureCommit": "052be17708aea48f442768fafc10be9509eb73ee"
+  },
+  {
+   "language": "ru",
+   "scene": "phone-code",
+   "file": "website/static/img/guide/macos/ru/phone-code.png",
+   "pixels": [
+    1080,
+    614
+   ],
+   "sha256": "fd82033ea35f18299e99d9d23100d99f964d5c406d897d15d405281cc62d2194",
+   "pictureCommit": "052be17708aea48f442768fafc10be9509eb73ee"
+  },
+  {
+   "language": "ru",
+   "scene": "phone-scan",
+   "file": "website/static/img/guide/macos/ru/phone-scan.png",
+   "pixels": [
+    1080,
+    680
+   ],
+   "sha256": "f32a3675dafe9e18a45d173c3e145ae78bf00ae37422f4b1a4a212b3614e8888",
+   "pictureCommit": "052be17708aea48f442768fafc10be9509eb73ee"
+  },
+  {
+   "language": "ru",
+   "scene": "pin-change",
+   "file": "website/static/img/guide/macos/ru/pin-change.png",
+   "pixels": [
+    920,
+    1324
+   ],
+   "sha256": "46385f175ba4e435394404cb6c0fbc1cd6a0ee417f2bfab16d99b01e45646033",
+   "pictureCommit": "052be17708aea48f442768fafc10be9509eb73ee"
+  },
+  {
+   "language": "ru",
+   "scene": "pin-changed",
+   "file": "website/static/img/guide/macos/ru/pin-changed.png",
+   "pixels": [
+    920,
+    680
+   ],
+   "sha256": "8fe7b1533178b6ceb30e128680996b7813999f6922616c30635afd08b6ae2972",
+   "pictureCommit": "052be17708aea48f442768fafc10be9509eb73ee"
+  },
+  {
+   "language": "ru",
+   "scene": "pin",
+   "file": "website/static/img/guide/macos/ru/pin.png",
+   "pixels": [
+    880,
+    724
+   ],
+   "sha256": "cd3f7c842c9f4a769f5cf0d8afc681ae8446fe9a6148d27e245683924b8611cf",
+   "pictureCommit": "052be17708aea48f442768fafc10be9509eb73ee"
+  },
+  {
+   "language": "ru",
+   "scene": "progress",
+   "file": "website/static/img/guide/macos/ru/progress.png",
+   "pixels": [
+    2240,
+    1644
+   ],
+   "sha256": "bf3da115da539f029f6eb8654d32506d52507bf716634f172ef67bd9ce9fec64",
+   "pictureCommit": "052be17708aea48f442768fafc10be9509eb73ee"
+  },
+  {
+   "language": "ru",
+   "scene": "protect-decrypt",
+   "file": "website/static/img/guide/macos/ru/protect-decrypt.png",
+   "pixels": [
+    1120,
+    1464
+   ],
+   "sha256": "2e7d853a63cafc42ba9a707e6c87974b0bfebe47b3ee922e3ad4ecca0fde4cc1",
+   "pictureCommit": "052be17708aea48f442768fafc10be9509eb73ee"
+  },
+  {
+   "language": "ru",
+   "scene": "protect-password",
+   "file": "website/static/img/guide/macos/ru/protect-password.png",
+   "pixels": [
+    1120,
+    1464
+   ],
+   "sha256": "5217687ca8ef391cb9d95ca355bdf6d0b8d991955beb038ef22800c261784487",
+   "pictureCommit": "052be17708aea48f442768fafc10be9509eb73ee"
+  },
+  {
+   "language": "ru",
+   "scene": "settings",
+   "file": "website/static/img/guide/macos/ru/settings.png",
+   "pixels": [
+    1120,
+    1360
+   ],
+   "sha256": "e8326e23f4478c8119438d78c6b69fa6e10d1b37e6c3f30d5472cb820169fc94",
+   "pictureCommit": "052be17708aea48f442768fafc10be9509eb73ee"
+  },
+  {
+   "language": "ru",
+   "scene": "sign-empty",
+   "file": "website/static/img/guide/macos/ru/sign-empty.png",
+   "pixels": [
+    2240,
+    1644
+   ],
+   "sha256": "8eeab3f74832a394b974c5685f42ac0ef95e41aecac540887f5aeb196fe975be",
+   "pictureCommit": "052be17708aea48f442768fafc10be9509eb73ee"
+  },
+  {
+   "language": "ru",
+   "scene": "sign-failure",
+   "file": "website/static/img/guide/macos/ru/sign-failure.png",
+   "pixels": [
+    2240,
+    1644
+   ],
+   "sha256": "64aad05a741b01a545a7f589752d9a3613305b0ddb0b543d9298c7e36f0a99f2",
+   "pictureCommit": "052be17708aea48f442768fafc10be9509eb73ee"
+  },
+  {
+   "language": "ru",
+   "scene": "sign-phone",
+   "file": "website/static/img/guide/macos/ru/sign-phone.png",
+   "pixels": [
+    2240,
+    1644
+   ],
+   "sha256": "7d42d7cc03b1656ab2ef247b022b322d313a86fa715b44a68b20d601049f0bf8",
+   "pictureCommit": "052be17708aea48f442768fafc10be9509eb73ee"
+  },
+  {
+   "language": "ru",
+   "scene": "sign-signers",
+   "file": "website/static/img/guide/macos/ru/sign-signers.png",
+   "pixels": [
+    2240,
+    1644
+   ],
+   "sha256": "3367b6fed3d83b2086877c531e5ac18550d5aaf721e0c32459ca105b292b62d1",
+   "pictureCommit": "052be17708aea48f442768fafc10be9509eb73ee"
+  },
+  {
+   "language": "ru",
+   "scene": "sign-token",
+   "file": "website/static/img/guide/macos/ru/sign-token.png",
+   "pixels": [
+    2240,
+    1644
+   ],
+   "sha256": "4b7afd18fd054744995d305e1e0bbe6f36c0a7a5bb15b9c1b676f8504cfe4400",
+   "pictureCommit": "052be17708aea48f442768fafc10be9509eb73ee"
+  },
+  {
+   "language": "ru",
+   "scene": "sign",
+   "file": "website/static/img/guide/macos/ru/sign.png",
+   "pixels": [
+    2240,
+    1644
+   ],
+   "sha256": "14b01e1b36c52290da94b0e067b6518726369b1a3c5093c4623b1bde250b71b8",
+   "pictureCommit": "052be17708aea48f442768fafc10be9509eb73ee"
+  },
+  {
+   "language": "ru",
+   "scene": "stamp-settings",
+   "file": "website/static/img/guide/macos/ru/stamp-settings.png",
+   "pixels": [
+    1120,
+    924
+   ],
+   "sha256": "3dc52ec5bfdc441ccd441e9d70fbbf51366ced4d4878c5ba180916c94e139cff",
+   "pictureCommit": "052be17708aea48f442768fafc10be9509eb73ee"
+  },
+  {
+   "language": "ru",
+   "scene": "stamp",
+   "file": "website/static/img/guide/macos/ru/stamp.png",
+   "pixels": [
+    1640,
+    1304
+   ],
+   "sha256": "23416cafe9762149f7ad1eb9a34f2cd2b74bc75384f02c46fb109592ac69034d",
+   "pictureCommit": "052be17708aea48f442768fafc10be9509eb73ee"
+  },
+  {
+   "language": "ru",
+   "scene": "success",
+   "file": "website/static/img/guide/macos/ru/success.png",
+   "pixels": [
+    2240,
+    1644
+   ],
+   "sha256": "4d7d786e6c8b597f6a7fac6ad634efccc08260a872f5553e775ca4fc2a379421",
+   "pictureCommit": "052be17708aea48f442768fafc10be9509eb73ee"
+  },
+  {
+   "language": "ru",
+   "scene": "tokens",
+   "file": "website/static/img/guide/macos/ru/tokens.png",
+   "pixels": [
+    1120,
+    1344
+   ],
+   "sha256": "5501a9f2bf265aa298f2a370070346de57c427cc4d10acb2552236288e9262d4",
+   "pictureCommit": "052be17708aea48f442768fafc10be9509eb73ee"
+  },
+  {
+   "language": "ru",
+   "scene": "verify-details",
+   "file": "website/static/img/guide/macos/ru/verify-details.png",
+   "pixels": [
+    2240,
+    1644
+   ],
+   "sha256": "2896a3c3d7340913df2bd7553c5ef29a8cb987645dd6ebe74850a717d771757a",
+   "pictureCommit": "052be17708aea48f442768fafc10be9509eb73ee"
+  },
+  {
+   "language": "ru",
+   "scene": "verify-empty",
+   "file": "website/static/img/guide/macos/ru/verify-empty.png",
+   "pixels": [
+    2240,
+    1644
+   ],
+   "sha256": "a482b0fbd7282fe32790413f8590efb1d1b4dafcf7f82822c3d2ae7a90f7efc0",
+   "pictureCommit": "052be17708aea48f442768fafc10be9509eb73ee"
+  },
+  {
+   "language": "ru",
+   "scene": "verify-invalid",
+   "file": "website/static/img/guide/macos/ru/verify-invalid.png",
+   "pixels": [
+    2240,
+    1644
+   ],
+   "sha256": "df8c90b5dfba8c304bdfd5bc68102169add2dda59aec4829128fb6b51eae9a32",
+   "pictureCommit": "052be17708aea48f442768fafc10be9509eb73ee"
+  },
+  {
+   "language": "ru",
+   "scene": "verify",
+   "file": "website/static/img/guide/macos/ru/verify.png",
+   "pixels": [
+    2240,
+    1644
+   ],
+   "sha256": "3e6319230e5d1c74883c6573a06a0e1db9b1a2febef48e19c2e7ca8812b208a6",
+   "pictureCommit": "052be17708aea48f442768fafc10be9509eb73ee"
+  }
+ ]
+}

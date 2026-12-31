@@ -3407,6 +3407,930 @@
    10
   ]
  },
+ "linux/en/browser": {
+  "{Browser}": [
+   60.1,
+   0.4,
+   9.3,
+   4.8
+  ],
+  "MPass": [
+   23.2,
+   38.7,
+   26.5,
+   7.0
+  ]
+ },
+ "linux/en/browser-consent": {
+  "msign.gov.md": [
+   37.5,
+   35.2,
+   25.0,
+   4.6
+  ],
+  "contract.pdf": [
+   40.55,
+   45.79,
+   6.98,
+   1.51
+  ],
+  "#approve": [
+   49.9,
+   58.9,
+   13.3,
+   6.5
+  ]
+ },
+ "linux/en/cards": {
+  "#first-card": [
+   30,
+   23.2,
+   39.6,
+   6.5
+  ]
+ },
+ "linux/en/connect": {
+  "{Sign|Sign documents}": [
+   29.8,
+   0.4,
+   8.5,
+   4.8
+  ]
+ },
+ "linux/en/documents": {
+  "{Documents|Files}": [
+   50.3,
+   0.4,
+   9.6,
+   4.8
+  ],
+  "#first-document": [
+   23.8,
+   21.5,
+   52.3,
+   6.3
+  ]
+ },
+ "linux/en/mcp-review": {
+  "#approve": [
+   36.7,
+   65.1,
+   26.6,
+   6.4
+  ]
+ },
+ "linux/en/phone-code": {
+  "#code": [
+   40.4,
+   47.7,
+   19.2,
+   8.0
+  ]
+ },
+ "linux/en/phone-scan": {
+  "#qr": [
+   43.8,
+   32.2,
+   12.2,
+   18.0
+  ]
+ },
+ "linux/en/pin": {
+  "contract.pdf": [
+   36.8,
+   39.6,
+   10.2,
+   3.4
+  ],
+  "#pin-field": [
+   36.9,
+   46.1,
+   26.2,
+   10.0
+  ],
+  "#pin-sign": [
+   50,
+   70.4,
+   13.2,
+   6.5
+  ],
+  "{Remember PIN|Remember PIN (Windows Hello)}": [
+   36.9,
+   59.2,
+   26.2,
+   8.7
+  ]
+ },
+ "linux/en/pin-change": {
+  "{Current PIN}": [
+   34,
+   42.1,
+   32.2,
+   6.3
+  ],
+  "{New PIN}": [
+   34,
+   48.6,
+   32.2,
+   6.2
+  ],
+  "#pin-change-button": [
+   47.9,
+   78.8,
+   18.4,
+   6.6
+  ]
+ },
+ "linux/en/protect-password": {
+  "{Choose file|Choose file…|Choose a file|Choose a file…}": [
+   30.3,
+   26.8,
+   39.2,
+   6.1
+  ],
+  "{Password}": [
+   30.6,
+   41.9,
+   9.2,
+   4.1
+  ],
+  "#protect-button": [
+   28.8,
+   83,
+   42.4,
+   6.5
+  ]
+ },
+ "linux/en/sign": {
+  "#card": [
+   36.3,
+   6.8,
+   27.3,
+   25.5
+  ],
+  "{Choose files…|Add another document|Add files}": [
+   45.77,
+   67.65,
+   8.46,
+   2.06
+  ],
+  "contract.pdf": [
+   24.99,
+   48.73,
+   7.14,
+   2.33
+  ],
+  "#sign-button": [
+   87.5,
+   92.8,
+   12.0,
+   5.9
+  ]
+ },
+ "linux/en/sign-empty": {
+  "#card": [
+   36.3,
+   6.8,
+   27.3,
+   25.5
+  ],
+  "{Choose files…|Choose a document|Add files}": [
+   45.91,
+   59.65,
+   8.33,
+   1.94
+  ]
+ },
+ "linux/en/sign-phone": {
+  "#phone-status": [
+   36.3,
+   6.8,
+   27.3,
+   29.8
+  ]
+ },
+ "linux/en/sign-signers": {
+  "#signers": [
+   23.9,
+   57.3,
+   52.4,
+   15.0
+  ]
+ },
+ "linux/en/sign-token": {
+  "#card": [
+   36.3,
+   6.8,
+   27.3,
+   25.5
+  ],
+  "#sign-button": [
+   87.5,
+   92.8,
+   12.0,
+   5.9
+  ]
+ },
+ "linux/en/stamp": {
+  "{Visible stamp|Show stamp|Visible stamp on PDF}": [
+   35.9,
+   10.2,
+   60.4,
+   7.5
+  ],
+  "#stamp": [
+   5.2,
+   43.9,
+   12.7,
+   7.9
+  ],
+  "{Selected page only|This page only|All pages|Page}": [
+   35.9,
+   28,
+   60.4,
+   7.7
+  ],
+  "{Apply|Save|Done}": [
+   85.7,
+   91.6,
+   11.0,
+   6.2
+  ]
+ },
+ "linux/en/success": {
+  "contract-semnat.pdf": [
+   24.77,
+   11.69,
+   13.67,
+   3.52
+  ],
+  "#share": [
+   58.2,
+   10.7,
+   17.2,
+   6.6
+  ]
+ },
+ "linux/en/tokens": {
+  "{USB tokens}": [
+   30,
+   23.3,
+   40,
+   8.6
+  ]
+ },
+ "linux/en/verify": {
+  "#verdict": [
+   33,
+   7,
+   34,
+   17.8
+  ],
+  "#signer": [
+   23.4,
+   35.8,
+   52.8,
+   27.0
+  ]
+ },
+ "linux/en/verify-empty": {
+  "{Verify}": [
+   40.3,
+   0.4,
+   9.3,
+   4.8
+  ],
+  "{Choose files…|Choose a document|Choose a file|Choose file|Add files}": [
+   46.8,
+   67.38,
+   6.54,
+   1.51
+  ]
+ },
+ "linux/en/verify-invalid": {
+  "#verdict": [
+   33,
+   7,
+   34,
+   17.8
+  ]
+ },
+ "linux/ro/browser": {
+  "{Browser}": [
+   60.1,
+   0.4,
+   8.6,
+   4.8
+  ],
+  "MPass": [
+   23.2,
+   38.7,
+   26.5,
+   7.0
+  ]
+ },
+ "linux/ro/browser-consent": {
+  "msign.gov.md": [
+   37.5,
+   35.2,
+   25.0,
+   4.6
+  ],
+  "contract.pdf": [
+   40.55,
+   45.79,
+   6.98,
+   1.51
+  ],
+  "#approve": [
+   49.9,
+   58.9,
+   13.3,
+   6.5
+  ]
+ },
+ "linux/ro/cards": {
+  "#first-card": [
+   30,
+   23.2,
+   39.6,
+   6.5
+  ]
+ },
+ "linux/ro/connect": {
+  "{Sign|Sign documents}": [
+   28.0,
+   0.4,
+   11.0,
+   4.8
+  ]
+ },
+ "linux/ro/documents": {
+  "{Documents|Files}": [
+   49.0,
+   0.4,
+   10.3,
+   4.8
+  ],
+  "#first-document": [
+   23.8,
+   21.5,
+   52.3,
+   6.3
+  ]
+ },
+ "linux/ro/mcp-review": {
+  "#approve": [
+   36.7,
+   65.1,
+   26.6,
+   6.4
+  ]
+ },
+ "linux/ro/phone-code": {
+  "#code": [
+   40.4,
+   47.7,
+   19.2,
+   8.0
+  ]
+ },
+ "linux/ro/phone-scan": {
+  "#qr": [
+   43.8,
+   32.2,
+   12.2,
+   18.0
+  ]
+ },
+ "linux/ro/pin": {
+  "contract.pdf": [
+   36.8,
+   39.6,
+   10.2,
+   3.4
+  ],
+  "#pin-field": [
+   36.9,
+   46.1,
+   26.2,
+   10.0
+  ],
+  "#pin-sign": [
+   50,
+   70.4,
+   13.2,
+   6.5
+  ],
+  "{Remember PIN|Remember PIN (Windows Hello)}": [
+   36.9,
+   59.2,
+   26.2,
+   8.7
+  ]
+ },
+ "linux/ro/pin-change": {
+  "{Current PIN}": [
+   34,
+   42.1,
+   32.2,
+   6.3
+  ],
+  "{New PIN}": [
+   34,
+   48.6,
+   32.2,
+   6.2
+  ],
+  "#pin-change-button": [
+   44.1,
+   78.8,
+   22.9,
+   6.6
+  ]
+ },
+ "linux/ro/protect-password": {
+  "{Choose file|Choose file…|Choose a file|Choose a file…}": [
+   30.3,
+   26.8,
+   39.2,
+   6.1
+  ],
+  "{Password}": [
+   30.6,
+   41.9,
+   7.4,
+   4.1
+  ],
+  "#protect-button": [
+   28.8,
+   83,
+   42.4,
+   6.5
+  ]
+ },
+ "linux/ro/sign": {
+  "#card": [
+   36.3,
+   6.8,
+   27.3,
+   25.5
+  ],
+  "{Choose files…|Add another document|Add files}": [
+   45.64,
+   67.6,
+   8.58,
+   2.4
+  ],
+  "contract.pdf": [
+   24.99,
+   48.77,
+   6.99,
+   2.03
+  ],
+  "#sign-button": [
+   87.5,
+   92.8,
+   12.0,
+   5.9
+  ]
+ },
+ "linux/ro/sign-empty": {
+  "#card": [
+   36.3,
+   6.8,
+   27.3,
+   25.5
+  ],
+  "{Choose files…|Choose a document|Add files}": [
+   45.78,
+   59.83,
+   8.43,
+   1.74
+  ]
+ },
+ "linux/ro/sign-phone": {
+  "#phone-status": [
+   36.3,
+   6.8,
+   27.3,
+   29.8
+  ]
+ },
+ "linux/ro/sign-signers": {
+  "#signers": [
+   23.9,
+   57.3,
+   52.4,
+   15.0
+  ]
+ },
+ "linux/ro/sign-token": {
+  "#card": [
+   36.3,
+   6.8,
+   27.3,
+   25.5
+  ],
+  "#sign-button": [
+   87.5,
+   92.8,
+   12.0,
+   5.9
+  ]
+ },
+ "linux/ro/stamp": {
+  "{Visible stamp|Show stamp|Visible stamp on PDF}": [
+   35.9,
+   10.2,
+   60.4,
+   7.5
+  ],
+  "#stamp": [
+   5.2,
+   43.9,
+   12.7,
+   7.9
+  ],
+  "{Selected page only|This page only|All pages|Page}": [
+   35.9,
+   28,
+   60.4,
+   7.7
+  ],
+  "{Apply|Save|Done}": [
+   85.7,
+   91.6,
+   11.0,
+   6.2
+  ]
+ },
+ "linux/ro/success": {
+  "contract-semnat.pdf": [
+   24.78,
+   11.71,
+   13.66,
+   3.48
+  ],
+  "#share": [
+   58.2,
+   10.7,
+   17.2,
+   6.6
+  ]
+ },
+ "linux/ro/tokens": {
+  "{USB tokens}": [
+   30,
+   23.3,
+   40,
+   10.8
+  ]
+ },
+ "linux/ro/verify": {
+  "#verdict": [
+   33,
+   7,
+   34,
+   17.8
+  ],
+  "#signer": [
+   23.4,
+   35.8,
+   52.8,
+   27.0
+  ]
+ },
+ "linux/ro/verify-empty": {
+  "{Verify}": [
+   39.5,
+   0.4,
+   10.1,
+   4.8
+  ],
+  "{Choose files…|Choose a document|Choose a file|Choose file|Add files}": [
+   46.08,
+   68.47,
+   7.85,
+   1.94
+  ]
+ },
+ "linux/ro/verify-invalid": {
+  "#verdict": [
+   33,
+   7,
+   34,
+   17.8
+  ]
+ },
+ "linux/ru/browser": {
+  "{Browser}": [
+   60.4,
+   0.4,
+   9.7,
+   4.8
+  ],
+  "MPass": [
+   23.2,
+   38.7,
+   26.5,
+   7.0
+  ]
+ },
+ "linux/ru/browser-consent": {
+  "msign.gov.md": [
+   39.5,
+   34.4,
+   21.0,
+   7.6
+  ],
+  "contract.pdf": [
+   43.29,
+   46.84,
+   6.89,
+   2.05
+  ],
+  "#approve": [
+   49.6,
+   60,
+   11.8,
+   6.6
+  ]
+ },
+ "linux/ru/cards": {
+  "#first-card": [
+   30,
+   23.2,
+   39.6,
+   6.5
+  ]
+ },
+ "linux/ru/connect": {
+  "{Sign|Sign documents}": [
+   28.0,
+   0.4,
+   11.0,
+   4.8
+  ]
+ },
+ "linux/ru/documents": {
+  "{Documents|Files}": [
+   49.4,
+   0.4,
+   11.2,
+   4.8
+  ],
+  "#first-document": [
+   23.8,
+   21.5,
+   52.3,
+   6.3
+  ]
+ },
+ "linux/ru/mcp-review": {
+  "#approve": [
+   36.7,
+   66.4,
+   26.6,
+   6.4
+  ]
+ },
+ "linux/ru/phone-code": {
+  "#code": [
+   40.4,
+   46.7,
+   19.2,
+   8.0
+  ]
+ },
+ "linux/ru/phone-scan": {
+  "#qr": [
+   43.8,
+   32.2,
+   12.2,
+   18.0
+  ]
+ },
+ "linux/ru/pin": {
+  "contract.pdf": [
+   36.8,
+   39.6,
+   10.2,
+   3.4
+  ],
+  "#pin-field": [
+   36.9,
+   46.1,
+   26.2,
+   10.0
+  ],
+  "#pin-sign": [
+   50,
+   70.4,
+   13.2,
+   6.5
+  ],
+  "{Remember PIN|Remember PIN (Windows Hello)}": [
+   36.9,
+   59.2,
+   26.2,
+   8.7
+  ]
+ },
+ "linux/ru/pin-change": {
+  "{Current PIN}": [
+   34,
+   42.1,
+   32.2,
+   6.3
+  ],
+  "{New PIN}": [
+   34,
+   48.6,
+   32.2,
+   6.2
+  ],
+  "#pin-change-button": [
+   44.1,
+   78.8,
+   22.9,
+   6.6
+  ]
+ },
+ "linux/ru/protect-password": {
+  "{Choose file|Choose file…|Choose a file|Choose a file…}": [
+   30.3,
+   26.8,
+   39.2,
+   6.1
+  ],
+  "{Password}": [
+   30.6,
+   41.9,
+   8.8,
+   4.1
+  ],
+  "#protect-button": [
+   28.8,
+   83,
+   42.4,
+   6.5
+  ]
+ },
+ "linux/ru/sign": {
+  "#card": [
+   36.3,
+   6.8,
+   27.3,
+   25.5
+  ],
+  "{Choose files…|Add another document|Add files}": [
+   44.62,
+   67.6,
+   10.76,
+   2.16
+  ],
+  "contract.pdf": [
+   25,
+   48.77,
+   7.13,
+   2.02
+  ],
+  "#sign-button": [
+   87.5,
+   92.8,
+   12.0,
+   5.9
+  ]
+ },
+ "linux/ru/sign-empty": {
+  "#card": [
+   36.3,
+   6.8,
+   27.3,
+   25.5
+  ],
+  "{Choose files…|Choose a document|Add files}": [
+   44.62,
+   59.83,
+   10.76,
+   2.16
+  ]
+ },
+ "linux/ru/sign-phone": {
+  "#phone-status": [
+   36.3,
+   6.8,
+   27.3,
+   29.8
+  ]
+ },
+ "linux/ru/sign-signers": {
+  "#signers": [
+   23.9,
+   57.3,
+   52.4,
+   15.0
+  ]
+ },
+ "linux/ru/sign-token": {
+  "#card": [
+   36.3,
+   6.8,
+   27.3,
+   25.5
+  ],
+  "#sign-button": [
+   87.5,
+   92.8,
+   12.0,
+   5.9
+  ]
+ },
+ "linux/ru/stamp": {
+  "{Visible stamp|Show stamp|Visible stamp on PDF}": [
+   35.9,
+   10.2,
+   60.4,
+   7.5
+  ],
+  "#stamp": [
+   5.2,
+   43.9,
+   12.7,
+   7.9
+  ],
+  "{Selected page only|This page only|All pages|Page}": [
+   35.9,
+   28,
+   60.4,
+   7.7
+  ],
+  "{Apply|Save|Done}": [
+   81,
+   91.6,
+   15.7,
+   6.2
+  ]
+ },
+ "linux/ru/success": {
+  "contract-semnat.pdf": [
+   24.77,
+   11.59,
+   13.67,
+   3.6
+  ],
+  "#share": [
+   52.8,
+   10.7,
+   22.6,
+   6.6
+  ]
+ },
+ "linux/ru/tokens": {
+  "{USB tokens}": [
+   30,
+   23.3,
+   40,
+   10.8
+  ]
+ },
+ "linux/ru/verify": {
+  "#verdict": [
+   33,
+   7,
+   34,
+   17.8
+  ],
+  "#signer": [
+   23.4,
+   35.8,
+   52.8,
+   27.0
+  ]
+ },
+ "linux/ru/verify-empty": {
+  "{Verify}": [
+   38.7,
+   0.4,
+   10.5,
+   4.8
+  ],
+  "{Choose files…|Choose a document|Choose a file|Choose file|Add files}": [
+   45.64,
+   68.47,
+   8.58,
+   1.94
+  ]
+ },
+ "linux/ru/verify-invalid": {
+  "#verdict": [
+   33,
+   7,
+   34,
+   17.8
+  ]
+ },
  "macos/en/browser": {
   "{Browser}": [
    1.2,
@@ -5253,6 +6177,930 @@
    37.6,
    40.0,
    5.6
+  ]
+ },
+ "windows7/en/browser": {
+  "{Browser}": [
+   1.2,
+   28.2,
+   17.5,
+   4.6
+  ],
+  "MPass": [
+   23.9,
+   61.4,
+   35.0,
+   8.6
+  ]
+ },
+ "windows7/en/browser-consent": {
+  "msign.gov.md": [
+   35.55,
+   18.82,
+   12.19,
+   1.97
+  ],
+  "contract.pdf": [
+   7.71,
+   24.76,
+   13.0,
+   2.42
+  ],
+  "#approve": [
+   76.2,
+   90.4,
+   19.4,
+   6.5
+  ]
+ },
+ "windows7/en/cards": {
+  "#first-card": [
+   25,
+   21.5,
+   67.7,
+   23.2
+  ]
+ },
+ "windows7/en/connect": {
+  "{Sign|Sign documents}": [
+   1.2,
+   13.9,
+   17.5,
+   4.6
+  ]
+ },
+ "windows7/en/documents": {
+  "{Documents|Files}": [
+   1.2,
+   23.4,
+   17.5,
+   4.6
+  ],
+  "#first-document": [
+   21.2,
+   21.4,
+   76.0,
+   11.0
+  ]
+ },
+ "windows7/en/mcp-review": {
+  "#approve": [
+   86.5,
+   91.5,
+   11.2,
+   6.1
+  ]
+ },
+ "windows7/en/phone-code": {
+  "#code": [
+   4.5,
+   31.9,
+   91.0,
+   31.0
+  ]
+ },
+ "windows7/en/phone-scan": {
+  "#qr": [
+   6.7,
+   24.2,
+   30.9,
+   40.5
+  ]
+ },
+ "windows7/en/pin": {
+  "contract.pdf": [
+   7.71,
+   24.86,
+   12.99,
+   2.1
+  ],
+  "#pin-field": [
+   4.4,
+   60.7,
+   76.3,
+   7.8
+  ],
+  "#pin-sign": [
+   76.3,
+   90.6,
+   19.6,
+   6.4
+  ],
+  "{Remember PIN|Remember PIN (Windows Hello)}": [
+   4.4,
+   70.5,
+   75.0,
+   4.8
+  ]
+ },
+ "windows7/en/pin-change": {
+  "{Current PIN}": [
+   4.4,
+   26.8,
+   91.0,
+   9.3
+  ],
+  "{New PIN}": [
+   4.4,
+   39.1,
+   91.0,
+   9.3
+  ],
+  "#pin-change-button": [
+   74.6,
+   89.6,
+   21.0,
+   6.5
+  ]
+ },
+ "windows7/en/protect-password": {
+  "{Choose file|Choose file…|Choose a file|Choose a file…}": [
+   71.7,
+   16.1,
+   21.0,
+   6.4
+  ],
+  "{Password}": [
+   4.6,
+   29.2,
+   91.0,
+   6.0
+  ],
+  "#protect-button": [
+   79.2,
+   89.6,
+   16.5,
+   6.5
+  ]
+ },
+ "windows7/en/sign": {
+  "#card": [
+   43.9,
+   17.3,
+   30.7,
+   26.2
+  ],
+  "{Choose files…|Add another document|Add files}": [
+   87.14,
+   64.77,
+   7.06,
+   1.84
+  ],
+  "contract.pdf": [
+   25,
+   54.98,
+   6.5,
+   1.63
+  ],
+  "#sign-button": [
+   81,
+   92.2,
+   16.3,
+   5.4
+  ]
+ },
+ "windows7/en/sign-empty": {
+  "#card": [
+   43.9,
+   17.3,
+   30.7,
+   26.2
+  ],
+  "{Choose files…|Choose a document|Add files}": [
+   55.67,
+   64.09,
+   7.17,
+   1.59
+  ]
+ },
+ "windows7/en/sign-phone": {
+  "#phone-status": [
+   46.5,
+   17.7,
+   25.3,
+   26.5
+  ]
+ },
+ "windows7/en/sign-signers": {
+  "#signers": [
+   21.5,
+   60.6,
+   75.5,
+   16.7
+  ]
+ },
+ "windows7/en/sign-token": {
+  "#card": [
+   43.9,
+   17.3,
+   30.7,
+   26.2
+  ],
+  "#sign-button": [
+   81,
+   92.2,
+   16.3,
+   5.4
+  ]
+ },
+ "windows7/en/stamp": {
+  "{Visible stamp|Show stamp|Visible stamp on PDF}": [
+   4,
+   31.4,
+   31.6,
+   3.8
+  ],
+  "#stamp": [
+   51.6,
+   59.4,
+   16.5,
+   10.5
+  ],
+  "{Selected page only|This page only|All pages|Page}": [
+   4,
+   38.6,
+   31.9,
+   5.8
+  ],
+  "{Apply|Save|Done}": [
+   89.7,
+   91.4,
+   8.5,
+   6.2
+  ]
+ },
+ "windows7/en/success": {
+  "contract-semnat.pdf": [
+   23,
+   23.86,
+   10.83,
+   1.59
+  ],
+  "#share": [
+   83.3,
+   22.7,
+   13.4,
+   9.8
+  ]
+ },
+ "windows7/en/tokens": {
+  "{USB tokens}": [
+   25.7,
+   26.2,
+   64.8,
+   9.2
+  ]
+ },
+ "windows7/en/verify": {
+  "#verdict": [
+   22.6,
+   31.6,
+   50.0,
+   4.9
+  ],
+  "#signer": [
+   22.6,
+   37.5,
+   73.7,
+   16.5
+  ]
+ },
+ "windows7/en/verify-empty": {
+  "{Verify}": [
+   1.2,
+   18.6,
+   17.5,
+   4.6
+  ],
+  "{Choose files…|Choose a document|Choose a file|Choose file|Add files}": [
+   55.64,
+   28.22,
+   7.21,
+   1.81
+  ]
+ },
+ "windows7/en/verify-invalid": {
+  "#verdict": [
+   22.6,
+   31.6,
+   50.0,
+   4.9
+  ]
+ },
+ "windows7/ro/browser": {
+  "{Browser}": [
+   1.2,
+   28.2,
+   17.5,
+   4.6
+  ],
+  "MPass": [
+   23.9,
+   61.4,
+   35.0,
+   8.6
+  ]
+ },
+ "windows7/ro/browser-consent": {
+  "msign.gov.md": [
+   35.55,
+   19.31,
+   12.19,
+   2.02
+  ],
+  "contract.pdf": [
+   7.71,
+   25.46,
+   12.98,
+   2.1
+  ],
+  "#approve": [
+   76.2,
+   90.4,
+   19.4,
+   6.5
+  ]
+ },
+ "windows7/ro/cards": {
+  "#first-card": [
+   25,
+   21.5,
+   67.7,
+   23.2
+  ]
+ },
+ "windows7/ro/connect": {
+  "{Sign|Sign documents}": [
+   1.2,
+   13.9,
+   17.5,
+   4.6
+  ]
+ },
+ "windows7/ro/documents": {
+  "{Documents|Files}": [
+   1.2,
+   23.4,
+   17.5,
+   4.6
+  ],
+  "#first-document": [
+   21.2,
+   21.4,
+   76.0,
+   11.0
+  ]
+ },
+ "windows7/ro/mcp-review": {
+  "#approve": [
+   86.5,
+   91.5,
+   11.2,
+   6.1
+  ]
+ },
+ "windows7/ro/phone-code": {
+  "#code": [
+   4.5,
+   31.9,
+   91.0,
+   31.0
+  ]
+ },
+ "windows7/ro/phone-scan": {
+  "#qr": [
+   6.7,
+   24.2,
+   30.9,
+   40.5
+  ]
+ },
+ "windows7/ro/pin": {
+  "contract.pdf": [
+   7.71,
+   24.86,
+   12.99,
+   2.1
+  ],
+  "#pin-field": [
+   4.4,
+   60.7,
+   76.3,
+   7.8
+  ],
+  "#pin-sign": [
+   76.3,
+   90.6,
+   19.6,
+   6.4
+  ],
+  "{Remember PIN|Remember PIN (Windows Hello)}": [
+   4.4,
+   70.5,
+   75.0,
+   4.8
+  ]
+ },
+ "windows7/ro/pin-change": {
+  "{Current PIN}": [
+   4.4,
+   26.8,
+   91.0,
+   9.3
+  ],
+  "{New PIN}": [
+   4.4,
+   39.1,
+   91.0,
+   9.3
+  ],
+  "#pin-change-button": [
+   70.4,
+   89.6,
+   25.0,
+   6.5
+  ]
+ },
+ "windows7/ro/protect-password": {
+  "{Choose file|Choose file…|Choose a file|Choose a file…}": [
+   71.7,
+   16.1,
+   21.0,
+   6.4
+  ],
+  "{Password}": [
+   4.6,
+   29.2,
+   91.0,
+   6.0
+  ],
+  "#protect-button": [
+   79.2,
+   89.6,
+   16.5,
+   6.5
+  ]
+ },
+ "windows7/ro/sign": {
+  "#card": [
+   43.9,
+   17.3,
+   30.7,
+   26.2
+  ],
+  "{Choose files…|Add another document|Add files}": [
+   87.17,
+   65,
+   7.0,
+   1.59
+  ],
+  "contract.pdf": [
+   25,
+   54.98,
+   6.67,
+   1.63
+  ],
+  "#sign-button": [
+   81,
+   92.2,
+   16.3,
+   5.4
+  ]
+ },
+ "windows7/ro/sign-empty": {
+  "#card": [
+   43.9,
+   17.3,
+   30.7,
+   26.2
+  ],
+  "{Choose files…|Choose a document|Add files}": [
+   55.67,
+   64.09,
+   7.17,
+   1.82
+  ]
+ },
+ "windows7/ro/sign-phone": {
+  "#phone-status": [
+   46.5,
+   17.7,
+   25.3,
+   26.5
+  ]
+ },
+ "windows7/ro/sign-signers": {
+  "#signers": [
+   21.5,
+   60.6,
+   75.5,
+   16.7
+  ]
+ },
+ "windows7/ro/sign-token": {
+  "#card": [
+   43.9,
+   17.3,
+   30.7,
+   26.2
+  ],
+  "#sign-button": [
+   81,
+   92.2,
+   16.3,
+   5.4
+  ]
+ },
+ "windows7/ro/stamp": {
+  "{Visible stamp|Show stamp|Visible stamp on PDF}": [
+   4,
+   31.4,
+   31.6,
+   3.8
+  ],
+  "#stamp": [
+   51.6,
+   59.4,
+   16.5,
+   10.5
+  ],
+  "{Selected page only|This page only|All pages|Page}": [
+   4,
+   38.6,
+   31.9,
+   5.8
+  ],
+  "{Apply|Save|Done}": [
+   89.7,
+   91.4,
+   8.5,
+   6.2
+  ]
+ },
+ "windows7/ro/success": {
+  "contract-semnat.pdf": [
+   22.83,
+   23.86,
+   11.0,
+   1.59
+  ],
+  "#share": [
+   83.3,
+   22.7,
+   13.4,
+   9.8
+  ]
+ },
+ "windows7/ro/tokens": {
+  "{USB tokens}": [
+   25.7,
+   26.2,
+   64.8,
+   9.2
+  ]
+ },
+ "windows7/ro/verify": {
+  "#verdict": [
+   22.6,
+   31.6,
+   50.0,
+   4.9
+  ],
+  "#signer": [
+   22.6,
+   37.5,
+   73.7,
+   16.5
+  ]
+ },
+ "windows7/ro/verify-empty": {
+  "{Verify}": [
+   1.2,
+   18.6,
+   17.5,
+   4.6
+  ],
+  "{Choose files…|Choose a document|Choose a file|Choose file|Add files}": [
+   55.67,
+   28.41,
+   7.17,
+   1.59
+  ]
+ },
+ "windows7/ro/verify-invalid": {
+  "#verdict": [
+   22.6,
+   31.6,
+   50.0,
+   4.9
+  ]
+ },
+ "windows7/ru/browser": {
+  "{Browser}": [
+   1.2,
+   28.2,
+   17.5,
+   4.6
+  ],
+  "MPass": [
+   23.9,
+   61.4,
+   35.0,
+   8.6
+  ]
+ },
+ "windows7/ru/browser-consent": {
+  "msign.gov.md": [
+   35.68,
+   18.82,
+   12.39,
+   1.97
+  ],
+  "contract.pdf": [
+   7.71,
+   24.78,
+   12.99,
+   2.36
+  ],
+  "#approve": [
+   76.2,
+   90.4,
+   19.4,
+   6.5
+  ]
+ },
+ "windows7/ru/cards": {
+  "#first-card": [
+   25,
+   21.5,
+   67.7,
+   23.2
+  ]
+ },
+ "windows7/ru/connect": {
+  "{Sign|Sign documents}": [
+   1.2,
+   13.9,
+   17.5,
+   4.6
+  ]
+ },
+ "windows7/ru/documents": {
+  "{Documents|Files}": [
+   1.2,
+   23.4,
+   17.5,
+   4.6
+  ],
+  "#first-document": [
+   21.2,
+   21.4,
+   76.0,
+   11.0
+  ]
+ },
+ "windows7/ru/mcp-review": {
+  "#approve": [
+   86.5,
+   91.5,
+   11.2,
+   6.1
+  ]
+ },
+ "windows7/ru/phone-code": {
+  "#code": [
+   4.5,
+   31.9,
+   91.0,
+   31.0
+  ]
+ },
+ "windows7/ru/phone-scan": {
+  "#qr": [
+   6.7,
+   24.2,
+   30.9,
+   40.5
+  ]
+ },
+ "windows7/ru/pin": {
+  "contract.pdf": [
+   7.73,
+   24.2,
+   12.92,
+   2.02
+  ],
+  "#pin-field": [
+   4.4,
+   60.7,
+   76.3,
+   7.8
+  ],
+  "#pin-sign": [
+   76.3,
+   90.6,
+   19.6,
+   6.4
+  ],
+  "{Remember PIN|Remember PIN (Windows Hello)}": [
+   4.4,
+   70.5,
+   75.0,
+   4.8
+  ]
+ },
+ "windows7/ru/pin-change": {
+  "{Current PIN}": [
+   4.4,
+   26.8,
+   91.0,
+   9.3
+  ],
+  "{New PIN}": [
+   4.4,
+   39.1,
+   91.0,
+   9.3
+  ],
+  "#pin-change-button": [
+   70.4,
+   89.6,
+   25.0,
+   6.5
+  ]
+ },
+ "windows7/ru/protect-password": {
+  "{Choose file|Choose file…|Choose a file|Choose a file…}": [
+   71.7,
+   16.1,
+   21.0,
+   6.4
+  ],
+  "{Password}": [
+   4.6,
+   29.2,
+   91.0,
+   6.0
+  ],
+  "#protect-button": [
+   74.3,
+   89.6,
+   21.4,
+   6.5
+  ]
+ },
+ "windows7/ru/sign": {
+  "#card": [
+   43.9,
+   17.3,
+   30.7,
+   26.2
+  ],
+  "{Choose files…|Add another document|Add files}": [
+   84.81,
+   64.67,
+   9.37,
+   2.02
+  ],
+  "contract.pdf": [
+   25,
+   54.98,
+   6.5,
+   1.63
+  ],
+  "#sign-button": [
+   81,
+   92.2,
+   16.3,
+   5.4
+  ]
+ },
+ "windows7/ru/sign-empty": {
+  "#card": [
+   43.9,
+   17.3,
+   30.7,
+   26.2
+  ],
+  "{Choose files…|Choose a document|Add files}": [
+   54.67,
+   64.09,
+   9.33,
+   1.59
+  ]
+ },
+ "windows7/ru/sign-phone": {
+  "#phone-status": [
+   46.5,
+   17.7,
+   25.3,
+   26.5
+  ]
+ },
+ "windows7/ru/sign-signers": {
+  "#signers": [
+   21.5,
+   60.6,
+   75.5,
+   16.7
+  ]
+ },
+ "windows7/ru/sign-token": {
+  "#card": [
+   43.9,
+   17.3,
+   30.7,
+   26.2
+  ],
+  "#sign-button": [
+   81,
+   92.2,
+   16.3,
+   5.4
+  ]
+ },
+ "windows7/ru/stamp": {
+  "{Visible stamp|Show stamp|Visible stamp on PDF}": [
+   4,
+   31.4,
+   31.6,
+   3.8
+  ],
+  "#stamp": [
+   51.6,
+   59.4,
+   16.5,
+   10.5
+  ],
+  "{Selected page only|This page only|All pages|Page}": [
+   4,
+   38.6,
+   31.9,
+   5.8
+  ],
+  "{Apply|Save|Done}": [
+   85.8,
+   91.4,
+   12.4,
+   6.2
+  ]
+ },
+ "windows7/ru/success": {
+  "contract-semnat.pdf": [
+   22.83,
+   23.86,
+   11.0,
+   1.59
+  ],
+  "#share": [
+   80,
+   22.7,
+   16.7,
+   9.8
+  ]
+ },
+ "windows7/ru/tokens": {
+  "{USB tokens}": [
+   25.7,
+   26.2,
+   64.8,
+   9.2
+  ]
+ },
+ "windows7/ru/verify": {
+  "#verdict": [
+   22.6,
+   31.6,
+   50.0,
+   4.9
+  ],
+  "#signer": [
+   22.6,
+   37.5,
+   73.7,
+   16.5
+  ]
+ },
+ "windows7/ru/verify-empty": {
+  "{Verify}": [
+   1.2,
+   18.6,
+   17.5,
+   4.6
+  ],
+  "{Choose files…|Choose a document|Choose a file|Choose file|Add files}": [
+   54.67,
+   28.41,
+   9.33,
+   1.59
+  ]
+ },
+ "windows7/ru/verify-invalid": {
+  "#verdict": [
+   22.6,
+   31.6,
+   50.0,
+   4.9
   ]
  }
 }

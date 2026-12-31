@@ -138,6 +138,9 @@ desc: Use your phone as the card reader of this computer, over Bluetooth.
 need: An iPhone or Android phone with eSemnBun | Bluetooth turned on, on both devices | Your card
 anim: phone
 No card reader? Your phone reads the card and sends back only the signature. The documents stay on the computer and the PIN stays on the phone.
+:::if windows7
+> **Windows 7 needs a special Bluetooth adapter.** Ordinary ones do not work. You need a BLED112, or an adapter with a Broadcom chip and Broadcom's Bluetooth LE software. This option is experimental: a card reader or USB token is simpler.
+:::
 
 ## Connect the phone once
 In **{Sign}**, choose **{Phone}**, then **{Connect a phone…}**.

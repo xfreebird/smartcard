@@ -7,6 +7,7 @@ pagination_prev: "platforms/windows7/preferences"
 pagination_next: "platforms/windows7/help"
 ---
 
+import GuideScreenshot from '@site/src/components/GuideScreenshot';
 
 # Пусть документы готовит ассистент
 
@@ -22,6 +23,8 @@ pagination_next: "platforms/windows7/help"
 
 Ассистент может проверить PDF или подготовить его к подписи. Он никогда не видит PIN и не может подписать без вас.
 
+<GuideScreenshot src="/img/guide/windows7/ru/mcp.png" alt="Пусть документы готовит ассистент" steps={[]} />
+
 1. В разделе **Настройки** откройте **Локальная автоматизация**.
 2. Выберите папку. Ассистент работает только с PDF, которые вы туда положите.
 3. Включите подключение и добавьте ассистента. Следуйте шагам на экране.
@@ -30,4 +33,4 @@ pagination_next: "platforms/windows7/help"
 
 ## Одобрите запрос
 
-1. Проверьте каждую страницу и подписывающего, затем одобрите или отклоните. На это есть пять минут.
+<GuideScreenshot src="/img/guide/windows7/ru/mcp-review.png" alt="Одобрите запрос" steps={[{"x": 86.5, "y": 91.5, "w": 11.2, "h": 6.1, "text": "Проверьте каждую страницу и подписывающего, затем одобрите или отклоните. На это есть пять минут."}]} />

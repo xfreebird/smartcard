@@ -21,7 +21,7 @@ Deschide, trimite sau verifică din nou documentele pe care le-ai semnat.
 
 </div>
 
-<GuideScreenshot src="/img/guide/linux/ro/documents.png" alt="Găsește și trimite documentele semnate" steps={[{"text": "Deschide **Documente**."}, {"text": "Alege un document ca să-i vezi semnăturile, să-l deschizi sau să-l trimiți."}]} />
+<GuideScreenshot src="/img/guide/linux/ro/documents.png" alt="Găsește și trimite documentele semnate" steps={[{"x": 49.0, "y": 0.4, "w": 10.3, "h": 4.8, "text": "Deschide **Documente**."}, {"x": 23.8, "y": 21.5, "w": 52.3, "h": 6.3, "text": "Alege un document ca să-i vezi semnăturile, să-l deschizi sau să-l trimiți."}]} />
 
 <GuideScreenshot src="/img/guide/linux/ro/details.png" alt="Găsește și trimite documentele semnate" steps={[]} />
 

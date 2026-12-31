@@ -1,7 +1,7 @@
 {
   "overviews": 33,
   "taskPages": 429,
-  "panels": 678,
+  "panels": 828,
   "coverage": [
     {
       "platform": "macos-cli",
@@ -205,42 +205,42 @@
       "platform": "windows7",
       "locale": "en",
       "topics": 14,
-      "panels": 0,
+      "panels": 31,
       "redirects": 0
     },
     {
       "platform": "windows7",
       "locale": "ro",
       "topics": 14,
-      "panels": 0,
+      "panels": 31,
       "redirects": 0
     },
     {
       "platform": "windows7",
       "locale": "ru",
       "topics": 14,
-      "panels": 0,
+      "panels": 31,
       "redirects": 0
     },
     {
       "platform": "linux",
       "locale": "en",
       "topics": 14,
-      "panels": 13,
+      "panels": 32,
       "redirects": 32
     },
     {
       "platform": "linux",
       "locale": "ro",
       "topics": 14,
-      "panels": 13,
+      "panels": 32,
       "redirects": 32
     },
     {
       "platform": "linux",
       "locale": "ru",
       "topics": 14,
-      "panels": 13,
+      "panels": 32,
       "redirects": 32
     }
   ]
