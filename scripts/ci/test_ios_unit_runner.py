@@ -155,10 +155,10 @@ elif args[:4] == ['xcresulttool', 'get', 'test-results', 'summary']:
         self.assertNotEqual(result.returncode, 0)
         self.assertEqual(calls, [])
 
-    def test_cold_boot_wait_has_a_fixed_three_minute_deadline(self):
+    def test_cold_boot_wait_has_a_fixed_five_minute_deadline(self):
         runner = (ROOT / 'apple/scripts/run-ios-unit-tests.sh').read_text()
         self.assertIn("['xcrun', 'simctl', 'bootstatus', sys.argv[1], '-b']", runner)
-        self.assertIn('check=True, timeout=180', runner)
+        self.assertIn('check=True, timeout=300', runner)
 
 
 if __name__ == '__main__':

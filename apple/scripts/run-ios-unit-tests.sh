@@ -84,10 +84,11 @@ phase "$family simulator startup started"
 if [[ "$state" != Booted ]]; then
     xcrun simctl boot "$device" > "$out/boot.log" 2>&1
 fi
-# No retry: a simulator that cannot finish booting within three minutes fails the step.
+# No retry: a simulator that cannot finish booting within five minutes fails the step. Passing cold starts on the
+# hosted runners took up to 2m59s.
 python3 - "$device" >> "$out/boot.log" 2>&1 <<'PY'
 import subprocess, sys
-subprocess.run(['xcrun', 'simctl', 'bootstatus', sys.argv[1], '-b'], check=True, timeout=180)
+subprocess.run(['xcrun', 'simctl', 'bootstatus', sys.argv[1], '-b'], check=True, timeout=300)
 PY
 phase "$family simulator startup completed"
 

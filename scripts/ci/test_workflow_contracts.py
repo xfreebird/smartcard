@@ -336,7 +336,7 @@ class WorkflowContracts(unittest.TestCase):
         self.assertIn('"${{ matrix.family }}"', ios)
         self.assertIn('name: ios-ui-${{ matrix.family }}-${{ github.sha }}', ios)
         limits = {'Require iPhone Duo SDK': 2, 'Build iOS and share extension': 5,
-                  'Swift core and app policy unit tests on the simulator': 25,
+                  'Swift core and app policy unit tests on the simulator': 40,
                   'Prepare the UI test harness and fixtures': 5, 'Native iOS mock UI journeys': 60, 'iOS UI evidence': 3}
         for name, expected in limits.items():
             step = ios.split(f'- name: {name}\n', 1)[1].split('\n      - ', 1)[0]
