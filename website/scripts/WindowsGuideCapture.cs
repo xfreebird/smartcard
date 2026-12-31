@@ -108,7 +108,7 @@ internal static class GuideCapture
                 _ = window.ShowAsync(CancellationToken.None);
                 shown = window;
                 await Task.Delay(800);
-                if (scene == "pin") window.FillGuidePin();   // made-up digits, seen as dots
+                window.FillGuidePin();   // made-up digits, seen as dots
                 SetForegroundWindow(WindowHelpers.Handle(window));   // while this process still has the front
                 main.AppWindow.Hide();
                 break;

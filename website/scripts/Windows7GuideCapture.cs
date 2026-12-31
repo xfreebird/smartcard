@@ -213,7 +213,11 @@ namespace MoldSign.Legacy
                             Say("Fără copie locală. Documentul semnat va fi trimis site-ului solicitant.",
                                 "No local copy. The signed document will be sent to the requesting site.",
                                 "Без локальной копии. Подписанный документ будет отправлен сайту, запросившему подпись."),
-                            "https://msign.gov.md", _noPins, trustScope: "web:https://msign.gov.md"));
+                            "https://msign.gov.md", _noPins, trustScope: "web:https://msign.gov.md"), 900, dialog =>
+                        {
+                            Program.Within<PasswordBox>(dialog, "SigningPin").Single().Password = "135724"; // made-up digits, seen as dots
+                            return Task.CompletedTask;
+                        });
                         return;
                     case "progress":
                     {

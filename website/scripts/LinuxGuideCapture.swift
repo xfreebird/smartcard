@@ -14,6 +14,9 @@ enum GuideCapture {
 
     static func run(_ window: MainWindow, _ controller: AppController) {
         guard let scene, controller.isDemo, DemoMode.screenshotCapture else { fatalError("Guide pictures need the isolated demo.") }
+        // GNOME opens a window that nearly fills the screen maximized.
+        after(milliseconds: 500) { gtk_window_unmaximize(window.window) }
+        after(milliseconds: 1000) { gtk_window_set_default_size(window.window, 1280, 860) }
         after(milliseconds: 1500) {
             files = try! DemoDocuments()
             stage(scene, window, controller)
@@ -29,6 +32,12 @@ enum GuideCapture {
             $0.bridgeEnabled = true
             $0.launchAtLogin = true
             $0.runInBackground = true
+        }
+        if scene == "documents" || scene == "details" || scene.hasPrefix("protect-") {
+            controller.signedDocuments = files.saved.enumerated().map { offset, url in
+                ActivityItem(kind: .signed, title: url.lastPathComponent, subtitle: url.pathExtension == "pdf" ? "PAdES-T" : "XAdES-T", ok: true,
+                             date: Date(timeIntervalSince1970: 1_798_532_460 - Double(offset) * 84_300), filePath: url.path)
+            }
         }
         switch scene {
         case "connect", "sign-empty": break
@@ -70,10 +79,6 @@ enum GuideCapture {
                 }
             }
         case "documents", "details":
-            controller.signedDocuments = files.saved.enumerated().map { offset, url in
-                ActivityItem(kind: .signed, title: url.lastPathComponent, subtitle: url.pathExtension == "pdf" ? "PAdES-T" : "XAdES-T", ok: true,
-                             date: Date(timeIntervalSince1970: 1_798_532_460 - Double(offset) * 84_300), filePath: url.path)
-            }
             window.show(page: "activity")
             if scene == "details" { after(milliseconds: 500) { window.activityPage.presentDetails(files.result.path) } }
         case "browser": window.show(page: "browser")
@@ -120,18 +125,18 @@ enum GuideCapture {
                 $0.mcp.enabled = true
             }
             presentMCPSettings(parent: parent, controller: controller)
-        case "mcp-review":
+        case "mcp-review":   // the question that decides; the stamp editor comes before it
             let cert = controller.certificate!
-            var item = contract
-            var stamp = PDFStampPlacement()
-            controller.stampMemory.look.apply(to: &stamp)
-            item.stamp = stamp
-            _ = controller.askStamp?(item, cert.holder, localized(.automation_mcp_from, MCPConfig.antigravity.title) + " · contract.pdf") { _ in }
+            let hash = try! Data(contentsOf: files.input).sha256().hexString
+            controller.askAgentApproval?(localized(.automation_mcp_from, MCPConfig.antigravity.title) + " · contract.pdf",
+                                         localized(.automation_mcp_approval, "contract.pdf", controller.selectedCard?.approvalIdentity(cert) ?? cert.holder,
+                                                   hash, Format.fingerprint(cert.der.sha256().hexString)),
+                                         L10n.text(.automation_approve)) { _ in }
         default: fatalError("Unknown scene " + scene)
         }
     }
 
-    private static func report(valid: Bool) -> SignatureReport {
+    static func report(valid: Bool) -> SignatureReport {
         var report = DemoScenario.verifyValid.report()
         report.contentIntact = valid
         report.signingTime = "2026-12-29T07:41:00Z"
@@ -145,19 +150,20 @@ enum GuideCapture {
 
     private static func finish(_ scene: String, _ main: MainWindow) {
         var shown = main.window
-        if ["stamp", "mcp-review"].contains(scene) {
-            let windows = gtk_application_get_windows(gtk_window_get_application(main.window))
-            var entry = windows
+        if scene == "stamp" {
+            var entry = gtk_window_list_toplevels()
             while let current = entry {
                 let window = current.pointee.data.assumingMemoryBound(to: GtkWindow.self)
-                if window != main.window { shown = window }
+                if window != main.window, gtk_widget_get_mapped(window.widget) != 0 { shown = window }
                 entry = current.pointee.next
             }
             if shown == main.window { fatalError("no editor window") }
         }
-        guard gtk_window_is_active(shown) != 0 else {
+        if gtk_window_is_maximized(main.window) != 0 { gtk_window_unmaximize(main.window) }
+        if gtk_widget_get_width(main.window.widget) != 1280 { gtk_window_set_default_size(main.window, 1280, 860) }
+        guard gtk_window_is_active(shown) != 0, gtk_widget_get_width(main.window.widget) == 1280 else {
             tries += 1
-            if tries > 20 { fatalError("the window did not become active") }
+            if tries > 20 { fatalError("the window did not become active in the asked size") }
             gtk_window_present(shown)
             after(milliseconds: 500) { finish(scene, main) }
             return
@@ -188,7 +194,7 @@ enum GuideCapture {
 
     private static func box(_ widget: Widget, in root: Widget) -> Box? {
         var rect = graphene_rect_t()
-        guard gtk_widget_compute_bounds(widget, root, &rect) else { return nil }
+        guard gtk_widget_compute_bounds(widget, root, &rect) != 0 else { return nil }
         let x = Double(rect.origin.x), y = Double(rect.origin.y)
         return (x, y, x + Double(rect.size.width), y + Double(rect.size.height))
     }
