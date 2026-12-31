@@ -13,6 +13,7 @@ using Microsoft.UI.Xaml.Media;
 using MoldSign.App.Views;
 using MoldSign.Core;
 using MoldSign.Desktop;
+using MoldSign.Desktop.Mcp;
 
 namespace MoldSign.App.Services;
 
@@ -84,7 +85,7 @@ internal static class GuideCapture
                     var pdf = await System.IO.File.ReadAllBytesAsync(path);
                     var stamp = services.Stamps.NewStamp(website: true) with { X = 0.55, Y = 0.8 };
                     _ = PdfStampEditor.ShowAsync(page.XamlRoot, new FileRow("contract.pdf"), review: new McpReviewRequest(pdf, "contract.pdf",
-                        "Claude Code", state.Certificate!.CommonName, Convert.ToHexString(SHA256.HashData(pdf)), Convert.ToHexString(SHA256.HashData([1])), null, stamp));
+                        AppMcpPreset.All[0].Title, state.Certificate!.CommonName, Convert.ToHexString(SHA256.HashData(pdf)), Convert.ToHexString(SHA256.HashData([1])), null, stamp));
                 }
                 for (var wait = 0; wait < 100 && Editor is null; wait++) await Task.Delay(50);
                 shown = Editor!;

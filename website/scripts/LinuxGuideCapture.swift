@@ -111,7 +111,7 @@ enum GuideCapture {
         case "mcp":
             controller.guidePreferences {
                 $0.mcp.selection = .init(path: "/home/user/Documents", device: 1, inode: 1)
-                $0.mcp.clients = [try! MCPClient.issue(name: "Claude Code").0]
+                $0.mcp.clients = [try! MCPClient.issue(name: MCPConfig.antigravity.title).0]
                 $0.mcp.enabled = true
             }
             presentMCPSettings(parent: parent, controller: controller)
@@ -121,7 +121,7 @@ enum GuideCapture {
             var stamp = PDFStampPlacement()
             controller.stampMemory.look.apply(to: &stamp)
             item.stamp = stamp
-            _ = controller.askStamp?(item, cert.holder, localized(.automation_mcp_from, "Claude Code") + " · contract.pdf") { _ in }
+            _ = controller.askStamp?(item, cert.holder, localized(.automation_mcp_from, MCPConfig.antigravity.title) + " · contract.pdf") { _ in }
         default: fatalError("Unknown scene " + scene)
         }
     }
