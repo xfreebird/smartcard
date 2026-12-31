@@ -1,8 +1,8 @@
 {
  "apple": {
-  "ios": 529,
-  "macos": 95,
-  "through": "2026-12-26"
+  "ios": 543,
+  "macos": 105,
+  "through": "2026-12-29"
  },
  "github": {
   "assets": {
@@ -375,7 +375,7 @@
     "name": "eSemnBun-Windows7-0.2.24-x86.msi"
    },
    "954195830": {
-    "count": 2,
+    "count": 5,
     "name": "eSemnBun-0.2.25.dmg"
    },
    "954195859": {
@@ -387,7 +387,7 @@
     "name": "eSemnBun-0.2.25.apk"
    },
    "954195861": {
-    "count": 3,
+    "count": 5,
     "name": "eSemnBun-0.2.25-x64.msi"
    },
    "954195903": {
@@ -395,23 +395,23 @@
     "name": "esemnbun-0.2.25-1.x86_64.rpm"
    },
    "954196037": {
-    "count": 3,
+    "count": 4,
     "name": "esemnbun-0.2.25-linux-x86_64.tar.gz"
    },
    "954196086": {
-    "count": 3,
+    "count": 4,
     "name": "esemnbun-0.2.25-macos-universal.tar.gz"
    },
    "954196087": {
-    "count": 3,
+    "count": 4,
     "name": "esemnbun-cli-0.2.25-1.x86_64.rpm"
    },
    "954196196": {
-    "count": 4,
+    "count": 6,
     "name": "esemnbun-cli-0.2.25-windows-x64.zip"
    },
    "954196244": {
-    "count": 3,
+    "count": 4,
     "name": "esemnbun-cli_0.2.25-1_amd64.deb"
    },
    "954196302": {
@@ -421,40 +421,164 @@
    "954223225": {
     "count": 2,
     "name": "esemnbun-cli.0.2.25.nupkg"
+   },
+   "958938787": {
+    "count": 1,
+    "name": "esemnbun-cli.0.2.25.nupkg"
+   },
+   "959581612": {
+    "count": 2,
+    "name": "eSemnBun-0.2.26.flatpak"
+   },
+   "959581614": {
+    "count": 4,
+    "name": "eSemnBun-0.2.26.dmg"
+   },
+   "959581615": {
+    "count": 3,
+    "name": "eSemnBun-0.2.26.apk"
+   },
+   "959581621": {
+    "count": 7,
+    "name": "eSemnBun-0.2.26-x64.msi"
+   },
+   "959581698": {
+    "count": 3,
+    "name": "eSemnBun-Windows7-0.2.26-x64.msi"
+   },
+   "959582038": {
+    "count": 2,
+    "name": "eSemnBun-Windows7-0.2.26-x86.msi"
+   },
+   "959582246": {
+    "count": 3,
+    "name": "eSemnBun-Windows7-0.2.26.zip"
+   },
+   "959582461": {
+    "count": 2,
+    "name": "esemnbun-0.2.26-1.x86_64.rpm"
+   },
+   "959582599": {
+    "count": 3,
+    "name": "esemnbun-0.2.26-linux-x86_64.tar.gz"
+   },
+   "959583081": {
+    "count": 3,
+    "name": "esemnbun-0.2.26-macos-universal.tar.gz"
+   },
+   "959583198": {
+    "count": 3,
+    "name": "esemnbun-cli-0.2.26-1.x86_64.rpm"
+   },
+   "959583479": {
+    "count": 5,
+    "name": "esemnbun-cli-0.2.26-windows-x64.zip"
+   },
+   "959583530": {
+    "count": 3,
+    "name": "esemnbun-cli_0.2.26-1_amd64.deb"
+   },
+   "959583637": {
+    "count": 2,
+    "name": "esemnbun_0.2.26-1_amd64.deb"
+   },
+   "959716655": {
+    "count": 2,
+    "name": "esemnbun-cli.0.2.26.nupkg"
+   },
+   "961622073": {
+    "count": 2,
+    "name": "eSemnBun-0.2.27.flatpak"
+   },
+   "961622085": {
+    "count": 4,
+    "name": "eSemnBun-0.2.27.apk"
+   },
+   "961622098": {
+    "count": 4,
+    "name": "eSemnBun-Windows7-0.2.27-x64.msi"
+   },
+   "961622103": {
+    "count": 11,
+    "name": "eSemnBun-0.2.27.dmg"
+   },
+   "961622170": {
+    "count": 2,
+    "name": "eSemnBun-Windows7-0.2.27-x86.msi"
+   },
+   "961622266": {
+    "count": 3,
+    "name": "eSemnBun-Windows7-0.2.27.zip"
+   },
+   "961622343": {
+    "count": 4,
+    "name": "esemnbun-0.2.27-1.x86_64.rpm"
+   },
+   "961622345": {
+    "count": 3,
+    "name": "esemnbun-0.2.27-linux-x86_64.tar.gz"
+   },
+   "961622494": {
+    "count": 4,
+    "name": "esemnbun-0.2.27-macos-universal.tar.gz"
+   },
+   "961622520": {
+    "count": 3,
+    "name": "esemnbun-cli-0.2.27-1.x86_64.rpm"
+   },
+   "961622627": {
+    "count": 3,
+    "name": "esemnbun-cli_0.2.27-1_amd64.deb"
+   },
+   "961622634": {
+    "count": 2,
+    "name": "esemnbun_0.2.27-1_amd64.deb"
+   },
+   "963819938": {
+    "count": 4,
+    "name": "esemnbun-cli-0.2.27-windows-x64.zip"
+   },
+   "963819941": {
+    "count": 7,
+    "name": "eSemnBun-0.2.27-x64.msi"
+   },
+   "963833800": {
+    "count": 2,
+    "name": "esemnbun-cli.0.2.27.nupkg"
    }
   }
  },
  "sources": {
   "apple": {
-   "asOf": "2026-12-28",
+   "asOf": "2026-12-31",
    "counts": {
-    "ios": 529,
-    "macos": 95
+    "ios": 543,
+    "macos": 105
    }
   },
   "github": {
-   "asOf": "2026-12-28",
+   "asOf": "2026-12-31",
    "counts": {
-    "android": 89,
-    "linux": 478,
-    "macos": 172,
-    "windows": 190
+    "android": 96,
+    "linux": 513,
+    "macos": 198,
+    "windows": 239
    }
   },
   "google": {
-   "asOf": "2026-12-28",
+   "asOf": "2026-12-31",
    "counts": {
-    "android": 228
+    "android": 231
    }
   },
   "huawei": {
-   "asOf": "2026-12-28",
+   "asOf": "2026-12-31",
    "counts": {
     "android": 2
    }
   },
   "microsoft": {
-   "asOf": "2026-12-28",
+   "asOf": "2026-12-31",
    "counts": {
     "windows": 18
    }
