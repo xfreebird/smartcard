@@ -342,6 +342,11 @@ class BridgeService : Service() {
             }
         }
 
+        /** Screenshot fixture only: the pages show a running service. Nothing listens and no request can arrive. */
+        internal fun previewRunning(running: Boolean) {
+            if (md.moldsign.app.DemoMode.supportsResultPreview) _running.value = running
+        }
+
         // Lint's ImplicitSamInstance fires here by mistake: stopService matches the component, not the instance.
         @SuppressLint("ImplicitSamInstance")
         fun stop(context: Context) {

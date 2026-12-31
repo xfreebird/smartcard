@@ -715,18 +715,24 @@ class MainViewModel @JvmOverloads constructor(
         _signedResults.value = emptyList()
     }
 
-    /** Screenshot fixture only; never invokes a card or signing service. */
-    internal fun previewCompletedResults() {
+    /** Screenshot fixture only; never invokes a card or signing service. [named] replaces the demo's own documents. */
+    internal fun previewCompletedResults(named: List<Pair<String, ByteArray>>? = null) {
         if (!md.moldsign.app.DemoMode.supportsResultPreview || !container.isDemo) return
         runJob(busyLight = true) {
             val fixtures = md.moldsign.app.infrastructure.ProtectedFileStore(getApplication())
-            _signedResults.value = container.previewData.completedNames().map { name ->
+            if (named != null) _signedResults.value = named.map { (name, bytes) -> name to fixtures.save(name, bytes) }
+            else _signedResults.value = container.previewData.completedNames().map { name ->
                 val fileName = container.previewData.outputName(name)
                 fileName to fixtures.save(fileName, container.previewData.outputBytes())
             }
         }
     }
 
+
+    /** Screenshot fixture only: fictional details as if their owner had just unlocked them. */
+    internal fun previewCardDetails(id: String, document: IdentityDocument) {
+        if (md.moldsign.app.DemoMode.supportsResultPreview) unlockSession.cache(id, document, unlockSession.generation.value)
+    }
 
     /** Debug screenshot snapshot. The release source set disables the guard at compile time. */
     internal fun previewVerification(name: String, reports: List<md.moldsign.core.ValidationReport>) {
@@ -1264,6 +1270,7 @@ documents.copy(source, target)
     suspend fun inspectSavedDocument(uri: Uri, detached: List<Uri> = emptyList()): VerifyOutcome =
         if (demoMode) VerifyOutcome.Sample else withContext(Dispatchers.IO) {
             val doc = documents.describe(uri)
+            md.moldsign.app.DemoMode.signatureReports(doc.name)?.let { return@withContext VerifyOutcome(it) }
             val companions = detached.map { companion ->
                 val described = documents.describe(companion)
                 documentData.document(described)

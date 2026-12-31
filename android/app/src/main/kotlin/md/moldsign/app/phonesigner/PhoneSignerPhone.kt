@@ -182,6 +182,11 @@ class PhoneSignerPhone internal constructor(
         refresh()
     }
 
+    /** Screenshot fixture only: one step of the connection sheet. Nothing is paired, stored or sent. */
+    internal fun previewPairing(step: Pairing) {
+        if (md.moldsign.app.DemoMode.supportsResultPreview) _pairing.value = step
+    }
+
     fun forget(computer: PhoneSignerPeer) {
         synchronized(lock) {
             _preview.value?.let(::cancelPreview)

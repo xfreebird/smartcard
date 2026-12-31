@@ -2,6 +2,7 @@
 import io
 import json
 from pathlib import Path
+import re
 import shutil
 import unicodedata
 import xml.etree.ElementTree as ET
@@ -226,55 +227,69 @@ class FakeAndroid:
 
 
 class CaptureAndroidGuideTests(TempCase):
-    ENV = {'GUIDE_ADB': '/sdk/adb', 'GUIDE_ANDROID_SERIAL': 'emulator-5570', 'GUIDE_DISPLAY_ID': '2',
-           'GUIDE_CAPTURE_STATES': 'pin,results,certificate,browser,sign-progress,details',
-           'GUIDE_CAPTURE_HOST': 'ci', 'GUIDE_CAPTURE_REFRESH': '1'}
+    ENV = {'GUIDE_ADB': '/sdk/adb', 'GUIDE_ANDROID_SERIAL': 'emulator-5570'}
+    LANGUAGES = {'en': 'values-en', 'ro': 'values', 'ru': 'values-ru'}
 
     def setUp(self):
         super().setUp()
         apk = self.tmp / 'android/app/build/outputs/apk/debug/app-debug.apk'
         apk.parent.mkdir(parents=True)
         apk.write_bytes(b'apk')
-        for folder in ('values', 'values-en', 'values-ru'):
+        for folder in self.LANGUAGES.values():
             copy_into(self.tmp, f'android/app/src/main/res/{folder}/strings.xml')
+
+    def every_text(self, device):
+        """A screen that shows every string of the chosen language, so each scene finds its controls."""
+        chosen = [call[-1] for call in device.calls if call[:4] == ['shell', 'cmd', 'locale', 'set-app-locales']][-1]
+        root = ET.parse(self.tmp / f'android/app/src/main/res/{self.LANGUAGES[chosen]}/strings.xml').getroot()
+        texts = [re.sub(r"\\(['\"@?])", r'\1', ''.join(node.itertext()).strip('"')) for node in root.iter('string')]
+        texts = [text for text in texts if not any(word in text.lower() for word in ('demo', 'fictional', 'fictiv', 'фиктив'))]
+        texts += ['contract.pdf', 'contract-semnat.pdf', 'cerere-semnat.pdf', 'POPESCU ION', 'RUSU ANA', 'MDQSign']
+        window = ET.Element('hierarchy')
+        for text in texts:
+            ET.SubElement(window, 'node', {'text': text, 'content-desc': '', 'bounds': '[108,240][324,480]',
+                                           'package': 'md.esemnbun.app', 'class': 'android.widget.EditText'})
+        return ET.tostring(window)
 
     def capture(self, device, **env):
         with patch('subprocess.check_output', device), patch('time.sleep'):
             return run('scripts/docs/capture-android-guide.py', root=self.tmp, env={**self.ENV, **env})
 
-    def test_capture_records_evidence_for_each_layout_and_language(self):
-        device = FakeAndroid(self, layout(('DEMO-Application-NOT-SIGNED.pdf', '', '[0,0][1,1]')))
+    def test_capture_writes_the_contract_scenes_with_evidence_and_labels(self):
+        device = FakeAndroid(self, self.every_text)
         result = self.capture(device)
-        self.assertEqual(result.code, 0, result.stderr)
-        evidence = json.loads((self.tmp / 'docs/user-guide/android-evidence.json').read_text())
-        files = {record['file'] for record in evidence['screenshots']}
-        self.assertEqual(len(files), 2 * 3 * 6)
-        self.assertIn('website/static/img/guide/android-tablet/ru/pin.png', files)
-        record = next(r for r in evidence['screenshots'] if r['file'].endswith('android-phone/en/sign-progress.png'))
-        self.assertEqual((record['staticSigningStep'], record['captureHost'], record['sourceCommit']), ('Signing', 'ci', 'abc123'))
-        self.assertIn(['exec-out', 'screencap', '-p', '-d', '2'], device.calls)
-        self.assertIn(['shell', 'input', 'keyevent', '4'], device.calls)
+        self.assertFalse(result.code, result.stderr)
+        scenes = {}
+        for platform in ('android-phone', 'android-tablet'):
+            evidence = json.loads((self.tmp / f'docs/user-guide/evidence/{platform}.json').read_text())
+            for record in evidence['screenshots']:
+                scenes.setdefault((platform, record['language']), set()).add(record['scene'])
+                self.assertTrue((self.tmp / record['file']).is_file())
+        self.assertEqual(len(scenes), 6)
+        phone, tablet = scenes['android-phone', 'en'], scenes['android-tablet', 'en']
+        self.assertEqual(phone - tablet, {'nfc-sign'})
+        self.assertEqual({len(scenes['android-phone', lang]) for lang in self.LANGUAGES}, {len(phone)})
+        self.assertLessEqual({'connect', 'sign', 'pin', 'pin-changed', 'browser-consent', 'phone-code', 'card-details'}, phone)
+        label = next(entry for entry in record['labels'] if entry['text'] == 'contract.pdf')
+        self.assertEqual((record['pixels'], label['x'], label['w']), ([1920, 1200], 5.62, 11.25))
+        self.assertEqual((record['sourceCommit'], record['sourceHasLocalChanges']), ('abc123', False))
         self.assertEqual(device.calls[-1], ['shell', 'wm', 'density', 'reset'])
 
-        resumed = FakeAndroid(self)
-        result = self.capture(resumed, GUIDE_CAPTURE_RESUME='1')
-        self.assertEqual(result.code, 0, result.stderr)
-        self.assertNotIn(['exec-out', 'screencap', '-p', '-d', '2'], resumed.calls)
-
-    def test_unsafe_device_states_stop_the_capture(self):
+    def test_a_scene_that_is_not_right_is_reported_and_not_written(self):
         self.assertIn('explicit Android emulator serial',
                       str(run('scripts/docs/capture-android-guide.py', env={'GUIDE_ANDROID_SERIAL': 'R58M123'}).code))
-        strings = ET.parse(self.tmp / 'android/app/src/main/res/values-en/strings.xml')
-        warning = strings.find("string[@name='demo_mode_disclaimer']").text
         cases = [
             (FakeAndroid(self, layout(('x', '', '[0,0][1,1]'), package=False)), 'Unexpected foreground window'),
-            (FakeAndroid(self, layout(('x', '', '[0,0][1,1]'))), 'Completed sample files missing'),
-            (FakeAndroid(self, layout((f'{warning} DEMO-Application-NOT-SIGNED.pdf', '', '[0,0][1,1]'))), 'Demo wording'),
+            (FakeAndroid(self, layout(('x', '', '[0,0][1,1]'))), 'Missing "'),
+            (FakeAndroid(self, lambda device: self.every_text(device).replace(b'MDQSign', b'Demo issuer')), 'Demo wording'),
             (FakeAndroid(self, ready=False), 'Not ready'),
         ]
         for device, message in cases:
-            with self.subTest(message=message), self.assertRaisesRegex(RuntimeError, message):
-                self.capture(device, GUIDE_CAPTURE_STATES='results')
+            with self.subTest(message=message):
+                result = self.capture(device, GUIDE_CAPTURE_STATES='success', GUIDE_CAPTURE_LANGUAGE='en',
+                                      GUIDE_CAPTURE_PLATFORM='android-phone')
+                self.assertIn(message, str(result.code))
+                self.assertFalse((self.tmp / 'website/static/img/guide/android-phone/en/success.png').exists())
 
     def test_boot_timeout_is_reported(self):
         def never_booted(command, **kwargs):
