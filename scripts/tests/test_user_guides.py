@@ -244,7 +244,7 @@ class CaptureAndroidGuideTests(TempCase):
         root = ET.parse(self.tmp / f'android/app/src/main/res/{self.LANGUAGES[chosen]}/strings.xml').getroot()
         texts = [re.sub(r"\\(['\"@?])", r'\1', ''.join(node.itertext()).strip('"')) for node in root.iter('string')]
         texts = [text for text in texts if not any(word in text.lower() for word in ('demo', 'fictional', 'fictiv', 'фиктив'))]
-        texts += ['contract.pdf', 'contract-semnat.pdf', 'cerere-semnat.pdf', 'POPESCU ION', 'RUSU ANA', 'MDQSign']
+        texts += ['contract.pdf', 'contract-semnat.pdf', 'cerere-semnat.pdf', 'POPESCU ION', 'RUSU ANA', 'MDQSign', '•' * 6]
         window = ET.Element('hierarchy')
         for text in texts:
             ET.SubElement(window, 'node', {'text': text, 'content-desc': '', 'bounds': '[108,240][324,480]',

@@ -124,7 +124,7 @@ def tap(value, last=False, partial=False):
 
 
 def swipe(start, end, x=.5):
-    sh('input', 'swipe', int(w * x), int(h * start), int(w * x), int(h * end), '600')
+    sh('input', 'swipe', int(w * x), int(h * start), int(w * x), int(h * end), '1800')
     time.sleep(.5)
 
 
@@ -172,7 +172,17 @@ def type_new_pin():
 def prepare(name):
     """What a person taps between the opened page and the picture."""
     if name in ('pin', 'browser-consent', 'phone-code'):
-        time.sleep(3 if name == 'phone-code' else .8)
+        wanted = label('computer_pair_code_body' if name == 'phone-code' else 'pin_title')
+        for _ in range(12):
+            if any(text == wanted for text, _, _ in nodes(layout())):
+                break
+            time.sleep(1)
+        time.sleep(.8)
+        if name == 'pin':
+            # Made-up digits, shown as dots, so the Sign button is active. They are never submitted.
+            sh('input', 'text', '135724')
+            time.sleep(.5)
+            tap(label('pin_title'))
         hide_keyboard()
     elif name == 'browser-settings':
         tap(label('browser_reader_short'))
@@ -189,11 +199,14 @@ def prepare(name):
         tap(label('action_more'), last=False)
         tap(label('saved_delete'))
     elif name == 'stamp-settings':
-        for _ in range(4):
+        for _ in range(8):
             top = next((box[1] for text, box, _ in nodes(layout()) if text == label('stamp_title')), None)
             if top is not None and top < h * .3:
                 break
-            swipe(.75, .75 - (min(.5, (top / h - .16)) if top else .5))
+            distance = .3 if top is None else min(.4, top / h - .2)
+            swipe(.75, .75 - distance)
+        else:
+            raise RuntimeError('The stamp section is not in view')
     elif name == 'phone-scan':
         tap(label('computer_connect'))
         time.sleep(1)
@@ -221,6 +234,8 @@ def settle():
 
 def start(item):
     settle()
+    # Typed text leaves touch mode, which marks a focused control on the next pages; a tap on the status bar restores it.
+    sh('input', 'tap', w // 2, 10)
     sh('am', 'force-stop', APP)
     sh('date', CLOCK)
     run('logcat', '-c')
@@ -250,6 +265,8 @@ def check(item, xml):
     for wanted in [label(key) for key in item['keys']] + list(item['texts']):
         if wanted.split('%')[0].strip() not in everything:
             raise RuntimeError(f'Missing "{wanted}": {where}')
+    if item['name'] == 'pin' and not any(re.fullmatch('[•●]{6}', text) for text in shown):
+        raise RuntimeError('The typed digits are not shown as six dots: ' + where)
     if any(word in everything.lower() for word in FORBIDDEN):
         raise RuntimeError('Demo wording in guide capture: ' + where)
 
