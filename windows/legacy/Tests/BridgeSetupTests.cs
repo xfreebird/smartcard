@@ -77,7 +77,8 @@ public sealed class BridgeSetupTests
     [Fact]
     public async Task The_bridge_name_must_resolve_exclusively_to_the_bound_address()
     {
-        var timeout = TimeSpan.FromSeconds(5);
+        // Not under test here: a busy build machine once started a lookup only after five seconds.
+        var timeout = TimeSpan.FromMinutes(1);
         var ipv4 = IPAddress.Loopback;
         var other = IPAddress.Parse("192.0.2.1");
         var names = new List<string>();

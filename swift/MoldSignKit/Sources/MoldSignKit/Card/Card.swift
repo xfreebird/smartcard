@@ -8,7 +8,8 @@ public enum CardError: Error, LocalizedError {
     case apduError(UInt16)
     case signFailed(String)
     /// VERIFY answered 63Cx. Never retry automatically (MAC-05): the stored PIN must be dropped.
-    case wrongPIN(remaining: Int)
+    /// A real ePass2003 answers 6300, which names no count: `remaining` is nil, never a guess.
+    case wrongPIN(remaining: Int?)
     /// 6983: PIN blocked, needs unblocking at CEV.
     case pinBlocked
     /// The card in the reader isn't the one the PIN/consent was for (removed + another inserted). Raised
@@ -23,7 +24,8 @@ public enum CardError: Error, LocalizedError {
         case .macVerificationFailed: return "Secure messaging MAC verification failed"
         case .apduError(let sw): return String(format: "APDU error: %04X", sw)
         case .signFailed(let msg): return "Signing failed: \(msg)"
-        case .wrongPIN(let remaining): return "Signing failed: Wrong PIN, \(remaining) attempts remaining"
+        case .wrongPIN(let remaining?): return "Signing failed: Wrong PIN, \(remaining) attempts remaining"
+        case .wrongPIN(nil): return "Signing failed: Wrong PIN"
         case .pinBlocked: return "PIN blocked"
         case .cardChanged: return "The card in the reader changed; check the holder and sign again"
         }

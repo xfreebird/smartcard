@@ -424,6 +424,7 @@ public sealed partial class EPass2003Tests
 
     [Theory]
     [InlineData("wrong")]
+    [InlineData("uncounted")]
     [InlineData("blocked")]
     [InlineData("lost")]
     [InlineData("signature")]
@@ -434,16 +435,17 @@ public sealed partial class EPass2003Tests
         using var token = new SimulatedEPass2003(identity)
         {
             LosePinResponse = fault == "lost", BadSignature = fault == "signature", Blocked = fault == "blocked",
+            WrongPinStatus = fault == "uncounted" ? (ushort)0x6300 : (ushort)0x63C2,
         };
         var card = Open(token, identity);
-        var pin = fault == "wrong" ? "not-the-test-pin" : SyntheticPin;
+        var pin = fault is "wrong" or "uncounted" ? "not-the-test-pin" : SyntheticPin;
         byte[] Sign(byte[] info) => card.Sign(info, pin, identity.Certificate);
         var error = Assert.Throws<CardException>(() =>
             new PadesSigner(pki.Trust).Sign(MinimalPdf(), card.Certificate, Sign));
-        if (fault == "wrong")
+        if (fault is "wrong" or "uncounted")
         {
             Assert.Equal(CardErrorKind.WrongPin, error.Kind);
-            Assert.Equal(2, error.RemainingAttempts);
+            Assert.Equal(fault == "wrong" ? 2 : null, error.RemainingAttempts);
         }
         if (fault == "blocked") Assert.Equal(CardErrorKind.PinBlocked, error.Kind);
         if (fault == "lost")

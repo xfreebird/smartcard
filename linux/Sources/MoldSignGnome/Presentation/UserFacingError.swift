@@ -78,7 +78,7 @@ enum UserFacingError {
             return (L10n.text(.token_mpass_sac_pin_count_low), "")
         #endif
         case CardError.wrongPIN(let remaining):
-            return (L10n.text(.ui_incorrect_pin), localized(.ui_attempts_remaining_value, String(remaining)))
+            return (L10n.text(.ui_incorrect_pin), remaining.map { localized(.ui_attempts_remaining_value, String($0)) } ?? "")
         case CardError.pinBlocked:
             return (L10n.text(.linux_pin_blocked), L10n.text(.ui_unblock_it_at_cev))
         case CardError.noReader:

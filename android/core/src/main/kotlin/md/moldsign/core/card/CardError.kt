@@ -17,8 +17,12 @@ sealed class CardError(message: String, cause: Throwable? = null) : Exception(me
     /** Transport-level failure (timeout, short response, USB error). */
     class CardNotResponding(detail: String = "Card not responding", cause: Throwable? = null) : CardError(detail, cause)
 
-    /** `63Cx` on VERIFY: delete the stored PIN, show [remaining], never auto-retry. */
-    class WrongPin(val remaining: Int) : CardError("Wrong PIN, $remaining attempts remaining")
+    /**
+     * `63Cx` on VERIFY: delete the stored PIN, show [remaining], never auto-retry.
+     * A real ePass2003 answers `6300`, which names no count: [remaining] is null, never a guess.
+     */
+    class WrongPin(val remaining: Int?) :
+        CardError(if (remaining == null) "Wrong PIN" else "Wrong PIN, $remaining attempts remaining")
 
     /** `6983`: PIN blocked; unblock at CEV with the PUK (`error.pinBlocked`). */
     class PinBlocked : CardError("PIN blocked (SW=6983)")

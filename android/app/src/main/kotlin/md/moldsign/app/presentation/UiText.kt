@@ -32,7 +32,8 @@ fun errorText(context: Context, e: Throwable): String = when (e) {
     is CardError.NoReader -> context.appString(R.string.error_no_reader)
     is CardError.NoCard -> context.appString(R.string.error_no_card)
     is CardError.TokenPinOutcomeUnknown -> context.appString(R.string.token_epass_pin_unknown)
-    is CardError.WrongPin -> context.appString(R.string.error_wrong_pin, e.remaining)
+    is CardError.WrongPin -> e.remaining?.let { context.appString(R.string.error_wrong_pin, it) }
+        ?: context.appString(R.string.error_wrong_pin_no_count)
     is CardError.PinBlocked -> context.appString(R.string.error_pin_blocked)
     is CardError.CardChanged -> context.appString(R.string.error_card_changed)
     is CardError.CardStateStuck -> context.appString(R.string.error_card_stuck)

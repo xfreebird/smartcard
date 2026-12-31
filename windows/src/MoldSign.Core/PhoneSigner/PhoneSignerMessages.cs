@@ -131,7 +131,7 @@ public sealed class PhoneSignerException(PhoneSignerFailureCode code, int? attem
     public Exception ToCardError() => Code switch
     {
         PhoneSignerFailureCode.WrongPin =>
-            new CardException(CardErrorKind.WrongPin, "Wrong PIN entered on the phone", remainingAttempts: AttemptsLeft ?? 0),
+            new CardException(CardErrorKind.WrongPin, "Wrong PIN entered on the phone", remainingAttempts: AttemptsLeft),
         PhoneSignerFailureCode.PinBlocked => new CardException(CardErrorKind.PinBlocked, "The PIN of the phone's card is blocked"),
         PhoneSignerFailureCode.CardChanged => new CardException(CardErrorKind.CardChanged, "Another card was presented to the phone"),
         PhoneSignerFailureCode.Cancelled or PhoneSignerFailureCode.Declined =>

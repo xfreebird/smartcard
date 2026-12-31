@@ -138,7 +138,7 @@ internal class EPass2003Card private constructor(
         }
     }
 
-    /** A real token refused a wrong PIN with an answer that is not 63Cx; the log keeps which one (TOK-08). */
+    /** Not a refusal the driver knows (63Cx, 6300, 6983); the log keeps which answer it was. */
     private fun pinOutcomeUnknown(error: Exception): Nothing {
         DiagnosticLog.shared.record("token.pin.unknown", error)
         throw CardError.TokenPinOutcomeUnknown()
@@ -151,6 +151,7 @@ internal class EPass2003Card private constructor(
             when (error.sw) {
                 0x6983 -> throw CardError.PinBlocked()
                 in 0x63C0..0x63CF -> throw CardError.WrongPin(error.sw and 15)
+                0x6300 -> throw CardError.WrongPin(null)
                 else -> pinOutcomeUnknown(error)
             }
         } catch (error: Exception) {
@@ -241,6 +242,7 @@ internal class EPass2003Card private constructor(
                     error.sw and 0xFFF0 == 0x63C0 -> {
                         authReply = TokenPinChangeReply.WRONG_CURRENT; authTrusted = true; authRemaining = error.sw and 15
                     }
+                    error.sw == 0x6300 -> { authReply = TokenPinChangeReply.WRONG_CURRENT; authTrusted = true }
                     error.sw == 0x6983 -> { authReply = TokenPinChangeReply.BLOCKED; authTrusted = true; authRemaining = 0 }
                 }
             } catch (_: Exception) {

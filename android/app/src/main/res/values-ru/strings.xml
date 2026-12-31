@@ -62,6 +62,7 @@
   <string name="error_no_reader">Подключите считыватель</string>
   <string name="error_no_card">Вставьте карту</string>
   <string name="error_wrong_pin">Неверный PIN-код. Осталось попыток: %1$d</string>
+  <string name="error_wrong_pin_no_count">Неверный PIN-код.</string>
   <string name="error_pin_blocked">PIN-код заблокирован. Обратитесь в CEV для разблокировки</string>
   <string name="error_card_stuck">Извлеките и снова вставьте карту</string>
   <string name="error_sm_out_of_sync">Защищённое соединение с картой потеряно. Попробуйте ещё раз.</string>

@@ -622,6 +622,11 @@ class EPass2003Test {
         }
         val wrong = failure(SimulatedEPass2003(), "Incorrect".toCharArray())
         assertEquals(2, (wrong as CardError.WrongPin).remaining)
+        // The real token names no count (31 December 2026).
+        val uncounted = failure(SimulatedEPass2003().apply { pinStatus = 0x6300 })
+        assertNull((uncounted as CardError.WrongPin).remaining)
+        assertEquals("card.wrong-pin.unknown", md.moldsign.core.DiagnosticLog.codeFor(uncounted))
+        assertTrue(failure(SimulatedEPass2003().apply { pinStatus = 0x6A80 }) is CardError.TokenPinOutcomeUnknown)
         assertTrue(failure(SimulatedEPass2003().apply { pinStatus = 0x6983 }) is CardError.PinBlocked)
         val lost = failure(SimulatedEPass2003().apply { losePinResponse = true })
         assertTrue(lost is CardError.TokenPinOutcomeUnknown)

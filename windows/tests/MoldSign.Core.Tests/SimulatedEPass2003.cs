@@ -115,6 +115,8 @@ internal sealed class SimulatedEPass2003(TestIdentity identity, EPass2003Cipher 
 
     // Holder PIN change (TOK-18): remaining budget, fault injection and what reached the token.
     internal int UserPinRemaining { get; set; } = 3;
+    /// <summary>0x6300 is what a real token answers: refused, with no count.</summary>
+    public ushort WrongPinStatus { get; set; } = 0x63C2;
     internal ushort? ProbeStatus { get; set; }
     internal ushort? ChangeStatus { get; set; }
     internal bool LoseChangeBeforeMutation { get; set; }
@@ -277,7 +279,7 @@ internal sealed class SimulatedEPass2003(TestIdentity identity, EPass2003Cipher 
                 if (LosePinResponse) throw new CardException(CardErrorKind.CardNotResponding, "Lost response");
                 if (Blocked) return ([], 0x6983);
                 // Independent response for the challenge and fictional PIN in spec/vectors/epass2003.json.
-                if (!body.SequenceEqual(Hex.Decode("945DE9F70123B826"))) return ([], 0x63C2);
+                if (!body.SequenceEqual(Hex.Decode("945DE9F70123B826"))) return ([], WrongPinStatus);
                 _phase = Phase.Verified;
                 return ([], 0x9000);
             case (Phase.Verified, "0C2241B8", null):

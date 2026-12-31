@@ -3957,7 +3957,8 @@ final class AppModel {
         case IDPrimeMPassError.invalidSignature:
             return PresentedError(messageText: .localized(.token_mpass_invalid_signature), recoveryText: .localized(.ui_))
         case CardError.wrongPIN(let remaining):
-            return PresentedError(messageText: .localized(.ui_incorrect_pin), recoveryText: .count(.ui_attempts_left_count, remaining))
+            return PresentedError(messageText: .localized(.ui_incorrect_pin),
+                                  recoveryText: remaining.map { .count(.ui_attempts_left_count, $0) } ?? .localized(.ui_))
         case CardError.pinBlocked:
             return PresentedError(messageText: .localized(.ui_pin_blocked), recoveryText: .localized(.ui_unblock_it_at_cev))
         case CardError.noReader:

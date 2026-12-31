@@ -566,6 +566,15 @@
     },
     {
       "platform": "android",
+      "key": "error_wrong_pin_no_count",
+      "translations": {
+        "ro": "PIN greșit.",
+        "en": "Wrong PIN.",
+        "ru": "Неверный PIN-код."
+      }
+    },
+    {
+      "platform": "android",
       "key": "error_pin_blocked",
       "translations": {
         "ro": "PIN blocat. Deblochează-l la CEV",

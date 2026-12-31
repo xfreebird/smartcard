@@ -450,15 +450,20 @@ final class EPass2003Tests: XCTestCase {
     func testServiceStopsAfterOneAttemptOnRejectedOrUnconfirmedPIN() throws {
         let info = XAdESSigner.DigestAlgorithm.sha256.digestInfo(of: Data("test".utf8))
         let pin = try vectors().syntheticPIN
-        for scenario in ["wrong", "blocked", "lost", "invalidMAC"] {
+        for scenario in ["wrong", "uncounted", "blocked", "lost", "invalidMAC"] {
             let token = try SimulatedEPass2003()
             token.blockedPIN = scenario == "blocked"
             token.losePINResponse = scenario == "lost"
             token.tamperPINResponse = scenario == "invalidMAC"
+            if scenario == "uncounted" { token.wrongPINStatus = 0x6300 }
             XCTAssertThrowsError(try service(for: token).signDigestInfo(info,
-                pin: scenario == "wrong" ? "wrong" : pin, reader: token.readerName, expectedCertificateDER: certificate, expectedEPass2003: true)) {
+                pin: ["wrong", "uncounted"].contains(scenario) ? "wrong" : pin, reader: token.readerName, expectedCertificateDER: certificate, expectedEPass2003: true)) {
                 switch (scenario, $0) {
                 case ("wrong", CardError.wrongPIN(2)), ("blocked", CardError.pinBlocked): break
+                case ("uncounted", let error):
+                    guard case CardError.wrongPIN(nil) = error else { return XCTFail("Expected a wrong PIN without a count") }
+                    XCTAssertEqual(DiagnosticLog.code(for: error), "card.wrong-pin.unknown")
+                    XCTAssertEqual(error.localizedDescription, "Signing failed: Wrong PIN")
                 case ("lost", CardError.signFailed(let message)), ("invalidMAC", CardError.signFailed(let message)):
                     XCTAssertTrue(message.contains("unknown"))
                 default: XCTFail("Unexpected error for " + scenario)

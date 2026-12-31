@@ -82,6 +82,7 @@ public sealed class TokenPinChangeCardTests
             Assert.Empty(token.ChangeCommands);
         }
         Check(_ => { }, new(TokenPinChangeResultKind.WrongCurrent, 2), "Wrong-99!");
+        Check(token => token.WrongPinStatus = 0x6300, new(TokenPinChangeResultKind.WrongCurrent), "Wrong-99!");
         Check(token => token.Blocked = true, new(TokenPinChangeResultKind.Blocked, 0));
         Check(token => token.LosePinResponse = true, new(TokenPinChangeResultKind.AuthenticationUnknown));
     }

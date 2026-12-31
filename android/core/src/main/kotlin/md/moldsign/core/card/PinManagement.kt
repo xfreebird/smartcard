@@ -280,7 +280,7 @@ fun CosmoXCard.changePin(
         try {
             verifyPin(current)
         } catch (wrong: CardError.WrongPin) {
-            throw PinChangeError.WrongPin(wrong.remaining)
+            throw PinChangeError.WrongPin(wrong.remaining ?: throw wrong)
         } catch (blocked: CardError.PinBlocked) {
             throw PinChangeError.Blocked(CardPinReference.MAIN, emptyList())
         }

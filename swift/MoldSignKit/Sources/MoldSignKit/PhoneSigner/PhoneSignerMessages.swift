@@ -109,7 +109,7 @@ public struct PhoneSignerFailure: Error, Equatable, Sendable {
     /// What the computer raises locally for a failure reported by the phone.
     public var cardError: Error {
         switch code {
-        case .wrongPIN: return CardError.wrongPIN(remaining: attemptsLeft ?? 0)
+        case .wrongPIN: return CardError.wrongPIN(remaining: attemptsLeft)
         case .pinBlocked: return CardError.pinBlocked
         case .cardChanged: return CardError.cardChanged
         case .cancelled, .declined: return CancellationError()

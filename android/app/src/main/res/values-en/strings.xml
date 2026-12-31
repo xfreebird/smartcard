@@ -62,6 +62,7 @@
   <string name="error_no_reader">Connect the reader</string>
   <string name="error_no_card">Insert the card</string>
   <string name="error_wrong_pin">Wrong PIN. Attempts left: %1$d</string>
+  <string name="error_wrong_pin_no_count">Wrong PIN.</string>
   <string name="error_pin_blocked">PIN blocked. Unblock it at CEV</string>
   <string name="error_card_stuck">Remove and re-insert the card</string>
   <string name="error_sm_out_of_sync">The secure connection to the card was lost. Try again.</string>

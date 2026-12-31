@@ -123,6 +123,8 @@ final class EPass2003Card {
             throw CardError.pinBlocked
         } catch CardError.apduError(let sw) where sw & 0xFFF0 == 0x63C0 {
             throw CardError.wrongPIN(remaining: Int(sw & 15))
+        } catch CardError.apduError(0x6300) {
+            throw CardError.wrongPIN(remaining: nil)
         } catch {
             throw CardError.signFailed("ePass2003 PIN outcome unknown. Stop and check the token before another attempt.")
         }
@@ -214,6 +216,8 @@ extension EPass2003Card {
             authReply = .success; authTrusted = true
         } catch CardError.apduError(let sw) where sw & 0xFFF0 == 0x63C0 {
             authReply = .wrongCurrent; authTrusted = true; authRemaining = Int(sw & 15)
+        } catch CardError.apduError(0x6300) {
+            authReply = .wrongCurrent; authTrusted = true
         } catch CardError.apduError(0x6983) {
             authReply = .blocked; authTrusted = true; authRemaining = 0
         } catch {

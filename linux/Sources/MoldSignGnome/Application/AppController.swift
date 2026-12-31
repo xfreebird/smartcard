@@ -2230,7 +2230,7 @@ final class AppController {
                 }
                 if case CardError.cardChanged = error { self.rereadCards() }
                 let text = Self.describe(error)
-                if case CardError.wrongPIN = error { self.toast?(text.message + ". " + text.recovery) }
+                if case CardError.wrongPIN = error { self.toast?(text.recovery.isEmpty ? text.message : text.message + ". " + text.recovery) }
                 else { self.toast?(text.message) }
                 return
             }
@@ -2269,13 +2269,17 @@ final class AppController {
     }
 
     /// `certID`: the card the page picked (nil → the selected card, the one the bridge signed with).
-    private func forgetRejectedPIN(remaining: Int, certID: String?) {
+    private func forgetRejectedPIN(remaining: Int?, certID: String?) {
         if let certID = certID ?? certificate?.sha1Hex {
             vault.delete(certID: certID)
             setStoredPIN(false, certID: certID)
         }
         lastAttemptsLeft = remaining
-        toast?(remaining > 0 ? localized(.ui_incorrect_pin_attempts_remaining_value, String(remaining)) : L10n.text(.ui_pin_blocked_unblock_it_at_cev))
+        switch remaining {
+        case nil: toast?(L10n.text(.ui_incorrect_pin))
+        case 0?: toast?(L10n.text(.ui_pin_blocked_unblock_it_at_cev))
+        case let left?: toast?(localized(.ui_incorrect_pin_attempts_remaining_value, String(left)))
+        }
         changed()
     }
 

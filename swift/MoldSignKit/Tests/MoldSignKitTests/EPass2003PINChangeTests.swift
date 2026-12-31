@@ -97,6 +97,17 @@ final class EPass2003PINChangeTests: XCTestCase {
         XCTAssertEqual(token.userPINRemaining, 3, "The simulator's fixed refusal does not model spending here")
     }
 
+    func testWrongCurrentWithoutACountIsStillAWrongPIN() throws {
+        let (token, card, cert) = try fixture()
+        token.wrongPINStatus = 0x6300
+        let outcome = try change(card, token, cert: cert, current: "Wrong-99!")
+        XCTAssertEqual(outcome.result.kind, .wrongCurrent)
+        XCTAssertNil(outcome.result.remaining)
+        XCTAssertEqual(outcome.affectedAccounts, [account(cert)])
+        XCTAssertEqual(token.changeAttempts, 0)
+        XCTAssertEqual(token.pinAttempts, 1)
+    }
+
     func testBlockedAuthenticationStops() throws {
         let (token, card, cert) = try fixture()
         token.blockedPIN = true

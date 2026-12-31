@@ -199,6 +199,9 @@ internal sealed partial class EPass2003Card : IUsbSigningToken
             }
             catch (CardException e) when (e.Kind == CardErrorKind.UnexpectedStatus && e.StatusWord is >= 0x63C0 and <= 0x63CF)
             { authReply = TokenPinChangeReply.WrongCurrent; authTrusted = true; authRemaining = e.StatusWord & 15; }
+            // A real token refuses a wrong PIN with 6300, which names no count.
+            catch (CardException e) when (e.Kind == CardErrorKind.UnexpectedStatus && e.StatusWord == 0x6300)
+            { authReply = TokenPinChangeReply.WrongCurrent; authTrusted = true; }
             catch (CardException e) when (e.Kind == CardErrorKind.UnexpectedStatus && e.StatusWord == 0x6983)
             { authReply = TokenPinChangeReply.Blocked; authTrusted = true; authRemaining = 0; }
             catch { authReply = TokenPinChangeReply.TransportFailure; }
@@ -309,7 +312,7 @@ internal sealed partial class EPass2003Card : IUsbSigningToken
             if (channel.Send(0x82, 1, 0x81, answer).Length != 0) throw Invalid();
         }
         catch (CardException e) when (e.Kind == CardErrorKind.UnexpectedStatus &&
-                                      e.StatusWord is 0x6983 or >= 0x63C0 and <= 0x63CF)
+                                      e.StatusWord is 0x6983 or 0x6300 or >= 0x63C0 and <= 0x63CF)
         {
             throw CardException.FromStatusWord(e.StatusWord.Value, "ePass2003");
         }

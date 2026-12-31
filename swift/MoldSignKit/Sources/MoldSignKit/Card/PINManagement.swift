@@ -237,7 +237,7 @@ extension CosmoXCard {
         progress?(.checkingCurrentPIN)
         try selectGenericADF()
         do { try verifyPIN(current) }
-        catch CardError.wrongPIN(let remaining) { throw PINChangeError.wrongPIN(remaining: remaining) }
+        catch CardError.wrongPIN(let remaining?) { throw PINChangeError.wrongPIN(remaining: remaining) }
         catch CardError.pinBlocked { throw PINChangeError.blocked(at: .main, changed: []) }
 
         var changed: [CardPINReference] = []

@@ -22,7 +22,8 @@ The C# desktop driver also passed the later `40 08 18` hardware check. The Kotli
 synthetic vectors. On 2026-12-31 the Android app signed a PDF with the physical `40 08 18` token (OpenSSL accepts
 the signature and rejects a changed copy) and the owner signed in on MPass with it. This token accepts CCID
 IccPowerOff and still reports its card as active, so the Android driver resets it before it treats the login as
-ended. A wrong PIN was refused with a status other than `63Cx`; the app then says that the outcome is unknown. The `40 30 18` Windows/Linux paths
+ended. A wrong PIN is refused with `6300`, which names no attempts count; every core reports
+a wrong PIN without a number, and never retries. The `40 30 18` Windows/Linux paths
 remain simulator-verified.
 
 ## Using a token

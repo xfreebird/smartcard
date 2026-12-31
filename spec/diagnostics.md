@@ -22,7 +22,7 @@ choose (e-mail, a message). The app sends nothing by itself.
 
 Event names and field names obey the code rule too. There is no text field: a holder's name, a file name, a path,
 a web address or an error description cannot be logged. Errors are logged as codes (`card.sw.6985`,
-`card.wrong-pin.2`, `pdf.encrypted`, `net.http.503`, `other.<TypeName>`). A reader's product name becomes a code
+`card.wrong-pin.2`, `card.wrong-pin.unknown` without a count, `pdf.encrypted`, `net.http.503`, `other.<TypeName>`). A reader's product name becomes a code
 with every character outside `A-Za-z0-9._` replaced by `-`, cut to 48.
 
 **Never logged:** PIN, keys, session keys, command or response data of the card, certificates and anything from

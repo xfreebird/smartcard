@@ -399,6 +399,9 @@ final class PhoneSignerTests: XCTestCase {
         } catch CardError.wrongPIN(let remaining) {
             XCTAssertEqual(remaining, 2)
         }
+        guard case CardError.wrongPIN(nil) = PhoneSignerFailure(.wrongPIN).cardError else {
+            return XCTFail("A phone that names no count must not become zero attempts left")
+        }
         XCTAssertEqual(devices.card.verifyAttempts, 1)
         XCTAssertTrue(devices.card.signedDigestInfos.isEmpty)
         session.close()

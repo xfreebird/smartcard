@@ -38,6 +38,11 @@ class ErrorTextTest {
             assertEquals(text(R.string.operation_failed_safe), errorText(app, CardError.Network(service)))
     }
 
+    @Test fun aWrongPinShowsTheAttemptsOnlyWhenTheTokenNamesThem() {
+        assertEquals(app.appString(R.string.error_wrong_pin, 2), errorText(app, CardError.WrongPin(2)))
+        assertEquals(text(R.string.error_wrong_pin_no_count), errorText(app, CardError.WrongPin(null)))
+    }
+
     @Test fun otherFormatFailuresNeverShowTheCoresEnglish() {
         val shown = errorText(app, CardError.Format("The signature stamp must fit inside the page"))
         assertEquals(text(R.string.error_sign_failed), shown)

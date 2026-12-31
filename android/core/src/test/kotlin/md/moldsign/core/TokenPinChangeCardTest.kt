@@ -79,11 +79,13 @@ class TokenPinChangeCardTest {
         val refused = wrong.change(current = "Wrong-99!")
         assertEquals(TokenPinChangeResult(TokenPinChangeResultKind.WRONG_CURRENT, 2), refused.result)
         assertEquals(setOf(account("epass2003", eDer)), refused.affectedAccounts)
+        val uncounted = ePass().apply { pinStatus = 0x6300 }
+        assertEquals(TokenPinChangeResult(TokenPinChangeResultKind.WRONG_CURRENT), uncounted.change(current = "Wrong-99!").result)
         val blocked = ePass().apply { pinStatus = 0x6983 }
         assertEquals(TokenPinChangeResult(TokenPinChangeResultKind.BLOCKED, 0), blocked.change().result)
         val lost = ePass().apply { losePinResponse = true }
         assertEquals(TokenPinChangeResultKind.AUTHENTICATION_UNKNOWN, lost.change().result.kind)
-        for (token in listOf(wrong, blocked, lost)) {
+        for (token in listOf(wrong, uncounted, blocked, lost)) {
             assertEquals(1, token.pinAttempts)
             assertTrue(token.changeCommands.isEmpty())
             assertTrue(token.closed)

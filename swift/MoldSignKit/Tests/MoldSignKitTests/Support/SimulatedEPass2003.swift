@@ -14,6 +14,8 @@ final class SimulatedEPass2003: CardTransport {
     private(set) var disconnected = false
     private(set) var powerCycles = 0
     private(set) var readOffsets: [Int] = []
+    /// 0x6300 is what a real token answers: refused, with no count.
+    var wrongPINStatus: UInt16 = 0x63C2
     var blockedPIN = false
     var losePINResponse = false
     var tamperPINResponse = false
@@ -203,7 +205,7 @@ final class SimulatedEPass2003: CardTransport {
             if losePINResponse { throw CardError.cardNotResponding }
             if blockedPIN { return (Data(), 0x6983) }
             if tamperPINResponse { tamperMAC = true }
-            guard body == Data(hex: "945DE9F70123B826") else { return (Data(), 0x63C2) }
+            guard body == Data(hex: "945DE9F70123B826") else { return (Data(), wrongPINStatus) }
             phase = .verified
             return (Data(), 0x9000)
         case (.verified, 0xE5) where header == Data(hex: "8CE50401") && le == nil:

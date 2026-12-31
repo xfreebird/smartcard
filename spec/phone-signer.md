@@ -127,7 +127,7 @@ fields are ignored; an unknown `type` ends the link. Lengths of names are counte
 | `sign` | computer → phone | `id`, `batch` (1…64 bytes each), `index`, `documents` (1…50 names, each 1…64), `origin` (optional, ≤ 200), `certificateSHA256` (64 lowercase hex), `digestInfo` |
 | `progress` | phone → computer | `id`, `stage`: `waitingForApproval`, `waitingForCard`, `signing` |
 | `signature` | phone → computer | `id`, `signature`, `certificate` (DER of the card that signed) |
-| `failure` | phone → computer | `id`, `code`, `attemptsLeft` (with `wrongPIN`) |
+| `failure` | phone → computer | `id`, `code`, `attemptsLeft` (with `wrongPIN`, left out when the token names no count) |
 | `cancel` | computer → phone | `id` |
 
 `documents` lists the display names of the whole batch and is identical in each of its requests; `index`
