@@ -157,7 +157,7 @@ internal object DemoMode {
                     signatureOk = true, chainOk = scenario != "verify-unconfirmed",
                     missingDocuments = if (scenario == "verify-xml-missing") listOf("contract.pdf") else emptyList(),
                     certificateDetails = linkedMapOf("Subject · Name" to "POPESCU ION", "Issuer · Name" to "MDQSign", "Serial number" to ionPopescu.serialHex, "Public key" to "RSA 4096 bits", "SHA-256 fingerprint" to "A1B2C3D4 E5F60718 293A4B5C 6D7E8F90 A1B2C3D4 E5F60718 293A4B5C 6D7E8F90"),
-                    details = if (screenshotCapture(intent)) emptyList() else listOf("Offline verification", "Document digest checked", "Certificate chain checked"),
+                    details = if (guideFile("contract.pdf") != null) emptyList() else listOf("Offline verification", "Document digest checked", "Certificate chain checked"),
                 )
                 viewModel.previewVerification(if (scenario == "verify-review") "Municipal-library-renovation-agreement-final-signed.pdf" else if (scenario.contains("xml")) "contract-semnat.xml" else "contract-semnat.pdf", if (scenario == "verify-none") emptyList() else listOf(report))
             }
