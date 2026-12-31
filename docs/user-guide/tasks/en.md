@@ -60,15 +60,15 @@ You get a new, signed copy. The original stays as it was.
 #card | Check that this is the card you want to sign with.
 {Choose files…|Add another document|Add files} | Choose files. You can add several and sign them together.
 contract.pdf | Check the name of each document.
-#sign-button | Choose **{Sign|Continue}**.
+#sign-button | Choose **{Sign}**.
 :::
 :::if mobile
 @shot sign-empty
 {Choose a document} | Choose the document. You can pick several and sign them together.
 @shot sign
-#card | Check that this is the card you want to sign with.
 contract.pdf | Check the name of each document.
-#sign-button | Choose **{Sign|Continue}**.
+#card | Check that this is the card you want to sign with.
+#sign-button | Choose **{Continue}**.
 :::
 
 :::if desktop
@@ -199,9 +199,16 @@ Connect the token to the USB port, with an adapter if needed, and choose **{Card
 :::if android android-tablet
 Android asks for permission to use the token. Choose to allow it.
 :::
+:::if desktop
 @shot sign-token
 #card | Check the name on the token. Swipe or use the arrow if you connected more than one.
-#sign-button | Add the document and choose **{Sign|Continue}**, as with a card.
+#sign-button | Add the document and choose **{Sign}**, as with a card.
+:::
+:::if mobile
+@shot sign-token
+#card | Check the name on the token. Swipe or use the arrow if you connected more than one.
+#sign-button | Add the document and choose **{Continue}**, as with a card.
+:::
 
 Your token works for these tasks:
 

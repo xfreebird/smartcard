@@ -25,7 +25,7 @@ Conectează tokenul la portul USB, cu adaptor dacă e nevoie, și alege **Citito
 Android îți cere permisiunea de a folosi tokenul. Acceptă.
 
 1. Verifică numele de pe token. Dacă ai conectat mai multe, treci de la unul la altul cu săgeata sau glisând.
-2. Adaugă documentul și apasă **Semnează**, la fel ca în cazul cardului.
+2. Adaugă documentul și apasă **Continuă**, la fel ca în cazul cardului.
 
 Cu tokenul poți:
 

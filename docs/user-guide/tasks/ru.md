@@ -60,15 +60,15 @@ anim: sign
 #card | Проверьте, что выбрана нужная карта.
 {Choose files…|Add another document|Add files} | Выберите файлы. Можно добавить несколько и подписать их вместе.
 contract.pdf | Проверьте название каждого документа.
-#sign-button | Нажмите **{Sign|Continue}**.
+#sign-button | Нажмите **{Sign}**.
 :::
 :::if mobile
 @shot sign-empty
 {Choose a document} | Выберите документ. Можно выбрать несколько и подписать их вместе.
 @shot sign
-#card | Проверьте, что выбрана нужная карта.
 contract.pdf | Проверьте название каждого документа.
-#sign-button | Нажмите **{Sign|Continue}**.
+#card | Проверьте, что выбрана нужная карта.
+#sign-button | Нажмите **{Continue}**.
 :::
 
 :::if desktop
@@ -199,9 +199,16 @@ need: Токен ePass2003 или SafeNet eToken (IDPrime) с сертифика
 :::if android android-tablet
 Android попросит разрешение на использование токена. Разрешите.
 :::
+:::if desktop
 @shot sign-token
 #card | Проверьте имя на токене. Если подключено несколько, переключайтесь стрелкой или свайпом.
-#sign-button | Добавьте документ и нажмите **{Sign|Continue}**, как и с картой.
+#sign-button | Добавьте документ и нажмите **{Sign}**, как и с картой.
+:::
+:::if mobile
+@shot sign-token
+#card | Проверьте имя на токене. Если подключено несколько, переключайтесь стрелкой или свайпом.
+#sign-button | Добавьте документ и нажмите **{Continue}**, как и с картой.
+:::
 
 С токеном можно:
 

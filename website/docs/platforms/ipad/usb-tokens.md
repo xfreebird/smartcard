@@ -24,7 +24,7 @@ Use an ePass2003 or SafeNet eToken to sign documents and log in on websites.
 
 Connect the token to the USB port, with an adapter if needed, and choose **Card reader or USB token** in **Sign**.
 
-<GuideScreenshot src="/img/guide/ipad/en/sign-token.png" alt="Sign with a USB token" steps={[{"x": 17, "y": 31.5, "w": 66, "h": 5.5, "text": "Check the name on the token. Swipe or use the arrow if you connected more than one."}, {"x": 16.5, "y": 87, "w": 67.0, "h": 5.5, "text": "Add the document and choose **Sign**, as with a card."}]} />
+<GuideScreenshot src="/img/guide/ipad/en/sign-token.png" alt="Sign with a USB token" steps={[{"x": 17, "y": 31.5, "w": 66, "h": 5.5, "text": "Check the name on the token. Swipe or use the arrow if you connected more than one."}, {"x": 16.5, "y": 87, "w": 67.0, "h": 5.5, "text": "Add the document and choose **Continue**, as with a card."}]} />
 
 Your token works for these tasks:
 

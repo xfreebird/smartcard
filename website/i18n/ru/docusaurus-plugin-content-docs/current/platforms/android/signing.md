@@ -29,7 +29,7 @@ import GuideScreenshot from '@site/src/components/GuideScreenshot';
 
 1. Выберите документ. Можно выбрать несколько и подписать их вместе.
 
-<GuideScreenshot src="/img/guide/android-phone/ru/sign.png" alt="Добавьте документ" steps={[{"text": "Проверьте, что выбрана нужная карта."}, {"text": "Проверьте название каждого документа."}, {"text": "Нажмите **Подписать**."}]} />
+<GuideScreenshot src="/img/guide/android-phone/ru/sign.png" alt="Добавьте документ" steps={[{"text": "Проверьте название каждого документа."}, {"text": "Проверьте, что выбрана нужная карта."}, {"text": "Нажмите **Продолжить**."}]} />
 
 Можно также открыть файл в другом приложении и отправить его в eSemnBun.
 

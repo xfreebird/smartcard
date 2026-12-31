@@ -60,15 +60,15 @@ Primești o copie nouă, semnată. Originalul rămâne neschimbat.
 #card | Verifică dacă este cardul cu care vrei să semnezi.
 {Choose files…|Add another document|Add files} | Alege fișierele. Poți adăuga mai multe și le semnezi împreună.
 contract.pdf | Verifică numele fiecărui document.
-#sign-button | Apasă **{Sign|Continue}**.
+#sign-button | Apasă **{Sign}**.
 :::
 :::if mobile
 @shot sign-empty
 {Choose a document} | Alege documentul. Poți alege mai multe și le semnezi împreună.
 @shot sign
-#card | Verifică dacă este cardul cu care vrei să semnezi.
 contract.pdf | Verifică numele fiecărui document.
-#sign-button | Apasă **{Sign|Continue}**.
+#card | Verifică dacă este cardul cu care vrei să semnezi.
+#sign-button | Apasă **{Continue}**.
 :::
 
 :::if desktop
@@ -199,9 +199,16 @@ Conectează tokenul la portul USB, cu adaptor dacă e nevoie, și alege **{Card 
 :::if android android-tablet
 Android îți cere permisiunea de a folosi tokenul. Acceptă.
 :::
+:::if desktop
 @shot sign-token
 #card | Verifică numele de pe token. Dacă ai conectat mai multe, treci de la unul la altul cu săgeata sau glisând.
-#sign-button | Adaugă documentul și apasă **{Sign|Continue}**, la fel ca în cazul cardului.
+#sign-button | Adaugă documentul și apasă **{Sign}**, la fel ca în cazul cardului.
+:::
+:::if mobile
+@shot sign-token
+#card | Verifică numele de pe token. Dacă ai conectat mai multe, treci de la unul la altul cu săgeata sau glisând.
+#sign-button | Adaugă documentul și apasă **{Continue}**, la fel ca în cazul cardului.
+:::
 
 Cu tokenul poți:
 

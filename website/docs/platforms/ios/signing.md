@@ -32,7 +32,7 @@ You get a new, signed copy. The original stays as it was.
 
 <GuideScreenshot src="/img/guide/iphone/en/sign-empty.png" alt="Add the document" steps={[{"x": 6, "y": 82, "w": 88, "h": 7, "text": "Choose the document. You can pick several and sign them together."}]} />
 
-<GuideScreenshot src="/img/guide/iphone/en/sign.png" alt="Add the document" steps={[{"x": 6, "y": 52.5, "w": 88, "h": 6.5, "text": "Check that this is the card you want to sign with."}, {"x": 15.38, "y": 32.65, "w": 22.6, "h": 2.22, "text": "Check the name of each document."}, {"x": 6, "y": 82, "w": 88, "h": 7, "text": "Choose **Sign**."}]} />
+<GuideScreenshot src="/img/guide/iphone/en/sign.png" alt="Add the document" steps={[{"x": 15.38, "y": 32.65, "w": 22.6, "h": 2.22, "text": "Check the name of each document."}, {"x": 6, "y": 52.5, "w": 88, "h": 6.5, "text": "Check that this is the card you want to sign with."}, {"x": 6, "y": 82, "w": 88, "h": 7, "text": "Choose **Continue**."}]} />
 
 You can also open a file in another app and share it to eSemnBun.
 

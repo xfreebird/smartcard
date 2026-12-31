@@ -24,7 +24,7 @@ Folosește ePass2003 sau SafeNet eToken ca să semnezi documente și să intri p
 
 Conectează tokenul la portul USB, cu adaptor dacă e nevoie, și alege **Cititor de carduri sau token USB** în **Semnează**.
 
-<GuideScreenshot src="/img/guide/iphone/ro/sign-token.png" alt="Semnează cu un token USB" steps={[{"x": 6, "y": 52.5, "w": 88, "h": 6.5, "text": "Verifică numele de pe token. Dacă ai conectat mai multe, treci de la unul la altul cu săgeata sau glisând."}, {"x": 6, "y": 82, "w": 88, "h": 7, "text": "Adaugă documentul și apasă **Semnează**, la fel ca în cazul cardului."}]} />
+<GuideScreenshot src="/img/guide/iphone/ro/sign-token.png" alt="Semnează cu un token USB" steps={[{"x": 6, "y": 52.5, "w": 88, "h": 6.5, "text": "Verifică numele de pe token. Dacă ai conectat mai multe, treci de la unul la altul cu săgeata sau glisând."}, {"x": 6, "y": 82, "w": 88, "h": 7, "text": "Adaugă documentul și apasă **Continuă**, la fel ca în cazul cardului."}]} />
 
 Cu tokenul poți:
 

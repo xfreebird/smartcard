@@ -32,7 +32,7 @@ Primești o copie nouă, semnată. Originalul rămâne neschimbat.
 
 <GuideScreenshot src="/img/guide/ipad/ro/sign-empty.png" alt="Adaugă documentul" steps={[{"x": 16.5, "y": 87, "w": 67.0, "h": 5.5, "text": "Alege documentul. Poți alege mai multe și le semnezi împreună."}]} />
 
-<GuideScreenshot src="/img/guide/ipad/ro/sign.png" alt="Adaugă documentul" steps={[{"x": 17, "y": 31.5, "w": 66, "h": 5.5, "text": "Verifică dacă este cardul cu care vrei să semnezi."}, {"x": 22.15, "y": 18.15, "w": 11.61, "h": 1.5, "text": "Verifică numele fiecărui document."}, {"x": 16.5, "y": 87, "w": 67.0, "h": 5.5, "text": "Apasă **Semnează**."}]} />
+<GuideScreenshot src="/img/guide/ipad/ro/sign.png" alt="Adaugă documentul" steps={[{"x": 22.15, "y": 18.15, "w": 11.61, "h": 1.5, "text": "Verifică numele fiecărui document."}, {"x": 17, "y": 31.5, "w": 66, "h": 5.5, "text": "Verifică dacă este cardul cu care vrei să semnezi."}, {"x": 16.5, "y": 87, "w": 67.0, "h": 5.5, "text": "Apasă **Continuă**."}]} />
 
 Poți și să deschizi un fișier în altă aplicație și să-l trimiți către eSemnBun.
 

@@ -564,7 +564,9 @@ button.guide-screenshot-image:focus-visible{outline:3px solid var(--ifm-color-pr
 .guide-needs{margin:1.25rem 0 1.75rem;padding:1rem 1.25rem;border-radius:10px;background:var(--ifm-color-emphasis-100)}
 .guide-needs p{margin:0 0 .4rem}.guide-needs ul{margin:0;padding-left:1.25rem}
 .guide-framed{position:relative;display:inline-block;line-height:0;max-width:100%}
-.guide-framed>img{border-radius:6px}
+/* A number may hang over the edge of the picture. */
+.guide-screenshot-image:has(.guide-framed){overflow:visible}
+.guide-framed>img{border-radius:11px}
 .guide-frame{position:absolute;box-sizing:content-box;transform:translate(-6px,-6px);padding:4px;border:2px solid #b62816;border-radius:8px;box-shadow:0 0 0 2px #fffc;pointer-events:none}
 .guide-frame-number{position:absolute;left:-24px;top:-14px;display:grid;place-items:center;width:24px;height:24px;border-radius:50%;background:#b62816;color:#fff;border:2px solid #fff;box-sizing:border-box;font:700 13px/1 system-ui}
 .guide-frame-number-right{left:auto;right:3px;top:50%;transform:translateY(-50%)}

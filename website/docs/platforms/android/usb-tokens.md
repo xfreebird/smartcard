@@ -25,7 +25,7 @@ Connect the token to the USB port, with an adapter if needed, and choose **Card 
 Android asks for permission to use the token. Choose to allow it.
 
 1. Check the name on the token. Swipe or use the arrow if you connected more than one.
-2. Add the document and choose **Sign**, as with a card.
+2. Add the document and choose **Continue**, as with a card.
 
 Your token works for these tasks:
 
