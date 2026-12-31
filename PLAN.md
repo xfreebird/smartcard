@@ -3227,7 +3227,7 @@ Current 0.2.28 candidate, unpublished. This is a source and acceptance checkpoin
 | Current Mac test build | Available |
 | Current legacy Windows x86/x64 builds | Build successfully |
 | Final cross-platform validation and CI | Incomplete |
-| 0.2.28 release | Authorized by the owner on 31 December 2026 |
+| 0.2.28 release | Published on 31 December 2026 |
 
 Remaining work before release
 
@@ -3394,3 +3394,8 @@ Screens follow [spec/token-pin-change.md](spec/token-pin-change.md) "App screens
 - The owner authorized building and publishing 0.2.28 on every channel and replacing versions that still wait for review. The paused iPad and iPhone screen tests, the `html-minifier-terser` alerts and the older Android test build do not hold it.
 - Release notes in EN/RO/RU now name PDF signing, MPass login and PIN change with ePass2003 and SafeNet tokens, and existing signers shown before signing.
 - App Store status read on 31 December: iOS 0.2.27 is live and macOS 0.2.27 waits for review, so only the macOS review is replaced, after build 228 is processed.
+
+### 2026-12-31 — Publish 0.2.28
+
+- Published [0.2.28](https://github.com/xfreebird/smartcard/releases/tag/v0.2.28) from `d1562d8b` with 14 signed or verified downloads, and regenerated the command-line packages. The website and the desktop update notices move to 0.2.28.
+- Submitted to the App Store (iOS and macOS, replacing the waiting macOS 0.2.27), Google Play production, Huawei (after the owner cancelled the 0.2.27 review) and the Microsoft Store. Evidence, checksums and limits: [release report](docs/reports/release-0.2.28-2026-12-31.md).
