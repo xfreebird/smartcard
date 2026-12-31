@@ -81,7 +81,7 @@ test('feature scenes show the app captures of the page language beside their gui
   resetSite({locale: 'ro', baseUrl: '/preview/'});
   const guide = (device, name) => `/preview/img/guide/${device}/ro/${name}.png?v=${revision}`;
   const nfc = render(jsx(scenes.NfcScene, {}));
-  assert.deepEqual(sources(nfc), ['/preview/img/card.png', guide('iphone', 'batch-current'), guide('iphone', 'success')]);
+  assert.deepEqual(sources(nfc), ['/preview/img/card.png', guide('iphone', 'sign'), guide('iphone', 'success')]);
   const sheet = one(nfc, 'nfc-sheet');
   assert.equal(textOf(sheet), catalog.sceneNfcSheetTitle.ro + catalog.sceneNfcSheetHold.ro + catalog.sceneNfcSheetDone.ro + catalog.sceneNfcSheetCancel.ro);
   assert.deepEqual(nfc.findAll(node => node.type === 'svg' && node.props.viewBox === '0 0 64 64').map(icon => icon.children[0].type), ['rect', 'circle']);
@@ -127,7 +127,7 @@ test('feature, platform and trust pictures carry their texts and links', () => {
   assert.deepEqual(cards.findAll(node => node.type === 'h3').map(textOf), [1, 2, 3, 4, 5, 6].map(n => catalog[`feature${n}`].ru));
   assert.deepEqual(articles.map(article => textOf(article.children.at(-1))), [1, 2, 3, 4, 5, 6].map(n => catalog[`feature${n}Body`].ru));
   assert.equal(new Set(articles.map(article => article.props.style['--tone'])).size, 6);
-  assert.deepEqual(sources(cards), ['saved-cards', 'identity', 'stamp', 'verify', 'browser'].map(name => `/img/guide/iphone/ru/${name}.png?v=${revision}`));
+  assert.deepEqual(sources(cards), ['cards', 'card-details', 'stamp', 'verify', 'browser'].map(name => `/img/guide/iphone/ru/${name}.png?v=${revision}`));
   const shots = all(cards, 'feature-shot');
   assert.ok(shots.length === 6 && shots.every(shot => shot.props['aria-hidden'] === 'true'));
   assert.ok(classes(shots[2]).includes('feature-shot-stamp'));

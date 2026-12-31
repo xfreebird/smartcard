@@ -68,7 +68,7 @@ export function NfcScene() {
   <Picture className="scene-card scene-motion" src={card}/>
   <div className="scene-phone">
    <div className="scene-screen">
-    <Picture src={capture('iphone', 'batch-current')}/>
+    <Picture src={capture('iphone', 'sign')}/>
     <span className="nfc-dim scene-motion"/>
     <div className="nfc-sheet scene-motion">
      <b>{t('sceneNfcSheetTitle')}</b>
@@ -136,7 +136,7 @@ export function AgentScene() {
 
 // Each card shows the part of the iPhone app it talks about; the last one shows the command.
 const cards = [
- ['feature1', 'saved-cards', '#4f6df5'], ['feature2', 'identity', '#8b5cf6'], ['feature3', 'stamp', '#e0891a'],
+ ['feature1', 'cards', '#4f6df5'], ['feature2', 'card-details', '#8b5cf6'], ['feature3', 'stamp', '#e0891a'],
  ['feature4', 'verify', '#16a34a'], ['feature5', 'browser', '#0e9fbf'], ['feature6', null, '#55657a'],
 ];
 const commands = ['esemnbun readers', 'esemnbun sign contract.pdf', 'esemnbun verify contract-semnat.pdf'];
