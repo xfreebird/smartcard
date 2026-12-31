@@ -8,72 +8,93 @@
     1920,
     1200
    ],
-   "sha256": "7e9878d29dde03e04f943b563637488030bf0ce427162455c4916af0fc655134",
-   "sourceCommit": "04b6a6d7b77f7f1e9188165dd898c55c7bc775ed",
+   "sha256": "f0625318f919b9de879b9051867978c69294734d95cd4d210fad7f175982af7f",
+   "sourceCommit": "5fcb41756a948d6575e8f7b659e6aac909364b72",
    "sourceHasLocalChanges": false,
-   "apkSha256": "f6202ea57f72d76986db25e92446ffb51ab8cd5445e000d90767b772fbb69258",
+   "apkSha256": "1bfdfc97f578b8925bfd9071d633e8eac80ee981fea686fd220b81ee67733f23",
    "scenario": "pin-browser",
    "labels": [
     {
      "text": "QSCD PIN",
      "x": 32.81,
-     "y": 36.42,
+     "y": 33.42,
      "w": 7.71,
      "h": 3.5
     },
     {
      "text": "for POPESCU ION",
      "x": 29.69,
-     "y": 41.42,
+     "y": 38.42,
      "w": 40.62,
      "h": 2.5
     },
     {
      "text": "Signature requested by https://msign.gov.md\ncontract.pdf · PDF with timestamp",
      "x": 29.69,
-     "y": 44.92,
+     "y": 41.92,
      "w": 40.62,
      "h": 4.0
     },
     {
+     "text": "••••••",
+     "x": 29.69,
+     "y": 48.42,
+     "w": 40.62,
+     "h": 10.5
+    },
+    {
      "text": "QSCD PIN",
      "x": 29.69,
-     "y": 51.42,
+     "y": 48.42,
      "w": 40.62,
      "h": 10.5
     },
     {
      "text": "QSCD PIN",
      "x": 30.94,
-     "y": 51.42,
+     "y": 48.42,
      "w": 4.48,
      "h": 2.0
     },
     {
      "text": "Show",
      "x": 67.5,
-     "y": 54.42,
+     "y": 51.42,
      "w": 1.88,
      "h": 3.0
     },
     {
      "text": "4–8 digits",
      "x": 30.94,
-     "y": 59.92,
+     "y": 56.92,
      "w": 4.48,
+     "h": 2.0
+    },
+    {
+     "text": "Remember PIN",
+     "x": 29.69,
+     "y": 59.92,
+     "w": 8.96,
+     "h": 3.0
+    },
+    {
+     "text": "Encrypted on this device, opened with your fingerprint or face.",
+     "x": 29.69,
+     "y": 62.92,
+     "w": 27.45,
      "h": 2.0
     },
     {
      "text": "Cancel",
      "x": 59.27,
-     "y": 64.67,
+     "y": 67.67,
      "w": 3.44,
      "h": 2.5
     },
     {
      "text": "Sign",
      "x": 66.15,
-     "y": 64.67,
+     "y": 67.67,
      "w": 2.29,
      "h": 2.5
     }
@@ -1137,17 +1158,17 @@
     1920,
     1200
    ],
-   "sha256": "f2e538756681b6515e4fe2bcf149cba4b00548666c5cf6904625b49e4be37c8e",
-   "sourceCommit": "04b6a6d7b77f7f1e9188165dd898c55c7bc775ed",
+   "sha256": "7ab42c4768e8701e055ee800648b9a99a6aa79f0922e0ca8da6608767065284a",
+   "sourceCommit": "5fcb41756a948d6575e8f7b659e6aac909364b72",
    "sourceHasLocalChanges": false,
-   "apkSha256": "f6202ea57f72d76986db25e92446ffb51ab8cd5445e000d90767b772fbb69258",
+   "apkSha256": "1bfdfc97f578b8925bfd9071d633e8eac80ee981fea686fd220b81ee67733f23",
    "scenario": "card-records",
    "labels": [
     {
-     "text": "Type the code shown on MacBook Air",
-     "x": 34.27,
+     "text": "Type the code shown on Laptop",
+     "x": 36.72,
      "y": 42.42,
-     "w": 31.46,
+     "w": 26.61,
      "h": 4.0
     },
     {
@@ -1418,79 +1439,93 @@
     1920,
     1200
    ],
-   "sha256": "d4261017d74ea3abc2e7908c60f092f7285e266747a79c69182389e165f05dff",
-   "sourceCommit": "04b6a6d7b77f7f1e9188165dd898c55c7bc775ed",
+   "sha256": "64b6fb7ccd7d146f2e78e0e1610b7a67a5029d8c14b5a76ceab7cd4094547e30",
+   "sourceCommit": "5fcb41756a948d6575e8f7b659e6aac909364b72",
    "sourceHasLocalChanges": false,
-   "apkSha256": "f6202ea57f72d76986db25e92446ffb51ab8cd5445e000d90767b772fbb69258",
+   "apkSha256": "1bfdfc97f578b8925bfd9071d633e8eac80ee981fea686fd220b81ee67733f23",
    "scenario": "pin-one",
    "labels": [
     {
      "text": "QSCD PIN",
      "x": 32.81,
-     "y": 36.42,
+     "y": 33.42,
      "w": 7.71,
      "h": 3.5
     },
     {
      "text": "for POPESCU ION",
      "x": 29.69,
-     "y": 41.42,
+     "y": 38.42,
      "w": 40.62,
      "h": 2.5
     },
     {
      "text": "Signature requested by you\ncontract.pdf · PDF with timestamp",
      "x": 29.69,
-     "y": 44.92,
+     "y": 41.92,
      "w": 40.62,
      "h": 4.0
     },
     {
      "text": "••••••",
      "x": 29.69,
-     "y": 51.42,
+     "y": 48.42,
      "w": 40.62,
      "h": 10.5
     },
     {
      "text": "QSCD PIN",
      "x": 29.69,
-     "y": 51.42,
+     "y": 48.42,
      "w": 40.62,
      "h": 10.5
     },
     {
      "text": "QSCD PIN",
      "x": 30.94,
-     "y": 51.42,
+     "y": 48.42,
      "w": 4.48,
      "h": 2.0
     },
     {
      "text": "Show",
      "x": 67.5,
-     "y": 54.42,
+     "y": 51.42,
      "w": 1.88,
      "h": 3.0
     },
     {
      "text": "4–8 digits",
      "x": 30.94,
-     "y": 59.92,
+     "y": 56.92,
      "w": 4.48,
+     "h": 2.0
+    },
+    {
+     "text": "Remember PIN",
+     "x": 29.69,
+     "y": 59.92,
+     "w": 8.96,
+     "h": 3.0
+    },
+    {
+     "text": "Encrypted on this device, opened with your fingerprint or face.",
+     "x": 29.69,
+     "y": 62.92,
+     "w": 27.45,
      "h": 2.0
     },
     {
      "text": "Cancel",
      "x": 59.27,
-     "y": 64.67,
+     "y": 67.67,
      "w": 3.44,
      "h": 2.5
     },
     {
      "text": "Sign",
      "x": 66.15,
-     "y": 64.67,
+     "y": 67.67,
      "w": 2.29,
      "h": 2.5
     }
@@ -4116,72 +4151,93 @@
     1920,
     1200
    ],
-   "sha256": "4fa115e81dea7e25bb47c78208dc1ab1cc4a207e65fe19d9f9f75eb5d5a64fa1",
-   "sourceCommit": "04b6a6d7b77f7f1e9188165dd898c55c7bc775ed",
+   "sha256": "b12feeb2d90a807b86cc6774aa8917f915939f702aaebe829dde21e42b1c5b02",
+   "sourceCommit": "5fcb41756a948d6575e8f7b659e6aac909364b72",
    "sourceHasLocalChanges": false,
-   "apkSha256": "f6202ea57f72d76986db25e92446ffb51ab8cd5445e000d90767b772fbb69258",
+   "apkSha256": "1bfdfc97f578b8925bfd9071d633e8eac80ee981fea686fd220b81ee67733f23",
    "scenario": "pin-browser",
    "labels": [
     {
      "text": "PIN QSCD",
      "x": 32.81,
-     "y": 36.42,
+     "y": 33.42,
      "w": 7.71,
      "h": 3.5
     },
     {
      "text": "pentru POPESCU ION",
      "x": 29.69,
-     "y": 41.42,
+     "y": 38.42,
      "w": 40.62,
      "h": 2.5
     },
     {
      "text": "Semnare solicitată de https://msign.gov.md\ncontract.pdf · PDF cu marcă temporală",
      "x": 29.69,
-     "y": 44.92,
+     "y": 41.92,
      "w": 40.62,
      "h": 4.0
     },
     {
+     "text": "••••••",
+     "x": 29.69,
+     "y": 48.42,
+     "w": 40.62,
+     "h": 10.5
+    },
+    {
      "text": "PIN QSCD",
      "x": 29.69,
-     "y": 51.42,
+     "y": 48.42,
      "w": 40.62,
      "h": 10.5
     },
     {
      "text": "PIN QSCD",
      "x": 30.94,
-     "y": 51.42,
+     "y": 48.42,
      "w": 4.48,
      "h": 2.0
     },
     {
      "text": "Arată",
      "x": 67.5,
-     "y": 54.42,
+     "y": 51.42,
      "w": 1.88,
      "h": 3.0
     },
     {
      "text": "4–8 cifre",
      "x": 30.94,
-     "y": 59.92,
+     "y": 56.92,
      "w": 4.01,
+     "h": 2.0
+    },
+    {
+     "text": "Ține minte PIN-ul",
+     "x": 29.69,
+     "y": 59.92,
+     "w": 10.26,
+     "h": 3.0
+    },
+    {
+     "text": "Criptat pe acest dispozitiv, se deschide cu amprenta sau fața.",
+     "x": 29.69,
+     "y": 62.92,
+     "w": 27.29,
      "h": 2.0
     },
     {
      "text": "Anulează",
      "x": 55.1,
-     "y": 64.67,
+     "y": 67.67,
      "w": 4.64,
      "h": 2.5
     },
     {
      "text": "Semnează",
      "x": 63.18,
-     "y": 64.67,
+     "y": 67.67,
      "w": 5.26,
      "h": 2.5
     }
@@ -5245,17 +5301,17 @@
     1920,
     1200
    ],
-   "sha256": "567f87402e421ae70a3e20f200de85d3d2e0c5626ee7183aa96e04fa69822a4c",
-   "sourceCommit": "04b6a6d7b77f7f1e9188165dd898c55c7bc775ed",
+   "sha256": "c28e5e8a06339915556ab20991b108ae171572cc7c7a94fde45a4c9360205696",
+   "sourceCommit": "5fcb41756a948d6575e8f7b659e6aac909364b72",
    "sourceHasLocalChanges": false,
-   "apkSha256": "f6202ea57f72d76986db25e92446ffb51ab8cd5445e000d90767b772fbb69258",
+   "apkSha256": "1bfdfc97f578b8925bfd9071d633e8eac80ee981fea686fd220b81ee67733f23",
    "scenario": "card-records",
    "labels": [
     {
-     "text": "Tastează codul afișat pe MacBook Air",
-     "x": 34.17,
+     "text": "Tastează codul afișat pe Laptop",
+     "x": 36.61,
      "y": 42.42,
-     "w": 31.67,
+     "w": 26.77,
      "h": 4.0
     },
     {
@@ -5526,79 +5582,93 @@
     1920,
     1200
    ],
-   "sha256": "c20f8e32f9170ca83d1d7741ed724dd0b4548db2dfe5042d64628c87906bc18c",
-   "sourceCommit": "04b6a6d7b77f7f1e9188165dd898c55c7bc775ed",
+   "sha256": "80532f05bdef36133f2788789e75b526d8bddf5c0fa7af18bbdc7b49c24e1428",
+   "sourceCommit": "5fcb41756a948d6575e8f7b659e6aac909364b72",
    "sourceHasLocalChanges": false,
-   "apkSha256": "f6202ea57f72d76986db25e92446ffb51ab8cd5445e000d90767b772fbb69258",
+   "apkSha256": "1bfdfc97f578b8925bfd9071d633e8eac80ee981fea686fd220b81ee67733f23",
    "scenario": "pin-one",
    "labels": [
     {
      "text": "PIN QSCD",
      "x": 32.81,
-     "y": 36.42,
+     "y": 33.42,
      "w": 7.71,
      "h": 3.5
     },
     {
      "text": "pentru POPESCU ION",
      "x": 29.69,
-     "y": 41.42,
+     "y": 38.42,
      "w": 40.62,
      "h": 2.5
     },
     {
      "text": "Semnare solicitată de tine\ncontract.pdf · PDF cu marcă temporală",
      "x": 29.69,
-     "y": 44.92,
+     "y": 41.92,
      "w": 40.62,
      "h": 4.0
     },
     {
      "text": "••••••",
      "x": 29.69,
-     "y": 51.42,
+     "y": 48.42,
      "w": 40.62,
      "h": 10.5
     },
     {
      "text": "PIN QSCD",
      "x": 29.69,
-     "y": 51.42,
+     "y": 48.42,
      "w": 40.62,
      "h": 10.5
     },
     {
      "text": "PIN QSCD",
      "x": 30.94,
-     "y": 51.42,
+     "y": 48.42,
      "w": 4.48,
      "h": 2.0
     },
     {
      "text": "Arată",
      "x": 67.5,
-     "y": 54.42,
+     "y": 51.42,
      "w": 1.88,
      "h": 3.0
     },
     {
      "text": "4–8 cifre",
      "x": 30.94,
-     "y": 59.92,
+     "y": 56.92,
      "w": 4.01,
+     "h": 2.0
+    },
+    {
+     "text": "Ține minte PIN-ul",
+     "x": 29.69,
+     "y": 59.92,
+     "w": 10.26,
+     "h": 3.0
+    },
+    {
+     "text": "Criptat pe acest dispozitiv, se deschide cu amprenta sau fața.",
+     "x": 29.69,
+     "y": 62.92,
+     "w": 27.29,
      "h": 2.0
     },
     {
      "text": "Anulează",
      "x": 55.1,
-     "y": 64.67,
+     "y": 67.67,
      "w": 4.64,
      "h": 2.5
     },
     {
      "text": "Semnează",
      "x": 63.18,
-     "y": 64.67,
+     "y": 67.67,
      "w": 5.26,
      "h": 2.5
     }
@@ -8217,72 +8287,93 @@
     1920,
     1200
    ],
-   "sha256": "dce78353e62e0ebe9be5bd66420d12dbbc14bff016241f93d90eca767963da94",
-   "sourceCommit": "04b6a6d7b77f7f1e9188165dd898c55c7bc775ed",
+   "sha256": "0d621fe3f7f42819ef5d38a91d68770b8eaa59f1830489c5aa80aa32ba3f0044",
+   "sourceCommit": "5fcb41756a948d6575e8f7b659e6aac909364b72",
    "sourceHasLocalChanges": false,
-   "apkSha256": "f6202ea57f72d76986db25e92446ffb51ab8cd5445e000d90767b772fbb69258",
+   "apkSha256": "1bfdfc97f578b8925bfd9071d633e8eac80ee981fea686fd220b81ee67733f23",
    "scenario": "pin-browser",
    "labels": [
     {
      "text": "PIN-код QSCD",
      "x": 32.81,
-     "y": 36.42,
+     "y": 32.42,
      "w": 11.3,
      "h": 3.5
     },
     {
      "text": "для POPESCU ION",
      "x": 29.69,
-     "y": 41.42,
+     "y": 37.42,
      "w": 40.62,
      "h": 2.5
     },
     {
      "text": "Запрос подписи от https://msign.gov.md\ncontract.pdf · PDF с отметкой времени",
      "x": 29.69,
-     "y": 44.92,
+     "y": 40.92,
      "w": 40.62,
      "h": 4.0
     },
     {
+     "text": "••••••",
+     "x": 29.69,
+     "y": 47.42,
+     "w": 40.62,
+     "h": 10.5
+    },
+    {
      "text": "PIN-код QSCD",
      "x": 29.69,
-     "y": 51.42,
+     "y": 47.42,
      "w": 40.62,
      "h": 10.5
     },
     {
      "text": "PIN-код QSCD",
      "x": 30.94,
-     "y": 51.42,
+     "y": 47.42,
      "w": 6.41,
      "h": 2.0
     },
     {
      "text": "Показать",
      "x": 67.5,
-     "y": 54.42,
+     "y": 50.42,
      "w": 1.88,
      "h": 3.0
     },
     {
      "text": "4–8 цифр",
      "x": 30.94,
-     "y": 59.92,
+     "y": 55.92,
      "w": 4.48,
      "h": 2.0
     },
     {
+     "text": "Запомнить PIN-код",
+     "x": 29.69,
+     "y": 58.92,
+     "w": 12.03,
+     "h": 3.0
+    },
+    {
+     "text": "Хранится зашифрованным на этом устройстве, открывается по отпечатку или лицу.",
+     "x": 29.69,
+     "y": 61.92,
+     "w": 35.62,
+     "h": 4.0
+    },
+    {
      "text": "Отмена",
      "x": 55.31,
-     "y": 64.67,
+     "y": 68.67,
      "w": 3.96,
      "h": 2.5
     },
     {
      "text": "Подписать",
      "x": 62.71,
-     "y": 64.67,
+     "y": 68.67,
      "w": 5.73,
      "h": 2.5
     }
@@ -9346,17 +9437,17 @@
     1920,
     1200
    ],
-   "sha256": "1f08ee8463c75858628f31fcbce69c1fd841f598ee3b0a05e9c8b0fcd338f9aa",
-   "sourceCommit": "04b6a6d7b77f7f1e9188165dd898c55c7bc775ed",
+   "sha256": "230af16cb006e2644cc328ee791d186edf2b803c4e86842096494b0f9fee6aa2",
+   "sourceCommit": "5fcb41756a948d6575e8f7b659e6aac909364b72",
    "sourceHasLocalChanges": false,
-   "apkSha256": "f6202ea57f72d76986db25e92446ffb51ab8cd5445e000d90767b772fbb69258",
+   "apkSha256": "1bfdfc97f578b8925bfd9071d633e8eac80ee981fea686fd220b81ee67733f23",
    "scenario": "card-records",
    "labels": [
     {
-     "text": "Введите код, показанный на MacBook Air",
-     "x": 31.82,
+     "text": "Введите код, показанный на Laptop",
+     "x": 34.22,
      "y": 42.42,
-     "w": 36.41,
+     "w": 31.56,
      "h": 4.0
     },
     {
@@ -9627,79 +9718,93 @@
     1920,
     1200
    ],
-   "sha256": "593ff28ee635456486461497cb838984ba80d8585130ebe7cded872b955f50bc",
-   "sourceCommit": "04b6a6d7b77f7f1e9188165dd898c55c7bc775ed",
+   "sha256": "24836f627b015b42a40f1429c0fd2c5a12f08bc406b83782491e0db1c99f47d9",
+   "sourceCommit": "5fcb41756a948d6575e8f7b659e6aac909364b72",
    "sourceHasLocalChanges": false,
-   "apkSha256": "f6202ea57f72d76986db25e92446ffb51ab8cd5445e000d90767b772fbb69258",
+   "apkSha256": "1bfdfc97f578b8925bfd9071d633e8eac80ee981fea686fd220b81ee67733f23",
    "scenario": "pin-one",
    "labels": [
     {
      "text": "PIN-код QSCD",
      "x": 32.81,
-     "y": 36.42,
+     "y": 32.42,
      "w": 11.3,
      "h": 3.5
     },
     {
      "text": "для POPESCU ION",
      "x": 29.69,
-     "y": 41.42,
+     "y": 37.42,
      "w": 40.62,
      "h": 2.5
     },
     {
      "text": "Запрос подписи от вас\ncontract.pdf · PDF с отметкой времени",
      "x": 29.69,
-     "y": 44.92,
+     "y": 40.92,
      "w": 40.62,
      "h": 4.0
     },
     {
      "text": "••••••",
      "x": 29.69,
-     "y": 51.42,
+     "y": 47.42,
      "w": 40.62,
      "h": 10.5
     },
     {
      "text": "PIN-код QSCD",
      "x": 29.69,
-     "y": 51.42,
+     "y": 47.42,
      "w": 40.62,
      "h": 10.5
     },
     {
      "text": "PIN-код QSCD",
      "x": 30.94,
-     "y": 51.42,
+     "y": 47.42,
      "w": 6.41,
      "h": 2.0
     },
     {
      "text": "Показать",
      "x": 67.5,
-     "y": 54.42,
+     "y": 50.42,
      "w": 1.88,
      "h": 3.0
     },
     {
      "text": "4–8 цифр",
      "x": 30.94,
-     "y": 59.92,
+     "y": 55.92,
      "w": 4.48,
      "h": 2.0
     },
     {
+     "text": "Запомнить PIN-код",
+     "x": 29.69,
+     "y": 58.92,
+     "w": 12.03,
+     "h": 3.0
+    },
+    {
+     "text": "Хранится зашифрованным на этом устройстве, открывается по отпечатку или лицу.",
+     "x": 29.69,
+     "y": 61.92,
+     "w": 35.62,
+     "h": 4.0
+    },
+    {
      "text": "Отмена",
      "x": 55.31,
-     "y": 64.67,
+     "y": 68.67,
      "w": 3.96,
      "h": 2.5
     },
     {
      "text": "Подписать",
      "x": 62.71,
-     "y": 64.67,
+     "y": 68.67,
      "w": 5.73,
      "h": 2.5
     }
