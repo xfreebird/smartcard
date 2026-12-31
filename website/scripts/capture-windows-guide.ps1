@@ -76,7 +76,7 @@ public static class GuideDesktop {
                     [GuideDesktop]::SetForegroundWindow([IntPtr]$info.Window) | Out-Null
                     Start-Sleep -Milliseconds 900
                 }
-                if ($scene -in 'pin', 'pin-change') {
+                if ($scene -in 'pin', 'browser-consent', 'pin-change') {
                     # The End key puts the text cursor behind the typed dots.
                     [GuideDesktop]::keybd_event(0x23, 0, 1, [IntPtr]::Zero); [GuideDesktop]::keybd_event(0x23, 0, 3, [IntPtr]::Zero)
                     Start-Sleep -Milliseconds 500

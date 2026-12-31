@@ -1,7 +1,7 @@
 {
  "asset": "windows",
- "date": "2026-12-31",
- "sourceCommit": "d081e8a601d551b7343e557d887b4300c49b274d",
+ "date": "2027-01-01",
+ "sourceCommit": "0a8cb255a45544c2c04d5f6411c657cdcdcfa774",
  "build": "Windows 11 ARM64 test VM, WinUI 3 app, Debug, .0. -->\n    ",
  "fixture": "Fictional people and sample documents, isolated settings, no card, token, PIN, account or website.",
  "labelUnits": "percent of the picture: x, y, width, height",
@@ -3629,7 +3629,7 @@
     964,
     809
    ],
-   "sha256": "3afee9d27423498a6bf8faede1bc5eff0c7b3d360da125a53b97f80c8904d9a3",
+   "sha256": "a61b189208e7c1ee24f7dd5013fc987a84607524267627689b71aaf270f3dd91",
    "labels": [
     {
      "text": "POPESCU ION",
@@ -3676,14 +3676,14 @@
     {
      "text": "Show",
      "x": 81.33,
-     "y": 61.8,
+     "y": 61.68,
      "width": 6.99,
      "height": 4.6
     },
     {
      "text": "Remember PIN (Windows Hello)",
      "x": 11.83,
-     "y": 75.28,
+     "y": 75.15,
      "width": 41.14,
      "height": 4.6
     },
@@ -9126,7 +9126,7 @@
     964,
     809
    ],
-   "sha256": "b2d9d729b074e3bcc817dc50a920ed0bfef9ac1ec1af5478ee3c95b6e41e7dbf",
+   "sha256": "8f719df77ced60a7b8def376ecf9dcb69fb5bb8c8c4489eeff0259398518e688",
    "labels": [
     {
      "text": "POPESCU ION",
@@ -9173,14 +9173,14 @@
     {
      "text": "Arată",
      "x": 81.43,
-     "y": 61.8,
+     "y": 61.68,
      "width": 6.82,
      "height": 4.6
     },
     {
      "text": "Ține minte PIN-ul (Windows Hello)",
      "x": 11.83,
-     "y": 75.28,
+     "y": 75.15,
      "width": 44.25,
      "height": 4.6
     },
@@ -14616,7 +14616,7 @@
     964,
     809
    ],
-   "sha256": "106f835059fbed34e1019caf736dc8e2dfa361dafd010d1cf04798944b14f3af",
+   "sha256": "0eeb52f2c43b873d7dff7c368d6224a2ad974c447407e7a063cb75bdf364384c",
    "labels": [
     {
      "text": "POPESCU ION",
@@ -14663,14 +14663,14 @@
     {
      "text": "Показать",
      "x": 78.84,
-     "y": 61.8,
+     "y": 61.68,
      "width": 12.12,
      "height": 4.6
     },
     {
      "text": "Запомнить PIN-код (Windows Hello)",
      "x": 11.83,
-     "y": 75.28,
+     "y": 75.15,
      "width": 47.58,
      "height": 4.6
     },

@@ -48,6 +48,8 @@ def patched_copy(target):
     shutil.copy(Path(__file__).with_name("Windows7GuideCapture.cs"), legacy / "FrameworkSmoke/GuideCapture.cs")
     patch(legacy / "FrameworkSmoke/Program.cs",
           ('if (args.Length == 1 && args[0] == "--preview")', 'if (args.Length >= 4 && args[0] == "--guide") return TakeGuide(args);\n        if (args.Length == 1 && args[0] == "--preview")'))
+    # The fictional holders got their cards before the date of the fictional signatures.
+    patch(legacy / "FrameworkSmoke/Pdf.cs", ("DateTime.UtcNow.AddDays(-1)", "DateTime.UtcNow.AddDays(holder == null ? -1 : -195)"))
     # The words and the enabled button of real use; the harness window otherwise says that it is a demonstration.
     patch(legacy / "App/Pages/BrowserPage.cs", ("go.IsEnabled = !_preview;", "go.IsEnabled = true;"), ("var note = _preview ?", "var note = false ?"))
     # The result of a fictional signature. The page that shows it is the real one.
@@ -97,8 +99,12 @@ def main():
     elif args.step == "fetch":
         fetch(args.results)
     else:
-        install("windows7", WORK / "raw", args.languages, args.scenes)
-        record("windows7", "Windows 7 SP1 x64 test guest, .NET Framework app, Debug build", WORK / "raw")
+        # The question before a file is deleted is a box of Windows itself: its buttons speak the guest's language, English.
+        for language in args.languages:
+            install("windows7", WORK / "raw", [language], [s for s in args.scenes if s != "protect-remove" or language == "en"])
+        record("windows7", "Windows 7 SP1 x64 test guest, .NET Framework app, Debug build", WORK / "raw", {
+            "details": "The Windows 7 app has no page with the details of a saved document.",
+            "protect-remove": "Only in English: Windows draws this question, and the guest has English buttons."})
 
 
 if __name__ == "__main__":

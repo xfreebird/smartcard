@@ -51,7 +51,13 @@ def patched_copy(target):
           ("    var isDemo: Bool { demo != nil }", "    var isDemo: Bool { demo != nil }\n    var showsDemo: Bool { false }"),
           ("var bridgeState: BridgeState { bridge.state }", "var bridgeState: BridgeState { .running }"),
           ("        #endif\n        return !isDemo\n    }", "        #endif\n        return true\n    }"),
-          ("activity = resolvedActivityStore", "activity = resolvedActivityStore"))
+          ("let reports = verifier.verify(url, companions: companions)\n            onMain { completion(FileManager",
+           "let reports = GuideCapture.scene == nil ? verifier.verify(url, companions: companions) : [GuideCapture.report(valid: true)]\n"
+           "            onMain { completion(FileManager"))
+    core = target / "swift/MoldSignKit/Sources/MoldSignKit"
+    # The fictional certificate and document name the demo.
+    patch(core / "Services/SigningService.swift", ("organization = subjectDER.flatMap(X509Name.organization)", "organization = nil"))
+    patch(core / "Card/IdentityDocument.swift", ('"TEST-%02d"', '"20000000000%02d"'))
 
     preview = app / "Presentation/Preview"
     patch(preview / "DemoMode.swift",
