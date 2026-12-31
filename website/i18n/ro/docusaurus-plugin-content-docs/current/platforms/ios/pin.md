@@ -28,7 +28,7 @@ Semnează fără să scrii PIN-ul de fiecare dată sau schimbă PIN-ul cardului 
 ## Salvează PIN-ul pe acest dispozitiv
 Când semnezi, activează **Ține minte PIN-ul** înainte să confirmi. Data viitoare confirmi cu amprenta, fața sau parola dispozitivului.
 
-<GuideScreenshot src="/img/guide/iphone/ro/pin.png" alt="Salvează PIN-ul pe acest dispozitiv" steps={[{"x": 5.05, "y": 41.42, "w": 32.81, "h": 1.91, "text": "Păstrează PIN-ul pe acest dispozitiv, protejat."}]} />
+<GuideScreenshot src="/img/guide/iphone/ro/pin.png" alt="Salvează PIN-ul pe acest dispozitiv" steps={[{"x": 5, "y": 41.34, "w": 32.91, "h": 1.98, "text": "Păstrează PIN-ul pe acest dispozitiv, protejat."}]} />
 
 Salvarea PIN-ului aici nu îl schimbă pe card. Îl poți șterge oricând din [cardurile salvate](./saved-cards.md) sau din setările tokenurilor USB.
 

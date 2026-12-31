@@ -24,7 +24,9 @@ Vezi cine a semnat documentul, când și dacă a fost modificat după aceea.
 
 <GuideAnimation src="/img/guide/macos/ro/verify.gif" alt="Vezi cine a semnat documentul, când și dacă a fost modificat după aceea." />
 
-<GuideScreenshot src="/img/guide/macos/ro/verify.png" alt="Verifică un document semnat" steps={[{"x": 1.2, "y": 13.8, "w": 16.4, "h": 3.7, "text": "Deschide **Verifică**."}, {"text": "Alege documentul semnat."}, {"x": 30.6, "y": 26.8, "w": 30.0, "h": 7.6, "text": "Citește rezultatul."}, {"x": 30.8, "y": 35.1, "w": 57.2, "h": 8.6, "text": "Deschide un semnatar ca să vezi detaliile."}]} />
+<GuideScreenshot src="/img/guide/macos/ro/verify-empty.png" alt="Verifică un document semnat" steps={[{"x": 1.2, "y": 13.8, "w": 16.4, "h": 3.7, "text": "Deschide **Verifică**."}, {"x": 55.51, "y": 26.22, "w": 7.88, "h": 2.22, "text": "Alege documentul semnat."}]} />
+
+<GuideScreenshot src="/img/guide/macos/ro/verify.png" alt="Verifică un document semnat" steps={[{"x": 30.6, "y": 26.8, "w": 30.0, "h": 7.6, "text": "Citește rezultatul."}, {"x": 30.8, "y": 35.1, "w": 57.2, "h": 8.6, "text": "Deschide un semnatar ca să vezi detaliile."}]} />
 
 ## Ce înseamnă rezultatul
 | Rezultat | Ce înseamnă | Ce faci |

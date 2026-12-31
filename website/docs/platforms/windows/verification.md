@@ -21,7 +21,10 @@ See who signed a document, when, and whether it was changed afterwards.
 
 </div>
 
-<GuideScreenshot src="/img/guide/windows/en/verify.png" alt="Check a signed document" steps={[{"text": "Open **Verify**."}, {"text": "Choose the signed document."}, {"text": "Read the result."}, {"text": "Open a signer to see the details."}]} />
+1. Open **Verify**.
+2. Choose the signed document.
+
+<GuideScreenshot src="/img/guide/windows/en/verify.png" alt="Check a signed document" steps={[{"text": "Read the result."}, {"text": "Open a signer to see the details."}]} />
 
 ## What the result means
 | Result | What it means | What to do |

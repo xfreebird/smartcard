@@ -221,9 +221,10 @@ title: Verifică un document semnat
 desc: Vezi cine a semnat documentul, când și dacă a fost modificat după aceea.
 need: Fișierul semnat. Nu ai nevoie de card, PIN sau internet
 anim: verify
-@shot verify
+@shot verify-empty
 {Verify} | Deschide **{Verify}**.
-{Choose files…|Choose another document|Choose a file|Choose file|Verify another file} | Alege documentul semnat.
+{Choose files…|Choose a document|Choose a file|Choose file|Add files} | Alege documentul semnat.
+@shot verify
 #verdict | Citește rezultatul.
 #signer | Deschide un semnatar ca să vezi detaliile.
 

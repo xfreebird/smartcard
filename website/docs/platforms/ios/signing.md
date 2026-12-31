@@ -38,7 +38,7 @@ You can also open a file in another app and share it to eSemnBun.
 
 ## Enter the PIN
 
-<GuideScreenshot src="/img/guide/iphone/en/pin.png" alt="Enter the PIN" steps={[{"x": 14.18, "y": 17.52, "w": 24.03, "h": 1.9, "text": "Check the document one last time."}, {"x": 4.5, "y": 30, "w": 91.0, "h": 6.5, "text": "Enter your signing PIN. It is not the password of your device."}, {"x": 78.76, "y": 59.32, "w": 13.46, "h": 4.03, "text": "Choose **Sign**."}]} />
+<GuideScreenshot src="/img/guide/iphone/en/pin.png" alt="Enter the PIN" steps={[{"x": 14.18, "y": 17.52, "w": 24.03, "h": 1.9, "text": "Check the document one last time."}, {"x": 4.5, "y": 30, "w": 91.0, "h": 6.5, "text": "Enter your signing PIN. It is not the password of your device."}, {"x": 78.28, "y": 59.46, "w": 14.04, "h": 3.93, "text": "Choose **Sign**."}]} />
 
 With **NFC**, hold the card flat against the phone when asked and keep it still until the scan ends. One scan signs all the documents.
 > **Stop after a wrong PIN.** Three wrong attempts in a row block the card. The app never tries again on its own.

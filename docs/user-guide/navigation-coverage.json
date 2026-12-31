@@ -1,7 +1,7 @@
 {
   "overviews": 33,
   "taskPages": 429,
-  "panels": 507,
+  "panels": 516,
   "coverage": [
     {
       "platform": "macos-cli",
@@ -79,63 +79,63 @@
       "platform": "macos",
       "locale": "en",
       "topics": 14,
-      "panels": 30,
+      "panels": 31,
       "redirects": 32
     },
     {
       "platform": "macos",
       "locale": "ro",
       "topics": 14,
-      "panels": 30,
+      "panels": 31,
       "redirects": 32
     },
     {
       "platform": "macos",
       "locale": "ru",
       "topics": 14,
-      "panels": 30,
+      "panels": 31,
       "redirects": 32
     },
     {
       "platform": "ios",
       "locale": "en",
       "topics": 14,
-      "panels": 27,
+      "panels": 28,
       "redirects": 22
     },
     {
       "platform": "ios",
       "locale": "ro",
       "topics": 14,
-      "panels": 27,
+      "panels": 28,
       "redirects": 22
     },
     {
       "platform": "ios",
       "locale": "ru",
       "topics": 14,
-      "panels": 27,
+      "panels": 28,
       "redirects": 22
     },
     {
       "platform": "ipad",
       "locale": "en",
       "topics": 14,
-      "panels": 27,
+      "panels": 28,
       "redirects": 21
     },
     {
       "platform": "ipad",
       "locale": "ro",
       "topics": 14,
-      "panels": 27,
+      "panels": 28,
       "redirects": 21
     },
     {
       "platform": "ipad",
       "locale": "ru",
       "topics": 14,
-      "panels": 27,
+      "panels": 28,
       "redirects": 21
     },
     {

@@ -221,9 +221,10 @@ title: Проверьте подписанный документ
 desc: Узнайте, кто и когда подписал документ и не изменили ли его потом.
 need: Подписанный файл. Карта, PIN и интернет не нужны
 anim: verify
-@shot verify
+@shot verify-empty
 {Verify} | Откройте **{Verify}**.
-{Choose files…|Choose another document|Choose a file|Choose file|Verify another file} | Выберите подписанный документ.
+{Choose files…|Choose a document|Choose a file|Choose file|Add files} | Выберите подписанный документ.
+@shot verify
 #verdict | Прочитайте результат.
 #signer | Откройте подписавшего, чтобы увидеть подробности.
 

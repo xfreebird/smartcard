@@ -24,7 +24,9 @@ See who signed a document, when, and whether it was changed afterwards.
 
 <GuideAnimation src="/img/guide/iphone/en/verify.gif" alt="See who signed a document, when, and whether it was changed afterwards." />
 
-<GuideScreenshot src="/img/guide/iphone/en/verify.png" alt="Check a signed document" steps={[{"x": 24, "y": 90.8, "w": 20, "h": 6.4, "text": "Open **Verify**."}, {"x": 6, "y": 82, "w": 88, "h": 7, "text": "Choose the signed document."}, {"x": 11, "y": 22, "w": 78, "h": 8, "text": "Read the result."}, {"x": 11, "y": 33, "w": 78, "h": 9, "text": "Open a signer to see the details."}]} />
+<GuideScreenshot src="/img/guide/iphone/en/verify-empty.png" alt="Check a signed document" steps={[{"x": 24, "y": 90.8, "w": 20, "h": 6.4, "text": "Open **Verify**."}, {"x": 6, "y": 82, "w": 88, "h": 7, "text": "Choose the signed document."}]} />
+
+<GuideScreenshot src="/img/guide/iphone/en/verify.png" alt="Check a signed document" steps={[{"x": 11, "y": 22, "w": 78, "h": 8, "text": "Read the result."}, {"x": 11, "y": 33, "w": 78, "h": 9, "text": "Open a signer to see the details."}]} />
 
 ## What the result means
 | Result | What it means | What to do |

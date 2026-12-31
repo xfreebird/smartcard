@@ -22,8 +22,9 @@ Vezi cine a semnat documentul, când și dacă a fost modificat după aceea.
 
 1. Deschide **Verifică**.
 2. Alege documentul semnat.
-3. Citește rezultatul.
-4. Deschide un semnatar ca să vezi detaliile.
+
+1. Citește rezultatul.
+2. Deschide un semnatar ca să vezi detaliile.
 
 ## Ce înseamnă rezultatul
 | Rezultat | Ce înseamnă | Ce faci |

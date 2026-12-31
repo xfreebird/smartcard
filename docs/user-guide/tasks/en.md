@@ -221,9 +221,10 @@ title: Check a signed document
 desc: See who signed a document, when, and whether it was changed afterwards.
 need: The signed file. No card, PIN or internet connection
 anim: verify
-@shot verify
+@shot verify-empty
 {Verify} | Open **{Verify}**.
-{Choose files…|Choose another document|Choose a file|Choose file|Verify another file} | Choose the signed document.
+{Choose files…|Choose a document|Choose a file|Choose file|Add files} | Choose the signed document.
+@shot verify
 #verdict | Read the result.
 #signer | Open a signer to see the details.
 

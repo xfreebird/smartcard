@@ -22,8 +22,9 @@ See who signed a document, when, and whether it was changed afterwards.
 
 1. Open **Verify**.
 2. Choose the signed document.
-3. Read the result.
-4. Open a signer to see the details.
+
+1. Read the result.
+2. Open a signer to see the details.
 
 ## What the result means
 | Result | What it means | What to do |

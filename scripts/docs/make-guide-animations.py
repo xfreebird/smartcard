@@ -18,7 +18,7 @@ CHOOSE = '{Choose files…|Choose a document|Add files}'
 STORIES = {  # scene, the place that is pressed (or None), seconds
     'sign': [('sign-empty', CHOOSE, 1.6), ('sign', '#sign-button', 1.8), ('pin', '#pin-sign', 1.6),
              ('progress', None, 1.2), ('success', None, 3)],
-    'verify': [('verify-empty', '{Choose files…|Choose a file|Choose file|Verify another file}', 1.6),
+    'verify': [('verify-empty', '{Choose files…|Choose a document|Choose a file|Choose file|Add files}', 1.6),
                ('verify', '#signer', 2.2), ('verify-details', None, 3)],
     'pin': [('pin-change', '#pin-change-button', 2.6), ('pin-changed', None, 3)],
     'phone': [('phone-scan', None, 2.2), ('phone-code', None, 2.2), ('sign-phone', None, 2.6)],
@@ -57,7 +57,7 @@ def place(picture, size, under):
 def animate(asset, lang, name, callouts):
     folder = IMAGES / asset / lang
     story = [step for step in STORIES[name] if (folder / f'{step[0]}.png').exists()]
-    if len(story) < 2:
+    if len(story) < 2 or (name == 'phone' and story[-1][0] != 'sign-phone'):  # Phones have no page about it.
         return None
     pictures = {scene: Image.open(folder / f'{scene}.png').convert('RGB') for scene, _, _ in story}
     main = next((folder / f'{scene}.png' for scene in ('sign', 'verify') if (folder / f'{scene}.png').exists()

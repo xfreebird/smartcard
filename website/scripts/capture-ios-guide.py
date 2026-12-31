@@ -91,6 +91,8 @@ def build(work, jobs):
           ("        let names = unavailable ?", "        if !unavailable, !xml { return GuideCapture.documents(in: directory) }\n"
            "        let names = unavailable ?"),
           ("ok: true,\n            fileURL: $0", "ok: true,\n            date: GuideCapture.signedAt, fileURL: $0"))
+    # A typed PIN (made up, shown as dots), so the Sign button is active.
+    patch(shared / "Screens/AuthSheets.swift", ("@State private var pin = L10n.text(.ui_)", '@State private var pin = "000000"'))
     patch(shared / "Screens/ChangePINView.swift", ('repeated = preview == .typed ? "8765" : new', "repeated = new"))
     patch(ios / "PhoneSigner/PhoneSignerPhone.swift", ('"MacBook Air"', '"Laptop"'))
     patch(ios / "PhoneSigner/ComputerSigningViews.swift", (".disabled(!model.canReadCardDetails || model.demoMode)", ""))

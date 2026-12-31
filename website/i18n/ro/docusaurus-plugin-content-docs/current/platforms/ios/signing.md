@@ -38,7 +38,7 @@ Poți și să deschizi un fișier în altă aplicație și să-l trimiți către
 
 ## Introdu PIN-ul
 
-<GuideScreenshot src="/img/guide/iphone/ro/pin.png" alt="Introdu PIN-ul" steps={[{"x": 14.19, "y": 17.54, "w": 24.02, "h": 1.86, "text": "Verifică încă o dată documentul."}, {"x": 4.5, "y": 30, "w": 91.0, "h": 6.5, "text": "Introdu PIN-ul de semnare. Nu este parola dispozitivului."}, {"x": 66.75, "y": 59.4, "w": 25.18, "h": 3.87, "text": "Apasă **Semnează**."}]} />
+<GuideScreenshot src="/img/guide/iphone/ro/pin.png" alt="Introdu PIN-ul" steps={[{"x": 14.19, "y": 17.54, "w": 24.02, "h": 1.86, "text": "Verifică încă o dată documentul."}, {"x": 4.5, "y": 30, "w": 91.0, "h": 6.5, "text": "Introdu PIN-ul de semnare. Nu este parola dispozitivului."}, {"x": 66.45, "y": 59.16, "w": 25.78, "h": 4.05, "text": "Apasă **Semnează**."}]} />
 
 Cu **NFC**, lipește cardul de telefon când ți se cere și ține-l nemișcat până se termină citirea. O singură citire semnează toate documentele.
 > **Oprește-te după un PIN greșit.** Trei încercări greșite la rând blochează cardul. Aplicația nu încearcă niciodată din nou singură.

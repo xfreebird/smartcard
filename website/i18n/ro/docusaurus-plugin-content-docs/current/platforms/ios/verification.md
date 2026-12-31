@@ -24,7 +24,9 @@ Vezi cine a semnat documentul, când și dacă a fost modificat după aceea.
 
 <GuideAnimation src="/img/guide/iphone/ro/verify.gif" alt="Vezi cine a semnat documentul, când și dacă a fost modificat după aceea." />
 
-<GuideScreenshot src="/img/guide/iphone/ro/verify.png" alt="Verifică un document semnat" steps={[{"x": 24, "y": 90.8, "w": 20, "h": 6.4, "text": "Deschide **Verifică**."}, {"x": 6, "y": 82, "w": 88, "h": 7, "text": "Alege documentul semnat."}, {"x": 11, "y": 22, "w": 78, "h": 8, "text": "Citește rezultatul."}, {"x": 11, "y": 33, "w": 78, "h": 9, "text": "Deschide un semnatar ca să vezi detaliile."}]} />
+<GuideScreenshot src="/img/guide/iphone/ro/verify-empty.png" alt="Verifică un document semnat" steps={[{"x": 24, "y": 90.8, "w": 20, "h": 6.4, "text": "Deschide **Verifică**."}, {"x": 6, "y": 82, "w": 88, "h": 7, "text": "Alege documentul semnat."}]} />
+
+<GuideScreenshot src="/img/guide/iphone/ro/verify.png" alt="Verifică un document semnat" steps={[{"x": 11, "y": 22, "w": 78, "h": 8, "text": "Citește rezultatul."}, {"x": 11, "y": 33, "w": 78, "h": 9, "text": "Deschide un semnatar ca să vezi detaliile."}]} />
 
 ## Ce înseamnă rezultatul
 | Rezultat | Ce înseamnă | Ce faci |

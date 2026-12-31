@@ -21,7 +21,10 @@ import GuideScreenshot from '@site/src/components/GuideScreenshot';
 
 </div>
 
-<GuideScreenshot src="/img/guide/android-tablet/ru/verify.png" alt="Проверьте подписанный документ" steps={[{"text": "Откройте **Проверить**."}, {"text": "Выберите подписанный документ."}, {"text": "Прочитайте результат."}, {"text": "Откройте подписавшего, чтобы увидеть подробности."}]} />
+1. Откройте **Проверить**.
+2. Выберите подписанный документ.
+
+<GuideScreenshot src="/img/guide/android-tablet/ru/verify.png" alt="Проверьте подписанный документ" steps={[{"text": "Прочитайте результат."}, {"text": "Откройте подписавшего, чтобы увидеть подробности."}]} />
 
 ## Что означает результат
 | Результат | Что это значит | Что делать |
