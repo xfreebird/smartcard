@@ -7,6 +7,7 @@ pagination_prev: "platforms/windows"
 pagination_next: "platforms/windows/signing"
 ---
 
+import GuideScreenshot from '@site/src/components/GuideScreenshot';
 
 # Pregătește-te să semnezi
 
@@ -27,10 +28,9 @@ Instalează eSemnBun, conectează cardul sau tokenul și verifică dacă este re
 ## Conectează cardul
 Conectează cititorul și introdu cardul cu cipul înainte. Tokenul USB se pune direct în calculator. În acest moment nu ți se cere PIN-ul.
 
-1. Deschide **Semnează**.
+<GuideScreenshot src="/img/guide/windows/ro/connect.png" alt="Conectează cardul" steps={[{"x": 0.5, "y": 10.9, "w": 16.6, "h": 4.6, "text": "Deschide **Semnează**."}]} />
 
-1. Verifică numele de pe card. Punctul verde arată că poți semna.
-2. Alege primul document.
+<GuideScreenshot src="/img/guide/windows/ro/sign-empty.png" alt="Conectează cardul" steps={[{"x": 43.3, "y": 18.8, "w": 30.6, "h": 28.4, "text": "Verifică numele de pe card. Punctul verde arată că poți semna."}, {"x": 55.23, "y": 72.56, "w": 6.98, "h": 1.74, "text": "Alege primul document."}]} />
 
 > **Nu ai cititor?** Telefonul poate citi cardul în locul lui. Vezi [Semnează cu telefonul](./phone.md).
 Mai departe: [Semnează un document](./signing.md).

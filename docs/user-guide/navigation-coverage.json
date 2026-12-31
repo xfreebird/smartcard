@@ -1,7 +1,7 @@
 {
   "overviews": 33,
   "taskPages": 429,
-  "panels": 612,
+  "panels": 678,
   "coverage": [
     {
       "platform": "macos-cli",
@@ -184,21 +184,21 @@
       "platform": "windows",
       "locale": "en",
       "topics": 14,
-      "panels": 10,
+      "panels": 32,
       "redirects": 13
     },
     {
       "platform": "windows",
       "locale": "ro",
       "topics": 14,
-      "panels": 10,
+      "panels": 32,
       "redirects": 13
     },
     {
       "platform": "windows",
       "locale": "ru",
       "topics": 14,
-      "panels": 10,
+      "panels": 32,
       "redirects": 13
     },
     {

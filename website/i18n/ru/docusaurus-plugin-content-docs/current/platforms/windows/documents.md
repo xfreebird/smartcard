@@ -21,7 +21,7 @@ import GuideScreenshot from '@site/src/components/GuideScreenshot';
 
 </div>
 
-<GuideScreenshot src="/img/guide/windows/ru/documents.png" alt="Найдите и отправьте подписанные документы" steps={[{"text": "Откройте **Документы**."}, {"text": "Выберите документ, чтобы увидеть подписи, открыть его или отправить."}]} />
+<GuideScreenshot src="/img/guide/windows/ru/documents.png" alt="Найдите и отправьте подписанные документы" steps={[{"x": 0.5, "y": 20.2, "w": 16.6, "h": 4.6, "text": "Откройте **Документы**."}, {"x": 19.6, "y": 21.2, "w": 77.5, "h": 5.9, "text": "Выберите документ, чтобы увидеть подписи, открыть его или отправить."}]} />
 
 <GuideScreenshot src="/img/guide/windows/ru/details.png" alt="Найдите и отправьте подписанные документы" steps={[]} />
 

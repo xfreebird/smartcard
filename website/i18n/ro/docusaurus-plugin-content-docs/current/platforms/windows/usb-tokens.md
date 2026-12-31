@@ -7,6 +7,7 @@ pagination_prev: "platforms/windows/signing"
 pagination_next: "platforms/windows/phone"
 ---
 
+import GuideScreenshot from '@site/src/components/GuideScreenshot';
 
 # Semnează cu un token USB
 
@@ -21,8 +22,7 @@ Folosește ePass2003 sau SafeNet eToken ca să semnezi documente și să intri p
 
 </div>
 
-1. Verifică numele de pe token. Dacă ai conectat mai multe, treci de la unul la altul cu săgeata sau glisând.
-2. Adaugă documentul și apasă **Semnează**, la fel ca în cazul cardului.
+<GuideScreenshot src="/img/guide/windows/ro/sign-token.png" alt="Semnează cu un token USB" steps={[{"x": 43.3, "y": 18.8, "w": 30.6, "h": 28.4, "text": "Verifică numele de pe token. Dacă ai conectat mai multe, treci de la unul la altul cu săgeata sau glisând."}, {"x": 82.8, "y": 93.8, "w": 14.8, "h": 4.8, "text": "Adaugă documentul și apasă **Semnează**, la fel ca în cazul cardului."}]} />
 
 Cu tokenul poți:
 
@@ -35,4 +35,4 @@ Cu tokenul poți:
 2. Scoate tokenul, așteaptă câteva secunde și conectează-l din nou.
 3. Verifică dacă modelul este în lista de [dispozitive acceptate](/devices/). Două tokenuri cu același nume pot funcționa diferit.
 
-1. Activează tokenurile USB.
+<GuideScreenshot src="/img/guide/windows/ro/tokens.png" alt="Tokenul nu apare" steps={[{"x": 25.7, "y": 19.2, "w": 12.0, "h": 8.0, "text": "Activează tokenurile USB."}]} />

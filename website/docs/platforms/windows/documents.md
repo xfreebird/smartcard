@@ -21,7 +21,7 @@ Open, share or check again the documents you signed.
 
 </div>
 
-<GuideScreenshot src="/img/guide/windows/en/documents.png" alt="Find and send signed documents" steps={[{"text": "Open **Documents**."}, {"text": "Choose a document to see its signatures, open it or send it."}]} />
+<GuideScreenshot src="/img/guide/windows/en/documents.png" alt="Find and send signed documents" steps={[{"x": 0.5, "y": 20.2, "w": 16.6, "h": 4.6, "text": "Open **Documents**."}, {"x": 19.6, "y": 21.2, "w": 77.5, "h": 5.9, "text": "Choose a document to see its signatures, open it or send it."}]} />
 
 <GuideScreenshot src="/img/guide/windows/en/details.png" alt="Find and send signed documents" steps={[]} />
 

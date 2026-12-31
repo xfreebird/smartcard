@@ -1668,5 +1668,353 @@
     ]
    }
   }
+ },
+ "windows/connect": {
+  "{Sign|Sign documents}": {
+   "box": [
+    0.5,
+    10.9,
+    16.6,
+    4.6
+   ]
+  }
+ },
+ "windows/sign-empty": {
+  "#card": {
+   "box": [
+    43.3,
+    18.8,
+    30.6,
+    28.4
+   ]
+  }
+ },
+ "windows/sign": {
+  "#card": {
+   "box": [
+    43.3,
+    18.8,
+    30.6,
+    28.4
+   ]
+  },
+  "#sign-button": {
+   "box": [
+    82.8,
+    93.8,
+    14.8,
+    4.8
+   ]
+  }
+ },
+ "windows/sign-token": {
+  "#card": {
+   "box": [
+    43.3,
+    18.8,
+    30.6,
+    28.4
+   ]
+  },
+  "#sign-button": {
+   "box": [
+    82.8,
+    93.8,
+    14.8,
+    4.8
+   ]
+  }
+ },
+ "windows/sign-signers": {
+  "#signers": {
+   "box": [
+    19.8,
+    70,
+    77.6,
+    15
+   ]
+  }
+ },
+ "windows/sign-phone": {
+  "#phone-status": {
+   "box": [
+    47,
+    18.3,
+    23.2,
+    25.5
+   ]
+  }
+ },
+ "windows/success": {
+  "#share": {
+   "box": [
+    68.7,
+    21.8,
+    27.8,
+    5
+   ],
+   "ru": {
+    "box": [
+     65.8,
+     21.8,
+     30.7,
+     5
+    ]
+   }
+  }
+ },
+ "windows/verify": {
+  "#verdict": {
+   "box": [
+    19.6,
+    37.6,
+    40,
+    5.6
+   ]
+  },
+  "#signer": {
+   "box": [
+    19.8,
+    52.4,
+    77.4,
+    28.2
+   ]
+  }
+ },
+ "windows/verify-invalid": {
+  "#verdict": {
+   "box": [
+    19.6,
+    37.6,
+    40,
+    5.6
+   ]
+  }
+ },
+ "windows/verify-empty": {
+  "{Verify}": {
+   "box": [
+    0.5,
+    15.6,
+    16.6,
+    4.6
+   ]
+  }
+ },
+ "windows/documents": {
+  "{Documents|Files}": {
+   "box": [
+    0.5,
+    20.2,
+    16.6,
+    4.6
+   ]
+  },
+  "#first-document": {
+   "box": [
+    19.6,
+    21.2,
+    77.5,
+    5.9
+   ]
+  }
+ },
+ "windows/browser": {
+  "{Browser}": {
+   "box": [
+    0.5,
+    24.8,
+    16.6,
+    4.6
+   ]
+  },
+  "MPass": {
+   "box": [
+    25.5,
+    44.7,
+    33.2,
+    7.8
+   ]
+  }
+ },
+ "windows/cards": {
+  "#first-card": {
+   "box": [
+    26.3,
+    21.6,
+    64.6,
+    7.7
+   ]
+  }
+ },
+ "windows/pin": {
+  "#pin-field": {
+   "box": [
+    5.8,
+    54,
+    68.5,
+    16
+   ]
+  },
+  "#pin-sign": {
+   "box": [
+    68.6,
+    84.6,
+    26,
+    9.3
+   ]
+  },
+  "{Remember PIN|Remember PIN (Windows Hello)}": {
+   "box": [
+    5,
+    72.7,
+    52.5,
+    7.4
+   ],
+   "en": {
+    "box": [
+     5,
+     72.7,
+     58,
+     7.4
+    ]
+   },
+   "ru": {
+    "box": [
+     5,
+     72.7,
+     58,
+     7.4
+    ]
+   }
+  }
+ },
+ "windows/browser-consent": {
+  "#approve": {
+   "box": [
+    68.6,
+    84.6,
+    26,
+    9.3
+   ]
+  }
+ },
+ "windows/phone-scan": {
+  "#qr": {
+   "box": [
+    33.8,
+    33,
+    14.5,
+    20.8
+   ]
+  }
+ },
+ "windows/phone-code": {
+  "#code": {
+   "box": [
+    32.6,
+    38.6,
+    34.5,
+    13.6
+   ]
+  }
+ },
+ "windows/pin-change": {
+  "#pin-change-button": {
+   "box": [
+    32.4,
+    80.8,
+    17.7,
+    4.7
+   ]
+  },
+  "{Current PIN}": {
+   "box": [
+    32.3,
+    33.3,
+    35.2,
+    7.3
+   ]
+  },
+  "{New PIN}": {
+   "box": [
+    32.3,
+    41.5,
+    35.2,
+    7.3
+   ]
+  }
+ },
+ "windows/stamp": {
+  "{Visible stamp|Show stamp|Visible stamp on PDF}": {
+   "box": [
+    67.8,
+    12.4,
+    29.5,
+    7.8
+   ]
+  },
+  "#stamp": {
+   "box": [
+    8,
+    74.8,
+    23.6,
+    12.5
+   ]
+  },
+  "{Selected page only|This page only|All pages|Page}": {
+   "box": [
+    67.8,
+    29.4,
+    29.5,
+    19
+   ]
+  },
+  "{Apply|Save|Done}": {
+   "box": [
+    88,
+    93.3,
+    10.2,
+    4.8
+   ]
+  }
+ },
+ "windows/mcp-review": {
+  "#approve": {
+   "box": [
+    85.2,
+    93.3,
+    13,
+    4.8
+   ],
+   "ru": {
+    "box": [
+     81.8,
+     93.3,
+     16.4,
+     4.8
+    ]
+   }
+  }
+ },
+ "windows/tokens": {
+  "{USB tokens}": {
+   "box": [
+    25.7,
+    19.2,
+    12,
+    8
+   ]
+  }
+ },
+ "windows/protect-password": {
+  "#protect-button": {
+   "box": [
+    33.7,
+    87.2,
+    16.3,
+    4.6
+   ]
+  }
  }
 }

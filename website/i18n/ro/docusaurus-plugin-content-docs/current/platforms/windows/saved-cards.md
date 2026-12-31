@@ -7,6 +7,7 @@ pagination_prev: "platforms/windows/pin"
 pagination_next: "platforms/windows/documents"
 ---
 
+import GuideScreenshot from '@site/src/components/GuideScreenshot';
 
 # Păstrează cardurile în aplicație
 
@@ -22,13 +23,15 @@ Salvează cardul cu fotografia lui, alege cardul implicit și gestionează PIN-u
 
 Cardul apare în listă după ce semnezi cu el. Îl poți adăuga și tu, fără PIN.
 
-1. Deschide un card ca să vezi certificatul, fotografia și PIN-ul salvat.
+<GuideScreenshot src="/img/guide/windows/ro/cards.png" alt="Păstrează cardurile în aplicație" steps={[{"x": 26.3, "y": 21.6, "w": 64.6, "h": 7.7, "text": "Deschide un card ca să vezi certificatul, fotografia și PIN-ul salvat."}]} />
 
 ## Adaugă fotografia și datele
 1. Deschide cardul și alege adăugarea datelor.
 2. Scanează cele trei rânduri din partea de jos a spatelui cardului sau scrie numărul cardului, data nașterii și data expirării.
 3. Pune cardul înapoi în cititor și lasă-l acolo până apare fotografia.
 4. Verifică datele afișate și salvează. Copia este protejată și rămâne pe acest dispozitiv.
+
+<GuideScreenshot src="/img/guide/windows/ro/card-details.png" alt="Adaugă fotografia și datele" steps={[]} />
 
 Fotografia este opțională. Poți semna și fără ea.
 

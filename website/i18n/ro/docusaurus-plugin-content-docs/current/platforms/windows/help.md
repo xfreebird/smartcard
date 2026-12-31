@@ -7,6 +7,7 @@ pagination_prev: "platforms/windows/approval"
 pagination_next: null
 ---
 
+import GuideScreenshot from '@site/src/components/GuideScreenshot';
 
 # Rezolvă o problemă
 
@@ -32,6 +33,8 @@ Răspunsuri rapide despre cititor, card, PIN și semnări nereușite.
 | Serviciul de marcă temporală nu răspunde | Verifică internetul și semnează din nou. Cardul tău nu are nimic. |
 | Un PDF nu poate fi semnat | Poate fi deteriorat sau protejat cu parolă. Cere altă copie. |
 | Unele documente nu au reușit | Celelalte sunt semnate. Adaugă din nou doar documentele nereușite. |
+
+<GuideScreenshot src="/img/guide/windows/ro/sign-failure.png" alt="Semnare" steps={[]} />
 
 ## Site-uri
 Vezi [Intră și semnează pe site-uri](./browser.md).

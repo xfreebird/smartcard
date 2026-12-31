@@ -8,6 +8,7 @@ pagination_next: "platforms/windows/saved-cards"
 ---
 
 import GuideScreenshot from '@site/src/components/GuideScreenshot';
+import GuideAnimation from '@site/src/components/GuideAnimation';
 
 # Salvează sau schimbă PIN-ul
 
@@ -21,19 +22,21 @@ Semnează fără să scrii PIN-ul de fiecare dată sau schimbă PIN-ul cardului 
 
 </div>
 
+<GuideAnimation src="/img/guide/windows/ro/pin.gif" alt="Semnează fără să scrii PIN-ul de fiecare dată sau schimbă PIN-ul cardului ori al tokenului." />
+
 ## Salvează PIN-ul pe acest dispozitiv
 Când semnezi, activează **Ține minte PIN-ul (Windows Hello)** înainte să confirmi. Data viitoare confirmi cu amprenta, fața sau parola dispozitivului.
 
-<GuideScreenshot src="/img/guide/windows/ro/pin.png" alt="Salvează PIN-ul pe acest dispozitiv" steps={[{"text": "Păstrează PIN-ul pe acest dispozitiv, protejat."}]} />
+<GuideScreenshot src="/img/guide/windows/ro/pin.png" alt="Salvează PIN-ul pe acest dispozitiv" steps={[{"x": 5, "y": 72.7, "w": 52.5, "h": 7.4, "text": "Păstrează PIN-ul pe acest dispozitiv, protejat."}]} />
 
 Salvarea PIN-ului aici nu îl schimbă pe card. Îl poți șterge oricând din [cardurile salvate](./saved-cards.md) sau din setările tokenurilor USB.
 
 ## Schimbă PIN-ul
 Conectează cardul sau tokenul, deschide meniul **⋯** al acestuia și alege schimbarea PIN-ului.
 
-1. Scrie PIN-ul pe care îl folosești acum.
-2. Scrie PIN-ul nou, apoi repetă-l.
-3. Confirmă și lasă cardul sau tokenul conectat până la final.
+<GuideScreenshot src="/img/guide/windows/ro/pin-change.png" alt="Schimbă PIN-ul" steps={[{"x": 32.3, "y": 33.3, "w": 35.2, "h": 7.3, "text": "Scrie PIN-ul pe care îl folosești acum."}, {"x": 32.3, "y": 41.5, "w": 35.2, "h": 7.3, "text": "Scrie PIN-ul nou, apoi repetă-l."}, {"x": 32.4, "y": 80.8, "w": 17.7, "h": 4.7, "text": "Confirmă și lasă cardul sau tokenul conectat până la final."}]} />
+
+<GuideScreenshot src="/img/guide/windows/ro/pin-changed.png" alt="Schimbă PIN-ul" steps={[]} />
 
 | Dispozitiv | PIN-ul nou |
 | --- | --- |

@@ -33,4 +33,4 @@ Pașii compleți pentru fiecare asistent sunt în [Conectează un asistent](/doc
 
 ## Aprobă o cerere
 
-1. Verifică fiecare pagină și semnatarul, apoi aprobă sau respinge. Ai la dispoziție cinci minute.
+<GuideScreenshot src="/img/guide/windows/ro/mcp-review.png" alt="Aprobă o cerere" steps={[{"x": 85.2, "y": 93.3, "w": 13.0, "h": 4.8, "text": "Verifică fiecare pagină și semnatarul, apoi aprobă sau respinge. Ai la dispoziție cinci minute."}]} />

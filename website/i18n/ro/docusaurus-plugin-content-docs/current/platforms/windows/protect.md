@@ -7,6 +7,7 @@ pagination_prev: "platforms/windows/documents"
 pagination_next: "platforms/windows/preferences"
 ---
 
+import GuideScreenshot from '@site/src/components/GuideScreenshot';
 
 # Protejează un fișier cu parolă
 
@@ -23,14 +24,14 @@ Criptează un fișier înainte să-l trimiți și deschide un fișier criptat pr
 ## Protejează un fișier
 În **Documente**, alege **Protejează fișiere**.
 
-1. Alege fișierul.
-2. Scrie o parolă pe care nu ai folosit-o în altă parte.
-3. Apasă **Criptează**. Se creează o copie protejată, iar originalul rămâne.
+<GuideScreenshot src="/img/guide/windows/ro/protect-password.png" alt="Protejează un fișier" steps={[{"x": 35.17, "y": 27.57, "w": 7.29, "h": 2.1, "text": "Alege fișierul."}, {"x": 36.19, "y": 40.17, "w": 3.49, "h": 1.94, "text": "Scrie o parolă pe care nu ai folosit-o în altă parte."}, {"x": 33.7, "y": 87.2, "w": 16.3, "h": 4.6, "text": "Apasă **Criptează**. Se creează o copie protejată, iar originalul rămâne."}]} />
 
 Trimite fișierul și parola separat, de exemplu fișierul prin e-mail și parola prin telefon. O parolă pierdută nu poate fi recuperată.
 
 ## Deschide un fișier protejat
 Alege **Decriptează**, apoi fișierul primit, și scrie parola lui.
+
+<GuideScreenshot src="/img/guide/windows/ro/protect-decrypt.png" alt="Deschide un fișier protejat" steps={[]} />
 
 Dacă fișierul a fost criptat pentru certificatul tău, nu cu parolă, ai nevoie de cardul sau tokenul cu cheia potrivită.
 
