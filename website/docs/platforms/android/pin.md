@@ -28,7 +28,7 @@ Sign without typing the PIN each time, or change the PIN of your card or token.
 ## Save the PIN on this device
 When you sign, turn on **Remember PIN** before you confirm. Next time, you confirm with your fingerprint, face or device password.
 
-<GuideScreenshot src="/img/guide/android-phone/en/pin.png" alt="Save the PIN on this device" steps={[{"text": "Keep the PIN on this device, protected."}]} />
+<GuideScreenshot src="/img/guide/android-phone/en/pin.png" alt="Save the PIN on this device" steps={[{"x": 7.5, "y": 57.8, "w": 85.0, "h": 7.0, "text": "Keep the PIN on this device, protected."}]} />
 
 Saving a PIN here does not change it on the card. You can delete it at any time from [your saved cards](./saved-cards.md) or the USB token settings.
 

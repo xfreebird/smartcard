@@ -16,21 +16,21 @@
  "android-phone/en/browser-consent": {
   "msign.gov.md": [
    52.81,
-   46.21,
+   42.73,
    17.19,
-   1.63
+   1.45
   ],
   "contract.pdf": [
-   8.39,
-   47.82,
-   17.13,
-   1.6
+   7.5,
+   44.45,
+   15.0,
+   2.1
   ],
   "#approve": [
-   3.81,
-   95.51,
-   11.42,
-   3.89
+   71.5,
+   65,
+   21.0,
+   5.6
   ]
  },
  "android-phone/en/cards": {
@@ -65,30 +65,36 @@
  },
  "android-phone/en/phone-code": {
   "#code": [
-   18,
-   54.5,
-   65,
+   17,
+   53.5,
+   66,
    7.0
   ]
  },
  "android-phone/en/pin": {
   "contract.pdf": [
-   10.3,
-   30.85,
-   25.53,
-   1.84
+   7.5,
+   44.45,
+   15.0,
+   2.1
   ],
   "#pin-field": [
-   8,
-   51.5,
-   83,
-   7.5
+   7.5,
+   48.3,
+   85.0,
+   7.2
   ],
   "#pin-sign": [
-   4.13,
-   95.8,
-   10.77,
-   3.45
+   71.5,
+   65,
+   21.0,
+   5.6
+  ],
+  "{Remember PIN|Remember PIN (Windows Hello)}": [
+   7.5,
+   57.8,
+   85.0,
+   7.0
   ]
  },
  "android-phone/en/pin-change": {
@@ -294,21 +300,21 @@
  "android-phone/ro/browser-consent": {
   "msign.gov.md": [
    51.25,
-   46.21,
+   42.73,
    17.14,
-   1.47
+   1.45
   ],
   "contract.pdf": [
-   8.39,
-   47.82,
-   17.37,
-   1.6
+   7.5,
+   44.45,
+   15.0,
+   2.1
   ],
   "#approve": [
-   67.03,
-   62.66,
-   20.13,
-   3.45
+   62.5,
+   65,
+   30.0,
+   5.6
   ]
  },
  "android-phone/ro/cards": {
@@ -343,30 +349,36 @@
  },
  "android-phone/ro/phone-code": {
   "#code": [
-   18,
-   54.5,
-   65,
+   17,
+   54.7,
+   66,
    7.0
   ]
  },
  "android-phone/ro/pin": {
   "contract.pdf": [
-   8.39,
-   47.96,
-   17.26,
-   1.46
+   7.5,
+   44.45,
+   15.0,
+   2.1
   ],
   "#pin-field": [
-   8,
-   51.5,
-   83,
-   7.5
+   7.5,
+   48.3,
+   85.0,
+   7.2
   ],
   "#pin-sign": [
-   67.01,
-   62.61,
-   20.49,
-   3.55
+   62.5,
+   65,
+   30.0,
+   5.6
+  ],
+  "{Remember PIN|Remember PIN (Windows Hello)}": [
+   7.5,
+   57.8,
+   85.0,
+   7.0
   ]
  },
  "android-phone/ro/pin-change": {
@@ -572,21 +584,21 @@
  "android-phone/ru/browser-consent": {
   "msign.gov.md": [
    47.9,
-   46.21,
+   41.86,
    18.23,
    1.47
   ],
   "contract.pdf": [
-   8.39,
-   47.96,
-   17.89,
-   1.46
+   7.5,
+   43.55,
+   15.0,
+   2.1
   ],
   "#approve": [
-   65.37,
-   62.82,
-   21.83,
-   3.68
+   61,
+   65.9,
+   31.5,
+   5.6
   ]
  },
  "android-phone/ru/cards": {
@@ -621,30 +633,36 @@
  },
  "android-phone/ru/phone-code": {
   "#code": [
-   18,
-   54.5,
-   65,
+   17,
+   54.7,
+   66,
    7.0
   ]
  },
  "android-phone/ru/pin": {
   "contract.pdf": [
-   16.77,
-   35.32,
-   19.03,
-   1.02
+   7.5,
+   43.55,
+   15.0,
+   2.1
   ],
   "#pin-field": [
-   8,
-   51.5,
-   83,
-   7.5
+   7.5,
+   47.5,
+   85.0,
+   7.2
   ],
   "#pin-sign": [
-   65.35,
-   62.92,
-   21.84,
-   3.57
+   61,
+   65.9,
+   31.5,
+   5.6
+  ],
+  "{Remember PIN|Remember PIN (Windows Hello)}": [
+   7.5,
+   57,
+   85.0,
+   8.3
   ]
  },
  "android-phone/ru/pin-change": {
@@ -849,22 +867,22 @@
  },
  "android-tablet/en/browser-consent": {
   "msign.gov.md": [
-   44.18,
-   45.11,
-   5.68,
-   2.1
+   44.21,
+   42.33,
+   5.64,
+   1.63
   ],
   "contract.pdf": [
    29,
-   47.7,
-   20,
-   3.5
+   44.1,
+   8.5,
+   2.6
   ],
   "#approve": [
-   63.55,
-   64.12,
-   6.91,
-   4.09
+   63.5,
+   65.9,
+   7.5,
+   6.0
   ]
  },
  "android-tablet/en/cards": {
@@ -907,22 +925,28 @@
  },
  "android-tablet/en/pin": {
   "contract.pdf": [
-   36.48,
-   30.89,
-   7.57,
-   2.4
+   29,
+   44.1,
+   8.5,
+   2.6
   ],
   "#pin-field": [
    29,
-   51.5,
+   48.5,
    42,
-   9.0
+   8.5
   ],
   "#pin-sign": [
-   63.99,
-   64.12,
-   6.62,
-   4.09
+   63.5,
+   65.9,
+   7.5,
+   6.0
+  ],
+  "{Remember PIN|Remember PIN (Windows Hello)}": [
+   29,
+   59.3,
+   42,
+   6.8
   ]
  },
  "android-tablet/en/pin-change": {
@@ -1128,21 +1152,21 @@
  "android-tablet/ro/browser-consent": {
   "msign.gov.md": [
    43.56,
-   45.03,
+   42.33,
    5.57,
-   2.02
+   1.63
   ],
   "contract.pdf": [
    29,
-   47.7,
-   20,
-   3.5
+   44.1,
+   8.5,
+   2.6
   ],
   "#approve": [
-   60.93,
-   63.85,
-   9.53,
-   4.15
+   61,
+   65.9,
+   10,
+   6.0
   ]
  },
  "android-tablet/ro/cards": {
@@ -1185,22 +1209,28 @@
  },
  "android-tablet/ro/pin": {
   "contract.pdf": [
-   36.48,
-   30.88,
-   7.57,
-   2.43
+   29,
+   44.1,
+   8.5,
+   2.6
   ],
   "#pin-field": [
    29,
-   51.5,
+   48.5,
    42,
-   9.0
+   8.5
   ],
   "#pin-sign": [
-   61.08,
-   64.09,
-   9.38,
-   3.68
+   61,
+   65.9,
+   10,
+   6.0
+  ],
+  "{Remember PIN|Remember PIN (Windows Hello)}": [
+   29,
+   59.3,
+   42,
+   6.8
   ]
  },
  "android-tablet/ro/pin-change": {
@@ -1406,21 +1436,21 @@
  "android-tablet/ru/browser-consent": {
   "msign.gov.md": [
    42.28,
-   45.11,
+   41.16,
    5.83,
-   2.05
+   1.63
   ],
   "contract.pdf": [
    29,
-   47.7,
-   20,
-   3.5
+   43.2,
+   8.5,
+   2.6
   ],
   "#approve": [
-   60.62,
-   64.19,
-   9.85,
-   4.11
+   60.5,
+   67,
+   11.0,
+   6
   ]
  },
  "android-tablet/ru/cards": {
@@ -1463,22 +1493,28 @@
  },
  "android-tablet/ru/pin": {
   "contract.pdf": [
-   36.48,
-   30.93,
-   7.56,
-   2.33
+   29,
+   43.2,
+   8.5,
+   2.6
   ],
   "#pin-field": [
    29,
-   51.5,
+   47.5,
    42,
-   9.0
+   8.5
   ],
   "#pin-sign": [
-   60.62,
-   64.18,
-   9.85,
-   3.95
+   60.5,
+   67,
+   11.0,
+   6
+  ],
+  "{Remember PIN|Remember PIN (Windows Hello)}": [
+   29,
+   58.7,
+   42,
+   7.7
   ]
  },
  "android-tablet/ru/pin-change": {

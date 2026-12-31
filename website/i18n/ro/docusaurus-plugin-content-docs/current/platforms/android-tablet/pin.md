@@ -28,7 +28,7 @@ Semnează fără să scrii PIN-ul de fiecare dată sau schimbă PIN-ul cardului 
 ## Salvează PIN-ul pe acest dispozitiv
 Când semnezi, activează **Ține minte PIN-ul** înainte să confirmi. Data viitoare confirmi cu amprenta, fața sau parola dispozitivului.
 
-<GuideScreenshot src="/img/guide/android-tablet/ro/pin.png" alt="Salvează PIN-ul pe acest dispozitiv" steps={[{"text": "Păstrează PIN-ul pe acest dispozitiv, protejat."}]} />
+<GuideScreenshot src="/img/guide/android-tablet/ro/pin.png" alt="Salvează PIN-ul pe acest dispozitiv" steps={[{"x": 29, "y": 59.3, "w": 42, "h": 6.8, "text": "Păstrează PIN-ul pe acest dispozitiv, protejat."}]} />
 
 Salvarea PIN-ului aici nu îl schimbă pe card. Îl poți șterge oricând din [cardurile salvate](./saved-cards.md) sau din setările tokenurilor USB.
 

@@ -28,7 +28,7 @@ import GuideAnimation from '@site/src/components/GuideAnimation';
 ## Сохраните PIN на этом устройстве
 При подписании включите **Запомнить PIN-код** перед подтверждением. В следующий раз подтвердите отпечатком, лицом или паролем устройства.
 
-<GuideScreenshot src="/img/guide/android-tablet/ru/pin.png" alt="Сохраните PIN на этом устройстве" steps={[{"text": "Сохраните PIN на этом устройстве под защитой."}]} />
+<GuideScreenshot src="/img/guide/android-tablet/ru/pin.png" alt="Сохраните PIN на этом устройстве" steps={[{"x": 29, "y": 58.7, "w": 42, "h": 7.7, "text": "Сохраните PIN на этом устройстве под защитой."}]} />
 
 Сохранение PIN здесь не меняет его на карте. Удалить его можно в любой момент в [сохранённых картах](./saved-cards.md) или в настройках USB-токенов.
 

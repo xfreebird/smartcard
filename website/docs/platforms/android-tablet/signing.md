@@ -38,7 +38,7 @@ You can also open a file in another app and share it to eSemnBun.
 
 ## Enter the PIN
 
-<GuideScreenshot src="/img/guide/android-tablet/en/pin.png" alt="Enter the PIN" steps={[{"x": 36.48, "y": 30.89, "w": 7.57, "h": 2.4, "text": "Check the document one last time."}, {"x": 29, "y": 51.5, "w": 42, "h": 9.0, "text": "Enter your signing PIN. It is not the password of your device."}, {"x": 63.99, "y": 64.12, "w": 6.62, "h": 4.09, "text": "Choose **Sign**."}]} />
+<GuideScreenshot src="/img/guide/android-tablet/en/pin.png" alt="Enter the PIN" steps={[{"x": 29, "y": 44.1, "w": 8.5, "h": 2.6, "text": "Check the document one last time."}, {"x": 29, "y": 48.5, "w": 42, "h": 8.5, "text": "Enter your signing PIN. It is not the password of your device."}, {"x": 63.5, "y": 65.9, "w": 7.5, "h": 6.0, "text": "Choose **Sign**."}]} />
 
 > **Stop after a wrong PIN.** Three wrong attempts in a row block the card. The app never tries again on its own.
 

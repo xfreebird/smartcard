@@ -38,7 +38,7 @@ You can also open a file in another app and share it to eSemnBun.
 
 ## Enter the PIN
 
-<GuideScreenshot src="/img/guide/android-phone/en/pin.png" alt="Enter the PIN" steps={[{"x": 10.3, "y": 30.85, "w": 25.53, "h": 1.84, "text": "Check the document one last time."}, {"x": 8, "y": 51.5, "w": 83, "h": 7.5, "text": "Enter your signing PIN. It is not the password of your device."}, {"x": 4.13, "y": 95.8, "w": 10.77, "h": 3.45, "text": "Choose **Sign**."}]} />
+<GuideScreenshot src="/img/guide/android-phone/en/pin.png" alt="Enter the PIN" steps={[{"x": 7.5, "y": 44.45, "w": 15.0, "h": 2.1, "text": "Check the document one last time."}, {"x": 7.5, "y": 48.3, "w": 85.0, "h": 7.2, "text": "Enter your signing PIN. It is not the password of your device."}, {"x": 71.5, "y": 65, "w": 21.0, "h": 5.6, "text": "Choose **Sign**."}]} />
 
 With **NFC**, hold the card flat against the phone when asked and keep it still until the scan ends. One scan signs all the documents.
 > **Stop after a wrong PIN.** Three wrong attempts in a row block the card. The app never tries again on its own.

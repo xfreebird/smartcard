@@ -38,7 +38,7 @@ Poți și să deschizi un fișier în altă aplicație și să-l trimiți către
 
 ## Introdu PIN-ul
 
-<GuideScreenshot src="/img/guide/android-phone/ro/pin.png" alt="Introdu PIN-ul" steps={[{"x": 8.39, "y": 47.96, "w": 17.26, "h": 1.46, "text": "Verifică încă o dată documentul."}, {"x": 8, "y": 51.5, "w": 83, "h": 7.5, "text": "Introdu PIN-ul de semnare. Nu este parola dispozitivului."}, {"x": 67.01, "y": 62.61, "w": 20.49, "h": 3.55, "text": "Apasă **Semnează**."}]} />
+<GuideScreenshot src="/img/guide/android-phone/ro/pin.png" alt="Introdu PIN-ul" steps={[{"x": 7.5, "y": 44.45, "w": 15.0, "h": 2.1, "text": "Verifică încă o dată documentul."}, {"x": 7.5, "y": 48.3, "w": 85.0, "h": 7.2, "text": "Introdu PIN-ul de semnare. Nu este parola dispozitivului."}, {"x": 62.5, "y": 65, "w": 30.0, "h": 5.6, "text": "Apasă **Semnează**."}]} />
 
 Cu **NFC**, lipește cardul de telefon când ți se cere și ține-l nemișcat până se termină citirea. O singură citire semnează toate documentele.
 > **Oprește-te după un PIN greșit.** Trei încercări greșite la rând blochează cardul. Aplicația nu încearcă niciodată din nou singură.

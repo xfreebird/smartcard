@@ -29,4 +29,4 @@ Deschide site-ul în eSemnBun, ca să poată folosi cardul.
 1. Pe site, alege autentificarea sau semnarea cu **semnătura electronică**.
 2. eSemnBun arată cine cere semnătura și ce urmează să fie semnat.
 
-<GuideScreenshot src="/img/guide/android-phone/ro/browser-consent.png" alt="Intră și semnează pe site-uri" steps={[{"x": 51.25, "y": 46.21, "w": 17.14, "h": 1.47, "text": "Verifică site-ul."}, {"x": 8.39, "y": 47.82, "w": 17.37, "h": 1.6, "text": "Verifică documentul."}, {"x": 67.03, "y": 62.66, "w": 20.13, "h": 3.45, "text": "Continuă doar dacă tu ai pornit acțiunea. Apoi introdu PIN-ul și revino pe site."}]} />
+<GuideScreenshot src="/img/guide/android-phone/ro/browser-consent.png" alt="Intră și semnează pe site-uri" steps={[{"x": 51.25, "y": 42.73, "w": 17.14, "h": 1.45, "text": "Verifică site-ul."}, {"x": 7.5, "y": 44.45, "w": 15.0, "h": 2.1, "text": "Verifică documentul."}, {"x": 62.5, "y": 65, "w": 30.0, "h": 5.6, "text": "Continuă doar dacă tu ai pornit acțiunea. Apoi introdu PIN-ul și revino pe site."}]} />

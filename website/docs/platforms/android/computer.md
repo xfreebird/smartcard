@@ -29,7 +29,7 @@ The computer sends only the names of the documents and a code to sign. The docum
 1. On the computer, open eSemnBun, choose **Sign**, then **Phone** and **Connect a phone…**. It shows a QR code.
 2. Here, open **Settings**, then **Sign on a computer** and **Connect a computer**, and point the camera at the code.
 
-<GuideScreenshot src="/img/guide/android-phone/en/phone-code.png" alt="Connect the computer once" steps={[{"x": 18, "y": 54.5, "w": 65, "h": 7.0, "text": "Type the six digits shown on the computer."}]} />
+<GuideScreenshot src="/img/guide/android-phone/en/phone-code.png" alt="Connect the computer once" steps={[{"x": 17, "y": 53.5, "w": 66, "h": 7.0, "text": "Type the six digits shown on the computer."}]} />
 
 ## Sign
 1. Keep eSemnBun open on this device.

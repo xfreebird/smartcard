@@ -38,7 +38,7 @@ Poți și să deschizi un fișier în altă aplicație și să-l trimiți către
 
 ## Introdu PIN-ul
 
-<GuideScreenshot src="/img/guide/android-tablet/ro/pin.png" alt="Introdu PIN-ul" steps={[{"x": 36.48, "y": 30.88, "w": 7.57, "h": 2.43, "text": "Verifică încă o dată documentul."}, {"x": 29, "y": 51.5, "w": 42, "h": 9.0, "text": "Introdu PIN-ul de semnare. Nu este parola dispozitivului."}, {"x": 61.08, "y": 64.09, "w": 9.38, "h": 3.68, "text": "Apasă **Semnează**."}]} />
+<GuideScreenshot src="/img/guide/android-tablet/ro/pin.png" alt="Introdu PIN-ul" steps={[{"x": 29, "y": 44.1, "w": 8.5, "h": 2.6, "text": "Verifică încă o dată documentul."}, {"x": 29, "y": 48.5, "w": 42, "h": 8.5, "text": "Introdu PIN-ul de semnare. Nu este parola dispozitivului."}, {"x": 61, "y": 65.9, "w": 10, "h": 6.0, "text": "Apasă **Semnează**."}]} />
 
 > **Oprește-te după un PIN greșit.** Trei încercări greșite la rând blochează cardul. Aplicația nu încearcă niciodată din nou singură.
 
