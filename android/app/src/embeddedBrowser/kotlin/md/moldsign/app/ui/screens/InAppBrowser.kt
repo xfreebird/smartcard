@@ -138,7 +138,8 @@ internal fun InAppBrowser(
                     is DesktopLoginPolicy.Step.RequestDesktop -> {
                         desktopMode.enter()
                         // A GET of the same address in place of the page: Back then skips the posted page.
-                        view.evaluateJavascript("location.replace(${org.json.JSONObject.quote(step.url)})", null)
+                        // The page names its own address: nothing from the page's address becomes script text.
+                        view.evaluateJavascript("location.replace(location.href)", null)
                     }
                     DesktopLoginPolicy.Step.RestoreStock -> desktopMode.leave()
                     DesktopLoginPolicy.Step.None -> {}

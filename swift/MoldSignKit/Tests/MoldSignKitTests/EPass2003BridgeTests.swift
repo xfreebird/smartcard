@@ -335,7 +335,6 @@ final class EPass2003BridgeTests: XCTestCase {
         XCTAssertEqual(provider.calls, 0)
     }
 
-    #if os(macOS) || os(Linux)
     func testMPassNativeIDPrimeSignsThePortalChallengeWithoutAnInstalledClient() throws {
         let identity = try TestIdentity(signing: true)
         let provider = MPassFixture(identity)
@@ -413,16 +412,15 @@ final class EPass2003BridgeTests: XCTestCase {
         XCTAssertEqual(provider.calls, 0)
         XCTAssertTrue(tokens.allSatisfy { $0.pinAttempts == 0 && $0.signatures == 0 })
     }
-    #endif
 
     #if os(iOS)
-    func testMPassOnMobileRefusesSafeNetWithoutEnteringTheDesktopOrPINFlow() throws {
+    func testMPassOnMobileWithSafeNetOffExplainsWithoutSuggestingTheDesktopClient() throws {
         let identity = try TestIdentity(signing: true)
         let provider = MPassFixture(identity)
         let portal = try Portal(identities: [identity], mpassProvider: provider)
         portal.origin = "https://mpass.gov.md"
         let service = portal.server.bridgeSigningService
-        service.safeNetMPassEnabled = true
+        service.safeNetMPassEnabled = false
         var tokens = [SimulatedIDPrime]()
         service.readersWithCards = { ["Simulated IDPrime"] }
         service.transportFactory = { _ in
@@ -431,7 +429,7 @@ final class EPass2003BridgeTests: XCTestCase {
             tokens.append(token)
             return token
         }
-        portal.server.authorize = { _ in XCTFail("Unsupported mobile operation reached consent"); return .deny }
+        portal.server.authorize = { _ in XCTFail("A switched-off mobile operation reached consent"); return .deny }
         try start(portal)
         try portal.discover()
         let result = try portal.sign(selection: ["certificateBase64": identity.certDER.base64EncodedString()],

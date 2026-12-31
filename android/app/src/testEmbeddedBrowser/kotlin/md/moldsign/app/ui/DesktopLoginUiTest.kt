@@ -39,7 +39,7 @@ class DesktopLoginUiTest : AppUiTest() {
                 client.onPageFinished(view, list)
                 assertTrue(desktop(view))
                 assertEquals(DesktopBrowserMode.userAgent(""), view.settings.userAgentString)
-                assertEquals("location.replace(\"https:\\/\\/mpass.gov.md\\/login\\/saml\")", shadowOf(view).lastEvaluatedJavascript)
+                assertEquals("location.replace(location.href)", shadowOf(view).lastEvaluatedJavascript)
 
                 // MPass answers the desktop request by sending the browser to its full list.
                 client.onPageStarted(view, "https://mpass.gov.md/login", null)

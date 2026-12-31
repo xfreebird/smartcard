@@ -139,7 +139,7 @@ try{
  foreach($control in 'BrowserAddress','BrowserGo','BrowserBookmarks'){
   if((Find $control).Current.IsEnabled){throw "Available browser action in demo: $control"}
  }
- Navigate $strings['NavSign.Content'];Invoke (Find 'SignCardDetails')
+ Navigate $strings['NavSign.Content'];Invoke (Find 'SignCardOptions');Invoke (Find 'SignCardDetails')
  if((Find 'CardDetailsSource').Current.Name -ne $strings['demo_card_source']){throw 'Fictional card has the wrong source'}
  Invoke (Find 'CloseButton')
  $choose=Find 'ChooseDocuments'

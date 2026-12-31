@@ -1,3 +1,4 @@
+#if canImport(Security)
 import XCTest
 @testable import MoldSignKit
 
@@ -244,3 +245,4 @@ final class EPass2003PINChangeTests: XCTestCase {
         XCTAssertEqual(token.changeCommands.first?.first, 0xAA)
     }
 }
+#endif

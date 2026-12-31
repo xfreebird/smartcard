@@ -127,13 +127,13 @@ internal static partial class Program
                         await VerificationAsync(input, missing);
                         Documents(input, missing);
                         await BrowserAsync();
-                        await SettingsAsync(preferences, service, input);
+                        await SettingsAsync(preferences, input);
                         Stage = "ISOLATION";
                         Expect(service.PinVault == null && Volatile.Read(ref _attempted) == 0);
                         Expect(Directory.GetFiles(_folder).Length == 1 && File.ReadAllBytes(input).SequenceEqual(pdf));
                         _passed = true;
                     }
-                    catch (Exception) { _passed = false; }
+                    catch (Exception error) { Console.Error.WriteLine(error.GetType().Name + " " + error.StackTrace); _passed = false; }
                     finally { if (!app.Dispatcher.HasShutdownStarted) app.Shutdown(_passed ? 0 : 1); }
                 };
                 Expect(app.Run(_window) == 0 && _passed);
@@ -222,6 +222,22 @@ internal static partial class Program
             command.RaiseEvent(new RoutedEventArgs(MenuItem.ClickEvent, command));
         }
 
+        /// <summary>An entry of the menu behind "…" on the card in front.</summary>
+        private void CardOption(string id)
+        {
+            _window.UpdateLayout();
+            // An ID card and a USB token name this button differently.
+            var options = Controls<Button>(_window).Single(b => b.IsVisible &&
+                (AutomationProperties.GetAutomationId(b) is "SignCardOptions" or "TokenFaceOptions"));
+            Click(options);
+            var menu = options.ContextMenu;
+            Expect(menu is { IsOpen: true });
+            var command = menu!.Items.OfType<MenuItem>().Single(item => AutomationProperties.GetAutomationId(item) == id);
+            Expect(command.IsEnabled);
+            menu.IsOpen = false;
+            command.RaiseEvent(new RoutedEventArgs(MenuItem.ClickEvent, command));
+        }
+
         private async Task SigningAsync(string input, string missing, LegacyCardDetails saved)
         {
             Stage = "SIGN_PAGE";
@@ -263,7 +279,7 @@ internal static partial class Program
             Press("CardNext");
             Expect(sign.Selected == null && wallet.SavedPreview?.Sha256 == saved.Sha256 &&
                 !One<Button>(_window, "SignDocuments").IsEnabled);
-            await ReviewAsync(() => Press("SignCardDetails"), dialog =>
+            await ReviewAsync(() => CardOption("SignCardDetails"), dialog =>
             {
                 Expect(AutomationProperties.GetAutomationId(dialog) == "CardDetailsDialog");
                 Expect(Controls<TextBox>(dialog).Any(t => t.IsReadOnly && t.Text == saved.Holder));
@@ -272,7 +288,7 @@ internal static partial class Program
             Press("CardPrevious");
             Expect(ReferenceEquals(sign.Selected, live) && wallet.SavedPreview == null &&
                 One<Button>(_window, "SignDocuments").IsEnabled);
-            await ReviewAsync(() => Press("SignCardDetails"), dialog =>
+            await ReviewAsync(() => CardOption("SignCardDetails"), dialog =>
             {
                 Expect(Controls<TextBox>(dialog).Any(t => t.IsReadOnly && t.Text == live.Details.Holder));
                 Expect(One<Button>(dialog, "ExportCertificate").IsEnabled);
@@ -306,7 +322,8 @@ internal static partial class Program
             {
                 Expect(AutomationProperties.GetAutomationId(dialog) == "SigningApproval");
                 Expect(!One<Button>(dialog, "PinSubmit").IsEnabled);
-                Expect(!Controls<CheckBox>(dialog).Any(box => box.IsVisible));
+                // Saving the PIN is shown with the reason, but there is no storage to save it in.
+                Expect(!Controls<CheckBox>(dialog).Any(box => box.IsVisible && box.IsEnabled));
                 Click(One<Button>(dialog, "PinCancel"));
             });
             await UntilAsync(() => sign.IsEnabled && _history.Entries().Any(e => e.InputPath == input && e.Outcome == "Anulat"));
@@ -387,18 +404,21 @@ internal static partial class Program
             Expect(!One<Button>(browser, "BrowserTile_msign").IsEnabled);
         }
 
-        private async Task SettingsAsync(AppPreferences preferences, LegacySigningService service, string input)
+        private async Task SettingsAsync(AppPreferences preferences, string input)
         {
             Stage = "SETTINGS";
             var settings = Navigate<SettingsPage>("Settings");
-            foreach (var id in new[] { "SettingsSavedPins", "SettingsPhone", "SettingsAutomation" })
+            foreach (var id in new[] { "SettingsPhone", "SettingsAutomation" })
                 Expect(!One<Button>(settings, id).IsEnabled);
+            Press("SettingsCardsAndDevices");
+            Expect(!One<Button>(settings, "SettingsSavedPins").IsEnabled);
             Press("SettingsCardDetails");
             Expect(One<Button>(settings, "SettingsViewCertificate").IsEnabled &&
                 !Controls<Button>(settings, "ChangePinButton").Any());
             Press("SettingsBack");
             Press("SettingsSavedCards");
             Expect(!Controls<Button>(settings, "SettingsViewCertificate").Any());
+            Press("SettingsBack");
             Press("SettingsBack");
             Press("SettingsBrowser");
             Expect(!Controls<Button>(settings, "SettingsBridgeToggle").Any());
@@ -415,15 +435,12 @@ internal static partial class Program
             Press("SettingsBack");
 
             Stage = "TOKEN_SETTINGS";
-            Press("SettingsDiagnostics");
-            Press("SettingsExperimentalTokens");
-            Expect(!service.ExperimentalTokens && !service.SafeNetClientEnabled &&
-                !One<CheckBox>(settings, "SettingsSafeNetClient").IsEnabled &&
-                !One<CheckBox>(settings, "SettingsCryptoMateClient").IsEnabled);
-            Press("SettingsExperimentalTokens");
-            Expect(service.ExperimentalTokens && !service.SafeNetClientEnabled && !service.CryptoMateClientEnabled);
-            Press("SettingsSafeNetClient");
-            Expect(service.SafeNetClientEnabled && !service.CryptoMateClientEnabled);
+            Press("SettingsCardsAndDevices");
+            Press("SettingsUsbTokens");
+            // The demonstration shows the choices and changes none of them; --app-ui-token-settings covers the real page.
+            foreach (var id in new[] { "SettingsNativeTokens", "SettingsMpassSac", "SettingsSafeNetClient", "SettingsCryptoMateClient" })
+                Expect(!One<CheckBox>(settings, id).IsEnabled);
+            Press("SettingsBack");
             Press("SettingsBack");
 
             Stage = "APPEARANCE";

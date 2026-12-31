@@ -1,3 +1,4 @@
+#if canImport(Security)
 import XCTest
 @testable import MoldSignKit
 
@@ -281,3 +282,4 @@ final class IDPrimePINChangeTests: XCTestCase {
         XCTAssertEqual(token.changeAttempts, 1)
     }
 }
+#endif

@@ -79,6 +79,7 @@ final class IDPrimeTests: XCTestCase {
         }
     }
 
+    #if canImport(Security)
     func testSHA1SignsTheMPassDigestInfoWithTheCapturedWireContract() throws {
         let identity = try TestIdentity(commonName: "SHA1 HOLDER", signing: true)
         let token = try SimulatedIDPrime(identities: [identity])
@@ -168,6 +169,7 @@ final class IDPrimeTests: XCTestCase {
         let signatureRole = SigningService.CertificateSummary(der: identity.certDER, isIDPrime: true, usesSignaturePIN: true)
         XCTAssertThrowsError(try signatureRole.checkTokenSignature(sha256: false, idPrimeMPassSHA1: true))
     }
+    #endif
 
     func testSparseSlotsAndDistinct930And940KeyRules() throws {
         let v = try vector()

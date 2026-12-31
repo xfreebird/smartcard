@@ -208,29 +208,30 @@ function Capture-Job([string]$reader,[string]$page,[string]$stage='baseline') {
      $jobName="$locale-$reader-$page-$stage"
      $jobName|Set-Content "$root\last-job.txt"
      switch($category){
-      'saved-cards'{Invoke 'SettingsSavedCards';Expand 'SavedCard';$null=Id 'SavedCardPreview'}
+      'saved-cards'{Invoke 'SettingsCardsAndDevices';Invoke 'SettingsSavedCards';Expand 'SavedCard';$null=Id 'SavedCardPreview'}
       'stamp-settings'{Open-StampSettings}
       'mcp'{Invoke 'SettingsAutomation'}
       'settings-lower'{Invoke 'SettingsBrowser'}
-      'card-reader'{Invoke 'SettingsCardDetails';$null=Id 'CardScroll'}
+      'card-reader'{Invoke 'SettingsCardsAndDevices';Invoke 'SettingsCardDetails';$null=Id 'CardScroll'}
       'about'{Invoke 'SettingsAbout';$null=Id 'SettingsAboutDialog'}
      }
      Shot
-     if($category -eq 'card-reader'){Invoke 'CloseButton'}
+     if($category -eq 'card-reader'){Invoke 'CloseButton';Invoke 'SettingsBack'}
+     elseif($category -eq 'saved-cards'){Invoke 'SettingsBack';Invoke 'SettingsBack'}
      elseif($category -ne 'about'){Invoke 'SettingsBack'}
     }
     return
    }
-   'card-reader'{Invoke 'SettingsCardDetails';$null=Id 'CardScroll'}
+   'card-reader'{Invoke 'SettingsCardsAndDevices';Invoke 'SettingsCardDetails';$null=Id 'CardScroll'}
    'about'{Invoke 'SettingsAbout';$null=Id 'SettingsAboutDialog'}
    'settings-lower'{Invoke 'SettingsBrowser'}
    'mcp'{Invoke 'SettingsAutomation'}
    'stamp-settings'{Open-StampSettings}
-   'saved-cards'{Invoke 'SettingsSavedCards';Expand 'SavedCard';$null=Id 'SavedCardPreview'}
+   'saved-cards'{Invoke 'SettingsCardsAndDevices';Invoke 'SettingsSavedCards';Expand 'SavedCard';$null=Id 'SavedCardPreview'}
 
    'queue'{
     $stage='identity';$jobName="$locale-$reader-$page-$stage"
-    Invoke 'SignCardDetails';$null=Id 'CardDetailsPhoto';Shot
+    Invoke 'SignCardOptions';Invoke 'SignCardDetails';$null=Id 'CardDetailsPhoto';Shot
     Invoke 'CloseButton';Start-Sleep -Milliseconds 300
     $stage='queue';$jobName="$locale-$reader-$page-$stage"
     Invoke 'ChooseDocuments';$null=Id 'SignFileOptions';Shot
