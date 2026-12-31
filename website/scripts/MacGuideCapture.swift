@@ -79,7 +79,8 @@ enum MacGuideCapture {
             let dark = AppPreferencesStore.defaults.string(forKey: "appTheme") == "dark"
             let content = view.environment(model).appPreferences().environment(\.controlActiveState, .key)
                 .environment(\.colorScheme, dark ? .dark : .light)
-            let controller = NSHostingController(rootView: content)
+            // Sheets have no title bar in the app; without this their last row is pushed out of the window.
+            let controller = NSHostingController(rootView: content.ignoresSafeArea(.container, edges: title.isEmpty && !main ? .top : []))
             let window = GuideWindow(contentViewController: controller)
             window.title = title
             if main {
@@ -99,13 +100,30 @@ enum MacGuideCapture {
         case "onboarding": return host(OnboardingView(completion: {}).fixedSize(horizontal: false, vertical: true))
         case "menu-bar": return host(MenuBarPopover())
         case "consent": return host(ConsentView(consent: model.consentRequest!, onAnswer: { _, _ in }))
-        case "pin": return host(PinEntryView(request: model.pinRequest!, onSubmit: { _, _ in }, onCancel: {}).frame(width: 384, height: 440))
+        case "pin": return host(PinEntryView(request: model.pinRequest!, onSubmit: { _, _ in }, onCancel: {}).fixedSize())
         case "details":
             return host(SavedDocumentDetails(url: model.savedDocuments.first!.fileURL!), title: L10n.text(.saved_details))
         case "identity":
             return host(MacDemoDocumentSheet(account: model.certificate!.sha1Hex))
         case "phone":
             return host(PhoneSignerPanel(placement: .addCard).frame(width: 392).padding(24))
+        case "sign-phone":
+            // A paired phone without Bluetooth, the keychain or a session.
+            model.phoneSigner.showForScreenTest(model.certificate!, token: nil, connected: true)
+            return host(PhoneSignerPanel().frame(width: 392).padding(24))
+        case "phone-scan", "phone-code":
+            return host(PhonePairingSheet())
+        case "pin-change", "pin-changed":
+            let card = model.cards.last!
+            model.selectCard(card.reader)
+            let preview = PINChangePreview(rawValue: scene == "pin-changed" ? "changed" : "typed")
+            return host(ChangePINView(card: card, preview: preview))
+        case "signers":
+            return host(ExistingSignaturesView(reports: ScreenshotFixtures.reports("documents-valid-multiple"),
+                                               certificate: model.documentCertificate).frame(width: 460).fixedSize().padding(24))
+        case "tokens":
+            return host(NavigationStack { USBTokenSettingsView() }.frame(width: 560, height: 640),
+                        title: L10n.text(.settings_cards_tokens))
         case "saved-cards":
             return host(MacSavedCardsView().frame(width: 560, height: 490), title: L10n.text(.card_saved_identities_title))
         case "stamp-settings":

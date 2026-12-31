@@ -25,6 +25,7 @@ SCENARIOS = {
     "verify-untrusted": "verify-untrusted", "technical": "verify-valid", "certificate": "verify-valid",
     "documents": "documents-valid", "history": "history-populated", "details": "documents-details-valid",
     "documents-protection-light": "documents-protection", "protect-rsa-decrypt": "protect-decrypt-certificate",
+    "sign-signers": "ready-multiple", "signers": "ready-multiple",
 }
 TABS = {"cards-current": "card", "cards": "card", "browser": "browser",
         "documents": "activity", "history": "activity", "documents-protection-light": "activity"}
@@ -33,7 +34,10 @@ SCENES = sorted(set(SCENARIOS) | set(TABS) | {
     "mcp", "mcp-client", "mcp-review", "identity", "phone", "bridge-settings", "diagnostics",
     "protect-password-light", "protect-certificate-light", "protect-complete-light", "protect-decrypt-light",
     "protect-decrypt-complete-light", "protect-remove-light",
+    "sign-empty", "sign-signers", "signers", "sign-token", "tokens", "pin-change", "pin-changed",
+    "sign-phone", "phone-scan", "phone-code",
 })
+TOKEN_SCENES = {"sign-token", "tokens", "pin-change", "pin-changed"}
 LANDING = {"disconnected": "connect", "reader": "empty-reader", "ready": "sign"}
 BINARY = "derived/Build/Products/Debug/eSemnBun.app/Contents/MacOS/eSemnBun"
 
@@ -51,6 +55,16 @@ def build(work):
     settings = main.parent / "SettingsView.swift"
     settings.write_text(settings.read_text().replace("private struct GeneralSettings:", "struct GeneralSettings:")
                         .replace("private struct BridgeSettings:", "struct BridgeSettings:"))
+    # Pictures show what a person sees: the issuer of the national card instead of the fixture's label.
+    for source in (project / "Apps/Shared/Services/Demo").glob("*.swift"):
+        source.write_text(source.read_text().replace("DEMO ONLY", "MDQSign"))
+    change = project / "Apps/Shared/Screens/ChangePINView.swift"
+    change.write_text(change.read_text().replace('repeated = preview == .typed ? "8765" : new', "repeated = new"))
+    # The QR step of the connection sheet, with an address that pairs with nothing.
+    computer = main.parent / "PhoneSigner/PhoneSignerComputer.swift"
+    computer.write_text(computer.read_text().replace(
+        'case "code"?: screenshotPairing', 'case "scan"?: screenshotPairing = Pairing(url: URL(string: "https://esemnbun.md/phone/#sample"), '
+        'stage: .waiting)\n        case "code"?: screenshotPairing', 1).replace('phone: "iPhone"', 'phone: "Telefon"'))
     # Exercise the native Hide Sidebar state without using the keyboard or
     # activating a window. The scene, toolbar and card views remain unchanged.
     menu = main.parent / "MenuBarPopover.swift"
@@ -81,6 +95,10 @@ def capture(binary, work, target, scene, language, theme, landing=False):
                        MSIGN_DEMO_PREVIEW="0",
                        MSIGN_DEMO_PREFERENCES_SUITE=suite, MSIGN_DEMO_SCENARIO=scenario, MSIGN_GUIDE_SCENE=scene,
                        TMPDIR=str(work) + "/")
+    if scene in TOKEN_SCENES:
+        environment.update(MSIGN_DEMO_TOKENS="1", MSIGN_DEMO_CARDS="0")
+    if scene in ("phone-scan", "phone-code"):
+        environment["MSIGN_DEMO_PAIRING"] = scene.removeprefix("phone-")
     if scene == "saved-cards":
         environment["MSIGN_DEMO_SHARED_PINS"] = "1"
     if scene == "diagnostics":
@@ -90,7 +108,7 @@ def capture(binary, work, target, scene, language, theme, landing=False):
     if scene in ("certificate", "technical"):
         environment["MSIGN_CAPTURE_EXPAND"] = scene
     if scene in ("connect", "empty-reader", "sign", "stamp", "mcp-review", "progress",
-                 "reader-error", "file-error", "pin", "success"):
+                 "reader-error", "file-error", "pin", "success", "sign-signers", "sign-token"):
         filename = "Sample-contract.pdf" if landing else "contract-semnat.pdf" if scene == "success" else "contract.pdf"
         environment["MSIGN_DEMO_FILES"] = str(work / filename)
     command = [str(binary), "-mainSection", tab, "-appTheme", theme, "-appLanguage", language,
@@ -153,6 +171,8 @@ def main():
         if "landing" in args.scenes:
             story(binary, work, args.output)
         for language in args.languages:
+            for filename in ["contract.pdf", "contract-semnat.pdf"]:
+                shutil.copy(ROOT / f"docs/user-guide/samples/contract-{language}.pdf", work / filename)
             for scene in args.scenes:
                 if scene == "landing":
                     continue
