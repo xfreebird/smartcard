@@ -8,6 +8,7 @@ pagination_next: "platforms/macos/stamp"
 ---
 
 import GuideScreenshot from '@site/src/components/GuideScreenshot';
+import GuideAnimation from '@site/src/components/GuideAnimation';
 
 # Sign with your phone
 
@@ -23,18 +24,20 @@ Use your phone as the card reader of this computer, over Bluetooth.
 
 </div>
 
+<GuideAnimation src="/img/guide/macos/en/phone.gif" alt="Use your phone as the card reader of this computer, over Bluetooth." />
+
 No card reader? Your phone reads the card and sends back only the signature. The documents stay on the computer and the PIN stays on the phone.
 
 ## Connect the phone once
 In **Sign**, choose **Phone**, then **Connect a phone…**.
 
-<GuideScreenshot src="/img/guide/macos/en/phone-scan.png" alt="Connect the phone once" steps={[{"text": "iPhone: open Camera, point it at the code and tap the eSemnBun link. Android: in eSemnBun, open Settings → Sign on a computer → Connect a computer and scan the code."}]} />
+<GuideScreenshot src="/img/guide/macos/en/phone-scan.png" alt="Connect the phone once" steps={[{"x": 7, "y": 11, "w": 34, "h": 54, "text": "**iPhone:** open Camera, point it at the code and tap the eSemnBun link. **Android:** in eSemnBun, open **Settings → Sign on a computer → Connect a computer** and scan the code."}]} />
 
 <GuideScreenshot src="/img/guide/macos/en/phone-code.png" alt="Connect the phone once" steps={[{"x": 28.83, "y": 47.03, "w": 41.96, "h": 16.69, "text": "Type these six digits on the phone. That is all: next time it connects by itself."}]} />
 
 ## Sign
 
-<GuideScreenshot src="/img/guide/macos/en/sign-phone.png" alt="Sign" steps={[{"text": "Keep eSemnBun open on the phone until this shows that it is connected."}]} />
+<GuideScreenshot src="/img/guide/macos/en/sign-phone.png" alt="Sign" steps={[{"x": 41.6, "y": 40.3, "w": 36.0, "h": 3.6, "text": "Keep eSemnBun open on the phone until this shows that it is connected."}]} />
 
 1. Add the document on the computer and choose **Sign**.
 2. On the phone, check the request, enter the PIN and hold the card to the phone.

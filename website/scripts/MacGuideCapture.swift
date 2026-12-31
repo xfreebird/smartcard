@@ -57,6 +57,10 @@ enum MacGuideCapture {
                   let bitmap = view.bitmapImageRepForCachingDisplay(in: view.bounds) else { exit(5) }
             // The sidebar has the focus: a blue selected row, and no focus ring on other controls.
             if let list = sidebar(view) { window.makeFirstResponder(list) }
+            // Typed text without the highlight of a field that has just got the focus.
+            if let editor = window.firstResponder as? NSTextView {
+                editor.setSelectedRange(NSRange(location: editor.string.utf16.count, length: 0))
+            }
             view.layoutSubtreeIfNeeded()
             view.displayIfNeeded()
             view.effectiveAppearance.performAsCurrentDrawingAppearance {

@@ -33,4 +33,4 @@ O scurtătură nu semnează niciodată singură. Tu verifici documentul și intr
 ## Lasă un asistent AI să pregătească documente
 Asistenți precum Claude Code sau Cursor pot cere aplicației eSemnBun să verifice sau să pregătească un PDF. Tu aprobi fiecare semnătură. Vezi [Conectează un asistent](/docs/integrations/mcp-agents/).
 
-<GuideScreenshot src="/img/guide/macos/ro/mcp-review.png" alt="Lasă un asistent AI să pregătească documente" steps={[{"x": 20.78, "y": 53.37, "w": 6.89, "h": 3.31, "text": "Verifică documentul, apoi aprobă sau respinge cererea."}]} />
+<GuideScreenshot src="/img/guide/macos/ro/mcp-review.png" alt="Lasă un asistent AI să pregătească documente" steps={[{"x": 84.17, "y": 93.83, "w": 14.79, "h": 4.05, "text": "Verifică documentul, apoi aprobă sau respinge cererea."}]} />

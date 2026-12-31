@@ -24,7 +24,7 @@ Use your card or token with MPass, MSign, EVO and other public services.
 
 You can use the browser inside eSemnBun or your usual one, such as Chrome, Firefox or Edge.
 
-<GuideScreenshot src="/img/guide/macos/en/browser.png" alt="Log in and sign on websites" steps={[{"text": "Open Browser."}, {"x": 61.15, "y": 29.25, "w": 6.63, "h": 9.39, "text": "Choose the service, or type its address."}]} />
+<GuideScreenshot src="/img/guide/macos/en/browser.png" alt="Log in and sign on websites" steps={[{"x": 1.2, "y": 21.5, "w": 16.4, "h": 3.7, "text": "Open **Browser**."}, {"x": 70.44, "y": 26.69, "w": 6.8, "h": 12.99, "text": "Choose the service, or type its address."}]} />
 
 1. On the website, choose the login or signature with an **electronic signature**.
 2. eSemnBun shows who is asking and what will be signed.

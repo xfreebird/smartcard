@@ -21,7 +21,7 @@ Vezi cine a semnat documentul, când și dacă a fost modificat după aceea.
 
 </div>
 
-<GuideScreenshot src="/img/guide/windows/ro/verify.png" alt="Verifică un document semnat" steps={[{"text": "Deschide Verifică."}, {"text": "Alege documentul semnat."}, {"text": "Citește rezultatul."}, {"text": "Deschide un semnatar ca să vezi detaliile."}]} />
+<GuideScreenshot src="/img/guide/windows/ro/verify.png" alt="Verifică un document semnat" steps={[{"text": "Deschide **Verifică**."}, {"text": "Alege documentul semnat."}, {"text": "Citește rezultatul."}, {"text": "Deschide un semnatar ca să vezi detaliile."}]} />
 
 ## Ce înseamnă rezultatul
 | Rezultat | Ce înseamnă | Ce faci |

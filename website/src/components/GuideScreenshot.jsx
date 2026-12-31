@@ -46,13 +46,16 @@ function AnnotatedImage({image, alt, steps, start}) {
   </span>;
 }
 
+/** Button names are written **like this** in the steps. */
+const bold = text => text.split('**').map((part, index) => index % 2 ? <strong key={index}>{part}</strong> : part);
+
 /** App pictures: a frame around the control, with its number on the corner. */
 function FramedImage({image, alt, steps, start}) {
   return <span className="guide-framed">
     <img src={image} alt={alt} loading="lazy" />
     {steps.map((step, index) => step.w && <span key={index} className="guide-frame" aria-hidden="true"
       style={{left: `${step.x}%`, top: `${step.y}%`, width: `${step.w}%`, height: `${step.h}%`}}>
-      <span className="guide-frame-number">{index + start}</span></span>)}
+      <span className={`guide-frame-number${step.x < 4 ? ' guide-frame-number-right' : ''}`}>{index + start}</span></span>)}
   </span>;
 }
 
@@ -71,7 +74,7 @@ export default function GuideScreenshot({src, alt, steps = [], caption, start = 
       {picture()}
     </button>
     <figcaption>{caption && <p>{caption}</p>}
-      {steps.length > 0 && <ol start={start}>{steps.map((step, index) => <li key={index}>{step.text}</li>)}</ol>}
+      {steps.length > 0 && <ol start={start}>{steps.map((step, index) => <li key={index}>{bold(step.text)}</li>)}</ol>}
     </figcaption>
     <dialog ref={dialog} className={`guide-screenshot-dialog${actualSize ? ' guide-screenshot-actual-size' : ''}`} aria-label={alt} onClick={event => {if (event.target === event.currentTarget) event.currentTarget.close();}}>
       <div className="guide-screenshot-tools">

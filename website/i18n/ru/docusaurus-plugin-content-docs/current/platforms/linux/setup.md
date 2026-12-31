@@ -29,7 +29,7 @@ import GuideScreenshot from '@site/src/components/GuideScreenshot';
 ## Подключите карту
 Подключите считыватель и вставьте карту чипом вперёд. USB-токен вставьте прямо в компьютер. PIN на этом шаге не нужен.
 
-<GuideScreenshot src="/img/guide/linux/ru/connect.png" alt="Подключите карту" steps={[{"text": "Откройте Подписать."}]} />
+<GuideScreenshot src="/img/guide/linux/ru/connect.png" alt="Подключите карту" steps={[{"text": "Откройте **Подписать**."}]} />
 
 1. Проверьте имя на карте. Зелёная точка означает, что можно подписывать.
 2. Выберите первый документ.

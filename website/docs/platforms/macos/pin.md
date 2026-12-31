@@ -8,6 +8,7 @@ pagination_next: "platforms/macos/saved-cards"
 ---
 
 import GuideScreenshot from '@site/src/components/GuideScreenshot';
+import GuideAnimation from '@site/src/components/GuideAnimation';
 
 # Save or change your PIN
 
@@ -20,6 +21,8 @@ Sign without typing the PIN each time, or change the PIN of your card or token.
 - Your current PIN
 
 </div>
+
+<GuideAnimation src="/img/guide/macos/en/pin.gif" alt="Sign without typing the PIN each time, or change the PIN of your card or token." />
 
 ## Save the PIN on this device
 When you sign, turn on **Remember PIN** before you confirm. Next time, you confirm with your fingerprint, face or device password.

@@ -21,7 +21,7 @@ Open, share or check again the documents you signed.
 
 </div>
 
-<GuideScreenshot src="/img/guide/android-tablet/en/documents.png" alt="Find and send signed documents" steps={[{"text": "Open Documents."}, {"text": "Choose a document to see its signatures, open it or send it."}]} />
+<GuideScreenshot src="/img/guide/android-tablet/en/documents.png" alt="Find and send signed documents" steps={[{"text": "Open **Documents**."}, {"text": "Choose a document to see its signatures, open it or send it."}]} />
 
 <GuideScreenshot src="/img/guide/android-tablet/en/details.png" alt="Find and send signed documents" steps={[]} />
 

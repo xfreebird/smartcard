@@ -21,7 +21,7 @@ Deschide, trimite sau verifică din nou documentele pe care le-ai semnat.
 
 </div>
 
-<GuideScreenshot src="/img/guide/windows/ro/documents.png" alt="Găsește și trimite documentele semnate" steps={[{"text": "Deschide Documente."}, {"text": "Alege un document ca să-i vezi semnăturile, să-l deschizi sau să-l trimiți."}]} />
+<GuideScreenshot src="/img/guide/windows/ro/documents.png" alt="Găsește și trimite documentele semnate" steps={[{"text": "Deschide **Documente**."}, {"text": "Alege un document ca să-i vezi semnăturile, să-l deschizi sau să-l trimiți."}]} />
 
 <GuideScreenshot src="/img/guide/windows/ro/details.png" alt="Găsește și trimite documentele semnate" steps={[]} />
 

@@ -32,7 +32,7 @@ export default function GuideDirectory({platform}) {
         {navigation.platforms.map(item=><option key={item.id} value={item.id}>{item.labels[locale]}</option>)}
       </select></label>}
     </div>
-    {!showDevices && <p className="guide-directory-count" role="status">{labels.results}: {topics.length}</p>}
+    {words.length > 0 && <p className="guide-directory-count" role="status">{labels.results}: {topics.length}</p>}
     {showDevices ? <div className="guide-directory-grid">{navigation.groups.map(group=><section key={group.id} className="guide-device-card">
       <h2>{group.labels[locale]}</h2>
       {group.platforms.map(id=>{

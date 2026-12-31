@@ -8,6 +8,7 @@ pagination_next: "platforms/macos/saved-cards"
 ---
 
 import GuideScreenshot from '@site/src/components/GuideScreenshot';
+import GuideAnimation from '@site/src/components/GuideAnimation';
 
 # Salvează sau schimbă PIN-ul
 
@@ -20,6 +21,8 @@ Semnează fără să scrii PIN-ul de fiecare dată sau schimbă PIN-ul cardului 
 - PIN-ul actual
 
 </div>
+
+<GuideAnimation src="/img/guide/macos/ro/pin.gif" alt="Semnează fără să scrii PIN-ul de fiecare dată sau schimbă PIN-ul cardului ori al tokenului." />
 
 ## Salvează PIN-ul pe acest dispozitiv
 Când semnezi, activează **Ține minte PIN-ul** înainte să confirmi. Data viitoare confirmi cu amprenta, fața sau parola dispozitivului.

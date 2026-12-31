@@ -8,6 +8,7 @@ pagination_next: "platforms/macos/stamp"
 ---
 
 import GuideScreenshot from '@site/src/components/GuideScreenshot';
+import GuideAnimation from '@site/src/components/GuideAnimation';
 
 # Подпишите с помощью телефона
 
@@ -23,18 +24,20 @@ import GuideScreenshot from '@site/src/components/GuideScreenshot';
 
 </div>
 
+<GuideAnimation src="/img/guide/macos/ru/phone.gif" alt="Используйте телефон как считыватель карт этого компьютера через Bluetooth." />
+
 Нет считывателя карт? Телефон прочитает карту и вернёт только подпись. Документы остаются на компьютере, а PIN остаётся в телефоне.
 
 ## Подключите телефон один раз
 В разделе **Подписать** выберите **Телефон**, затем **Подключить телефон…**.
 
-<GuideScreenshot src="/img/guide/macos/ru/phone-scan.png" alt="Подключите телефон один раз" steps={[{"text": "iPhone: откройте «Камеру», наведите её на код и нажмите ссылку eSemnBun. Android: в eSemnBun откройте Настройки → Подписание на компьютере → Подключить компьютер и отсканируйте код."}]} />
+<GuideScreenshot src="/img/guide/macos/ru/phone-scan.png" alt="Подключите телефон один раз" steps={[{"x": 7, "y": 11, "w": 34, "h": 54, "text": "**iPhone:** откройте «Камеру», наведите её на код и нажмите ссылку eSemnBun. **Android:** в eSemnBun откройте **Настройки → Подписание на компьютере → Подключить компьютер** и отсканируйте код."}]} />
 
 <GuideScreenshot src="/img/guide/macos/ru/phone-code.png" alt="Подключите телефон один раз" steps={[{"x": 28.83, "y": 47.01, "w": 41.96, "h": 16.73, "text": "Введите эти шесть цифр на телефоне. Готово: в следующий раз он подключится сам."}]} />
 
 ## Подпишите
 
-<GuideScreenshot src="/img/guide/macos/ru/sign-phone.png" alt="Подпишите" steps={[{"text": "Держите eSemnBun открытым на телефоне, пока здесь не появится, что он подключён."}]} />
+<GuideScreenshot src="/img/guide/macos/ru/sign-phone.png" alt="Подпишите" steps={[{"x": 41.6, "y": 40.3, "w": 36.0, "h": 3.6, "text": "Держите eSemnBun открытым на телефоне, пока здесь не появится, что он подключён."}]} />
 
 1. Добавьте документ на компьютере и нажмите **Подписать**.
 2. На телефоне проверьте запрос, введите PIN и поднесите карту к телефону.

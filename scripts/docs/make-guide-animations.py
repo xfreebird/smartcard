@@ -81,7 +81,18 @@ def animate(asset, lang, name, callouts):
     strip = Image.new('RGB', (size[0], size[1] * len(frames)))
     for index, frame in enumerate(frames):
         strip.paste(frame, (0, index * size[1]))
-    palette = strip.quantize(200, method=Image.Quantize.MEDIANCUT, dither=Image.Dither.NONE)
+    # Small coloured marks (a green tick, a red cross) would lose to the many greys: give them a share of the palette.
+    vivid = [pixel for pixel in strip.resize((strip.width // 3, strip.height // 3), Image.NEAREST).getdata()
+             if max(pixel) - min(pixel) > 70]
+    if vivid:
+        extra = Image.new('RGB', (strip.width, strip.height // 2))
+        kinds = sorted({(r // 12 * 12, g // 12 * 12, b // 12 * 12) for r, g, b in vivid})
+        extra.putdata([kinds[index * len(kinds) // (extra.width * extra.height)] for index in range(extra.width * extra.height)])
+        sample = Image.new('RGB', (strip.width, strip.height + extra.height))
+        sample.paste(strip, (0, 0))
+        sample.paste(extra, (0, strip.height))
+        strip = sample
+    palette = strip.quantize(255, method=Image.Quantize.MEDIANCUT, dither=Image.Dither.NONE)
     flat = [frame.quantize(palette=palette, dither=Image.Dither.NONE) for frame in frames]
     target = folder / f'{name}.gif'
     flat[0].save(target, save_all=True, append_images=flat[1:], duration=times, loop=0, optimize=False, disposal=1)

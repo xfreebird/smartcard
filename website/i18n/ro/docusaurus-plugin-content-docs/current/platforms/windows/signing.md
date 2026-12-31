@@ -36,13 +36,13 @@ Poți și să tragi fișierele în fereastră.
 
 ## Introdu PIN-ul
 
-<GuideScreenshot src="/img/guide/windows/ro/pin.png" alt="Introdu PIN-ul" steps={[{"text": "Verifică încă o dată documentul."}, {"text": "Introdu PIN-ul de semnare. Nu este parola dispozitivului."}, {"text": "Apasă Semnează."}]} />
+<GuideScreenshot src="/img/guide/windows/ro/pin.png" alt="Introdu PIN-ul" steps={[{"text": "Verifică încă o dată documentul."}, {"text": "Introdu PIN-ul de semnare. Nu este parola dispozitivului."}, {"text": "Apasă **Semnează**."}]} />
 
 > **Oprește-te după un PIN greșit.** Trei încercări greșite la rând blochează cardul. Aplicația nu încearcă niciodată din nou singură.
 
 ## Ia documentul semnat
 
-<GuideScreenshot src="/img/guide/windows/ro/success.png" alt="Ia documentul semnat" steps={[{"text": "Aceasta este copia semnată. Numele ei se termină cu -semnat."}, {"text": "De aici o deschizi, o salvezi sau o trimiți. O găsești și mai târziu în Documente."}]} />
+<GuideScreenshot src="/img/guide/windows/ro/success.png" alt="Ia documentul semnat" steps={[{"text": "Aceasta este copia semnată. Numele ei se termină cu **-semnat**."}, {"text": "De aici o deschizi, o salvezi sau o trimiți. O găsești și mai târziu în Documente."}]} />
 
 ## Ce fișiere pot semna?
 | Adaugi | Primești | Ce trimiți |

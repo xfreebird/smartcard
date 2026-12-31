@@ -22,7 +22,7 @@ Folosește ePass2003 sau SafeNet eToken ca să semnezi documente și să intri p
 
 </div>
 
-<GuideScreenshot src="/img/guide/macos/ro/sign-token.png" alt="Semnează cu un token USB" steps={[{"text": "Verifică numele de pe token. Dacă ai conectat mai multe, treci de la unul la altul cu săgeata sau glisând."}, {"x": 6.94, "y": 0.96, "w": 11.63, "h": 4.42, "text": "Adaugă documentul și apasă Semnează, la fel ca în cazul cardului."}]} />
+<GuideScreenshot src="/img/guide/macos/ro/sign-token.png" alt="Semnează cu un token USB" steps={[{"x": 41.5, "y": 10.1, "w": 35.8, "h": 30.1, "text": "Verifică numele de pe token. Dacă ai conectat mai multe, treci de la unul la altul cu săgeata sau glisând."}, {"x": 84.9, "y": 92.7, "w": 13.4, "h": 5.5, "text": "Adaugă documentul și apasă **Semnează**, la fel ca în cazul cardului."}]} />
 
 Cu tokenul poți:
 

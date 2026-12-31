@@ -68,6 +68,11 @@ def build(work):
     model.write_text(text)
     change = project / "Apps/Shared/Screens/ChangePINView.swift"
     change.write_text(change.read_text().replace('repeated = preview == .typed ? "8765" : new', "repeated = new"))
+    # A typed PIN (made up, shown as dots), so the Sign button is active.
+    sheets = project / "Apps/Shared/Screens/AuthSheets.swift"
+    text = sheets.read_text()
+    assert text.count("@State private var pin = L10n.text(.ui_)") == 1
+    sheets.write_text(text.replace("@State private var pin = L10n.text(.ui_)", '@State private var pin = "000000"'))
     # The QR step of the connection sheet, with an address that pairs with nothing.
     computer = main.parent / "PhoneSigner/PhoneSignerComputer.swift"
     computer.write_text(computer.read_text().replace(

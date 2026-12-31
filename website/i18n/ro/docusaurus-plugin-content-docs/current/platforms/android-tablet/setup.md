@@ -28,7 +28,7 @@ Instalează eSemnBun, conectează cardul sau tokenul și verifică dacă este re
 ## Conectează cardul
 Conectează cititorul la tabletă și introdu cardul. Tokenul USB se pune direct în tabletă, cu adaptor dacă e nevoie.
 
-<GuideScreenshot src="/img/guide/android-tablet/ro/connect.png" alt="Conectează cardul" steps={[{"text": "Deschide Semnează."}]} />
+<GuideScreenshot src="/img/guide/android-tablet/ro/connect.png" alt="Conectează cardul" steps={[{"text": "Deschide **Semnează**."}]} />
 
 1. Verifică numele de pe card. Punctul verde arată că poți semna.
 2. Alege primul document.

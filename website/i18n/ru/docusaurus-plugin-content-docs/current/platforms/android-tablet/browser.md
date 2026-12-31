@@ -24,7 +24,7 @@ import GuideScreenshot from '@site/src/components/GuideScreenshot';
 
 Откройте сайт внутри eSemnBun, чтобы он мог использовать карту.
 
-<GuideScreenshot src="/img/guide/android-tablet/ru/browser.png" alt="Входите и подписывайте на сайтах" steps={[{"text": "Откройте Браузер."}, {"text": "Выберите услугу или введите её адрес."}]} />
+<GuideScreenshot src="/img/guide/android-tablet/ru/browser.png" alt="Входите и подписывайте на сайтах" steps={[{"text": "Откройте **Браузер**."}, {"text": "Выберите услугу или введите её адрес."}]} />
 
 1. На сайте выберите вход или подписание с помощью **электронной подписи**.
 2. eSemnBun покажет, кто запрашивает подпись и что будет подписано.

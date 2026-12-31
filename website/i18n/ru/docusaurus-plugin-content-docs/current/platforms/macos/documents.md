@@ -21,7 +21,7 @@ import GuideScreenshot from '@site/src/components/GuideScreenshot';
 
 </div>
 
-<GuideScreenshot src="/img/guide/macos/ru/documents.png" alt="Найдите и отправьте подписанные документы" steps={[{"x": 9.57, "y": 2.6, "w": 8.03, "h": 2.06, "text": "Откройте Документы."}, {"text": "Выберите документ, чтобы увидеть подписи, открыть его или отправить."}]} />
+<GuideScreenshot src="/img/guide/macos/ru/documents.png" alt="Найдите и отправьте подписанные документы" steps={[{"x": 1.2, "y": 17.7, "w": 16.4, "h": 3.7, "text": "Откройте **Документы**."}, {"x": 20.1, "y": 15.2, "w": 78.6, "h": 5.6, "text": "Выберите документ, чтобы увидеть подписи, открыть его или отправить."}]} />
 
 <GuideScreenshot src="/img/guide/macos/ru/details.png" alt="Найдите и отправьте подписанные документы" steps={[]} />
 

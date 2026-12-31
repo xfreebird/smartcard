@@ -21,7 +21,7 @@ Open, share or check again the documents you signed.
 
 </div>
 
-<GuideScreenshot src="/img/guide/macos/en/documents.png" alt="Find and send signed documents" steps={[{"x": 9.59, "y": 2.57, "w": 7.41, "h": 1.78, "text": "Open Documents."}, {"text": "Choose a document to see its signatures, open it or send it."}]} />
+<GuideScreenshot src="/img/guide/macos/en/documents.png" alt="Find and send signed documents" steps={[{"x": 1.2, "y": 17.7, "w": 16.4, "h": 3.7, "text": "Open **Documents**."}, {"x": 20.1, "y": 15.2, "w": 78.6, "h": 5.6, "text": "Choose a document to see its signatures, open it or send it."}]} />
 
 <GuideScreenshot src="/img/guide/macos/en/details.png" alt="Find and send signed documents" steps={[]} />
 

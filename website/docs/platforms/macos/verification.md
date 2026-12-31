@@ -8,6 +8,7 @@ pagination_next: "platforms/macos/browser"
 ---
 
 import GuideScreenshot from '@site/src/components/GuideScreenshot';
+import GuideAnimation from '@site/src/components/GuideAnimation';
 
 # Check a signed document
 
@@ -21,7 +22,9 @@ See who signed a document, when, and whether it was changed afterwards.
 
 </div>
 
-<GuideScreenshot src="/img/guide/macos/en/verify.png" alt="Check a signed document" steps={[{"x": 9.52, "y": 2.31, "w": 4.07, "h": 2.17, "text": "Open Verify."}, {"x": 45.06, "y": 11.27, "w": 10.18, "h": 2.8, "text": "Choose the signed document."}, {"text": "Read the result."}, {"text": "Open a signer to see the details."}]} />
+<GuideAnimation src="/img/guide/macos/en/verify.gif" alt="See who signed a document, when, and whether it was changed afterwards." />
+
+<GuideScreenshot src="/img/guide/macos/en/verify.png" alt="Check a signed document" steps={[{"x": 1.2, "y": 13.8, "w": 16.4, "h": 3.7, "text": "Open **Verify**."}, {"x": 54.8, "y": 11.86, "w": 9.74, "h": 1.6, "text": "Choose the signed document."}, {"x": 30.6, "y": 26.8, "w": 30.0, "h": 7.6, "text": "Read the result."}, {"x": 30.8, "y": 35.1, "w": 57.2, "h": 8.6, "text": "Open a signer to see the details."}]} />
 
 ## What the result means
 | Result | What it means | What to do |
@@ -31,7 +34,7 @@ See who signed a document, when, and whether it was changed afterwards.
 | Not confirmed | The signature may be fine, but the app cannot confirm the issuer or needs the original file. | Read the explanation shown and follow the next section for .xml files. |
 | No signature | The file has no electronic signature. A scanned signature or a picture of a stamp does not count. | Ask for the signed file. |
 
-<GuideScreenshot src="/img/guide/macos/en/verify-invalid.png" alt="What the result means" steps={[{"text": "An example of a document changed after it was signed."}]} />
+<GuideScreenshot src="/img/guide/macos/en/verify-invalid.png" alt="What the result means" steps={[{"x": 30.6, "y": 26.8, "w": 30.0, "h": 7.6, "text": "An example of a document changed after it was signed."}]} />
 
 ## Check an .xml signature
 An .xml file holds only the signature. When the app asks for the original document, choose the exact file that was signed, unchanged.

@@ -28,7 +28,7 @@ import GuideScreenshot from '@site/src/components/GuideScreenshot';
 ## Подключите карту
 Подключите считыватель к планшету и вставьте карту. USB-токен вставьте прямо в планшет, при необходимости через переходник.
 
-<GuideScreenshot src="/img/guide/ipad/ru/connect.png" alt="Подключите карту" steps={[{"text": "Откройте Подписать."}]} />
+<GuideScreenshot src="/img/guide/ipad/ru/connect.png" alt="Подключите карту" steps={[{"text": "Откройте **Подписать**."}]} />
 
 1. Проверьте имя на карте. Зелёная точка означает, что можно подписывать.
 2. Выберите первый документ.

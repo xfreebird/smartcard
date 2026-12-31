@@ -27,13 +27,13 @@ Primești o copie nouă, semnată. Originalul rămâne neschimbat.
 
 ## Adaugă documentul
 
-<GuideScreenshot src="/img/guide/android-tablet/ro/sign.png" alt="Adaugă documentul" steps={[{"text": "Verifică dacă este cardul cu care vrei să semnezi."}, {"text": "Alege fișierele. Poți adăuga mai multe și le semnezi împreună."}, {"text": "Verifică numele fiecărui document."}, {"text": "Apasă Semnează."}]} />
+<GuideScreenshot src="/img/guide/android-tablet/ro/sign.png" alt="Adaugă documentul" steps={[{"text": "Verifică dacă este cardul cu care vrei să semnezi."}, {"text": "Alege fișierele. Poți adăuga mai multe și le semnezi împreună."}, {"text": "Verifică numele fiecărui document."}, {"text": "Apasă **Semnează**."}]} />
 
 Poți și să deschizi un fișier în altă aplicație și să-l trimiți către eSemnBun.
 
 ## Introdu PIN-ul
 
-<GuideScreenshot src="/img/guide/android-tablet/ro/pin.png" alt="Introdu PIN-ul" steps={[{"text": "Verifică încă o dată documentul."}, {"text": "Introdu PIN-ul de semnare. Nu este parola dispozitivului."}, {"text": "Apasă Semnează."}]} />
+<GuideScreenshot src="/img/guide/android-tablet/ro/pin.png" alt="Introdu PIN-ul" steps={[{"text": "Verifică încă o dată documentul."}, {"text": "Introdu PIN-ul de semnare. Nu este parola dispozitivului."}, {"text": "Apasă **Semnează**."}]} />
 
 > **Oprește-te după un PIN greșit.** Trei încercări greșite la rând blochează cardul. Aplicația nu încearcă niciodată din nou singură.
 

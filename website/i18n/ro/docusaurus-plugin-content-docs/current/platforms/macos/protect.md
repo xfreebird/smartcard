@@ -24,7 +24,7 @@ Criptează un fișier înainte să-l trimiți și deschide un fișier criptat pr
 ## Protejează un fișier
 În **Documente**, alege **Protejează fișiere**.
 
-<GuideScreenshot src="/img/guide/macos/ro/protect-password.png" alt="Protejează un fișier" steps={[{"text": "Alege fișierul."}, {"x": 61.67, "y": 40.84, "w": 7.21, "h": 1.89, "text": "Scrie o parolă pe care nu ai folosit-o în altă parte."}, {"x": 41.58, "y": 92.69, "w": 16.86, "h": 3.94, "text": "Apasă Criptează. Se creează o copie protejată, iar originalul rămâne."}]} />
+<GuideScreenshot src="/img/guide/macos/ro/protect-password.png" alt="Protejează un fișier" steps={[{"x": 5.5, "y": 24.5, "w": 89.0, "h": 5.6, "text": "Alege fișierul."}, {"x": 45.3, "y": 50.6, "w": 49.5, "h": 4.2, "text": "Scrie o parolă pe care nu ai folosit-o în altă parte."}, {"x": 2.9, "y": 91.3, "w": 94.2, "h": 6.5, "text": "Apasă **Criptează**. Se creează o copie protejată, iar originalul rămâne."}]} />
 
 Trimite fișierul și parola separat, de exemplu fișierul prin e-mail și parola prin telefon. O parolă pierdută nu poate fi recuperată.
 

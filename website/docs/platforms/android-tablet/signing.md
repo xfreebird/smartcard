@@ -27,13 +27,13 @@ You get a new, signed copy. The original stays as it was.
 
 ## Add the document
 
-<GuideScreenshot src="/img/guide/android-tablet/en/sign.png" alt="Add the document" steps={[{"text": "Check that this is the card you want to sign with."}, {"text": "Choose files. You can add several and sign them together."}, {"text": "Check the name of each document."}, {"text": "Choose Sign."}]} />
+<GuideScreenshot src="/img/guide/android-tablet/en/sign.png" alt="Add the document" steps={[{"text": "Check that this is the card you want to sign with."}, {"text": "Choose files. You can add several and sign them together."}, {"text": "Check the name of each document."}, {"text": "Choose **Sign**."}]} />
 
 You can also open a file in another app and share it to eSemnBun.
 
 ## Enter the PIN
 
-<GuideScreenshot src="/img/guide/android-tablet/en/pin.png" alt="Enter the PIN" steps={[{"text": "Check the document one last time."}, {"text": "Enter your signing PIN. It is not the password of your device."}, {"text": "Choose Sign."}]} />
+<GuideScreenshot src="/img/guide/android-tablet/en/pin.png" alt="Enter the PIN" steps={[{"text": "Check the document one last time."}, {"text": "Enter your signing PIN. It is not the password of your device."}, {"text": "Choose **Sign**."}]} />
 
 > **Stop after a wrong PIN.** Three wrong attempts in a row block the card. The app never tries again on its own.
 

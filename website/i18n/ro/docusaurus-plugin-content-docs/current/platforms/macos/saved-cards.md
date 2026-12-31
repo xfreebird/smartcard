@@ -23,7 +23,7 @@ Salvează cardul cu fotografia lui, alege cardul implicit și gestionează PIN-u
 
 Cardul apare în listă după ce semnezi cu el. Îl poți adăuga și tu, fără PIN.
 
-<GuideScreenshot src="/img/guide/macos/ro/cards.png" alt="Păstrează cardurile în aplicație" steps={[{"text": "Deschide un card ca să vezi certificatul, fotografia și PIN-ul salvat."}]} />
+<GuideScreenshot src="/img/guide/macos/ro/cards.png" alt="Păstrează cardurile în aplicație" steps={[{"x": 5, "y": 45.5, "w": 90, "h": 9.0, "text": "Deschide un card ca să vezi certificatul, fotografia și PIN-ul salvat."}]} />
 
 ## Adaugă fotografia și datele
 1. Deschide cardul și alege adăugarea datelor.

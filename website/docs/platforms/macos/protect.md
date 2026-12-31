@@ -24,7 +24,7 @@ Encrypt a file before sending it, and open an encrypted file you received.
 ## Lock a file
 In **Documents**, choose **Protect files**.
 
-<GuideScreenshot src="/img/guide/macos/en/protect-password.png" alt="Lock a file" steps={[{"text": "Choose the file."}, {"x": 58.62, "y": 41.09, "w": 10.46, "h": 1.68, "text": "Type a password you have not used elsewhere."}, {"x": 42.7, "y": 92.94, "w": 14.6, "h": 3.81, "text": "Choose Encrypt. A locked copy is created and the original stays."}]} />
+<GuideScreenshot src="/img/guide/macos/en/protect-password.png" alt="Lock a file" steps={[{"x": 5.5, "y": 24.5, "w": 89.0, "h": 5.6, "text": "Choose the file."}, {"x": 45.3, "y": 50.6, "w": 49.5, "h": 4.2, "text": "Type a password you have not used elsewhere."}, {"x": 2.9, "y": 91.3, "w": 94.2, "h": 6.5, "text": "Choose **Encrypt**. A locked copy is created and the original stays."}]} />
 
 Send the file and the password separately, for example the file by email and the password by phone. A lost password cannot be recovered.
 

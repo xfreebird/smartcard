@@ -33,4 +33,4 @@ In **Settings**, turn on **Find signed documents in Siri and Spotlight**. Only t
 ## Let an AI assistant prepare documents
 Assistants such as Claude Code or Cursor can ask eSemnBun to verify or prepare a PDF. You approve every signature yourself. See [Connect an assistant](/docs/integrations/mcp-agents/).
 
-<GuideScreenshot src="/img/guide/macos/en/mcp-review.png" alt="Let an AI assistant prepare documents" steps={[{"x": 2.19, "y": 95.37, "w": 6.16, "h": 3.71, "text": "Check the document, then approve or reject the request."}]} />
+<GuideScreenshot src="/img/guide/macos/en/mcp-review.png" alt="Let an AI assistant prepare documents" steps={[{"x": 85.06, "y": 94.12, "w": 13.74, "h": 3.85, "text": "Check the document, then approve or reject the request."}]} />

@@ -174,5 +174,9 @@
   },
   "theme.colorToggle.ariaLabel.mode.system": {
     "message": "tema sistemului"
+  },
+  "theme.TOCCollapsible.toggleButtonLabel": {
+    "message": "Pe această pagină",
+    "description": "The label used by the button on the collapsible TOC component"
   }
 }

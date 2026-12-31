@@ -33,4 +33,4 @@ import GuideScreenshot from '@site/src/components/GuideScreenshot';
 ## Пусть документы готовит ИИ-ассистент
 Ассистенты, например Claude Code или Cursor, могут попросить eSemnBun проверить или подготовить PDF. Каждую подпись одобряете вы. Смотрите [Подключите ассистента](/docs/integrations/mcp-agents/).
 
-<GuideScreenshot src="/img/guide/macos/ru/mcp-review.png" alt="Пусть документы готовит ИИ-ассистент" steps={[{"x": 2.37, "y": 92.98, "w": 10.13, "h": 3.43, "text": "Проверьте документ, затем одобрите или отклоните запрос."}]} />
+<GuideScreenshot src="/img/guide/macos/ru/mcp-review.png" alt="Пусть документы готовит ИИ-ассистент" steps={[{"x": 80.97, "y": 94.03, "w": 18.0, "h": 4.12, "text": "Проверьте документ, затем одобрите или отклоните запрос."}]} />

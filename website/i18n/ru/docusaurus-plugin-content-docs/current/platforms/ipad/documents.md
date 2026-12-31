@@ -21,7 +21,7 @@ import GuideScreenshot from '@site/src/components/GuideScreenshot';
 
 </div>
 
-<GuideScreenshot src="/img/guide/ipad/ru/documents.png" alt="Найдите и отправьте подписанные документы" steps={[{"text": "Откройте Документы."}, {"text": "Выберите документ, чтобы увидеть подписи, открыть его или отправить."}]} />
+<GuideScreenshot src="/img/guide/ipad/ru/documents.png" alt="Найдите и отправьте подписанные документы" steps={[{"text": "Откройте **Документы**."}, {"text": "Выберите документ, чтобы увидеть подписи, открыть его или отправить."}]} />
 
 <GuideScreenshot src="/img/guide/ipad/ru/details.png" alt="Найдите и отправьте подписанные документы" steps={[]} />
 

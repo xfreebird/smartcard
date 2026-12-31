@@ -24,7 +24,7 @@ Afișează pe paginile alese o ștampilă cu numele tău și data.
 Ștampila este opțională. Semnătura este valabilă și fără ea, iar ștampila singură nu dovedește că documentul a fost semnat.
 Sub document, apasă **Fără ștampilă**.
 
-<GuideScreenshot src="/img/guide/macos/ro/stamp.png" alt="Adaugă o ștampilă pe PDF" steps={[{"x": 42.59, "y": 4.75, "w": 12.35, "h": 2.76, "text": "Activează ștampila."}, {"text": "Trage ștampila unde vrei. Trage de un colț ca să-i schimbi mărimea."}, {"x": 42.72, "y": 22.29, "w": 16.46, "h": 2.86, "text": "Alege paginile: una, toate sau o listă, de exemplu 1, 3, 5-7."}, {"x": 89.77, "y": 88.97, "w": 5.06, "h": 2.74, "text": "Salvează, apoi semnează ca de obicei."}]} />
+<GuideScreenshot src="/img/guide/macos/ro/stamp.png" alt="Adaugă o ștampilă pe PDF" steps={[{"x": 42.59, "y": 4.75, "w": 12.35, "h": 2.76, "text": "Activează ștampila."}, {"x": 3.5, "y": 46.5, "w": 15.5, "h": 9.0, "text": "Trage ștampila unde vrei. Trage de un colț ca să-i schimbi mărimea."}, {"x": 42.72, "y": 22.29, "w": 16.46, "h": 2.86, "text": "Alege paginile: una, toate sau o listă, de exemplu 1, 3, 5-7."}, {"x": 89.77, "y": 88.97, "w": 5.06, "h": 2.74, "text": "Salvează, apoi semnează ca de obicei."}]} />
 
 ## Pune-o în alt loc pe o singură pagină
 Dezactivează **Același loc pe fiecare pagină**, deschide pagina respectivă și mută ștampila. Pe celelalte pagini rămâne unde era.

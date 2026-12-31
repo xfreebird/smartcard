@@ -5,8 +5,8 @@ macOS only: reads each picture with website/scripts/label-boxes.swift (Vision). 
 name in the picture's language. A #named place needs an entry in docs/user-guide/callout-places.json:
   "<asset>/<scene>" or "*/<scene>" or "*": {"#name": rule}
 A rule is {"label": "English button name"}, {"text": "seen in the picture"} or {"box": [x, y, w, h]} in percent, each
-with optional "pick" (first, last, or a number), "pad" [left, top, right, bottom] in percent, and per-language
-overrides under "en", "ro", "ru". The same rules may be given for a visible text or button.
+with optional "pick" (first, last, or a number), "pad" [left, top, right, bottom] in percent (not for a box), and
+per-language overrides under "en", "ro", "ru". The same rules may be given for a visible text or button.
 Every picture that changes must be looked at again: --sheet DIR writes the pictures with their frames.
 """
 import argparse
@@ -108,7 +108,7 @@ def main():
             if not box:
                 missing.append(f'{asset}/{lang}/{scene}: {name}')
                 continue
-            left, top, right, bottom = rule.get('pad', (0, 0, 0, 0))
+            left, top, right, bottom = (0, 0, 0, 0) if 'box' in rule else rule.get('pad', (0, 0, 0, 0))
             x, y = max(0, box['x'] - left), max(0, box['y'] - top)
             found[name] = [round(value, 2) for value in (x, y, min(100, box['x'] + box['w'] + right) - x,
                                                          min(100, box['y'] + box['h'] + bottom) - y)]

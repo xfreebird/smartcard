@@ -32,7 +32,7 @@ npm run serve
 | Developer handbook | `website/docs/developers/` |
 | Desktop MCP guides | `website/docs/mcp-moldsign.md`, `website/docs/integrations/mcp-agents.md` and the Romanian and Russian translations |
 | MCP client selector | `website/src/components/AgentConfigurator.jsx` and the website text catalog |
-| User guides | `website/docs/platforms/` and localized copies under `website/i18n/` |
+| User guides | `docs/user-guide/tasks/` for the apps, `docs/user-guide/content/` for the command line. `website/docs/platforms/` is generated |
 | Sidebar structure | `website/sidebars.js` |
 | Navigation and site configuration | `website/docusaurus.config.js` |
 | React page/component text | `website/src/i18n/catalog.json` and `useText` |
@@ -46,7 +46,7 @@ npm run serve
 
 Each handbook page uses Markdown frontmatter with a title and description, a short explanation, concrete examples and source pointers. Relative `.md` links connect chapters. The dedicated developer sidebar keeps the learning path separate from end-user tasks. Docusaurus supports this with [multiple sidebars](https://docusaurus.io/docs/sidebar/multiple-sidebars).
 
-Generated platform indexes have their own authoring inputs under `docs/user-guide/content/`. Do not hand-edit generated indexes and then overwrite them with a guide generator.
+The pages under `website/docs/platforms/` are generated. Edit their sources and run `python3 scripts/docs/organize-user-guides.py`. The [authoring guide](https://github.com/xfreebird/smartcard/blob/main/docs/user-guide/README.md) explains the format.
 
 ## Diagrams and accessibility
 

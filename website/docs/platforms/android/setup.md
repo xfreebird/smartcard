@@ -28,7 +28,7 @@ Install eSemnBun, connect your card or token and check that it is recognised.
 ## Connect your card
 With NFC there is nothing to connect: you hold the card to the phone only when you sign. A USB reader or token also works, with an adapter if needed.
 
-<GuideScreenshot src="/img/guide/android-phone/en/connect.png" alt="Connect your card" steps={[{"text": "Open Sign."}]} />
+<GuideScreenshot src="/img/guide/android-phone/en/connect.png" alt="Connect your card" steps={[{"text": "Open **Sign**."}]} />
 
 1. Check the name on the card. A green dot means it is ready to sign.
 2. Now choose your first document.

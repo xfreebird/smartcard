@@ -111,7 +111,7 @@ def buttons(text, platform, lang, labels, problems):
 
 
 def plain(text):
-    return re.sub(r'[*`]|\[([^\]]+)\]\([^)]*\)', lambda match: match[1] or '', text)
+    return re.sub(r'`|\[([^\]]+)\]\([^)]*\)', lambda match: match[1] or '', text)
 
 
 def body(topic, platform, lang, topics, labels, callouts, problems):
@@ -149,7 +149,7 @@ def body(topic, platform, lang, topics, labels, callouts, problems):
                 values.append({**(dict(zip('xywh', box)) if box else {}), 'text': plain(words)})
                 if not box:
                     problems.append(f'{asset}/{lang}/{scene}: no position for {target}')
-            result += ['', f'<GuideScreenshot src="{source}" alt={json.dumps(plain(heading), ensure_ascii=False)} '
+            result += ['', f'<GuideScreenshot src="{source}" alt={json.dumps(plain(heading).replace('*', ''), ensure_ascii=False)} '
                        f'steps={{{json.dumps(values, ensure_ascii=False)}}} />', '']
             count += 1
         else:

@@ -21,7 +21,7 @@ See who signed a document, when, and whether it was changed afterwards.
 
 </div>
 
-<GuideScreenshot src="/img/guide/ipad/en/verify.png" alt="Check a signed document" steps={[{"text": "Open Verify."}, {"text": "Choose the signed document."}, {"text": "Read the result."}, {"text": "Open a signer to see the details."}]} />
+<GuideScreenshot src="/img/guide/ipad/en/verify.png" alt="Check a signed document" steps={[{"text": "Open **Verify**."}, {"text": "Choose the signed document."}, {"text": "Read the result."}, {"text": "Open a signer to see the details."}]} />
 
 ## What the result means
 | Result | What it means | What to do |

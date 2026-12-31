@@ -42,5 +42,9 @@
   },
   "theme.colorToggle.ariaLabel.mode.system": {
     "message": "системная тема"
+  },
+  "theme.TOCCollapsible.toggleButtonLabel": {
+    "message": "На этой странице",
+    "description": "The label used by the button on the collapsible TOC component"
   }
 }

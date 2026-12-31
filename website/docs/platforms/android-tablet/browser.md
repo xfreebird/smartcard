@@ -24,7 +24,7 @@ Use your card or token with MPass, MSign, EVO and other public services.
 
 Open the website inside eSemnBun, so that it can use your card.
 
-<GuideScreenshot src="/img/guide/android-tablet/en/browser.png" alt="Log in and sign on websites" steps={[{"text": "Open Browser."}, {"text": "Choose the service, or type its address."}]} />
+<GuideScreenshot src="/img/guide/android-tablet/en/browser.png" alt="Log in and sign on websites" steps={[{"text": "Open **Browser**."}, {"text": "Choose the service, or type its address."}]} />
 
 1. On the website, choose the login or signature with an **electronic signature**.
 2. eSemnBun shows who is asking and what will be signed.

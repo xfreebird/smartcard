@@ -29,7 +29,7 @@ Instalează eSemnBun, conectează cardul sau tokenul și verifică dacă este re
 ## Conectează cardul
 Conectează cititorul și introdu cardul cu cipul înainte. Tokenul USB se pune direct în calculator. În acest moment nu ți se cere PIN-ul.
 
-<GuideScreenshot src="/img/guide/linux/ro/connect.png" alt="Conectează cardul" steps={[{"text": "Deschide Semnează."}]} />
+<GuideScreenshot src="/img/guide/linux/ro/connect.png" alt="Conectează cardul" steps={[{"text": "Deschide **Semnează**."}]} />
 
 1. Verifică numele de pe card. Punctul verde arată că poți semna.
 2. Alege primul document.

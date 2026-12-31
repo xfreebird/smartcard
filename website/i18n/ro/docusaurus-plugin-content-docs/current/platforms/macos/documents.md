@@ -21,7 +21,7 @@ Deschide, trimite sau verifică din nou documentele pe care le-ai semnat.
 
 </div>
 
-<GuideScreenshot src="/img/guide/macos/ro/documents.png" alt="Găsește și trimite documentele semnate" steps={[{"x": 9.59, "y": 2.57, "w": 7.56, "h": 1.78, "text": "Deschide Documente."}, {"text": "Alege un document ca să-i vezi semnăturile, să-l deschizi sau să-l trimiți."}]} />
+<GuideScreenshot src="/img/guide/macos/ro/documents.png" alt="Găsește și trimite documentele semnate" steps={[{"x": 1.2, "y": 17.7, "w": 16.4, "h": 3.7, "text": "Deschide **Documente**."}, {"x": 20.1, "y": 15.2, "w": 78.6, "h": 5.6, "text": "Alege un document ca să-i vezi semnăturile, să-l deschizi sau să-l trimiți."}]} />
 
 <GuideScreenshot src="/img/guide/macos/ro/details.png" alt="Găsește și trimite documentele semnate" steps={[]} />
 

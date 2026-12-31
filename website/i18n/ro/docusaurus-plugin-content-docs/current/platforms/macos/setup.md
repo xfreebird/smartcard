@@ -28,9 +28,9 @@ Instalează eSemnBun, conectează cardul sau tokenul și verifică dacă este re
 ## Conectează cardul
 Conectează cititorul și introdu cardul cu cipul înainte. Tokenul USB se pune direct în calculator. În acest moment nu ți se cere PIN-ul.
 
-<GuideScreenshot src="/img/guide/macos/ro/connect.png" alt="Conectează cardul" steps={[{"x": 9.44, "y": 2.32, "w": 6.99, "h": 1.9, "text": "Deschide Semnează."}]} />
+<GuideScreenshot src="/img/guide/macos/ro/connect.png" alt="Conectează cardul" steps={[{"x": 1.2, "y": 9.7, "w": 16.4, "h": 3.7, "text": "Deschide **Semnează**."}]} />
 
-<GuideScreenshot src="/img/guide/macos/ro/sign-empty.png" alt="Conectează cardul" steps={[{"text": "Verifică numele de pe card. Punctul verde arată că poți semna."}, {"x": 55.52, "y": 68.31, "w": 7.85, "h": 1.79, "text": "Alege primul document."}]} />
+<GuideScreenshot src="/img/guide/macos/ro/sign-empty.png" alt="Conectează cardul" steps={[{"x": 41.6, "y": 9.7, "w": 36.0, "h": 30.4, "text": "Verifică numele de pe card. Punctul verde arată că poți semna."}, {"x": 55.52, "y": 68.31, "w": 7.85, "h": 1.79, "text": "Alege primul document."}]} />
 
 > **Nu ai cititor?** Telefonul poate citi cardul în locul lui. Vezi [Semnează cu telefonul](./phone.md).
 Mai departe: [Semnează un document](./signing.md).

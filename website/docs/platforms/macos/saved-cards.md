@@ -23,7 +23,7 @@ Save your card with its photo, choose the default one and manage its PIN.
 
 A card is added to the list after you sign with it. You can also add it yourself, without a PIN.
 
-<GuideScreenshot src="/img/guide/macos/en/cards.png" alt="Keep your cards in the app" steps={[{"text": "Open a card to see its certificate, photo and saved PIN."}]} />
+<GuideScreenshot src="/img/guide/macos/en/cards.png" alt="Keep your cards in the app" steps={[{"x": 5, "y": 45.5, "w": 90, "h": 9.0, "text": "Open a card to see its certificate, photo and saved PIN."}]} />
 
 ## Add the photo and details
 1. Open the card and choose to add its details.

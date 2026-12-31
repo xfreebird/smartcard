@@ -22,7 +22,7 @@ Use an ePass2003 or SafeNet eToken to sign documents and log in on websites.
 
 </div>
 
-<GuideScreenshot src="/img/guide/macos/en/sign-token.png" alt="Sign with a USB token" steps={[{"text": "Check the name on the token. Swipe or use the arrow if you connected more than one."}, {"x": 6.95, "y": 1.18, "w": 7.84, "h": 4.38, "text": "Add the document and choose Sign, as with a card."}]} />
+<GuideScreenshot src="/img/guide/macos/en/sign-token.png" alt="Sign with a USB token" steps={[{"x": 41.5, "y": 10.1, "w": 35.8, "h": 30.1, "text": "Check the name on the token. Swipe or use the arrow if you connected more than one."}, {"x": 84.9, "y": 92.7, "w": 13.4, "h": 5.5, "text": "Add the document and choose **Sign**, as with a card."}]} />
 
 Your token works for these tasks:
 

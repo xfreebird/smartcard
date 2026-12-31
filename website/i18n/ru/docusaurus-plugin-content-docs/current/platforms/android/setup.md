@@ -28,7 +28,7 @@ import GuideScreenshot from '@site/src/components/GuideScreenshot';
 ## Подключите карту
 С NFC подключать ничего не нужно: карту подносят к телефону только при подписании. Подойдёт и USB-считыватель или токен, при необходимости с переходником.
 
-<GuideScreenshot src="/img/guide/android-phone/ru/connect.png" alt="Подключите карту" steps={[{"text": "Откройте Подписать."}]} />
+<GuideScreenshot src="/img/guide/android-phone/ru/connect.png" alt="Подключите карту" steps={[{"text": "Откройте **Подписать**."}]} />
 
 1. Проверьте имя на карте. Зелёная точка означает, что можно подписывать.
 2. Выберите первый документ.

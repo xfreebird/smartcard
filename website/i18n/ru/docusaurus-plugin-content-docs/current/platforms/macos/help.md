@@ -7,6 +7,7 @@ pagination_prev: "platforms/macos/automation"
 pagination_next: null
 ---
 
+import GuideScreenshot from '@site/src/components/GuideScreenshot';
 
 # Решите проблему
 
@@ -32,6 +33,8 @@ pagination_next: null
 | Служба меток времени не отвечает | Проверьте интернет и подпишите ещё раз. С картой всё в порядке. |
 | PDF нельзя подписать | Он может быть повреждён или защищён паролем. Запросите другую копию. |
 | Часть документов не подписана | Остальные подписаны. Добавьте заново только неподписанные. |
+
+<GuideScreenshot src="/img/guide/macos/ru/sign-failure.png" alt="Подписание" steps={[]} />
 
 ## Сайты
 Смотрите [Входите и подписывайте на сайтах](./browser.md).

@@ -36,13 +36,13 @@ You can also drag files into the window.
 
 ## Enter the PIN
 
-<GuideScreenshot src="/img/guide/windows/en/pin.png" alt="Enter the PIN" steps={[{"text": "Check the document one last time."}, {"text": "Enter your signing PIN. It is not the password of your device."}, {"text": "Choose Sign."}]} />
+<GuideScreenshot src="/img/guide/windows/en/pin.png" alt="Enter the PIN" steps={[{"text": "Check the document one last time."}, {"text": "Enter your signing PIN. It is not the password of your device."}, {"text": "Choose **Sign**."}]} />
 
 > **Stop after a wrong PIN.** Three wrong attempts in a row block the card. The app never tries again on its own.
 
 ## Get your signed document
 
-<GuideScreenshot src="/img/guide/windows/en/success.png" alt="Get your signed document" steps={[{"text": "This is the signed copy. Its name ends in -semnat."}, {"text": "Open, save or send it from here. You also find it later in Documents."}]} />
+<GuideScreenshot src="/img/guide/windows/en/success.png" alt="Get your signed document" steps={[{"text": "This is the signed copy. Its name ends in **-semnat**."}, {"text": "Open, save or send it from here. You also find it later in Documents."}]} />
 
 ## Which files can I sign?
 | You add | You get | What to send |

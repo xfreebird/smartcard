@@ -29,7 +29,7 @@ Install eSemnBun, connect your card or token and check that it is recognised.
 ## Connect your card
 Plug in the reader and insert the card with the chip facing in. A USB token goes straight into the computer. No PIN is asked at this point.
 
-<GuideScreenshot src="/img/guide/linux/en/connect.png" alt="Connect your card" steps={[{"text": "Open Sign."}]} />
+<GuideScreenshot src="/img/guide/linux/en/connect.png" alt="Connect your card" steps={[{"text": "Open **Sign**."}]} />
 
 1. Check the name on the card. A green dot means it is ready to sign.
 2. Now choose your first document.

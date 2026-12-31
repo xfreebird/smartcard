@@ -8,6 +8,7 @@ pagination_next: "platforms/macos/saved-cards"
 ---
 
 import GuideScreenshot from '@site/src/components/GuideScreenshot';
+import GuideAnimation from '@site/src/components/GuideAnimation';
 
 # Сохраните или смените PIN
 
@@ -21,6 +22,8 @@ import GuideScreenshot from '@site/src/components/GuideScreenshot';
 
 </div>
 
+<GuideAnimation src="/img/guide/macos/ru/pin.gif" alt="Подписывайте, не вводя PIN каждый раз, или смените PIN карты или токена." />
+
 ## Сохраните PIN на этом устройстве
 При подписании включите **Запомнить PIN** перед подтверждением. В следующий раз подтвердите отпечатком, лицом или паролем устройства.
 
@@ -31,9 +34,9 @@ import GuideScreenshot from '@site/src/components/GuideScreenshot';
 ## Смените PIN
 Подключите карту или токен, откройте его меню **⋯** и выберите смену PIN.
 
-1. Введите PIN, который используете сейчас.
-2. Введите новый PIN и повторите его.
-3. Подтвердите и не отключайте карту или токен до конца.
+<GuideScreenshot src="/img/guide/macos/ru/pin-change.png" alt="Смените PIN" steps={[{"x": 6.28, "y": 34.87, "w": 15.7, "h": 2.0, "text": "Введите PIN, который используете сейчас."}, {"x": 6.5, "y": 47.52, "w": 12.64, "h": 1.79, "text": "Введите новый PIN и повторите его."}, {"x": 56.33, "y": 93.86, "w": 39.3, "h": 4.11, "text": "Подтвердите и не отключайте карту или токен до конца."}]} />
+
+<GuideScreenshot src="/img/guide/macos/ru/pin-changed.png" alt="Смените PIN" steps={[]} />
 
 | Устройство | Новый PIN |
 | --- | --- |
