@@ -8,6 +8,7 @@ import re
 
 JOB_PLATFORMS = {'apple-apps': 'macos', 'swift-macos': 'macos', 'ios-app': 'ios',
                  'android': 'android', 'windows': 'windows', 'linux': 'linux'}
+MATRIX_JOBS = {"matrix.family == 'iPhone'", "matrix.family == 'iPad'"}
 
 
 def check_steps(root, steps):
@@ -59,7 +60,9 @@ def check_suites(root, suites, steps):
         assert selected and set(selected) <= steps.keys(), f'Unknown or missing CI step for {name}'
         platforms = {JOB_PLATFORMS[steps[label]['job']] for label in selected}
         assert platforms == set(suite['platforms']), f'CI platform mismatch: {name}'
-        conditional = any('if' in steps[label] for label in selected)
+        # Choosing the matrix job still runs the step in every CI run. Any other condition can pause it.
+        conditions = [steps[label]['if'] for label in selected if 'if' in steps[label]]
+        conditional = any(condition not in MATRIX_JOBS for condition in conditions)
         assert suite['execution'] == ('conditional-ci' if conditional else 'ci'), f'CI selection mismatch: {name}'
         if path.parent.name == 'InteractionUITests':
             if 'ios' in platforms:

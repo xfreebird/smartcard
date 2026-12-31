@@ -110,6 +110,17 @@ class JourneyCoverageTests(TempCase):
                 with self.assertRaisesRegex(AssertionError, error):
                     run('scripts/check-journey-coverage.py', root=self.tmp)
 
+    def test_a_step_a_variable_can_pause_is_not_unconditional_coverage(self):
+        self.fixture()
+        for path in ('.github/workflows/ci.yml', 'tests/journeys/catalog.json'):
+            file = self.tmp / path
+            source = file.read_text()
+            self.assertIn("matrix.family == 'iPhone'\n" if path.endswith('.yml') else "matrix.family == 'iPhone'", source)
+            file.write_text(source.replace("if: matrix.family == 'iPhone'", "if: vars.UNIT == 'true'")
+                            .replace('"matrix.family == \'iPhone\'"', '"vars.UNIT == \'true\'"'))
+        with self.assertRaisesRegex(AssertionError, 'CI selection mismatch'):
+            run('scripts/check-journey-coverage.py', root=self.tmp)
+
     def test_compiled_suite_must_be_selected_by_the_runner(self):
         self.fixture()
         for path, selection, error in [
