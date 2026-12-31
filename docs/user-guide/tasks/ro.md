@@ -55,11 +55,21 @@ anim: sign
 Primești o copie nouă, semnată. Originalul rămâne neschimbat.
 
 ## Adaugă documentul
+:::if desktop
 @shot sign
 #card | Verifică dacă este cardul cu care vrei să semnezi.
 {Choose files…|Add another document|Add files} | Alege fișierele. Poți adăuga mai multe și le semnezi împreună.
 contract.pdf | Verifică numele fiecărui document.
 #sign-button | Apasă **{Sign|Continue}**.
+:::
+:::if mobile
+@shot sign-empty
+{Choose a document} | Alege documentul. Poți alege mai multe și le semnezi împreună.
+@shot sign
+#card | Verifică dacă este cardul cu care vrei să semnezi.
+contract.pdf | Verifică numele fiecărui document.
+#sign-button | Apasă **{Sign|Continue}**.
+:::
 
 :::if desktop
 Poți și să tragi fișierele în fereastră.
@@ -213,7 +223,7 @@ need: Fișierul semnat. Nu ai nevoie de card, PIN sau internet
 anim: verify
 @shot verify
 {Verify} | Deschide **{Verify}**.
-{Choose files…|Choose a file|Choose file|Verify another file} | Alege documentul semnat.
+{Choose files…|Choose another document|Choose a file|Choose file|Verify another file} | Alege documentul semnat.
 #verdict | Citește rezultatul.
 #signer | Deschide un semnatar ca să vezi detaliile.
 

@@ -28,9 +28,8 @@ Instalează eSemnBun, conectează cardul sau tokenul și verifică dacă este re
 ## Conectează cardul
 Conectează cititorul la tabletă și introdu cardul. Tokenul USB se pune direct în tabletă, cu adaptor dacă e nevoie.
 
-<GuideScreenshot src="/img/guide/ipad/ro/connect.png" alt="Conectează cardul" steps={[{"text": "Deschide **Semnează**."}]} />
+<GuideScreenshot src="/img/guide/ipad/ro/connect.png" alt="Conectează cardul" steps={[{"x": 24.5, "y": 93.5, "w": 12.0, "h": 5.0, "text": "Deschide **Semnează**."}]} />
 
-1. Verifică numele de pe card. Punctul verde arată că poți semna.
-2. Alege primul document.
+<GuideScreenshot src="/img/guide/ipad/ro/sign-empty.png" alt="Conectează cardul" steps={[{"x": 26, "y": 20, "w": 48, "h": 20.5, "text": "Verifică numele de pe card. Punctul verde arată că poți semna."}, {"x": 16.5, "y": 87, "w": 67.0, "h": 5.5, "text": "Alege primul document."}]} />
 
 Mai departe: [Semnează un document](./signing.md).

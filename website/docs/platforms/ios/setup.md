@@ -28,9 +28,8 @@ Install eSemnBun, connect your card or token and check that it is recognised.
 ## Connect your card
 With NFC there is nothing to connect: you hold the card to the phone only when you sign. A USB reader or token also works, with an adapter if needed.
 
-<GuideScreenshot src="/img/guide/iphone/en/connect.png" alt="Connect your card" steps={[{"text": "Open **Sign**."}]} />
+<GuideScreenshot src="/img/guide/iphone/en/connect.png" alt="Connect your card" steps={[{"x": 5, "y": 90.8, "w": 20, "h": 6.4, "text": "Open **Sign**."}]} />
 
-1. Check the name on the card. A green dot means it is ready to sign.
-2. Now choose your first document.
+<GuideScreenshot src="/img/guide/iphone/en/sign-empty.png" alt="Connect your card" steps={[{"x": 6, "y": 10, "w": 88, "h": 25.5, "text": "Check the name on the card. A green dot means it is ready to sign."}, {"x": 6, "y": 82, "w": 88, "h": 7, "text": "Now choose your first document."}]} />
 
 Next: [Sign a document](./signing.md).

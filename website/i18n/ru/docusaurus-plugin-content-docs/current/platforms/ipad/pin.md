@@ -8,6 +8,7 @@ pagination_next: "platforms/ipad/saved-cards"
 ---
 
 import GuideScreenshot from '@site/src/components/GuideScreenshot';
+import GuideAnimation from '@site/src/components/GuideAnimation';
 
 # Сохраните или смените PIN
 
@@ -22,19 +23,21 @@ import GuideScreenshot from '@site/src/components/GuideScreenshot';
 
 </div>
 
+<GuideAnimation src="/img/guide/ipad/ru/pin.gif" alt="Подписывайте, не вводя PIN каждый раз, или смените PIN карты или токена." />
+
 ## Сохраните PIN на этом устройстве
 При подписании включите **Запомнить PIN** перед подтверждением. В следующий раз подтвердите отпечатком, лицом или паролем устройства.
 
-<GuideScreenshot src="/img/guide/ipad/ru/pin.png" alt="Сохраните PIN на этом устройстве" steps={[{"text": "Сохраните PIN на этом устройстве под защитой."}]} />
+<GuideScreenshot src="/img/guide/ipad/ru/pin.png" alt="Сохраните PIN на этом устройстве" steps={[{"x": 23.42, "y": 33.43, "w": 14.35, "h": 1.32, "text": "Сохраните PIN на этом устройстве под защитой."}]} />
 
 Сохранение PIN здесь не меняет его на карте. Удалить его можно в любой момент в [сохранённых картах](./saved-cards.md) или в настройках USB-токенов.
 
 ## Смените PIN
 Подключите карту или токен, откройте его меню **⋯** и выберите смену PIN.
 
-1. Введите PIN, который используете сейчас.
-2. Введите новый PIN и повторите его.
-3. Подтвердите и не отключайте карту или токен до конца.
+<GuideScreenshot src="/img/guide/ipad/ru/pin-change.png" alt="Смените PIN" steps={[{"x": 19.4, "y": 45.37, "w": 11.42, "h": 1.43, "text": "Введите PIN, который используете сейчас."}, {"x": 19.41, "y": 53.34, "w": 9.49, "h": 1.33, "text": "Введите новый PIN и повторите его."}, {"x": 53.99, "y": 23.83, "w": 29.16, "h": 3.33, "text": "Подтвердите и не отключайте карту или токен до конца."}]} />
+
+<GuideScreenshot src="/img/guide/ipad/ru/pin-changed.png" alt="Смените PIN" steps={[]} />
 
 | Устройство | Новый PIN |
 | --- | --- |

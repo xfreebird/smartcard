@@ -7,6 +7,7 @@ pagination_prev: "platforms/ipad/usb-tokens"
 pagination_next: "platforms/ipad/stamp"
 ---
 
+import GuideScreenshot from '@site/src/components/GuideScreenshot';
 
 # Semnează pe calculator cu acest dispozitiv
 
@@ -28,7 +29,7 @@ Calculatorul trimite doar numele documentelor și un cod de semnat. Documentele 
 1. Pe calculator, deschide eSemnBun, alege **Semnează**, apoi **Telefon** și **Conectează un telefon…**. Apare un cod QR.
 2. Deschide **Camera**, îndreapt-o spre cod și apasă linkul eSemnBun.
 
-1. Scrie cele șase cifre afișate pe calculator.
+<GuideScreenshot src="/img/guide/ipad/ro/phone-code.png" alt="Conectează calculatorul o singură dată" steps={[{"x": 29, "y": 26, "w": 42, "h": 6, "text": "Scrie cele șase cifre afișate pe calculator."}]} />
 
 ## Semnează
 1. Ține eSemnBun deschis pe acest dispozitiv.

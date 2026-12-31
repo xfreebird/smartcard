@@ -28,9 +28,8 @@ Install eSemnBun, connect your card or token and check that it is recognised.
 ## Connect your card
 Connect the reader to the tablet and insert the card. A USB token goes straight into the tablet, with an adapter if needed.
 
-<GuideScreenshot src="/img/guide/ipad/en/connect.png" alt="Connect your card" steps={[{"text": "Open **Sign**."}]} />
+<GuideScreenshot src="/img/guide/ipad/en/connect.png" alt="Connect your card" steps={[{"x": 24.5, "y": 93.5, "w": 12.0, "h": 5.0, "text": "Open **Sign**."}]} />
 
-1. Check the name on the card. A green dot means it is ready to sign.
-2. Now choose your first document.
+<GuideScreenshot src="/img/guide/ipad/en/sign-empty.png" alt="Connect your card" steps={[{"x": 26, "y": 20, "w": 48, "h": 20.5, "text": "Check the name on the card. A green dot means it is ready to sign."}, {"x": 16.5, "y": 87, "w": 67.0, "h": 5.5, "text": "Now choose your first document."}]} />
 
 Next: [Sign a document](./signing.md).

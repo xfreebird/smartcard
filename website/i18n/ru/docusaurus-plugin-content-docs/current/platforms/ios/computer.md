@@ -7,6 +7,7 @@ pagination_prev: "platforms/ios/usb-tokens"
 pagination_next: "platforms/ios/stamp"
 ---
 
+import GuideScreenshot from '@site/src/components/GuideScreenshot';
 
 # Подпишите на компьютере с этим устройством
 
@@ -28,7 +29,7 @@ pagination_next: "platforms/ios/stamp"
 1. На компьютере откройте eSemnBun, выберите **Подписать**, затем **Телефон** и **Подключить телефон…**. Появится QR-код.
 2. Откройте **Камеру**, наведите её на код и нажмите ссылку eSemnBun.
 
-1. Введите шесть цифр, показанных на компьютере.
+<GuideScreenshot src="/img/guide/iphone/ru/phone-code.png" alt="Подключите компьютер один раз" steps={[{"x": 7, "y": 37, "w": 87, "h": 8, "text": "Введите шесть цифр, показанных на компьютере."}]} />
 
 ## Подпишите
 1. Держите eSemnBun открытым на этом устройстве.

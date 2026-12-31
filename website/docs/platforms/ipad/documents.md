@@ -21,7 +21,7 @@ Open, share or check again the documents you signed.
 
 </div>
 
-<GuideScreenshot src="/img/guide/ipad/en/documents.png" alt="Find and send signed documents" steps={[{"text": "Open **Documents**."}, {"text": "Choose a document to see its signatures, open it or send it."}]} />
+<GuideScreenshot src="/img/guide/ipad/en/documents.png" alt="Find and send signed documents" steps={[{"x": 44.5, "y": 93.5, "w": 12.5, "h": 5.0, "text": "Open **Documents**."}, {"x": 3, "y": 20.5, "w": 94, "h": 5.5, "text": "Choose a document to see its signatures, open it or send it."}]} />
 
 <GuideScreenshot src="/img/guide/ipad/en/details.png" alt="Find and send signed documents" steps={[]} />
 

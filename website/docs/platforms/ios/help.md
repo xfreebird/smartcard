@@ -7,6 +7,7 @@ pagination_prev: "platforms/ios/automation"
 pagination_next: null
 ---
 
+import GuideScreenshot from '@site/src/components/GuideScreenshot';
 
 # Fix a problem
 
@@ -33,6 +34,8 @@ Quick answers for the reader, the card, the PIN and failed signatures.
 | The time stamp service does not answer | Check the internet connection and sign again. Nothing is wrong with your card. |
 | A PDF cannot be signed | It may be damaged or protected with a password. Ask for another copy. |
 | Some documents failed | The others are signed. Add only the failed ones again. |
+
+<GuideScreenshot src="/img/guide/iphone/en/sign-failure.png" alt="Signing" steps={[]} />
 
 ## Websites
 See [Log in and sign on websites](./browser.md).

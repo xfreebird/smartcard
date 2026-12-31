@@ -7,6 +7,7 @@ pagination_prev: "platforms/ipad/usb-tokens"
 pagination_next: "platforms/ipad/stamp"
 ---
 
+import GuideScreenshot from '@site/src/components/GuideScreenshot';
 
 # Подпишите на компьютере с этим устройством
 
@@ -28,7 +29,7 @@ pagination_next: "platforms/ipad/stamp"
 1. На компьютере откройте eSemnBun, выберите **Подписать**, затем **Телефон** и **Подключить телефон…**. Появится QR-код.
 2. Откройте **Камеру**, наведите её на код и нажмите ссылку eSemnBun.
 
-1. Введите шесть цифр, показанных на компьютере.
+<GuideScreenshot src="/img/guide/ipad/ru/phone-code.png" alt="Подключите компьютер один раз" steps={[{"x": 29, "y": 26, "w": 42, "h": 6, "text": "Введите шесть цифр, показанных на компьютере."}]} />
 
 ## Подпишите
 1. Держите eSemnBun открытым на этом устройстве.

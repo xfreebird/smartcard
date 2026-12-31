@@ -1,4 +1,1696 @@
 {
+ "ipad/en/browser": {
+  "{Browser}": [
+   53.5,
+   93.5,
+   12.0,
+   5.0
+  ],
+  "MPass": [
+   56.08,
+   15.77,
+   8.93,
+   7.92
+  ]
+ },
+ "ipad/en/browser-consent": {
+  "msign.gov.md": [
+   32.58,
+   25.15,
+   14.05,
+   1.6
+  ],
+  "contract.pdf": [
+   22.36,
+   31.25,
+   10.55,
+   1.16
+  ],
+  "#approve": [
+   65.5,
+   72.6,
+   17.0,
+   3.9
+  ]
+ },
+ "ipad/en/cards": {
+  "#first-card": [
+   3,
+   12.5,
+   94,
+   6.5
+  ]
+ },
+ "ipad/en/connect": {
+  "{Sign|Sign documents}": [
+   24.5,
+   93.5,
+   12.0,
+   5.0
+  ]
+ },
+ "ipad/en/documents": {
+  "{Documents|Files}": [
+   44.5,
+   93.5,
+   12.5,
+   5.0
+  ],
+  "#first-document": [
+   3,
+   20.5,
+   94,
+   5.5
+  ]
+ },
+ "ipad/en/phone-code": {
+  "#code": [
+   29,
+   26,
+   42,
+   6
+  ]
+ },
+ "ipad/en/pin": {
+  "contract.pdf": [
+   28.06,
+   16.12,
+   11.61,
+   1.48
+  ],
+  "#pin-field": [
+   27.5,
+   25,
+   45.0,
+   5
+  ],
+  "#pin-sign": [
+   69.94,
+   58.59,
+   8.64,
+   3.6
+  ],
+  "{Remember PIN|Remember PIN (Windows Hello)}": [
+   23.42,
+   33.43,
+   13.92,
+   1.32
+  ]
+ },
+ "ipad/en/pin-change": {
+  "{Current PIN}": [
+   19.62,
+   45.49,
+   9.92,
+   1.03
+  ],
+  "{New PIN}": [
+   19.41,
+   53.48,
+   7.39,
+   1.18
+  ],
+  "#pin-change-button": [
+   58.42,
+   23.83,
+   24.94,
+   3.49
+  ]
+ },
+ "ipad/en/protect-password": {
+  "{Choose file|Choose file…|Choose a file|Choose a file…}": [
+   20,
+   36,
+   63,
+   5
+  ],
+  "{Password}": [
+   20,
+   56.5,
+   63,
+   9.0
+  ],
+  "#protect-button": [
+   43.41,
+   72.26,
+   13.38,
+   3.45
+  ]
+ },
+ "ipad/en/sign": {
+  "#card": [
+   17,
+   31.5,
+   66,
+   5.5
+  ],
+  "contract.pdf": [
+   22.15,
+   18.14,
+   11.62,
+   1.51
+  ],
+  "#sign-button": [
+   16.5,
+   87,
+   67.0,
+   5.5
+  ]
+ },
+ "ipad/en/sign-empty": {
+  "#card": [
+   26,
+   20,
+   48,
+   20.5
+  ],
+  "{Choose files…|Choose a document|Add files}": [
+   16.5,
+   87,
+   67.0,
+   5.5
+  ],
+  "{Choose a document}": [
+   16.5,
+   87,
+   67.0,
+   5.5
+  ]
+ },
+ "ipad/en/sign-signers": {
+  "#signers": [
+   21.5,
+   25.5,
+   52.0,
+   7.5
+  ]
+ },
+ "ipad/en/sign-token": {
+  "#card": [
+   17,
+   31.5,
+   66,
+   5.5
+  ],
+  "#sign-button": [
+   16.5,
+   87,
+   67.0,
+   5.5
+  ]
+ },
+ "ipad/en/stamp": {
+  "{Visible stamp|Show stamp|Visible stamp on PDF}": [
+   43.44,
+   24.72,
+   12.91,
+   1.53
+  ],
+  "#stamp": [
+   36.5,
+   49.5,
+   13.0,
+   4.0
+  ],
+  "{Selected page only|This page only|All pages|Page}": [
+   17,
+   64.5,
+   66,
+   3.5
+  ],
+  "{Apply|Save|Done}": [
+   75.95,
+   24.85,
+   5.91,
+   1.45
+  ]
+ },
+ "ipad/en/success": {
+  "contract-semnat.pdf": [
+   23.39,
+   13.21,
+   18.41,
+   1.64
+  ],
+  "#share": [
+   74.5,
+   12.5,
+   6.0,
+   4.0
+  ]
+ },
+ "ipad/en/tokens": {
+  "{USB tokens}": [
+   2.5,
+   11,
+   95.0,
+   6.5
+  ]
+ },
+ "ipad/en/verify": {
+  "{Verify}": [
+   34.5,
+   93.5,
+   12.0,
+   5.0
+  ],
+  "{Choose files…|Choose another document|Choose a file|Choose file|Verify another file}": [
+   9.5,
+   87,
+   81.5,
+   5.5
+  ],
+  "#verdict": [
+   11.5,
+   13.5,
+   77.0,
+   5.5
+  ],
+  "#signer": [
+   11.5,
+   21.5,
+   77.0,
+   6.5
+  ]
+ },
+ "ipad/en/verify-invalid": {
+  "#verdict": [
+   11.5,
+   13.5,
+   77.0,
+   5.5
+  ]
+ },
+ "ipad/ro/browser": {
+  "{Browser}": [
+   53.5,
+   93.5,
+   12.0,
+   5.0
+  ],
+  "MPass": [
+   56.08,
+   15.77,
+   8.93,
+   7.92
+  ]
+ },
+ "ipad/ro/browser-consent": {
+  "msign.gov.md": [
+   32.58,
+   25.15,
+   14.05,
+   1.6
+  ],
+  "contract.pdf": [
+   22.36,
+   31.25,
+   10.55,
+   1.16
+  ],
+  "#approve": [
+   65.5,
+   72.6,
+   17.0,
+   3.9
+  ]
+ },
+ "ipad/ro/cards": {
+  "#first-card": [
+   3,
+   12.5,
+   94,
+   6.5
+  ]
+ },
+ "ipad/ro/connect": {
+  "{Sign|Sign documents}": [
+   24.5,
+   93.5,
+   12.0,
+   5.0
+  ]
+ },
+ "ipad/ro/documents": {
+  "{Documents|Files}": [
+   44.5,
+   93.5,
+   12.5,
+   5.0
+  ],
+  "#first-document": [
+   3,
+   20.5,
+   94,
+   5.5
+  ]
+ },
+ "ipad/ro/phone-code": {
+  "#code": [
+   29,
+   26,
+   42,
+   6
+  ]
+ },
+ "ipad/ro/pin": {
+  "contract.pdf": [
+   28.06,
+   16.12,
+   11.61,
+   1.48
+  ],
+  "#pin-field": [
+   27.5,
+   25,
+   45.0,
+   5
+  ],
+  "#pin-sign": [
+   64.03,
+   58.42,
+   14.56,
+   3.51
+  ],
+  "{Remember PIN|Remember PIN (Windows Hello)}": [
+   23.63,
+   33.43,
+   16.03,
+   1.61
+  ]
+ },
+ "ipad/ro/pin-change": {
+  "{Current PIN}": [
+   19.62,
+   45.49,
+   8.86,
+   1.03
+  ],
+  "{New PIN}": [
+   19.62,
+   53.47,
+   6.54,
+   1.03
+  ],
+  "#pin-change-button": [
+   51.45,
+   23.83,
+   31.69,
+   3.33
+  ]
+ },
+ "ipad/ro/protect-password": {
+  "{Choose file|Choose file…|Choose a file|Choose a file…}": [
+   20,
+   36,
+   63,
+   5
+  ],
+  "{Password}": [
+   20,
+   56.5,
+   63,
+   9.0
+  ],
+  "#protect-button": [
+   42.54,
+   72.03,
+   15.12,
+   3.61
+  ]
+ },
+ "ipad/ro/sign": {
+  "#card": [
+   17,
+   31.5,
+   66,
+   5.5
+  ],
+  "contract.pdf": [
+   22.15,
+   18.15,
+   11.61,
+   1.5
+  ],
+  "#sign-button": [
+   16.5,
+   87,
+   67.0,
+   5.5
+  ]
+ },
+ "ipad/ro/sign-empty": {
+  "#card": [
+   26,
+   20,
+   48,
+   20.5
+  ],
+  "{Choose files…|Choose a document|Add files}": [
+   16.5,
+   87,
+   67.0,
+   5.5
+  ],
+  "{Choose a document}": [
+   16.5,
+   87,
+   67.0,
+   5.5
+  ]
+ },
+ "ipad/ro/sign-signers": {
+  "#signers": [
+   21.5,
+   25.5,
+   52.0,
+   7.5
+  ]
+ },
+ "ipad/ro/sign-token": {
+  "#card": [
+   17,
+   31.5,
+   66,
+   5.5
+  ],
+  "#sign-button": [
+   16.5,
+   87,
+   67.0,
+   5.5
+  ]
+ },
+ "ipad/ro/stamp": {
+  "{Visible stamp|Show stamp|Visible stamp on PDF}": [
+   42.16,
+   24.7,
+   15.67,
+   1.62
+  ],
+  "#stamp": [
+   36.5,
+   49.5,
+   13.0,
+   4.0
+  ],
+  "{Selected page only|This page only|All pages|Page}": [
+   17,
+   64.5,
+   66,
+   3.5
+  ],
+  "{Apply|Save|Done}": [
+   75.53,
+   24.71,
+   6.33,
+   1.6
+  ]
+ },
+ "ipad/ro/success": {
+  "contract-semnat.pdf": [
+   23.39,
+   13.2,
+   18.42,
+   1.8
+  ],
+  "#share": [
+   74.5,
+   12.5,
+   6.0,
+   4.0
+  ]
+ },
+ "ipad/ro/tokens": {
+  "{USB tokens}": [
+   2.5,
+   11,
+   95.0,
+   6.5
+  ]
+ },
+ "ipad/ro/verify": {
+  "{Verify}": [
+   34.5,
+   93.5,
+   12.0,
+   5.0
+  ],
+  "{Choose files…|Choose another document|Choose a file|Choose file|Verify another file}": [
+   9.5,
+   87,
+   81.5,
+   5.5
+  ],
+  "#verdict": [
+   11.5,
+   13.5,
+   77.0,
+   5.5
+  ],
+  "#signer": [
+   11.5,
+   21.5,
+   77.0,
+   6.5
+  ]
+ },
+ "ipad/ro/verify-invalid": {
+  "#verdict": [
+   11.5,
+   13.5,
+   77.0,
+   5.5
+  ]
+ },
+ "ipad/ru/browser": {
+  "{Browser}": [
+   53.5,
+   93.5,
+   12.0,
+   5.0
+  ],
+  "MPass": [
+   56.08,
+   15.77,
+   8.93,
+   7.92
+  ]
+ },
+ "ipad/ru/browser-consent": {
+  "msign.gov.md": [
+   32.58,
+   25.15,
+   14.05,
+   1.6
+  ],
+  "contract.pdf": [
+   22.36,
+   31.25,
+   10.55,
+   1.16
+  ],
+  "#approve": [
+   65.5,
+   72.6,
+   17.0,
+   3.9
+  ]
+ },
+ "ipad/ru/cards": {
+  "#first-card": [
+   3,
+   12.5,
+   94,
+   6.5
+  ]
+ },
+ "ipad/ru/connect": {
+  "{Sign|Sign documents}": [
+   24.5,
+   93.5,
+   12.0,
+   5.0
+  ]
+ },
+ "ipad/ru/documents": {
+  "{Documents|Files}": [
+   44.5,
+   93.5,
+   12.5,
+   5.0
+  ],
+  "#first-document": [
+   3,
+   20.5,
+   94,
+   5.5
+  ]
+ },
+ "ipad/ru/phone-code": {
+  "#code": [
+   29,
+   26,
+   42,
+   6
+  ]
+ },
+ "ipad/ru/pin": {
+  "contract.pdf": [
+   28.06,
+   16.12,
+   11.61,
+   1.48
+  ],
+  "#pin-field": [
+   27.5,
+   25,
+   45.0,
+   5
+  ],
+  "#pin-sign": [
+   63.14,
+   58.66,
+   15.27,
+   3.53
+  ],
+  "{Remember PIN|Remember PIN (Windows Hello)}": [
+   23.42,
+   33.43,
+   14.35,
+   1.32
+  ]
+ },
+ "ipad/ru/pin-change": {
+  "{Current PIN}": [
+   19.4,
+   45.37,
+   11.42,
+   1.43
+  ],
+  "{New PIN}": [
+   19.41,
+   53.34,
+   9.49,
+   1.33
+  ],
+  "#pin-change-button": [
+   53.99,
+   23.83,
+   29.16,
+   3.33
+  ]
+ },
+ "ipad/ru/protect-password": {
+  "{Choose file|Choose file…|Choose a file|Choose a file…}": [
+   20,
+   36,
+   63,
+   5
+  ],
+  "{Password}": [
+   20,
+   56.5,
+   63,
+   9.0
+  ],
+  "#protect-button": [
+   40.25,
+   72.26,
+   19.5,
+   3.45
+  ]
+ },
+ "ipad/ru/sign": {
+  "#card": [
+   17,
+   31.5,
+   66,
+   5.5
+  ],
+  "contract.pdf": [
+   21.92,
+   18.09,
+   11.87,
+   1.64
+  ],
+  "#sign-button": [
+   16.5,
+   87,
+   67.0,
+   5.5
+  ]
+ },
+ "ipad/ru/sign-empty": {
+  "#card": [
+   26,
+   20,
+   48,
+   20.5
+  ],
+  "{Choose files…|Choose a document|Add files}": [
+   16.5,
+   87,
+   67.0,
+   5.5
+  ],
+  "{Choose a document}": [
+   16.5,
+   87,
+   67.0,
+   5.5
+  ]
+ },
+ "ipad/ru/sign-signers": {
+  "#signers": [
+   21.5,
+   25.5,
+   52.0,
+   7.5
+  ]
+ },
+ "ipad/ru/sign-token": {
+  "#card": [
+   17,
+   31.5,
+   66,
+   5.5
+  ],
+  "#sign-button": [
+   16.5,
+   87,
+   67.0,
+   5.5
+  ]
+ },
+ "ipad/ru/stamp": {
+  "{Visible stamp|Show stamp|Visible stamp on PDF}": [
+   41.52,
+   24.55,
+   16.96,
+   1.97
+  ],
+  "#stamp": [
+   36.5,
+   49.5,
+   13.0,
+   4.0
+  ],
+  "{Selected page only|This page only|All pages|Page}": [
+   17,
+   64.5,
+   66,
+   3.5
+  ],
+  "{Apply|Save|Done}": [
+   70.25,
+   24.84,
+   11.4,
+   1.49
+  ]
+ },
+ "ipad/ru/success": {
+  "contract-semnat.pdf": [
+   23.4,
+   13.21,
+   18.4,
+   1.62
+  ],
+  "#share": [
+   74.5,
+   12.5,
+   6.0,
+   4.0
+  ]
+ },
+ "ipad/ru/tokens": {
+  "{USB tokens}": [
+   2.5,
+   11,
+   95.0,
+   6.5
+  ]
+ },
+ "ipad/ru/verify": {
+  "{Verify}": [
+   34.5,
+   93.5,
+   12.0,
+   5.0
+  ],
+  "{Choose files…|Choose another document|Choose a file|Choose file|Verify another file}": [
+   9.5,
+   87,
+   81.5,
+   5.5
+  ],
+  "#verdict": [
+   11.5,
+   13.5,
+   77.0,
+   5.5
+  ],
+  "#signer": [
+   11.5,
+   21.5,
+   77.0,
+   6.5
+  ]
+ },
+ "ipad/ru/verify-invalid": {
+  "#verdict": [
+   11.5,
+   13.5,
+   77.0,
+   5.5
+  ]
+ },
+ "iphone/en/browser": {
+  "{Browser}": [
+   54.5,
+   90.8,
+   19.0,
+   6.4
+  ],
+  "MPass": [
+   8.4,
+   36.18,
+   15.07,
+   11.5
+  ]
+ },
+ "iphone/en/browser-consent": {
+  "msign.gov.md": [
+   36.02,
+   10.32,
+   28.96,
+   2.33
+  ],
+  "contract.pdf": [
+   14.14,
+   18.73,
+   22.25,
+   2.03
+  ],
+  "#approve": [
+   73.69,
+   89.48,
+   19.84,
+   4.07
+  ]
+ },
+ "iphone/en/cards": {
+  "#first-card": [
+   4.5,
+   20.5,
+   91.0,
+   9.0
+  ]
+ },
+ "iphone/en/connect": {
+  "{Sign|Sign documents}": [
+   5,
+   90.8,
+   20,
+   6.4
+  ]
+ },
+ "iphone/en/documents": {
+  "{Documents|Files}": [
+   44,
+   90.8,
+   19,
+   6.4
+  ],
+  "#first-document": [
+   5,
+   38,
+   88,
+   7
+  ]
+ },
+ "iphone/en/phone-code": {
+  "#code": [
+   7,
+   31.3,
+   87,
+   8.0
+  ]
+ },
+ "iphone/en/pin": {
+  "contract.pdf": [
+   14.18,
+   17.52,
+   24.03,
+   1.9
+  ],
+  "#pin-field": [
+   4.5,
+   30,
+   91.0,
+   6.5
+  ],
+  "#pin-sign": [
+   78.76,
+   59.32,
+   13.46,
+   4.03
+  ],
+  "{Remember PIN|Remember PIN (Windows Hello)}": [
+   5.05,
+   41.42,
+   28.08,
+   1.6
+  ]
+ },
+ "iphone/en/pin-change": {
+  "{Current PIN}": [
+   8.83,
+   45.49,
+   20.5,
+   1.45
+  ],
+  "{New PIN}": [
+   8.83,
+   56.53,
+   14.84,
+   1.62
+  ],
+  "#pin-change-button": [
+   45.5,
+   9.6,
+   48.11,
+   4.06
+  ]
+ },
+ "iphone/en/protect-password": {
+  "{Choose file|Choose file…|Choose a file|Choose a file…}": [
+   8,
+   31,
+   83,
+   6.5
+  ],
+  "{Password}": [
+   8,
+   58,
+   83,
+   14.5
+  ],
+  "#protect-button": [
+   39.23,
+   89.45,
+   21.85,
+   3.99
+  ]
+ },
+ "iphone/en/sign": {
+  "#card": [
+   6,
+   52.5,
+   88,
+   6.5
+  ],
+  "contract.pdf": [
+   15.38,
+   32.65,
+   22.6,
+   2.22
+  ],
+  "#sign-button": [
+   6,
+   82,
+   88,
+   7
+  ]
+ },
+ "iphone/en/sign-empty": {
+  "#card": [
+   6,
+   10,
+   88,
+   25.5
+  ],
+  "{Choose files…|Choose a document|Add files}": [
+   6,
+   82,
+   88,
+   7
+  ],
+  "{Choose a document}": [
+   6,
+   82,
+   88,
+   7
+  ]
+ },
+ "iphone/en/sign-signers": {
+  "#signers": [
+   7,
+   41,
+   86,
+   12.8
+  ]
+ },
+ "iphone/en/sign-token": {
+  "#card": [
+   6,
+   52.5,
+   88,
+   6.5
+  ],
+  "#sign-button": [
+   6,
+   82,
+   88,
+   7
+  ]
+ },
+ "iphone/en/stamp": {
+  "{Visible stamp|Show stamp|Visible stamp on PDF}": [
+   36.24,
+   10.47,
+   27.52,
+   2.16
+  ],
+  "#stamp": [
+   13,
+   53.5,
+   35,
+   8.0
+  ],
+  "{Selected page only|This page only|All pages|Page}": [
+   4,
+   79,
+   92,
+   4.5
+  ],
+  "{Apply|Save|Done}": [
+   80.13,
+   10.61,
+   11.99,
+   2.03
+  ]
+ },
+ "iphone/en/success": {
+  "contract-semnat.pdf": [
+   20.5,
+   21.66,
+   37.85,
+   2.18
+  ],
+  "#share": [
+   75,
+   20.5,
+   11.5,
+   6.0
+  ]
+ },
+ "iphone/en/tokens": {
+  "{USB tokens}": [
+   6,
+   19.5,
+   88,
+   11.5
+  ]
+ },
+ "iphone/en/verify": {
+  "{Verify}": [
+   24,
+   90.8,
+   20,
+   6.4
+  ],
+  "{Choose files…|Choose another document|Choose a file|Choose file|Verify another file}": [
+   6,
+   82,
+   88,
+   7
+  ],
+  "#verdict": [
+   11,
+   22,
+   78,
+   8
+  ],
+  "#signer": [
+   11,
+   33,
+   78,
+   9
+  ]
+ },
+ "iphone/en/verify-invalid": {
+  "#verdict": [
+   11,
+   22,
+   78,
+   10
+  ]
+ },
+ "iphone/ro/browser": {
+  "{Browser}": [
+   54.5,
+   90.8,
+   19.0,
+   6.4
+  ],
+  "MPass": [
+   8.4,
+   36.18,
+   15.07,
+   11.5
+  ]
+ },
+ "iphone/ro/browser-consent": {
+  "msign.gov.md": [
+   36.02,
+   10.32,
+   28.96,
+   2.33
+  ],
+  "contract.pdf": [
+   13.82,
+   18.73,
+   22.57,
+   2.04
+  ],
+  "#approve": [
+   61.72,
+   89.39,
+   31.76,
+   4.06
+  ]
+ },
+ "iphone/ro/cards": {
+  "#first-card": [
+   4.5,
+   20.5,
+   91.0,
+   9.0
+  ]
+ },
+ "iphone/ro/connect": {
+  "{Sign|Sign documents}": [
+   5,
+   90.8,
+   20,
+   6.4
+  ]
+ },
+ "iphone/ro/documents": {
+  "{Documents|Files}": [
+   44,
+   90.8,
+   19,
+   6.4
+  ],
+  "#first-document": [
+   5,
+   38,
+   88,
+   7
+  ]
+ },
+ "iphone/ro/phone-code": {
+  "#code": [
+   7,
+   34,
+   87,
+   8
+  ]
+ },
+ "iphone/ro/pin": {
+  "contract.pdf": [
+   14.19,
+   17.54,
+   24.02,
+   1.86
+  ],
+  "#pin-field": [
+   4.5,
+   30,
+   91.0,
+   6.5
+  ],
+  "#pin-sign": [
+   66.75,
+   59.4,
+   25.18,
+   3.87
+  ],
+  "{Remember PIN|Remember PIN (Windows Hello)}": [
+   5.05,
+   41.42,
+   32.81,
+   1.91
+  ]
+ },
+ "iphone/ro/pin-change": {
+  "{Current PIN}": [
+   8.83,
+   45.49,
+   18.3,
+   1.45
+  ],
+  "{New PIN}": [
+   8.77,
+   56.54,
+   14.0,
+   1.62
+  ],
+  "#pin-change-button": [
+   85,
+   8.5,
+   11,
+   6.0
+  ]
+ },
+ "iphone/ro/protect-password": {
+  "{Choose file|Choose file…|Choose a file|Choose a file…}": [
+   8,
+   31,
+   83,
+   6.5
+  ],
+  "{Password}": [
+   8,
+   58,
+   83,
+   14.5
+  ],
+  "#protect-button": [
+   37.98,
+   89.21,
+   24.36,
+   4.29
+  ]
+ },
+ "iphone/ro/sign": {
+  "#card": [
+   6,
+   52.5,
+   88,
+   6.5
+  ],
+  "contract.pdf": [
+   15.69,
+   30.18,
+   22.28,
+   2.08
+  ],
+  "#sign-button": [
+   6,
+   82,
+   88,
+   7
+  ]
+ },
+ "iphone/ro/sign-empty": {
+  "#card": [
+   6,
+   10,
+   88,
+   25.5
+  ],
+  "{Choose files…|Choose a document|Add files}": [
+   6,
+   82,
+   88,
+   7
+  ],
+  "{Choose a document}": [
+   6,
+   82,
+   88,
+   7
+  ]
+ },
+ "iphone/ro/sign-signers": {
+  "#signers": [
+   7,
+   38.5,
+   86,
+   12.5
+  ]
+ },
+ "iphone/ro/sign-token": {
+  "#card": [
+   6,
+   52.5,
+   88,
+   6.5
+  ],
+  "#sign-button": [
+   6,
+   82,
+   88,
+   7
+  ]
+ },
+ "iphone/ro/stamp": {
+  "{Visible stamp|Show stamp|Visible stamp on PDF}": [
+   33.44,
+   10.45,
+   32.81,
+   2.49
+  ],
+  "#stamp": [
+   13,
+   53.5,
+   35,
+   8.0
+  ],
+  "{Selected page only|This page only|All pages|Page}": [
+   4,
+   79,
+   92,
+   4.5
+  ],
+  "{Apply|Save|Done}": [
+   79.27,
+   10.39,
+   13.08,
+   2.41
+  ]
+ },
+ "iphone/ro/success": {
+  "contract-semnat.pdf": [
+   20.47,
+   21.64,
+   37.94,
+   2.38
+  ],
+  "#share": [
+   75,
+   20.5,
+   11.5,
+   6.0
+  ]
+ },
+ "iphone/ro/tokens": {
+  "{USB tokens}": [
+   6,
+   19.5,
+   88,
+   11.5
+  ]
+ },
+ "iphone/ro/verify": {
+  "{Verify}": [
+   24,
+   90.8,
+   20,
+   6.4
+  ],
+  "{Choose files…|Choose another document|Choose a file|Choose file|Verify another file}": [
+   6,
+   82,
+   88,
+   7
+  ],
+  "#verdict": [
+   11,
+   22,
+   78,
+   8
+  ],
+  "#signer": [
+   11,
+   33,
+   78,
+   9
+  ]
+ },
+ "iphone/ro/verify-invalid": {
+  "#verdict": [
+   11,
+   22,
+   78,
+   10
+  ]
+ },
+ "iphone/ru/browser": {
+  "{Browser}": [
+   54.5,
+   90.8,
+   19.0,
+   6.4
+  ],
+  "MPass": [
+   8.4,
+   36.18,
+   15.07,
+   11.5
+  ]
+ },
+ "iphone/ru/browser-consent": {
+  "msign.gov.md": [
+   36.02,
+   10.32,
+   28.96,
+   2.33
+  ],
+  "contract.pdf": [
+   14.5,
+   18.87,
+   21.85,
+   1.75
+  ],
+  "#approve": [
+   59.83,
+   89.39,
+   33.34,
+   4.21
+  ]
+ },
+ "iphone/ru/cards": {
+  "#first-card": [
+   4.5,
+   20.5,
+   91.0,
+   10.5
+  ]
+ },
+ "iphone/ru/connect": {
+  "{Sign|Sign documents}": [
+   5,
+   90.8,
+   20,
+   6.4
+  ]
+ },
+ "iphone/ru/documents": {
+  "{Documents|Files}": [
+   44,
+   90.8,
+   19,
+   6.4
+  ],
+  "#first-document": [
+   5,
+   38,
+   88,
+   7
+  ]
+ },
+ "iphone/ru/phone-code": {
+  "#code": [
+   7,
+   37,
+   87,
+   8
+  ]
+ },
+ "iphone/ru/pin": {
+  "contract.pdf": [
+   14.18,
+   17.53,
+   24.02,
+   1.88
+  ],
+  "#pin-field": [
+   4.5,
+   30,
+   91.0,
+   6.5
+  ],
+  "#pin-sign": [
+   64.83,
+   59.74,
+   27.11,
+   3.69
+  ],
+  "{Remember PIN|Remember PIN (Windows Hello)}": [
+   4.73,
+   41.42,
+   29.34,
+   1.6
+  ]
+ },
+ "iphone/ru/pin-change": {
+  "{Current PIN}": [
+   8.8,
+   45.33,
+   23.11,
+   1.93
+  ],
+  "{New PIN}": [
+   8.83,
+   56.39,
+   19.25,
+   1.62
+  ],
+  "#pin-change-button": [
+   36.35,
+   9.76,
+   56.94,
+   3.75
+  ]
+ },
+ "iphone/ru/protect-password": {
+  "{Choose file|Choose file…|Choose a file|Choose a file…}": [
+   8,
+   31,
+   83,
+   6.5
+  ],
+  "{Password}": [
+   8,
+   58,
+   83,
+   14.5
+  ],
+  "#protect-button": [
+   33.28,
+   89.41,
+   33.76,
+   4.03
+  ]
+ },
+ "iphone/ru/sign": {
+  "#card": [
+   6,
+   57,
+   88,
+   6.5
+  ],
+  "contract.pdf": [
+   15.77,
+   37.49,
+   22.09,
+   1.76
+  ],
+  "#sign-button": [
+   6,
+   82,
+   88,
+   7
+  ]
+ },
+ "iphone/ru/sign-empty": {
+  "#card": [
+   6,
+   10,
+   88,
+   25.5
+  ],
+  "{Choose files…|Choose a document|Add files}": [
+   6,
+   82,
+   88,
+   7
+  ],
+  "{Choose a document}": [
+   6,
+   82,
+   88,
+   7
+  ]
+ },
+ "iphone/ru/sign-signers": {
+  "#signers": [
+   7,
+   45.5,
+   86,
+   13.5
+  ]
+ },
+ "iphone/ru/sign-token": {
+  "#card": [
+   6,
+   57,
+   88,
+   6.5
+  ],
+  "#sign-button": [
+   6,
+   82,
+   88,
+   7
+  ]
+ },
+ "iphone/ru/stamp": {
+  "{Visible stamp|Show stamp|Visible stamp on PDF}": [
+   30.52,
+   10.44,
+   30.75,
+   2.42
+  ],
+  "#stamp": [
+   13,
+   53.5,
+   35,
+   8.0
+  ],
+  "{Selected page only|This page only|All pages|Page}": [
+   4,
+   79,
+   92,
+   4.5
+  ],
+  "{Apply|Save|Done}": [
+   68.39,
+   10.88,
+   23.45,
+   1.92
+  ]
+ },
+ "iphone/ru/success": {
+  "contract-semnat.pdf": [
+   20.19,
+   21.51,
+   38.17,
+   2.47
+  ],
+  "#share": [
+   75,
+   20.5,
+   11.5,
+   6.0
+  ]
+ },
+ "iphone/ru/tokens": {
+  "{USB tokens}": [
+   6,
+   19.5,
+   88,
+   11.5
+  ]
+ },
+ "iphone/ru/verify": {
+  "{Verify}": [
+   24,
+   90.8,
+   20,
+   6.4
+  ],
+  "{Choose files…|Choose another document|Choose a file|Choose file|Verify another file}": [
+   6,
+   82,
+   88,
+   7
+  ],
+  "#verdict": [
+   11,
+   22,
+   78,
+   8
+  ],
+  "#signer": [
+   11,
+   33,
+   78,
+   9
+  ]
+ },
+ "iphone/ru/verify-invalid": {
+  "#verdict": [
+   11,
+   22,
+   78,
+   10
+  ]
+ },
  "macos/en/browser": {
   "{Browser}": [
    1.2,

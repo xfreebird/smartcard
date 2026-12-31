@@ -7,6 +7,7 @@ pagination_prev: "platforms/ios/usb-tokens"
 pagination_next: "platforms/ios/stamp"
 ---
 
+import GuideScreenshot from '@site/src/components/GuideScreenshot';
 
 # Sign on a computer with this device
 
@@ -28,7 +29,7 @@ The computer sends only the names of the documents and a code to sign. The docum
 1. On the computer, open eSemnBun, choose **Sign**, then **Phone** and **Connect a phone…**. It shows a QR code.
 2. Open **Camera**, point it at the code and tap the eSemnBun link.
 
-1. Type the six digits shown on the computer.
+<GuideScreenshot src="/img/guide/iphone/en/phone-code.png" alt="Connect the computer once" steps={[{"x": 7, "y": 31.3, "w": 87, "h": 8.0, "text": "Type the six digits shown on the computer."}]} />
 
 ## Sign
 1. Keep eSemnBun open on this device.

@@ -55,11 +55,21 @@ anim: sign
 You get a new, signed copy. The original stays as it was.
 
 ## Add the document
+:::if desktop
 @shot sign
 #card | Check that this is the card you want to sign with.
 {Choose files…|Add another document|Add files} | Choose files. You can add several and sign them together.
 contract.pdf | Check the name of each document.
 #sign-button | Choose **{Sign|Continue}**.
+:::
+:::if mobile
+@shot sign-empty
+{Choose a document} | Choose the document. You can pick several and sign them together.
+@shot sign
+#card | Check that this is the card you want to sign with.
+contract.pdf | Check the name of each document.
+#sign-button | Choose **{Sign|Continue}**.
+:::
 
 :::if desktop
 You can also drag files into the window.
@@ -213,7 +223,7 @@ need: The signed file. No card, PIN or internet connection
 anim: verify
 @shot verify
 {Verify} | Open **{Verify}**.
-{Choose files…|Choose a file|Choose file|Verify another file} | Choose the signed document.
+{Choose files…|Choose another document|Choose a file|Choose file|Verify another file} | Choose the signed document.
 #verdict | Read the result.
 #signer | Open a signer to see the details.
 

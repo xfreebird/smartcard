@@ -21,7 +21,7 @@ Deschide, trimite sau verifică din nou documentele pe care le-ai semnat.
 
 </div>
 
-<GuideScreenshot src="/img/guide/iphone/ro/documents.png" alt="Găsește și trimite documentele semnate" steps={[{"text": "Deschide **Documente**."}, {"text": "Alege un document ca să-i vezi semnăturile, să-l deschizi sau să-l trimiți."}]} />
+<GuideScreenshot src="/img/guide/iphone/ro/documents.png" alt="Găsește și trimite documentele semnate" steps={[{"x": 44, "y": 90.8, "w": 19, "h": 6.4, "text": "Deschide **Documente**."}, {"x": 5, "y": 38, "w": 88, "h": 7, "text": "Alege un document ca să-i vezi semnăturile, să-l deschizi sau să-l trimiți."}]} />
 
 <GuideScreenshot src="/img/guide/iphone/ro/details.png" alt="Găsește și trimite documentele semnate" steps={[]} />
 

@@ -8,6 +8,7 @@ pagination_next: "platforms/ipad/browser"
 ---
 
 import GuideScreenshot from '@site/src/components/GuideScreenshot';
+import GuideAnimation from '@site/src/components/GuideAnimation';
 
 # Check a signed document
 
@@ -21,7 +22,9 @@ See who signed a document, when, and whether it was changed afterwards.
 
 </div>
 
-<GuideScreenshot src="/img/guide/ipad/en/verify.png" alt="Check a signed document" steps={[{"text": "Open **Verify**."}, {"text": "Choose the signed document."}, {"text": "Read the result."}, {"text": "Open a signer to see the details."}]} />
+<GuideAnimation src="/img/guide/ipad/en/verify.gif" alt="See who signed a document, when, and whether it was changed afterwards." />
+
+<GuideScreenshot src="/img/guide/ipad/en/verify.png" alt="Check a signed document" steps={[{"x": 34.5, "y": 93.5, "w": 12.0, "h": 5.0, "text": "Open **Verify**."}, {"x": 9.5, "y": 87, "w": 81.5, "h": 5.5, "text": "Choose the signed document."}, {"x": 11.5, "y": 13.5, "w": 77.0, "h": 5.5, "text": "Read the result."}, {"x": 11.5, "y": 21.5, "w": 77.0, "h": 6.5, "text": "Open a signer to see the details."}]} />
 
 ## What the result means
 | Result | What it means | What to do |
@@ -31,7 +34,7 @@ See who signed a document, when, and whether it was changed afterwards.
 | Not confirmed | The signature may be fine, but the app cannot confirm the issuer or needs the original file. | Read the explanation shown and follow the next section for .xml files. |
 | No signature | The file has no electronic signature. A scanned signature or a picture of a stamp does not count. | Ask for the signed file. |
 
-1. An example of a document changed after it was signed.
+<GuideScreenshot src="/img/guide/ipad/en/verify-invalid.png" alt="What the result means" steps={[{"x": 11.5, "y": 13.5, "w": 77.0, "h": 5.5, "text": "An example of a document changed after it was signed."}]} />
 
 ## Check an .xml signature
 An .xml file holds only the signature. When the app asks for the original document, choose the exact file that was signed, unchanged.

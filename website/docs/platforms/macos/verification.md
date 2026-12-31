@@ -24,7 +24,7 @@ See who signed a document, when, and whether it was changed afterwards.
 
 <GuideAnimation src="/img/guide/macos/en/verify.gif" alt="See who signed a document, when, and whether it was changed afterwards." />
 
-<GuideScreenshot src="/img/guide/macos/en/verify.png" alt="Check a signed document" steps={[{"x": 1.2, "y": 13.8, "w": 16.4, "h": 3.7, "text": "Open **Verify**."}, {"x": 54.8, "y": 11.86, "w": 9.74, "h": 1.6, "text": "Choose the signed document."}, {"x": 30.6, "y": 26.8, "w": 30.0, "h": 7.6, "text": "Read the result."}, {"x": 30.8, "y": 35.1, "w": 57.2, "h": 8.6, "text": "Open a signer to see the details."}]} />
+<GuideScreenshot src="/img/guide/macos/en/verify.png" alt="Check a signed document" steps={[{"x": 1.2, "y": 13.8, "w": 16.4, "h": 3.7, "text": "Open **Verify**."}, {"text": "Choose the signed document."}, {"x": 30.6, "y": 26.8, "w": 30.0, "h": 7.6, "text": "Read the result."}, {"x": 30.8, "y": 35.1, "w": 57.2, "h": 8.6, "text": "Open a signer to see the details."}]} />
 
 ## What the result means
 | Result | What it means | What to do |

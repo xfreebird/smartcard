@@ -28,9 +28,8 @@ Instalează eSemnBun, conectează cardul sau tokenul și verifică dacă este re
 ## Conectează cardul
 Cu NFC nu ai nimic de conectat: ții cardul lângă telefon doar când semnezi. Merge și un cititor sau un token USB, cu adaptor dacă e nevoie.
 
-<GuideScreenshot src="/img/guide/iphone/ro/connect.png" alt="Conectează cardul" steps={[{"text": "Deschide **Semnează**."}]} />
+<GuideScreenshot src="/img/guide/iphone/ro/connect.png" alt="Conectează cardul" steps={[{"x": 5, "y": 90.8, "w": 20, "h": 6.4, "text": "Deschide **Semnează**."}]} />
 
-1. Verifică numele de pe card. Punctul verde arată că poți semna.
-2. Alege primul document.
+<GuideScreenshot src="/img/guide/iphone/ro/sign-empty.png" alt="Conectează cardul" steps={[{"x": 6, "y": 10, "w": 88, "h": 25.5, "text": "Verifică numele de pe card. Punctul verde arată că poți semna."}, {"x": 6, "y": 82, "w": 88, "h": 7, "text": "Alege primul document."}]} />
 
 Mai departe: [Semnează un document](./signing.md).

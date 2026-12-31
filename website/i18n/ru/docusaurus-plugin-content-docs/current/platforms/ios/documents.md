@@ -21,7 +21,7 @@ import GuideScreenshot from '@site/src/components/GuideScreenshot';
 
 </div>
 
-<GuideScreenshot src="/img/guide/iphone/ru/documents.png" alt="Найдите и отправьте подписанные документы" steps={[{"text": "Откройте **Документы**."}, {"text": "Выберите документ, чтобы увидеть подписи, открыть его или отправить."}]} />
+<GuideScreenshot src="/img/guide/iphone/ru/documents.png" alt="Найдите и отправьте подписанные документы" steps={[{"x": 44, "y": 90.8, "w": 19, "h": 6.4, "text": "Откройте **Документы**."}, {"x": 5, "y": 38, "w": 88, "h": 7, "text": "Выберите документ, чтобы увидеть подписи, открыть его или отправить."}]} />
 
 <GuideScreenshot src="/img/guide/iphone/ru/details.png" alt="Найдите и отправьте подписанные документы" steps={[]} />
 

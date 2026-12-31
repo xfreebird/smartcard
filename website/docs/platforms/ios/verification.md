@@ -8,6 +8,7 @@ pagination_next: "platforms/ios/browser"
 ---
 
 import GuideScreenshot from '@site/src/components/GuideScreenshot';
+import GuideAnimation from '@site/src/components/GuideAnimation';
 
 # Check a signed document
 
@@ -21,7 +22,9 @@ See who signed a document, when, and whether it was changed afterwards.
 
 </div>
 
-<GuideScreenshot src="/img/guide/iphone/en/verify.png" alt="Check a signed document" steps={[{"text": "Open **Verify**."}, {"text": "Choose the signed document."}, {"text": "Read the result."}, {"text": "Open a signer to see the details."}]} />
+<GuideAnimation src="/img/guide/iphone/en/verify.gif" alt="See who signed a document, when, and whether it was changed afterwards." />
+
+<GuideScreenshot src="/img/guide/iphone/en/verify.png" alt="Check a signed document" steps={[{"x": 24, "y": 90.8, "w": 20, "h": 6.4, "text": "Open **Verify**."}, {"x": 6, "y": 82, "w": 88, "h": 7, "text": "Choose the signed document."}, {"x": 11, "y": 22, "w": 78, "h": 8, "text": "Read the result."}, {"x": 11, "y": 33, "w": 78, "h": 9, "text": "Open a signer to see the details."}]} />
 
 ## What the result means
 | Result | What it means | What to do |
@@ -31,7 +34,7 @@ See who signed a document, when, and whether it was changed afterwards.
 | Not confirmed | The signature may be fine, but the app cannot confirm the issuer or needs the original file. | Read the explanation shown and follow the next section for .xml files. |
 | No signature | The file has no electronic signature. A scanned signature or a picture of a stamp does not count. | Ask for the signed file. |
 
-1. An example of a document changed after it was signed.
+<GuideScreenshot src="/img/guide/iphone/en/verify-invalid.png" alt="What the result means" steps={[{"x": 11, "y": 22, "w": 78, "h": 10, "text": "An example of a document changed after it was signed."}]} />
 
 ## Check an .xml signature
 An .xml file holds only the signature. When the app asks for the original document, choose the exact file that was signed, unchanged.

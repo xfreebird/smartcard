@@ -27,7 +27,9 @@ You get a new, signed copy. The original stays as it was.
 
 ## Add the document
 
-<GuideScreenshot src="/img/guide/android-phone/en/sign.png" alt="Add the document" steps={[{"text": "Check that this is the card you want to sign with."}, {"text": "Choose files. You can add several and sign them together."}, {"text": "Check the name of each document."}, {"text": "Choose **Sign**."}]} />
+1. Choose the document. You can pick several and sign them together.
+
+<GuideScreenshot src="/img/guide/android-phone/en/sign.png" alt="Add the document" steps={[{"text": "Check that this is the card you want to sign with."}, {"text": "Check the name of each document."}, {"text": "Choose **Sign**."}]} />
 
 You can also open a file in another app and share it to eSemnBun.
 

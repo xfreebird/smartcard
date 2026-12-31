@@ -55,11 +55,21 @@ anim: sign
 Вы получите новую, подписанную копию. Оригинал не изменится.
 
 ## Добавьте документ
+:::if desktop
 @shot sign
 #card | Проверьте, что выбрана нужная карта.
 {Choose files…|Add another document|Add files} | Выберите файлы. Можно добавить несколько и подписать их вместе.
 contract.pdf | Проверьте название каждого документа.
 #sign-button | Нажмите **{Sign|Continue}**.
+:::
+:::if mobile
+@shot sign-empty
+{Choose a document} | Выберите документ. Можно выбрать несколько и подписать их вместе.
+@shot sign
+#card | Проверьте, что выбрана нужная карта.
+contract.pdf | Проверьте название каждого документа.
+#sign-button | Нажмите **{Sign|Continue}**.
+:::
 
 :::if desktop
 Файлы можно и перетащить в окно.
@@ -213,7 +223,7 @@ need: Подписанный файл. Карта, PIN и интернет не 
 anim: verify
 @shot verify
 {Verify} | Откройте **{Verify}**.
-{Choose files…|Choose a file|Choose file|Verify another file} | Выберите подписанный документ.
+{Choose files…|Choose another document|Choose a file|Choose file|Verify another file} | Выберите подписанный документ.
 #verdict | Прочитайте результат.
 #signer | Откройте подписавшего, чтобы увидеть подробности.
 

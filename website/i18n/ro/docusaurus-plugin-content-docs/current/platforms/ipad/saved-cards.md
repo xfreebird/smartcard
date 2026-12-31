@@ -23,13 +23,15 @@ Salvează cardul cu fotografia lui, alege cardul implicit și gestionează PIN-u
 
 Cardul apare în listă după ce semnezi cu el. Îl poți adăuga și tu, fără PIN.
 
-<GuideScreenshot src="/img/guide/ipad/ro/cards.png" alt="Păstrează cardurile în aplicație" steps={[{"text": "Deschide un card ca să vezi certificatul, fotografia și PIN-ul salvat."}]} />
+<GuideScreenshot src="/img/guide/ipad/ro/cards.png" alt="Păstrează cardurile în aplicație" steps={[{"x": 3, "y": 12.5, "w": 94, "h": 6.5, "text": "Deschide un card ca să vezi certificatul, fotografia și PIN-ul salvat."}]} />
 
 ## Adaugă fotografia și datele
 1. Deschide cardul și alege adăugarea datelor.
 2. Scanează cele trei rânduri din partea de jos a spatelui cardului sau scrie numărul cardului, data nașterii și data expirării.
 3. Pune cardul în cititorul USB și lasă-l acolo până apare fotografia.
 4. Verifică datele afișate și salvează. Copia este protejată și rămâne pe acest dispozitiv.
+
+<GuideScreenshot src="/img/guide/ipad/ro/card-details.png" alt="Adaugă fotografia și datele" steps={[]} />
 
 Fotografia este opțională. Poți semna și fără ea.
 

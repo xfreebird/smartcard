@@ -304,5 +304,587 @@
     1
    ]
   }
+ },
+ "iphone/sign-empty": {
+  "#card": {
+   "box": [
+    6,
+    10,
+    88,
+    25.5
+   ]
+  },
+  "{Choose a document}": {
+   "box": [
+    6,
+    82,
+    88,
+    7
+   ]
+  },
+  "{Choose files…|Choose a document|Add files}": {
+   "box": [
+    6,
+    82,
+    88,
+    7
+   ]
+  }
+ },
+ "iphone/sign": {
+  "#card": {
+   "box": [
+    6,
+    52.5,
+    88,
+    6.5
+   ],
+   "ru": {
+    "box": [
+     6,
+     57,
+     88,
+     6.5
+    ]
+   }
+  },
+  "#sign-button": {
+   "box": [
+    6,
+    82,
+    88,
+    7
+   ]
+  }
+ },
+ "iphone/pin": {
+  "#pin-field": {
+   "box": [
+    4.5,
+    30,
+    91,
+    6.5
+   ]
+  }
+ },
+ "iphone/success": {
+  "#share": {
+   "box": [
+    75,
+    20.5,
+    11.5,
+    6
+   ]
+  }
+ },
+ "iphone/sign-signers": {
+  "#signers": {
+   "box": [
+    7,
+    38.5,
+    86,
+    12.5
+   ],
+   "ru": {
+    "box": [
+     7,
+     45.5,
+     86,
+     13.5
+    ]
+   },
+   "en": {
+    "box": [
+     7,
+     41,
+     86,
+     12.8
+    ]
+   }
+  }
+ },
+ "iphone/sign-token": {
+  "#card": {
+   "box": [
+    6,
+    52.5,
+    88,
+    6.5
+   ],
+   "ru": {
+    "box": [
+     6,
+     57,
+     88,
+     6.5
+    ]
+   }
+  },
+  "#sign-button": {
+   "box": [
+    6,
+    82,
+    88,
+    7
+   ]
+  }
+ },
+ "iphone/phone-code": {
+  "#code": {
+   "box": [
+    7,
+    34,
+    87,
+    8
+   ],
+   "ru": {
+    "box": [
+     7,
+     37,
+     87,
+     8
+    ]
+   },
+   "en": {
+    "box": [
+     7,
+     31.3,
+     87,
+     8
+    ]
+   }
+  }
+ },
+ "iphone/stamp": {
+  "#stamp": {
+   "box": [
+    13,
+    53.5,
+    35,
+    8
+   ]
+  },
+  "{Selected page only|This page only|All pages|Page}": {
+   "box": [
+    4,
+    79,
+    92,
+    4.5
+   ]
+  }
+ },
+ "iphone/verify": {
+  "{Choose files…|Choose another document|Choose a file|Choose file|Verify another file}": {
+   "box": [
+    6,
+    82,
+    88,
+    7
+   ]
+  },
+  "#verdict": {
+   "box": [
+    11,
+    22,
+    78,
+    8
+   ]
+  },
+  "#signer": {
+   "box": [
+    11,
+    33,
+    78,
+    9
+   ]
+  },
+  "{Verify}": {
+   "box": [
+    24,
+    90.8,
+    20,
+    6.4
+   ]
+  }
+ },
+ "iphone/verify-invalid": {
+  "#verdict": {
+   "box": [
+    11,
+    22,
+    78,
+    10
+   ]
+  }
+ },
+ "iphone/cards": {
+  "#first-card": {
+   "box": [
+    4.5,
+    20.5,
+    91,
+    9
+   ],
+   "ru": {
+    "box": [
+     4.5,
+     20.5,
+     91,
+     10.5
+    ]
+   }
+  }
+ },
+ "iphone/documents": {
+  "#first-document": {
+   "box": [
+    5,
+    38,
+    88,
+    7
+   ]
+  },
+  "{Documents|Files}": {
+   "box": [
+    44,
+    90.8,
+    19,
+    6.4
+   ]
+  }
+ },
+ "iphone/protect-password": {
+  "{Choose file|Choose file…|Choose a file|Choose a file…}": {
+   "box": [
+    8,
+    31,
+    83,
+    6.5
+   ]
+  },
+  "{Password}": {
+   "box": [
+    8,
+    58,
+    83,
+    14.5
+   ]
+  }
+ },
+ "ipad/sign-empty": {
+  "#card": {
+   "box": [
+    26,
+    20,
+    48,
+    20.5
+   ]
+  },
+  "{Choose a document}": {
+   "box": [
+    16.5,
+    87,
+    67,
+    5.5
+   ]
+  },
+  "{Choose files…|Choose a document|Add files}": {
+   "box": [
+    16.5,
+    87,
+    67,
+    5.5
+   ]
+  }
+ },
+ "ipad/sign": {
+  "#card": {
+   "box": [
+    17,
+    31.5,
+    66,
+    5.5
+   ]
+  },
+  "#sign-button": {
+   "box": [
+    16.5,
+    87,
+    67,
+    5.5
+   ]
+  }
+ },
+ "ipad/pin": {
+  "#pin-field": {
+   "box": [
+    27.5,
+    25,
+    45,
+    5
+   ]
+  }
+ },
+ "ipad/success": {
+  "#share": {
+   "box": [
+    74.5,
+    12.5,
+    6,
+    4
+   ]
+  }
+ },
+ "ipad/sign-signers": {
+  "#signers": {
+   "box": [
+    21.5,
+    25.5,
+    52,
+    7.5
+   ]
+  }
+ },
+ "ipad/sign-token": {
+  "#card": {
+   "box": [
+    17,
+    31.5,
+    66,
+    5.5
+   ]
+  },
+  "#sign-button": {
+   "box": [
+    16.5,
+    87,
+    67,
+    5.5
+   ]
+  }
+ },
+ "ipad/phone-code": {
+  "#code": {
+   "box": [
+    29,
+    26,
+    42,
+    6
+   ]
+  }
+ },
+ "ipad/stamp": {
+  "#stamp": {
+   "box": [
+    36.5,
+    49.5,
+    13,
+    4
+   ]
+  },
+  "{Selected page only|This page only|All pages|Page}": {
+   "box": [
+    17,
+    64.5,
+    66,
+    3.5
+   ]
+  }
+ },
+ "ipad/verify": {
+  "{Choose files…|Choose another document|Choose a file|Choose file|Verify another file}": {
+   "box": [
+    9.5,
+    87,
+    81.5,
+    5.5
+   ]
+  },
+  "#verdict": {
+   "box": [
+    11.5,
+    13.5,
+    77,
+    5.5
+   ]
+  },
+  "#signer": {
+   "box": [
+    11.5,
+    21.5,
+    77,
+    6.5
+   ]
+  },
+  "{Verify}": {
+   "box": [
+    34.5,
+    93.5,
+    12,
+    5
+   ]
+  }
+ },
+ "ipad/verify-invalid": {
+  "#verdict": {
+   "box": [
+    11.5,
+    13.5,
+    77,
+    5.5
+   ]
+  }
+ },
+ "ipad/cards": {
+  "#first-card": {
+   "box": [
+    3,
+    12.5,
+    94,
+    6.5
+   ]
+  }
+ },
+ "ipad/documents": {
+  "#first-document": {
+   "box": [
+    3,
+    20.5,
+    94,
+    5.5
+   ]
+  },
+  "{Documents|Files}": {
+   "box": [
+    44.5,
+    93.5,
+    12.5,
+    5
+   ]
+  }
+ },
+ "ipad/protect-password": {
+  "{Choose file|Choose file…|Choose a file|Choose a file…}": {
+   "box": [
+    20,
+    36,
+    63,
+    5
+   ]
+  },
+  "{Password}": {
+   "box": [
+    20,
+    56.5,
+    63,
+    9
+   ]
+  }
+ },
+ "iphone/pin-change": {
+  "#pin-change-button": {
+   "label": "Change USB token PIN|Change PIN|Change card PIN",
+   "pick": "last",
+   "pad": [
+    1.5,
+    1,
+    1.5,
+    1
+   ],
+   "ro": {
+    "box": [
+     85,
+     8.5,
+     11,
+     6
+    ]
+   }
+  }
+ },
+ "iphone/tokens": {
+  "{USB tokens}": {
+   "box": [
+    6,
+    19.5,
+    88,
+    11.5
+   ]
+  }
+ },
+ "iphone/browser": {
+  "{Browser}": {
+   "box": [
+    54.5,
+    90.8,
+    19,
+    6.4
+   ]
+  },
+  "MPass": {
+   "pad": [
+    2,
+    9,
+    2,
+    1
+   ]
+  }
+ },
+ "iphone/connect": {
+  "{Sign|Sign documents}": {
+   "box": [
+    5,
+    90.8,
+    20,
+    6.4
+   ]
+  }
+ },
+ "ipad/tokens": {
+  "{USB tokens}": {
+   "box": [
+    2.5,
+    11,
+    95,
+    6.5
+   ]
+  }
+ },
+ "ipad/browser": {
+  "{Browser}": {
+   "box": [
+    53.5,
+    93.5,
+    12,
+    5
+   ]
+  },
+  "MPass": {
+   "pad": [
+    1.5,
+    6,
+    1.5,
+    0.7
+   ]
+  }
+ },
+ "ipad/connect": {
+  "{Sign|Sign documents}": {
+   "box": [
+    24.5,
+    93.5,
+    12,
+    5
+   ]
+  }
+ },
+ "ipad/browser-consent": {
+  "#approve": {
+   "box": [
+    65.5,
+    72.6,
+    17,
+    3.9
+   ]
+  }
  }
 }

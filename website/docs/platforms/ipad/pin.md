@@ -8,6 +8,7 @@ pagination_next: "platforms/ipad/saved-cards"
 ---
 
 import GuideScreenshot from '@site/src/components/GuideScreenshot';
+import GuideAnimation from '@site/src/components/GuideAnimation';
 
 # Save or change your PIN
 
@@ -22,19 +23,21 @@ Sign without typing the PIN each time, or change the PIN of your card or token.
 
 </div>
 
+<GuideAnimation src="/img/guide/ipad/en/pin.gif" alt="Sign without typing the PIN each time, or change the PIN of your card or token." />
+
 ## Save the PIN on this device
 When you sign, turn on **Remember PIN** before you confirm. Next time, you confirm with your fingerprint, face or device password.
 
-<GuideScreenshot src="/img/guide/ipad/en/pin.png" alt="Save the PIN on this device" steps={[{"text": "Keep the PIN on this device, protected."}]} />
+<GuideScreenshot src="/img/guide/ipad/en/pin.png" alt="Save the PIN on this device" steps={[{"x": 23.42, "y": 33.43, "w": 13.92, "h": 1.32, "text": "Keep the PIN on this device, protected."}]} />
 
 Saving a PIN here does not change it on the card. You can delete it at any time from [your saved cards](./saved-cards.md) or the USB token settings.
 
 ## Change the PIN
 Connect the card or token, open its **⋯** menu and choose to change the PIN.
 
-1. Type the PIN you use now.
-2. Type the new PIN, then repeat it.
-3. Confirm, and leave the card or token connected until it is done.
+<GuideScreenshot src="/img/guide/ipad/en/pin-change.png" alt="Change the PIN" steps={[{"x": 19.62, "y": 45.49, "w": 9.92, "h": 1.03, "text": "Type the PIN you use now."}, {"x": 19.41, "y": 53.48, "w": 7.39, "h": 1.18, "text": "Type the new PIN, then repeat it."}, {"x": 58.42, "y": 23.83, "w": 24.94, "h": 3.49, "text": "Confirm, and leave the card or token connected until it is done."}]} />
+
+<GuideScreenshot src="/img/guide/ipad/en/pin-changed.png" alt="Change the PIN" steps={[]} />
 
 | Device | New PIN |
 | --- | --- |

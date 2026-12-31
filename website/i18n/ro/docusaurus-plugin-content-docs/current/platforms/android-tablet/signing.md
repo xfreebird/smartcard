@@ -27,7 +27,9 @@ Primești o copie nouă, semnată. Originalul rămâne neschimbat.
 
 ## Adaugă documentul
 
-<GuideScreenshot src="/img/guide/android-tablet/ro/sign.png" alt="Adaugă documentul" steps={[{"text": "Verifică dacă este cardul cu care vrei să semnezi."}, {"text": "Alege fișierele. Poți adăuga mai multe și le semnezi împreună."}, {"text": "Verifică numele fiecărui document."}, {"text": "Apasă **Semnează**."}]} />
+1. Alege documentul. Poți alege mai multe și le semnezi împreună.
+
+<GuideScreenshot src="/img/guide/android-tablet/ro/sign.png" alt="Adaugă documentul" steps={[{"text": "Verifică dacă este cardul cu care vrei să semnezi."}, {"text": "Verifică numele fiecărui document."}, {"text": "Apasă **Semnează**."}]} />
 
 Poți și să deschizi un fișier în altă aplicație și să-l trimiți către eSemnBun.
 
