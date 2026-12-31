@@ -268,7 +268,9 @@ Keep eSemnBun running and check in the settings that the browser connection is o
 | --- | --- |
 | The website finds no card | Connect the card, then reload the page. If the browser asks to access your local network, allow it. |
 | Another program uses the connection | Close MoldSign, then try again. |
+:::if macos windows linux
 | It still does not work | Open the website in the **{Browser}** page of eSemnBun. |
+:::
 :::
 
 === pin
@@ -278,7 +280,15 @@ need: Your current PIN | :mobile: To change the PIN: the card in a USB reader, n
 anim: pin
 
 ## Save the PIN on this device
+:::if macos windows mobile
 When you sign, turn on **{Remember PIN|Remember PIN (Windows Hello)}** before you confirm. Next time, you confirm with your fingerprint, face or device password.
+:::
+:::if linux
+When you sign, turn on **{Remember PIN|Remember PIN (Windows Hello)}** before you confirm. Next time, you only confirm the signature. Your PIN stays in the keyring of your Linux account, so lock the computer when you leave it.
+:::
+:::if windows7
+When you sign, tick the option that saves the PIN for your Windows account. Next time, choose the saved PIN and confirm with your fingerprint. Without a fingerprint reader, you can allow the use of the saved PIN through your Windows account only. In that case, lock the computer when you leave it.
+:::
 @shot pin
 {Remember PIN|Remember PIN (Windows Hello)} | Keep the PIN on this device, protected.
 

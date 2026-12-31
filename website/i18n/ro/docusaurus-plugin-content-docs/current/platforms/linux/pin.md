@@ -22,7 +22,7 @@ Semnează fără să scrii PIN-ul de fiecare dată sau schimbă PIN-ul cardului 
 </div>
 
 ## Salvează PIN-ul pe acest dispozitiv
-Când semnezi, activează **Ține minte PIN-ul** înainte să confirmi. Data viitoare confirmi cu amprenta, fața sau parola dispozitivului.
+Când semnezi, activează **Ține minte PIN-ul** înainte să confirmi. Data viitoare confirmi doar semnătura. PIN-ul rămâne în portcheiul contului tău Linux, așa că blochează calculatorul când pleci.
 
 <GuideScreenshot src="/img/guide/linux/ro/pin.png" alt="Salvează PIN-ul pe acest dispozitiv" steps={[{"text": "Păstrează PIN-ul pe acest dispozitiv, protejat."}]} />
 

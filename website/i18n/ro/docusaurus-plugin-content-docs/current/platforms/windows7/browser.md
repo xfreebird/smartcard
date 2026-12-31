@@ -40,4 +40,3 @@ Lasă eSemnBun pornit și verifică în setări dacă legătura cu browserul est
 | --- | --- |
 | Site-ul nu găsește cardul | Conectează cardul, apoi reîncarcă pagina. Dacă browserul cere acces la rețeaua locală, acceptă. |
 | Alt program folosește conexiunea | Închide MoldSign, apoi încearcă din nou. |
-| Tot nu merge | Deschide site-ul în pagina **Browser** din eSemnBun. |

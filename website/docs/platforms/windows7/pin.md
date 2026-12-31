@@ -21,7 +21,7 @@ Sign without typing the PIN each time, or change the PIN of your card or token.
 </div>
 
 ## Save the PIN on this device
-When you sign, turn on **Remember PIN (Windows Hello)** before you confirm. Next time, you confirm with your fingerprint, face or device password.
+When you sign, tick the option that saves the PIN for your Windows account. Next time, choose the saved PIN and confirm with your fingerprint. Without a fingerprint reader, you can allow the use of the saved PIN through your Windows account only. In that case, lock the computer when you leave it.
 
 1. Keep the PIN on this device, protected.
 

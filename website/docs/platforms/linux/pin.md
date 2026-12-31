@@ -22,7 +22,7 @@ Sign without typing the PIN each time, or change the PIN of your card or token.
 </div>
 
 ## Save the PIN on this device
-When you sign, turn on **Remember PIN** before you confirm. Next time, you confirm with your fingerprint, face or device password.
+When you sign, turn on **Remember PIN** before you confirm. Next time, you only confirm the signature. Your PIN stays in the keyring of your Linux account, so lock the computer when you leave it.
 
 <GuideScreenshot src="/img/guide/linux/en/pin.png" alt="Save the PIN on this device" steps={[{"text": "Keep the PIN on this device, protected."}]} />
 

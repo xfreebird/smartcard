@@ -268,7 +268,9 @@ Lasă eSemnBun pornit și verifică în setări dacă legătura cu browserul est
 | --- | --- |
 | Site-ul nu găsește cardul | Conectează cardul, apoi reîncarcă pagina. Dacă browserul cere acces la rețeaua locală, acceptă. |
 | Alt program folosește conexiunea | Închide MoldSign, apoi încearcă din nou. |
+:::if macos windows linux
 | Tot nu merge | Deschide site-ul în pagina **{Browser}** din eSemnBun. |
+:::
 :::
 
 === pin
@@ -278,7 +280,15 @@ need: PIN-ul actual | :mobile: Pentru schimbarea PIN-ului: cardul într-un citit
 anim: pin
 
 ## Salvează PIN-ul pe acest dispozitiv
+:::if macos windows mobile
 Când semnezi, activează **{Remember PIN|Remember PIN (Windows Hello)}** înainte să confirmi. Data viitoare confirmi cu amprenta, fața sau parola dispozitivului.
+:::
+:::if linux
+Când semnezi, activează **{Remember PIN|Remember PIN (Windows Hello)}** înainte să confirmi. Data viitoare confirmi doar semnătura. PIN-ul rămâne în portcheiul contului tău Linux, așa că blochează calculatorul când pleci.
+:::
+:::if windows7
+Când semnezi, bifează opțiunea care salvează PIN-ul în contul tău Windows. Data viitoare alege PIN-ul salvat și confirmă cu amprenta. Dacă nu ai cititor de amprentă, poți permite folosirea PIN-ului salvat doar prin contul Windows. În acest caz, blochează calculatorul când pleci.
+:::
 @shot pin
 {Remember PIN|Remember PIN (Windows Hello)} | Păstrează PIN-ul pe acest dispozitiv, protejat.
 

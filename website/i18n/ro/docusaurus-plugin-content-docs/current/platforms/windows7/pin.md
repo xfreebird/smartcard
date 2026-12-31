@@ -21,7 +21,7 @@ Semnează fără să scrii PIN-ul de fiecare dată sau schimbă PIN-ul cardului 
 </div>
 
 ## Salvează PIN-ul pe acest dispozitiv
-Când semnezi, activează **Ține minte PIN-ul (Windows Hello)** înainte să confirmi. Data viitoare confirmi cu amprenta, fața sau parola dispozitivului.
+Când semnezi, bifează opțiunea care salvează PIN-ul în contul tău Windows. Data viitoare alege PIN-ul salvat și confirmă cu amprenta. Dacă nu ai cititor de amprentă, poți permite folosirea PIN-ului salvat doar prin contul Windows. În acest caz, blochează calculatorul când pleci.
 
 1. Păstrează PIN-ul pe acest dispozitiv, protejat.
 

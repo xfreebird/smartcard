@@ -40,4 +40,3 @@ Keep eSemnBun running and check in the settings that the browser connection is o
 | --- | --- |
 | The website finds no card | Connect the card, then reload the page. If the browser asks to access your local network, allow it. |
 | Another program uses the connection | Close MoldSign, then try again. |
-| It still does not work | Open the website in the **Browser** page of eSemnBun. |
