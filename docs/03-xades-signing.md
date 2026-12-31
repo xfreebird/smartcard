@@ -105,8 +105,8 @@ the SignatureValue *element* with `xmlns:ds` inherited injected and empty tags e
 </xades:CompleteRevocationRefs>
 ```
 
-CRL/OCSP fetching: `curl` for CRLs; `openssl ocsp -issuer ca.pem -cert leaf.pem -url …
--respout rsp.der -noverify` for OCSP. Responder DN ordering in the response name is plain
+CRL/OCSP fetching: `TrustServices` in each core, over plain HTTP, with a native OCSP request (what
+`openssl ocsp -issuer ca.pem -cert leaf.pem -url … -respout rsp.der -noverify` sends, without a nonce). Responder DN ordering in the response name is plain
 reversed-by-RDN (CN,O,L,C,orgId) — verified against goldens.
 
 ## Inclusive C14N for digest inputs (applies everywhere)

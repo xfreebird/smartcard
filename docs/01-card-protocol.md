@@ -66,8 +66,9 @@ swap, SHA-256 mismatch and portal batch cases in `BridgeEndToEndTests`.
 ## Connection rules
 
 1. `SCardEstablishContext` → `SCardConnect(SCARD_SHARE_SHARED)`.
-2. **Immediately `SCardReconnect(SCARD_RESET_CARD)`** — without this the card may
-   be left in secure-messaging state from a crashed session and everything fails.
+2. A crashed session can leave the card in secure-messaging state, and authentication then fails. The code does not
+   reset on every connection (`PCSCTransport.reset()` exists, MAC-12). It power-cycles the card once after such a
+   refusal: `CardRecovery`, [spec/diagnostics.md](../spec/diagnostics.md) §3.
 3. Mutual authentication per IAS/ECC:
    - Kenc = `SHA256(seed ‖ serial ‖ MK ‖ 0x00000002)`, Kmac = `SHA256(seed ‖ serial ‖ MK ‖ 0x00000003)`
    - Ext-auth payload: `AES-256-CBC(Kenc, 80B) ‖ CMAC-16(Kmac)`; card proves with CMAC over ciphertext.

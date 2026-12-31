@@ -3,7 +3,8 @@
 The user-PIN change is implemented in the Swift, Kotlin, modern C# and legacy C# cores and in the
 macOS, Linux and Windows CLIs. It is on under the owner's validation override of 2026-12-30
 (`ownerValidating`), with the evidence gaps below still open. Every app offers it in the token's options
-menu ("App screens" below). No core has changed a real token's PIN.
+menu ("App screens" below). The owner confirmed real PIN changes on
+ePass2003 and SafeNet on all platforms on 30 December 2026.
 
 The local ePass2003 driver
 can read the [configured limit](../docs/epass2003.md#user-pin-metadata) separately
@@ -174,7 +175,7 @@ PIN management, but do not yet close these native acceptance gates:
   native user PIN also authorizes a provider operation. The vendor writes
   PIN-dependent cache bytes to minidriver files after a change; a native change
   does not replicate them, so installed-client state may be stale afterwards.
-  Complete issuer policy and per-platform native owner acceptance remain open.
+  The complete issuer policy remains open.
 
 With the override off, no implementation is enabled until the applicable evidence is reviewed and the
 owner has performed the physical acceptance on that platform.

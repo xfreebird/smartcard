@@ -18,9 +18,9 @@ Re-acquire from any freshly-signed document (see doc 02 byte-template tool: offs
 | Service | URL | Notes |
 |---|---|---|
 | MDQTSA (RFC3161) | `http://tsp.pki.gov.md/moldsign2/` | **HTTP only**; `application/timestamp-query`; policy OID `1.2.498.3.32.5` |
-| OCSP user certs  | `http://mdqsign.ocsp.pki.md` | via `openssl ocsp` CLI in -C |
+| OCSP user certs  | `http://mdqsign.ocsp.pki.md` | native request in `TrustServices`, for -C |
 | OCSP CA certs    | `http://mdtrustca.ocsp.pki.md` | in cert AIA |
-| CRL MDQSign      | `http://pki.md/crl/mdqsign.crl` | curl direct download |
+| CRL MDQSign      | `http://pki.md/crl/mdqsign.crl` | download by `TrustServices`, for -C |
 | CRL mdtrustca    | `http://pki.md/crl/mdtrustca.crl` | small/root CRL |
 | CA cert files    | `http://pki.md/cert/mdqsign.crt`, `http://_pki.md/cer/mdtrustca.cer` | fetchable if chain needs rebuild |
 
@@ -47,8 +47,8 @@ X509v3 AIA/CRL-DP parsing in `XAdESSigner.extractExtensionURI` uses regex
 
 ## Allow-listed browser origins (vendor `allowedSites.jar`)
 
-`msign.gov.md` (+ staging/test domains). Our replica accepts any Origin on loopback;
-if you replicate outside localhost, enforce the same list.
+`msign.gov.md` (+ staging/test domains). Our bridges enforce the same list
+(`spec/bridge/allowed-origins.properties`, [04](04-server-replica.md#request-origin-and-cors)).
 
 ## The local disk footprint of the vendor suite
 

@@ -85,11 +85,10 @@ continues to show its connection or insertion guidance. Desktop token insertion 
 reader-monitor and startup preferences. Android can offer the app through the OS USB-device choice
 where supported. On iOS, open the app and choose **Card reader or USB token**.
 
-**Change PIN** remains an eID action in the selected device's options menu when that local card is
-eligible. **How to change the PIN** under device options explains the holder procedure through
-the issuer-approved manager. Clear any affected saved entries on every device before reusing the token.
-The app cannot change the token PIN. See the
-[feasibility report](reports/token-pin-change-feasibility-2026-12-29.md).
+The token's options menu offers its own PIN change for COS `40 08 18` in a local reader, under the owner's
+validation override and confirmed by the owner on real tokens: see [token PIN change](../spec/token-pin-change.md).
+**How to change the PIN** explains the holder procedure through the issuer-approved manager. After a change made
+elsewhere, clear any affected saved entries on every device before reusing the token.
 
 ## Renewals and multiple certificates
 

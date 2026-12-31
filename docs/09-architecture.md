@@ -96,7 +96,7 @@ Platform notes:
   framing, chaining and WTX, see `T1.kt`); `RDR_to_PC_NotifySlotChange`
   (0x50) on the interrupt endpoint for card insert/remove. Sequence numbers wrap at 255.
 * **Android NFC (AND-09):** foreground reader mode (`NfcAdapter`) plus one `IsoDep` connection
-  per document. Shared consent/PIN collection happens first; exact certificate binding precedes
+  for the whole batch. Shared consent/PIN collection happens first; exact certificate binding precedes
   authentication and VERIFY. Reader/NFC identities share the existing biometric vault account.
   Physical PAdES-T and timestamp integrity verified on the tested Android/card combination.
   See [the Android NFC guide](17-android-nfc.md).
@@ -222,8 +222,9 @@ protected lookup per item. Installed clients have separate opt-in accounts and r
 user-PIN batch behavior stays bound to the approved identity and ends on any token failure.
 
 DeviceProbe reports `token-signing supported` for the exact native profiles; this describes the
-available driver, not a tested login or eligible certificate. Token PIN changes are not implemented.
-The secondary **How to change the PIN** help under selected-device options and USB token settings
+available driver, not a tested login or eligible certificate. User-PIN changes for ePass2003
+COS `40 08 18` and IDPrime md940 are implemented in every core under the owner's validation override. The owner
+confirmed real changes on both: see [token PIN change](../spec/token-pin-change.md). The secondary **How to change the PIN** help under selected-device options and USB token settings
 explains the issuer-managed procedure. It cannot access a PIN, launch a provider or authorize a change.
 After an external change, remove affected saved entries on each device through the existing confirmation
 flow. Never infer that two roles share a PIN or that the old value is safe to try. The eID change procedure

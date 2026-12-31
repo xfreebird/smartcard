@@ -44,8 +44,8 @@ established the md940 card contract, and the native driver-free SHA-1 MPass path
 in the Swift, Kotlin and both C# cores for that exact login request only. It is on by default in every app
 under the owner's validation override of 2026-12-30, and the desktop apps have a setting that turns it off. A token
 in a phone can also answer that login for a paired computer. The user PIN can be saved after a verified login; it is
-the same saved entry that document signing uses. No live login through this path has been
-accepted yet, and general SHA-1 signing remains refused. The compatibility work and native
+the same saved entry that document signing uses. The owner confirmed this login on real
+devices on 30 December 2026. General SHA-1 signing remains refused. The compatibility work and native
 web-login acceptance are tracked in the [web-login report](reports/token-web-login-acceptance-plan-2026-12-29.md).
 
 An installed-client route also exists for hosts that prefer it; the apps use the built-in route.
@@ -88,16 +88,16 @@ signature roles share a PIN or automatically reuses a value across roles.
 Select the token in the stable Sign pager under **Card reader or USB token**. Saved eIDs outside a
 reader keep their insertion guidance. Desktop attachment follows the existing reader-monitor and
 startup preferences; Android can use the OS USB-device choice where supported. On iOS, open the
-app and choose **Card reader or USB token**. **Change PIN** is available only for an eligible local eID in its selected-device
-options menu. On a token, choose **How to change the PIN** for the applicable role. Use the
+app and choose **Card reader or USB token**. A md940 token in a local reader offers a change of its user PIN in the
+options menu, under the owner's validation override and confirmed by the owner on real tokens: see
+[token PIN change](../spec/token-pin-change.md). For another role or profile, choose **How to change the PIN** for the applicable role. Use the
 issuer-approved desktop manager and check whether the signature PIN is linked. Remove any affected
 saved PINs on every device before using the token again. The [successful independent holder change and
 Mac signing test](reports/safenet-desktop-hardware-2026-12-29.md#independent-holder-change-and-signing-acceptance-on-macos)
 does not establish [issuer policy enforcement](reports/token-pin-change-feasibility-2026-12-29.md) inside eSemnBun.
 A [vendor PIN-change capture](reports/safenet-pin-change-capture-2026-12-30.md) on 2026-12-30 confirmed the
 md940 user-role change command, a non-consuming remaining-counter read and independent user/signature
-values on the tested issuance. Native token PIN change remains gated on complete issuer policy and
-per-platform owner acceptance.
+values on the tested issuance. The complete issuer policy is still open.
 
 ## Native IDPrime driver
 

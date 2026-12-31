@@ -4,6 +4,8 @@ Build and UI work does not require access to production publishing credentials o
 
 ## Repository and architecture
 
+To learn how the parts work together, read the [integration guide](18-integration-guide.md): every connection with a sequence diagram, and where its code is.
+
 Read [AGENTS.md](../AGENTS.md), [PLAN.md](../PLAN.md), [architecture](09-architecture.md) and the relevant platform README. The public product is **eSemnBun**; `MoldSign` remains in internal modules, protocol and storage identifiers. Don't rename those identifiers as a cosmetic cleanup.
 
 | Code | Toolchain / role |

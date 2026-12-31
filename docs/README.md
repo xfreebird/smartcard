@@ -10,6 +10,7 @@ offline validation, and a drop-in replica of the MoldSign Server used by msign.g
 
 | Doc | Contents |
 |---|---|
+| [18-integration-guide.md](18-integration-guide.md) | **Start here to understand the system.** How every connection works, with sequence diagrams: card readers, NFC, USB tokens, PIN change, phone as the card, browser and MPass, trust services, CLI, agents. Continues in [integration/](integration/) |
 | [15-assistant-shortcuts.md](15-assistant-shortcuts.md) | Android launcher/Assistant shortcuts, Siri file selection, privacy boundaries and device validation |
 | [01-card-protocol.md](01-card-protocol.md) | IAS/ECC mutual auth, SM channel rules, P2=04/Le=00/SSC traps, status-word playbook, Slicing crashes, recapture tools |
 | [epass2003.md](epass2003.md) | Native STISC ePass2003 USB signing on five platforms, saved PINs, CLI checks and hardware acceptance |
@@ -17,7 +18,7 @@ offline validation, and a drop-in replica of the MoldSign Server used by msign.g
 | [cryptomate64.md](cryptomate64.md) | ACS CryptoMate64 recognition, desktop client requirements and hardware checks |
 | [02-pades-signing.md](02-pades-signing.md) | iText-faithful incremental updates, fixed-width ByteRange, counter-signing via existing AcroForm, CMS with signingCertificateV2+chain+MDQTSA, the BouncyCastle rejection bug, byte-template method |
 | [03-xades-signing.md](03-xades-signing.md) | XAdES-BES/T/C byte-exact structures incl. vendor quirks (id/basename mismatch, duplicated OCSPRef, DN spellings, #WithComments), CRL/OCSP fetching, golden extraction, XMLDSig harness |
-| [04-server-replica.md](04-server-replica.md) | localhost.cts.md TLS + 18480/18443, auth/CORS rules, async session protocol (absolute Location + 303), every DTO, Jersey list parsing traps, PIN UX, frontend wiring of the portal |
+| [04-server-replica.md](04-server-replica.md) | localhost.cts.md TLS + 18480/18443, auth/CORS rules, async session protocol (absolute Location, long-poll result), every DTO, Jersey list parsing traps, PIN UX, frontend wiring of the portal |
 | [05-offline-validation.md](05-offline-validation.md) | PDF signature fields and revisions, XML references and canonicalization, offline certificate chains and report fields |
 | [06-infrastructure.md](06-infrastructure.md) | CA chain, TSA/OCSP/CRL URLs, vendor suite layout, TLS p12 extraction, sensitivity table |
 | [07-re-derivation-runbook.md](07-re-derivation-runbook.md) | How to re-extract EVERYTHING after a vendor update: pcsc_trace capture, memory-scan for keys, CFR decompile list, golden generation, validation harness builds, trap log |

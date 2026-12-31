@@ -75,8 +75,8 @@ Detect it in minutes: `/tmp/pk7/Probe.java` against the STISC libs (iText 9 + BC
 
 ## RFC3161 timestamp (MDQTSA)
 
-- Endpoint `http://tsp.pki.gov.md/moldsign2/` (**HTTP only**; ATS must be excepted or use
-  `/usr/bin/curl` — URLSession refuses cleartext without a signed bundle).
+- Endpoint `http://tsp.pki.gov.md/moldsign2/` (**HTTP only**). `TrustServices` uses its own small
+  HTTP client, because URLSession rewrites the address to HTTPS, where the server drops the connection.
 - Request: `TimeStampReq{version 1, messageImprint{sha256, sha256(signatureBytes)}, certReq TRUE}`
   POSTed as `application/timestamp-query`.
 - Response: `TimeStampResponse{status, token}` — take the second element raw DER into the

@@ -101,8 +101,7 @@ embed timestamp tokens.
   An intact legacy signature prints `UNCONFIRMED` with a SHA-1 warning. The certificate chain result
   appears separately. A failure prints `INVALID`. Missing detached originals give `INCOMPLETE` for either profile.
   The CLI exits 2 for failed or incomplete verification or no recognized signatures. An untrusted
-  chain alone does not cause a nonzero exit. The Swift bridge's verification result also checks
-  integrity and RSA independently of chain trust.
+  chain alone does not cause a nonzero exit. The browser bridge offers no verification.
 - Swift `verify --json` includes the boolean `coversPriorRevision` on every entry and reports
   `usesLegacySHA1` only when true.
   [MCP `verify_pdf`](../spec/mcp.md#verify_pdf) includes `covers_prior_revision` only when true.
