@@ -298,7 +298,12 @@ namespace MoldSign.Legacy
                 {
                     var own = new WindowInteropHelper(window).Handle;
                     for (var i = 0; i < 100 && (GetForegroundWindow() is var front && (front == own || front == IntPtr.Zero)); i++) await Task.Delay(100);
-                    if (GetForegroundWindow() == own) throw new InvalidOperationException("The other program did not come to the front.");
+                    if (GetForegroundWindow() is var now && (now == own || now == IntPtr.Zero))
+                    {
+                        // Windows decides who may take the front; an unattended session can refuse the other program.
+                        Console.WriteLine("APPROVAL_FRONT NOT_CHECKED the other program did not come to the front");
+                        return;
+                    }
                     await Task.Delay(1500);
                     using var stop = new CancellationTokenSource();
                     Exception? wrong = null;

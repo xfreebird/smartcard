@@ -149,6 +149,11 @@ try {
             Invoke-Check $smoke @('--app-ui-security') ($arch + '-wpf-security-journey') 150
             Invoke-Check $smoke @('--app-ui-shell') ($arch + '-wpf-shell-journey') 150
             Invoke-Check $smoke @('--app-ui-validation') ($arch + '-wpf-validation-journey') 150
+            Invoke-Check $smoke @('--app-ui-token-settings') ($arch + '-wpf-token-settings-journey') 200
+            Invoke-Check $smoke @('--app-ui-token-pins') ($arch + '-wpf-token-pins-journey') 200
+            Invoke-Check $smoke @('--app-ui-token-menu') ($arch + '-wpf-token-menu-journey') 200
+            Invoke-Check $smoke @('--app-ui-token-change') ($arch + '-wpf-token-change-journey') 300
+            Invoke-Check $smoke @('--app-ui-gallery') ($arch + '-wpf-gallery-journey') 200
             Invoke-Check $smoke @('--app-ui-foundations') ($arch + '-native-foundations') 150
             Invoke-Check $smoke @('--bluetooth-no-vendor') ($arch + '-missing-bluetooth-client')
             Invoke-Check $cli @('help') ($arch + '-cli-help') 30

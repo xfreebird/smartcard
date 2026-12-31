@@ -32,8 +32,13 @@ with open(os.environ['CALL_LOG'], 'a') as log:
     log.write(json.dumps({'tool': tool, 'args': args}) + '\\n')
 scenario = os.environ['SCENARIO']
 if tool == 'xcodebuild':
-    name = 'core' if args[args.index('-scheme') + 1] == 'MoldSignKitTests' else 'app'
     build = args[0] == 'build-for-testing'
+    scheme = args[args.index('-scheme') + 1] if build else pathlib.Path(args[args.index('-xctestrun') + 1]).name.split('_')[0]
+    name = 'core' if scheme == 'MoldSignKitTests' else 'app'
+    if build and not (scenario == 'missing-test-run' and name == 'core'):
+        products = pathlib.Path(args[args.index('-derivedDataPath') + 1]) / 'Build/Products'
+        products.mkdir(parents=True, exist_ok=True)
+        (products / (scheme + '_iphonesimulator27.1-arm64.xctestrun')).touch()
     if scenario == 'app-build-failure' and build and name == 'app':
         sys.exit('error: synthetic build failure')
     if scenario == 'app-test-failure' and not build and name == 'app':
@@ -92,8 +97,8 @@ elif args[:4] == ['xcresulttool', 'get', 'test-results', 'summary']:
                 self.assertLess(max(builds), boot)
                 self.assertLess(boot, ready)
                 self.assertLess(ready, min(tests))
-                self.assertEqual([calls[i]['args'][calls[i]['args'].index('-scheme') + 1] for i in tests],
-                                 ['MoldSignKitTests', 'AppleAppPolicies-Package'])
+                self.assertEqual([Path(calls[i]['args'][calls[i]['args'].index('-xctestrun') + 1]).name.split('_')[0]
+                                  for i in tests], ['MoldSignKitTests', 'AppleAppPolicies-Package'])
                 for index in builds:
                     args = calls[index]['args']
                     self.assertEqual(args[args.index('-destination') + 1], 'generic/platform=iOS Simulator')
@@ -104,6 +109,7 @@ elif args[:4] == ['xcresulttool', 'get', 'test-results', 'summary']:
                     self.assertEqual(args[args.index('-parallel-testing-enabled') + 1], 'NO')
                     self.assertEqual(args[args.index('-collect-test-diagnostics') + 1], 'never')
                     self.assertNotIn('-only-testing', ' '.join(args))
+                    self.assertNotIn('-scheme', args)
                 self.assertIn({'tool': 'xcrun', 'args': ['simctl', 'shutdown', device]}, calls)
                 self.assertFalse(any(call['args'][:3] == ['simctl', 'boot', other] for call in calls))
                 for name in ('core-build.xcresult', 'app-build.xcresult', 'core.xcresult', 'app.xcresult',
@@ -131,6 +137,12 @@ elif args[:4] == ['xcresulttool', 'get', 'test-results', 'summary']:
                 self.assertEqual(sum(call['tool'] == 'xcodebuild'
                                      and call['args'][0] == 'test-without-building' for call in calls), 2)
                 self.assertIn({'tool': 'xcrun', 'args': ['simctl', 'shutdown', TABLET]}, calls)
+
+    def test_a_missing_built_test_run_cannot_pass(self):
+        result, calls, _ = self.run_fixture(scenario='missing-test-run')
+        self.assertNotEqual(result.returncode, 0)
+        self.assertIn('No single built core test run', result.stderr)
+        self.assertFalse(any(call['tool'] == 'xcodebuild' and call['args'][0] == 'test-without-building' for call in calls))
 
     def test_a_previously_booted_simulator_is_checked_and_left_running(self):
         result, calls, _ = self.run_fixture(booted=True)

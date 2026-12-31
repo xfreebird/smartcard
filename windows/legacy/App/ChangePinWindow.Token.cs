@@ -169,7 +169,7 @@ internal static partial class ChangePinWindow
                     if (open && busy) progress.Text = TokenPinChange.Step(step, Format);
                 }));
                 summary = !await confirm(token) || !Live() ? new(TokenPinEnd.CardChanged)
-                    : await Task.Run(() => operations.Change(old, next, again, Step, token));
+                    : await Task.Run(() => operations.Change(old, next, again, Step, token), CancellationToken.None); // the change itself reports a cancellation
             }
             // The core turns every ending into a summary: what still arrives here is not known.
             catch (Exception error) when (error is not OutOfMemoryException) { summary = new(TokenPinEnd.Unknown); }
@@ -181,7 +181,7 @@ internal static partial class ChangePinWindow
 
         async Task ReadStatusAsync()
         {
-            var read = await Task.Run(() => operations.Status(token));
+            var read = await Task.Run(() => operations.Status(token), CancellationToken.None);
             if (!open || busy || finished) return;
             retries = read;
             Refresh();

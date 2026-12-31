@@ -1,3 +1,4 @@
+using System.Runtime.CompilerServices;
 using System.Security.Cryptography;
 
 namespace MoldSign.Core;
@@ -95,11 +96,11 @@ internal static class MpassSacOperation
         Native(initial);
         using var prepared = backend.ReadProviderBinding();
         Provider(prepared);
-        var used = 0;
+        var used = new StrongBox<int>(); // set inside the formatter's callback
         var output = formatDocument(document, info =>
         {
             // The special capability never widens the existing provider's general SHA-256-only interface.
-            if (Interlocked.Exchange(ref used, 1) != 0 || info.Length != 35 ||
+            if (Interlocked.Exchange(ref used.Value, 1) != 0 || info.Length != 35 ||
                 !info.AsSpan(0, 15).SequenceEqual(Hex.Decode("3021300906052B0E03021A05000414"))) throw Refused();
             Current();
             var pin = approveManualPin(new(request.Origin, request.Reader, (byte[])certificate.Clone(),
@@ -135,7 +136,7 @@ internal static class MpassSacOperation
                 try { pinOutcome?.Invoke(succeeded, pinMayHaveBeenSent); } catch (Exception) { }
             }
         });
-        if (used != 1) throw Refused();
+        if (used.Value != 1) throw Refused();
         cancellation.ThrowIfCancellationRequested();
         return output;
     }

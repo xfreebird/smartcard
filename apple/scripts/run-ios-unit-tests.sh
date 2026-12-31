@@ -93,11 +93,15 @@ phase "$family simulator startup completed"
 
 # A run that executes nothing, fails any test, or has no complete result bundle fails the step.
 run() {
-    local name=$1 package=$2 scheme=$3
+    local name=$1 scheme=$2 products
+    products=("$out/DerivedData/Build/Products/$scheme"_*.xctestrun)
+    [[ ${#products[@]} == 1 && -f "${products[0]}" ]] || { echo "No single built $name test run under $out." >&2; return 1; }
     phase "$name tests started"
-    (cd "$stage/$package" && xcodebuild test-without-building -scheme "$scheme" -destination "id=$device" \
+    # The built test run, not the scheme: with a scheme xcodebuild resolves the package graph again, which took
+    # twelve minutes beside a fresh iPad simulator on the hosted runner and then lost sight of that simulator.
+    xcodebuild test-without-building -xctestrun "${products[0]}" -destination "id=$device" -destination-timeout 180 \
         -parallel-testing-enabled NO -collect-test-diagnostics never \
-        -derivedDataPath "$out/DerivedData" -resultBundlePath "$out/$name.xcresult" > "$out/$name.log" 2>&1) || {
+        -resultBundlePath "$out/$name.xcresult" > "$out/$name.log" 2>&1 || {
         tail -40 "$out/$name.log" >&2
         echo "$name unit tests failed on the $family simulator; see $out/$name.log" >&2
         return 1
@@ -111,5 +115,5 @@ if summary.get("result") != "Passed" or failed or not passed:
     raise SystemExit(f"{name}: expected passing tests and no failures")' "$name"
     phase "$name tests completed"
 }
-run core swift/MoldSignKit MoldSignKitTests
-run app apple AppleAppPolicies-Package
+run core MoldSignKitTests
+run app AppleAppPolicies-Package

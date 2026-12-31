@@ -1,3 +1,4 @@
+using System.Runtime.CompilerServices;
 using System.Security.Cryptography;
 using System.Text;
 using System.Text.Json;
@@ -351,7 +352,7 @@ public sealed class TokenPinSession(IPinVault pins, TokenPinStore metadata)
     {
         if (approval.IsCancelled) return false;
         var identity = approval.Identity;
-        var committed = false;
+        var committed = new StrongBox<bool>(); // set while the revision files are held
         void DiscardIfCancelled()
         {
             lock (_invalidated) _invalidated.Add(identity.Account);
@@ -367,10 +368,10 @@ public sealed class TokenPinSession(IPinVault pins, TokenPinStore metadata)
             if (approval.IsCancelled) { DiscardIfCancelled(); return; }
             metadata.Confirm(identity);
             if (approval.IsCancelled) { DiscardIfCancelled(); return; }
-            committed = true;
+            committed.Value = true;
         });
-        if (committed) lock (_invalidated) _invalidated.Remove(identity.Account);
-        return committed;
+        if (committed.Value) lock (_invalidated) _invalidated.Remove(identity.Account);
+        return committed.Value;
     }
 
     internal ConsentResult Approve(TokenPinApproval approval, string pin, bool remember)

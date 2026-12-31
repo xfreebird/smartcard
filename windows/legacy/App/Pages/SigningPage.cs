@@ -360,7 +360,7 @@ internal sealed class SigningPage : StackPanel, IDisposable
     {
         if (_preview || _disposed || _running || UsesPhone || _polling) return;
         var read = _present.Values.Any(cards => cards.Any(card => card.Family == TokenFamily.IdPrime));
-        var missing = await Task.Run(() => SafeNetDriverMissing(read));
+        var missing = await Task.Run(() => SafeNetDriverMissing(read), CancellationToken.None);
         if (_disposed) return;
         _driverChecks = missing ? Math.Min(_driverChecks + 1, 4) : 0;
         if (_driverMissing == _driverChecks >= 4) return;
