@@ -37,20 +37,14 @@
                 </Border>
                 <StackPanel x:Name="SettingsRows" Spacing="8">
                     <TextBlock x:Name="SigningHeading" Style="{StaticResource MsSectionHeaderTextStyle}" Margin="0,0,0,4" />
-                    <Button x:Name="CardDetailsButton" AutomationProperties.AutomationId="SettingsCardDetails" Style="{StaticResource SettingsRowStyle}" Click="OnCardDetailsClick">
+                    <Button Tag="devices" AutomationProperties.AutomationId="SettingsCardsAndDevices" Style="{StaticResource SettingsRowStyle}" Click="OnCategoryClick">
                         <Grid ColumnSpacing="16"><Grid.ColumnDefinitions><ColumnDefinition Width="28"/><ColumnDefinition Width="*"/><ColumnDefinition Width="16"/></Grid.ColumnDefinitions>
                             <FontIcon Glyph="&#xE8D4;" FontSize="20" />
-                            <TextBlock x:Name="CardDetailsLabel" Grid.Column="1" VerticalAlignment="Center" TextWrapping="Wrap" />
+                            <TextBlock x:Name="DevicesCategoryLabel" Grid.Column="1" VerticalAlignment="Center" TextWrapping="Wrap" />
                             <FontIcon Grid.Column="2" Glyph="&#xE76C;" FontSize="12" />
                         </Grid>
                     </Button>
-                    <Button Tag="cards" AutomationProperties.AutomationId="SettingsSavedCards" Style="{StaticResource SettingsRowStyle}" Click="OnCategoryClick">
-                        <Grid ColumnSpacing="16"><Grid.ColumnDefinitions><ColumnDefinition Width="28"/><ColumnDefinition Width="*"/><ColumnDefinition Width="16"/></Grid.ColumnDefinitions>
-                            <FontIcon Glyph="&#xE72E;" FontSize="20" />
-                            <TextBlock x:Name="CardsCategoryLabel" Grid.Column="1" VerticalAlignment="Center" TextWrapping="Wrap" />
-                            <FontIcon Grid.Column="2" Glyph="&#xE76C;" FontSize="12" />
-                        </Grid>
-                    </Button>
+
                     <Button x:Name="PhoneSettingsButton" AutomationProperties.AutomationId="SettingsPhone" Style="{StaticResource SettingsRowStyle}" Click="OnPhoneSettingsClick">
                         <Grid ColumnSpacing="16"><Grid.ColumnDefinitions><ColumnDefinition Width="28"/><ColumnDefinition Width="*"/><ColumnDefinition Width="16"/></Grid.ColumnDefinitions>
                             <FontIcon Glyph="&#xE8EA;" FontSize="20" />
@@ -146,11 +140,64 @@
             </ComboBox>
               </StackPanel>
 <!-- Saved cards, the stamp and local automation are filled in code each time they are opened. -->
+<StackPanel x:Name="DevicesSection" Spacing="8" Visibility="Collapsed">
+<Button x:Name="CardDetailsButton" AutomationProperties.AutomationId="SettingsCardDetails" Style="{StaticResource SettingsRowStyle}" Click="OnCardDetailsClick">
+                        <Grid ColumnSpacing="16"><Grid.ColumnDefinitions><ColumnDefinition Width="28"/><ColumnDefinition Width="*"/><ColumnDefinition Width="16"/></Grid.ColumnDefinitions>
+                            <FontIcon Glyph="&#xE8D4;" FontSize="20" />
+                            <TextBlock x:Name="CardDetailsLabel" Grid.Column="1" VerticalAlignment="Center" TextWrapping="Wrap" />
+                            <FontIcon Grid.Column="2" Glyph="&#xE76C;" FontSize="12" />
+                        </Grid>
+                    </Button>
+<Button Tag="cards" AutomationProperties.AutomationId="SettingsSavedCards" Style="{StaticResource SettingsRowStyle}" Click="OnCategoryClick">
+                        <Grid ColumnSpacing="16"><Grid.ColumnDefinitions><ColumnDefinition Width="28"/><ColumnDefinition Width="*"/><ColumnDefinition Width="16"/></Grid.ColumnDefinitions>
+                            <FontIcon Glyph="&#xE72E;" FontSize="20" />
+                            <TextBlock x:Name="CardsCategoryLabel" Grid.Column="1" VerticalAlignment="Center" TextWrapping="Wrap" />
+                            <FontIcon Grid.Column="2" Glyph="&#xE76C;" FontSize="12" />
+                        </Grid>
+                    </Button>
+            <Button Tag="tokens" AutomationProperties.AutomationId="SettingsUsbTokens" Style="{StaticResource SettingsRowStyle}" Click="OnCategoryClick">
+                <Grid ColumnSpacing="16"><Grid.ColumnDefinitions><ColumnDefinition Width="28"/><ColumnDefinition Width="*"/><ColumnDefinition Width="16"/></Grid.ColumnDefinitions>
+                    <FontIcon Glyph="&#xE88E;" FontSize="20" />
+                    <StackPanel Grid.Column="1" Spacing="4" VerticalAlignment="Center">
+                        <TextBlock x:Name="TokensCategoryLabel" TextWrapping="Wrap" />
+                        <TextBlock x:Name="TokensCategoryDetail" Style="{StaticResource MsCaptionTextStyle}" TextWrapping="Wrap" />
+                    </StackPanel>
+                    <FontIcon Grid.Column="2" Glyph="&#xE76C;" FontSize="12" />
+                </Grid>
+            </Button>
+</StackPanel>
 <StackPanel x:Name="CardsSection" Spacing="16" Visibility="Collapsed">
             <StackPanel x:Name="CardsHost" />
             <ToggleSwitch x:Name="RememberPinToggle" x:Uid="SettingsRememberPin" Header="Permite salvarea PIN-urilor"
                 AutomationProperties.AutomationId="RememberPin" Toggled="OnRememberPinToggled" />
               </StackPanel>
+<StackPanel x:Name="TokensSection" AutomationProperties.AutomationId="UsbTokenSettingsPage" Spacing="16" Visibility="Collapsed">
+            <TextBlock x:Name="TokenSupportHeading" Style="{StaticResource MsSectionHeaderTextStyle}" />
+            <ToggleSwitch x:Name="NativeTokensToggle" AutomationProperties.AutomationId="SettingsNativeTokens" Toggled="OnNativeTokensToggled" />
+            <TextBlock x:Name="NativeTokensDescription" Style="{StaticResource MsCaptionTextStyle}" TextWrapping="Wrap" />
+            <ToggleSwitch x:Name="MpassSacToggle" AutomationProperties.AutomationId="SettingsMpassSac" Toggled="OnMpassSacToggled" />
+            <TextBlock x:Name="MpassSacDescription" Style="{StaticResource MsCaptionTextStyle}" TextWrapping="Wrap" />
+            <HyperlinkButton x:Name="TokenPinHelpButton" AutomationProperties.AutomationId="SettingsTokenPinHelp" Click="OnTokenPinHelpClick" HorizontalAlignment="Left" />
+
+            <StackPanel x:Name="TokenPinsHost" />
+            <Expander x:Name="TokenClientsExpander" AutomationProperties.AutomationId="TokenInstalledClients" HorizontalAlignment="Stretch" HorizontalContentAlignment="Stretch">
+                <StackPanel Spacing="12">
+            <ToggleSwitch x:Name="SafeNetClientToggle" AutomationProperties.AutomationId="SettingsSafeNetClient" Toggled="OnSafeNetClientToggled" />
+            <TextBlock x:Name="SafeNetClientDescription" Style="{StaticResource MsCaptionTextStyle}" TextWrapping="Wrap" />
+            <HyperlinkButton x:Name="DownloadSafeNet" AutomationProperties.AutomationId="TokenDownloadSafeNet"
+                NavigateUri="https://support.globalsign.com/digital-certificates/manage-safeNet-eToken/safenet-drivers" HorizontalAlignment="Left">
+                <TextBlock x:Name="DownloadSafeNetLabel" TextWrapping="Wrap" />
+            </HyperlinkButton>
+            <ToggleSwitch x:Name="CryptoMateClientToggle" AutomationProperties.AutomationId="SettingsCryptoMateClient" Toggled="OnCryptoMateClientToggled" />
+            <TextBlock x:Name="CryptoMateClientDescription" Style="{StaticResource MsCaptionTextStyle}" TextWrapping="Wrap" />
+            <HyperlinkButton x:Name="DownloadCryptoMate" AutomationProperties.AutomationId="TokenDownloadCryptoMate"
+                NavigateUri="https://semnatura.md/productsdownloads" HorizontalAlignment="Left">
+                <TextBlock x:Name="DownloadCryptoMateLabel" TextWrapping="Wrap" />
+            </HyperlinkButton>
+
+                </StackPanel>
+            </Expander>
+</StackPanel>
 <StackPanel x:Name="StampSection" MaxWidth="560" HorizontalAlignment="Left" Visibility="Collapsed" />
 <StackPanel x:Name="AutomationSection" Visibility="Collapsed" />
 <StackPanel x:Name="BrowserSection" Spacing="16" Visibility="Collapsed">
@@ -231,12 +278,6 @@
             <Button x:Name="DeviceReportButton" AutomationProperties.AutomationId="SettingsDeviceReport" Click="OnDeviceReportClick">
                 <StackPanel Orientation="Horizontal" Spacing="8"><FontIcon Glyph="&#xE9F9;" FontSize="16"/><TextBlock x:Name="DeviceReportLabel" /></StackPanel>
             </Button>
-            <ToggleSwitch x:Name="ExperimentalTokensToggle" AutomationProperties.AutomationId="SettingsExperimentalTokens" Toggled="OnExperimentalTokensToggled" />
-            <TextBlock x:Name="ExperimentalTokensDescription" Style="{StaticResource MsCaptionTextStyle}" TextWrapping="Wrap" />
-            <ToggleSwitch x:Name="SafeNetClientToggle" AutomationProperties.AutomationId="SettingsSafeNetClient" Toggled="OnSafeNetClientToggled" />
-            <TextBlock x:Name="SafeNetClientDescription" Style="{StaticResource MsCaptionTextStyle}" TextWrapping="Wrap" />
-            <ToggleSwitch x:Name="CryptoMateClientToggle" AutomationProperties.AutomationId="SettingsCryptoMateClient" Toggled="OnCryptoMateClientToggled" />
-            <TextBlock x:Name="CryptoMateClientDescription" Style="{StaticResource MsCaptionTextStyle}" TextWrapping="Wrap" />
               </StackPanel>
 <StackPanel x:Name="AboutContent" MaxWidth="720"
                 HorizontalAlignment="Stretch" Spacing="16" Visibility="Collapsed">

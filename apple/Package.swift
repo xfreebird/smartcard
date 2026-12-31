@@ -16,7 +16,7 @@ let package = Package(
                 path: "Apps/Shared/Services/Documents",
                 exclude: ["CoreCertificateReader.swift", "CoreDocumentSigner.swift", "DocumentWorkflows.swift"],
                 sources: ["DocumentVerifying.swift", "DocumentVerificationModel.swift", "CoreDocumentVerifier.swift",
-                          "DocumentStamps.swift", "ExistingSignaturesModel.swift"]),
+                          "DocumentStamps.swift", "ExistingSignaturesModel.swift", "ExistingSigner.swift"]),
         .target(name: "IdentityScan", dependencies: [.product(name: "MoldSignKit", package: "MoldSignKit")],
                 path: "Apps/Shared/Services/Identity", sources: ["IdentityDocumentScan.swift", "PhoneIdentityPreview.swift", "IdentityUnlockSession.swift"]),
         .testTarget(name: "VerificationPoliciesTests", dependencies: [
@@ -25,7 +25,7 @@ let package = Package(
         ], path: "Tests/VerificationPoliciesTests"),
         .target(name: "AppBatch", path: "Apps/Shared/Services",
                 exclude: ["Identity", "SelectedReader.swift", "BridgeDecisionBox.swift", "StampDecisionBox.swift", "PinVault.swift", "ReaderMonitor.swift", "MockReaderMonitor.swift", "MemoryPinVault.swift", "Activity", "Documents", "BridgeName", "L10n.swift", "AppPreferencesStore.swift", "BrowserLocale.swift", "Demo", "PhoneSigner"],
-                sources: ["BrowserNavigationPolicy.swift", "SavedCardIdentityStore.swift", "NFCSigningIdentity.swift", "NFCBatchPlan.swift", "NFCSessionDiagnostics.swift", "BlockingCardCommand.swift", "CancellableRequestScope.swift", "DecisionChannel.swift", "DroppedDocumentLoader.swift", "SigningBatchRunner.swift", "ReaderSelectionPolicy.swift", "UpdateManifest.swift", "BrowserBookmark.swift", "ProcessShutdown.swift", "BrowserLocaleScript.swift"]),
+                sources: ["BrowserNavigationPolicy.swift", "MobilePortalLoginPolicy.swift", "SavedCardIdentityStore.swift", "SavedTokenIdentityStore.swift", "PINPersistenceAuthority.swift", "NFCSigningIdentity.swift", "NFCBatchPlan.swift", "NFCSessionDiagnostics.swift", "BlockingCardCommand.swift", "CancellableRequestScope.swift", "DecisionChannel.swift", "DroppedDocumentLoader.swift", "SigningBatchRunner.swift", "ReaderSelectionPolicy.swift", "UpdateManifest.swift", "BrowserBookmark.swift", "ProcessShutdown.swift", "BrowserLocaleScript.swift"]),
         .target(name: "DemoModePolicy", path: "Apps/Shared/Services/Demo",
                 exclude: ["ProtectionPreview.swift", "ScenarioDocumentSigner.swift", "DemoScenarioState.swift", "GatedCardTransport.swift", "DemoDocumentSigner.swift", "DemoDocumentVerifier.swift", "DemoServiceProviding.swift", "DemoServices.swift", "ScreenshotFixtures.swift"], sources: ["DemoHardwareGate.swift", "DemoDocumentProviding.swift", "DemoDocumentFiles.swift", "DemoNotices.swift"]),
         .testTarget(name: "DemoModePolicyTests", dependencies: ["DemoModePolicy"], path: "Tests/DemoModePolicyTests"),
@@ -55,7 +55,7 @@ let package = Package(
                           "Services/NFCIdentityReader.swift", "Services/NFCBrowserCoordinator.swift", "Services/NFCSigningSession.swift",
                           "Services/SigningCardChoice.swift", "Services/PortalBrowserProxy.swift", "PhoneSigner/ComputerSigningViews.swift",
                           "PhoneSigner/PhoneSignerPeripheral.swift", "PhoneSigner/PhoneSignerPhone.swift"],
-                sources: ["PhoneSigner/PhonePairingLifecycle.swift", "SharedDocumentInbox.swift", "Services/NFCBrowserTransport.swift", "Services/MobileCertificateDiscovery.swift", "Services/MobileIdentityPreview.swift", "Services/MobileIdentityShare.swift", "Services/MobileIdentityVault.swift"]),
+                sources: ["PhoneSigner/PhonePairingLifecycle.swift", "SharedDelivery.swift", "SharedDocumentInbox.swift", "Services/NFCBrowserTransport.swift", "Services/MobileCertificateDiscovery.swift", "Services/MobileIdentityPreview.swift", "Services/MobileIdentityShare.swift", "Services/MobileIdentityVault.swift"]),
         .testTarget(name: "MobileServicesTests", dependencies: ["MobileServices", .product(name: "MoldSignKit", package: "MoldSignKit")],
                     path: "Tests/MobileServicesTests"),
         .testTarget(name: "MainWindowPolicyTests", dependencies: ["MainWindowPolicy"], path: "Tests/MainWindowPolicyTests")

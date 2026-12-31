@@ -6,7 +6,11 @@ import android.net.Uri
 import android.provider.Settings
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
+import androidx.compose.foundation.selection.selectable
+import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -25,6 +29,8 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.Bluetooth
 import androidx.compose.material.icons.outlined.CheckCircle
 import androidx.compose.material.icons.outlined.Computer
+import androidx.compose.material.icons.outlined.CreditCard
+import androidx.compose.material.icons.outlined.Nfc
 import androidx.compose.material.icons.outlined.ErrorOutline
 import androidx.compose.material.icons.outlined.QrCodeScanner
 import androidx.compose.material3.AlertDialog
@@ -34,6 +40,7 @@ import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
+import androidx.compose.material3.RadioButton
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -55,6 +62,7 @@ import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
@@ -70,6 +78,8 @@ import md.moldsign.app.phonesigner.PhoneSignerAvailability
 import md.moldsign.app.phonesigner.PhoneSignerBluetoothAccess
 import md.moldsign.app.phonesigner.PhoneSignerPhone
 import md.moldsign.app.presentation.MainViewModel
+import md.moldsign.app.presentation.tokenBrand
+import md.moldsign.app.ui.components.artworkPainter
 import md.moldsign.app.ui.theme.LocalStatusColors
 import md.moldsign.core.phonesigner.PhoneSigner
 import md.moldsign.core.phonesigner.PhoneSignerPeer
@@ -86,7 +96,7 @@ fun ComputerSigningScreen(vm: MainViewModel, onReadCard: () -> Unit) {
     val computers by phone.computers.collectAsStateWithLifecycle()
     val connected by phone.connected.collectAsStateWithLifecycle()
     val availability by phone.availability.collectAsStateWithLifecycle()
-    val card by vm.computerCard.collectAsStateWithLifecycle()
+    val choices by vm.computerChoices.collectAsStateWithLifecycle()
     val busy by vm.working.collectAsStateWithLifecycle()
     val status by vm.status.collectAsStateWithLifecycle()
     val method by vm.signingMethod.collectAsStateWithLifecycle()
@@ -109,17 +119,26 @@ fun ComputerSigningScreen(vm: MainViewModel, onReadCard: () -> Unit) {
         if (computers.isNotEmpty()) ComputerStatus(availability, connected?.name, onBluetoothAllowed = phone::bluetoothChanged)
 
         ComputerSection(stringResource(R.string.computer_section_card)) {
-            val holder = card?.certificate?.commonName
-            Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                Text(holder ?: stringResource(R.string.computer_card_none), style = MaterialTheme.typography.bodyLarge,
+            val chosen = choices.any { it.selected }
+            val enabled = !busy && !status.busy
+            Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                if (choices.isNotEmpty()) Column(Modifier.selectableGroup(), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    choices.forEachIndexed { index, choice ->
+                        ComputerChoiceRow(choice, connected?.name, enabled, Modifier.testTag("computer.choice.$index")) {
+                            vm.selectComputerChoice(choice)
+                        }
+                    }
+                }
+                if (!chosen) Text(stringResource(R.string.computer_card_none), style = MaterialTheme.typography.bodyLarge,
                     fontWeight = FontWeight.Medium, modifier = Modifier.testTag("computer.card"))
-                if (holder == null) {
+                Hint(stringResource(R.string.computer_choice_hint))
+                if (!chosen && choices.isEmpty()) {
                     val hint = if (method == MainViewModel.SigningMethod.NFC) R.string.computer_card_none_hint
                         else R.string.eidui_no_reader
                     Text(stringResource(hint), style = MaterialTheme.typography.bodyMedium,
                         color = MaterialTheme.colorScheme.onSurfaceVariant)
                 }
-                Button(onClick = onReadCard, enabled = vm.computerSigningAvailable && !busy && !status.busy,
+                OutlinedButton(onClick = onReadCard, enabled = vm.computerSigningAvailable && enabled,
                     modifier = Modifier.fillMaxWidth().testTag("computer.readCard")) {
                     Text(stringResource(R.string.computer_card_read))
                 }
@@ -179,6 +198,41 @@ fun ComputerSigningScreen(vm: MainViewModel, onReadCard: () -> Unit) {
                 }
             },
             dismissButton = { TextButton(onClick = { forgetting = null }) { Text(stringResource(R.string.action_cancel)) } })
+    }
+}
+
+/** One thing this phone can sign with. A USB token looks like the token, and as chosen as a card. */
+@Composable
+private fun ComputerChoiceRow(choice: MainViewModel.ComputerChoice, computer: String?, enabled: Boolean, modifier: Modifier, onSelect: () -> Unit) {
+    val brand = choice.certificate.tokenBrand
+    val kind = stringResource(when {
+        brand != null -> R.string.computer_choice_token
+        choice.reader != null -> R.string.computer_choice_reader
+        else -> R.string.computer_choice_nfc
+    })
+    Surface(shape = RoundedCornerShape(16.dp),
+        color = if (choice.selected) MaterialTheme.colorScheme.primaryContainer else MaterialTheme.colorScheme.surfaceContainerLow,
+        border = BorderStroke(1.dp, if (choice.selected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.outlineVariant)) {
+        Row(modifier.fillMaxWidth().selectable(selected = choice.selected, enabled = enabled, role = Role.RadioButton, onClick = onSelect)
+            .padding(12.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+            Surface(shape = RoundedCornerShape(12.dp), color = MaterialTheme.colorScheme.surfaceContainerHigh) {
+                Box(Modifier.size(64.dp, 48.dp).padding(6.dp), contentAlignment = Alignment.Center) {
+                    if (brand != null) Image(brand.artworkPainter(), null, Modifier.fillMaxWidth())
+                    else Icon(if (choice.reader != null) Icons.Outlined.CreditCard else Icons.Outlined.Nfc, null,
+                        tint = MaterialTheme.colorScheme.primary)
+                }
+            }
+            Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                Text(choice.certificate.signingHolder, style = MaterialTheme.typography.bodyLarge, fontWeight = FontWeight.Medium,
+                    modifier = if (choice.selected) Modifier.testTag("computer.card") else Modifier)
+                Text(listOfNotNull(brand?.product, kind).joinToString(" · "), style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant)
+                if (choice.selected) Text(if (computer != null) stringResource(R.string.computer_ready_for, computer)
+                    else stringResource(R.string.computer_ready), style = MaterialTheme.typography.labelLarge,
+                    color = LocalStatusColors.current.success, modifier = Modifier.testTag("computer.ready"))
+            }
+            RadioButton(selected = choice.selected, onClick = null, enabled = enabled)
+        }
     }
 }
 

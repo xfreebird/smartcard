@@ -50,16 +50,16 @@ internal fun cardContent(reader: WalletCard?, cert: CertificateSummary?, index: 
     val token = reader?.certificates?.map { it.tokenBrand }?.distinct()?.singleOrNull()
     val tokenCount = if (token != null) reader?.certificates?.size ?: 0 else 0
     val tokenBusy = token != null && busy
-    val expiry = cert?.let { SimpleDateFormat(if (token != null) "dd.MM.yyyy" else "dd MM yyyy", Locale.ROOT).format(it.notAfter) }.orEmpty()
+    val expiry = cert?.let { SimpleDateFormat("dd MM yyyy", Locale.ROOT).format(it.notAfter) }.orEmpty()
     val usbStatus = when {
         reader?.problem is UnsupportedTokenException -> problem
-        dedicatedToken && token == null && cert == null -> problem ?: stringResource(R.string.status_reading)
+        dedicatedToken && token == null && cert == null -> problem ?: stringResource(R.string.token_reading)
         else -> null
     }
     val description = when {
         usbStatus != null -> if (usbStatus.contains(name, ignoreCase = true)) usbStatus else "$name. $usbStatus"
         problem != null -> stringResource(R.string.wallet_problem_description, name, problem, index + 1, count)
-        reader?.needsCertificateChoice == true -> "$tokenCount ${stringResource(R.string.token_signing_certificates)}. ${stringResource(R.string.token_choose_certificate)}"
+        reader?.needsCertificateChoice == true -> "${stringResource(R.string.token_certificate_summary, tokenCount)}. ${stringResource(R.string.token_choose_certificate)}"
         cert == null -> stringResource(R.string.wallet_reading_description, name, index + 1, count)
         token != null -> listOf(cert.signingHolder, cert.issuerCommonName ?: "MDQSign",
             "${stringResource(R.string.cert_label_valid_until)} $expiry",
@@ -71,10 +71,11 @@ internal fun cardContent(reader: WalletCard?, cert: CertificateSummary?, index: 
         token == UsbTokenBrand.SAFENET -> "${token.product} · $name"
         else -> "Feitian ${token.product} · $name"
     }
-    return IdentityCardContent(reader?.readerId.orEmpty(), readerName, cert?.let { if (token != null) it.signingHolder else it.commonName } ?: name,
+    return IdentityCardContent(reader?.readerId.orEmpty(), readerName, cert?.commonName ?: name,
         surname, given, expiry, cert?.issuerCommonName ?: "MDQSign", cert != null, problem,
         cardHueShift(cert?.sha1Hex), if (token != null) "$readerName. $description" else description,
-        savedCopy = reader == null, tokenCertificateCount = tokenCount, tokenBusy = tokenBusy, tokenBrand = token, usbStatus = usbStatus)
+        savedCopy = reader == null, tokenCertificateCount = tokenCount, tokenBusy = tokenBusy, tokenBrand = token, usbStatus = usbStatus,
+        tokenOrganization = cert?.organizationName?.trim()?.takeIf { token != null && it.isNotEmpty() })
 }
 
 internal fun cardHueShift(sha1: String?): Float =

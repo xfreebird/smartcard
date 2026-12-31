@@ -1,6 +1,6 @@
 # 09 — Cross-Platform Architecture
 
-How the reverse-engineered core (docs 01–05) becomes four native apps. The plan and status
+How the reverse-engineered core (docs 01–05) becomes native apps. The plan and status
 live in [`../PLAN.md`](../PLAN.md); this document is the **contract** every port follows.
 
 ## 1. Layers
@@ -40,7 +40,7 @@ Rules:
 | Concern | Swift (`swift/MoldSignKit/Sources/MoldSignKit`) | Kotlin (`android/core`) | C# (`windows/src/MoldSign.Core`) |
 |---|---|---|---|
 | Transport | `CardTransport`, `PCSCTransport`, `TKSmartCardTransport` | `ApduTransport`; `android/transport-usb`: `CcidTransport` | `ICardTransport`, `WinSCardTransport` |
-| Card driver | `CosmoXCard` | `CosmoXCard` | `CosmoXCard` |
+| Card driver | `CosmoXCard`, `EPass2003Card`, `IDPrimeCard` | `CosmoXCard`, `EPass2003Card`, `IDPrimeCard` | `CosmoXCard`, `EPass2003Card`, `IDPrimeCard` |
 | Secure messaging | `SecureChannel` | `SecureChannel` | `SecureChannel` |
 | Primitives | `AES` (+ `CPCSC` C shim) | `Aes` (javax.crypto) + `Cmac` | `AesPrimitives` (System.Security.Cryptography) + `Cmac` |
 | PAdES | `PAdESSigner` | `PadesSigner` (AND-01) | `PadesSigner` (WIN-01) |
@@ -191,7 +191,43 @@ data before the final verification. eSemnBun reads the final counters afterwards
 does not identify the selected files, data objects or protected response contents. The vector specifies
 eSemnBun's full sequence. Only the PIN operation order was confirmed against the vendor.
 
-Changing the PIN from eSemnBun itself still needs owner testing on a real card. PUK unblocking is out of scope.
+The owner confirmed successful eSemnBun real-card acceptance on 2026-12-27. PUK unblocking is out of scope.
+
+### 3.2c Native USB signing tokens
+
+The exact STISC [ePass2003 AES/TDEA profiles](epass2003.md) and supported
+[SafeNet IDPrime profiles](safenet.md) are stable native signing paths in Swift, Kotlin and C#.
+Applications pass a separate stable **USB tokens** preference, enabled by default. When its key is
+absent, migrate an earlier explicit native-token off choice to off; do not override it during promotion.
+The native API and CLI default to enabled, independently of experimental recognition. The CLI
+selectors `--epass2003` and `--safenet` require no experimental flag; the compatibility flag is still
+accepted. Installed SafeNet/ACS clients keep separate explicit gates and are never fallback
+providers for a failed native operation. Unrecognized profiles and unknown roles remain unsupported.
+A recognized token family with an unsupported or disabled profile must stop before eID authentication,
+certificate selection or travel-document access. This rule also applies to direct reader APIs. A missing
+ATR on an NFC transport does not by itself identify a USB token. The explicit read-only diagnostic
+probe has its own allow-list.
+
+Each native identity binds the exact certificate DER to public key metadata, profile and PIN role.
+The live session validates that binding before using a PIN. ePass2003 uses its user role; IDPrime
+distinguishes user and dedicated signature roles. Token PINs can be saved through the platform vault
+under the separate accounts in §3.5. A saved credential does not bypass consent or change the
+one-attempt authentication rule. Every returned signature is verified against the selected certificate.
+An authentication refusal or unknown outcome invalidates the exact saved credential and stops the
+operation; the app never retries it with another PIN, role or provider.
+
+Browser token requests require local native approval before saved-PIN lookup, with no website-trust
+or portal PIN-session shortcut. Dedicated signature PINs keep one document per approval and fresh
+protected lookup per item. Installed clients have separate opt-in accounts and require a fresh approval and protected lookup or manual entry per item. Existing
+user-PIN batch behavior stays bound to the approved identity and ends on any token failure.
+
+DeviceProbe reports `token-signing supported` for the exact native profiles; this describes the
+available driver, not a tested login or eligible certificate. Token PIN changes are not implemented.
+The secondary **How to change the PIN** help under selected-device options and USB token settings
+explains the issuer-managed procedure. It cannot access a PIN, launch a provider or authorize a change.
+After an external change, remove affected saved entries on each device through the existing confirmation
+flow. Never infer that two roles share a PIN or that the old value is safe to try. The eID change procedure
+is separate. See the [PIN-change feasibility report](reports/token-pin-change-feasibility-2026-12-29.md).
 
 ### 3.3 Error taxonomy (UI copy keys in parentheses)
 
@@ -220,15 +256,33 @@ progress: stream<Step>                // connecting, authenticating, readingCert
 ```
 
 `consent` is a callback that returns either a PIN or *cancelled*. It is the single place where
-the platform shows UI (PIN sheet, biometric prompt for the stored PIN, or the bridge consent sheet).
+the platform shows UI (PIN sheet, protected lookup or confirmation for the stored PIN, or the bridge consent sheet).
 
 ### 3.5 PinVault
 
-* Keyed by **card certificate SHA-1** (a different card never receives another card's PIN).
-* iOS reader and NFC share that exact account key. A deduplicated certificate list supplies NFC selection.
+* eID PINs keep their existing **certificate SHA-1** account. Reader and NFC share that exact key.
+  A deduplicated eID certificate list supplies NFC selection.
   The scanned certificate DER must match before VERIFY. Deleting the PIN affects both methods.
-* `save(pin, certId)`, `load(certId, reason) → pin?` (biometric/passcode gated), `delete(certId)`.
-* Delete on `wrongPin`. Never persisted unencrypted; never logged.
+* Native token accounts are `token-v1:<epass2003|idprime>:<user|signature>:<lowercase full SHA256 DER>`.
+  They never enter the eID/NFC directory. Public token certificate/family/role metadata is separate
+  from protected PIN values; exact live certificate, profile, key and role validation precedes use.
+  User and signature roles never reuse each other's account, including on a possibly linked token.
+* Desktop providers use distinct credential families for SAC MPass, SafeNet Client and CryptoMate Client.
+  An MPass approval can only access its own provider account. Native PDF and signature PINs are separate.
+  The app offers saving on manual entry. A verified signature for the same operation and certificate
+  is required to commit that choice. Each new challenge requires consent and manual entry or a
+  protected lookup. The service binds the
+  local MD 940 identity and installed provider before and after consent, invalidates outstanding
+  approvals when either USB preference changes, and verifies the signature against the selected
+  certificate. See the [browser acceptance report](reports/token-web-login-acceptance-plan-2026-12-29.md).
+* `save(pin, credentialId)`, `load(credentialId, reason) → pin?` under the platform gate, `delete(credentialId)`.
+  **Remember PIN** during signing persists only after the selected certificate verifies the signature.
+  An explicit selected-device **Save PIN** action may store a double-confirmed entry through the
+  existing vault/authentication policy without contacting the device. It is unverified until first use;
+  that first use still requires the exact live binding, consent and one authentication attempt.
+* Rejecting, blocking or losing a trustworthy authentication result invalidates that exact token
+  account without retry. Failed deletion must not allow reuse. Saved token entries remain removable
+  while disconnected. Never persist a PIN unencrypted or log its value.
 
 | Platform | Storage | Gate |
 |---|---|---|
@@ -236,6 +290,8 @@ the platform shows UI (PIN sheet, biometric prompt for the stored PIN, or the br
 | iOS | Keychain + `SecAccessControl(.userPresence)` | `LAContext` (Face ID / Touch ID, passcode fallback) |
 | Android | AES-GCM key in Android Keystore (`setUserAuthenticationRequired(true)`), ciphertext in DataStore | `BiometricPrompt` with `CryptoObject` |
 | Windows | `PasswordVault` (Credential Locker) | `UserConsentVerifier.RequestVerificationAsync` before read |
+| Windows 7–8.1 compatibility | DPAPI-sealed credential | Existing explicit confirmation policy |
+| Linux | Secret Service | Existing local confirmation; the desktop keyring controls access to its collection |
 
 #### Saved cards on iOS and macOS
 
@@ -378,7 +434,14 @@ The native [CLI](../spec/cli.md) is a separate process with no MCP entry point o
 | Windows | `DeviceWatcher` on `SmartCardReader.GetDeviceSelector(SmartCardReaderKind.Any)`; `SmartCardReader.CardAdded/CardRemoved` |
 
 On `card present` the monitor triggers a PIN-less `certificate()` read so the UI can greet the
-holder by name. That read runs the full mutual auth (it needs SM), so it also goes through the card lock.
+holder by name. Native tokens use their family-specific public discovery rather than CosmoX
+authentication. An eID read runs the full mutual auth (it needs SM). Both go through the card lock.
+
+Native token attachment follows the existing desktop reader-monitor, startup and background
+preferences. It does not create a new permission or force-open policy. On Android, an OS-selected
+USB-device attachment can rescan and show Sign with **Card reader or USB token**, subject to the
+existing CCID filter, permission and busy-state handling. It does not sign automatically. iOS has
+no automatic-launch contract for an attached token.
 
 ## 4. Testing strategy
 

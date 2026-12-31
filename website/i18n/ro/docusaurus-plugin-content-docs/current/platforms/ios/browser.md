@@ -25,3 +25,7 @@ Apasă indicatorul de lângă Marcaje pentru a schimba metoda de semnare sau car
 <GuideScreenshot src="/img/guide/iphone/ro/browser-authentication.png" alt="Metoda de semnare în Browser" caption="Metoda de semnare în Browser" steps={[{"text": "Apasă indicatorul NFC ca să verifici sau să schimbi cardul folosit pentru semnare.", "x": 74, "y": 10}]} />
 
 Pe pagina deschisă, **Marcaje → Salvează această pagină** completează titlul și adresa. Verifică pictograma și salvează. Dacă pagina este deja salvată, alege **Editează acest marcaj**. Din browserul extern, copiază adresa și adaug-o în eSemnBun. **Gestionează marcajele** deschide lista. **Adaugă marcaj** deschide un formular gol. Alege o intrare existentă pentru a o edita. Confirmă ștergerea pentru a o elimina.
+
+### Salvarea PIN-urilor tokenurilor USB
+
+În aplicațiile candidate de pe platformele acceptate, solicitarea de PIN din aplicație pentru cererile web ePass2003 native oferă salvare opțională când este disponibilă stocarea protejată, ca la semnarea PDF. Fiecare cerere web USB necesită în continuare consimțământ nou și acces protejat la PIN-ul salvat. Aplicația stochează un PIN nou introdus în browser doar după reușita operației corespunzătoare și verificarea semnăturii. Acceptanța dedicată pentru acest flux extins rămâne în așteptare.

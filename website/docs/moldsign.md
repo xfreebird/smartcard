@@ -49,7 +49,7 @@ You can sign without saving a PIN, taking a photo or reading personal details. T
 
 ## Sign from a computer or a phone
 
-On Mac, Windows or Linux, choose **Card reader** for an inserted card or **Phone** to use a paired device. With Phone, check the computer name and approve on the phone. The signing PIN stays on the phone.
+On Mac, Windows or Linux, choose **Card reader or USB token** for a connected card or token or **Phone** to use a paired device. With Phone, check the computer name and approve on the phone. The signing PIN stays on the phone.
 
 Use the desktop app for the browser connection, phone pairing and [MCP requests](./integrations/mcp-agents.md). The separate command-line package uses a local card reader. [Choose a platform](./platforms.md) for installation and screenshots.
 

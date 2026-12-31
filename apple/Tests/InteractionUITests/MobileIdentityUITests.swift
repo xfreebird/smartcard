@@ -268,6 +268,27 @@ final class MobileIdentityUITests: XCTestCase {
         }
     }
 
+    func testUnlockingASavedCardShowsItsDetailsOnTheCardInReaderMode() {
+        let app = launch("home-saved-card")
+        let open = app.buttons["identity.home.open"], view = app.buttons["identity.home.view"]
+        XCTAssertEqual(open.label, "Unlock details")
+        XCTAssertTrue(app.staticTexts["home.card.insert"].exists)
+        let methodY = app.buttons["signing.method"].frame.minY
+        capture(app, "identity-saved-card-locked")
+        open.tapWhenReady()
+        XCTAssertTrue(result(in: app).waitForPresence(timeout: 10))
+        app.buttons.matching(NSPredicate(format: "identifier IN %@", ["settings.sheet.done", "identity.done"])).firstMatch.tapWhenReady()
+        XCTAssertTrue(view.waitForPresence(timeout: 10), "The card itself must show what was unlocked")
+        XCTAssertFalse(open.exists)
+        XCTAssertEqual(app.buttons["signing.method"].frame.minY, methodY, accuracy: 1)
+        capture(app, "identity-saved-card-unlocked")
+        // The unlocked copy never outlives the foreground.
+        XCUIDevice.shared.press(.home)
+        app.activate()
+        XCTAssertTrue(open.waitForPresence(timeout: 10))
+        XCTAssertFalse(view.exists)
+    }
+
     func testSwitchFromSavedNFCToDisconnectedReaderHidesDetails() {
         checkReaderWithoutCard(sample: "home-no-reader", title: "Connect the reader")
     }
@@ -371,6 +392,7 @@ final class MobileIdentityUITests: XCTestCase {
         let app = XCUIApplication(bundleIdentifier: "md.esemnbun.ios")
         let homeButton: String?
         switch sample {
+        case "home-saved-card": homeButton = "identity.home.open"
         case "home", "home-no-reader", "home-empty-reader", "home-reader-saved":
             homeButton = "identity.home.view"
         case "home-offline", "home-empty-slot": homeButton = "signing.method"

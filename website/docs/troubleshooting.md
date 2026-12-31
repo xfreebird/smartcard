@@ -12,11 +12,11 @@ If NFC stops, check whether a signed file already exists before trying again. Ke
 
 Reconnect the reader, check the adapter and reinsert the card. Try a direct connection rather than a hub. Confirm the operating system recognizes your reader. Desktop apps may offer a configurable insertion helper.
 
-Under **Diagnostics**, open the device report. Check whether the reader answers and the card is recognized. Experimental token detection does not imply signing support.
+Under **Diagnostics**, open the device report to check whether the reader or token responds. For native ePass2003 or compatible SafeNet IDPrime, check **Settings → Cards and devices → USB tokens**, the exact profile and selected signing certificate. Other profiles may be recognized without signing support. Native SafeNet refuses website requests requiring SHA-1, including the tested MPass flow; a successful PDF signature does not establish that website flow.
 
 ## The photo is missing
 
-Open **Saved cards** in Settings to view your signing certificate, save an existing PIN or add a photo. On mobile, look under **Signing**. To read a photo, scan the three lines on the back, check the values against the front, then read the chip and save the result. This step uses the printed document expiry and needs no signing PIN.
+Open **Cards and devices** in Settings and choose a saved card to view its signing certificate, save an existing PIN or add a photo. To read a photo, scan the three lines on the back, check the values against the front, then read the chip and save the result. This step uses the printed document expiry and needs no signing PIN.
 
 Check the document number including its letters, your birth date and the expiry printed on the card. A saved photo without a signing certificate can be linked by reading that same card again. If you remove a card, its saved PIN and photo are removed too. Your signed documents stay in place.
 

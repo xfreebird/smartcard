@@ -311,6 +311,9 @@ func presentStampReview(parent: UnsafeMutablePointer<GtkWindow>?, items: [SignIt
         return false
     }
     gtk_window_present(window.cast())
+    if let requester {
+        SigningPromptAttention.watch(window.cast(), title: localized(.linux_consent_heading, requester))
+    }
     return cancel
 }
 

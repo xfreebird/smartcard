@@ -1,0 +1,23 @@
+{
+  "nodes" : [
+    {
+      "class" : "_TtGC7SwiftUI13NSHostingViewGVS_15ModifiedContentGS1_GS1_GS1_V16ScreenTestsmacOS11ConsentViewGVS_30_EnvironmentKeyWritingModifierOS_11ColorScheme__VS2_14AppPreferences_VS_12_FrameLayout_GVS_24_BackgroundStyleModifierVS_5Color___",
+      "depth" : 0,
+      "role" : "AXGroup",
+      "subrole" : "AXHostingView"
+    }
+  ],
+  "scope" : "Offscreen hosted component only; no actual focus\/speech\/input\/provider proof",
+  "scroll" : {
+    "available" : true,
+    "clipY" : 0,
+    "documentFlipped" : true,
+    "documentHeight" : 14,
+    "requestedBottom" : false,
+    "viewportHeight" : 34
+  },
+  "viewport" : {
+    "height" : 760,
+    "width" : 440
+  }
+}

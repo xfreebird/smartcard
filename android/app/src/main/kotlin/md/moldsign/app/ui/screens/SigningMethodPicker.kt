@@ -41,7 +41,7 @@ import md.moldsign.core.WalletCard
 /** NFC stays compact; reader setup and connected cards are visible where the user needs them. */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-fun SigningMethodPicker(vm: MainViewModel, onOpenCard: () -> Unit, compact: Boolean = false) {
+fun SigningMethodPicker(vm: MainViewModel, onOpenCard: () -> Unit, compact: Boolean = false, onOpenTokenPins: () -> Unit = {}) {
     val method by vm.signingMethod.collectAsStateWithLifecycle()
     val status by vm.status.collectAsStateWithLifecycle()
     val working by vm.working.collectAsStateWithLifecycle()
@@ -53,7 +53,6 @@ fun SigningMethodPicker(vm: MainViewModel, onOpenCard: () -> Unit, compact: Bool
     val phoneHome = !compact && androidx.compose.ui.platform.LocalConfiguration.current.screenWidthDp < 600
     var choosing by remember { mutableStateOf(false) }
     var methods by remember { mutableStateOf(false) }
-    var readerCards by remember { mutableStateOf(false) }
     var help by remember { mutableStateOf(false) }
     var preview by remember { mutableStateOf<DemoIdentity?>(null) }
     preview?.let { sample -> DemoIdentityDialog(sample) { preview = null } }
@@ -61,21 +60,15 @@ fun SigningMethodPicker(vm: MainViewModel, onOpenCard: () -> Unit, compact: Bool
     val sideBySide = !compact && window.screenWidthDp >= 680 && window.screenHeightDp < 500
     // Move the existing card and its dialog between layouts. Recreating it would
     // discard a scan in progress or repeat the biometric prompt on rotation.
+    val openTokenPins by rememberUpdatedState(onOpenTokenPins)
     val identityHome = remember(vm) {
         movableContentOf { useNfc: Boolean, idle: Boolean, openCard: () -> Unit ->
-            SigningIdentityHome(vm, useNfc, idle, openCard)
+            SigningIdentityHome(vm, useNfc, idle, openCard, onOpenTokenPins = { openTokenPins() })
         }
     }
     val identityIdle = enabled && !help && !methods
-    val token = signCards.selected.reader?.takeIf {
-        !nfc && (it.needsCertificateChoice || it.certificate?.isUsbToken == true)
-    }
     val previewPane: @Composable () -> Unit = {
-        Column(Modifier.widthIn(max = 442.dp).fillMaxWidth(), horizontalAlignment = Alignment.CenterHorizontally,
-            verticalArrangement = Arrangement.spacedBy(8.dp)) {
-            identityHome(nfc, identityIdle, onOpenCard)
-            if (token != null && token.choices.isNotEmpty()) TokenCertificatePicker(vm, token, enabled, signing = true)
-        }
+        Box(Modifier.widthIn(max = 442.dp).fillMaxWidth()) { identityHome(nfc, identityIdle, onOpenCard) }
     }
     val controls: @Composable () -> Unit = {
         if (!compact) {
@@ -94,14 +87,6 @@ fun SigningMethodPicker(vm: MainViewModel, onOpenCard: () -> Unit, compact: Bool
                         caption = stringResource(R.string.guided_method_caption), enabled = enabled,
                         modifier = Modifier.heightIn(min = if (!compact) 88.dp else 0.dp).testTag("sign.method"), onClick = { methods = true })
                     SigningMethodMenu(vm, enabled, methods, "sign") { methods = false }
-                }
-                if (!nfc && compact && token == null) {
-                    HorizontalDivider(Modifier.padding(start = 56.dp), color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.3f))
-                    ChoiceRow(Icons.Outlined.PersonOutline,
-                        identity?.commonName
-                            ?: md.moldsign.app.presentation.statusLabel(androidx.compose.ui.platform.LocalContext.current, status),
-                        caption = if (signCards.waitingForCard) stringResource(R.string.home_card_saved) else signCards.selected.reader?.readerName,
-                        enabled = enabled, onClick = { readerCards = true }, modifier = Modifier.testTag("signing.reader.cards"))
                 }
                 if (nfc && compact && vm.demoMode) {
                     val certificate = identity
@@ -133,18 +118,10 @@ fun SigningMethodPicker(vm: MainViewModel, onOpenCard: () -> Unit, compact: Bool
     } else {
         Column(bodyModifier, horizontalAlignment = Alignment.CenterHorizontally,
             verticalArrangement = Arrangement.spacedBy(if (compact) 12.dp else if (phoneHome) 8.dp else 24.dp)) {
-            if (!compact || (token != null && !readerCards)) previewPane()
+            // A swipe changes the selected credential, never the existence of its pager.
+            // Keep reader and saved-card pages reachable throughout document review.
+            if (!compact || !nfc) previewPane()
             controls()
-        }
-    }
-    if (readerCards) ModalBottomSheet(onDismissRequest = { readerCards = false },
-        sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)) {
-        Column(Modifier.verticalScroll(rememberScrollState()).navigationBarsPadding().padding(24.dp), verticalArrangement = Arrangement.spacedBy(20.dp)) {
-            Text(stringResource(R.string.settings_card_reader), style = MaterialTheme.typography.headlineSmall)
-            SigningIdentityHome(vm, nfc = false, idle = enabled, onOpenCard = onOpenCard)
-            if (token != null && token.choices.isNotEmpty()) TokenCertificatePicker(vm, token, enabled, signing = true)
-            if (signCards.pages.size > 1) Text(stringResource(R.string.guided_reader_swipe))
-            TextButton(onClick = { readerCards = false }, modifier = Modifier.fillMaxWidth()) { Text(stringResource(R.string.action_close)) }
         }
     }
     if (help) SigningHelpDialog(vm, nfc) { help = false }
@@ -185,9 +162,9 @@ internal fun TokenCertificatePicker(vm: MainViewModel, card: WalletCard, enabled
                 if (fingerprint == null) {
                     Text(title, modifier = Modifier.weight(1f), style = MaterialTheme.typography.bodyMedium)
                 } else {
-                    Text(fingerprint, modifier = Modifier.weight(1f), maxLines = 1, softWrap = false,
+                    Text(fingerprint, modifier = Modifier.weight(1f), maxLines = 3,
                         fontFamily = FontFamily.Monospace, fontWeight = FontWeight.Medium,
-                        autoSize = TextAutoSize.StepBased(with(LocalDensity.current) { 7.dp.toSp() }, 16.sp))
+                        autoSize = TextAutoSize.StepBased(with(LocalDensity.current) { 7.dp.toSp() }, 12.sp))
                 }
                 Icon(Icons.Outlined.UnfoldMore, contentDescription = null, tint = MaterialTheme.colorScheme.onSurfaceVariant,
                     modifier = Modifier.size(18.dp))
@@ -220,24 +197,30 @@ internal fun TokenCertificatePicker(vm: MainViewModel, card: WalletCard, enabled
 
 @Composable
 fun ChoiceRow(icon: androidx.compose.ui.graphics.vector.ImageVector, title: String, modifier: Modifier = Modifier,
-              caption: String? = null, enabled: Boolean = true, onClick: () -> Unit) {
+              caption: String? = null, enabled: Boolean = true, captionAfterTitle: Boolean = false, onClick: () -> Unit) {
     Surface(onClick = onClick, enabled = enabled, color = Color.Transparent, modifier = modifier.fillMaxWidth()) {
         Row(Modifier.padding(18.dp).heightIn(min = 28.dp), verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(14.dp)) {
             Icon(icon, null, Modifier.size(24.dp), tint = MaterialTheme.colorScheme.primary)
             Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
-                if (caption != null) Text(caption, style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                Text(title, style = MaterialTheme.typography.bodyLarge, fontWeight = FontWeight.Medium)
+                if (caption != null && !captionAfterTitle) Text(caption, style = MaterialTheme.typography.labelMedium,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant)
+                Text(title, style = MaterialTheme.typography.bodyLarge, fontWeight = FontWeight.Medium,
+                    color = MaterialTheme.colorScheme.onSurface)
+                if (caption != null && captionAfterTitle) Text(caption, style = MaterialTheme.typography.bodyMedium,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant)
             }
             Icon(Icons.AutoMirrored.Outlined.KeyboardArrowRight, null, Modifier.size(18.dp), tint = MaterialTheme.colorScheme.onSurfaceVariant)
         }
     }
 }
 
+internal val ILLUSTRATION_HEIGHT = 214.dp
+
 @Composable
 internal fun SigningCardIllustration(locked: Boolean = false, choose: Boolean = false, enabled: Boolean = true, onRead: (() -> Unit)? = null) {
     val brand = MaterialTheme.colorScheme.primary
-    Box(Modifier.width(240.dp).height(214.dp)) {
+    Box(Modifier.width(240.dp).height(ILLUSTRATION_HEIGHT)) {
         Box(Modifier.size(230.dp, 175.dp), contentAlignment = Alignment.Center) {
             Box(Modifier.size(210.dp, 140.dp).rotate(7f).background(brand.copy(alpha = 0.07f), RoundedCornerShape(22.dp)))
             Row(Modifier.size(192.dp, 122.dp).rotate(-6f)

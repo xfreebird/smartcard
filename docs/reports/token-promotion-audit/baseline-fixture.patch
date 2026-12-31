@@ -1,0 +1,55 @@
+diff --git a/android/app/src/debug/kotlin/md/moldsign/app/DemoMode.kt b/android/app/src/debug/kotlin/md/moldsign/app/DemoMode.kt
+index deea68ee..d924b0df 100644
+--- a/android/app/src/debug/kotlin/md/moldsign/app/DemoMode.kt
++++ b/android/app/src/debug/kotlin/md/moldsign/app/DemoMode.kt
+@@ -63,7 +63,13 @@ internal object DemoMode {
+         val r2 = ReaderSlot("demo-2", "miniLector EVO #2", ReaderSlot.State.Card, generation = 2)
+         val c1 = WalletCard(r1.id, r1.name, r1.generation, ionPopescu)
+         val c2 = WalletCard(r2.id, r2.name, r2.generation, anaRusu)
++        // Audit-only fictional USB token plus a saved eID; no certificate DER, key or hardware exists.
++        val auditSafeNet = scenario in setOf("token-saved-documents", "token-pin")
++        val tokenReader = r1.copy(name = "SafeNet eToken", dedicatedToken = true)
++        val tokenCertificate = ionPopescu.copy(isIDPrime = true, sha1Hex = "7".repeat(40))
++        val auditToken = WalletCard(tokenReader.id, tokenReader.name, tokenReader.generation, tokenCertificate)
+         val state = when (scenario) {
++            "token-saved-documents", "token-pin" -> WalletState(listOf(tokenReader), listOf(auditToken), tokenReader.id)
+             "one", "saved-cards" -> WalletState(listOf(r1), listOf(c1), r1.id)
+             "reading" -> WalletState(listOf(r1), listOf(c1.copy(certificate = null)), r1.id)
+             "error" -> WalletState(listOf(r1, r2), listOf(c1.copy(certificate = null, problem = CardError.CardStateStuck()), c2), r1.id)
+@@ -72,7 +78,7 @@ internal object DemoMode {
+             "noreader" -> WalletState()
+             else -> WalletState(listOf(r1, r2), listOf(c1, c2), r1.id)
+         }
+-        val saved = if (scenario == "saved-cards") listOf(anaRusu,
++        val saved = if (auditSafeNet) listOf(anaRusu) else if (scenario == "saved-cards") listOf(anaRusu,
+             certificate("DAN MUNTEANU", "MUNTEANU", "DAN", "3".repeat(40), notAfterYear = 2035, month = 7)
+         ) else emptyList()
+         container.showDemo(state, saved) { card ->
+@@ -109,6 +115,11 @@ internal object DemoMode {
+                 viewModel.previewVerification(if (scenario == "verify-review") "Municipal-library-renovation-agreement-final-signed.pdf" else if (scenario.contains("xml")) "contract-semnat.xml" else "contract-semnat.pdf", if (scenario == "verify-none") emptyList() else listOf(report))
+             }
+             "documents" -> seedSigningDocuments(container, viewModel, batch = false)
++            "token-saved-documents" -> seedSigningDocuments(container, viewModel, batch = false)
++            "token-pin" -> {
++                seedSigningDocuments(container, viewModel, batch = false)
++                showFakePin(container, certificate = tokenCertificate)
++            }
+             "batch" -> seedSigningDocuments(container, viewModel, batch = true)
+             "sign-failure" -> {
+                 seedSigningDocuments(container, viewModel, batch = true)
+@@ -123,13 +134,13 @@ internal object DemoMode {
+     }
+ 
+     /** Publishes a fictional consent request for UI evidence; no signing service or PIN vault is called. */
+-    private fun showFakePin(container: AppContainer, attemptsLeft: Int? = null) {
++    private fun showFakePin(container: AppContainer, attemptsLeft: Int? = null, certificate: CertificateSummary = ionPopescu) {
+         val previous = cancelFakePin(container)
+         val request = PinRequest(
+             requester = null,
+             documentNames = listOf("contract.pdf", "request.txt", "invoice.pdf"),
+             format = "PAdES-T / XAdES-T",
+-            certificate = ionPopescu,
++            certificate = certificate,
+             attemptsLeft = attemptsLeft,
+         )
+         fakePinRequest = request

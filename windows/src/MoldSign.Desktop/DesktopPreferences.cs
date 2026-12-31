@@ -27,21 +27,33 @@ public class DesktopPreferences : IJsonOnDeserialized
     /// <summary>The diagnostic log is on (spec/diagnostics.md §1, <see cref="AppDiagnostics"/>).</summary>
     public bool DiagnosticLogEnabled { get; set; }
     private bool? _experimentalTokensEnabled;
+    private bool? _nativeTokensEnabled;
+    /// <summary>Stable native token support. A missing setting inherits the old explicit USB choice.</summary>
+    public bool NativeTokensEnabled
+    {
+        get => _nativeTokensEnabled ?? true;
+        set => _nativeTokensEnabled = value;
+    }
     public int NativeTokenDefaultsVersion { get; set; }
-    /// <summary>Native USB signing profiles are available until the user turns them off.</summary>
+    /// <summary>Compatibility gate for separately approved installed clients; native support is independent.</summary>
     public bool ExperimentalTokensEnabled
     {
         get => _experimentalTokensEnabled ?? true;
         set => _experimentalTokensEnabled = value;
     }
     public bool SafeNetClientEnabled { get; set; }
+    /// <summary>
+    /// MPass sign-in with a SafeNet token over the built-in driver. On unless the person turns it off. The older
+    /// <c>SafeNetMpassEnabled</c> meant the installed client and was saved as false, so it is not read.
+    /// </summary>
+    public bool NativeSafeNetMpass { get; set; } = true;
     public bool CryptoMateClientEnabled { get; set; }
 
     void IJsonOnDeserialized.OnDeserialized()
     {
+        _nativeTokensEnabled ??= _experimentalTokensEnabled ?? true;
         // Older settings without the USB switch must never grant access to an installed client.
         if (_experimentalTokensEnabled != true) SafeNetClientEnabled = CryptoMateClientEnabled = false;
-        if (NativeTokenDefaultsVersion < 1) ExperimentalTokensEnabled = true;
         NativeTokenDefaultsVersion = 1;
     }
 

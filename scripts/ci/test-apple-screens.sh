@@ -72,7 +72,7 @@ SPEC
     fi
 }
 write_scheme "$name"
-if [[ $platform == macOS ]]; then write_scheme "$name-offline"; fi
+write_scheme "$name-offline"
 xcodegen generate --spec "$out/$name.yml"
 build="$out/$name-build"
 run_suite() {
@@ -91,7 +91,8 @@ run_suite() {
 }
 if [[ $platform == macOS ]]; then
     run_suite "$name" "-skip-testing:$name/MacOfflineTests"
-    run_suite "$name-offline" "-only-testing:$name/MacOfflineTests"
+    run_suite "$name-offline" "-only-testing:$name/MacOfflineTests" "-only-testing:$name/TokenSettingsFixtureTests"
 else
     run_suite "$name"
+    run_suite "$name-offline" "-only-testing:$name/TokenSettingsFixtureTests"
 fi

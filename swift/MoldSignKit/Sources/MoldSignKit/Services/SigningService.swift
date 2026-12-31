@@ -20,6 +20,22 @@ public final class SigningService: @unchecked Sendable {
         /// Used only to compare desktop selections across sessions. Never included in bridge responses.
         private(set) var tokenBinding: Int?
         public var isUSBToken: Bool { isEPass2003 || isIDPrime || isSafeNetClient || isCryptoMateClient }
+
+        /// A protected credential belongs to the complete certificate, native driver and PIN role.
+        /// Existing eID accounts remain shared by reader and NFC. Installed clients use separate app-managed accounts.
+        public var savedPINCredentialID: String? {
+            guard !isSafeNetClient, !isCryptoMateClient,
+                  !(isEPass2003 && isIDPrime), !usesSignaturePIN || isIDPrime else { return nil }
+            if !isUSBToken { return sha1Hex.isEmpty ? nil : sha1Hex }
+            guard !der.isEmpty else { return nil }
+            if isEPass2003 { return "token-v1:epass2003:user:" + der.sha256().hexString.lowercased() }
+            if isIDPrime {
+                return "token-v1:idprime:" + (usesSignaturePIN ? "signature:" : "user:") + der.sha256().hexString.lowercased()
+            }
+            return nil
+        }
+
+        public var supportsSavedPIN: Bool { savedPINCredentialID != nil }
         public let usesSignaturePIN: Bool
         public let holder: String
         /// Subject O as issued. MDQSign appends the 13-digit IDNO of the company. nil on a personal certificate.
@@ -41,10 +57,13 @@ public final class SigningService: @unchecked Sendable {
         public var isCurrentlyValid: Bool { (try? X509Validity(der).isCurrent) == true }
 
         /// Check the operation before a host prompts, including requests from the browser.
-        func checkTokenSignature(sha256: Bool, documentCount: Int = 1) throws {
+        /// `idPrimeMPassSHA1` is the scoped exemption for the exact gated MPass login on a
+        /// native md940 user-role identity; general SHA-1 and the signature-PIN role stay refused.
+        func checkTokenSignature(sha256: Bool, documentCount: Int = 1, idPrimeMPassSHA1: Bool = false) throws {
             guard isIDPrime || isSafeNetClient || isCryptoMateClient else { return }
             let name = isCryptoMateClient ? TokenFamily.cryptoMate64.displayName : "SafeNet"
-            guard sha256 else { throw CardError.signFailed("\(name) requires SHA-256") }
+            let mpassExempt = idPrimeMPassSHA1 && isIDPrime && !usesSignaturePIN
+            guard sha256 || mpassExempt else { throw CardError.signFailed("\(name) requires SHA-256") }
             if documentCount > 1 && (usesSignaturePIN || isSafeNetClient || isCryptoMateClient) {
                 throw CardError.signFailed("\(name) requires a fresh PIN for each document")
             }
@@ -172,12 +191,50 @@ public final class SigningService: @unchecked Sendable {
     private let cacheLock = NSLock()
     private let optionsLock = NSLock()
     private var tokensEnabled = false
+    private var nativeEnabled = true
+    // Owner override (2026-12-30): MPass enabled for hardware validation; the owner accepts.
+    private var mpassEnabled = true
+    private var mpassRevision: UInt64 = 0
+    // A provider cannot be swapped after the owner approves an operation.
+    let idPrimeMPassProvider: IDPrimeMPassProvider?
+
+    /// Explicit permission for the gated SafeNet MPass operation. Default on (owner override 2026-12-30). When on, an
+    /// exact MPass SHA-1 login on a native md940 user-role identity uses the driver-free
+    /// native SHA-1 path; the installed-client provider below is the alternative route.
+    /// This never enables general SHA-1 signing or the original Java token driver.
+    public var safeNetMPassEnabled: Bool {
+        get { optionsLock.withLock { mpassEnabled } }
+        set {
+            optionsLock.withLock {
+                if newValue != mpassEnabled { mpassRevision &+= 1 }
+                mpassEnabled = newValue
+            }
+        }
+    }
+
+    /// Route the gated MPass login through the installed SafeNet client instead of the
+    /// native driver-free SHA-1 path. Native is preferred; this preserves the installed
+    /// route for hosts that have not accepted native SHA-1.
+    var prefersInstalledIDPrimeMPass = false
+
+    var idPrimeMPassRevision: UInt64? {
+        optionsLock.withLock { nativeEnabled && mpassEnabled ? mpassRevision : nil }
+    }
     private var clientEnabled = false
     private var cryptoMateEnabled = false
 
-    /// The apps apply their native USB preference (on by default). The bare service and CLI require opt-in.
-    /// Only discovery and signing accept the supported STISC USB tokens. Other recognized
-    /// profiles never enter the eID authentication path while the switch is enabled.
+    /// Stable native USB support defaults on for API and CLI callers. Apps apply their saved choice.
+    public var nativeTokensEnabled: Bool {
+        get { optionsLock.withLock { nativeEnabled } }
+        set {
+            optionsLock.withLock {
+                if newValue != nativeEnabled { mpassRevision &+= 1 }
+                nativeEnabled = newValue
+            }
+        }
+    }
+
+    /// Opt-in for experimental profiles and installed clients, independent of the stable native setting.
     public var experimentalTokens: Bool {
         get { optionsLock.lock(); defer { optionsLock.unlock() }; return tokensEnabled }
         set { optionsLock.lock(); tokensEnabled = newValue; optionsLock.unlock() }
@@ -206,21 +263,32 @@ public final class SigningService: @unchecked Sendable {
 
     private func tokenEnabled(_ family: TokenFamily) -> Bool {
         optionsLock.withLock {
-            guard tokensEnabled else { return false }
             switch family {
-            case .safeNetJava: return clientEnabled
-            case .cryptoMate64: return cryptoMateEnabled
-            case .ePass2003, .idPrime: return true
+            case .safeNetJava: return tokensEnabled && clientEnabled
+            case .cryptoMate64: return tokensEnabled && cryptoMateEnabled
+            case .ePass2003, .idPrime: return nativeEnabled
             }
         }
     }
     private var certificatesByReader: [String: [CertificateSummary]] = [:]
 
     private let tokenIssuers: [Data]?
-    public init() { tokenIssuers = nil }
+    public init() {
+        tokenIssuers = nil
+        #if os(macOS)
+        idPrimeMPassProvider = MacIDPrimeMPassProvider()
+        #elseif os(Linux)
+        idPrimeMPassProvider = LinuxIDPrimeMPassProvider()
+        #else
+        idPrimeMPassProvider = nil
+        #endif
+    }
 
     /// Fixture issuers are internal. The shared service always uses the pinned MDQSign chain.
-    init(tokenIssuers: [Data]) { self.tokenIssuers = tokenIssuers }
+    init(tokenIssuers: [Data], mpassProvider: IDPrimeMPassProvider? = nil) {
+        self.tokenIssuers = tokenIssuers
+        idPrimeMPassProvider = mpassProvider
+    }
 
     #if os(macOS) || os(Linux)
     /// Keep synthetic client sessions off PC/SC and bind the fixture to its intended family.
@@ -282,7 +350,6 @@ public final class SigningService: @unchecked Sendable {
         progress?(.connecting)
         let log = DiagnosticLog.shared
         let started = Date()
-        let enabled = experimentalTokens
         do {
             let transport = try transportFactory(reader)
             defer { transport.disconnect() }
@@ -293,7 +360,7 @@ public final class SigningService: @unchecked Sendable {
             }
             let result: T
             if let family = Self.supportedToken(atr: atr) {
-                guard enabled, tokenEnabled(family), route != .eid else { throw UnsupportedTokenError(family: family) }
+                guard tokenEnabled(family), route != .eid else { throw UnsupportedTokenError(family: family) }
                 guard route == .automatic || route == .token(family) else { throw CardError.cardChanged }
                 if family.usesInstalledClient, let reader, !reader.utf8.elementsEqual(transport.readerName.utf8) {
                     throw CardError.cardChanged
@@ -302,7 +369,7 @@ public final class SigningService: @unchecked Sendable {
                 result = try body(trustedToken(family, on: transport))
             } else {
                 if case .token = route { throw CardError.cardChanged }
-                if enabled, let family = TokenRecognizer.family(atr: atr) {
+                if let family = TokenRecognizer.family(atr: atr) {
                     throw UnsupportedTokenError(family: family)
                 }
                 let card = CosmoXCard(transport: transport)
@@ -355,7 +422,15 @@ public final class SigningService: @unchecked Sendable {
         guard tokenEnabled(family), !reader.isEmpty else { throw UnsupportedTokenError(family: family) }
         cardLock.lock()
         defer { cardLock.unlock() }
-        let transport = try PCSCTransport(readerName: reader, exclusive: !family.usesInstalledClient)
+        // GNOME's monitor and the macOS SAC extension keep shared handles to IDPrime.
+        // Choose the mode up front. A shared native session requires the transaction
+        // checked by prepareForTokenSigning below, including before discovery.
+        #if os(Linux)
+        let exclusive = false
+        #else
+        let exclusive = !family.usesInstalledClient && family != .idPrime
+        #endif
+        let transport = try PCSCTransport(readerName: reader, exclusive: exclusive)
         defer { transport.disconnect() }
         guard Self.supportedToken(atr: transport.atr) == family else {
             // Same product, another generation: nothing changed in the reader, the driver does not support it.
@@ -363,6 +438,7 @@ public final class SigningService: @unchecked Sendable {
             throw CardError.cardChanged
         }
         transport.unpowerOnDisconnect = !family.usesInstalledClient
+        if !family.usesInstalledClient { try transport.prepareForTokenSigning() }
         return try body(trustedToken(family, on: transport))
     }
 
@@ -698,6 +774,127 @@ public final class SigningService: @unchecked Sendable {
         return try withCard(reader: reader, requireLocalReader: true) { card in
             try card.changePIN(current: current, new: new, expectedCertificateDER: expectedCertificateDER, progress: progress)
         }
+    }
+
+    /// Evidence-gated availability of the native SafeNet md940 user-PIN change on this
+    /// platform. Unavailable until the issuer policy is confirmed and the owner has
+    /// physically accepted the native change here (spec/token-pin-change.md).
+    public func safeNetPINChangeCapability() -> TokenPINChangeCapability {
+        let accepted = TokenPINChangeAcceptance.acceptedPlatforms.contains(TokenPINChangeAcceptance.currentPlatform)
+        if TokenPINChangeAcceptance.ownerValidating && accepted {
+            return TokenPINChangeCapability(issues: [], platformAccepted: true)
+        }
+        return TokenPINChangeCapability(
+            issues: TokenPINChangeEvidenceRegistry.md940UserGateIssues, platformAccepted: accepted)
+    }
+
+    /// Local proposal check against the md940 user-role envelope, before a reader is opened.
+    public func validateSafeNetPINChange(current: String, new: String, confirmation: String) -> TokenPINInputIssue? {
+        TokenPINChangeContract.validate(current: current, new: new, confirmation: confirmation,
+                                        policy: TokenPINChangeEvidenceRegistry.md940UserPolicy)
+    }
+
+    /// Non-consuming public user-PIN status of the native SafeNet IDPrime md940 profile.
+    /// No PIN is sent and no attempt is spent. The exact selected certificate must be live.
+    public func safeNetUserPINStatus(reader: String, expectedCertificate: Data) throws -> TokenPINRetries {
+        try withSafeNetToken(reader: reader) { card in
+            guard card.identities.contains(where: { $0.certificate == expectedCertificate && !$0.usesSignaturePIN }) else {
+                throw CardError.cardChanged
+            }
+            return try card.userPINStatus()
+        }
+    }
+
+    /// One authenticated holder change of the SafeNet md940 user PIN, behind the full
+    /// evidence gate. Local reader only; never part of the bridge, MCP, phone link,
+    /// Shortcuts or the unattended service. Stops categorically on any refusal or loss.
+    public func changeSafeNetUserPIN(current: String, new: String, confirmation: String, reader: String,
+                                     expectedCertificate: Data, insertion: String, holderConsent: Bool,
+                                     progress: ((TokenPINChangeStep) throws -> Void)? = nil) throws -> TokenPINChangeOutcome {
+        let outcome = try withSafeNetToken(reader: reader) { card in
+            try card.changeUserPIN(current: current, new: new, confirmation: confirmation, reader: reader,
+                                   insertion: insertion, expectedCertificate: expectedCertificate,
+                                   holderConsent: holderConsent, progress: progress)
+        }
+        let log = DiagnosticLog.shared
+        if log.isEnabled {
+            log.record("token.pin.change", ["result": .code(outcome.result.kind.rawValue),
+                                            "remaining": .int(outcome.result.remaining ?? -1)])
+        }
+        return outcome
+    }
+
+    /// Explicit local operation only. Never part of reader enumeration, signing or the bridge.
+    func ePass2003UserPINLimit(reader: String, expectedCertificate: Data) throws -> TokenPINRetries {
+        try withEPassToken(reader: reader) { card in
+            try card.readUserPINLimit(reader: reader, certificate: expectedCertificate)
+        }
+    }
+
+    /// Public configured user-PIN maximum of the native ePass2003 profile. The remaining
+    /// count is not disclosed by this read; no PIN is sent and no attempt is spent.
+    public func ePassUserPINLimit(reader: String, expectedCertificate: Data) throws -> TokenPINRetries {
+        try ePass2003UserPINLimit(reader: reader, expectedCertificate: expectedCertificate)
+    }
+
+    /// Evidence-gated availability of the native ePass2003 COS 40 08 18 user-PIN change.
+    /// Unavailable until the issuer policy and the non-consuming status probe are
+    /// evidenced and the owner has physically accepted the native change on this platform.
+    public func ePassPINChangeCapability() -> TokenPINChangeCapability {
+        let accepted = TokenPINChangeAcceptance.acceptedPlatforms.contains(TokenPINChangeAcceptance.currentPlatform)
+        if TokenPINChangeAcceptance.ownerValidating && accepted {
+            return TokenPINChangeCapability(issues: [], platformAccepted: true)
+        }
+        return TokenPINChangeCapability(
+            issues: TokenPINChangeEvidenceRegistry.ePass2003UserGateIssues, platformAccepted: accepted)
+    }
+
+    /// Local proposal check against the ePass2003 user-role envelope, before a reader is opened.
+    public func validateEPassPINChange(current: String, new: String, confirmation: String) -> TokenPINInputIssue? {
+        TokenPINChangeContract.validate(current: current, new: new, confirmation: confirmation,
+                                        policy: TokenPINChangeEvidenceRegistry.ePass2003UserPolicy)
+    }
+
+    /// One authenticated holder change of the ePass2003 user PIN, behind the full evidence
+    /// gate. Local reader only; never part of the bridge, MCP, phone link, Shortcuts or the
+    /// unattended service. Stops categorically on any refusal or loss.
+    public func changeEPassUserPIN(current: String, new: String, confirmation: String, reader: String,
+                                   expectedCertificate: Data, insertion: String, holderConsent: Bool,
+                                   progress: ((TokenPINChangeStep) throws -> Void)? = nil) throws -> TokenPINChangeOutcome {
+        let outcome = try withEPassToken(reader: reader) { card in
+            try card.changeUserPIN(current: current, new: new, confirmation: confirmation, reader: reader,
+                                          insertion: insertion, expectedCertificate: expectedCertificate,
+                                          holderConsent: holderConsent, progress: progress)
+        }
+        let log = DiagnosticLog.shared
+        if log.isEnabled {
+            log.record("token.pin.change", ["result": .code(outcome.result.kind.rawValue),
+                                            "remaining": .int(outcome.result.remaining ?? -1)])
+        }
+        return outcome
+    }
+
+    private func withSafeNetToken<T>(reader: String, _ body: (IDPrimeCard) throws -> T) throws -> T {
+        try withLocalToken(reader: reader, family: .idPrime) { credential in
+            guard case let .idPrime(card) = credential else { throw CardError.cardChanged }
+            return try body(card)
+        }
+    }
+
+    private func withEPassToken<T>(reader: String, _ body: (EPass2003Card) throws -> T) throws -> T {
+        try withLocalToken(reader: reader, family: .ePass2003) { credential in
+            guard case let .ePass2003(card) = credential else { throw CardError.cardChanged }
+            return try body(card)
+        }
+    }
+
+    /// PIN status and PIN change: a token in a local reader only, on every platform.
+    private func withLocalToken<T>(reader: String, family: TokenFamily, _ body: (SigningCredential) throws -> T) throws -> T {
+        #if os(macOS) || os(Linux)
+        return try withUSBToken(reader: reader, family: family, body)
+        #else
+        return try withCredential(reader: reader, route: .token(family), requireLocalReader: true, body)
+        #endif
     }
 
     /// Offline validation of a PDF or an XAdES document (detached files keyed by basename).

@@ -1,14 +1,16 @@
 {
   "eyebrow": "Dispozitive",
   "title": "Găsește-ți dispozitivul de semnare.",
-  "intro": "Un cititor testat pentru noua carte de identitate electronică și cinci tokenuri USB în previzualizare experimentală.",
+  "intro": "Un cititor eID testat, profiluri native de tokenuri USB acceptate și clienți opționali experimentali pentru semnare.",
   "kinds": {
     "reader": "Cititor de carduri",
     "token": "Token USB"
   },
   "status": {
     "tested": "Testat",
-    "experimental": "Experimental"
+    "experimental": "Experimental",
+    "supported": "Profiluri acceptate",
+    "profile": "Depinde de profil"
   },
   "flags": {
     "featured": "Pentru noua carte de identitate",
@@ -27,7 +29,7 @@
     },
     "epass2003": {
       "alt": "Token USB-A FEITIAN ePass2003 albastru-închis, cu etichetă STISC",
-      "note": "Suport nativ pentru profilul STISC cu COS nou."
+      "note": "Suport nativ pentru două profiluri STISC COS."
     },
     "fusion-type-a": {
       "alt": "SafeNet eToken Fusion Type A: token Thales compact, cu mufă USB-A și orificiu oval pentru inel",
@@ -39,18 +41,18 @@
     },
     "etoken-5110": {
       "alt": "SafeNet eToken 5110 gri-închis, cu mufă USB-A și capăt translucid",
-      "note": "Nativ sau prin clientul SafeNet: decide profilul."
+      "note": "IDPrime nativ sau client instalat experimental pentru Java."
     },
     "cryptomate64": {
       "alt": "Token USB-A ACS CryptoMate64 alb, cu inscripția STISC",
       "note": "Pentru unitățile pe care le ai deja, prin clientul ACS."
     }
   },
-  "tokenNote": "Tokenurile USB native sunt activate implicit. Le poți dezactiva din Setări. Semnarea cu tokenuri fizice nu este încă verificată.",
+  "tokenNote": "Din 0.2.28, tokenurile USB native sunt activate implicit. Gestionează-le în Setări → Carduri și dispozitive → Tokenuri USB.",
   "tokenLink": "Profiluri și limite",
   "compatibility": {
     "title": "Compatibilitate și drivere",
-    "intro": "Cititorul pentru cartea de identitate și tokenurile native nu au nevoie de software de semnare, ci doar de suportul pentru cititoare din sistem."
+    "intro": "Semnarea PDF nativă și ePass2003 nu necesită SAC, doar suport pentru cititoare compatibile. Integrarea desktop MPass SafeNet propusă necesită un client instalat separat."
   },
   "devicesTable": {
     "title": "Ce necesită fiecare dispozitiv",
@@ -69,11 +71,11 @@
         "where": "Calculator, telefon și tabletă"
       },
       "fusion-type-a": {
-        "software": "Niciunul",
+        "software": "PDF: fără client · MPass desktop propus: SAC separat",
         "where": "Calculator, telefon și tabletă"
       },
       "fusion-type-c": {
-        "software": "Niciunul",
+        "software": "PDF: fără client · MPass desktop propus: SAC separat",
         "where": "Calculator, telefon și tabletă"
       },
       "etoken-5110": {
@@ -132,7 +134,7 @@
     "reader": {
       "title": "Detalii despre cititor și cartea de identitate",
       "points": [
-        "Proiectul testează pe hardware real o singură configurație: cartea de identitate electronică moldovenească CosmoX cu cititorul bit4id miniLector POCKET EVO.",
+        "Configurația eID testată este cartea de identitate CosmoX din Moldova cu cititorul bit4id miniLector POCKET EVO.",
         "ASP oferă gratuit un cititor în cadrul unui program limitat (primul milion de cărți de identitate electronice, primul certificat de semnare). Nu este o ofertă permanentă; ASP stabilește condițiile și modelul oferit.",
         "Fotografia arată cititorul cu un specimen public al cărții de identitate.",
         "Cititorul folosește suportul pentru cititoare din sistem (CCID / PC/SC). Semnarea nativă în eSemnBun nu necesită middleware-ul de semnare MoldSign.",
@@ -143,36 +145,41 @@
     "tokens": {
       "title": "Profiluri de token și limite",
       "points": [
-        "Suportul USB nativ este activat implicit și poate fi dezactivat din Setări. Tokenurile rămân experimentale și verificate offline; semnarea cu un token fizic nu este confirmată. Clienții SafeNet și ACS instalați necesită în continuare activare separată.",
-        "Marca, carcasa și conectorul nu identifică profilul cardului din interior."
+        "Profilurile native ePass2003 și IDPrime acceptate se gestionează în Setări → Carduri și dispozitive → Tokenuri USB. Suportul nativ pornește activat; o dezactivare explicită anterioară se păstrează după actualizare. Clienții SafeNet și ACS instalați rămân experimentali și necesită activare separată.",
+        "Marca, carcasa și conectorul nu identifică profilul cardului din interior. Generațiile neacceptate, mapările ambigue ale certificatelor și rolurile PIN necunoscute sunt refuzate."
       ],
       "groups": [
         {
           "name": "FEITIAN ePass2003 · nativ",
           "points": [
-            "Doar profilul CardFS cu COS nou observat la STISC, nu orice generație și nici tokenurile goale din comerț.",
-            "Nu se încarcă nicio bibliotecă de semnare FEITIAN. Este totuși nevoie de suport compatibil CCID / PC/SC pentru cititoare."
+            "Profiluri STISC CardFS acceptate cu COS 40 08 18 sau 40 30 18, nu orice generație ori token gol din comerț.",
+            "Nu se încarcă nicio bibliotecă FEITIAN pentru semnare. Este necesar în continuare suportul pentru cititoare CCID / PC/SC compatibile.",
+            "Calea nativă ePass2003 a încheiat fluxul MPass testat pe macOS. Aceasta nu confirmă orice sistem, generație de token sau flux web.",
+            "Suportul pentru COS 40 30 18 include contribuția lui asimionese."
           ]
         },
         {
-          "name": "SafeNet eToken Fusion și 5110 · nativ",
+          "name": "SafeNet eToken Fusion și 5110 · IDPrime",
           "points": [
             "Cheile RSA, hărțile de certificate și rolurile PIN acceptate ale profilurilor IDPrime MD 930, 930 Plus și 940, prezente în unele variante Fusion și 5110.",
-            "SafeNet Authentication Client nu este necesar pe această cale.",
-            "Fără FIDO, NFC, semnare EC sau roluri PIN necunoscute."
+            "Semnarea PDF nativă nu necesită SafeNet Authentication Client.",
+            "Fără FIDO, NFC, semnare EC sau roluri PIN necunoscute.",
+            "Calea SafeNet nativă directă folosește SHA-256 și refuză cererea MPass SHA-1. O semnătură PDF reușită nu confirmă acel flux de autentificare.",
+            "Integrarea desktop MPass propusă este limitată la dispozitive Fusion IDPrime MD 940 selectate, cu PIN utilizator. Necesită SafeNet Authentication Client compatibil instalat separat, suport USB nativ activat și activarea separată a MPass în Tokenuri USB.",
+            "eSemnBun nu include și nu instalează SAC. iOS și Android nu pot folosi această integrare desktop. Integrarea MPass candidată nu este încă disponibilă într-o versiune lansată și așteaptă acceptanța proprietarului. Când este disponibilă stocarea protejată, salvarea opțională folosește o înregistrare separată de PIN-urile și rolurile PDF native, doar după o operație reușită cu semnătură verificată. Fiecare autentificare necesită consimțământ nou și acces protejat."
           ]
         },
         {
           "name": "SafeNet eToken 5110 · profil Java",
           "points": [
-            "Necesită o activare separată și un SafeNet Authentication Client compatibil, instalat. Doar pe calculator.",
+            "Experimental: necesită activare separată și un SafeNet Authentication Client compatibil deja instalat. Doar pe calculator.",
             "Un card 5110 se identifică pentru una dintre cele două căi; carcasa singură nu o alege."
           ]
         },
         {
           "name": "ACS CryptoMate64 · client instalat",
           "points": [
-            "Doar ACOS5-64 v2, printr-un client ACS PKCS#11 instalat și activat separat. Nu și CryptoMate Nano, T2 sau EVO.",
+            "Experimental: doar ACOS5-64 v2, printr-un client ACS PKCS#11 instalat și activat separat. Nu CryptoMate Nano, T2 sau EVO.",
             "Doar pentru unitățile existente: ACS a încheiat ciclul de viață al CryptoMate64.",
             "Fără cale prin client pe iOS, pe Android sau în versiunea din Mac App Store. macOS: versiunea independentă, cu un client compatibil care poate fi încărcat. Linux: instalare nativă, nu Flatpak.",
             "Compatibilitatea clientului trebuie încă confirmată de emitent."
@@ -186,11 +193,13 @@
     "certificates": {
       "title": "Certificate și PIN",
       "points": [
-        "Se califică doar certificatele de semnare MDQSign actuale și eligibile, sub mdtrustca.",
-        "Alegi certificatul exact; un certificat reînnoit necesită o selecție nouă.",
-        "Fiecare document cere din nou acordul local și PIN-ul. PIN-urile tokenurilor nu se salvează.",
-        "După o eroare, aplicația se oprește: fără reîncercare automată și fără trecere silențioasă la alt driver.",
-        "Confirmă cu emitentul politica PIN și opțiunile de recuperare înainte de un test."
+        "Sunt eligibile doar certificatele de semnare MDQSign valabile, sub mdtrustca.",
+        "Alege certificatul exact; un certificat reînnoit necesită o nouă selecție.",
+        "Salvarea PIN-ului unui token nativ este opțională când este disponibilă stocarea protejată, locală acestui dispozitiv și legată de tokenul, certificatul și rolul PIN exact. Solicitările ePass2003 native pentru PDF și browser oferă această alegere în aplicațiile candidate. PIN-ul utilizatorului și cel de semnare rămân separate.",
+        "Reutilizarea PIN-ului salvat cere autentificarea dispozitivului când este disponibilă; Linux folosește Secret Service și confirmare explicită. Salvările manuale pe Apple rămân neverificate până la o semnătură reușită.",
+        "Salvarea PIN-urilor clienților instalați este opțională când este disponibilă stocarea protejată, doar după succes verificat și în înregistrări separate de PIN-urile și rolurile tokenurilor native. Un PIN separat de semnare permite în continuare un document per operație.",
+        "Salvarea sau ștergerea unui PIN salvat nu schimbă PIN-ul tokenului. Schimbarea PIN-ului tokenurilor nu este disponibilă în eSemnBun.",
+        "Aplicația se oprește după o eroare: fără reîncercare automată și fără schimbarea silențioasă a driverului. Confirmă cu emitentul regulile PIN și recuperarea."
       ]
     },
     "software": {
@@ -203,7 +212,8 @@
         "Android necesită USB host / OTG, un dispozitiv CCID compatibil și permisiunea USB a aplicației.",
         "Aplicație nativă: Ubuntu 24.04+ / Debian 13+ (DEB), Fedora 40+ (RPM). CLI RPM: Fedora 39+. Flatpak folosește mediul GNOME 51 și PC/SC de pe gazdă; versiunea minimă a distribuției gazdă nu este verificată. Clienții instalați cer o instalare nativă, nu Flatpak.",
         "Listele de sisteme din catalogul emitentului (ePass2003: Windows 7+, CryptoMate64: Windows 8+, SafeNet: Windows 10+) descriu pachetele furnizorilor, nu suportul nativ eSemnBun.",
-        "Folosește doar descărcări de la emitent sau de la producător, potrivite modelului, sistemului și arhitecturii."
+        "Folosește doar descărcări de la emitent sau de la producător, potrivite modelului, sistemului și arhitecturii.",
+        "Pentru integrarea desktop MPass propusă, obține SAC compatibil separat din secțiunea SafeNet a descărcărilor emitentului, potrivit sistemului și arhitecturii. eSemnBun nu îl descarcă sau instalează."
       ]
     },
     "legacy": {
@@ -302,5 +312,6 @@
     "windows-ble": "Suport Bluetooth Microsoft pe versiuni",
     "windows-loader": "Actualizarea încărcătorului Windows 7",
     "windows-update": "Actualizarea necesară pentru Windows 8.1"
-  }
+  },
+  "clientNote": "Integrarea desktop MPass propusă necesită SafeNet Authentication Client instalat separat, neinclus în eSemnBun. Semnarea PDF nativă și ePass2003 nu îl necesită."
 }

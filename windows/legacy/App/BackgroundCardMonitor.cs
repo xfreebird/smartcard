@@ -65,6 +65,53 @@ internal static class BackgroundCardMonitor
         catch (Exception) { return false; }
     }
 
+    /// <summary>No other installation holds the sign-in entry.</summary>
+    internal static bool Available
+    {
+        get
+        {
+            try
+            {
+                using var machine = Registry.LocalMachine.OpenSubKey(RunKey);
+                using var user = Registry.CurrentUser.OpenSubKey(RunKey);
+                return LocalExecutable && Read(machine) == null && (Read(user) == null || Owns(user));
+            }
+            catch (Exception) { return false; }
+        }
+    }
+
+    /// <summary>Turns detection on or off for this user, or puts everything back as it was.</summary>
+    internal static async Task<(bool Success, bool Restored)> ChangeAsync(AppPreferences preferences, bool enabled)
+    {
+        var before = preferences.OpenOnCard;
+        var owned = Registered;
+        var saved = false;
+        var success = false;
+        var restored = true;
+        try
+        {
+            // The stop event is user-wide. Never signal another copy's companion.
+            if (!owned && (!enabled || Running)) return (false, true);
+            preferences.OpenOnCard = enabled;
+            saved = preferences.Save();
+            if (saved && Register(enabled))
+                success = await Task.Run(() => enabled ? Start() : owned && Stop());
+        }
+        finally
+        {
+            if (!success)
+            {
+                preferences.OpenOnCard = before;
+                if (saved)
+                {
+                    restored = preferences.Save();
+                    if (owned != Registered) restored &= Register(owned);
+                }
+            }
+        }
+        return (success, restored);
+    }
+
     private static EventWaitHandle Control(string name, out bool created)
     {
         var security = new EventWaitHandleSecurity();

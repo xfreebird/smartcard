@@ -6,6 +6,7 @@ import android.content.pm.PackageManager
 import android.net.Uri
 import android.provider.Settings
 import androidx.compose.ui.test.assertIsNotEnabled
+import androidx.compose.ui.test.assertIsSelected
 import androidx.compose.ui.test.performTextReplacement
 import androidx.test.core.app.ActivityScenario
 import kotlinx.coroutines.runBlocking
@@ -61,11 +62,11 @@ class ComputerSigningUiTest : AppUiTest() {
      * The real app without a radio. [paired]: the phone already knows the computer, as the app reads its list of
      * computers when it starts.
      */
-    private fun install(paired: Boolean = false, nfc: FakeNfcRadio? = null) {
+    private fun install(paired: Boolean = false, nfc: FakeNfcRadio? = null, signing: md.moldsign.core.SigningService = reader) {
         org.robolectric.shadows.ShadowNfcAdapter.setNfcHardwareExists(false)
         FakeMediaStore.install()
         if (paired) { store.identity(); store.save(listOf(office.peer(pairedAt = 1_700_000_000_000))) }
-        installContainer(AppContainer(app, signingFactory = { reader }, readerFactory = { _, _ -> FakeReaderGateway() },
+        installContainer(AppContainer(app, signingFactory = { signing }, readerFactory = { _, _ -> FakeReaderGateway() },
             nfcFactory = { if (nfc == null) NfcSigningController(it) else NfcSigningController(nfc, it) },
             phoneSignerStore = { store },
             phoneSignerRadio = { { availability, accepted -> FakeRadio(availability, accepted).also { it.state = bluetooth; radio = it } } }))
@@ -367,7 +368,7 @@ class ComputerSigningUiTest : AppUiTest() {
             val request = PhoneSignerSignRequest("1", "batch", 0, listOf("contract.pdf"), null,
                 PhoneSignerDigestPolicy.certificateHash(card.certificate), DigestInfo.sha256("contract".toByteArray()))
             val answer = later { side.send(PhoneSignerMessage.Sign(request)); side.answer() }
-            // The app's own sheet: who asks, for which document, whose card; no document format, nothing to remember.
+            // The app's own sheet names the computer, document and exact card; no inferred document format.
             until("the PIN sheet") { app.container.consentBroker.pending.value != null && showsTag("pin.field") }
             settle()
             assertTrue(dump(), shows("Birou"))
@@ -399,6 +400,23 @@ class ComputerSigningUiTest : AppUiTest() {
             tag("computer.connect").assertIsNotEnabled()
             drawAll()
             assertNull(radio)
+        }
+    }
+
+    @Test fun aConnectedTokenIsAChoiceAsClearAsACard() {
+        val token = md.moldsign.app.testing.FakeSigningService.withSigningCertificate()
+        token.certificate = token.certificate.copy(isIDPrime = true)
+        install(paired = true, signing = token)
+        app.container.nativeTokensEnabled = true
+        launch(capture = false).use {
+            openPage()
+            awaitTag("computer.choice.0")
+            assertTrue(shows(string(R.string.computer_choice_token)))
+            assertTrue(shows("SafeNet"))
+            assertTrue(shows(string(R.string.computer_ready)))
+            assertFalse(shows(string(R.string.computer_card_none)))
+            tag("computer.choice.0").assertIsSelected()
+            assertFalse(showsTag("pin.field"))
         }
     }
 }

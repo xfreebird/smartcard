@@ -13,5 +13,7 @@ interface ReaderGateway {
     fun start()
     fun stop()
     fun rescan()
+    /** [rescan], and a new connection for readers that only report errors. */
+    fun recover() = rescan()
     fun requestPermission(readerId: String?)
 }

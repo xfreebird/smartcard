@@ -22,6 +22,8 @@ final class PhoneSignerComputer {
     private(set) var connection: Connection = .off
     /// The card announced by the connected phone; while searching, the one it announced last time.
     private(set) var certificate: SigningService.CertificateSummary?
+    /// The USB token that holds `certificate`; nil: an identity card.
+    private(set) var tokenFamily: TokenFamily?
     /// Where the phone is with the request in flight.
     private(set) var stage: PhoneSignerStage?
     private(set) var pairing: Pairing?
@@ -65,6 +67,17 @@ final class PhoneSignerComputer {
         #endif
     }
 
+    #if DEBUG
+    /// Screen tests only: the panel of a phone, without Bluetooth, the keychain or a paired session.
+    func showForScreenTest(_ certificate: SigningService.CertificateSummary, token: TokenFamily?, connected: Bool, stage: PhoneSignerStage? = nil) {
+        phones = [PhoneSignerPeer(key: Data([4]), name: "Telefon", certificate: certificate.der, token: token)]
+        connection = connected ? .connected : .searching
+        self.certificate = certificate
+        tokenFamily = token
+        self.stage = stage
+    }
+    #endif
+
     static var computerName: String { Host.current().localizedName ?? "Mac" }
 
     /// The owner chose "Phone" on the Sign screen (or left it). Bluetooth is used only while that holds.
@@ -92,10 +105,12 @@ final class PhoneSignerComputer {
         phones = controller.phones
         connection = controller.connection
         certificate = controller.certificate
+        tokenFamily = controller.tokenFamily
         stage = controller.stage
         pairing = controller.pairing.map { Pairing(url: $0.url, stage: $0.stage) } ?? screenshotPairing
-        // Never unlock using the cached certificate shown while reconnecting.
-        guard let current = liveSession, current.isOpen, let certificate,
+        // Never unlock using the cached certificate shown while reconnecting. A USB token has no document to
+        // show and is never registered as an identity card.
+        guard tokenFamily == nil, let current = liveSession, current.isOpen, let certificate,
               current.phoneKey == phone?.key, current.certificate == certificate.der,
               pairing == nil else {
             previewSession = nil

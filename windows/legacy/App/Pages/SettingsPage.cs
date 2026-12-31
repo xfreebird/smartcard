@@ -2,6 +2,7 @@ using System.Diagnostics;
 using System.Windows;
 using System.Windows.Automation;
 using System.Windows.Controls;
+using System.Windows.Documents;
 using System.Windows.Interop;
 using System.Windows.Media;
 using Microsoft.Win32;
@@ -52,6 +53,17 @@ internal sealed class SettingsPage : StackPanel
 
     public void ShowDiagnostics() => Open("Diag_Title");
     internal void ShowGeneral() => Open("Settings_General");
+    internal void ShowUsbTokens() => Open("Token_NativeTitle");
+    internal void ShowUsbTokenPins() { ShowUsbTokens(); ShowSavedTokenPins(); }
+    private FrameworkElement? _tokenPins;
+
+    private void ShowSavedTokenPins()
+    {
+        if (_category != "Token_NativeTitle") ShowUsbTokens();
+        UpdateLayout();
+        _tokenPins?.BringIntoView();
+        _tokenPins?.Focus();
+    }
 
     private void Open(string category)
     {
@@ -67,6 +79,7 @@ internal sealed class SettingsPage : StackPanel
 
     public void Refresh()
     {
+        AutomationProperties.SetAutomationId(this, _category == "Token_NativeTitle" ? "UsbTokenSettingsPage" : "SettingsPage");
         Children.Clear();
         if (_category.Length == 0)
         {
@@ -74,14 +87,16 @@ internal sealed class SettingsPage : StackPanel
             return;
         }
 
-        var back = Ui.IconButton("back", T("Înapoi", "Back", "Назад"), () => Open(""));
+        var parent = _category is "Token_NativeTitle" or "Settings_ConnectedDevices" or "card_saved_identities_title" or "SettingsPins.Text"
+            ? "settings_card_reader" : "";
+        var back = Ui.IconButton("back", T("Înapoi", "Back", "Назад"), () => Open(parent));
         AutomationProperties.SetAutomationId(back, "SettingsBack");
         back.Margin = new Thickness(0, 0, 8, 0);
         if (_category == "SettingsPins.Text" && !_preview && PinVault is { } vault)
         {
             // SavedPinsPage owns its heading. Keep the shared back action alongside it.
             back.VerticalAlignment = VerticalAlignment.Top;
-            var pins = new SavedPinsPage(vault, _notify, details => _showCard(details, false))
+            var pins = new SavedPinsPage(vault, _notify, details => _showCard(details, false), changeSaved: entry => ChangeSavedPin?.Invoke(entry))
                 { Margin = new Thickness(0, 6, 0, 0) };
             Add(new DockPanel { Children = { back, pins } });
             return;
@@ -89,7 +104,9 @@ internal sealed class SettingsPage : StackPanel
         Add(new DockPanel { Children = { back, Ui.Text(Get(_category), 18, bold: true) } });
         switch (_category)
         {
-            case "settings_card_reader": SelectedCard(); break;
+            case "settings_card_reader": CardsAndDevices(); break;
+            case "Settings_ConnectedDevices": SelectedCard(); break;
+            case "Token_NativeTitle": UsbTokens(); break;
             case "card_saved_identities_title": SavedCards(); break;
             case "settings_stamp": Stamp(); break;
             case "Settings_General": General(); break;
@@ -107,32 +124,25 @@ internal sealed class SettingsPage : StackPanel
 
     private void Note(string message) => Add(Ui.Card(Ui.Text(message, 14, Ui.Muted)));
 
+    private void Category(string id, string icon, string key, double space = 8, Action? activate = null, string detail = "")
+    {
+        var row = Ui.Setting(icon, Get(key), detail, () =>
+        {
+            if (activate == null) Open(key);
+            else if (!_preview) activate();
+        });
+        row.IsEnabled = !_preview || activate == null;
+        AutomationProperties.SetAutomationId(row, id);
+        Add(row, space);
+    }
+
     private void Categories()
     {
-        void Category(string id, string icon, string key, double space = 8, Action? activate = null)
-        {
-            var row = Ui.Setting(icon, Get(key), "", () =>
-            {
-                if (activate == null) Open(key);
-                else if (!_preview) activate();
-            });
-            row.IsEnabled = !_preview || activate == null;
-            AutomationProperties.SetAutomationId(row, id);
-            Add(row, space);
-        }
-
         if (_preview)
             Add(Ui.Card(Ui.Stack(Ui.Text(Get("demo_mode_title"), bold: true),
                 Ui.Text(Get("demo_mode_description"), 13, Ui.Muted))));
         Add(Ui.Text(Get("settings_signing"), 14, bold: true), 16);
-        Category("SettingsCardDetails", "card", "settings_card_reader");
-        Category("SettingsSavedCards", "person", "card_saved_identities_title");
-        Category("SettingsSavedPins", "lock", "SettingsPins.Text", activate: () =>
-        {
-            if (PinVault != null) Open("SettingsPins.Text");
-            else _notify(T("PIN-urile salvate nu sunt disponibile.", "Saved PINs are unavailable.",
-                "Сохранённые PIN-коды недоступны."));
-        });
+        Category("SettingsCardsAndDevices", "card", "settings_card_reader");
         Category("SettingsPhone", "phone", "phone_settings_title", activate: () => PhoneSettings?.Invoke());
         Category("SettingsStamp", "stamp", "settings_stamp");
         Category("SettingsGeneral", "settings", "Settings_General", 24);
@@ -140,6 +150,19 @@ internal sealed class SettingsPage : StackPanel
         Category("SettingsAutomation", "menu", "automation_title", activate: () => McpSettings?.Invoke());
         Category("SettingsDiagnostics", "usb", "Diag_Title");
         Category("SettingsAbout", "info", "about_app_title");
+    }
+
+    private void CardsAndDevices()
+    {
+        Category("SettingsCardDetails", "card", "Settings_ConnectedDevices");
+        Category("SettingsSavedCards", "person", "card_saved_identities_title");
+        Category("SettingsSavedPins", "lock", "SettingsPins.Text", activate: () =>
+        {
+            if (PinVault != null) Open("SettingsPins.Text");
+            else _notify(T("PIN-urile salvate nu sunt disponibile.", "Saved PINs are unavailable.",
+                "Сохранённые PIN-коды недоступны."));
+        });
+        Category("SettingsUsbTokens", "key", "Token_NativeTitle", detail: Get("Token_SettingsDetail"));
     }
 
     private void Save(bool appearance = false)
@@ -288,9 +311,9 @@ internal sealed class SettingsPage : StackPanel
     {
         var monitor = Toggle("OpenOnCardToggle", Get("SettingsOpenOnInsertion.Header"),
             !_preview && _preferences.OpenOnCard && BackgroundCardMonitor.Registered, ChangeMonitor,
-            T("Un program pornește la autentificare și detectează introducerea cardului fără a citi certificatul. Se oprește când alegi Ieșire.",
-                "A helper starts at sign-in and detects card insertion without reading the certificate. It stops when you choose Quit.",
-                "При входе запускается помощник, который замечает вставку карты без чтения сертификата. Он останавливается при выборе команды «Выход»."));
+            T("Un program pornește la autentificare și detectează introducerea cardului sau conectarea tokenului USB fără a citi certificatul. Se oprește când alegi Ieșire.",
+                "A helper starts at sign-in and detects card insertion or USB token connection without reading the certificate. It stops when you choose Quit.",
+                "При входе запускается помощник, который замечает вставку карты или подключение USB-токена без чтения сертификата. Он останавливается при выборе команды «Выход»."));
         monitor.IsEnabled = !_preview && !_monitorBusy;
         var explorer = Toggle("ExplorerToggle", T("Comenzi în Windows Explorer", "Windows Explorer commands",
             "Команды в Проводнике Windows"), !_preview && ShellActions.ExplorerEnabled, value =>
@@ -312,33 +335,11 @@ internal sealed class SettingsPage : StackPanel
         _monitorBusy = true;
         // Keep language/theme changes from rebuilding the page mid-transaction.
         IsEnabled = false;
-        var before = _preferences.OpenOnCard;
-        var owned = BackgroundCardMonitor.Registered;
-        var saved = false;
         var success = false;
-        try
-        {
-            // The stop event is user-wide. Never signal another copy's companion.
-            if (!owned && (!value || BackgroundCardMonitor.Running)) return;
-            _preferences.OpenOnCard = value;
-            saved = _preferences.Save();
-            if (!saved || !BackgroundCardMonitor.Register(value)) return;
-            success = await Task.Run(() => value ? BackgroundCardMonitor.Start()
-                : owned && BackgroundCardMonitor.Stop());
-        }
+        var restored = true;
+        try { (success, restored) = await BackgroundCardMonitor.ChangeAsync(_preferences, value); }
         finally
         {
-            var restored = true;
-            if (!success)
-            {
-                _preferences.OpenOnCard = before;
-                if (saved)
-                {
-                    restored = _preferences.Save();
-                    if (owned != BackgroundCardMonitor.Registered)
-                        restored &= BackgroundCardMonitor.Register(owned);
-                }
-            }
             _monitorBusy = false;
             IsEnabled = true;
             if (_category == "Settings_General") Refresh();
@@ -405,11 +406,21 @@ internal sealed class SettingsPage : StackPanel
             _preferences.ShowAppName = value;
             Save();
         });
+        Toggle("StampBrowser", Get("Stamp_Browser"), _preferences.BrowserStamps, value =>
+        {
+            _preferences.BrowserStamps = value;
+            Save();
+        }, Get("Stamp_BatchHint"));
     }
+
+    internal Func<IReadOnlyList<LegacyCertificate>>? ConnectedCards { get; set; }
+    internal Action<LegacyCertificate>? ManageTokenPin { get; set; }
+    internal Action<LegacySavedPin>? ChangeSavedPin { get; set; }
 
     internal void RefreshCard()
     {
-        if (_category == "settings_card_reader") Refresh();
+        if (_category == "Token_NativeTitle") (_tokenPins as SavedPinsPage)?.Refresh();
+        if (_category is "Settings_ConnectedDevices" or "SettingsPins.Text") Refresh();
     }
 
     private void SelectedCard()
@@ -439,7 +450,7 @@ internal sealed class SettingsPage : StackPanel
         var validity = CardDetailsView.ValidityIssue(entry);
         var expiry = validity ?? T("Valabil până la ", "Valid until ", "Действует до ") + entry.NotAfter.ToString("d");
         var fields = Ui.Stack(holder, reader, Ui.Text(expiry, 13, validity == null ? Ui.Muted : Ui.Danger),
-            Ui.Text("SHA-256  " + entry.Sha256, 12, Ui.Muted));
+            Ui.Fingerprint(entry.Sha256, "SettingsFingerprint"));
         var actions = new WrapPanel();
         void ActionButton(string label, string id, Action click)
         {
@@ -473,7 +484,7 @@ internal sealed class SettingsPage : StackPanel
     {
         if (_preview) return;
         var question = Get("card_forget_question") + "\n\n" + CardDetailsView.Display(entry.Holder) +
-            "\nSHA-256  " + entry.Sha256;
+            "\n" + MoldSign.Desktop.CertificateFingerprint.Labelled(entry.Sha256);
         if (MessageBox.Show(Window.GetWindow(this), question, Get("card_forget"), MessageBoxButton.YesNo,
             MessageBoxImage.Question, MessageBoxResult.No) != MessageBoxResult.Yes) return;
         if (_cards.Forget(entry.Sha256)) Refresh();
@@ -482,37 +493,80 @@ internal sealed class SettingsPage : StackPanel
 
     private static string Architecture => Environment.Is64BitProcess ? "x64" : "x86";
 
-    private void Diagnostics()
+    private void UsbTokens()
     {
-        // Each installed client must be enabled by a separate click. Disabling the
-        // master also revokes those choices for the next time it is turned on.
-        var enabled = _preferences.ExperimentalTokens;
-        CheckBox safeNet = null!, cryptoMate = null!;
-        Toggle("SettingsExperimentalTokens", Get("Token_ExperimentalTitle"), enabled, value =>
+        Add(Ui.Text(Get("Token_SupportSection"), 16, bold: true), 16);
+        Toggle("SettingsNativeTokens", Get("Token_NativeTitle"), !_preview && _preferences.NativeTokensEnabled, value =>
         {
-            safeNet.IsChecked = cryptoMate.IsChecked = false;
-            _preferences.SafeNetClient = _service.SafeNetClientEnabled = false;
-            _preferences.CryptoMateClient = _service.CryptoMateClientEnabled = false;
-            _preferences.ExperimentalTokens = _service.ExperimentalTokens = value;
-            safeNet.IsEnabled = cryptoMate.IsEnabled = value;
+            _preferences.NativeTokensEnabled = _service.NativeTokensEnabled = value;
             TokenChange();
-        }, T("Funcționează direct cu ePass2003 (COS nou) și profilurile SafeNet IDPrime compatibile. Alege certificatul și introdu PIN-ul la semnare.",
-            "Direct support covers ePass2003 (new COS) and compatible SafeNet IDPrime profiles. Choose the certificate and enter the PIN when signing.",
-            "Напрямую поддерживаются ePass2003 (новая COS) и совместимые профили SafeNet IDPrime. Выберите сертификат и введите PIN при подписании."));
+        }, Get("Token_NativeDetail")).IsEnabled = !_preview;
+        Toggle("SettingsMpassSac", Get("Token_MpassSacTitle"), !_preview && _preferences.NativeSafeNetMpass, value =>
+        {
+            _preferences.NativeSafeNetMpass = _service.SafeNetMpassEnabled = value;
+            TokenChange();
+        }, Get("Token_MpassSacDetail")).IsEnabled = !_preview;
+        var help = Ui.Button(Get("Token_PinChangeHelpTitle"), () =>
+        {
+            if (Window.GetWindow(this) is { } owner && TokenPinHelpWindow.Show(owner)) ShowSavedTokenPins();
+        });
+        AutomationProperties.SetAutomationId(help, "SettingsTokenPinHelp");
+        help.ToolTip = Get("Token_PinChangeHelpSettingsDetail");
+        Add(help, 4);
+        _tokenPins = null;
+        if (!_preview && PinVault is { } vault)
+        {
+            _tokenPins = new SavedPinsPage(vault, _notify, details => _showCard(details, false), tokensOnly: true,
+                connected: () => ConnectedCards?.Invoke() ?? [], changePin: card => ManageTokenPin?.Invoke(card),
+                changeSaved: entry => ChangeSavedPin?.Invoke(entry)) { Focusable = true };
+            AutomationProperties.SetName(_tokenPins, Get("Token_SavedPinsTitle"));
+            Add(_tokenPins, 20);
+        }
+        else
+        {
+            Add(Ui.Text(Get("Token_SavedPinsTitle"), 16, bold: true), 20);
+            Note(Get("Token_SavedPinsEmpty"));
+        }
+        Add(Ui.Text(Get("Token_InstalledClientsSection"), 16, bold: true), 20);
         Add(Ui.Text(T($"Pentru eToken 5110 Java sau CryptoMate64, clientul instalat ({Architecture}) primește PIN-ul la semnare. eSemnBun nu trece automat la altă metodă.",
             $"For an eToken 5110 Java or CryptoMate64, the installed client ({Architecture}) receives the PIN when signing. eSemnBun never switches methods automatically.",
             $"Для eToken 5110 Java и CryptoMate64 установленный клиент ({Architecture}) получает PIN при подписании. eSemnBun не переключает способ автоматически."), 13, Ui.Muted), 16);
-        safeNet = Toggle("SettingsSafeNetClient", Get("Token_SafenetClientTitle"), enabled && _preferences.SafeNetClient, value =>
+        Toggle("SettingsSafeNetClient", Get("Token_SafenetClientTitle"), !_preview && _preferences.SafeNetClient, value =>
         {
+            _preferences.ExperimentalTokens = _service.ExperimentalTokens = true;
             _preferences.SafeNetClient = _service.SafeNetClientEnabled = value;
             TokenChange();
-        }, Get("Token_SafenetClientDetail"));
-        cryptoMate = Toggle("SettingsCryptoMateClient", Get("Token_CryptoMateClientTitle"), enabled && _preferences.CryptoMateClient, value =>
+        }, Get("Token_SafenetClientDetail")).IsEnabled = !_preview;
+        ClientDownload("Token_DownloadSafeNet", "TokenDownloadSafeNet",
+            SafeNetDriver.Downloads);
+        Toggle("SettingsCryptoMateClient", Get("Token_CryptoMateClientTitle"), !_preview && _preferences.CryptoMateClient, value =>
         {
+            _preferences.ExperimentalTokens = _service.ExperimentalTokens = true;
             _preferences.CryptoMateClient = _service.CryptoMateClientEnabled = value;
             TokenChange();
-        }, Get("Token_CryptoMateClientDetail"));
-        safeNet.IsEnabled = cryptoMate.IsEnabled = enabled;
+        }, Get("Token_CryptoMateClientDetail")).IsEnabled = !_preview;
+        ClientDownload("Token_DownloadCryptoMate", "TokenDownloadCryptoMate", "https://semnatura.md/productsdownloads");
+    }
+
+    private void ClientDownload(string key, string id, string url)
+    {
+        var link = new Hyperlink(new Run(Get(key))) { NavigateUri = new Uri(url), ToolTip = url };
+        AutomationProperties.SetAutomationId(link, id);
+        AutomationProperties.SetName(link, Get(key));
+        link.RequestNavigate += (_, e) =>
+        {
+            e.Handled = true;
+            try { Process.Start(new ProcessStartInfo(url) { UseShellExecute = true }); }
+            catch (Exception error) when (error is System.ComponentModel.Win32Exception or InvalidOperationException or System.Security.SecurityException)
+            { _notify(T("Nu am putut deschide browserul.", "Could not open the browser.", "Не удалось открыть браузер.")); }
+        };
+        var text = new TextBlock { TextWrapping = TextWrapping.Wrap, IsEnabled = !_preview };
+        text.Inlines.Add(link);
+        Add(text, 4);
+    }
+
+    private void Diagnostics()
+    {
         Add(Ui.Text(Get("Diag_Log"), bold: true), 20);
         Note(T("eSemnBun nu scrie în jurnale PIN-uri, numele titularilor sau conținutul documentelor.",
             "eSemnBun does not log PINs, certificate holder names or document contents.",

@@ -10,7 +10,9 @@ struct PhoneCardSelection: Equatable {
     let action: CardIdentityOverlay.Action?
 
     init?(_ controller: AppController) {
-        guard let session = controller.identitySession, let certificate = controller.phone.certificate else { return nil }
+        // A USB token has no identity document to show, import or save.
+        guard controller.phone.tokenFamily == nil, let session = controller.identitySession,
+              let certificate = controller.phone.certificate else { return nil }
         self.session = session
         self.certificate = certificate
         supportsImport = session.supportsPreview

@@ -51,6 +51,8 @@ import md.moldsign.app.DemoMode
 import md.moldsign.app.R
 import md.moldsign.app.application.BookmarkUrl
 import md.moldsign.app.application.BrowserBookmark
+import md.moldsign.app.bridge.BridgeService
+import md.moldsign.app.bridge.RequestNotifications
 import md.moldsign.app.hostActivity
 import md.moldsign.app.infrastructure.BrowserBookmarksStore
 import md.moldsign.app.presentation.MainViewModel
@@ -225,9 +227,8 @@ fun BrowserScreen(vm: MainViewModel) {
                     Text(stringResource(R.string.demo_browser_description), style = MaterialTheme.typography.bodyMedium,
                         color = MaterialTheme.colorScheme.onSurfaceVariant)
                 }
-                BrowserServiceSwitch(running, !starting && !vm.demoMode, compact = false, onChange = setService)
-                if (starting) LinearProgressIndicator(Modifier.fillMaxWidth())
-                if (failed || timeout) Text(stringResource(R.string.browser_bridge_failed), color = MaterialTheme.colorScheme.error)
+                if (running || vm.demoMode) BrowserServiceSwitch(running, !vm.demoMode, compact = false, onChange = setService)
+                else BrowserServiceNotice(starting, failed || timeout) { setService(true) }
                 BrowserLaunchInputs(
                     external = external,
                     chooseExternal = { value ->
@@ -252,6 +253,8 @@ fun BrowserScreen(vm: MainViewModel) {
                         }
                     },
                 )
+                // The in-app browser asks on this screen. Only another browser needs a notification to reach the person.
+                if (external && (running || starting) && !vm.demoMode) RequestNotificationsNotice()
                 if (externalError) Text(stringResource(R.string.browser_external_unavailable), color = MaterialTheme.colorScheme.error)
                 if (nameBlocked && external && !vm.demoMode) {
                     BridgeNameNotice { vm.checkBridgeName(nameFixture) }
@@ -285,6 +288,68 @@ fun BrowserScreen(vm: MainViewModel) {
                     }
                 }
                 md.moldsign.app.ui.features.GovernmentDisclosureLink()
+            }
+        }
+    }
+}
+
+/** Without the service a site finds no card and cannot say why: tell the person here, where they open the site. */
+@Composable
+private fun BrowserServiceNotice(starting: Boolean, failed: Boolean, onStart: () -> Unit) {
+    Card(Modifier.fillMaxWidth().testTag("browser.serviceOff"),
+        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.secondaryContainer)) {
+        Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            Text(stringResource(R.string.browser_service_off_title), style = MaterialTheme.typography.titleMedium)
+            Text(stringResource(R.string.browser_service_off_body), style = MaterialTheme.typography.bodyMedium)
+            if (starting) LinearProgressIndicator(Modifier.fillMaxWidth())
+            else if (failed) Text(stringResource(R.string.browser_bridge_failed), color = MaterialTheme.colorScheme.error)
+            Button(onClick = onStart, enabled = !starting, modifier = Modifier.testTag("browser.serviceOff.start")) {
+                Text(stringResource(R.string.browser_start))
+            }
+        }
+    }
+}
+
+/** Requests from another browser arrive as notifications: while those are off nobody sees them. Gone once they are on. */
+@Composable
+private fun RequestNotificationsNotice() {
+    val context = LocalContext.current
+    var state by remember { mutableStateOf(BridgeService.requestNotifications(context)) }
+    LifecycleResumeEffect(Unit) {
+        state = BridgeService.requestNotifications(context)
+        onPauseOrDispose {}
+    }
+    fun rationale() = Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU &&
+        context.hostActivity()?.shouldShowRequestPermissionRationale(Manifest.permission.POST_NOTIFICATIONS) == true
+    fun openSettings() {
+        try {
+            context.startActivity(BridgeService.notificationSettings(context, state))
+        } catch (_: ActivityNotFoundException) {
+            context.startActivity(Intent(android.provider.Settings.ACTION_APPLICATION_DETAILS_SETTINGS,
+                Uri.fromParts("package", context.packageName, null)))
+        }
+    }
+    var couldExplain by rememberSaveable { mutableStateOf(false) }
+    val permission = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->
+        state = BridgeService.requestNotifications(context)
+        // Android answers "no" without asking after two refusals; a rationale neither before nor after says so.
+        if (!granted && !couldExplain && !rationale()) openSettings()
+    }
+    if (state == RequestNotifications.On) return
+    OutlinedCard(Modifier.fillMaxWidth().testTag("browser.notificationsOff")) {
+        Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                Icon(Icons.Outlined.Warning, null, tint = MaterialTheme.colorScheme.error)
+                Text(stringResource(R.string.browser_notifications_off_title), style = MaterialTheme.typography.titleSmall)
+            }
+            Text(stringResource(R.string.browser_notifications_off_body), style = MaterialTheme.typography.bodyMedium)
+            Button(onClick = {
+                if (state == RequestNotifications.NotPermitted && Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+                    couldExplain = rationale()
+                    permission.launch(Manifest.permission.POST_NOTIFICATIONS)
+                } else openSettings()
+            }, modifier = Modifier.testTag("browser.notificationsOff.turnOn")) {
+                Text(stringResource(R.string.browser_notifications_turn_on))
             }
         }
     }

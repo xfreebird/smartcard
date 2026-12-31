@@ -4,9 +4,11 @@
  * Logs smart card reader/card traffic (connects, status/ATR, APDU exchanges)
  * to $PCSC_TRACE_FILE in an explicitly chosen owner-private directory.
  *
- * PIN SAFETY: APDUs that may carry PINs (INS 0x20 VERIFY, 0x24 CHANGE
- * REFERENCE DATA, 0x2C RESET RETRY COUNTER, 0xDA/0xDB PUT/GET DATA) are
- * logged with the data field masked. The PIN never reaches the log.
+ * PIN SAFETY: APDUs that may carry PINs (INS 0x20 VERIFY, 0x21 VERIFY as
+ * sent by the SafeNet IDPrime provider, 0x24 CHANGE REFERENCE DATA,
+ * 0x2C RESET RETRY COUNTER, 0xDA/0xDB PUT/GET DATA, 0xD6 UPDATE BINARY
+ * which the provider writes PIN-derived cache bytes with) are logged with
+ * the data field masked. The PIN never reaches the log.
  *
  * Mechanism (macOS two-level namespace requires the __interpose section —
  * plain same-name exports do NOT shadow two-level-bound references):
@@ -114,8 +116,9 @@ static void log_apdu_out(SCARDHANDLE h, const unsigned char *b, DWORD n) {
         } else {
             size_t hdr = n < 5 ? n : 5;
             hex_out(f, b, hdr);
-            int secret = (n >= 2) && (b[1] == 0x20 || b[1] == 0x24 || b[1] == 0x2C ||
-                                     b[1] == 0xDA || b[1] == 0xDB);
+            int secret = (n >= 2) && (b[1] == 0x20 || b[1] == 0x21 || b[1] == 0x24 ||
+                                     b[1] == 0x2C || b[1] == 0xDA || b[1] == 0xDB ||
+                                     b[1] == 0xD6);
             if (secret)
                 fprintf(f, "..[PIN-DATA MASKED, %lu bytes]", (unsigned long)(n - hdr));
             else

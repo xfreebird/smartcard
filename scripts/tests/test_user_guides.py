@@ -190,7 +190,7 @@ class WriteAndroidGuidesTests(TempCase):
         self.assertIn('Android phone', phone)
         self.assertIn('Open **Documents**', tablet)
         self.assertIn('Open **Files**', phone)
-        self.assertIn('Settings → Signing → Saved cards', phone)
+        self.assertIn('Settings → Cards and devices', phone)
         self.assertIn('Use NFC or a USB reader', tablet)
         self.assertEqual((drafts / 'ru/android.md').read_text(),
                          (self.tmp / 'docs/user-guide/content/ru/android.md').read_text())

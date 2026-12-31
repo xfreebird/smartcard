@@ -532,7 +532,7 @@ final class PhoneSignerViewTests: GnomeTestCase {
     /// The batch the phone producer is handed to, scripted per test. Runs on the controller's phone queue.
     private struct PhoneBatch: BatchSigning {
         let run: ([SignItem], (SigningService.Step) -> Void, (SignItem, Result<URL, Error>, Bool) -> Void) -> Error?
-        func sign(_ items: [SignItem], pin: String, remember: Bool, cert: SigningService.CertificateSummary,
+        func sign(_ items: [SignItem], pin: String, remember: Bool, pinSavePermit: PINSavePermit?, cert: SigningService.CertificateSummary,
                   reader: String, progress: @escaping (SigningService.Step) -> Void,
                   completed: (SignItem, Result<URL, Error>, Bool) -> Void) -> Error? {
             precondition(pin.isEmpty && reader.isEmpty, "The phone holds the PIN and the card")

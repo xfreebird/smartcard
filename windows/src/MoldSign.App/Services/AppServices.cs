@@ -57,9 +57,10 @@ public sealed partial class AppServices : IAsyncDisposable
         Readers = demoScenario is { } scenario ? new DemoReaderSource(scenario) : dependencies.Readers ?? new ReaderWatcher();
         Pins = IsDemo ? new DemoPinVault() : dependencies.Pins ?? new PinVault(ownerWindow);
         Cards = new SavedCards(Path.Combine(AppSettings.DataFolder, "Cards"), Pins, UserDataProtection.ProtectDetails, UserDataProtection.UnprotectDetails);
+        TokenPins = new TokenPinStore(Path.Combine(AppSettings.DataFolder, "TokenPins"), Pins);
         Mcp = new AppMcpService(new AppMcpFileStore(Path.Combine(AppSettings.DataFolder, "local-mcp.json")), () => IsDemo,
             SignForClientAsync, signBatch: SignBatchForClientAsync);
-        Consent = new ConsentCoordinator(ui, Pins, Settings);
+        Consent = new ConsentCoordinator(ui, Pins, Settings, new TokenPinSession(Pins, TokenPins));
         // Every operation names its PC/SC reader (the wallet selection); null = the first reader with a card.
         _demo = IsDemo ? new DemoSession() : null;
         Func<string?, ICardTransport> transport = IsDemo
@@ -181,6 +182,7 @@ public sealed partial class AppServices : IAsyncDisposable
     public AppDiagnostics Diagnostics { get; }
     internal UpdateChecker Updates { get; } = new();
     public IPinVault Pins { get; }
+    public TokenPinStore TokenPins { get; }
 
     /// <summary>The cards in Settings: public certificates and sealed copies of photos and details.</summary>
     public SavedCards Cards { get; }
@@ -302,13 +304,8 @@ public sealed partial class AppServices : IAsyncDisposable
         if (_disposed) return;
         PublishBridgePhone();
         UpdateSourceStatus();
-        State.SetProgressOverride(Phone.Stage switch
-        {
-            PhoneSignerStage.WaitingForApproval => Loc.Get("phone_stage_approval"),
-            PhoneSignerStage.WaitingForCard => Loc.Get("phone_stage_card"),
-            PhoneSignerStage.Signing => Loc.Get("phone_stage_signing"),
-            _ => null,
-        });
+        State.SetProgressOverride(Phone.Stage is { } stage
+            ? Loc.Get(PhoneStatusLight.From(PhonePanelState.From(Phone), stage).TextKey) : null);
     }
 
     private static AppState State => AppState.Current;
@@ -360,7 +357,7 @@ public sealed partial class AppServices : IAsyncDisposable
     /// <summary>Wallet click / arrow keys: the card the next signature uses.</summary>
     public void SelectCard(string reader) => State.Select(reader);
 
-    /// <summary>Disabling USB support revokes both installed clients' opt-ins, including at startup.</summary>
+    /// <summary>Stable native support and installed clients keep independent saved permissions.</summary>
     private void ApplyTokenSettings()
     {
         if (!Settings.ExperimentalTokensEnabled)
@@ -368,8 +365,10 @@ public sealed partial class AppServices : IAsyncDisposable
             Settings.SafeNetClientEnabled = false;
             Settings.CryptoMateClientEnabled = false;
         }
+        Signing.NativeTokensEnabled = !IsDemo && Settings.NativeTokensEnabled;
         Signing.ExperimentalTokens = !IsDemo && Settings.ExperimentalTokensEnabled;
         Signing.SafeNetClientEnabled = Signing.ExperimentalTokens && Settings.SafeNetClientEnabled;
+        Signing.SafeNetMpassEnabled = !IsDemo && Settings.NativeSafeNetMpass;
         Signing.CryptoMateClientEnabled = Signing.ExperimentalTokens && Settings.CryptoMateClientEnabled;
     }
 
@@ -381,23 +380,32 @@ public sealed partial class AppServices : IAsyncDisposable
         RereadCards();
     }
 
-    public void SetExperimentalTokens(bool on)
+    public void SetSafeNetClient(bool on)
     {
-        if (IsDemo || Settings.ExperimentalTokensEnabled == on) return;
-        Settings.ExperimentalTokensEnabled = on;
+        if (IsDemo || Settings.SafeNetClientEnabled == on) return;
+        Settings.ExperimentalTokensEnabled = true; // compatibility with old settings readers
+        Settings.SafeNetClientEnabled = on;
         SaveTokenSettings();
     }
 
-    public void SetSafeNetClient(bool on)
+    public void SetNativeTokens(bool on)
     {
-        if (IsDemo || !Settings.ExperimentalTokensEnabled || Settings.SafeNetClientEnabled == on) return;
-        Settings.SafeNetClientEnabled = on;
+        if (IsDemo || Settings.NativeTokensEnabled == on) return;
+        Settings.NativeTokensEnabled = on;
+        SaveTokenSettings();
+    }
+
+    public void SetSafeNetMpass(bool on)
+    {
+        if (IsDemo || Settings.NativeSafeNetMpass == on) return;
+        Settings.NativeSafeNetMpass = on;
         SaveTokenSettings();
     }
 
     public void SetCryptoMateClient(bool on)
     {
-        if (IsDemo || !Settings.ExperimentalTokensEnabled || Settings.CryptoMateClientEnabled == on) return;
+        if (IsDemo || Settings.CryptoMateClientEnabled == on) return;
+        Settings.ExperimentalTokensEnabled = true;
         Settings.CryptoMateClientEnabled = on;
         SaveTokenSettings();
     }
@@ -514,6 +522,91 @@ public sealed partial class AppServices : IAsyncDisposable
             SetBusy(false);
         }
     }
+
+    // MARK: - USB token PIN
+
+    /// <summary>The PIN entries of a token's menu; none for an installed client.</summary>
+    internal IReadOnlyList<TokenPinMenuItem> TokenPinMenuItems(WalletCard? card, CertificateSummary certificate)
+    {
+        var identity = TokenPinIdentity.FromCertificate(certificate);
+        return TokenPinMenu.Items(
+            native: !certificate.UsesInstalledClient && certificate.IsUsbToken, certificate.UsesSignaturePin,
+            ready: card is { Problem: null } && !UsePhone && !IsOperationActive && (IsDemo || Settings.NativeTokensEnabled),
+            TokenPinOperation.IsAvailable(Signing, certificate),
+            saved: IsDemo ? DemoMode.SavedTokenPins.Count > 0 : identity is not null && TokenPins.HasPin(identity), canSave: true);
+    }
+
+    /// <summary>
+    /// "Change saved PIN": only the PIN kept on this computer, also for a token that is not connected. Null when none is
+    /// saved for exactly this account or something is running.
+    /// </summary>
+    internal SavedPinReplacement? BeginSavedPinChange(TokenPinIdentity identity) =>
+        IsDemo ? SavedPinReplacement.Fictional(SavedPinReplacement.KindOf(identity)) : Consent.BeginReplacement(identity, IsIdle);
+
+    /// <summary>The same for an ID card, by its certificate's SHA-1.</summary>
+    internal SavedPinReplacement? BeginSavedPinChange(string certificateSha1) =>
+        IsDemo ? SavedPinReplacement.Fictional(SavedPinKind.IdentityCard) : SavedPinReplacement.ForCard(Pins, certificateSha1, IsIdle);
+
+    private bool IsIdle() => !_disposed && !IsOperationActive;
+
+    /// <summary>The token's public attempt counter; null when it says nothing.</summary>
+    internal async Task<TokenPinRetries?> TokenPinStatusAsync(CardPinChangeTarget target)
+    {
+        if (IsDemo)
+            return target.Certificate.IsEPass2003 ? new(TokenPinCounterMeaning.Unknown, Maximum: 10)
+                : new(TokenPinCounterMeaning.Remaining, DemoMode.TokenChange == "low" ? 1 : 5, 5);
+        if (_disposed || UsePhone || IsOperationActive) return null;
+        Interlocked.Increment(ref _activeOperations);
+        try { return await Task.Run(() => TokenPinOperation.Status(Signing, target.Certificate, target.Reader)); }
+        finally { Interlocked.Decrement(ref _activeOperations); }
+    }
+
+    /// <summary>
+    /// Changes a token's user PIN once (<see cref="TokenPinOperation.Run"/>). Saved PINs of the token are deleted before
+    /// anything is sent. <paramref name="progress"/> runs on the UI thread.
+    /// </summary>
+    internal async Task<TokenPinChangeSummary> ChangeTokenPinAsync(CardPinChangeTarget target, string current, string replacement,
+        string repeated, Action<TokenPinChangeStep> progress)
+    {
+        // The status read shares the reader; it is short and sends no PIN.
+        for (var wait = 0; wait < 50 && !State.IsBusy && IsOperationActive; wait++) await Task.Delay(100);
+        if (_disposed || UsePhone || IsOperationActive || !target.IsToken) return new(TokenPinEnd.Stopped);
+        if (!target.Matches(State.SelectedCard, State.WalletCards, UsePhone, IsDemo)) return new(TokenPinEnd.CardChanged);
+        void Report(TokenPinChangeStep step) => _ui.TryEnqueue(() => { if (!_disposed) progress(step); });
+        var demo = IsDemo;
+        SetBusy(true);
+        try
+        {
+            var summary = await Task.Run(() => demo
+                ? TokenPinChange.Simulate(DemoMode.TokenChange, Report, TimeSpan.FromMilliseconds(400))   // fictional tokens: nothing is sent
+                : TokenPinOperation.Run(Signing, TokenPins, target.Certificate, target.Certificates, target.Reader,
+                    current, replacement, repeated, Report));
+            if (summary.End == TokenPinEnd.CardChanged) RereadCards(target.Reader);
+            return summary;
+        }
+        finally
+        {
+            SetBusy(false);
+            RaiseDetailsChanged();
+        }
+    }
+
+    /// <summary>Keeps the PIN the token has just confirmed, because the person asked for it.</summary>
+    internal async Task<bool> SaveChangedTokenPinAsync(CardPinChangeTarget target, string pin)
+    {
+        if (IsDemo) return true;
+        if (_disposed) return false;
+        var saved = await Task.Run(() => Consent.SaveConfirmed(target.Certificate, pin));
+        if (saved)
+        {
+            Settings.RememberPin = true;
+            Settings.Save();
+        }
+        RaiseDetailsChanged();
+        return saved;
+    }
+
+    internal void RaiseDetailsChanged() => DetailsChanged?.Invoke();
 
     // MARK: - Signing
 
@@ -805,6 +898,12 @@ public sealed partial class AppServices : IAsyncDisposable
             case CardErrorKind.CardNotResponding when certificate.IsUsbToken:
                 State.MarkProblem(reader, e.Kind);
                 return Loc.Get("Token_EpassPinUnknown");
+            case CardErrorKind.TokenPinOutcomeUnknown:
+                State.MarkProblem(reader, e.Kind);
+                return Loc.Get("Token_MpassSacUnknown");
+            case CardErrorKind.TokenPinAttemptsLow:
+                State.MarkProblem(reader, e.Kind);
+                return Loc.Get("Token_MpassSacPinAttemptsLow");
             case CardErrorKind.CardStateStuck:
                 State.MarkProblem(reader, e.Kind);
                 break;

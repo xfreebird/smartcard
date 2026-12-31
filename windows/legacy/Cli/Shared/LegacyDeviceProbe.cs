@@ -117,7 +117,7 @@ public static class LegacyDeviceProbe
             }
             Lines.Add("# summary");
             Lines.Add("atr-match " + match);
-            Lines.Add("token-signing " + (TokenRecognizer.SupportsSigning(atr) ? "experimental" : family is null ? "not-tested" : "unsupported"));
+            Lines.Add("token-signing " + (TokenRecognizer.SupportsSigning(atr) ? "supported" : family is null ? "not-tested" : "unsupported"));
             Lines.Add("applications " + (_applications.Count == 0 ? "-" : string.Join(",", _applications)));
             Lines.Add("result " + Result);
         }

@@ -3,7 +3,8 @@ using System.Text;
 
 namespace MoldSign.Core;
 
-internal sealed record BridgeRequest(string Method, string Path, Dictionary<string, string> Headers, int BodyLength);
+internal sealed record BridgeRequest(string Method, string Path, Dictionary<string, string> Headers, int BodyLength, bool HasQuery = false,
+    string? Batch = null);
 
 internal sealed class BridgeSizeException : Exception
 {
@@ -87,7 +88,11 @@ internal static class BridgeWire
         else if (parts[0] == "POST") throw Invalid();
         if (parts[0] != "POST" && length != 0) throw Invalid();
 
-        return new BridgeRequest(parts[0], path, headers, length);
+        // The portal names the first request of a batch in the later ones. Anything but a job id is ignored.
+        var batch = query < 0 ? null : target.Substring(query + 1).Split('&')
+            .Where(item => item.StartsWith("use_pin_session=", StringComparison.Ordinal))
+            .Select(item => Guid.TryParseExact(item.Substring(16), "D", out var id) ? id.ToString("D") : null).FirstOrDefault();
+        return new BridgeRequest(parts[0], path, headers, length, query >= 0, batch);
     }
 
     internal static void Write(Stream stream, int status, Dictionary<string, string> headers, byte[]? body = null,

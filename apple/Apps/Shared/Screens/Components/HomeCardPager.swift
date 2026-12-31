@@ -28,6 +28,9 @@ struct HomeCardPager<Content: View>: View {
         let enabled: Bool
     }
 
+    /// The face, its shadow and the page control, in a selector of this width.
+    static func height(width: CGFloat) -> CGFloat { max(1, min(400, width - 72)) / IDCardFace.ratio + 8 + 44 }
+
     private var index: Int { ids.firstIndex(of: selected) ?? 0 }
 
     var body: some View {

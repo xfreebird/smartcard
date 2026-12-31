@@ -8,7 +8,8 @@
 # tree of symlinks: the core through a scheme that builds only MoldSignKitTests. spec/ sits at the same
 # relative place, because the tests read its vectors through their source paths.
 # MSIGN_UNIT_DEVICE selects a simulator explicitly (local runs); CI picks the family's simulator the same
-# way as the UI journeys.
+# way as the UI journeys. Compile both schemes before booting that simulator; package preparation and
+# cold startup must not compete on the hosted runner.
 set -euo pipefail
 family=${1:?Usage: run-ios-unit-tests.sh iPhone|iPad FRESH_OUTPUT_DIR}
 out=${2:?Usage: run-ios-unit-tests.sh iPhone|iPad FRESH_OUTPUT_DIR}
@@ -60,12 +61,49 @@ cat > "$stage/swift/MoldSignKit/.swiftpm/xcode/xcshareddata/xcschemes/MoldSignKi
 </Scheme>
 XML
 
-# A run that executes nothing, or fails any test, fails the step.
-run() {
+phase() { printf '%s %s\n' "$(date -u '+%Y-%m-%dT%H:%M:%SZ')" "$*"; }
+
+build() {
     local name=$1 package=$2 scheme=$3
-    (cd "$stage/$package" && xcodebuild test -scheme "$scheme" -destination "id=$device" \
-        -derivedDataPath "$out/DerivedData" -resultBundlePath "$out/$name.xcresult" > "$out/$name.log" 2>&1) || {
-        grep -E 'error:|failed' "$out/$name.log" | tail -40 >&2
+    phase "$name build started"
+    (cd "$stage/$package" && xcodebuild build-for-testing -scheme "$scheme" \
+        -destination 'generic/platform=iOS Simulator' -parallel-testing-enabled NO ARCHS="$(uname -m)" \
+        -derivedDataPath "$out/DerivedData" -resultBundlePath "$out/$name-build.xcresult" \
+        > "$out/$name-build.log" 2>&1) || {
+        tail -40 "$out/$name-build.log" >&2
+        echo "$name unit-test build failed; see $out/$name-build.log" >&2
+        return 1
+    }
+    phase "$name build completed"
+}
+
+build core swift/MoldSignKit MoldSignKitTests
+build app apple AppleAppPolicies-Package
+
+phase "$family simulator startup started"
+if [[ "$state" != Booted ]]; then
+    xcrun simctl boot "$device" > "$out/boot.log" 2>&1
+fi
+# No retry: a simulator that cannot finish booting within five minutes fails the step. Passing cold starts on the
+# hosted runners took up to 2m59s.
+python3 - "$device" >> "$out/boot.log" 2>&1 <<'PY'
+import subprocess, sys
+subprocess.run(['xcrun', 'simctl', 'bootstatus', sys.argv[1], '-b'], check=True, timeout=300)
+PY
+phase "$family simulator startup completed"
+
+# A run that executes nothing, fails any test, or has no complete result bundle fails the step.
+run() {
+    local name=$1 scheme=$2 products
+    products=("$out/DerivedData/Build/Products/$scheme"_*.xctestrun)
+    [[ ${#products[@]} == 1 && -f "${products[0]}" ]] || { echo "No single built $name test run under $out." >&2; return 1; }
+    phase "$name tests started"
+    # The built test run, not the scheme: with a scheme xcodebuild resolves the package graph again, which took
+    # twelve minutes beside a fresh iPad simulator on the hosted runner and then lost sight of that simulator.
+    xcodebuild test-without-building -xctestrun "${products[0]}" -destination "id=$device" -destination-timeout 180 \
+        -parallel-testing-enabled NO -collect-test-diagnostics never \
+        -resultBundlePath "$out/$name.xcresult" > "$out/$name.log" 2>&1 || {
+        tail -40 "$out/$name.log" >&2
         echo "$name unit tests failed on the $family simulator; see $out/$name.log" >&2
         return 1
     }
@@ -76,6 +114,7 @@ passed, skipped, failed = (summary.get(key, 0) for key in ("passedTests", "skipp
 print(f"{name}: {passed} passed, {skipped} skipped, {failed} failed")
 if summary.get("result") != "Passed" or failed or not passed:
     raise SystemExit(f"{name}: expected passing tests and no failures")' "$name"
+    phase "$name tests completed"
 }
-run core swift/MoldSignKit MoldSignKitTests
-run app apple AppleAppPolicies-Package
+run core MoldSignKitTests
+run app AppleAppPolicies-Package

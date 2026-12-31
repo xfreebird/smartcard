@@ -27,6 +27,27 @@ final class DomainTests: GnomeTestCase {
         XCTAssertFalse(idle.text.isEmpty)
     }
 
+    func testUSBFooterKeepsLongHolderSeparateFromNamedDeviceCount() {
+        let holder = String(repeating: "LONG ORGANIZATION AND HOLDER ", count: 8)
+        let ready = StatusLight.from(status: .ready(reader: "USB", holder: holder, validUntil: nil),
+            cardCount: 2, busy: false, isUSBToken: true, hasUSBToken: true)
+        XCTAssertEqual(ready.headline, L10n.text(.ui_ready_to_sign))
+        XCTAssertEqual(ready.detail, holder)
+        XCTAssertEqual(ready.countText, localized(.status_devices_count, "2"))
+        XCTAssertTrue(ready.countText?.contains("2") == true)
+        XCTAssertNotEqual(ready.countText, "2")
+        XCTAssertFalse(ready.text.lowercased().contains("card"))
+        XCTAssertFalse(ready.text.contains(" · "))
+        let mixed = StatusLight.from(status: .ready(reader: "Card", holder: "ION", validUntil: nil),
+            cardCount: 2, busy: false, hasUSBToken: true)
+        XCTAssertEqual(mixed.countText, ready.countText)
+        let single = StatusLight.from(status: .ready(reader: "USB", holder: holder, validUntil: nil),
+            cardCount: 1, busy: false, isUSBToken: true)
+        XCTAssertNil(single.countText)
+        XCTAssertEqual(StatusLight.from(status: .reading(reader: "USB"), cardCount: 1, busy: false).text,
+                       L10n.text(.status_reading_device))
+    }
+
     func testTrayStatusHasTwoStatesAndPrefersTheSelectedUsableCard() {
         let ion = CardSlot(reader: "A", generation: 1, certificate: Fixtures.certificate("ION"))
         let maria = CardSlot(reader: "B", generation: 1, certificate: Fixtures.certificate("MARIA", sha1: "bb"))
@@ -145,6 +166,7 @@ final class DomainTests: GnomeTestCase {
         let date = Date(timeIntervalSince1970: 1_894_017_600) // 2030-01-07 12:00 UTC
         XCTAssertEqual(Format.monthYear(date), "01.2030")
         XCTAssertEqual(Format.cardDate(date), "07 01 2030")
+        XCTAssertEqual(Format.tokenDate(date), Format.cardDate(date))
         L10n.language = "de"
         XCTAssertFalse(Format.longDate(date).isEmpty)
     }
@@ -191,7 +213,7 @@ final class DomainTests: GnomeTestCase {
             (CardError.apduError(0x6985), L10n.text(.ui_the_card_is_in_an_invalid_state)),
             (CardError.apduError(0x6988), L10n.text(.ui_the_secure_session_was_interrupted)),
             (CardError.macVerificationFailed, L10n.text(.ui_the_secure_session_was_interrupted)),
-            (CardError.signFailed("TSA timeout"), L10n.text(.ui_the_timestamp_service_is_not_responding)),
+            (CardError.signFailed("TSA timeout"), L10n.text(.timestamp_failed)),
             (TrustServices.NetworkError.http("http://tsp", 500), L10n.text(.ui_pki_services_are_not_responding)),
             (CocoaError(.fileWriteNoPermission), L10n.text(.ui_the_signed_file_could_not_be_saved)),
             (CocoaError(.fileWriteFileExists), L10n.text(.ui_the_signed_file_could_not_be_saved)),
@@ -234,6 +256,10 @@ final class DomainTests: GnomeTestCase {
         XCTAssertTrue(collapsed.label.contains("1"))
         XCTAssertEqual(collapsed.tooltip, L10n.text(.ui_card_details_switches_cards))
         XCTAssertEqual(CardItemContent(card: ready, index: 0, count: 1, busy: true, selected: true, expanded: false).face.state, .busy)
+        let changing = CardItemContent(card: ready, index: 0, count: 1, busy: true, changingPIN: true, selected: true, expanded: false)
+        XCTAssertEqual(changing.face.state, .changingPIN)
+        XCTAssertTrue(changing.label.contains(L10n.text(.ui_changing_pin)))
+        XCTAssertFalse(changing.label.contains(L10n.text(.ui_signing_2)))
         XCTAssertEqual(CardItemContent(card: ready, index: 0, count: 1, busy: false, selected: true, expanded: false).tooltip, L10n.text(.linux_card_details))
         let expanded = CardItemContent(card: ready, index: 0, count: 2, busy: false, selected: false, expanded: true)
         XCTAssertTrue(expanded.label.contains("POPESCU ION"))

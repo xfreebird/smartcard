@@ -12,6 +12,8 @@ protocol ReaderMonitoring: AnyObject {
     var onChange: ((ReaderMonitor.Snapshot) -> Void)? { get set }
     func start()
     func stop()
+    /// Look at the readers again without losing a card that is still there.
+    func refresh()
 }
 
 final class ReaderMonitor: ReaderMonitoring {
@@ -78,15 +80,29 @@ final class ReaderMonitor: ReaderMonitoring {
         cardObservations.removeAll()
     }
 
+    /// While the iPhone is locked a USB token can lose power and return under the same name. The slot held here is
+    /// then dead and reports nothing more, so forget every slot without a live card and ask the system for a new one.
+    func refresh() {
+        guard managerObservation != nil, let manager = TKSmartCardSlotManager.default else { return }
+        queue.async { [weak self] in
+            guard let self else { return }
+            for (name, slot) in self.slots
+            where !(slot.state == .validCard && self.cards[name]?.isValid == true) { self.forget(name) }
+            self.sync(names: manager.slotNames, manager: manager)
+        }
+    }
+
+    private func forget(_ name: String) {
+        #if os(macOS)
+        reset.end(name)
+        #endif
+        slots[name] = nil; slotObservations[name] = nil; states[name] = nil
+        cards[name] = nil; cardObservations[name] = nil
+    }
+
     private func sync(names: [String], manager: TKSmartCardSlotManager) {
         self.names = names
-        for gone in slots.keys where !names.contains(gone) {
-            #if os(macOS)
-            reset.end(gone)
-            #endif
-            slots[gone] = nil; slotObservations[gone] = nil; states[gone] = nil
-            cards[gone] = nil; cardObservations[gone] = nil
-        }
+        for (name, slot) in slots where !names.contains(name) || slot.state == .missing { forget(name) }
         for name in names where slots[name] == nil {
             guard let slot = manager.slotNamed(name) else { continue }
             slots[name] = slot

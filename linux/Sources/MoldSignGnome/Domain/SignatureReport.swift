@@ -16,10 +16,21 @@ struct SignatureReport {
     var level = ""
     var summary = ""
     var certificateDetails: [String: String] = [:]
+    /// The signature itself is good, and only what was added after it was not signed.
+    var extendedAfterSigning = false
+
+    var trustConfirmed: Bool { contentIntact && signatureValid && chainTrusted && !usesLegacySHA1 }
+    /// The signer's 13-digit personal number.
+    var signerIDNP: String? {
+        guard let value = certificateDetails["Subject · Personal identifier"], value.count == 13,
+              value.allSatisfy({ $0.isASCII && $0.isNumber }) else { return nil }
+        return value
+    }
 
     init() {}
     init(_ report: Validator.Report) {
         certificateDetails = report.certificateDetails
+        extendedAfterSigning = report.unsignedAddition != nil && report.signatureValid && report.chainTrusted && !report.usesLegacySHA1
         kind = report.kind
         name = report.name
         signer = report.signer

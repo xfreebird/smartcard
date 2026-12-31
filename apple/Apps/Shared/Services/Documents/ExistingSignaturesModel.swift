@@ -63,4 +63,10 @@ extension Validator.Report {
 
     /// "Surname Given · Company" for a list. MDQSign appends the 13-digit IDNO to the company; leave it out.
     var signerLabel: String? { PDFSignatureInspection.signerLabel(self) }
+    var signerName: String? { signer.isEmpty || signer == "?" ? nil : signer }
+    var organizationLabel: String? {
+        let company = certificateDetails["Subject · Organization"]?
+            .replacingOccurrences(of: #"\s+[0-9]{13}$"#, with: "", options: .regularExpression)
+        return company?.isEmpty == false ? company : nil
+    }
 }

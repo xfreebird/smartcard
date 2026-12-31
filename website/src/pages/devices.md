@@ -1,7 +1,7 @@
 ---
 hide_table_of_contents: true
 title: Readers, tokens and adapters
-description: See the reader for the new Moldovan eID and five experimental USB tokens, check compatibility and drivers, and pick a USB-C or Lightning adapter.
+description: Check the eID reader, supported native ePass2003 and SafeNet IDPrime profiles, experimental installed clients, and USB-C or Lightning adapters.
 ---
 
 import DevicesGuide from '@site/src/components/DevicesGuide';

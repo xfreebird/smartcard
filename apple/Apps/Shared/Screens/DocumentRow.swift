@@ -59,13 +59,12 @@ struct DocumentRow: View {
                 Spacer(minLength: 0)
                 rowOptions
             }
-            existingSignatures
             selectionTags
+            existingSignatures
             if let error = item.signingError {
-                Label(error, systemImage: "exclamationmark.triangle.fill")
-                    .accessibilityIdentifier("sign.error." + item.url.lastPathComponent)
-                    .font(.caption).foregroundStyle(.red)
-                    .fixedSize(horizontal: false, vertical: true)
+                SigningErrorNotice(message: error, needsInternet: item.needsInternet,
+                                   identifier: "sign.error." + item.url.lastPathComponent)
+                    .font(.caption)
             }
         }
     }
@@ -82,13 +81,13 @@ struct DocumentRow: View {
                 Text(item.sizeText).font(.caption2).foregroundStyle(.secondary).fixedSize()
                 rowOptions
             }
-            existingSignatures.padding(.leading, 28)
             selectionTags.padding(.leading, 28).padding(.bottom, 4)
                 .frame(maxWidth: .infinity, alignment: .leading)
+            existingSignatures
             if let error = item.signingError {
-                Label(error, systemImage: "exclamationmark.triangle.fill")
-                    .accessibilityIdentifier("sign.error." + item.url.lastPathComponent)
-                    .font(.caption).foregroundStyle(.red).padding(.leading, 28)
+                SigningErrorNotice(message: error, needsInternet: item.needsInternet,
+                                   identifier: "sign.error." + item.url.lastPathComponent)
+                    .font(.caption).padding(.leading, 28)
             }
         }
     }
@@ -103,13 +102,12 @@ struct DocumentRow: View {
             VStack(alignment: .leading, spacing: 1) {
                 Text(item.url.lastPathComponent).fixedSize(horizontal: false, vertical: true)
                 Text(item.sizeText).font(.caption).foregroundStyle(.secondary)
-                existingSignatures
                 selectionTags.padding(.top, 4).frame(maxWidth: .infinity, alignment: .leading)
+                existingSignatures
                 if let error = item.signingError {
-                    Label(error, systemImage: "exclamationmark.triangle.fill")
-                    .accessibilityIdentifier("sign.error." + item.url.lastPathComponent)
-                        .font(.callout).foregroundStyle(.red)
-                        .fixedSize(horizontal: false, vertical: true)
+                    SigningErrorNotice(message: error, needsInternet: item.needsInternet,
+                                       identifier: "sign.error." + item.url.lastPathComponent)
+                        .font(.callout)
                 }
             }
             Spacer(minLength: 8)
@@ -117,39 +115,12 @@ struct DocumentRow: View {
 
         }
     }
-    /// Who already signed this PDF, one line per signature (`Validator.Report.listStatus`).
+    /// Below the choices for the new signature, so those are not read as belonging to an earlier one.
     @ViewBuilder private var existingSignatures: some View {
         if let reports = model.existingSignatures.reports[item.id] {
-            VStack(alignment: .leading, spacing: 2) {
-                if reports.isEmpty {
-                    Label(L10n.text(.file_no_signature), systemImage: "seal").foregroundStyle(.secondary)
-                }
-                ForEach(reports.indices, id: \.self) { index in
-                    signatureLabel(reports[index])
-                }
-            }
-            .font(.caption).padding(.top, 2)
-            .accessibilityElement(children: .combine)
-            .accessibilityIdentifier("sign.existing." + item.url.lastPathComponent)
-        }
-    }
-    private func signatureLabel(_ report: Validator.Report) -> some View {
-        let verdict = Verdict([report]), signedBy = report.signerLabel.map { L10n.text(.file_signed_by, $0) }
-        let text: String, symbol: String, tint: Color
-        switch (report.listStatus, signedBy) {
-        case (.signed, let signedBy?):
-            (text, symbol, tint) = (signedBy, "checkmark.seal.fill", Theme.success)
-        case (.extended, let signedBy?):
-            text = signedBy + " · " + verdict.title + " · " + L10n.text(.file_extended_after_signing)
-            (symbol, tint) = ("exclamationmark.triangle.fill", Theme.warning)
-        default:
-            text = [verdict.title, report.signerLabel].compactMap { $0 }.joined(separator: " · ")
-            (symbol, tint) = (verdict.symbol, verdict.tint)
-        }
-        return Label {
-            Text(verbatim: text).fixedSize(horizontal: false, vertical: true)
-        } icon: {
-            Image(systemName: symbol).foregroundStyle(tint)
+            ExistingSignaturesView(reports: reports, certificate: model.documentCertificate)
+                .accessibilityElement(children: .contain)
+                .accessibilityIdentifier("sign.existing." + item.url.lastPathComponent)
         }
     }
     private var stampSummary: String {

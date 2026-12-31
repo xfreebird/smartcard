@@ -56,6 +56,10 @@ public sealed partial class BrowserPage : Page
             Empty.Visibility = Visibility.Visible;
             return;
         }
+        ServiceOff.Title = T("browser_service_off_title");
+        StartService.Content = T("browser_start");
+        Loaded += (_, _) => { AppState.Current.PropertyChanged += OnStateChanged; ShowService(); };
+        Unloaded += (_, _) => AppState.Current.PropertyChanged -= OnStateChanged;
         try
         {
             var file = Path.Combine(Path.GetDirectoryName(AppSettings.PreferencesPath)!, "browser-bookmarks.json");
@@ -64,6 +68,27 @@ public sealed partial class BrowserPage : Page
         }
         catch (Exception error) { Report(error); Bookmarks.IsEnabled = false; }
         Unloaded += (_, _) => CloseWeb();
+    }
+
+    private void OnStateChanged(object? sender, System.ComponentModel.PropertyChangedEventArgs e)
+    {
+        if (e.PropertyName is nameof(AppState.BridgeStatus) or nameof(AppState.BridgeEnabled)) DispatcherQueue.TryEnqueue(ShowService);
+    }
+
+    /// <summary>Asked to run and still not serving: the reason (a busy port, a missing identity) in place of the general line.</summary>
+    private void ShowService()
+    {
+        ServiceOff.IsOpen = !Services.IsDemo && !Services.Bridge.HasTls;
+        var reason = Services.Settings.BridgeEnabled ? AppState.Current.BridgeStatus : "";
+        ServiceOff.Message = string.IsNullOrEmpty(reason) ? T("browser_service_off_body") : reason;
+    }
+
+    private async void OnStartService(object sender, RoutedEventArgs e)
+    {
+        StartService.IsEnabled = false;
+        try { await Services.SetBridgeEnabledAsync(true); }
+        catch (Exception error) { Report(error); }
+        finally { StartService.IsEnabled = true; ShowService(); }
     }
 
     private void CloseWeb()

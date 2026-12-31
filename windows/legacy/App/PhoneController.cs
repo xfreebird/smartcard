@@ -97,6 +97,14 @@ internal sealed class PhoneController : IDisposable
         Panel.Child = null;
     }
 
+    /// <summary>What this Windows needs before a phone can connect at all; nothing on a later Windows.</summary>
+    private static string? SystemNote => Environment.OSVersion.Version switch
+    {
+        { Major: 6, Minor: 1 } => Get("phone_windows7_note"),
+        { Major: 6, Minor: 2 or 3 } => Get("phone_windows8_note"),
+        _ => null
+    };
+
     private string RadioHint => _adapter == LegacyPhoneAdapter.Bled112
         ? T($"Verifică adaptorul BLED112 pe {_port}, driverul și firmware-ul BGAPI 1.x.",
             $"Check the BLED112 on {_port}, its driver and BGAPI 1.x firmware.",
@@ -113,8 +121,10 @@ internal sealed class PhoneController : IDisposable
                 "Keep eSemnBun open on the phone. Pair the phone in Windows first. Windows must be able to see the app’s Bluetooth LE service.",
                 "Оставьте eSemnBun открытым на телефоне. Сначала выполните сопряжение в Windows. Служба Bluetooth LE приложения должна быть видна в Windows.");
 
-    internal static string Stage(PhoneSignerStage? stage) => Get(stage switch
+    internal static string Stage(PhoneSignerStage? stage, TokenFamily? token = null) => Get(stage switch
     {
+        // A token stays plugged in: there is no card to hold to the phone.
+        PhoneSignerStage.WaitingForCard or PhoneSignerStage.Signing when token != null => "phone_stage_token",
         PhoneSignerStage.WaitingForCard => "phone_stage_card",
         PhoneSignerStage.Signing => "phone_stage_signing",
         _ => "phone_stage_approval"
@@ -160,7 +170,9 @@ internal sealed class PhoneController : IDisposable
             var face = new Viewbox
             {
                 Width = 288, HorizontalAlignment = HorizontalAlignment.Center,
-                Opacity = active ? 1 : .55, Child = CardWalletView.IdentityFace(card, label, !active, false)
+                Opacity = active ? 1 : .75, Child = state.Token is { } family
+                    ? CardWalletView.TokenFace(family, LegacyCertificate.OnPhone(summary.Der, family), label, !active, false, 1)
+                    : CardWalletView.IdentityFace(card, label, !active, false)
             };
             if (Current is { } shown)
             {
@@ -214,6 +226,14 @@ internal sealed class PhoneController : IDisposable
         hint.TextAlignment = TextAlignment.Center;
         hint.MaxWidth = 400;
         content.Children.Add(hint);
+        if (SystemNote is { } note && (kind is PhonePanelKind.Intro or PhonePanelKind.NoBluetooth || !Configured))
+        {
+            var system = Ui.Text(note, 13);
+            AutomationProperties.SetAutomationId(system, "PhoneSystemNote");
+            var frame = Ui.Card(system);
+            frame.Margin = new Thickness(0, 14, 0, 0);
+            content.Children.Add(frame);
+        }
         if (Current is { } live)
         {
             var open = Ui.Button(Get("cert_label_certificate_details"), () => Details(live));
@@ -407,8 +427,10 @@ internal sealed class PhoneController : IDisposable
             }
         }
         Fill();
+        var system = Ui.Text(SystemNote ?? "", 13);
+        if (SystemNote == null) system.Visibility = Visibility.Collapsed;
         var body = Ui.Stack(Ui.Text(Get("phone_settings_title"), 20, bold: true), saved,
-            Ui.Text(Get("phone_pin_on_phone"), 13, Ui.Muted), adapter, serial, hint, notice);
+            Ui.Text(Get("phone_pin_on_phone"), 13, Ui.Muted), system, adapter, serial, hint, notice);
         Content(dialog, body, close, apply, pair);
         if (dialog.ShowDialog() == true && _computer != null)
         {

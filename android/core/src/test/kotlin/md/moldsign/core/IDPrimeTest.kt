@@ -21,7 +21,7 @@ class IDPrimeTest {
     private fun service(token: ApduTransport, enabled: () -> Boolean = { true },
                         tsa: TrustServices = OfflineValidatorTest.FakeTsa()) =
         CardSigningService(TransportProvider { token }, MutableStateFlow(ReaderState.NoReader),
-            pades = PadesCmsSigner(tsa), xades = XadesDocumentSigner(tsa), experimentalTokens = enabled
+            pades = PadesCmsSigner(tsa), xades = XadesDocumentSigner(tsa), nativeTokens = enabled, experimentalTokens = { true }
         ).apply { openIDPrime = { IDPrimeCard(it, issuer) } }
 
     @Test fun sharedVectorBindsTheDedicatedPinToTheSelectedKey() {

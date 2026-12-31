@@ -7,9 +7,14 @@ import md.moldsign.core.Sha
 import md.moldsign.core.toHex
 import java.text.DateFormat
 
-/** Human-readable prefix only. Selection and approval use the full DER. */
-internal fun CertificateSummary.tokenFingerprint(): String =
-    der?.let { "SHA-256 ${Sha.sha256(it).toHex().take(16)}" }.orEmpty()
+/** All of a SHA-256 in groups a person can compare. A line breaks only between two groups. */
+internal fun groupedFingerprint(hex: String): String = hex.uppercase().chunked(8).joinToString(" ")
+
+internal val CertificateSummary.sha256Groups: String?
+    get() = der?.let { groupedFingerprint(Sha.sha256(it).toHex()) }
+
+/** For reading only. Selection and approval use the full DER. */
+internal fun CertificateSummary.tokenFingerprint(): String = sha256Groups?.let { "SHA-256 $it" }.orEmpty()
 
 /** Match the picker and the native approval sheet, even for two certificates with the same name. */
 internal fun CertificateSummary.tokenDescription(): String {

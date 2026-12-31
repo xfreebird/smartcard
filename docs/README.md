@@ -12,8 +12,8 @@ offline validation, and a drop-in replica of the MoldSign Server used by msign.g
 |---|---|
 | [15-assistant-shortcuts.md](15-assistant-shortcuts.md) | Android launcher/Assistant shortcuts, Siri file selection, privacy boundaries and device validation |
 | [01-card-protocol.md](01-card-protocol.md) | IAS/ECC mutual auth, SM channel rules, P2=04/Le=00/SSC traps, status-word playbook, Slicing crashes, recapture tools |
-| [epass2003.md](epass2003.md) | Experimental STISC ePass2003 USB signing on five platforms, CLI checks and hardware acceptance |
-| [safenet.md](safenet.md) | Experimental SafeNet eToken 5110 and Fusion USB signing, installed-client options and test plan |
+| [epass2003.md](epass2003.md) | Native STISC ePass2003 USB signing on five platforms, saved PINs, CLI checks and hardware acceptance |
+| [safenet.md](safenet.md) | Native SafeNet IDPrime signing for supported 5110/Fusion profiles, saved PIN roles and separately gated installed clients |
 | [cryptomate64.md](cryptomate64.md) | ACS CryptoMate64 recognition, desktop client requirements and hardware checks |
 | [02-pades-signing.md](02-pades-signing.md) | iText-faithful incremental updates, fixed-width ByteRange, counter-signing via existing AcroForm, CMS with signingCertificateV2+chain+MDQTSA, the BouncyCastle rejection bug, byte-template method |
 | [03-xades-signing.md](03-xades-signing.md) | XAdES-BES/T/C byte-exact structures incl. vendor quirks (id/basename mismatch, duplicated OCSPRef, DN spellings, #WithComments), CRL/OCSP fetching, golden extraction, XMLDSig harness |

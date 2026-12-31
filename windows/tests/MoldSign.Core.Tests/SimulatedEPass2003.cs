@@ -92,15 +92,18 @@ internal sealed class SimulatedEPass2003(TestIdentity identity, EPass2003Cipher 
 
     internal const string Name = "Simulated ePass2003";
     public string ReaderName => Name;
+    public bool IsLocalReader { get; set; }
     public byte[] Atr { get; set; } = cipher == EPass2003Cipher.Aes128
         ? Hex.Decode("3B9F958131FE9F006646530540081871DF000000000053") : EPass2003Card.TdeaAtr.ToArray();
     internal EPass2003Files Objects { get; set; } = new(identity.Certificate, identity.Second?.Certificate);
     internal List<int> ReadOffsets { get; } = [];
+    internal List<ushort> SelectedFiles { get; } = [];
     internal int Transactions { get; private set; }
     internal bool Exclusive { get; private set; }
     internal int Unpowers { get; private set; }
     internal int Calls { get; private set; }
     internal int PinAttempts { get; private set; }
+    internal int PinChallenges { get; private set; }
     internal ushort? SelectedHandle { get; private set; }
     internal int PowerCycles { get; private set; }
     internal bool Disposed { get; private set; }
@@ -109,6 +112,20 @@ internal sealed class SimulatedEPass2003(TestIdentity identity, EPass2003Cipher 
     internal bool TamperMac { get; set; }
     internal string? TamperMacOn { get; set; }
     internal bool Blocked { get; set; }
+
+    // Holder PIN change (TOK-18): remaining budget, fault injection and what reached the token.
+    internal int UserPinRemaining { get; set; } = 3;
+    /// <summary>0x6300 is what a real token answers: refused, with no count.</summary>
+    public ushort WrongPinStatus { get; set; } = 0x63C2;
+    internal ushort? ProbeStatus { get; set; }
+    internal ushort? ChangeStatus { get; set; }
+    internal bool LoseChangeBeforeMutation { get; set; }
+    internal bool LoseChangeAfterMutation { get; set; }
+    internal bool LosePostcheckRead { get; set; }
+    internal string? ExpectedChangePayload { get; set; }
+    internal int ProbeReads { get; private set; }
+    internal int Mutations { get; private set; }
+    internal List<string> ChangeCommands { get; } = [];
 
     public void BeginExclusive(bool required)
     {
@@ -143,7 +160,6 @@ internal sealed class SimulatedEPass2003(TestIdentity identity, EPass2003Cipher 
         Calls++;
         Assert.True(Exclusive);
         Assert.False(Disposed);
-        if (apdu.AsSpan().StartsWith(Hex.Decode("0C820181"))) PinAttempts++;
         switch (_phase)
         {
             case Phase.Probe:
@@ -223,27 +239,47 @@ internal sealed class SimulatedEPass2003(TestIdentity identity, EPass2003Cipher 
                 Assert.Equal(Hex.Decode("2003"), body);
                 _phase = Phase.Reading;
                 return (Hex.Decode("6F2882023800830220038410454E544552534146452D4553504B00008502007F86089090FF96FFFFFFFF"), 0x9000);
-            case (Phase.Reading, "0CA40000", 0):
+            case (Phase.Reading or Phase.Challenge or Phase.Verified, "0CA40000", 0):
                 Assert.Equal(2, body.Length);
+                if (LosePostcheckRead && Mutations > 0) throw new CardException(CardErrorKind.CardNotResponding, "Lost postcheck");
                 var file = BinaryPrimitives.ReadUInt16BigEndian(body);
+                SelectedFiles.Add(file);
+                if (file == 0x9F00 && !Objects.Files.ContainsKey(file)) return ([], 0x6A82);
                 _selected = file == 0x6F01 ? Objects.Directory() : Objects.Files[file];
                 return ([0x6F, 0x16, 0x80, 2, (byte)(_selected.Length >> 8), (byte)_selected.Length,
                          .. Hex.Decode("820201008302"), .. body, .. Hex.Decode("86089096FF96FFFFFFFF")], 0x9000);
-            case (Phase.Reading, var read, > 0 and <= 0x738) when read.StartsWith("0CB0", StringComparison.Ordinal):
+            case (Phase.Reading or Phase.Challenge or Phase.Verified, var read, > 0 and <= 0x738) when read.StartsWith("0CB0", StringComparison.Ordinal):
                 Assert.Empty(body);
                 var offset = Convert.ToInt32(read[4..], 16);
                 ReadOffsets.Add(offset);
                 return (_selected[offset..(offset + le.Value)], 0x9000);
-            case (Phase.Reading, "0C840000", 8):
+            case (Phase.Reading or Phase.Challenge, "0C840000", 8):
                 Assert.Empty(body);
+                PinChallenges++;
                 _phase = Phase.Challenge;
                 return (Hex.Decode("0011223344556677"), 0x9000);
+            case (Phase.Challenge, "0C820181", null) when body.Length == 0:
+                // The no-data remaining probe spends no attempt.
+                ProbeReads++;
+                return ([], ProbeStatus ?? (ushort)(0x63C0 | UserPinRemaining));
+            case (Phase.Verified, "8CE50401", null):
+                Assert.Equal(25, body.Length);
+                ChangeCommands.Add(Hex.Encode(body));
+                if (ChangeStatus is { } refused) return ([], refused);
+                if (LoseChangeBeforeMutation) throw new CardException(CardErrorKind.CardNotResponding, "Lost change");
+                var maximum = Objects.Files[0x9F00][0];
+                if (body[0] != (byte)(maximum << 4 | maximum) ||
+                    ExpectedChangePayload is { } expected && expected != Hex.Encode(body)) return ([], 0x6A80);
+                Mutations++;
+                if (LoseChangeAfterMutation) throw new CardException(CardErrorKind.CardNotResponding, "Lost reply");
+                return ([], 0x9000);
             case (Phase.Challenge, "0C820181", null):
+                PinAttempts++;
                 _phase = Phase.Done;
                 if (LosePinResponse) throw new CardException(CardErrorKind.CardNotResponding, "Lost response");
                 if (Blocked) return ([], 0x6983);
                 // Independent response for the challenge and fictional PIN in spec/vectors/epass2003.json.
-                if (!body.SequenceEqual(Hex.Decode("945DE9F70123B826"))) return ([], 0x63C2);
+                if (!body.SequenceEqual(Hex.Decode("945DE9F70123B826"))) return ([], WrongPinStatus);
                 _phase = Phase.Verified;
                 return ([], 0x9000);
             case (Phase.Verified, "0C2241B8", null):

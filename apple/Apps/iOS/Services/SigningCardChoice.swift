@@ -13,7 +13,6 @@ struct SigningCardChoice: View {
     @State private var showsGuide = false
     @State private var showsReaderGuide = false
     @State private var showsReaderCards = false
-    @State private var changingPINFor: CardSlot?
     private var nfc: Bool {
         #if DEBUG && targetEnvironment(simulator)
         // Present the phone’s default artwork in the offline preview without enabling NFC.
@@ -108,17 +107,9 @@ struct SigningCardChoice: View {
                     }
                 }
             }
-            if readerHero, !model.waitingForHomeCard, let card = model.pinChangeCard {
-                ViewThatFits(in: .horizontal) {
-                    HStack(spacing: 20) { readerActions(card) }
-                    VStack(spacing: 0) { readerActions(card) }
-                }
-            } else {
-                helpButton
-            }
+            helpButton
         }
         .frame(maxWidth: 560)
-        .pinChangeDestination($changingPINFor)
         .sheet(isPresented: $showsGuide) { NFCGuideView() }
         .sheet(isPresented: $showsReaderGuide) { ConnectionGuideView() }
         .sheet(isPresented: $showsReaderCards) {
@@ -133,23 +124,12 @@ struct SigningCardChoice: View {
                         }
                     }.padding(24)
                 }
-                    .navigationTitle(L10n.text(.settings_card_reader)).navigationBarTitleDisplayMode(.inline)
+                    .navigationTitle(L10n.text(.signing_method_reader)).navigationBarTitleDisplayMode(.inline)
                     .toolbar { ToolbarItem(placement: .confirmationAction) {
                         Button(L10n.text(.ui_done)) { showsReaderCards = false }
                     } }
             }.presentationDetents([.medium, .large])
         }
-    }
-
-    @ViewBuilder private func readerActions(_ card: CardSlot) -> some View {
-        Button { changingPINFor = card } label: {
-            Label(L10n.text(.pin_change_title), systemImage: "rectangle.and.pencil.and.ellipsis")
-                .font(.subheadline).frame(minHeight: 44)
-        }
-        .tint(Theme.brand)
-        .disabled(!model.canChangeCardPIN(for: card))
-        .accessibilityIdentifier("reader.changePIN")
-        helpButton
     }
 
     private var helpButton: some View {
@@ -200,7 +180,9 @@ struct CardHelpSection: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 16) {
-            Text(L10n.text(.ui_card_problems))
+            let certificate = forDocument ? model.documentCertificate : model.signingCertificate
+            let token = usesReader && (certificate?.isUSBToken ?? (model.selectedCard?.isToken == true))
+            Text(L10n.text(token ? .token_help_heading : .ui_card_problems))
                 .font(.headline)
                 .accessibilityAddTraits(.isHeader)
                 .accessibilityIdentifier("signing.help.cardProblems")
@@ -208,11 +190,12 @@ struct CardHelpSection: View {
                 .font(.callout)
                 .foregroundStyle(.secondary)
                 .fixedSize(horizontal: false, vertical: true)
-            if (forDocument ? model.documentCertificate : model.signingCertificate) != nil {
+            if certificate != nil {
                 NavigationLink {
                     CardScreen(detailsOnly: true)
                 } label: {
-                    Label(L10n.text(.card_details_title), systemImage: "person.text.rectangle")
+                    Label(L10n.text(token ? .token_details : .card_details_title),
+                          systemImage: token ? "key.horizontal" : "person.text.rectangle")
                         .frame(minHeight: 44)
                 }
                 .buttonStyle(.plain)

@@ -7,15 +7,28 @@ final class PINCoordinator {
     var request: PinRequest?
     private(set) var isObtaining = false
     @ObservationIgnored private let pinDecision = DecisionChannel<(pin: String, remember: Bool)?>()
+    @ObservationIgnored private var generation = UUID()
+    @ObservationIgnored private var credentialID: String?
+    @ObservationIgnored private var protectedLoad: Task<String?, Error>?
 
     func obtain(certID: String?, holder: String, allowRemember: Bool, tokenPIN: USBTokenPIN? = nil,
                 documentNames: [String] = [], origin: String? = nil,
+                usesIDPrimeMPassProvider: Bool = false, identity: PINPromptIdentity? = nil,
                 vault: any PinStoring,
                 attemptsLeft: Int?, present: () -> Void) async -> (pin: String, remember: Bool)? {
         // A browser request may arrive while the manual batch is authorizing. Never replace its continuation.
         guard !isObtaining else { return nil }
+        if usesIDPrimeMPassProvider {
+            #if os(macOS)
+            guard tokenPIN == .safeNetUser else { return nil }
+            #else
+            return nil
+            #endif
+        }
         isObtaining = true
-        defer { isObtaining = false }
+        let current = generation
+        credentialID = certID
+        defer { isObtaining = false; credentialID = nil; protectedLoad = nil }
         let reason: String
         if documentNames.isEmpty {
             reason = L10n.text(.ui_signing_with_certificate_value, holder)
@@ -24,17 +37,29 @@ final class PINCoordinator {
                 : L10n.text(.ui_sign_count_documents, documentNames.count)
             reason = [action, documentNames.joined(separator: ", "), holder].joined(separator: " · ")
         }
-        if tokenPIN == nil, let certID, vault.hasPIN(certID: certID) {
+        let canUseSavedPIN = tokenPIN.map { kind in
+            certID.map { kind.acceptsCredentialID($0, mpass: usesIDPrimeMPassProvider) } == true
+        } ?? true
+        if canUseSavedPIN, let certID, vault.hasPIN(certID: certID) {
             // Cancelling device-owner authentication cancels this batch instead of opening another prompt.
-            guard let stored = try? await vault.load(certID: certID, reason: reason), !Task.isCancelled else { return nil }
+            let purpose = usesIDPrimeMPassProvider ? L10n.text(.token_safenet_mpass_pin_context) : origin
+            let unlockReason = [purpose, reason].compactMap { $0 }.joined(separator: " · ")
+            let loading = Task { try await vault.load(certID: certID, reason: unlockReason) }
+            protectedLoad = loading
+            let value = try? await withTaskCancellationHandler {
+                try await loading.value
+            } onCancel: { loading.cancel() }
+            guard let stored = value, tokenPIN?.accepts(stored) != false, !Task.isCancelled, generation == current else { return nil }
             return (stored, false)
         }
-        return await pinDecision.request(fallback: nil, present: {
+        let entry = await pinDecision.request(fallback: nil, present: {
             request = PinRequest(holder: holder, attemptsLeft: attemptsLeft,
-                                 canRemember: allowRemember,
-                                 documentNames: documentNames, tokenPIN: tokenPIN, origin: origin)
+                                 canRemember: allowRemember && canUseSavedPIN,
+                                 documentNames: documentNames, tokenPIN: tokenPIN, origin: origin,
+                                 usesIDPrimeMPassProvider: usesIDPrimeMPassProvider, identity: identity)
             present()
         }, dismiss: { [weak self] in self?.request = nil })
+        return generation == current && !Task.isCancelled ? entry : nil
     }
 
     func submitPIN(_ pin: String, remember: Bool, for prompt: PinRequest) {
@@ -45,6 +70,18 @@ final class PINCoordinator {
 
     func cancelPIN(for prompt: PinRequest? = nil) {
         if let prompt, request?.id != prompt.id { return }
+        // Closing a sheet after a successful submit is cleanup, not a new revocation.
+        // Explicit deletion uses revoke(), including in the submit-to-resume interval.
+        guard request != nil || protectedLoad != nil else { return }
+        revoke()
+    }
+
+    /// A protected lookup can finish after deletion or cancellation. Revoke its result and
+    /// invalidate the LocalAuthentication task as well as any visible manual prompt.
+    func revoke(certID: String? = nil) {
+        if let certID, credentialID != certID { return }
+        generation = UUID()
+        protectedLoad?.cancel()
         request = nil
         pinDecision.resolve(nil)
     }

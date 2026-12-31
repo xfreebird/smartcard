@@ -77,6 +77,7 @@ class AppShellTest : AppUiTest() {
 
     @Test fun shortcutsUsbAttachAndWidgetDocument() {
         launch(capture = false) { action = UsbManager.ACTION_USB_DEVICE_ATTACHED }.use { scenario ->
+            assertEquals(MainViewModel.SigningMethod.Reader, vm(scenario).signingMethod.value)
             scenario.onActivity {
                 deliver(it, Intent(app, MainActivity::class.java).setAction(AppShortcuts.ACTION))
             }

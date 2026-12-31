@@ -13,7 +13,7 @@ const {sources, assets, products} = references;
 // Official references offered inside each collapsed section.
 const detailLinks = {
  reader: ['asp-reader-program', 'asp-reader-faq', 'pocket', 'bit4id-support', 'evo', 'acr39u', 'acr39u-drivers'],
- tokens: ['stisc-offices', 'epass', 'fusion', 'safenet', 'cryptomate'],
+ tokens: ['stisc-offices', 'epass', 'fusion', 'safenet', 'cryptomate', 'stisc'],
  certificates: [],
  software: ['stisc', 'bit4id-support', 'sac', 'acs-client', 'apple-ccid', 'windows-usb'],
  legacy: ['windows-runtime', 'windows-loader', 'windows-update', 'windows-ble'],
@@ -156,10 +156,12 @@ export default function DevicesGuide({locale = 'en'}) {
 
   <div className={styles.grid}>{products.map(product => <Product key={product.id} product={product} copy={t}/>)}</div>
   <p className={styles.notice} role="note">
-   <Badge status="experimental" copy={t}/>{' '}
+   <Badge status="supported" copy={t}/>{' '}
    <span className={styles.noticeText}>{t.tokenNote}</span>{' '}
    <a href="#token-profiles">{t.tokenLink}</a>
   </p>
+
+  <p className={styles.footnote}>{t.clientNote}</p>
 
   <section className={styles.section} aria-labelledby="drivers">
    <h2 id="drivers">{t.compatibility.title}</h2>

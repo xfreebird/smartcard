@@ -10,6 +10,8 @@ import android.util.Log
 import java.io.ByteArrayOutputStream
 import md.moldsign.core.ApduTransport
 import md.moldsign.core.CardError
+import md.moldsign.core.DiagnosticLog
+import md.moldsign.core.DiagnosticValue
 import md.moldsign.core.TokenFamily
 import md.moldsign.core.TokenRecognizer
 import md.moldsign.core.UnsupportedTokenException
@@ -174,9 +176,16 @@ class CcidTransport internal constructor(
         synchronized(lock) {
             try {
                 val reply = exchange { Ccid.iccPowerOff(SLOT, it) }
-                if (requireConfirmation && (reply.type != Ccid.RDR_TO_PC_SLOT_STATUS || reply.slot != SLOT ||
-                        reply.commandStatus != Ccid.CMD_OK || reply.data.isNotEmpty() ||
-                        (reply.iccStatus != Ccid.ICC_PRESENT_INACTIVE && reply.iccStatus != Ccid.ICC_ABSENT))) {
+                val accepted = reply.type == Ccid.RDR_TO_PC_SLOT_STATUS && reply.slot == SLOT &&
+                    reply.commandStatus == Ccid.CMD_OK && reply.data.isEmpty()
+                val off = reply.iccStatus == Ccid.ICC_PRESENT_INACTIVE || reply.iccStatus == Ccid.ICC_ABSENT
+                if (requireConfirmation && !(accepted && (off ||
+                        (reply.iccStatus == Ccid.ICC_PRESENT_ACTIVE && reply.error == 0 && resetEndsLogin())))) {
+                    // Type, slot, status and length only; the reply carries no card data.
+                    Log.w("MoldSignUsb", "token power-off not confirmed: $reply")
+                    DiagnosticLog.shared.record("reader.power-off.unconfirmed", "type" to DiagnosticValue.int(reply.type),
+                        "status" to DiagnosticValue.int(reply.status), "error" to DiagnosticValue.int(reply.error),
+                        "bytes" to DiagnosticValue.int(reply.data.size))
                     throw CardError.CardNotResponding("Reader did not confirm token power-off")
                 }
             } catch (error: Exception) {
@@ -185,6 +194,20 @@ class CcidTransport internal constructor(
                 clearSession()
             }
         }
+    }
+
+    /**
+     * The ePass2003 (096E:0807) accepts IccPowerOff and still calls its built-in card active, so the answer alone
+     * does not show that the login ended. A new activation does: it resets the card, and a reset clears the security
+     * status (ISO 7816-4). Without the token's own answer to that reset the power-off stays unconfirmed.
+     */
+    private fun resetEndsLogin(): Boolean {
+        val expected = atr
+        val reply = exchange { Ccid.iccPowerOn(SLOT, it, powerSelect) }
+        val reset = reply.type == Ccid.RDR_TO_PC_DATA_BLOCK && reply.slot == SLOT && reply.commandStatus == Ccid.CMD_OK &&
+            reply.data.isNotEmpty() && (expected == null || expected.contentEquals(reply.data))
+        if (reset) runCatching { exchange { Ccid.iccPowerOff(SLOT, it) } }
+        return reset
     }
 
     /** The ATR of the current power-on (the session powers the card on before any APDU). */

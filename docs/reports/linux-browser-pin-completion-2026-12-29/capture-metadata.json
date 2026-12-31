@@ -1,0 +1,24 @@
+{
+  "mode": "synthetic GTK fixtures, no hardware or real Secret Service",
+  "source": "54106f73 plus working changes",
+  "os": "Fedora 44 aarch64",
+  "toolchain": "Swift 6.4.1",
+  "capture": "Xvfb 1440x1100x24, GDK_BACKEND=x11, GSK_RENDERER=cairo; original uncropped root-display images",
+  "inspected": [
+    "native-pin-help-epass-menu-light.png",
+    "native-pin-help-safenet-signature-menu-dark.png",
+    "mpass-sac-manual-pin-light.png"
+  ],
+  "sha256": {
+    "native-pin-help-epass-menu-light.png": "dc52c5a560b59e39bf80182a675094b459e8b019847c6e49204b1ec6b9540ee3",
+    "native-pin-help-safenet-signature-menu-dark.png": "6750ffdc5074e6ca134859d433c0a9c81363b5503c3bd4a5db10dda1b97fb5c7",
+    "mpass-sac-manual-pin-light.png": "42ab099863ffced50124fcf8d55565011ebda8e9b18082941bbf9910862b156a"
+  },
+  "acceptance": "121 affected tests passed; bounded 11-case rerun passed; final production-stylesheet recapture passed exactly 3 tests with zero failures",
+  "superseded_sha256_without_production_stylesheet": {
+    "native-pin-help-epass-menu-light.png": "68c5853c19182318f46b8666392725f92785445a4885673557bc19f9f8906a76",
+    "native-pin-help-safenet-signature-menu-dark.png": "27b41d0888247d0e845cecaa5b6df06b4026c01f4deedc485b47bcace35985cd",
+    "mpass-sac-manual-pin-light.png": "2e12ba10e4e5a391ec4192d59773a58a83c77febd2f1b350e6c13219f80de7ac"
+  },
+  "stylesheet": "Style.css, installed before widget construction in screenshot fixtures as in application startup"
+}

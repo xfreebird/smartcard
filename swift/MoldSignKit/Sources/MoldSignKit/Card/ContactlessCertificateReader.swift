@@ -40,6 +40,9 @@ public enum ContactlessCertificateReader {
     private enum Source { case signing, travelApplication, rediscoveredIAS }
 
     private static func read(using transport: CardTransport, source: Source) throws -> Data {
+        if let family = TokenRecognizer.family(atr: transport.atr) {
+            throw UnsupportedTokenError(family: family)
+        }
         func exchange(_ command: Data) throws -> Data {
             var result = Data()
             var request = command

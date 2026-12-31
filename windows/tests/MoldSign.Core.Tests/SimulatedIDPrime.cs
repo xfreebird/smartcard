@@ -18,7 +18,9 @@ internal sealed class SimulatedIDPrime : ICardTransport
     private byte[]? _pending;
     private bool _application;
     private bool _verified;
+    private bool _sha1;
     public string ReaderName => Name;
+    public bool IsLocalReader { get; set; }
     public byte[] Atr { get; set; }
     public bool UsesT0 { get; init; }
     internal int Case4Continuations { get; private set; }
@@ -39,6 +41,18 @@ internal sealed class SimulatedIDPrime : ICardTransport
     internal bool BadEcho { get; set; }
     internal bool BadSignature { get; set; }
     internal bool RejectKey { get; set; }
+
+    // Holder PIN change (TOK-18): the stored user value, its remaining budget and fault injection.
+    internal string StoredUserPin { get; private set; } = UserPin;
+    internal int UserPinRemaining { get; set; } = 3;
+    internal byte[]? PinInfoReply { get; set; }
+    internal byte[]? ChangeReply { get; set; }
+    internal bool LoseChangeBeforeMutation { get; set; }
+    internal bool LoseChangeAfterMutation { get; set; }
+    internal bool LosePostcheckRead { get; set; }
+    internal int StatusReads { get; private set; }
+    internal int Mutations { get; private set; }
+    internal List<string> ChangeCommands { get; } = [];
 
     internal SimulatedIDPrime(TestIdentity identity, IDPrimeProfile profile = IDPrimeProfile.Md940)
     {
@@ -143,13 +157,38 @@ internal sealed class SimulatedIDPrime : ICardTransport
             Assert.NotNull(_selected);
             return [.. _selected.AsSpan(high << 8 | low, count), 0x90, 0];
         }
+        if (command is [0, 0xCB, 0, 0xFF, 5, ..])
+        {
+            Assert.True(_application);
+            Assert.Equal(Hex.Decode(UsesT0 ? "00CB00FF05A003830111" : "00CB00FF05A00383011100"), command);
+            StatusReads++;
+            if (LosePostcheckRead && Mutations > 0) throw new IOException("Simulated lost postcheck");
+            if (PinInfoReply is { } reply) return reply;
+            byte[] content = [.. Hex.Decode("8301118C04F00000009C04F0000000"), 0xDF, 0x21, 4, (byte)UserPinRemaining, 0xFF, 0xA5, 0x40,
+                .. Hex.Decode("DF2702FFFFDF280110")];
+            return Case4Reply([0xA0, (byte)content.Length, .. content]);
+        }
+        if (command is [0, 0x24, 0, 0x11, 32, ..])
+        {
+            Assert.Equal(37, command.Length);
+            Assert.False(_verified);
+            ChangeCommands.Add(Hex.Encode(command));
+            if (ChangeReply is { } reply) return reply;
+            if (LoseChangeBeforeMutation) throw new IOException("Simulated lost change");
+            if (!command.AsSpan(5, 16).SequenceEqual(Encoding.ASCII.GetBytes(StoredUserPin.PadRight(16, '\0'))))
+                return --UserPinRemaining == 0 ? [0x69, 0x83] : [0x63, (byte)(0xC0 | UserPinRemaining)];
+            StoredUserPin = Encoding.ASCII.GetString(command, 21, 16).TrimEnd('\0');
+            Mutations++;
+            if (LoseChangeAfterMutation) throw new IOException("Simulated lost reply");
+            return [0x90, 0];
+        }
         if (command is [0, 0x20, 0, 0x11 or 0x83, _, ..])
         {
             PinAttempts++;
             PinReference = command[3];
             if (LosePinAnswer) throw new IOException("Simulated disconnect");
             if (Blocked) return [0x69, 0x83];
-            var pin = PinReference == 0x83 ? SignaturePin : UserPin;
+            var pin = PinReference == 0x83 ? SignaturePin : StoredUserPin;
             var expected = _profile == IDPrimeProfile.Md940 ? pin.PadRight(16, '\0') : pin;
             if (command[4] != expected.Length || !command.AsSpan(5).SequenceEqual(Encoding.ASCII.GetBytes(expected)))
                 return [0x63, 0xC2];
@@ -157,14 +196,16 @@ internal sealed class SimulatedIDPrime : ICardTransport
             return [0x90, 0];
         }
         Assert.True(_verified);
-        if (command is [0, 0x22, 0x41, 0xB6, 6, 0x80, 1, 0x42, 0x84, 1, var key])
+        if (command is [0, 0x22, 0x41, 0xB6, 6, 0x80, 1, 0x42 or 0x02, 0x84, 1, var key])
         {
+            _sha1 = command[7] == 0x02;
             if (RejectKey) return [0x69, 0x85];
             SelectedKey = key;
             return [0x90, 0];
         }
         if (command is [0, 0x2A, 0x90, 0xA0, 34, 0x90, 32, ..])
         {
+            Assert.False(_sha1);
             Assert.NotNull(SelectedKey);
             Assert.Equal(UsesT0 ? 39 : 40, command.Length);
             if (!UsesT0) Assert.Equal(32, command[^1]);
@@ -172,6 +213,17 @@ internal sealed class SimulatedIDPrime : ICardTransport
             if (RejectHashLength) return [0x6C, 32];
             _hash = command[7..39];
             if (BadEcho) _hash[0] ^= 1;
+            return Case4Reply(_hash);
+        }
+        if (command is [0, 0x2A, 0x90, 0xA0, 0x25, 0x90, 0x23, ..])
+        {
+            // SHA-1 takes the complete DigestInfo, SHA-256 the bare hash.
+            Assert.True(_sha1);
+            Assert.NotNull(SelectedKey);
+            Assert.Equal(UsesT0 ? 42 : 43, command.Length);
+            if (!UsesT0) Assert.Equal(0x23, command[^1]);
+            HashCommands++;
+            _hash = command[7..42];
             return Case4Reply(_hash);
         }
         if (command is [0, 0x2A, 0x9E, 0x9A, 0])
@@ -186,7 +238,7 @@ internal sealed class SimulatedIDPrime : ICardTransport
                 (IDPrimeProfile.Md930Plus, 0x16, 0x11) => _identity.Second!,
                 _ => throw new InvalidOperationException("Unexpected key or PIN reference"),
             };
-            _remaining = signer.Sign(DigestInfo.ForSha256Hash(_hash));
+            _remaining = signer.Sign(_sha1 ? _hash : DigestInfo.ForSha256Hash(_hash));
             if (BadSignature) _remaining[0] ^= 1;
             return Next();
         }

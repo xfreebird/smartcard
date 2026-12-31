@@ -19,8 +19,13 @@ struct MobileIdentityHome: View {
     @State private var switcherFace: NFCFace?
     @State private var actionWidth: CGFloat?
     @State private var demoSample: MobileDemoCard?
-    @State private var showingDetails = false
-    @State private var source: MobileIdentitySource = .settings
+    /// The sheet and what it opens travel together: a separate flag could present it with the previous source.
+    private struct Details: Identifiable {
+        let id = UUID()
+        let source: MobileIdentitySource
+    }
+    @State private var details: Details?
+    private var showingDetails: Bool { details != nil }
     @State private var visible = false
     @State private var protected = UIApplication.shared.isProtectedDataAvailable
     let nfc: Bool
@@ -44,6 +49,18 @@ struct MobileIdentityHome: View {
         nfc ? model.documentNFCCertificate : readerCard?.certificate
     }
     private var anotherCard: Bool { nfc && model.documentUsesAnotherCard }
+    /// What the saved page in front may show without its card: only the document linked to exactly that certificate.
+    private var savedDocument: MobileIdentityVault.Copy? {
+        guard visible, protected, phase == .active, !model.demoMode, !nfc,
+              case .saved(let cert) = model.homeReaderPage, let account = linkedAccount(cert),
+              let copy = preview.cachedCopy(account: account),
+              copy.certificateDER == nil || copy.certificateDER == cert.der,
+              let holder = cert.subjectSerialNumber, copy.document.personalNumber == holder else { return nil }
+        return copy
+    }
+    private func linkedAccount(_ certificate: SigningService.CertificateSummary) -> String? {
+        preview.accounts.first { preview.index.confirmsLink(account: $0, certificate: certificate.der) }
+    }
     private var unlocked: MobileIdentityVault.Copy? {
         guard visible, protected, phase == .active, !model.demoMode, !anotherCard,
               nfc || readerCard != nil else { return nil }
@@ -59,35 +76,37 @@ struct MobileIdentityHome: View {
             NFCFace(content: .mobile($0, saved: true, sample: sample != nil), portrait: $0.portrait)
         } : nil
         let face = phase == .active ? liveFace : (nfc && eligible ? switcherFace : nil)
-        let details = sample.map { item in
+        let action = sample.map { item in
             MobileIdentityDisclosure(action: .view, enabled: idle && model.canChangeSigningMethod,
                                      width: $actionWidth) { demoSample = item }
         } ?? disclosure(viewing: face != nil || result != nil)
-        ZStack {
+        ZStack(alignment: .top) {
             if nfc {
-                nfcWallet(face: face, sample: sample, details: details)
+                nfcWallet(face: face, sample: sample, details: action)
             }
             // Keep the height stable when toggling methods. A hidden reader
             // can't offer an action or affect the NFC selection.
             CardSelector(size: sizeClass == .compact ? .phone : .large, home: true,
-                         homeDocument: nfc ? nil : document,
-                         homeDetails: nfc ? nil : (savedDetails ?? details))
-                .frame(maxWidth: model.homeReaderPages.count > 1 ? 580 : 400)
-                .padding(.horizontal, sizeClass == .compact && model.homeReaderPages.count <= 1 ? 24 : 0)
+                         homeDocument: nfc ? nil : (savedDocument?.document ?? document),
+                         homeDetails: nfc ? nil : (savedDetails ?? action))
                 .opacity(nfc ? 0 : 1)
                 .allowsHitTesting(!nfc)
                 .accessibilityElement(children: .contain)
                 .accessibilityHidden(nfc)
                 .accessibilityIdentifier("signing.reader.cards")
+                // Shown again after being hidden, the same scroll view stays unavailable to accessibility until
+                // it scrolls. A new one for each method doesn't.
+                .id(nfc)
         }
-        .task(id: !nfc && model.waitingForHomeCard && !model.demoMode ? model.mobileIdentityRevision : nil) {
-            if !nfc && model.waitingForHomeCard && !model.demoMode {
+        // The background clears the index together with the unlocked copies; read it again on return.
+        .task(id: phase == .active && !nfc && model.waitingForHomeCard && !model.demoMode ? model.mobileIdentityRevision : nil) {
+            if phase == .active && !nfc && model.waitingForHomeCard && !model.demoMode {
                 preview.refresh(model.mobileIdentityIndex())
             }
         }
         .sheet(item: $demoSample) { MobileDemoCardSheet(sample: $0) }
-        .sheet(isPresented: $showingDetails) {
-            MobileSettingsSheet(destination: .identity, identitySource: source)
+        .sheet(item: $details) {
+            MobileSettingsSheet(destination: .identity, identitySource: $0.source)
         }
         .onAppear { visible = true }
         .onDisappear { visible = false; switcherFace = nil; preview.cancel() }
@@ -154,13 +173,10 @@ struct MobileIdentityHome: View {
             }
         }
         // Only an exact, previously saved link may open a disconnected document.
-        guard let account = preview.accounts.first(where: {
-            preview.index.confirmsLink(account: $0, certificate: cert.der)
-        }) else { return nil }
-        return MobileIdentityDisclosure(action: .unlock, enabled: idle && protected && model.canChangeSigningMethod,
+        guard let account = linkedAccount(cert) else { return nil }
+        return MobileIdentityDisclosure(action: savedDocument == nil ? .unlock : .view, enabled: idle && protected && model.canChangeSigningMethod,
                                         width: $actionWidth) {
-            source = .saved(account)
-            showingDetails = true
+            self.details = Details(source: .saved(account))
         }
     }
 
@@ -227,11 +243,9 @@ struct MobileIdentityHome: View {
         else { action = .unlock }
         return MobileIdentityDisclosure(action: action, enabled: canOfferDetails, width: $actionWidth) {
             guard eligible else { return }
-            if anotherCard { source = .read(expected: nil) }
-            else if nfc { source = .nfc }
-            else if let card = readerCard { source = .reader(card) }
-            else { return }
-            showingDetails = true
+            if anotherCard { self.details = Details(source: .read(expected: nil)) }
+            else if nfc { self.details = Details(source: .nfc) }
+            else if let card = readerCard { self.details = Details(source: .reader(card)) }
         }
     }
 }

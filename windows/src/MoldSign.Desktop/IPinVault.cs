@@ -1,6 +1,7 @@
 namespace MoldSign.Desktop;
 
-/// <summary>Credential boundary. Implementations decide how OS authentication gates release of a saved PIN.</summary>
+/// <summary>Credential boundary. eIDs retain their SHA-1 account; native tokens use TokenPinIdentity.Account.
+/// Implementations decide how OS authentication gates release of a saved PIN.</summary>
 public interface IPinVault
 {
     void Save(string pin, string certificateSha1);

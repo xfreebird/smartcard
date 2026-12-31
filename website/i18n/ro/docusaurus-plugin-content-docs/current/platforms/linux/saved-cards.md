@@ -18,7 +18,7 @@ Citește și salvează fotografia, gestionează PIN-ul sau șterge un card.
 
 Poți semna fără a scana versoul cardului. Pentru citirea fotografiei și a datelor personale nu ai nevoie de PIN-ul de semnare.
 
-Deschide **Preferințe → Semnare → Carduri salvate**. Alege un card cu care ai semnat sau selectează **Adaugă un card** cu cardul introdus în cititor. Verifică numele și certificatul înainte să continui.
+Deschide **Preferințe → Carduri și dispozitive**. Alege un card cu care ai semnat sau selectează **Adaugă un card** cu cardul introdus în cititor. Verifică numele și certificatul înainte să continui.
 
 <GuideScreenshot src="/img/guide/linux/ro/saved-pins.png" alt="Carduri salvate" caption="Carduri salvate" steps={[{"text": "Alege Vezi detaliile pentru a debloca fotografia salvată.", "x": 18, "y": 28}]} />
 
@@ -47,3 +47,17 @@ Poți debloca o copie fără card. Copiază valorile pe rând sau exportă fotog
 Dacă ștergi PIN-ul salvat, păstrezi cardul și fotografia. Ștergerea copiei salvate elimină fotografia și datele personale. Dacă elimini cardul, ștergi și PIN-ul salvat și toate datele asociate de pe dispozitiv. Documentele semnate și fotografiile exportate rămân unde le-ai salvat.
 
 Deschide meniul cardului preferat și setează-l ca implicit. Dacă portcheiul sistemului este blocat, deblochează-l înainte să salvezi PIN-ul.
+
+### PIN-uri de token USB salvate
+
+Când este disponibilă stocarea protejată, salvarea PIN-ului unui token nativ este opțională și rămâne dezactivată până o alegi. Datele salvate aparțin tokenului, certificatului și rolului PIN exact: **PIN utilizator** și **PIN de semnare** rămân separate chiar dacă valorile coincid. Verifică rolul și certificatul înainte de aprobare. Un PIN separat de semnare permite un document per operație. Gestionează sau șterge PIN-urile tokenurilor din pagina **Tokenuri USB** a setărilor, inclusiv cu tokenul deconectat. Ștergerea unui PIN salvat nu schimbă PIN-ul tokenului.
+
+PIN-ul se salvează în Secret Service doar după o semnătură reușită. Reutilizarea necesită confirmare locală explicită; nu promite o solicitare separată de deblocare a sistemului.
+
+### PIN-uri pentru clienți instalați
+
+Când este disponibilă stocarea protejată, solicitările clienților desktop instalați oferă și ele alegerea de a salva PIN-ul. Acesta se stochează doar după o operație reușită cu semnătură verificată. Înregistrările rămân separate de PIN-urile și rolurile tokenurilor native. Reutilizarea nu omite aprobarea cererii sau accesul protejat. Integrarea SAC MPass candidată nu este încă disponibilă într-o versiune lansată și are propria înregistrare; fiecare autentificare necesită consimțământ nou și acces protejat.
+
+### Schimbă PIN-ul eID
+
+Pentru un eID eligibil aflat într-un cititor conectat la acest dispozitiv, deschide **Opțiuni card → Schimbă PIN-ul** pentru cardul selectat. Acțiunea este disponibilă și din setările sau detaliile sale. Schimbarea PIN-ului tokenurilor nu este disponibilă în eSemnBun.

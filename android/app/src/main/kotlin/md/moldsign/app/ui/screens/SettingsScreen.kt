@@ -24,7 +24,6 @@ import md.moldsign.app.presentation.MainViewModel
 import md.moldsign.app.ui.components.*
 import md.moldsign.app.ui.features.AppearanceSettings
 import md.moldsign.app.ui.features.BrowserSigningSettings
-import md.moldsign.app.ui.features.ExperimentalTokenSettings
 import md.moldsign.app.ui.features.DocumentSettings
 import md.moldsign.app.ui.features.SignatureReasonSettings
 import md.moldsign.app.ui.features.DefaultMethodSettings
@@ -38,6 +37,10 @@ fun SettingsScreen(vm: MainViewModel, enabled: Boolean, page: String, onPageChan
         SavedCardsScreen(vm) { onPageChange("settings") }
         return
     }
+    if (page == "tokens") {
+        UsbTokensScreen(vm, enabled) { onPageChange("settings") }
+        return
+    }
     Column(Modifier.fillMaxSize().testTag("settings.screen"), horizontalAlignment = Alignment.CenterHorizontally) {
         Column(Modifier.widthIn(max = 640.dp).fillMaxWidth().verticalScroll(scroll).padding(24.dp),
             verticalArrangement = Arrangement.spacedBy(24.dp)) {
@@ -47,11 +50,16 @@ fun SettingsScreen(vm: MainViewModel, enabled: Boolean, page: String, onPageChan
                     supportingContent = { Text(stringResource(R.string.demo_mode_description)) },
                     trailingContent = { Switch(checked = vm.demoMode, enabled = enabled, onCheckedChange = onDemoChange) })
             }
-            SettingsSection(stringResource(R.string.settings_signing)) {
+            SettingsSection(stringResource(R.string.settings_card_reader)) {
                 DefaultMethodSettings(vm, enabled)
                 SettingsDivider()
                 ChoiceRow(Icons.Outlined.Badge, stringResource(R.string.home_card_saved_identities_title),
                     onClick = { onPageChange("pins") }, modifier = Modifier.testTag("card.savedPins"))
+                SettingsDivider()
+                ChoiceRow(Icons.Outlined.Usb, stringResource(R.string.token_native_title),
+                    caption = stringResource(R.string.token_settings_detail),
+                    captionAfterTitle = true,
+                    onClick = { onPageChange("tokens") }, modifier = Modifier.testTag("settings.usbTokens"))
                 if (!vm.demoMode) {
                     SettingsDivider()
                     ChoiceRow(Icons.Outlined.Computer, stringResource(R.string.computer_title),
@@ -72,8 +80,6 @@ fun SettingsScreen(vm: MainViewModel, enabled: Boolean, page: String, onPageChan
             SettingsSection(stringResource(R.string.nav_activity)) { DocumentSettings(enabled) }
             SettingsSection(stringResource(R.string.diag_title)) {
                 DiagnosticsSettings(vm, enabled) { onPageChange("report") }
-                SettingsDivider()
-                ExperimentalTokenSettings(vm, enabled && !vm.demoMode)
             }
             SettingsGroup {
                 ChoiceRow(Icons.Outlined.Info, stringResource(R.string.about_title),
@@ -106,7 +112,7 @@ fun SettingsScreen(vm: MainViewModel, enabled: Boolean, page: String, onPageChan
 }
 
 @Composable
-private fun SettingsSection(title: String, content: @Composable ColumnScope.() -> Unit) {
+internal fun SettingsSection(title: String, content: @Composable ColumnScope.() -> Unit) {
     Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
         Text(title, style = MaterialTheme.typography.titleSmall, modifier = Modifier.padding(horizontal = 16.dp))
         SettingsGroup(content)
@@ -127,7 +133,10 @@ internal fun SettingsGroup(content: @Composable ColumnScope.() -> Unit) {
 /** A centred task on a tablet, a dismissible sheet on a phone; neither replaces Settings. */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-internal fun FocusedTaskSheet(title: String, scrollable: Boolean = true, onDismiss: () -> Unit, content: @Composable () -> Unit) {
+internal fun FocusedTaskSheet(title: String, scrollable: Boolean = true, dismissible: Boolean = true, onDismiss: () -> Unit,
+                              content: @Composable () -> Unit) {
+    // A swipe hides the sheet before anyone is asked, so work that must show its result keeps it open.
+    val mayHide by rememberUpdatedState(dismissible)
     val configuration = LocalConfiguration.current
     val body: @Composable () -> Unit = {
         Column(Modifier.fillMaxWidth().heightIn(max = (configuration.screenHeightDp * .85f).dp).testTag("settings.task")) {
@@ -149,6 +158,7 @@ internal fun FocusedTaskSheet(title: String, scrollable: Boolean = true, onDismi
                 color = MaterialTheme.colorScheme.surface) { body() }
         }
     } else {
-        ModalBottomSheet(onDismissRequest = onDismiss, sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)) { body() }
+        ModalBottomSheet(onDismissRequest = onDismiss, sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true,
+            confirmValueChange = { it != SheetValue.Hidden || mayHide })) { body() }
     }
 }

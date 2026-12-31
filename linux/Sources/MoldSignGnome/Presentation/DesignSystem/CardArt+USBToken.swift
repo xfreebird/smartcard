@@ -73,9 +73,23 @@ extension CardArt {
         cairo_fill(cr)
     }
 
+    /// Where the product name ends at the latest and the picture lies, turned corners included. The picture keeps
+    /// clear of the 32-point options button in the corner, the name keeps clear of the picture.
+    static func tokenHeading(width w: Double, token: USBToken) -> (titleEnd: Double, art: ClosedRange<Double>, artWidth: Double) {
+        let artWidth = (w < Double(large.width) ? 0.25 : 0.28) * w
+        var ratio = 40.0 / 108
+        if let key = token.illustration {
+            ratio = Double(cairo_image_surface_get_height(key)) / Double(max(1, cairo_image_surface_get_width(key)))
+        }
+        let half = artWidth / 2 * (cos(.pi / 18) + ratio * sin(.pi / 18))
+        let center = w - w * 0.055 - 40 - half
+        return (center - half - 0.05 * w, (center - half)...(center + half), artWidth)
+    }
+
     static func drawUSBToken(_ cr: OpaquePointer, width w: Double, height h: Double, token: USBToken,
                              face: Face, font: OpaquePointer?) {
         let inset = w * 0.055, usable = w - 2 * inset
+        let heading = tokenHeading(width: w, token: token)
         let pale = RGB(0xC5DAFF)
         cairo_save(cr)
         defer { cairo_restore(cr) }
@@ -115,7 +129,7 @@ extension CardArt {
             defer { g_object_unref(title.raw) }
             var width: Int32 = 0
             pango_layout_get_pixel_size(title, &width, nil)
-            let scale = min(1, 0.48 * w / max(1, Double(width)))
+            let scale = min(1, (heading.titleEnd - inset) / max(1, Double(width)))
             cairo_save(cr)
             cairo_translate(cr, inset, h * 0.178)
             cairo_scale(cr, scale, scale)
@@ -125,17 +139,18 @@ extension CardArt {
             cairo_restore(cr)
         }
         cairo_save(cr)
-        cairo_translate(cr, w * 0.753, h * 0.211)
+        let artworkWidth = heading.artWidth
+        cairo_translate(cr, (heading.art.lowerBound + heading.art.upperBound) / 2, h * 0.25)
         cairo_rotate(cr, -.pi / 18)
         if let key = token.illustration {
             let width = Double(cairo_image_surface_get_width(key)), height = Double(cairo_image_surface_get_height(key))
-            let scale = 0.37 * w / width
+            let scale = artworkWidth / width
             cairo_scale(cr, scale, scale)
             cairo_set_source_surface(cr, key, -width / 2, -height / 2)
             cairo_pattern_set_filter(cairo_get_source(cr), CAIRO_FILTER_BEST)
             cairo_paint(cr)
         } else {
-            cairo_scale(cr, w / 340, w / 340)
+            cairo_scale(cr, artworkWidth / 108, artworkWidth / 108)
             drawUSBGlyph(cr)
         }
         cairo_restore(cr)
@@ -152,7 +167,9 @@ extension CardArt {
                                  letterSpacing: 0, maxWidth: usable, font: font) {
                 defer { g_object_unref(name.raw) }
                 pango_layout_set_wrap(name, PANGO_WRAP_WORD_CHAR)
-                pango_layout_set_height(name, -2)
+                // Pango's negative limit applies to each paragraph. Give a lone
+                // holder two lines, or reserve one each for holder and organization.
+                pango_layout_set_height(name, holder.contains("\n") ? -1 : -2)
                 var nameHeight: Int32 = 0
                 pango_layout_get_pixel_size(name, nil, &nameHeight)
                 let gap = w * 0.011
@@ -168,14 +185,14 @@ extension CardArt {
                      color: .white, maxWidth: w - inset - valueX, font: font)
             }
         } else {
-            let heading = L10n.text(.token_signing_certificates)
+            let caption = L10n.text(.token_signing_certificates)
             let radius = w * 0.034, gap = w * 0.024
             let room = usable - 2 * radius - gap
             let desired = w * 0.0525
-            let natural = measure(cr, heading, size: desired, weight: PANGO_WEIGHT_SEMIBOLD, font: font)
+            let natural = measure(cr, caption, size: desired, weight: PANGO_WEIGHT_SEMIBOLD, font: font)
             let size = desired * min(1, room / max(1, natural.w))
-            let bounds = measure(cr, heading, size: size, weight: PANGO_WEIGHT_SEMIBOLD, font: font)
-            text(cr, heading, x: inset, y: middle - bounds.h / 2, size: size, weight: PANGO_WEIGHT_SEMIBOLD,
+            let bounds = measure(cr, caption, size: size, weight: PANGO_WEIGHT_SEMIBOLD, font: font)
+            text(cr, caption, x: inset, y: middle - bounds.h / 2, size: size, weight: PANGO_WEIGHT_SEMIBOLD,
                  color: .white, maxWidth: room, font: font)
             let badgeX = inset + min(bounds.w, room) + gap + radius
             cairo_set_source_rgba(cr, 1, 1, 1, 0.17)
@@ -207,26 +224,38 @@ extension CardArt {
                  color: .white, maxWidth: w - inset - start, font: font)
             return
         }
-        let busy = face.state == .busy
-        let color = RGB(busy ? 0xFFD16B : 0x65EDBE)
-        cairo_set_source_rgb(cr, color.r, color.g, color.b)
-        cairo_arc(cr, inset + dot, centerY, dot, 0, 2 * .pi)
-        cairo_fill(cr)
-        let status = L10n.text(busy ? .ui_signing : .ui_ready_to_sign)
+        let color: RGB
+        let status: String
+        switch face.state {
+        case .busy: (color, status) = (RGB(0xFFD16B), L10n.text(.ui_signing))
+        case .changingPIN: (color, status) = (RGB(0xFFD16B), L10n.text(.ui_changing_pin))
+        case .reading: (color, status) = (RGB(0xFFD16B), L10n.text(.ui_reading_the_card))
+        case .problem(let message): (color, status) = (RGB(0xFFB8B8), message)
+        case .away(let message): (color, status) = (pale, message)
+        case .saved: (color, status) = (pale, L10n.text(.linux_wallet_saved))
+        default: (color, status) = (RGB(0x65EDBE), L10n.text(.ui_ready_to_sign))
+        }
         let natural = measure(cr, status, size: size, weight: PANGO_WEIGHT_SEMIBOLD, font: font)
         var room = w - inset - start
+        var statusCenter = centerY
         if let until = face.validUntil {
             let full = L10n.text(.ui_valid_until) + " " + until
             let width = measure(cr, full, size: size, weight: PANGO_WEIGHT_NORMAL, font: font).w
             let expiry = width + natural.w + padding <= room ? full : until
             let bounds = measure(cr, expiry, size: size, weight: PANGO_WEIGHT_NORMAL, font: font)
-            text(cr, expiry, x: w - inset - bounds.w, y: centerY - bounds.h / 2, size: size,
+            // Keep both pieces readable when a locale or a narrow wallet needs
+            // more room. Never reduce the status to tiny text to retain one row.
+            let stacked = bounds.w + natural.w + padding > room
+            statusCenter = stacked ? h * 0.83 : centerY
+            let expiryCenter = stacked ? h * 0.94 : centerY
+            text(cr, expiry, x: w - inset - bounds.w, y: expiryCenter - bounds.h / 2, size: size,
                  weight: PANGO_WEIGHT_NORMAL, color: pale, font: font)
-            room -= bounds.w + padding
+            if !stacked { room -= bounds.w + padding }
         }
-        let statusSize = size * min(1, room / max(1, natural.w))
-        let line = measure(cr, status, size: statusSize, weight: PANGO_WEIGHT_SEMIBOLD, font: font)
-        text(cr, status, x: start, y: centerY - line.h / 2, size: statusSize, weight: PANGO_WEIGHT_SEMIBOLD,
+        cairo_set_source_rgb(cr, color.r, color.g, color.b)
+        cairo_arc(cr, inset + dot, statusCenter, dot, 0, 2 * .pi)
+        cairo_fill(cr)
+        text(cr, status, x: start, y: statusCenter - natural.h / 2, size: size, weight: PANGO_WEIGHT_SEMIBOLD,
              color: .white, maxWidth: room, font: font)
     }
 }

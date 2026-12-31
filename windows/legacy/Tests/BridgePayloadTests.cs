@@ -14,6 +14,17 @@ public sealed class BridgePayloadTests
     private static BridgePayload Xml(string body) =>
         BridgePayload.Parse(Encoding.UTF8.GetBytes(body), "text/xml; charset=utf-8");
 
+    [Theory]
+    [InlineData("null")]
+    [InlineData("\"\"")]
+    public void Website_PIN_presence_is_retained_even_when_null_or_empty_without_retaining_its_value(string pin)
+    {
+        var payload = BridgePayload.Parse(Encoding.UTF8.GetBytes("{\"data\":\"AQ==\",\"certificateSha256\":\"" + Fingerprint + "\",\"pin\":" + pin + "}"), "application/json");
+        Assert.True(payload.HasPinField);
+        Assert.False(Json(new { data = "AQ==", certificateSha256 = Fingerprint }).HasPinField);
+        Assert.True(Xml($"<input><data>AQ==</data><certificateSha256>{Fingerprint}</certificateSha256><pin/></input>").HasPinField);
+    }
+
     [Fact]
     public void Only_a_unique_exact_DER_or_full_SHA256_can_select_a_certificate()
     {
@@ -102,7 +113,7 @@ public sealed class BridgePayloadTests
     }
 
     [Fact]
-    public void Explicit_XAdES_SHA1_is_preserved_for_eID_and_rejected_for_USB_before_approval()
+    public void Explicit_XAdES_SHA1_is_preserved_for_eID_and_ePass_but_rejected_for_IDPrime_before_approval()
     {
         using var identity = new TestIdentity();
         using var pki = new FakePki(identity);
@@ -111,6 +122,9 @@ public sealed class BridgePayloadTests
         var service = LegacySigningTests.Service(identity, pki, () => token);
         service.ExperimentalTokens = true;
         var usb = Assert.Single(service.Certificates(SimulatedIDPrime.Name));
+        var epassToken = new SimulatedEPass2003(identity);
+        var epassService = LegacySigningTests.Service(identity, pki, () => epassToken);
+        var epass = Assert.Single(epassService.Certificates(SimulatedEPass2003.Name));
         var json = Json(new { data = "AQ==", certificateSha256 = eid.Sha256, contentType = "Xml", algorithm = "SHA-1" });
         var xml = Xml($"""
             <input><data>AQ==</data><certificateSha256>{eid.Sha256}</certificateSha256>
@@ -121,6 +135,7 @@ public sealed class BridgePayloadTests
             Assert.Equal("SHA-1", request.XadesAlgorithm);
             Assert.Equal(LegacySignatureFormat.XadesT, request.Options.Format);
             Assert.Same(eid, request.Select([eid]));
+            Assert.Same(epass, request.Select([epass]));
             Assert.Throws<InvalidDataException>(() => request.Select([usb]));
             Assert.Throws<InvalidDataException>(() => request.Select([eid, usb]));
         }
@@ -130,7 +145,7 @@ public sealed class BridgePayloadTests
         var pdf = Json(new { data = "AQ==", certificateSha256 = eid.Sha256, contentType = "Pdf", algorithm = "SHA-1" });
         Assert.Equal("SHA-256", pdf.XadesAlgorithm);
         Assert.Same(usb, pdf.Select([usb]));
-        Assert.Equal(0, token.PinAttempts + identity.SignCalls + pki.TimestampRequests);
+        Assert.Equal(0, token.PinAttempts + epassToken.PinAttempts + identity.SignCalls + pki.TimestampRequests);
     }
 
     [Fact]

@@ -71,7 +71,7 @@ public enum DeviceProbe {
         session.lines.append("# summary")
         session.lines.append("atr-match " + confidence)
         let supported = EPass2003Channel.supports(atr: atr) || TokenRecognizer.idPrimeProfile(atr: atr) != nil
-        let signing = supported ? "experimental" : (match == nil ? "not-tested" : "unsupported")
+        let signing = supported ? "supported" : (match == nil ? "not-tested" : "unsupported")
         session.lines.append("token-signing " + signing)
         session.lines.append("applications " + (session.statuses.isEmpty ? "-" : session.statuses.joined(separator: ",")))
         session.lines.append("result " + session.result)

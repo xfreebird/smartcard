@@ -485,6 +485,43 @@ public sealed class PhoneSignerComputerTests : IDisposable
     }
 
     [Fact]
+    public async Task A_token_in_the_phone_is_shown_as_a_token_also_while_away()
+    {
+        await PairedEarlierAsync();   // by a version that did not name the device
+        var computer = await CreateAsync();
+        Assert.Null(await _ui.Run(() => PhonePanelState.From(computer).Token));
+        await _ui.Run(() => computer.SetWanted(true));
+        var (link, phoneLink) = MemoryLink.Pair();
+        var served = new TestPhoneSession(phoneLink, _phone, [_store.Identity()!.PublicKey], _card.Certificate);
+        _central.Offer(link, "phone-1");
+        await Eventually(() => computer.CanSign, "connected");
+        Assert.Null(await _ui.Run(() => computer.Token));
+
+        // The same certificate, now with the device it is on.
+        await served.SendAsync(new PhoneSignerMessage.Identity(_card.Certificate, "Telefonul Anei", true, TokenFamily.EPass2003));
+        await Eventually(() => computer.Token == TokenFamily.EPass2003, "token announced");
+        var panel = await _ui.Run(() => PhonePanelState.From(computer));
+        Assert.Equal((PhonePanelKind.Connected, (TokenFamily?)TokenFamily.EPass2003), (panel.Kind, panel.Token));
+        Assert.Equal("phone_stage_token", PhoneStatusLight.From(panel, PhoneSignerStage.WaitingForCard).TextKey);
+        Assert.Equal("phone_stage_token", PhoneStatusLight.From(panel, PhoneSignerStage.Signing).TextKey);
+        Assert.Equal("phone_stage_approval", PhoneStatusLight.From(panel, PhoneSignerStage.WaitingForApproval).TextKey);
+        // No identity document to preview, and none of the flags of a token in a reader of this computer.
+        Assert.Null(await _ui.Run(() => computer.Preview.Selected));
+        Assert.False(await _ui.Run(() => computer.LiveSession!.SupportsPreview));
+        Assert.False((await _ui.Run(() => computer.Certificate))!.IsUsbToken);
+        Assert.Equal(TokenFamily.EPass2003, _store.Peers[0].Token);
+
+        served.Drop();
+        await Eventually(() => computer.Connection == PhoneConnection.Searching, "disconnected");
+        Assert.Equal(TokenFamily.EPass2003, await _ui.Run(() => PhonePanelState.From(computer).Token));
+        var restarted = await CreateAsync();
+        Assert.Equal(TokenFamily.EPass2003, await _ui.Run(() => PhonePanelState.From(restarted).Token));
+        var id = (await _ui.Run(() => restarted.Certificate))!.Sha1;
+        Assert.True(await _ui.Run(() => restarted.ForgetCard(id)));
+        Assert.Null(await _ui.Run(() => restarted.Token));
+    }
+
+    [Fact]
     public async Task Strangers_are_left_alone_and_broken_links_are_retried_more_slowly()
     {
         await PairedEarlierAsync();
@@ -814,7 +851,7 @@ public sealed class PhoneSignerComputerTests : IDisposable
             Assert.Empty(store.Peers);
             var identity = store.Identity()!;
             Assert.Same(identity, store.Identity());
-            var peer = new PhoneSignerPeer(_phone.Identity.PublicPoint, "Telefonul Anei", DateTimeOffset.FromUnixTimeSeconds(1_800_000_000), _card.Certificate);
+            var peer = new PhoneSignerPeer(_phone.Identity.PublicPoint, "Telefonul Anei", DateTimeOffset.FromUnixTimeSeconds(1_800_000_000), _card.Certificate, TokenFamily.IdPrime);
             store.Save([peer, new PhoneSignerPeer(PhoneSignerEcKey.Create().PublicPoint, "Alt telefon", DateTimeOffset.UtcNow)]);
 
             var reopened = new PhoneSignerFileStore(folder, Flip, Flip);
@@ -824,6 +861,14 @@ public sealed class PhoneSignerComputerTests : IDisposable
             Assert.Equal(peer.Key, reopened.Peers[0].Key);
             Assert.Equal(peer.Certificate, reopened.Peers[0].Certificate);
             Assert.Null(reopened.Peers[1].Certificate);
+            Assert.Equal(TokenFamily.IdPrime, reopened.Peers[0].Token);
+            Assert.Null(reopened.Peers[1].Token);
+            // A family of a later version leaves the phone paired.
+            var saved = Path.Combine(folder, "phones.json");
+            var text = File.ReadAllText(saved);
+            File.WriteAllText(saved, text.Replace("idprime", "future-token"));
+            Assert.Equal((2, (TokenFamily?)null), (reopened.Peers.Count, reopened.Peers[0].Token));
+            File.WriteAllText(saved, text);
             // The key file is what the protector returned, never the key itself.
             Assert.Equal(Flip(identity.Export()), File.ReadAllBytes(Path.Combine(folder, "identity.bin")));
 

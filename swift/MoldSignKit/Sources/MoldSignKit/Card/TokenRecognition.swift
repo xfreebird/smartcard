@@ -1,6 +1,6 @@
 import Foundation
 
-/// USB signing tokens that the vendor suite supports and we recognize by ATR (Phase TOK, experimental).
+/// USB signing tokens that the vendor suite supports and we recognize by ATR.
 ///
 /// Native drivers support the STISC ePass2003 and compatible IDPrime profiles. On desktop,
 /// the installed SafeNet and ACS clients each require separate authorization.
@@ -141,27 +141,26 @@ public enum ExperimentalTokens {
         return flag || environment[environmentVariable] == "1"
     }
 
-    /// Keep the supported USB profile off eID-only paths, including while opted out.
-    /// The experimental switch extends this protection to the other recognized families.
-    public static func refuseRecognizedToken(on transport: CardTransport, enabled: Bool) throws {
-        let atr = transport.atr
-        guard let family = TokenRecognizer.family(atr: atr),
-              enabled || family.usesInstalledClient || EPass2003Channel.supports(atr: atr) || TokenRecognizer.idPrimeProfile(atr: atr) != nil else { return }
+    /// A setting may enable a token driver, never an eID fallback for a recognized token.
+    /// Preserve the existing argument label for callers built against the experimental API.
+    public static func refuseRecognizedToken(on transport: CardTransport, enabled _: Bool) throws {
+        guard let family = TokenRecognizer.family(atr: transport.atr) else { return }
         transport.disconnect()
         throw UnsupportedTokenError(family: family)
     }
 
     /// The CLI `readers` state of a reader that holds a card.
     public static func cardState(atr: Data?, enabled: Bool) -> String {
-        guard enabled, let family = TokenRecognizer.family(atr: atr) else { return "card present" }
+        guard let family = TokenRecognizer.family(atr: atr) else { return "card present" }
         if TokenRecognizer.idPrimeProfile(atr: atr) != nil {
             return "card present — USB token SafeNet IDPrime, try cert --safenet"
         }
+        if EPass2003Channel.supports(atr: atr) { return "card present — USB token Feitian ePass2003, try cert --epass2003" }
+        guard enabled else { return "card present" }
         #if os(macOS) || os(Linux)
         if family == .safeNetJava { return "card present — USB token SafeNet eToken, try cert --safenet-client" }
         if family == .cryptoMate64 { return "card present — USB token ACS CryptoMate64, try cert --cryptomate-client" }
         #endif
-        if EPass2003Channel.supports(atr: atr) { return "card present — USB token Feitian ePass2003, try cert --epass2003" }
         return "card present — USB token \(family.displayName), not supported yet"
     }
 }

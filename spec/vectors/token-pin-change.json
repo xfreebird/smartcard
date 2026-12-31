@@ -1,0 +1,1355 @@
+{
+  "schemaVersion": 1,
+  "notice": "Synthetic pure-contract fixtures only. Application minimum for NEW USB holder PINs is eight ASCII digits; no fixture confirms issued policy, enables production support, accesses a provider or changes a token.",
+  "productionAvailable": false,
+  "applicationNewPINPolicy": {
+    "minimum": 8,
+    "alphabet": "digits",
+    "scope": "newUSBHolderPINsOnly"
+  },
+  "baselines": {
+    "epass": {
+      "target": {
+        "profile": "epass2003-cos400818",
+        "role": "user",
+        "transport": "localReader",
+        "reader": "Fixture reader",
+        "insertion": "fixture-insertion-1",
+        "certificateSHA256": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+        "keyBinding": "fixture-app:key-1:user",
+        "deviceBinding": "fixture-device"
+      },
+      "policy": {
+        "currentMinimum": 4,
+        "currentMaximum": 16,
+        "newMinimum": 8,
+        "newMaximum": 16,
+        "currentAlphabet": "printableASCII",
+        "newAlphabet": "printableASCII",
+        "storedLength": 0
+      },
+      "retries": {
+        "meaning": "remaining",
+        "value": 5,
+        "maximum": 7,
+        "low": false
+      },
+      "evidence": {
+        "policyID": "synthetic-policy-v1",
+        "methodID": "synthetic-method-v1",
+        "statusID": "synthetic-status-v1",
+        "nonConsumingStatus": true,
+        "maximumPreservation": "authoritativeMaximum",
+        "modeIndependentMethod": null
+      },
+      "mode": "notApplicable",
+      "scope": {
+        "kind": "exactDeviceRole",
+        "deviceBinding": "fixture-device",
+        "accountIDs": [
+          "token-v1:epass2003:user:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+        ],
+        "evidenceID": "synthetic-scope-v1",
+        "broaderInvalidationConsented": false
+      }
+    },
+    "md940": {
+      "target": {
+        "profile": "idprime-md940",
+        "role": "user",
+        "transport": "localReader",
+        "reader": "Fixture reader",
+        "insertion": "fixture-insertion-1",
+        "certificateSHA256": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+        "keyBinding": "fixture-app:key-1:user",
+        "deviceBinding": "fixture-device"
+      },
+      "policy": {
+        "currentMinimum": 4,
+        "currentMaximum": 16,
+        "newMinimum": 6,
+        "newMaximum": 16,
+        "currentAlphabet": "digits",
+        "newAlphabet": "digits",
+        "storedLength": 16
+      },
+      "retries": {
+        "meaning": "remaining",
+        "value": 3,
+        "maximum": null,
+        "low": false
+      },
+      "evidence": {
+        "policyID": "synthetic-policy-v1",
+        "methodID": "synthetic-method-v1",
+        "statusID": "synthetic-status-v1",
+        "nonConsumingStatus": true,
+        "maximumPreservation": "methodContract",
+        "modeIndependentMethod": null
+      },
+      "mode": "unlinked",
+      "scope": {
+        "kind": "exactDeviceRole",
+        "deviceBinding": "fixture-device",
+        "accountIDs": [
+          "token-v1:idprime:user:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+        ],
+        "evidenceID": "synthetic-scope-v1",
+        "broaderInvalidationConsented": false
+      }
+    }
+  },
+  "assessments": [
+    {
+      "id": "epass-nondefault-seven-maximum",
+      "base": "epass",
+      "patch": {},
+      "expectedIssues": []
+    },
+    {
+      "id": "md940-method-preserves-undisclosed-maximum",
+      "base": "md940",
+      "patch": {},
+      "expectedIssues": []
+    },
+    {
+      "id": "unsupported-profile",
+      "base": "epass",
+      "patch": {
+        "target.profile": "unsupported"
+      },
+      "expectedIssues": [
+        "unsupportedProfile",
+        "affectedScopeUnproven"
+      ]
+    },
+    {
+      "id": "refuse-role-signature",
+      "base": "epass",
+      "patch": {
+        "target.role": "signature"
+      },
+      "expectedIssues": [
+        "roleNotUser"
+      ]
+    },
+    {
+      "id": "refuse-role-administrator",
+      "base": "epass",
+      "patch": {
+        "target.role": "administrator"
+      },
+      "expectedIssues": [
+        "roleNotUser"
+      ]
+    },
+    {
+      "id": "refuse-role-unknown",
+      "base": "epass",
+      "patch": {
+        "target.role": "unknown"
+      },
+      "expectedIssues": [
+        "roleNotUser"
+      ]
+    },
+    {
+      "id": "refuse-transport-nfc",
+      "base": "epass",
+      "patch": {
+        "target.transport": "nfc"
+      },
+      "expectedIssues": [
+        "transportNotLocal"
+      ]
+    },
+    {
+      "id": "refuse-transport-phone",
+      "base": "epass",
+      "patch": {
+        "target.transport": "phone"
+      },
+      "expectedIssues": [
+        "transportNotLocal"
+      ]
+    },
+    {
+      "id": "refuse-transport-bridge",
+      "base": "epass",
+      "patch": {
+        "target.transport": "bridge"
+      },
+      "expectedIssues": [
+        "transportNotLocal"
+      ]
+    },
+    {
+      "id": "refuse-transport-mcp",
+      "base": "epass",
+      "patch": {
+        "target.transport": "mcp"
+      },
+      "expectedIssues": [
+        "transportNotLocal"
+      ]
+    },
+    {
+      "id": "refuse-transport-unattended",
+      "base": "epass",
+      "patch": {
+        "target.transport": "unattended"
+      },
+      "expectedIssues": [
+        "transportNotLocal"
+      ]
+    },
+    {
+      "id": "refuse-transport-shortcut",
+      "base": "epass",
+      "patch": {
+        "target.transport": "shortcut"
+      },
+      "expectedIssues": [
+        "transportNotLocal"
+      ]
+    },
+    {
+      "id": "unbound-reader",
+      "base": "epass",
+      "patch": {
+        "target.reader": ""
+      },
+      "expectedIssues": [
+        "identityUnbound"
+      ]
+    },
+    {
+      "id": "unbound-insertion",
+      "base": "epass",
+      "patch": {
+        "target.insertion": ""
+      },
+      "expectedIssues": [
+        "identityUnbound"
+      ]
+    },
+    {
+      "id": "unbound-keyBinding",
+      "base": "epass",
+      "patch": {
+        "target.keyBinding": ""
+      },
+      "expectedIssues": [
+        "identityUnbound"
+      ]
+    },
+    {
+      "id": "reject-short-certificate-id",
+      "base": "epass",
+      "patch": {
+        "target.certificateSHA256": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+      },
+      "expectedIssues": [
+        "identityUnbound"
+      ]
+    },
+    {
+      "id": "reject-normalized-certificate-id",
+      "base": "epass",
+      "patch": {
+        "target.certificateSHA256": "AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA"
+      },
+      "expectedIssues": [
+        "identityUnbound"
+      ]
+    },
+    {
+      "id": "issuer-policy-required",
+      "base": "epass",
+      "patch": {
+        "evidence.policyID": ""
+      },
+      "expectedIssues": [
+        "policyEvidenceMissing"
+      ]
+    },
+    {
+      "id": "method-required",
+      "base": "epass",
+      "patch": {
+        "evidence.methodID": ""
+      },
+      "expectedIssues": [
+        "methodEvidenceMissing"
+      ]
+    },
+    {
+      "id": "invalid-profile-policy",
+      "base": "epass",
+      "patch": {
+        "policy.newMinimum": 3
+      },
+      "expectedIssues": [
+        "invalidPolicy"
+      ]
+    },
+    {
+      "id": "unknown-alphabet",
+      "base": "epass",
+      "patch": {
+        "policy.newAlphabet": "unknown"
+      },
+      "expectedIssues": [
+        "invalidPolicy"
+      ]
+    },
+    {
+      "id": "epass-does-not-inherit-idprime-padding",
+      "base": "epass",
+      "patch": {
+        "policy.storedLength": 16
+      },
+      "expectedIssues": [
+        "invalidPolicy"
+      ]
+    },
+    {
+      "id": "md940-padding-required",
+      "base": "md940",
+      "patch": {
+        "policy.storedLength": 0
+      },
+      "expectedIssues": [
+        "invalidPolicy"
+      ]
+    },
+    {
+      "id": "nonconsumption-required",
+      "base": "epass",
+      "patch": {
+        "evidence.nonConsumingStatus": false
+      },
+      "expectedIssues": [
+        "retryMetadataUnsafe"
+      ]
+    },
+    {
+      "id": "status-evidence-required",
+      "base": "epass",
+      "patch": {
+        "evidence.statusID": ""
+      },
+      "expectedIssues": [
+        "retryMetadataUnsafe"
+      ]
+    },
+    {
+      "id": "do-not-reinterpret-unknown",
+      "base": "epass",
+      "patch": {
+        "retries.meaning": "unknown"
+      },
+      "expectedIssues": [
+        "retryMetadataUnsafe",
+        "retryBudgetUnsafe"
+      ]
+    },
+    {
+      "id": "do-not-reinterpret-attemptsUsed",
+      "base": "epass",
+      "patch": {
+        "retries.meaning": "attemptsUsed"
+      },
+      "expectedIssues": [
+        "retryMetadataUnsafe",
+        "retryBudgetUnsafe"
+      ]
+    },
+    {
+      "id": "counter-undisclosed",
+      "base": "epass",
+      "patch": {
+        "retries.value": null
+      },
+      "expectedIssues": [
+        "retryMetadataUnsafe",
+        "retryBudgetUnsafe"
+      ]
+    },
+    {
+      "id": "inconsistent-retry-values",
+      "base": "epass",
+      "patch": {
+        "retries.maximum": 3
+      },
+      "expectedIssues": [
+        "retryMetadataUnsafe",
+        "retryBudgetUnsafe"
+      ]
+    },
+    {
+      "id": "counter-out-of-range",
+      "base": "epass",
+      "patch": {
+        "retries.value": 256
+      },
+      "expectedIssues": [
+        "retryMetadataUnsafe",
+        "retryBudgetUnsafe"
+      ]
+    },
+    {
+      "id": "blocked-or-final-0",
+      "base": "epass",
+      "patch": {
+        "retries.value": 0
+      },
+      "expectedIssues": [
+        "retryBudgetUnsafe"
+      ]
+    },
+    {
+      "id": "blocked-or-final-1",
+      "base": "epass",
+      "patch": {
+        "retries.value": 1
+      },
+      "expectedIssues": [
+        "retryBudgetUnsafe"
+      ]
+    },
+    {
+      "id": "affirmative-low-counter",
+      "base": "epass",
+      "patch": {
+        "retries.low": true
+      },
+      "expectedIssues": [
+        "retryBudgetUnsafe"
+      ]
+    },
+    {
+      "id": "maximum-not-guessed",
+      "base": "epass",
+      "patch": {
+        "retries.maximum": null
+      },
+      "expectedIssues": [
+        "maximumPreservationUnproven"
+      ]
+    },
+    {
+      "id": "preservation-not-guessed",
+      "base": "epass",
+      "patch": {
+        "evidence.maximumPreservation": "unknown"
+      },
+      "expectedIssues": [
+        "maximumPreservationUnproven"
+      ]
+    },
+    {
+      "id": "epass-must-copy-authoritative-maximum",
+      "base": "epass",
+      "patch": {
+        "evidence.maximumPreservation": "methodContract"
+      },
+      "expectedIssues": [
+        "maximumPreservationUnproven"
+      ]
+    },
+    {
+      "id": "md940-mode-unknown",
+      "base": "md940",
+      "patch": {
+        "mode": "unknown"
+      },
+      "expectedIssues": [
+        "modeScopeUnproven"
+      ]
+    },
+    {
+      "id": "md940-mode-linked",
+      "base": "md940",
+      "patch": {
+        "mode": "linked"
+      },
+      "expectedIssues": [
+        "modeScopeUnproven"
+      ]
+    },
+    {
+      "id": "md940-mode-notApplicable",
+      "base": "md940",
+      "patch": {
+        "mode": "notApplicable"
+      },
+      "expectedIssues": [
+        "modeScopeUnproven"
+      ]
+    },
+    {
+      "id": "md940-unknown-mode-explicit-independent-method",
+      "base": "md940",
+      "patch": {
+        "mode": "unknown",
+        "evidence.modeIndependentMethod": {
+          "methodID": "synthetic-method-v1",
+          "evidenceID": "synthetic-mode-independent-v1",
+          "affectsOnlyUser": true,
+          "preservesModeAndPolicies": true
+        }
+      },
+      "expectedIssues": []
+    },
+    {
+      "id": "md940-linked-mode-explicit-independent-method",
+      "base": "md940",
+      "patch": {
+        "mode": "linked",
+        "evidence.modeIndependentMethod": {
+          "methodID": "synthetic-method-v1",
+          "evidenceID": "synthetic-mode-independent-v1",
+          "affectsOnlyUser": true,
+          "preservesModeAndPolicies": true
+        }
+      },
+      "expectedIssues": []
+    },
+    {
+      "id": "incomplete-mode-proof-methodID",
+      "base": "md940",
+      "patch": {
+        "mode": "unknown",
+        "evidence.modeIndependentMethod": {
+          "methodID": "other-method",
+          "evidenceID": "synthetic-mode-independent-v1",
+          "affectsOnlyUser": true,
+          "preservesModeAndPolicies": true
+        }
+      },
+      "expectedIssues": [
+        "modeScopeUnproven"
+      ]
+    },
+    {
+      "id": "incomplete-mode-proof-evidenceID",
+      "base": "md940",
+      "patch": {
+        "mode": "unknown",
+        "evidence.modeIndependentMethod": {
+          "methodID": "synthetic-method-v1",
+          "evidenceID": "",
+          "affectsOnlyUser": true,
+          "preservesModeAndPolicies": true
+        }
+      },
+      "expectedIssues": [
+        "modeScopeUnproven"
+      ]
+    },
+    {
+      "id": "incomplete-mode-proof-affectsOnlyUser",
+      "base": "md940",
+      "patch": {
+        "mode": "unknown",
+        "evidence.modeIndependentMethod": {
+          "methodID": "synthetic-method-v1",
+          "evidenceID": "synthetic-mode-independent-v1",
+          "affectsOnlyUser": false,
+          "preservesModeAndPolicies": true
+        }
+      },
+      "expectedIssues": [
+        "modeScopeUnproven"
+      ]
+    },
+    {
+      "id": "incomplete-mode-proof-preservesModeAndPolicies",
+      "base": "md940",
+      "patch": {
+        "mode": "unknown",
+        "evidence.modeIndependentMethod": {
+          "methodID": "synthetic-method-v1",
+          "evidenceID": "synthetic-mode-independent-v1",
+          "affectsOnlyUser": true,
+          "preservesModeAndPolicies": false
+        }
+      },
+      "expectedIssues": [
+        "modeScopeUnproven"
+      ]
+    },
+    {
+      "id": "epass-mode-not-applicable",
+      "base": "epass",
+      "patch": {
+        "mode": "unknown"
+      },
+      "expectedIssues": [
+        "modeScopeUnproven"
+      ]
+    },
+    {
+      "id": "scope-evidence-required",
+      "base": "epass",
+      "patch": {
+        "scope.evidenceID": ""
+      },
+      "expectedIssues": [
+        "affectedScopeUnproven"
+      ]
+    },
+    {
+      "id": "scope-device-mismatch",
+      "base": "epass",
+      "patch": {
+        "scope.deviceBinding": "other-device"
+      },
+      "expectedIssues": [
+        "affectedScopeUnproven"
+      ]
+    },
+    {
+      "id": "ambiguous-scope-unavailable",
+      "base": "epass",
+      "patch": {
+        "scope.kind": "ambiguous"
+      },
+      "expectedIssues": [
+        "affectedScopeUnproven"
+      ]
+    },
+    {
+      "id": "broader-scope-needs-consent",
+      "base": "epass",
+      "patch": {
+        "scope.kind": "consentedBroader"
+      },
+      "expectedIssues": [
+        "affectedScopeUnproven"
+      ]
+    },
+    {
+      "id": "consented-broader-invalidation-is-explicit",
+      "base": "epass",
+      "patch": {
+        "target.deviceBinding": "",
+        "scope.kind": "consentedBroader",
+        "scope.broaderInvalidationConsented": true,
+        "scope.accountIDs": [
+          "token-v1:epass2003:user:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+          "token-v1:idprime:signature:bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb"
+        ]
+      },
+      "expectedIssues": []
+    },
+    {
+      "id": "broad-scope-does-not-delete-eid-accounts",
+      "base": "epass",
+      "patch": {
+        "scope.kind": "consentedBroader",
+        "scope.broaderInvalidationConsented": true,
+        "scope.accountIDs": [
+          "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+        ]
+      },
+      "expectedIssues": [
+        "affectedScopeUnproven"
+      ]
+    },
+    {
+      "id": "exact-user-scope-cannot-claim-signature-account",
+      "base": "epass",
+      "patch": {
+        "scope.accountIDs": [
+          "token-v1:epass2003:signature:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+        ]
+      },
+      "expectedIssues": [
+        "affectedScopeUnproven"
+      ]
+    },
+    {
+      "id": "issuer-minimum-four-compatible-with-application-eight",
+      "base": "epass",
+      "patch": {
+        "policy.newMinimum": 4
+      },
+      "expectedIssues": []
+    },
+    {
+      "id": "stricter-issuer-minimum-compatible",
+      "base": "epass",
+      "patch": {
+        "policy.newMinimum": 10
+      },
+      "expectedIssues": []
+    },
+    {
+      "id": "issuer-maximum-below-application-minimum",
+      "base": "epass",
+      "patch": {
+        "policy.newMinimum": 4,
+        "policy.newMaximum": 7
+      },
+      "expectedIssues": [
+        "invalidPolicy"
+      ]
+    },
+    {
+      "id": "md940-maximum-below-application-minimum",
+      "base": "md940",
+      "patch": {
+        "policy.newMinimum": 4,
+        "policy.newMaximum": 7
+      },
+      "expectedIssues": [
+        "invalidPolicy"
+      ]
+    }
+  ],
+  "inputs": [
+    {
+      "id": "current-ascii-with-spaces-retained",
+      "base": "epass",
+      "patch": {},
+      "current": "Old pin 1",
+      "new": "24680246",
+      "confirmation": "24680246",
+      "expectedIssue": null
+    },
+    {
+      "id": "old-representation-bounds-separate",
+      "base": "epass",
+      "patch": {},
+      "current": "Ab12",
+      "new": "24680246",
+      "confirmation": "24680246",
+      "expectedIssue": null
+    },
+    {
+      "id": "numeric-md940",
+      "base": "md940",
+      "patch": {},
+      "current": "1357",
+      "new": "24680246",
+      "confirmation": "24680246",
+      "expectedIssue": null
+    },
+    {
+      "id": "no-unicode-digit-normalization",
+      "base": "md940",
+      "patch": {},
+      "current": "１３５７",
+      "new": "24680246",
+      "confirmation": "24680246",
+      "expectedIssue": "currentFormat"
+    },
+    {
+      "id": "no-new-unicode-digit-normalization",
+      "base": "md940",
+      "patch": {},
+      "current": "1357",
+      "new": "２４６８０２４６",
+      "confirmation": "２４６８０２４６",
+      "expectedIssue": "newFormat"
+    },
+    {
+      "id": "no-trimming",
+      "base": "md940",
+      "patch": {},
+      "current": "1357",
+      "new": "24680246 ",
+      "confirmation": "24680246 ",
+      "expectedIssue": "newFormat"
+    },
+    {
+      "id": "new-too-short",
+      "base": "epass",
+      "patch": {},
+      "current": "Old pin 1",
+      "new": "2468024",
+      "confirmation": "2468024",
+      "expectedIssue": "newFormat"
+    },
+    {
+      "id": "new-too-long",
+      "base": "epass",
+      "patch": {},
+      "current": "Old pin 1",
+      "new": "24680246246802468",
+      "confirmation": "24680246246802468",
+      "expectedIssue": "newFormat"
+    },
+    {
+      "id": "no-unicode-transliteration",
+      "base": "epass",
+      "patch": {},
+      "current": "Old pin 1",
+      "new": "Néw pin 2",
+      "confirmation": "Néw pin 2",
+      "expectedIssue": "newFormat"
+    },
+    {
+      "id": "old-too-short",
+      "base": "epass",
+      "patch": {},
+      "current": "Ab1",
+      "new": "24680246",
+      "confirmation": "24680246",
+      "expectedIssue": "currentFormat"
+    },
+    {
+      "id": "confirm-exact",
+      "base": "epass",
+      "patch": {},
+      "current": "Old pin 1",
+      "new": "24680246",
+      "confirmation": "24680247",
+      "expectedIssue": "confirmationMismatch"
+    },
+    {
+      "id": "must-change-value",
+      "base": "epass",
+      "patch": {},
+      "current": "24680246",
+      "new": "24680246",
+      "confirmation": "24680246",
+      "expectedIssue": "sameAsCurrent"
+    },
+    {
+      "id": "invalid-policy",
+      "base": "epass",
+      "patch": {
+        "policy.newMinimum": 0
+      },
+      "current": "Old pin 1",
+      "new": "24680246",
+      "confirmation": "24680246",
+      "expectedIssue": "invalidPolicy"
+    },
+    {
+      "id": "invalid-padding",
+      "base": "md940",
+      "patch": {
+        "policy.storedLength": 8
+      },
+      "current": "1357",
+      "new": "24680246",
+      "confirmation": "24680246",
+      "expectedIssue": "invalidPolicy"
+    },
+    {
+      "id": "issuer-minimum-four-still-needs-application-eight",
+      "base": "epass",
+      "patch": {
+        "policy.newMinimum": 4
+      },
+      "current": "Ab12",
+      "new": "2468024",
+      "confirmation": "2468024",
+      "expectedIssue": "newFormat"
+    },
+    {
+      "id": "issuer-minimum-four-allows-application-eight",
+      "base": "epass",
+      "patch": {
+        "policy.newMinimum": 4
+      },
+      "current": "Ab12",
+      "new": "24680246",
+      "confirmation": "24680246",
+      "expectedIssue": null
+    },
+    {
+      "id": "md940-existing-four-digit-current-remains-valid",
+      "base": "md940",
+      "patch": {},
+      "current": "1357",
+      "new": "24680246",
+      "confirmation": "24680246",
+      "expectedIssue": null
+    },
+    {
+      "id": "md940-issued-six-does-not-allow-new-seven",
+      "base": "md940",
+      "patch": {},
+      "current": "1357",
+      "new": "2468024",
+      "confirmation": "2468024",
+      "expectedIssue": "newFormat"
+    },
+    {
+      "id": "new-printable-ascii-letters-rejected",
+      "base": "epass",
+      "patch": {},
+      "current": "Ab12",
+      "new": "Abcd2468",
+      "confirmation": "Abcd2468",
+      "expectedIssue": "newFormat"
+    },
+    {
+      "id": "new-printable-ascii-space-rejected",
+      "base": "epass",
+      "patch": {},
+      "current": "Ab12",
+      "new": "2468 246",
+      "confirmation": "2468 246",
+      "expectedIssue": "newFormat"
+    },
+    {
+      "id": "new-ascii-leading-zero-preserved",
+      "base": "epass",
+      "patch": {},
+      "current": "Ab12",
+      "new": "02468024",
+      "confirmation": "02468024",
+      "expectedIssue": null
+    },
+    {
+      "id": "new-maximum-sixteen-accepted",
+      "base": "epass",
+      "patch": {},
+      "current": "Ab12",
+      "new": "2468024624680246",
+      "confirmation": "2468024624680246",
+      "expectedIssue": null
+    },
+    {
+      "id": "current-maximum-sixteen-accepted",
+      "base": "epass",
+      "patch": {},
+      "current": "Old ascii pin 12",
+      "new": "24680246",
+      "confirmation": "24680246",
+      "expectedIssue": null
+    },
+    {
+      "id": "current-issued-maximum-preserved",
+      "base": "epass",
+      "patch": {
+        "policy.currentMaximum": 6
+      },
+      "current": "OldPin1",
+      "new": "24680246",
+      "confirmation": "24680246",
+      "expectedIssue": "currentFormat"
+    },
+    {
+      "id": "stricter-issuer-minimum-not-lowered",
+      "base": "epass",
+      "patch": {
+        "policy.newMinimum": 10
+      },
+      "current": "Ab12",
+      "new": "24680246",
+      "confirmation": "24680246",
+      "expectedIssue": "newFormat"
+    },
+    {
+      "id": "stricter-issuer-minimum-accepted",
+      "base": "epass",
+      "patch": {
+        "policy.newMinimum": 10
+      },
+      "current": "Ab12",
+      "new": "2468024624",
+      "confirmation": "2468024624",
+      "expectedIssue": null
+    },
+    {
+      "id": "issuer-new-maximum-not-raised",
+      "base": "epass",
+      "patch": {
+        "policy.newMaximum": 8
+      },
+      "current": "Ab12",
+      "new": "246802462",
+      "confirmation": "246802462",
+      "expectedIssue": "newFormat"
+    },
+    {
+      "id": "issuer-new-maximum-eight-accepted",
+      "base": "epass",
+      "patch": {
+        "policy.newMaximum": 8
+      },
+      "current": "Ab12",
+      "new": "24680246",
+      "confirmation": "24680246",
+      "expectedIssue": null
+    },
+    {
+      "id": "incompatible-issued-maximum-refused",
+      "base": "epass",
+      "patch": {
+        "policy.newMinimum": 4,
+        "policy.newMaximum": 7
+      },
+      "current": "Ab12",
+      "new": "24680246",
+      "confirmation": "24680246",
+      "expectedIssue": "invalidPolicy"
+    },
+    {
+      "id": "incompatible-md940-maximum-refused",
+      "base": "md940",
+      "patch": {
+        "policy.newMinimum": 4,
+        "policy.newMaximum": 7
+      },
+      "current": "1357",
+      "new": "24680246",
+      "confirmation": "24680246",
+      "expectedIssue": "invalidPolicy"
+    }
+  ],
+  "outcomes": [
+    {
+      "id": "no-secret",
+      "stage": "beforeSecret",
+      "reply": "none",
+      "trusted": false,
+      "refusalProvesNoMutation": false,
+      "remaining": null,
+      "postcheckUnavailable": false,
+      "expected": {
+        "kind": "notStarted",
+        "remaining": null,
+        "mayHaveChanged": false,
+        "vaultImpact": "keep"
+      }
+    },
+    {
+      "id": "cancel-before-secret",
+      "stage": "beforeSecret",
+      "reply": "cancelled",
+      "trusted": false,
+      "refusalProvesNoMutation": false,
+      "remaining": null,
+      "postcheckUnavailable": false,
+      "expected": {
+        "kind": "cancelledBeforeSecret",
+        "remaining": null,
+        "mayHaveChanged": false,
+        "vaultImpact": "keep"
+      }
+    },
+    {
+      "id": "auth-success-then-stop",
+      "stage": "authenticationDispatched",
+      "reply": "success",
+      "trusted": true,
+      "refusalProvesNoMutation": false,
+      "remaining": null,
+      "postcheckUnavailable": false,
+      "expected": {
+        "kind": "stoppedBeforeChange",
+        "remaining": null,
+        "mayHaveChanged": false,
+        "vaultImpact": "keep"
+      }
+    },
+    {
+      "id": "wrong-current-disclosed",
+      "stage": "authenticationDispatched",
+      "reply": "wrongCurrent",
+      "trusted": true,
+      "refusalProvesNoMutation": false,
+      "remaining": 4,
+      "postcheckUnavailable": false,
+      "expected": {
+        "kind": "wrongCurrent",
+        "remaining": 4,
+        "mayHaveChanged": false,
+        "vaultImpact": "invalidateAffected"
+      }
+    },
+    {
+      "id": "wrong-current-counter-invalid",
+      "stage": "authenticationDispatched",
+      "reply": "wrongCurrent",
+      "trusted": true,
+      "refusalProvesNoMutation": false,
+      "remaining": -1,
+      "postcheckUnavailable": false,
+      "expected": {
+        "kind": "wrongCurrent",
+        "remaining": null,
+        "mayHaveChanged": false,
+        "vaultImpact": "invalidateAffected"
+      }
+    },
+    {
+      "id": "wrong-current-exhausted",
+      "stage": "authenticationDispatched",
+      "reply": "wrongCurrent",
+      "trusted": true,
+      "refusalProvesNoMutation": false,
+      "remaining": 0,
+      "postcheckUnavailable": false,
+      "expected": {
+        "kind": "blocked",
+        "remaining": 0,
+        "mayHaveChanged": false,
+        "vaultImpact": "invalidateAffected"
+      }
+    },
+    {
+      "id": "auth-connection-lost",
+      "stage": "authenticationDispatched",
+      "reply": "transportFailure",
+      "trusted": false,
+      "refusalProvesNoMutation": false,
+      "remaining": null,
+      "postcheckUnavailable": false,
+      "expected": {
+        "kind": "authenticationUnknown",
+        "remaining": null,
+        "mayHaveChanged": false,
+        "vaultImpact": "invalidateAffected"
+      }
+    },
+    {
+      "id": "auth-cancel-after-dispatch",
+      "stage": "authenticationDispatched",
+      "reply": "cancelled",
+      "trusted": true,
+      "refusalProvesNoMutation": false,
+      "remaining": null,
+      "postcheckUnavailable": false,
+      "expected": {
+        "kind": "authenticationUnknown",
+        "remaining": null,
+        "mayHaveChanged": false,
+        "vaultImpact": "invalidateAffected"
+      }
+    },
+    {
+      "id": "untrusted-auth-success",
+      "stage": "authenticationDispatched",
+      "reply": "success",
+      "trusted": false,
+      "refusalProvesNoMutation": false,
+      "remaining": null,
+      "postcheckUnavailable": false,
+      "expected": {
+        "kind": "authenticationUnknown",
+        "remaining": null,
+        "mayHaveChanged": false,
+        "vaultImpact": "invalidateAffected"
+      }
+    },
+    {
+      "id": "auth-confirmed-cancel",
+      "stage": "authenticationConfirmed",
+      "reply": "cancelled",
+      "trusted": false,
+      "refusalProvesNoMutation": false,
+      "remaining": null,
+      "postcheckUnavailable": false,
+      "expected": {
+        "kind": "stoppedBeforeChange",
+        "remaining": null,
+        "mayHaveChanged": false,
+        "vaultImpact": "keep"
+      }
+    },
+    {
+      "id": "change-success",
+      "stage": "changeDispatched",
+      "reply": "success",
+      "trusted": true,
+      "refusalProvesNoMutation": false,
+      "remaining": null,
+      "postcheckUnavailable": false,
+      "expected": {
+        "kind": "changed",
+        "remaining": null,
+        "mayHaveChanged": true,
+        "vaultImpact": "invalidateAffected"
+      }
+    },
+    {
+      "id": "change-loss",
+      "stage": "changeDispatched",
+      "reply": "transportFailure",
+      "trusted": false,
+      "refusalProvesNoMutation": false,
+      "remaining": null,
+      "postcheckUnavailable": false,
+      "expected": {
+        "kind": "changeOutcomeUnknown",
+        "remaining": null,
+        "mayHaveChanged": true,
+        "vaultImpact": "invalidateAffected"
+      }
+    },
+    {
+      "id": "change-cancel-is-not-rollback",
+      "stage": "changeDispatched",
+      "reply": "cancelled",
+      "trusted": true,
+      "refusalProvesNoMutation": false,
+      "remaining": null,
+      "postcheckUnavailable": false,
+      "expected": {
+        "kind": "changeOutcomeUnknown",
+        "remaining": null,
+        "mayHaveChanged": true,
+        "vaultImpact": "invalidateAffected"
+      }
+    },
+    {
+      "id": "wrong-current-after-write-not-proven-unchanged",
+      "stage": "changeDispatched",
+      "reply": "wrongCurrent",
+      "trusted": true,
+      "refusalProvesNoMutation": false,
+      "remaining": 3,
+      "postcheckUnavailable": false,
+      "expected": {
+        "kind": "changeOutcomeUnknown",
+        "remaining": null,
+        "mayHaveChanged": true,
+        "vaultImpact": "invalidateAffected"
+      }
+    },
+    {
+      "id": "documented-wrong-current-refusal",
+      "stage": "changeDispatched",
+      "reply": "wrongCurrent",
+      "trusted": true,
+      "refusalProvesNoMutation": true,
+      "remaining": 3,
+      "postcheckUnavailable": false,
+      "expected": {
+        "kind": "wrongCurrent",
+        "remaining": 3,
+        "mayHaveChanged": false,
+        "vaultImpact": "invalidateAffected"
+      }
+    },
+    {
+      "id": "policy-refusal-not-proven-unchanged",
+      "stage": "changeDispatched",
+      "reply": "policyRefused",
+      "trusted": true,
+      "refusalProvesNoMutation": false,
+      "remaining": null,
+      "postcheckUnavailable": false,
+      "expected": {
+        "kind": "changeOutcomeUnknown",
+        "remaining": null,
+        "mayHaveChanged": true,
+        "vaultImpact": "invalidateAffected"
+      }
+    },
+    {
+      "id": "documented-policy-refusal",
+      "stage": "changeDispatched",
+      "reply": "policyRefused",
+      "trusted": true,
+      "refusalProvesNoMutation": true,
+      "remaining": null,
+      "postcheckUnavailable": false,
+      "expected": {
+        "kind": "policyRefusedUnchanged",
+        "remaining": null,
+        "mayHaveChanged": false,
+        "vaultImpact": "keep"
+      }
+    },
+    {
+      "id": "documented-blocked-refusal",
+      "stage": "changeDispatched",
+      "reply": "blocked",
+      "trusted": true,
+      "refusalProvesNoMutation": true,
+      "remaining": null,
+      "postcheckUnavailable": false,
+      "expected": {
+        "kind": "blocked",
+        "remaining": 0,
+        "mayHaveChanged": false,
+        "vaultImpact": "invalidateAffected"
+      }
+    },
+    {
+      "id": "untrusted-refusal",
+      "stage": "changeDispatched",
+      "reply": "policyRefused",
+      "trusted": false,
+      "refusalProvesNoMutation": true,
+      "remaining": null,
+      "postcheckUnavailable": false,
+      "expected": {
+        "kind": "changeOutcomeUnknown",
+        "remaining": null,
+        "mayHaveChanged": true,
+        "vaultImpact": "invalidateAffected"
+      }
+    },
+    {
+      "id": "unmapped-refusal",
+      "stage": "changeDispatched",
+      "reply": "otherRefusal",
+      "trusted": true,
+      "refusalProvesNoMutation": true,
+      "remaining": null,
+      "postcheckUnavailable": false,
+      "expected": {
+        "kind": "changeOutcomeUnknown",
+        "remaining": null,
+        "mayHaveChanged": true,
+        "vaultImpact": "invalidateAffected"
+      }
+    },
+    {
+      "id": "success-survives-cancel",
+      "stage": "changeConfirmed",
+      "reply": "cancelled",
+      "trusted": false,
+      "refusalProvesNoMutation": false,
+      "remaining": null,
+      "postcheckUnavailable": false,
+      "expected": {
+        "kind": "changed",
+        "remaining": null,
+        "mayHaveChanged": true,
+        "vaultImpact": "invalidateAffected"
+      }
+    },
+    {
+      "id": "success-survives-postcheck-loss",
+      "stage": "changeConfirmed",
+      "reply": "transportFailure",
+      "trusted": false,
+      "refusalProvesNoMutation": false,
+      "remaining": null,
+      "postcheckUnavailable": true,
+      "expected": {
+        "kind": "changedPostcheckUnavailable",
+        "remaining": null,
+        "mayHaveChanged": true,
+        "vaultImpact": "invalidateAffected"
+      }
+    },
+    {
+      "id": "success-reply-with-postcheck-loss",
+      "stage": "changeDispatched",
+      "reply": "success",
+      "trusted": true,
+      "refusalProvesNoMutation": false,
+      "remaining": null,
+      "postcheckUnavailable": true,
+      "expected": {
+        "kind": "changedPostcheckUnavailable",
+        "remaining": null,
+        "mayHaveChanged": true,
+        "vaultImpact": "invalidateAffected"
+      }
+    }
+  ]
+}

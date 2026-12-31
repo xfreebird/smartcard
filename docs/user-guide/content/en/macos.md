@@ -13,11 +13,17 @@ macOS 15+. To sign, use your eID and its signing PIN. A saved photo is optional.
 
 Install eSemnBun from the Mac App Store or open the [DMG](/downloads/), drag eSemnBun to Applications and open the installed copy. Both editions include MCP. For terminal commands, install the [separate CLI](./macos-cli.md).
 
-To sign, you need macOS 15 or later, a supported electronic ID and its signing PIN. For **Card reader**, connect a compatible USB reader to your Mac, using a USB-C adapter if needed. For **Phone**, pair a phone that can use your card over NFC or a compatible reader.
+To sign, you need macOS 15 or later, a supported electronic ID and its signing PIN. For **Card reader or USB token**, connect a compatible USB reader to your Mac, using a USB-C adapter if needed. For **Phone**, pair a phone that can use your card over NFC or a compatible reader.
 
 Both the Mac App Store and standalone editions detect compatible USB readers and inserted cards while eSemnBun is running. The Mac App Store edition also supports compatible websites in an external browser; using the built-in Browser is optional.
 
 <GuideScreenshot src="/img/guide/macos/en/connect.png" alt="Install and connect your reader" steps={[{"x": 5, "y": 12, "text": "Open Sign in the sidebar."}, {"x": 59, "y": 26, "text": "Connect the USB reader. This empty state changes when the reader is detected."}]} />
+
+### USB tokens in 0.2.28
+
+Compatible native ePass2003 and SafeNet eToken IDPrime profiles, including compatible Fusion devices, can sign directly. Check the [profiles and limits](/devices/); a model name alone does not establish support. In **Sign**, choose **Card reader or USB token**, connect the token and select its exact signing certificate before continuing.
+
+If **Phone** is selected, switch to **Card reader or USB token** for a token connected to this computer. Keep the token connected until signing finishes.
 
 ## Insert the card
 
@@ -27,7 +33,7 @@ The certificate is read without a PIN. Wait for the holder and expiry before sta
 
 ## Choose the identity and inspect its certificate
 
-Check the name and certificate of the card selected for signing. The card shows a silhouette until you read or unlock its photo. Open **Settings → Saved cards** to inspect another card without changing the signer. To refresh the reader, use the control at the top right or the card’s context menu after the current operation finishes.
+Check the name and certificate of the card selected for signing. The card shows a silhouette until you read or unlock its photo. Open **Settings → Cards & tokens → Connected devices** to inspect another card or token without changing the signer. To refresh the reader, use the control at the top right or the card’s context menu after the current operation finishes.
 
 <GuideScreenshot src="/img/guide/macos/en/cards-current.png" alt="Open Card in the sidebar to inspect the holder and signing certificate." steps={[{"text": "Open Card in the sidebar to inspect the holder and signing certificate.", "x": 10, "y": 31}, {"text": "Expand Signing certificate to check its expiry.", "x": 63, "y": 22}]} />
 
@@ -157,19 +163,25 @@ Navigate to the service’s electronic-ID login/signing action. Read the request
 
 <GuideScreenshot src="/img/guide/macos/en/consent.png" alt="Check every website signing request" steps={[{"x": 51, "y": 20, "text": "Confirm the exact requesting site."}, {"x": 49, "y": 54, "text": "Scroll through all documents and confirm the selected card and format."}, {"x": 81, "y": 92, "text": "Choose Sign only for the expected request, or Refuse to cancel it."}]} />
 
+### USB token PIN saving
+
+In the candidate apps on supported platforms, the app’s PIN prompt for native ePass2003 browser requests offers optional saving whenever protected storage is available, just as PDF signing does. Each USB website request still needs fresh consent and protected retrieval of a saved PIN. The app stores a newly entered browser PIN only after the matching operation succeeds and its signature is verified. This expanded saving flow in the browser remains pending focused acceptance.
+
+The desktop SafeNet MPass route remains a release-gated candidate. With protected storage available, optional PIN saving uses a separate entry from native PDF PINs and roles, only after a successful operation whose signature eSemnBun verifies. Every sign-in still requires fresh consent and protected retrieval. Compatible SAC remains a separate installation and explicit opt-in. iOS and Android cannot use this desktop integration.
+
 ## Set language, appearance and system discovery
 
 In **Settings → General**, turn on **Demo mode** and confirm to try fictional cards and sample documents. The results are simulations and do not count as valid signatures. Turn it off before signing with your own card. You can also change the app language and appearance here.
 
-Under **Signing**, choose **Card reader** or **Phone** next to **Cards and readers**. Open **Cards and readers** to use the same switch and check the connection. If you choose **Phone** before pairing a phone, this window opens automatically so you can connect one.
+Open **Settings → Cards & tokens**. Choose **Connected devices** to view a card or token, save its PIN or pair a phone. **USB tokens** manages token support and saved token PINs. **Saved ID cards** contains the ID cards stored on this Mac; use **Add ID card** to register one.
 
 In **Settings → Stamp**, you can also turn on **Show stamp when signing on websites**. Websites use the standard signing reason.
 
 For Spotlight/Siri discovery, enable Find signed documents in Siri and Spotlight. Only readable app-owned signed PDF/XML filenames and dates are exposed. Document bodies, certificate identities and PINs are not indexed. In standalone macOS this excludes arbitrary files beside your originals; only eligible app-owned imports qualify. Disable discovery to remove this index.
 
-<GuideScreenshot src="/img/guide/macos/en/settings.png" alt="General settings" caption="General settings" steps={[{"text": "Open Cards and readers to check your connection.", "x": 14, "y": 15}]} />
+<GuideScreenshot src="/img/guide/macos/en/settings.png" alt="General settings" caption="Earlier General settings layout" steps={[{"text": "Choose the language and appearance in General.", "x": 92, "y": 34.6}]} />
 
-Select a card in [**Settings → Saved cards**](./macos/saved-cards.md) to review its certificate, add a photo or manage the stored PIN. You can skip the photo and sign right away.
+Select a card in [**Settings → Cards & tokens → Saved ID cards**](./macos/saved-cards.md) to review its certificate, add a photo or manage its saved details. To view a connected card or token, save a PIN or pair a phone, open **Connected devices** in the same tab.
 
 ### Use a custom stamp
 
@@ -179,11 +191,17 @@ Open the **Stamp** section of settings. Choose the coat of arms, no picture or a
 
 ### Check a reader
 
-In **Diagnostics**, use the device report to check a reader without entering a PIN. Experimental USB token recognition helps identify devices. Detecting a token does not enable signing with it. Review the report before sharing it.
+In **Diagnostics**, use the device report to check a reader or token without entering a PIN. The report identifies devices; signing still requires a supported profile and eligible certificate. Review the report before sharing it.
 
 For an intermittent problem, turn on **Diagnostic log** in the same section, reproduce the issue once and switch logging off. Review the log before you share it. You can delete it here too.
 
 <GuideScreenshot src="/img/guide/macos/en/diagnostics.png" alt="Diagnostics in General settings" caption="Diagnostics in General settings" steps={[{"text": "Use the device report to check a reader.", "x": 23, "y": 87}]} />
+
+### USB tokens in 0.2.28
+
+Open **Settings → Cards & tokens → USB tokens**. The stable **USB tokens** switch controls native profiles independently of optional installed clients. It starts on for a new installation and preserves an earlier explicit off choice after an update. Native ePass2003 and IDPrime do not require the experimental switch.
+
+On supported desktop editions, **Installed client software** contains separate experimental opt-ins for the original SafeNet Java profile and ACS CryptoMate64. Compatible client software must already be installed. Where protected storage is available, these paths offer a choice to save the PIN. It is stored only after a successful operation with a verified signature. Saved client PINs stay separate from native token PINs and roles.
 
 ## Use Shortcuts and Siri
 
@@ -336,7 +354,7 @@ A paired phone uses your card and returns the signature over Bluetooth. Your doc
 
 Turn on Bluetooth on both devices. Your iPhone or Android phone needs eSemnBun and either NFC or a compatible reader.
 
-1. Choose **Phone** in the **Sign** toolbar or under **Settings → General → Signing**. You can also choose it inside **Cards and readers**. If you have no paired phone, **Cards and readers** opens automatically from General. Click **Connect a phone…** and allow Bluetooth access if asked.
+1. Choose **Phone** in the **Sign** toolbar, or open **Settings → Cards & tokens → Connected devices** and choose **Phone**. Click **Connect a phone…** and allow Bluetooth access if asked.
 2. The computer shows a connection code. On an iPhone, open the Camera, point it at the code and open the eSemnBun link. On Android, open eSemnBun, then **Settings → Sign on a computer → Connect a computer**, and scan the code there. The code is valid for five minutes and works once.
 3. Confirm on the phone, then type on the phone the six digits that the computer now shows. Connect only a phone you are holding.
 4. Keep eSemnBun open on the phone while you sign. The status line under the card changes from **Open eSemnBun on ‹phone›** to **‹phone› is connected**. The card shown is the one chosen on the phone.
@@ -358,9 +376,9 @@ Signing and reading your photo are separate actions. You can sign without scanni
 
 ### Add a card or its photo and details
 
-After you sign successfully with a reader connected to this Mac, the card appears in **Settings → Saved cards** even if you leave the PIN unsaved. Signing with a phone doesn’t add the card automatically on the Mac.
+After you sign successfully with a reader connected to this Mac, the card appears in **Settings → Cards & tokens → Saved ID cards** even if you leave the PIN unsaved. Signing with a phone doesn’t add the card automatically on the Mac.
 
-Click **Add card** to register a card without signing. If the card is already listed and needs a photo, expand it and click **Add details**. Both let you choose **Card reader** or **Phone**. This changes the signing method throughout the app. Neither action requires a signing PIN.
+Click **Add ID card** to register a card without signing. If the card is already listed and needs a photo, expand it and click **Add details**. Both let you choose **Card reader** or **Phone**. This changes the signing method throughout the app. Neither action requires a signing PIN.
 
 **Card reader**
 
@@ -371,8 +389,8 @@ Click **Add card** to register a card without signing. If the card is already li
 **Phone**
 
 1. Keep eSemnBun open on the paired phone. Wait for the connection and check the card selected on the phone. The Mac uses the signing certificate sent over that live connection.
-2. To register a new card, click **Add card**. The Mac saves only its signing certificate and closes the window. The photo and PIN stay on the phone.
-3. To see the photo afterwards, expand that card in **Saved cards**. If the Mac already has a copy, choose **Preview** and unlock it. Otherwise, click **Add details** and choose **Phone**.
+2. To register a new card, click **Add ID card**. The Mac saves only its signing certificate and closes the window. The photo and PIN stay on the phone.
+3. To see the photo afterwards, expand that card in **Saved ID cards**. If the Mac already has a copy, choose **Preview** and unlock it. Otherwise, click **Add details** and choose **Phone**.
 4. To request the saved copy from your iPhone, choose **Get details from iPhone**. On your iPhone, check the Mac’s name, approve the transfer and authenticate.
 
 If you read the chip or received a copy from an iPhone, review the result. Choose **Save photo and details** only if you want a protected copy in Keychain on this Mac.
@@ -383,7 +401,7 @@ Expand a card under **On this Mac**. Check the card reference and, if available,
 
 - In **Photo and details**, click **Preview** to open your saved copy without reading the chip. Use Touch ID or your Mac password when prompted. This works without the card, even if the app only shows a card reference.
 - For a fresh read, insert the same card, open its details on the **Card** tab and choose **Read from chip**. The app can reuse the document number, birth date and expiry date from the unlocked copy, so you can skip scanning the back.
-- To save a **Signing PIN** on this Mac, use **Card reader**. Insert the matching card, click **Save PIN** and enter it twice. When signing with **Phone**, the PIN stays on the phone.
+- To save a **Signing PIN** on this Mac, open **Settings → Cards & tokens → Connected devices**, select the matching card and click **Save PIN**. Enter it twice. When signing with **Phone**, the PIN stays on the phone.
 
 Click the **…** next to the card name to open **Card options**. Choose what to remove and confirm.
 
@@ -396,6 +414,20 @@ If you have several saved PINs, **Delete all PINs** appears below the list.
 
 ### Choose when to unlock again
 
-At the bottom of **Settings → Saved cards**, set **Keep details unlocked** to **Ask every time**, 1, 5, 15, 30 or 60 minutes, or **Until Mac locks**. The default is 15 minutes from each card’s first unlock. Reopening the copy doesn’t restart the timer. **Lock now** locks all saved copies. This setting never unlocks a signing PIN.
+At the bottom of **Settings → Cards & tokens → Saved ID cards**, set **Keep details unlocked** to **Ask every time**, 1, 5, 15, 30 or 60 minutes, or **Until Mac locks**. The default is 15 minutes from each card’s first unlock. Reopening the copy doesn’t restart the timer. **Lock now** locks all saved copies. This setting never unlocks a signing PIN.
 
 <GuideScreenshot src="/img/guide/macos/en/identity.png" alt="Photo and document details" caption="Photo and document details" steps={[{"text": "Check the document expiry against the date printed on the card.", "x": 79, "y": 51}]} />
+
+### Saved USB token PINs
+
+When protected storage is available, saving a native token PIN is optional and off until you choose it. The saved credential belongs to the exact token, certificate and PIN role: **User PIN** and **Signature PIN** stay separate even if their values happen to match. Choose the correct role and certificate before approving. A dedicated signature PIN signs one document per operation. Manage or remove saved token PINs on the **USB tokens** settings page, including when the token is disconnected. Removing a saved PIN leaves the token PIN unchanged.
+
+Open **Settings → Cards & tokens → Connected devices** to save a PIN from a connected token’s details, or save it after successful signing. A manually saved PIN is marked unverified until the token accepts it in a successful signature. Reuse requires device authentication.
+
+### Installed-client PINs
+
+Where protected storage is available, desktop installed-client prompts also offer a choice to save the PIN. It is stored only after a successful operation with a verified signature. These entries stay separate from native token PINs and roles. Reuse does not bypass request approval or protected retrieval. The SAC MPass candidate remains release-gated and has its own entry; every sign-in still needs fresh consent and protected retrieval.
+
+### Change the eID PIN
+
+For an eligible eID in a reader connected to this device, open the selected card’s **Card options → Change PIN**. This action is also available from its settings or details. Token PIN changes are not available in eSemnBun.

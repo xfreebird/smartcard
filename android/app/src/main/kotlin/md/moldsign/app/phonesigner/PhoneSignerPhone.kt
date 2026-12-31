@@ -15,6 +15,7 @@ import kotlinx.coroutines.sync.Mutex
 import md.moldsign.app.pin.IdentityHolderMismatch
 import md.moldsign.core.CertificateSummary
 import md.moldsign.core.IdentityDocument
+import md.moldsign.core.TokenFamily
 import md.moldsign.core.phonesigner.PhoneSigner
 import md.moldsign.core.phonesigner.PhoneSignerFailure
 import md.moldsign.core.phonesigner.PhoneSignerFailureCode
@@ -107,6 +108,9 @@ class PhoneSignerPhone internal constructor(
 
     /** Public certificate of the card this phone signs with. */
     @Volatile var certificate: suspend () -> ByteArray? = { null }
+
+    /** The USB token that holds this certificate; null for an identity card. The computer draws it. */
+    @Volatile var tokenFamily: suspend (ByteArray) -> TokenFamily? = { null }
 
     /** Null while the app has no screen that could ask the owner: requests are then answered "busy". */
     @Volatile var sign: PhoneSignerSigner? = null
@@ -232,6 +236,7 @@ class PhoneSignerPhone internal constructor(
         val host = PhoneSignerPhoneHost(
             phoneName = phoneName(),
             certificate = { certificate() },
+            tokenFamily = { tokenFamily(it) },
             sign = { request, computer, progress ->
                 withApproval {
                     (sign ?: throw PhoneSignerFailure(PhoneSignerFailureCode.Busy))(request, computer, progress)

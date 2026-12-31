@@ -36,6 +36,7 @@ import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
@@ -87,6 +88,7 @@ import androidx.compose.ui.input.key.key
 import androidx.compose.ui.input.key.onKeyEvent
 import androidx.compose.ui.input.key.type
 import androidx.compose.ui.platform.LocalHapticFeedback
+import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
@@ -144,6 +146,8 @@ fun CardWallet(
     selectionEnabled: Boolean = true,
     selectedAction: (@Composable BoxWithConstraintsScope.() -> Unit)? = null,
     onOpen: (() -> Unit)? = null,
+    /** PIN items for a token's menu; the wallet itself holds no device or vault. */
+    tokenMenu: (@Composable (readerId: String, close: () -> Unit) -> Unit)? = null,
 ) {
     val cards = wallet.cards
     val maxCard = if (large) 480.dp else 420.dp
@@ -185,7 +189,7 @@ fun CardWallet(
                 expanded = true, large = large, canOpen = onOpen != null,
                 onTap = { if (selectionEnabled) { if (i != selectedIndex) onSelect(card.readerId) else onOpen?.invoke() } },
                 onPick = { index -> if (selectionEnabled) cards.getOrNull(index)?.let { onSelect(it.readerId) } },
-                onToggle = {}, onReread = onReread,
+                onToggle = {}, onReread = onReread, selectionEnabled = selectionEnabled, tokenMenu = tokenMenu,
                 action = selectedAction.takeIf { card.readerId == wallet.selectedId && card.hasIdentity && card.problem == null },
             )
         }
@@ -229,9 +233,11 @@ private fun WalletCardItem(
     onPick: (Int) -> Unit,
     onToggle: () -> Unit,
     onReread: () -> Unit,
+    selectionEnabled: Boolean,
+    tokenMenu: (@Composable (readerId: String, close: () -> Unit) -> Unit)?,
     action: (@Composable BoxWithConstraintsScope.() -> Unit)?,
 ) {
-    var contextMenu by remember { mutableStateOf(false) }
+    var contextMenu by remember(card.readerId, card.description, selected, selectionEnabled, card.tokenBusy) { mutableStateOf(false) }
     val haptics = LocalHapticFeedback.current
     val multi = cards.size > 1
     val ring by animateColorAsState(
@@ -251,8 +257,10 @@ private fun WalletCardItem(
     // Compose maps `selected` to checked/not checked; the state description makes TalkBack say "selectat".
     val selectionState = stringResource(if (selected) R.string.wallet_selected else R.string.wallet_not_selected)
     val openMenu = {
-        haptics.performHapticFeedback(HapticFeedbackType.LongPress)
-        contextMenu = true
+        if (selectionEnabled && !card.tokenBusy) {
+            haptics.performHapticFeedback(HapticFeedbackType.LongPress)
+            contextMenu = true
+        }
     }
 
     BoxWithConstraints(
@@ -290,11 +298,13 @@ private fun WalletCardItem(
                     else -> false
                 }
             }
-            .combinedClickable(onClick = onTap, onLongClick = openMenu)
+            .combinedClickable(enabled = selectionEnabled && !card.tokenBusy, onClick = onTap, onLongClick = openMenu)
         if (card.usbStatus != null) {
             UsbStatusFace(card, interaction)
         } else if (card.tokenBrand != null) {
-            UsbTokenFace(card, interaction)
+            UsbTokenFace(card, interaction, reserveOptions = true)
+            if (selected) FaceOptionsButton(md.moldsign.app.R.string.token_options, enabled = selectionEnabled && !card.tokenBusy,
+                modifier = Modifier.align(Alignment.TopEnd).padding(RING_PAD + 4.dp), onClick = openMenu)
         } else {
             IdCardFace(
                 card = card,
@@ -315,9 +325,11 @@ private fun WalletCardItem(
             )
         }
         DropdownMenu(expanded = contextMenu, onDismissRequest = { contextMenu = false }) {
+            if (card.tokenBrand != null) tokenMenu?.invoke(card.readerId) { contextMenu = false }
             DropdownMenuItem(
                 text = { Text(rereadLabel) },
                 leadingIcon = { Icon(Icons.Rounded.Refresh, contentDescription = null) },
+                enabled = selectionEnabled && !card.tokenBusy,
                 onClick = {
                     contextMenu = false
                     onReread()
@@ -413,13 +425,14 @@ private fun ChipGraphic(modifier: Modifier = Modifier, outline: Color? = null) {
 private fun EmptyWalletCard(empty: EmptyWalletContent, onAllowUsb: (String?) -> Unit) {
     when (empty) {
         EmptyWalletContent.Connect -> ConnectReaderCard()
-        is EmptyWalletContent.Permission -> PlaceholderCard {
-            ChipGraphic(Modifier.size(width = 42.dp, height = 32.dp), outline = MaterialTheme.colorScheme.outline)
-            Spacer(Modifier.weight(1f))
+        // The button keeps its height: on a narrow phone, or with large text, the card grows instead of squeezing it away.
+        is EmptyWalletContent.Permission -> PlaceholderCard(grows = true) {
             Text(stringResource(R.string.usb_permission_title), style = MaterialTheme.typography.titleMedium)
             Text(empty.name, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
             Spacer(Modifier.height(Tokens.S2))
-            Button(onClick = { onAllowUsb(empty.id) }) { Text(stringResource(R.string.action_allow)) }
+            Button(onClick = { onAllowUsb(empty.id) }, modifier = Modifier.heightIn(min = 48.dp).testTag("wallet.allowUsb")) {
+                Text(stringResource(R.string.action_allow))
+            }
         }
         is EmptyWalletContent.Insert -> PlaceholderCard {
             ChipGraphic(Modifier.size(width = 42.dp, height = 32.dp), outline = MaterialTheme.colorScheme.outline)
@@ -459,13 +472,20 @@ internal fun UsbStatusFace(card: IdentityCardContent, modifier: Modifier = Modif
 
 /** A solid placeholder in the card's shape. */
 @Composable
-private fun PlaceholderCard(modifier: Modifier = Modifier, content: @Composable ColumnScope.() -> Unit) {
+private fun PlaceholderCard(modifier: Modifier = Modifier, grows: Boolean = false, content: @Composable ColumnScope.() -> Unit) {
+    BoxWithConstraints(modifier.fillMaxWidth()) {
+        val height = maxWidth / Tokens.IdCardRatio
+        PlaceholderFace(if (grows) Modifier.heightIn(min = height) else Modifier.height(height), content)
+    }
+}
+
+@Composable
+private fun PlaceholderFace(size: Modifier, content: @Composable ColumnScope.() -> Unit) {
     val outline = MaterialTheme.colorScheme.outline
     val fill = MaterialTheme.colorScheme.surfaceContainerLow
     Column(
-        modifier
+        size
             .fillMaxWidth()
-            .aspectRatio(Tokens.IdCardRatio)
             .drawWithCache {
                 val corner = CornerRadius(Tokens.RadiusCard.toPx())
                 val stroke = Stroke(width = 1.5.dp.toPx())
@@ -476,6 +496,7 @@ private fun PlaceholderCard(modifier: Modifier = Modifier, content: @Composable 
             }
             .semantics(mergeDescendants = true) {}
             .padding(Tokens.S4),
+        verticalArrangement = Arrangement.Center,
     ) { content() }
 }
 

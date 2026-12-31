@@ -6,6 +6,7 @@ import MoldSignKit
 /// automatic format chips → one primary button; the action bar carries the status light (LNX-09, UX-01/02/07).
 final class SignPage {
     var onShowSignatures: ((String) -> Void)?
+    var onShowDocuments: (() -> Void)?
     let root: Widget
     private let controller: AppController
     private let window: () -> UnsafeMutablePointer<GtkWindow>?
@@ -19,8 +20,10 @@ final class SignPage {
     private let stepsBox: Widget
     private let errorGroup: Widget
     private let errorRow: Widget
+    private let offlineHelp: Widget
     private let resultGroup: Widget
     private let resultList: Widget
+    private let clearResults: Widget
     private let readerStatus = ReaderStatusIndicator()
     private let signButton: Widget
     private let footer: Widget
@@ -28,7 +31,11 @@ final class SignPage {
     /// In the wallet's place while the card is on a paired phone (PS-12).
     let phonePanel: PhonePanel
 
-    private struct SignaturePreview { let version: String; let reports: [Validator.Report]? }
+    /// Reads the signatures a queued PDF already has.
+    var inspectSignatures: (Data) throws -> [SignatureReport] = { try PDFSignatureInspection.inspect($0).map { SignatureReport($0) } }
+    /// Documents whose whole list of signatures was asked for.
+    private var allSignatures: Set<UUID> = []
+    private struct SignaturePreview { let version: String; let reports: [SignatureReport]? }
     private var signaturePreviews: [UUID: SignaturePreview] = [:]
     private var signatureRevision = 0
     private var inspectingSignatures = false
@@ -77,15 +84,30 @@ final class SignPage {
         errorGroup = preferencesGroup(title: nil)
         errorRow = actionRow(title: "", icon: "dialog-error-symbolic")
         addClasses(errorRow, ["error"])
+        offlineHelp = button(L10n.text(.offline_help_action), classes: ["flat"]) {
+            if let parent = window()?.widget { presentOfflineHelp(parent: parent) }
+        }
+        gtk_widget_set_valign(offlineHelp, GTK_ALIGN_CENTER)
+        adw_action_row_add_suffix(errorRow.cast(), offlineHelp)
         let errorList = boxedList()
         gtk_list_box_append(errorList.opaque, errorRow)
         groupAdd(errorGroup, errorList)
         append(content, errorGroup)
 
         // Result
-        resultGroup = preferencesGroup(title: L10n.text(.linux_signed_documents))
+        let resultTitle = label(L10n.text(.linux_signed_documents), classes: ["heading"])
+        gtk_widget_set_hexpand(resultTitle, 1)
+        clearResults = iconButton("window-close-symbolic", tooltip: L10n.text(.results_clear), classes: ["flat", "circular"]) {
+            // Not from inside the button that goes away with the box.
+            onMain { controller.clearSignedResults() }
+        }
+        let resultHeader = hbox(spacing: 8, [image("object-select-symbolic", classes: ["success"]), resultTitle, clearResults])
         resultList = boxedList()
-        groupAdd(resultGroup, resultList)
+        let resultHint = label(L10n.text(.results_hint), classes: ["dim-label", "caption"], wrap: true)
+        gtk_widget_set_hexpand(resultHint, 1)
+        let showDocuments = button(L10n.text(.results_documents), classes: ["flat"]) {}
+        let resultFooter = hbox(spacing: 8, [resultHint, showDocuments])
+        resultGroup = vbox(spacing: 8, classes: ["signed-results"], [resultHeader, resultList, resultFooter])
         append(content, resultGroup)
         gtk_box_reorder_child_after(content.cast(), resultGroup, nil)
 
@@ -114,6 +136,7 @@ final class SignPage {
         }
 
         onSignal(choose, "clicked") { [weak self] in self?.pickFiles() }
+        onSignal(showDocuments, "clicked") { [weak self] in self?.onShowDocuments?() }
         addFileDropTarget(root) { paths in controller.addFiles(paths) }
         controller.observe { [weak self] in self?.render() }
         if !controller.isDemo {
@@ -141,20 +164,30 @@ final class SignPage {
     }
 
     private func refreshExistingSignatures() {
+        #if MOLDSIGN_DEMO
+        if controller.isDemo, ProcessInfo.processInfo.environment["MSIGN_DEMO_SIGNERS"] == "1" {
+            for item in controller.signItems where item.url.pathExtension.lowercased() == "pdf" {
+                signaturePreviews[item.id] = SignaturePreview(version: "demo", reports: DemoScenario.earlierSignatures)
+            }
+            return
+        }
+        #endif
         let items = controller.isDemo ? [] : controller.signItems.filter { $0.url.pathExtension.lowercased() == "pdf" }
         let ids = Set(items.map(\.id))
         signaturePreviews = signaturePreviews.filter { ids.contains($0.key) }
+        allSignatures.formIntersection(ids)
         guard !inspectingSignatures, let item = items.first(where: { signaturePreviews[$0.id]?.version != Self.fileVersion($0.url) }) else { return }
         let version = Self.fileVersion(item.url)
         signaturePreviews[item.id] = SignaturePreview(version: version, reports: nil)
         signatureRevision += 1
         inspectingSignatures = true
+        let inspect = inspectSignatures
         DispatchQueue.global(qos: .utility).async { [weak self] in
-            let reports: [Validator.Report]?
+            let reports: [SignatureReport]?
             do {
                 let size = try item.url.resourceValues(forKeys: [.fileSizeKey]).fileSize ?? 0
                 guard size <= 64 * 1024 * 1024 else { throw CocoaError(.fileReadTooLarge) }
-                reports = try PDFSignatureInspection.inspect(Data(contentsOf: item.url))
+                reports = try inspect(Data(contentsOf: item.url))
             } catch { reports = nil }
             onMain { [weak self] in
                 guard let self, self.rootAlive else { return }
@@ -165,16 +198,6 @@ final class SignPage {
                 } else { self.signaturePreviews[item.id] = nil }
                 self.renderFiles()
             }
-        }
-    }
-
-    private func existingSignatureLines(_ reports: [Validator.Report]) -> [String] {
-        if reports.isEmpty { return [L10n.text(.file_no_signature)] }
-        return reports.map { report in
-            let verdict = Verdict([SignatureReport(report)])
-            let status = verdict.title
-            guard let signer = PDFSignatureInspection.signerLabel(report) else { return status }
-            return localized(.file_signed_by, signer) + " · " + status
         }
     }
 
@@ -209,12 +232,16 @@ final class SignPage {
         if let error {
             adw_preferences_row_set_title(errorRow.cast(), escapeMarkup(error.message))
             adw_action_row_set_subtitle(errorRow.cast(), escapeMarkup(error.recovery))
+            setVisible(offlineHelp, UserFacingError.explainsOffline(error.message))
         }
         renderResults()
 
         // Where the card is: the wallet (reader) or the phone's card
-        setVisible(wallet.root, !c.usesPhone)
-        setVisible(phonePanel.root, c.usesPhone)
+        let onlyResults = c.showsOnlyResults
+        setVisible(wallet.root, !c.usesPhone && !onlyResults)
+        setVisible(phonePanel.root, c.usesPhone && !onlyResults)
+        setVisible(dropZone, !onlyResults)
+        setVisible(footer, !onlyResults)
 
         // Footer: the status light, never color alone (the label says the same)
         readerStatus.update(c.signStatusLight)
@@ -236,6 +263,7 @@ final class SignPage {
     /// Why "Semnează" is disabled (tooltip).
     private var signHint: String {
         let c = controller
+        if c.isChangingPIN { return L10n.text(.ui_changing_pin) }
         if c.isSigning { return L10n.text(.ui_signing) }
         if c.signItems.isEmpty { return L10n.text(.ui_add_documents_first) }
         if c.needsSingleDocument { return L10n.text(.token_safenet_signature_pin_single) }
@@ -246,7 +274,14 @@ final class SignPage {
         guard rootAlive else { return }
         let c = controller
         refreshExistingSignatures()
-        let key = String(signatureRevision) + c.signItems.map { "\($0.id)\($0.format.rawValue)\($0.error ?? "")\(String(describing: $0.stamp))" }.joined() + "\(c.isSigning)"
+        // Step by step: Swift 6.2 cannot type-check this as one expression.
+        var parts: [String] = [String(signatureRevision), String(c.isSigning), c.signingCertificate?.sha1Hex ?? ""]
+        for item in c.signItems {
+            parts.append("\(item.id)\(item.format.rawValue)\(item.error ?? "")")
+            parts.append(String(describing: item.stamp))
+            if allSignatures.contains(item.id) { parts.append("all") }
+        }
+        let key = parts.joined(separator: "|")
         setVisible(filesGroup, !c.signItems.isEmpty)
         guard key != filesKey else { return }
         filesKey = key
@@ -298,11 +333,28 @@ final class SignPage {
             append(actions, button(L10n.text(.file_remove)) { [weak self] in gtk_popover_popdown(popover.cast()); self?.controller.remove(id) })
             let title = label(item.url.lastPathComponent, wrap: true)
             let details = vbox(spacing: 4, [title, tags]); gtk_widget_set_hexpand(details, 1)
-            if let reports = signaturePreviews[item.id]?.reports {
-                for line in existingSignatureLines(reports) { append(details, label(line, classes: ["dim-label"], wrap: true)) }
+            if let error = item.error {
+                append(details, label(error, classes: ["error"], wrap: true))
+                if UserFacingError.explainsOffline(error) {
+                    let help = button(L10n.text(.offline_help_action), classes: ["flat"]) { [weak self] in
+                        if let parent = self?.window()?.widget { presentOfflineHelp(parent: parent) }
+                    }
+                    gtk_widget_set_halign(help, GTK_ALIGN_START)
+                    append(details, help)
+                }
             }
-            if let error = item.error { append(details, label(error, classes: ["error"], wrap: true)) }
-            let body = hbox(spacing: 8, [details, menu, remove]); margins(body, 12)
+            let body = vbox(spacing: 8, [hbox(spacing: 8, [details, menu, remove])]); margins(body, 12)
+            // After the choices for the new signature, so they are not read as part of an old one.
+            if let reports = signaturePreviews[item.id]?.reports {
+                append(body, existingSignatures(reports, certificate: c.signingCertificate, all: allSignatures.contains(id),
+                                                showAll: { [weak self] in
+                    self?.allSignatures.insert(id)
+                    // Not from inside the button that the new list replaces.
+                    onMain { self?.renderFiles() }
+                }, open: { [weak self] index in
+                    presentSignatureDetails(parent: self?.window()?.widget, report: reports[index], index: index, file: item.url)
+                }))
+            }
             let row = gtk_list_box_row_new()!; gtk_list_box_row_set_child(row.cast(), body)
             addClasses(row, ["file-row"])
             gtk_list_box_append(filesList.opaque, row)
@@ -338,6 +390,7 @@ final class SignPage {
     private func renderResults() {
         let signed = controller.lastSigned
         setVisible(resultGroup, !signed.isEmpty)
+        setSensitive(clearResults, !controller.isSigning)
         let key = signed.map(\.path).joined(separator: "\n")
         guard key != resultKey else { return }
         resultKey = key

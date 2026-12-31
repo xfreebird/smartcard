@@ -185,7 +185,7 @@ internal static partial class Program
                         Expect(File.ReadAllBytes(At("unsigned.pdf")).SequenceEqual(_pdf));
                         passed = true;
                     }
-                    catch (Exception) { passed = false; }
+                    catch (Exception error) { Console.Error.WriteLine(error.GetType().Name + " " + error.StackTrace); passed = false; }
                     finally { if (!app.Dispatcher.HasShutdownStarted) app.Shutdown(passed ? 0 : 1); }
                 };
                 Expect(app.Run(_owner) == 0 && passed);
@@ -396,6 +396,7 @@ internal static partial class Program
                 settings.UpdateLayout();
             }
             void Back() => Open("SettingsBack");
+            Open("SettingsCardsAndDevices");
             Open("SettingsCardDetails");
             Expect(!Find<Button>(settings, "SettingsViewCertificate").Any());
             selected = _card;
@@ -428,6 +429,7 @@ internal static partial class Program
             settings.PinVault = empty;
             Open("SettingsSavedPins");
             Expect(One<SavedPinsPage>(settings).IsVisible);
+            Back();
             Back();
             Open("SettingsAbout");
             settings.UpdateLayout();

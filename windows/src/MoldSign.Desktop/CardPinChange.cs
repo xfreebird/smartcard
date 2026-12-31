@@ -10,11 +10,35 @@ public sealed class CardPinChangeTarget
     public string Reader => _card.Reader;
     public CertificateSummary Certificate { get; }
 
-    private CardPinChangeTarget(WalletCard card, CertificateSummary certificate)
+    /// <summary>A USB token's user PIN, instead of the PINs of an ID card.</summary>
+    public bool IsToken { get; }
+
+    /// <summary>Every certificate of this insertion: they share the token's user PIN.</summary>
+    public IReadOnlyList<CertificateSummary> Certificates => _card.Certificates;
+
+    private CardPinChangeTarget(WalletCard card, CertificateSummary certificate, bool isToken = false)
     {
         _card = card;
+        IsToken = isToken;
         Certificate = certificate with { Der = [.. certificate.Der] };
     }
+
+    /// <summary>The user PIN of a native token in a local reader; <paramref name="certificate"/> is one of its choices.</summary>
+    public static CardPinChangeTarget? CaptureToken(WalletCard? card, CertificateSummary? certificate, bool usePhone, bool isDemo)
+    {
+        if (usePhone || card is not { Problem: null } || !TokenPinOperation.IsNativeUser(certificate) || string.IsNullOrWhiteSpace(card.Reader) ||
+            isDemo != (certificate!.Der.Length == 0) || !Holds(card, certificate)) return null;
+        return new CardPinChangeTarget(card, certificate, isToken: true);
+    }
+
+    private static bool Holds(WalletCard card, CertificateSummary certificate) => card.Certificates.Append(card.Certificate).OfType<CertificateSummary>()
+        .Any(found => found.Der.AsSpan().SequenceEqual(certificate.Der) && found.IsIDPrime == certificate.IsIDPrime &&
+            found.UsesSignaturePin == certificate.UsesSignaturePin);
+
+    /// <summary>The same insertion is still in its reader. A token need not be the card that signs.</summary>
+    public bool Matches(WalletCard? selected, IEnumerable<WalletCard> cards, bool usePhone, bool isDemo) => IsToken
+        ? !usePhone && isDemo == (Certificate.Der.Length == 0) && cards.Any(card => ReferenceEquals(card, _card)) && Holds(_card, Certificate)
+        : Matches(selected, usePhone, isDemo);
 
     public static CardPinChangeTarget? Capture(WalletCard? selected, bool usePhone, bool isDemo)
     {

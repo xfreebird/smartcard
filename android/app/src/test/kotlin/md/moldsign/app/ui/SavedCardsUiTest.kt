@@ -7,9 +7,12 @@ import androidx.compose.ui.semantics.ProgressBarRangeInfo
 import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.test.assertCountEquals
+import androidx.compose.ui.test.assertContentDescriptionEquals
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsEnabled
 import androidx.compose.ui.test.assertIsNotEnabled
+import androidx.compose.ui.test.assertIsOff
+import androidx.compose.ui.test.assertIsOn
 import androidx.compose.ui.test.assertTextContains
 import androidx.compose.ui.test.hasAnyAncestor
 import androidx.compose.ui.test.hasClickAction
@@ -29,6 +32,8 @@ import md.moldsign.app.nfc.FakeNfcRadio
 import md.moldsign.app.nfc.NfcSigningController
 import md.moldsign.app.pin.identityStore
 import md.moldsign.app.pin.pinStore
+import md.moldsign.app.pin.pinAccountId
+import md.moldsign.app.pin.SavedTokenIdentities
 import md.moldsign.app.presentation.MainViewModel
 import md.moldsign.app.testing.FakeMediaStore
 import md.moldsign.app.testing.FakeReaderGateway
@@ -246,6 +251,109 @@ class SavedCardsUiTest : AppUiTest() {
             until("an empty PIN slot") { id !in vm.savedPinIds.value && shows(string(R.string.eidui_pin_set)) }
             assertEquals(id, vm.defaultCardId.value)
             assertEquals(listOf(id), vm.knownCards.value.map { it.sha1Hex })
+        }
+    }
+
+    @Test fun disconnectedTokenPinsKeepTheirRolesAndCanBeRemovedWithoutChangingNfcCards() {
+        val user = first.copy(isIDPrime = true)
+        val signature = user.copy(usesSignaturePin = true)
+        val metadata = SavedTokenIdentities(app)
+        listOf(user, signature).forEach(metadata::save)
+        runBlocking { app.pinStore.edit { records ->
+            for (token in listOf(user, signature)) records[stringPreferencesKey("pin_v2_${token.pinAccountId}")] = "opaque"
+        } }
+        // Recreate the isolated composition exactly as a cold launch reads the saved public metadata.
+        installContainer(AppContainer(app, signingFactory = { signing }, readerFactory = { _, _ -> readers },
+            nfcFactory = { NfcSigningController(radio, it) }))
+        cards(second).use { scenario ->
+            val vm = model(scenario)
+            val userId = requireNotNull(user.pinAccountId)
+            val signatureId = requireNotNull(signature.pinAccountId)
+            assertFalse(showsTag("saved_token_$userId"))
+            clickTag("saved_cards_back")
+            clickTag("settings.usbTokens")
+            awaitTag("saved_token_$userId")
+            awaitTag("saved_token_$signatureId")
+            assertTrue(shows(string(R.string.token_saved_user_pin)))
+            assertTrue(shows(string(R.string.token_saved_signature_pin)))
+            assertEquals(listOf(second.sha1Hex), vm.knownCards.value.map { it.sha1Hex })
+            tag("saved_token_remove_$signatureId").assertContentDescriptionEquals(listOf(
+                string(R.string.pin_stored_delete), "SafeNet eToken · ${signature.signingHolder}",
+                string(R.string.token_saved_signature_pin), signatureId.takeLast(8)).joinToString(" · "))
+            clickTag("saved_token_remove_$signatureId")
+            awaitText(string(R.string.token_saved_pin_remove_hint))
+            clickTag("saved_card_confirm_remove")
+            until("only the selected token PIN has been removed") {
+                signatureId !in vm.savedPinIds.value && !showsTag("saved_token_$signatureId")
+            }
+            assertTrue(userId in vm.savedPinIds.value)
+            assertTrue(showsTag("saved_token_$userId"))
+            assertEquals(listOf(userId), vm.savedTokenCards.value.map { it.pinAccountId })
+            assertEquals(second.sha1Hex, vm.defaultCardId.value)
+            assertEquals(second.sha1Hex, vm.browserNfc.certificate.value?.sha1Hex)
+        }
+    }
+
+    @Test fun usbTokenPageKeepsDisconnectedAndMetadataMissingPinsManageableWithSupportOff() {
+        val user = first.copy(isIDPrime = true)
+        val signature = user.copy(usesSignaturePin = true)
+        val orphan = first.copy(isEPass2003 = true)
+        val userId = requireNotNull(user.pinAccountId)
+        val signatureId = requireNotNull(signature.pinAccountId)
+        val orphanId = requireNotNull(orphan.pinAccountId)
+        listOf(user, signature).forEach { SavedTokenIdentities(app).save(it) }
+        runBlocking { app.pinStore.edit { records ->
+            listOf(userId, signatureId, orphanId).forEach { records[stringPreferencesKey("pin_v2_$it")] = "opaque" }
+        } }
+        installContainer(AppContainer(app, signingFactory = { signing }, readerFactory = { _, _ -> readers },
+            nfcFactory = { NfcSigningController(radio, it) }))
+        app.container.nativeTokensEnabled = true
+        cards(second).use { scenario ->
+            val vm = model(scenario)
+            clickTag("saved_cards_back")
+            assertFalse(showsTag("settings.nativeTokens"))
+            clickTag("settings.usbTokens")
+            awaitTag("usb_tokens")
+            tag("settings.nativeTokens").assertIsOn()
+            clickTag("settings.nativeTokens")
+            tag("settings.nativeTokens").assertIsOff()
+            assertFalse(app.container.nativeTokensEnabled)
+            listOf(userId, signatureId, orphanId).forEach { awaitTag("saved_token_$it") }
+            assertFalse(showsTag("saved_card_${second.sha1Hex}"))
+            assertFalse(showsTag("identity.manual"))
+            tag("saved_token_remove_$orphanId").assertContentDescriptionEquals(listOf(
+                string(R.string.pin_stored_delete), "ePass2003", string(R.string.token_saved_user_pin),
+                orphanId.takeLast(8)).joinToString(" · "))
+            clickTag("saved_token_remove_$signatureId")
+            awaitText(string(R.string.token_saved_pin_remove_hint))
+            clickText(string(R.string.action_cancel))
+            assertTrue(signatureId in vm.savedPinIds.value)
+            clickTag("saved_token_remove_$signatureId")
+            clickTag("saved_card_confirm_remove")
+            until("only the selected token role is removed") { signatureId !in vm.savedPinIds.value }
+            clickTag("saved_token_remove_$orphanId")
+            clickTag("saved_card_confirm_remove")
+            until("metadata-missing token record removed") { orphanId !in vm.savedPinIds.value }
+            assertTrue(userId in vm.savedPinIds.value)
+            assertEquals(second.sha1Hex, vm.defaultCardId.value)
+            assertEquals(second.sha1Hex, vm.browserNfc.certificate.value?.sha1Hex)
+            clickTag("usb_tokens_back")
+            clickTag("settings.usbTokens")
+            tag("settings.nativeTokens").assertIsOff()
+            awaitTag("saved_token_$userId")
+            assertTrue(signing.signed.isEmpty())
+            assertTrue(signing.pinChanges.isEmpty())
+        }
+    }
+
+    @Test fun usbTokenPageExplainsSuccessfulSigningIsRequiredBeforeSaving() {
+        launch(capture = false).use {
+            navigate("settings")
+            clickTag("settings.usbTokens")
+            awaitTag("usb_tokens_empty")
+            assertTrue(shows(string(R.string.token_list_empty_title)))
+            assertFalse(showsTag("identity.manual"))
+            assertNull(app.container.consentBroker.pending.value)
         }
     }
 

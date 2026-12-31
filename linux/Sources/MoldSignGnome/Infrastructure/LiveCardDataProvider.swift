@@ -17,9 +17,8 @@ final class LiveCardDataProvider: CardDataProviding {
             let result: CardReadResult
             do {
                 let certificates = try service.readCertificates(reader: reader)
-                let hasPIN = certificates.count == 1 && !certificates[0].isUSBToken
-                    && vault.hasPIN(certID: certificates[0].sha1Hex)
-                result = CardReadResult(certificates: certificates, hasStoredPIN: hasPIN)
+                let stored = Set(certificates.flatMap(\.linuxPINCredentialIDs).filter { vault.hasPIN(certID: $0) })
+                result = CardReadResult(certificates: certificates, storedPINCredentialIDs: stored)
             } catch {
                 result = CardReadResult(problem: UserFacingError.describe(error).message)
             }

@@ -33,6 +33,8 @@ internal fun SigningCardPager(
     selectedIndex: Int,
     enabled: Boolean,
     onChoose: (Int) -> Unit,
+    /** Stands at the end of the dots row, which keeps its height without dots or an action. */
+    action: @Composable () -> Unit = {},
     page: @Composable (index: Int, selected: Boolean) -> Unit,
 ) = key(keys) {
     val pager = rememberPagerState(initialPage = selectedIndex, pageCount = { keys.size })
@@ -62,8 +64,9 @@ internal fun SigningCardPager(
             } else false
         }, contentAlignment = Alignment.Center) {
             val multi = keys.size > 1
-            val arrows = multi && maxWidth >= 480.dp
-            val padding = if (arrows) 68.dp else if (multi) 26.dp else 16.dp
+            // A second card must not resize the first one.
+            val arrows = maxWidth >= 480.dp
+            val padding = if (arrows) 68.dp else 26.dp
             val width = min(410.dp, (maxWidth - padding * 2).coerceAtLeast(1.dp))
             HorizontalPager(
                 state = pager, pageSize = PageSize.Fixed(width),
@@ -80,7 +83,7 @@ internal fun SigningCardPager(
                     page(index, index == selectedIndex)
                 }
             }
-            if (arrows) {
+            if (arrows && multi) {
                 for (next in listOf(false, true)) {
                     val target = selectedIndex + if (next) 1 else -1
                     if (target !in keys.indices) continue
@@ -97,20 +100,26 @@ internal fun SigningCardPager(
                 }
             }
         }
-        if (keys.size > 1) Row {
-            // Keep the pagination usable on narrow displays even with a long saved-card list.
-            val start = (selectedIndex - 2).coerceIn(0, (keys.size - 5).coerceAtLeast(0))
-            for (index in start until minOf(keys.size, start + 5)) {
-                Box(Modifier.size(44.dp).testTag("sign.card.$index")
-                    .clickable(enabled = enabled, role = Role.Button) { onChoose(index) }
-                    .semantics {
-                        contentDescription = labels[index]
-                        selected = index == selectedIndex
-                    }, contentAlignment = Alignment.Center) {
-                    val current = index == selectedIndex
-                    Box(Modifier.size(if (current) 9.dp else 7.dp).background(
-                        if (current) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = .3f),
-                        CircleShape))
+        BoxWithConstraints(Modifier.fillMaxWidth().height(48.dp).testTag("sign.cardDots")) {
+            Box(Modifier.align(Alignment.CenterEnd)) { action() }
+            // Centred under the card, unless the dots need that room beside the action.
+            if (keys.size > 1) Row(Modifier.fillMaxSize().padding(end = 48.dp,
+                start = (maxWidth - 48.dp - 44.dp * minOf(keys.size, 5)).coerceIn(0.dp, 48.dp)),
+                horizontalArrangement = Arrangement.Center, verticalAlignment = Alignment.CenterVertically) {
+                // Keep the pagination usable on narrow displays even with a long saved-card list.
+                val start = (selectedIndex - 2).coerceIn(0, (keys.size - 5).coerceAtLeast(0))
+                for (index in start until minOf(keys.size, start + 5)) {
+                    Box(Modifier.size(44.dp).testTag("sign.card.$index")
+                        .clickable(enabled = enabled, role = Role.Button) { onChoose(index) }
+                        .semantics {
+                            contentDescription = labels[index]
+                            selected = index == selectedIndex
+                        }, contentAlignment = Alignment.Center) {
+                        val current = index == selectedIndex
+                        Box(Modifier.size(if (current) 9.dp else 7.dp).background(
+                            if (current) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = .3f),
+                            CircleShape))
+                    }
                 }
             }
         }

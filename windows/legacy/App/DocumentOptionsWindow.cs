@@ -57,10 +57,16 @@ internal sealed class DocumentOptionsWindow : Window
     // A client only supplies the basename. Review the job's frozen bytes even if the source
     // has since moved. A request for a PDF can never be turned into an XML signature here.
     internal static LegacySigningOptions? EditSnapshot(Window owner, string name, byte[] snapshot,
-        LegacySigningOptions current, AppPreferences prefs, CancellationToken cancellation)
+        LegacySigningOptions current, AppPreferences prefs, CancellationToken cancellation, string? website = null)
     {
         if (cancellation.IsCancellationRequested) return null;
         var dialog = new DocumentOptionsWindow(owner, name, current, prefs, snapshot);
+        if (website != null)
+        {
+            // The person is looking at the browser: say who asks, and come in front of it.
+            dialog.Title = Get("Stamp_Title") + (website.Length == 0 ? "" : " · " + website);
+            ForegroundWindow.Present(dialog);
+        }
         using var stop = cancellation.Register(() => dialog.Dispatcher.BeginInvoke(new Action(() =>
         {
             if (dialog.IsVisible) dialog.DialogResult = false;

@@ -55,6 +55,13 @@ function Find-Id($parent,[string]$id,[switch]$Visible,[switch]$Gone) {
     }
     throw "Unexpected native UI state for $id (visible=$Visible, dismissed=$Gone)"
 }
+function Open-Row([string]$id) {
+    $item=Find-Id $window $id
+    $scrollItem=$null
+    if($item.TryGetCurrentPattern([System.Windows.Automation.ScrollItemPattern]::Pattern,[ref]$scrollItem)) {$scrollItem.ScrollIntoView()}
+    $item.GetCurrentPattern([System.Windows.Automation.InvokePattern]::Pattern).Invoke()
+}
+function Go-Back {(Find-Id $window 'SettingsBack' -Visible).GetCurrentPattern([System.Windows.Automation.InvokePattern]::Pattern).Invoke()}
 function Capture([IntPtr]$window,[string]$name) {
     # A scheduled desktop session can leave the launching console in front
     # while WinUI finishes starting. Never capture another window.
@@ -101,40 +108,39 @@ try {
                 }
                 # Modal dismissal intentionally preserves root scroll position. Reset through
                 # category Back before testing the top of Settings at the next window size.
-                $general=Find-Id $window 'SettingsGeneral'
-                $scrollItem=$null
-                if($general.TryGetCurrentPattern([System.Windows.Automation.ScrollItemPattern]::Pattern,[ref]$scrollItem)) {$scrollItem.ScrollIntoView()}
-                $general.GetCurrentPattern([System.Windows.Automation.InvokePattern]::Pattern).Invoke()
-                (Find-Id $window 'SettingsBack' -Visible).GetCurrentPattern([System.Windows.Automation.InvokePattern]::Pattern).Invoke()
+                Open-Row 'SettingsGeneral'
+                Go-Back
                 $null=Find-Id $window 'DemoModeToggle' -Visible
                 Capture $handle ("settings-root-$($size.Height)-$theme")
-                # Saved cards owns PIN preferences now. Diagnostics owns the log and experimental tokens.
-                foreach($category in 'General','Browser','SavedCards','Stamp','Automation','Diagnostics') {
-                    $item=Find-Id $window ('Settings'+$category)
-                    $scrollItem=$null
-                    if($item.TryGetCurrentPattern([System.Windows.Automation.ScrollItemPattern]::Pattern,[ref]$scrollItem)) {$scrollItem.ScrollIntoView()}
-                    $item.GetCurrentPattern([System.Windows.Automation.InvokePattern]::Pattern).Invoke()
-                    $back=Find-Id $window 'SettingsBack' -Visible
+                # Saved cards owns PIN preferences now. It and USB tokens are one level down, in Cards and devices.
+                foreach($category in 'General','Browser','CardsAndDevices','SavedCards','UsbTokens','Stamp','Automation','Diagnostics') {
+                    $nested=$category -in 'SavedCards','UsbTokens'
+                    if($nested) {Open-Row 'SettingsCardsAndDevices'}
+                    Open-Row ('Settings'+$category)
+                    $null=Find-Id $window 'SettingsBack' -Visible
+                    if($category -eq 'CardsAndDevices') {
+                        foreach($row in 'SettingsCardDetails','SettingsSavedCards','SettingsUsbTokens') {$null=Find-Id $window $row -Visible}
+                    }
+                    if($category -eq 'UsbTokens') {$null=Find-Id $window 'SettingsNativeTokens' -Visible}
                     if($category -eq 'SavedCards') {
                         $null=Find-Id $window 'SavedCard' -Visible
                         if((Find-Id $window 'RememberPin').Current.IsEnabled) {throw 'PIN storage must be disabled in demo mode'}
                     }
                     if($category -eq 'Stamp') {$null=Find-Id $window 'SettingsStampPicture' -Visible}
-                    if($category -eq 'Diagnostics') {
-                        $null=Find-Id $window 'SettingsDiagnosticLog' -Visible
-                        $null=Find-Id $window 'SettingsExperimentalTokens'
-                    }
+                    if($category -eq 'Diagnostics') {$null=Find-Id $window 'SettingsDiagnosticLog' -Visible}
                     Capture $handle ("settings-$category-$($size.Height)-$theme")
-                    $back.GetCurrentPattern([System.Windows.Automation.InvokePattern]::Pattern).Invoke()
+                    Go-Back
+                    if($nested) {
+                        $null=Find-Id $window ('Settings'+$category) -Visible
+                        Go-Back
+                    }
                     $null=Find-Id $window 'DemoModeToggle' -Visible
                     $proof+=@{Theme=$theme;Width=$size.Width;Height=$size.Height;Category=$category;Opened=$true;BackVisible=$true}
                 }
                 # Card details and About are the two modal tasks available with fictional cards.
                 foreach($category in 'CardDetails','About') {
-                    $item=Find-Id $window ('Settings'+$category)
-                    $scrollItem=$null
-                    if($item.TryGetCurrentPattern([System.Windows.Automation.ScrollItemPattern]::Pattern,[ref]$scrollItem)) {$scrollItem.ScrollIntoView()}
-                    $item.GetCurrentPattern([System.Windows.Automation.InvokePattern]::Pattern).Invoke()
+                    if($category -eq 'CardDetails') {Open-Row 'SettingsCardsAndDevices'}
+                    Open-Row ('Settings'+$category)
                     $dialogId=if($category -eq 'CardDetails') {'CardScroll'} else {'SettingsAboutDialog'}
                     $null=Find-Id $window $dialogId -Visible
                     $captureName=if($category -eq 'CardDetails') {'card-details'} else {'About-dialog'}
@@ -142,6 +148,7 @@ try {
                     (Find-Id $window 'CloseButton' -Visible).GetCurrentPattern([System.Windows.Automation.InvokePattern]::Pattern).Invoke()
                     Find-Id $window $dialogId -Gone
                     $null=Find-Id $window ('Settings'+$category) -Visible
+                    if($category -eq 'CardDetails') {Go-Back}
                     $proof+=@{Theme=$theme;Width=$size.Width;Height=$size.Height;Category=$category;Opened=$true;Modal=$true;ReturnedToRow=$true}
                 }
             }

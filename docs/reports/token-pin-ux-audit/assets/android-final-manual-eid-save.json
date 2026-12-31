@@ -1,0 +1,334 @@
+{
+  "scenario": "manual-eid-save",
+  "phase": "after",
+  "fixture": "Robolectric native graphics; fictional certificate; empty PIN; synthetic biometric availability",
+  "limitations": "No physical token, native keyboard, TalkBack announcement or Android Keystore\/biometric prompt was exercised.",
+  "nodes": [
+    {
+      "id": 367,
+      "text": [],
+      "description": [],
+      "click": false,
+      "bounds": [
+        0,
+        0,
+        822,
+        616
+      ]
+    },
+    {
+      "id": 368,
+      "text": [],
+      "description": [],
+      "click": false,
+      "bounds": [
+        0,
+        0,
+        822,
+        616
+      ]
+    },
+    {
+      "id": 369,
+      "text": [],
+      "description": [],
+      "click": false,
+      "bounds": [
+        0,
+        0,
+        822,
+        616
+      ]
+    },
+    {
+      "id": 370,
+      "text": [],
+      "description": [],
+      "click": false,
+      "bounds": [
+        0,
+        0,
+        822,
+        616
+      ]
+    },
+    {
+      "id": 373,
+      "text": [
+        "Save PIN on device"
+      ],
+      "description": [],
+      "click": false,
+      "bounds": [
+        48,
+        48,
+        455,
+        112
+      ]
+    },
+    {
+      "id": 375,
+      "text": [],
+      "description": [],
+      "click": false,
+      "bounds": [
+        48,
+        144,
+        774,
+        424
+      ]
+    },
+    {
+      "id": 376,
+      "text": [
+        "Enter the card’s existing signing PIN. It is saved only on this device and checked by the card when you sign. This does not change the card PIN."
+      ],
+      "description": [],
+      "click": false,
+      "bounds": [
+        48,
+        144,
+        774,
+        264
+      ]
+    },
+    {
+      "id": 377,
+      "text": [],
+      "description": [],
+      "click": true,
+      "bounds": [
+        48,
+        296,
+        608,
+        424
+      ]
+    },
+    {
+      "id": 381,
+      "text": [],
+      "description": [],
+      "click": false,
+      "bounds": [
+        48,
+        312,
+        608,
+        424
+      ]
+    },
+    {
+      "id": 386,
+      "text": [
+        "4–8 digits"
+      ],
+      "description": [],
+      "click": false,
+      "bounds": [
+        80,
+        296,
+        197,
+        328
+      ]
+    },
+    {
+      "id": 383,
+      "text": [],
+      "description": [],
+      "click": false,
+      "bounds": [
+        80,
+        348,
+        576,
+        388
+      ]
+    },
+    {
+      "id": 390,
+      "text": [],
+      "description": [],
+      "role": "Button",
+      "click": true,
+      "bounds": [
+        658,
+        480,
+        774,
+        560
+      ]
+    },
+    {
+      "id": 392,
+      "text": [
+        "Save"
+      ],
+      "description": [],
+      "click": false,
+      "bounds": [
+        685,
+        500,
+        748,
+        540
+      ]
+    },
+    {
+      "id": 393,
+      "text": [],
+      "description": [],
+      "role": "Button",
+      "click": true,
+      "bounds": [
+        505,
+        480,
+        642,
+        560
+      ]
+    },
+    {
+      "id": 395,
+      "text": [
+        "Cancel"
+      ],
+      "description": [],
+      "click": false,
+      "bounds": [
+        529,
+        500,
+        618,
+        540
+      ]
+    }
+  ],
+  "mergedNodes": [
+    {
+      "id": 367,
+      "text": [],
+      "description": [],
+      "click": false,
+      "bounds": [
+        0,
+        0,
+        822,
+        616
+      ]
+    },
+    {
+      "id": 368,
+      "text": [],
+      "description": [],
+      "click": false,
+      "bounds": [
+        0,
+        0,
+        822,
+        616
+      ]
+    },
+    {
+      "id": 369,
+      "text": [],
+      "description": [],
+      "click": false,
+      "bounds": [
+        0,
+        0,
+        822,
+        616
+      ]
+    },
+    {
+      "id": 370,
+      "text": [],
+      "description": [],
+      "click": false,
+      "bounds": [
+        0,
+        0,
+        822,
+        616
+      ]
+    },
+    {
+      "id": 373,
+      "text": [
+        "Save PIN on device"
+      ],
+      "description": [],
+      "click": false,
+      "bounds": [
+        48,
+        48,
+        455,
+        112
+      ]
+    },
+    {
+      "id": 375,
+      "text": [],
+      "description": [],
+      "click": false,
+      "bounds": [
+        48,
+        144,
+        774,
+        424
+      ]
+    },
+    {
+      "id": 376,
+      "text": [
+        "Enter the card’s existing signing PIN. It is saved only on this device and checked by the card when you sign. This does not change the card PIN."
+      ],
+      "description": [],
+      "click": false,
+      "bounds": [
+        48,
+        144,
+        774,
+        264
+      ]
+    },
+    {
+      "id": 377,
+      "text": [
+        "4–8 digits"
+      ],
+      "description": [],
+      "click": true,
+      "bounds": [
+        48,
+        296,
+        608,
+        424
+      ]
+    },
+    {
+      "id": 390,
+      "text": [
+        "Save"
+      ],
+      "description": [],
+      "role": "Button",
+      "click": true,
+      "bounds": [
+        658,
+        480,
+        774,
+        560
+      ]
+    },
+    {
+      "id": 393,
+      "text": [
+        "Cancel"
+      ],
+      "description": [],
+      "role": "Button",
+      "click": true,
+      "bounds": [
+        505,
+        480,
+        642,
+        560
+      ]
+    }
+  ]
+}

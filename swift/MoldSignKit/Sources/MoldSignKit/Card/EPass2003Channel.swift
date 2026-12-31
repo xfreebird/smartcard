@@ -80,6 +80,22 @@ enum EPass2003Crypto {
         }
         return Data(output)
     }
+
+    /// The 24-byte material the holder-change write (INS E5) carries for the new PIN:
+    /// SHA-1 of the raw value plus its big-endian byte count. Wipe the result after use.
+    static func pinHash(_ pin: String) throws -> Data {
+        guard ExperimentalTokens.acceptsPIN(pin) else {
+            throw CardError.signFailed("Unsupported ePass2003 PIN format")
+        }
+        var output = [UInt8](repeating: 0, count: 24)
+        let status = pin.withCString { pointer in
+            c_epass_pin_hash(UnsafeRawPointer(pointer).assumingMemoryBound(to: UInt8.self), pin.utf8.count, &output)
+        }
+        guard status == 0 else {
+            throw CardError.signFailed("ePass2003 PIN digest unavailable")
+        }
+        return Data(output)
+    }
 }
 
 /// One live connection, one counter increment per command/response pair. Any failure ends the session.
@@ -157,24 +173,35 @@ final class EPass2003Channel {
     }
 
     /// Le is absent for external authentication and MSE, zero for SELECT and the RSA operation.
-    func send(_ ins: UInt8, _ p1: UInt8, _ p2: UInt8, data: Data = Data(), le: UInt16? = nil) throws -> Data {
+    /// `cla` is 0x0C for ISO commands; the proprietary key write (INS E5) uses 0x8C, as captured.
+    /// Empty data with no Le is the case-1 remaining probe.
+    func send(_ ins: UInt8, _ p1: UInt8, _ p2: UInt8, data: Data = Data(), le: UInt16? = nil,
+              cla: UInt8 = 0x0C) throws -> Data {
         guard ready else { throw CardError.cardNotResponding }
         ready = false
         for i in counter.indices.reversed() {
             counter[i] &+= 1
             if counter[i] != 0 { break }
         }
-        let command = try Self.wrap(header: Data([0x0C, ins, p1, p2]), data: data, le: le, key: key, counter: counter,
+        let command = try Self.wrap(header: Data([cla, ins, p1, p2]), data: data, le: le, key: key, counter: counter,
                                     cipher: cipher)
         let response = try transport.transmit(command)
-        let result = try Self.unwrap(response, key: key, counter: counter, cipher: cipher)
+        let result: Data
+        do {
+            result = try Self.unwrap(response, key: key, counter: counter, cipher: cipher)
+        } catch CardError.apduError(let status) {
+            // unwrap verifies the MAC and counter before reporting a card status, so an
+            // authenticated refusal (e.g. the probe's 63Cx) leaves the session in sync.
+            ready = true
+            throw CardError.apduError(status)
+        }
         ready = true
         return result
     }
 
     static func wrap(header: Data, data: Data, le: UInt16?, key: Data, counter: Data,
                      cipher: EPass2003Cipher = .aes128) throws -> Data {
-        guard header.count == 4, data.count <= 256, !data.isEmpty || le != nil else { throw CryptoError.invalidLength }
+        guard header.count == 4, data.count <= 256 else { throw CryptoError.invalidLength }
         var objects = Data()
         if !data.isEmpty {
             let encrypted = try EPass2003Crypto.crypt(AES.iso9797Pad(data, blockSize: cipher.blockSize),

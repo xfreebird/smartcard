@@ -24,4 +24,6 @@ data class IdentityCardContent(
     val tokenBrand: UsbTokenBrand? = null,
     /** A token without an available signing identity uses a neutral USB status panel. */
     val usbStatus: String? = null,
+    /** Keep a token holder and the structured organization on separate lines. */
+    val tokenOrganization: String? = null,
 )

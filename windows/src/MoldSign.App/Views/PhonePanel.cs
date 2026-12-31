@@ -48,7 +48,7 @@ public sealed partial class PhonePanel : UserControl
         if (state.Certificate is { } card)
         {
             // The card the phone signs with; dimmed while the phone is away, so it does not read as ready.
-            var face = CardWalletContentMapper.FromPhone(card, state.Phone, state.CanSign);
+            var face = CardWalletContentMapper.FromPhone(card, state.Phone, state.CanSign, state.Token);
             var overlay = new Grid { HorizontalAlignment = HorizontalAlignment.Center, Opacity = state.CanSign ? 1 : 0.55 };
             var action = offer is { Action: not PhoneDetailsAction.Unavailable }
                 ? Disclosure(offer, detailsId!, busy || !App.Current.Services.CanOpenPhoneDetails) : null;
@@ -57,7 +57,7 @@ public sealed partial class PhonePanel : UserControl
                 action.Measure(new Windows.Foundation.Size(CardWidth, 36));
                 face = face with { DisclosureWidth = action.DesiredSize.Width + 8, StatusText = Loc.Get("Wallet_StatusReady") };
             }
-            overlay.Children.Add(new IdCardFace(face, CardWidth));
+            overlay.Children.Add(face.Token is { } token ? new UsbTokenFace(face, token, CardWidth) : new IdCardFace(face, CardWidth));
             if (action is not null) overlay.Children.Add(action);
             _root.Children.Add(overlay);
         }

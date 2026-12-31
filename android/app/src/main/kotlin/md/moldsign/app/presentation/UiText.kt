@@ -14,6 +14,7 @@ import md.moldsign.core.ReaderSlot
 import md.moldsign.core.SigningStep
 import md.moldsign.core.StatusLight
 import md.moldsign.core.WalletState
+import md.moldsign.core.WalletCard
 
 /** Resolve background/service copy with the app language on Android 12 and earlier too. */
 fun Context.appString(@StringRes res: Int, vararg args: Any): String =
@@ -31,12 +32,13 @@ fun errorText(context: Context, e: Throwable): String = when (e) {
     is CardError.NoReader -> context.appString(R.string.error_no_reader)
     is CardError.NoCard -> context.appString(R.string.error_no_card)
     is CardError.TokenPinOutcomeUnknown -> context.appString(R.string.token_epass_pin_unknown)
-    is CardError.WrongPin -> context.appString(R.string.error_wrong_pin, e.remaining)
+    is CardError.WrongPin -> e.remaining?.let { context.appString(R.string.error_wrong_pin, it) }
+        ?: context.appString(R.string.error_wrong_pin_no_count)
     is CardError.PinBlocked -> context.appString(R.string.error_pin_blocked)
     is CardError.CardChanged -> context.appString(R.string.error_card_changed)
     is CardError.CardStateStuck -> context.appString(R.string.error_card_stuck)
     is CardError.SmOutOfSync -> context.appString(R.string.error_sm_out_of_sync)
-    is CardError.Network -> context.appString(R.string.operation_failed_safe)
+    is CardError.Network -> context.appString(if (e.isTimestampFailure) R.string.timestamp_failed else R.string.operation_failed_safe)
     is CardError.Format -> when (e.message) {
         // The core says why a PDF cannot be signed; any other format failure has no sentence of its own.
         PdfSigningFailure.ENCRYPTED -> context.withRecovery(R.string.error_pdf_encrypted, R.string.error_pdf_encrypted_recovery)
@@ -45,12 +47,19 @@ fun errorText(context: Context, e: Throwable): String = when (e) {
         else -> context.appString(R.string.error_sign_failed)
     }
     is CardError.Cancelled -> ""
+    is md.moldsign.core.UnsupportedTokenSignatureInput ->
+        if (e.family == md.moldsign.core.TokenFamily.IDPRIME && e.digest == md.moldsign.core.XadesDigest.SHA1 && e.mpass)
+            context.appString(R.string.token_mpass_mobile_unsupported)
+        else context.appString(R.string.token_recognized_unsupported, e.family.displayName)
     is CardError.CardNotResponding, is CardError.UnexpectedStatus, is CardError.Protocol ->
         context.appString(R.string.error_card_stuck)
     is NotImplementedError -> context.appString(R.string.error_not_ported)
     is md.moldsign.core.UnsupportedTokenException -> context.appString(R.string.token_recognized_unsupported, e.family.displayName)
     else -> context.appString(R.string.operation_failed_safe)
 }
+
+/** The timestamp service did not answer: the document can still be signed as XML without internet. */
+val Throwable.isTimestampFailure: Boolean get() = this is CardError.Network && service.contains("TSA")
 
 /** What went wrong and what to do about it, as one message. */
 private fun Context.withRecovery(@StringRes what: Int, @StringRes recovery: Int): String = "${appString(what)}. ${appString(recovery)}"
@@ -67,6 +76,14 @@ fun messageText(context: Context, m: UiMessage): String = when (m) {
 
 private fun WalletState.waitingForPermission() = cards.isEmpty() && readers.any { it.state == ReaderSlot.State.PermissionRequired }
 
+private fun WalletState.isUsbToken(card: WalletCard?): Boolean {
+    if (card == null) return false
+    val certificate = card.certificate
+    if (certificate != null) return certificate.isUsbToken
+    if (card.choices.isNotEmpty()) return card.choices.any { it.isUsbToken }
+    return readers.any { it.id == card.readerId && it.dedicatedToken }
+}
+
 /**
  * The status light's text (docs/10 §0.1): the accessibility label of the top-bar chip and the bridge
  * notification's content. Color is never the only signal, this text always goes with it.
@@ -75,9 +92,12 @@ fun statusLabel(context: Context, status: AppStatus): String {
     val wallet = status.wallet
     return when (status.light) {
         StatusLight.Ready -> {
-            val holder = wallet.selectedCard?.certificate?.commonName.orEmpty()
+            val selected = wallet.selectedCard?.certificate
+            val holder = selected?.commonName.orEmpty()
             val ready = wallet.readyCards.size
-            if (ready > 1) {
+            if (selected?.isUsbToken == true) {
+                context.appString(R.string.token_light_ready, selected.signingHolder)
+            } else if (ready > 1 && wallet.readyCards.none { it.certificate?.isUsbToken == true }) {
                 context.appString(R.string.light_ready_many, holder, ContextCompat.getContextForLanguage(context).resources.getQuantityString(R.plurals.cards_count, ready, ready))
             } else {
                 context.appString(R.string.light_ready, holder)
@@ -87,6 +107,7 @@ fun statusLabel(context: Context, status: AppStatus): String {
             when {
                 wallet.waitingForPermission() -> R.string.light_permission
                 wallet.selectedCard?.needsCertificateChoice == true -> R.string.token_choose_certificate
+                wallet.selectedCard?.isReading == true && wallet.isUsbToken(wallet.selectedCard) -> R.string.token_reading
                 wallet.selectedCard?.isReading == true -> R.string.light_reading
                 else -> R.string.light_reader
             },
@@ -105,7 +126,12 @@ fun statusLabel(context: Context, status: AppStatus): String {
 fun trayText(context: Context, wallet: WalletState): String {
     val tray = wallet.tray()
     return when {
-        tray.connected -> context.appString(R.string.tray_connected, tray.card?.certificate?.commonName ?: tray.card?.readerName.orEmpty())
+        tray.connected -> {
+            val token = wallet.isUsbToken(tray.card)
+            context.appString(if (token) R.string.token_tray_connected else R.string.tray_connected,
+                (if (token) tray.card?.certificate?.signingHolder else tray.card?.certificate?.commonName)
+                    ?: tray.card?.readerName.orEmpty())
+        }
         tray.problem != null -> errorText(context, tray.problem!!)
         tray.readerError -> context.appString(R.string.light_reader_error)
         else -> context.appString(R.string.tray_no_card)

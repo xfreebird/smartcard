@@ -10,9 +10,13 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.asImageBitmap
+import androidx.compose.ui.semantics.SemanticsActions
+import androidx.compose.ui.test.assertHeightIsAtLeast
 import androidx.compose.ui.test.junit4.createEmptyComposeRule
 import androidx.compose.ui.test.onAllNodesWithText
+import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.performSemanticsAction
+import androidx.compose.ui.unit.dp
 import androidx.test.core.app.ApplicationProvider
 import md.moldsign.app.MoldSignApp
 import md.moldsign.app.R
@@ -115,6 +119,17 @@ class ComponentsUiTest {
                 EmptyWalletContent.Error("miniLector"))) CardWallet(CardWalletContent(emptyList(), null, empty), {}, {}, {})
         }
         assertTrue(shows(app.getString(R.string.usb_permission_title)))
+    }
+
+    /** On a real phone the two-line title left the button a few pixels, so the system question never came. */
+    @Test @Config(qualifiers = "en-rUS-w320dp-h640dp", fontScale = 1.3f)
+    fun theButtonThatAllowsUsbKeepsItsHeightOnANarrowPhone() {
+        val asked = mutableListOf<String?>()
+        show { CardWallet(CardWalletContent(emptyList(), null, EmptyWalletContent.Permission("r1", "eToken Fusion")), {}, {}, { asked += it }) }
+        val button = compose.onNodeWithTag("wallet.allowUsb")
+        button.assertHeightIsAtLeast(48.dp)
+        button.performSemanticsAction(SemanticsActions.OnClick)
+        assertEquals(listOf<String?>("r1"), asked)
     }
 
     @Test fun cryptoMate64ShowsOnlyTheUsbStatusWhileReadingAndAfterRecognition() {

@@ -16,7 +16,7 @@ public sealed partial class CardWallet : UserControl
 {
     public const double CompactMaxWidth = 480;
     public const double LargeMaxWidth = 560;
-    private const double Pad = 4;
+    private const double Pad = CardWalletLayout.Pad;
     private readonly ScrollViewer _scroller = new()
     {
         HorizontalScrollMode = ScrollMode.Enabled,
@@ -34,9 +34,11 @@ public sealed partial class CardWallet : UserControl
     private readonly Button _certificatePicker = new()
     {
         HorizontalAlignment = HorizontalAlignment.Center, HorizontalContentAlignment = HorizontalAlignment.Stretch,
-        Height = 38, Margin = new Thickness(0, 6, 0, 0), Padding = new Thickness(12, 0, 12, 0),
+        Height = CardWalletLayout.PickerHeight, Margin = new Thickness(0, CardWalletLayout.PickerMargin, 0, 0), Padding = new Thickness(12, 0, 12, 0),
         CornerRadius = new CornerRadius(9), Visibility = Visibility.Collapsed,
     };
+    // The certificate picker, or what the page shows in its place.
+    private readonly Grid _below = new();
     private readonly Button _previous;
     private readonly Button _next;
     private double _width;
@@ -44,6 +46,7 @@ public sealed partial class CardWallet : UserControl
     private bool _rendering;
     private bool _alignSelection;
     private bool _pointerOverCard;
+    private MenuFlyout? _tokenMenu;
 
     public CardWallet()
     {
@@ -64,7 +67,8 @@ public sealed partial class CardWallet : UserControl
         panel.Children.Add(_viewport);
         panel.Children.Add(_navigation);
         AutomationProperties.SetAutomationId(_certificatePicker, "WalletCertificate");
-        panel.Children.Add(_certificatePicker);
+        _below.Children.Add(_certificatePicker);
+        panel.Children.Add(_below);
         Content = panel;
         _scroller.ViewChanged += (_, e) =>
         {
@@ -109,7 +113,22 @@ public sealed partial class CardWallet : UserControl
     }
     public event EventHandler<string>? CardSelected;
     public event EventHandler<int>? PageSelected;
+    /// <summary>
+    /// Sign: the neighbouring pages show, and the wallet takes the same height for a card, a token, a saved card or none,
+    /// so that nothing under it moves when a card comes, leaves or is swiped to.
+    /// </summary>
     public bool ShowNeighbours { get; set; }
+
+    /// <summary>The page's own row, in the place of the certificate picker.</summary>
+    public UIElement? Accessory
+    {
+        get => _below.Children.Count > 1 ? _below.Children[1] : null;
+        set
+        {
+            while (_below.Children.Count > 1) _below.Children.RemoveAt(1);
+            if (value is not null) _below.Children.Add(value);
+        }
+    }
     public bool IsCompact { get; set; } = true;
     // Kept for existing tray sizing: the carousel never expands vertically.
     public double MaxExpandedHeight { get; set; } = double.PositiveInfinity;
@@ -117,10 +136,14 @@ public sealed partial class CardWallet : UserControl
     public bool IsSelectionCentered => Wallet.CardCount < 2 || Math.Abs(_scroller.HorizontalOffset - TargetOffset) < 1;
     private double TargetOffset => Math.Max(0, Wallet.SelectedIndex) * _pageWidth;
     public double CollapsedHeight => _width / IdCardFace.AspectRatio + 2 * Pad +
-        (Wallet.CardCount > 1 ? 34 : 0) + (Wallet.Certificates.Count > 1 ? 48 : 0);
+        (Wallet.CardCount > 1 ? 34 : 0) + (Wallet.Certificates.Count > 1 ? CardWalletLayout.PickerHeight + CardWalletLayout.PickerMargin + 4 : 0);
     public double ExpandedExtraHeight => 0;
     public event EventHandler? ExpandedChanged;
     public event EventHandler? CardActivated;
+    /// <summary>The Sign page supplies its identity-bound actions. Other surfaces use the shared token menu.</summary>
+    internal Func<MenuFlyout?>? TokenOptionsFactory { get; set; }
+    /// <summary>The menu of an ID card, on its face as a token's. Only the Sign page has one.</summary>
+    internal Func<MenuFlyout?>? IdentityOptionsFactory { get; set; }
     public void Collapse() { }
 
     protected override Size MeasureOverride(Size availableSize)
@@ -129,10 +152,8 @@ public sealed partial class CardWallet : UserControl
         var outer = double.IsInfinity(availableSize.Width) ? fallback : Math.Max(1, availableSize.Width);
         // Only Sign reveals the neighbouring pages. Equal end insets keep even the first and last centered.
         var peek = ShowNeighbours && Wallet.CardCount > 1;
-        var gutter = Wallet.CardCount > 1 ? Math.Min(peek ? 104 : 88, Math.Max(0, outer - 120)) : 8;
-        var largeToken = (!IsCompact || outer >= 420) && Wallet.Items.Any(item => item.IsSelected && item.Token is not null);
-        var maximum = largeToken ? 408 : IsCompact ? 288 : 360;
-        var width = Math.Max(1, Math.Floor(Math.Min(maximum, outer - gutter) - 2 * Pad));
+        var width = CardWalletLayout.FaceWidth(outer, IsCompact, ShowNeighbours, Wallet.CardCount,
+            Wallet.Items.Any(item => item.IsSelected && item.Token is not null));
         var page = peek ? Math.Min(outer, width + 2 * Pad + 6) : outer;
         var inset = (outer - page) / 2;
         _cards.Padding = new Thickness(inset, 0, inset, 0);
@@ -151,14 +172,55 @@ public sealed partial class CardWallet : UserControl
     {
         if (_width <= 0) return;
         _rendering = true;
+        _tokenMenu?.Hide();
+        _tokenMenu = null;
         AutomationProperties.SetName(_previous, Wallet.PreviousLabel);
         AutomationProperties.SetName(_next, Wallet.NextLabel);
         ToolTipService.SetToolTip(_previous, Wallet.PreviousLabel);
         ToolTipService.SetToolTip(_next, Wallet.NextLabel);
-        _cards.Children.Clear();
         var items = Wallet.Items.ToList();
-        foreach (var item in items)
+        _navigation.Visibility = ShowNeighbours || Wallet.CardCount > 1 ? Visibility.Visible : Visibility.Collapsed;
+        _navigation.MinHeight = CardWalletLayout.DotsHeight;
+        _below.Height = ShowNeighbours ? CardWalletLayout.PickerHeight + CardWalletLayout.PickerMargin : double.NaN;
+        var focus = FocusToKeep();
+        var oldDots = _navigation.Children.ToList();
+        for (var index = 0; index < Wallet.CardCount; index++)
         {
+            var dot = new Microsoft.UI.Xaml.Shapes.Ellipse
+            {
+                Width = 7, Height = 7,
+                Fill = ControlTheme.Brush("SystemControlHighlightAccentBrush"),
+                Opacity = index == Wallet.SelectedIndex ? 1 : 0.3,
+            };
+            AutomationProperties.SetAccessibilityView(dot, AccessibilityView.Raw);
+            var cardIndex = index;
+            var button = new Button
+            {
+                Width = 22, Height = 22, MinWidth = 0, MinHeight = 0, Padding = new Thickness(0),
+                IsEnabled = !Wallet.IsBusy,
+                Background = new SolidColorBrush(Microsoft.UI.Colors.Transparent),
+                BorderThickness = new Thickness(0), Content = dot,
+                HorizontalContentAlignment = HorizontalAlignment.Center,
+                VerticalContentAlignment = VerticalAlignment.Center,
+            };
+            var card = items[cardIndex];
+            AutomationProperties.SetName(button, card.AccessibilityLabel);
+            AutomationProperties.SetAutomationId(button, $"CardPage{cardIndex + 1}");
+            AutomationProperties.SetItemStatus(button, card.IsSelected ? Wallet.SelectedLabel : "");
+            button.Click += (_, _) => Select(card);
+            _navigation.Children.Add(button);
+        }
+        // The new dot takes the focus before what held it is gone: Windows would hand it to the next control of the page
+        // and scroll there.
+        if (focus != FocusState.Unfocused && _navigation.Children.ElementAtOrDefault(oldDots.Count + Wallet.SelectedIndex) is Button kept)
+            kept.Focus(focus);
+        foreach (var old in oldDots) _navigation.Children.Remove(old);
+        _cards.Children.Clear();
+        foreach (var entry in items)
+        {
+            var identityMenu = entry is { IsCard: true, Token: null, IsSelected: true } && IdentityOptionsFactory is not null;
+            // The status line on the face ends before the button in its corner.
+            var item = identityMenu ? entry with { DisclosureWidth = 44 } : entry;
             if (!item.IsCard)
             {
                 // Reader instructions are a static dotted rectangle, not another button/group box.
@@ -186,7 +248,7 @@ public sealed partial class CardWallet : UserControl
                 VerticalContentAlignment = VerticalAlignment.Center,
                 Content = item.Token is { } token ? new UsbTokenFace(item, token, _width) : new IdCardFace(item, _width),
             };
-            AutomationProperties.SetAutomationId(button, $"WalletCard{items.IndexOf(item) + 1}");
+            AutomationProperties.SetAutomationId(button, $"WalletCard{items.IndexOf(entry) + 1}");
             AutomationProperties.SetItemStatus(button, item.Token is not null ? item.StatusText : item.IsSelected ? Wallet.SelectedLabel : "");
             if (item.Token is not null) ToolTipService.SetToolTip(button, item.Reader);
             AutomationProperties.SetName(button, item.AccessibilityLabel);
@@ -195,39 +257,40 @@ public sealed partial class CardWallet : UserControl
                 if (item.IsSelected || !item.IsCard) CardActivated?.Invoke(this, EventArgs.Empty);
                 else Select(item);
             };
-            _cards.Children.Add(new Grid
+            var page = new Grid { Width = _pageWidth, Children = { button } };
+            if (item.Token is not null && item.IsSelected || identityMenu)
             {
-                Width = _pageWidth,
-                Children = { button },
-            });
-        }
-        _navigation.Visibility = Wallet.CardCount > 1 ? Visibility.Visible : Visibility.Collapsed;
-        _navigation.Children.Clear();
-        for (var index = 0; index < Wallet.CardCount; index++)
-        {
-            var dot = new Microsoft.UI.Xaml.Shapes.Ellipse
-            {
-                Width = 7, Height = 7,
-                Fill = ControlTheme.Brush("SystemControlHighlightAccentBrush"),
-                Opacity = index == Wallet.SelectedIndex ? 1 : 0.3,
-            };
-            AutomationProperties.SetAccessibilityView(dot, AccessibilityView.Raw);
-            var cardIndex = index;
-            var button = new Button
-            {
-                Width = 22, Height = 22, MinWidth = 0, MinHeight = 0, Padding = new Thickness(0),
-                IsEnabled = !Wallet.IsBusy,
-                Background = new SolidColorBrush(Microsoft.UI.Colors.Transparent),
-                BorderThickness = new Thickness(0), Content = dot,
-                HorizontalContentAlignment = HorizontalAlignment.Center,
-                VerticalContentAlignment = VerticalAlignment.Center,
-            };
-            var card = items[cardIndex];
-            AutomationProperties.SetName(button, card.AccessibilityLabel);
-            AutomationProperties.SetAutomationId(button, $"CardPage{cardIndex + 1}");
-            AutomationProperties.SetItemStatus(button, card.IsSelected ? Wallet.SelectedLabel : "");
-            button.Click += (_, _) => Select(card);
-            _navigation.Children.Add(button);
+                // A sibling of the wallet button, never a nested interactive element. The footer reserves its space.
+                var options = new Button
+                {
+                    Content = new FontIcon { Glyph = "\uE712", FontSize = 17 }, Width = 36, Height = 36,
+                    HorizontalAlignment = HorizontalAlignment.Right, VerticalAlignment = VerticalAlignment.Bottom,
+                    Margin = new Thickness(0, 0, (_pageWidth - _width) / 2 + _width * 0.035, Pad + _width * 0.035),
+                    Padding = new Thickness(0), CornerRadius = new CornerRadius(18),
+                    Foreground = new SolidColorBrush(Microsoft.UI.Colors.White),
+                    Background = new SolidColorBrush(identityMenu ? Color.FromArgb(230, 40, 58, 140) : Color.FromArgb(64, 0, 0, 0)),
+                    IsEnabled = item.Tone != CardStatusTone.Busy && (identityMenu || item.Token?.Holder is not null),
+                };
+                options.Resources["ButtonBackgroundPointerOver"] = new SolidColorBrush(Color.FromArgb(220, 20, 39, 81));
+                options.Resources["ButtonBackgroundPressed"] = new SolidColorBrush(Color.FromArgb(240, 20, 39, 81));
+                options.Resources["ButtonForegroundPointerOver"] = new SolidColorBrush(Microsoft.UI.Colors.White);
+                options.Resources["ButtonForegroundPressed"] = new SolidColorBrush(Microsoft.UI.Colors.White);
+                var optionsName = Services.Loc.Get(identityMenu ? "card_actions" : "token_options");
+                AutomationProperties.SetAutomationId(options, identityMenu ? "SignCardOptions" : "TokenFaceOptions");
+                AutomationProperties.SetName(options, optionsName);
+                ToolTipService.SetToolTip(options, optionsName);
+                options.Click += (_, _) =>
+                {
+                    // Re-resolve the live menu on activation. Wallet refreshes and swipes cannot reuse an old one.
+                    if (!Wallet.Items.Any(live => ReferenceEquals(live, entry) && live.IsSelected)) return;
+                    var menu = identityMenu ? IdentityOptionsFactory?.Invoke() : TokenOptionsFactory is { } custom ? custom()
+                        : Services.TokenFaceMenu.Create(item.Reader, Services.TokenPinActions.RunOnMainWindow);
+                    _tokenMenu = menu;
+                    menu?.ShowAt(options);
+                };
+                page.Children.Add(options);
+            }
+            _cards.Children.Add(page);
         }
         UpdateArrows();
         UpdateCertificatePicker();
@@ -250,7 +313,7 @@ public sealed partial class CardWallet : UserControl
         {
             var item = new RadioMenuFlyoutItem { Text = choice.Label, IsChecked = choice.Selected };
             AutomationProperties.SetAutomationId(item, $"WalletCertificate{menu.Items.Count + 1}");
-            ToolTipService.SetToolTip(item, $"{choice.Label}\nSHA-256 {choice.Sha256}");
+            ToolTipService.SetToolTip(item, $"{choice.Label}\n{choice.FullFingerprint}");
             item.Click += (_, _) => { if (!Wallet.IsBusy) choice.Select(); };
             menu.Items.Add(item);
         }
@@ -258,7 +321,7 @@ public sealed partial class CardWallet : UserControl
         _certificatePicker.Width = _width;
         _certificatePicker.Content = PickerContent(selected?.Fingerprint ?? Wallet.CertificatePrompt, selected is not null);
         AutomationProperties.SetName(_certificatePicker, selected?.Label ?? Wallet.CertificatePrompt);
-        ToolTipService.SetToolTip(_certificatePicker, selected is null ? Wallet.CertificatePrompt : $"SHA-256 {selected.Sha256}");
+        ToolTipService.SetToolTip(_certificatePicker, selected is null ? Wallet.CertificatePrompt : selected.FullFingerprint);
         _certificatePicker.Flyout = menu;
     }
 
@@ -275,8 +338,8 @@ public sealed partial class CardWallet : UserControl
             BorderBrush = accent, BorderThickness = new Thickness(1.5),
             Child = new FontIcon { Glyph = "\uE73E", FontSize = 10, Foreground = accent },
         });
-        // A scaled single line keeps every fingerprint digit visible beside both chevrons.
-        var caption = new TextBlock { Text = title, TextWrapping = TextWrapping.NoWrap, FontSize = 14 };
+        // Both lines of the fingerprint keep every digit; a narrow tray scales them down together.
+        var caption = new TextBlock { Text = title, TextWrapping = TextWrapping.NoWrap, FontSize = selected ? 12 : 14 };
         if (selected) caption.FontFamily = new FontFamily("Consolas");
         var fitted = new Viewbox
         {
@@ -293,6 +356,18 @@ public sealed partial class CardWallet : UserControl
         Grid.SetColumn(arrows, 2);
         row.Children.Add(arrows);
         return row;
+    }
+
+    /// <summary>How the focus is held by something this render takes away: a card, its menu, a dot or an arrow at the end.</summary>
+    private FocusState FocusToKeep()
+    {
+        if (XamlRoot is null || FocusManager.GetFocusedElement(XamlRoot) is not Control focused) return FocusState.Unfocused;
+        if (ReferenceEquals(focused, _previous) && Wallet.SelectedIndex > 0 ||
+            ReferenceEquals(focused, _next) && Wallet.SelectedIndex < Wallet.CardCount - 1) return FocusState.Unfocused;
+        for (DependencyObject? node = focused; node is not null; node = VisualTreeHelper.GetParent(node))
+            if (ReferenceEquals(node, _cards) || ReferenceEquals(node, _navigation) ||
+                ReferenceEquals(node, _previous) || ReferenceEquals(node, _next)) return focused.FocusState;
+        return FocusState.Unfocused;
     }
 
     private void AlignSelection()

@@ -34,7 +34,7 @@ public sealed class PhoneSignerPairingOffer
 /// <summary>A phone this computer is paired with. Only public material.</summary>
 /// <param name="Key">Compressed P-256 public key, 33 bytes.</param>
 /// <param name="Certificate">The last certificate this phone announced, so its card can be shown while away.</param>
-public sealed record PhoneSignerPeer(byte[] Key, string Name, DateTimeOffset PairedAt, byte[]? Certificate = null)
+public sealed record PhoneSignerPeer(byte[] Key, string Name, DateTimeOffset PairedAt, byte[]? Certificate = null, TokenFamily? Token = null)
 {
     public string Id => Convert.ToBase64String(Key);
 

@@ -118,7 +118,7 @@ public final class DiagnosticLog: @unchecked Sendable {
             case .signFailed(PDFSigningFailure.damaged): return "pdf.damaged"
             case .signFailed(PDFSigningFailure.emblem): return "pdf.emblem"
             case .signFailed(let message): return message.hasPrefix("TSA") ? "sign.timestamp" : "sign.failed"
-            case .wrongPIN(let remaining): return "card.wrong-pin.\(remaining)"
+            case .wrongPIN(let remaining): return "card.wrong-pin." + (remaining.map(String.init) ?? "unknown")
             case .pinBlocked: return "card.pin-blocked"
             case .cardChanged: return "card.changed"
             }

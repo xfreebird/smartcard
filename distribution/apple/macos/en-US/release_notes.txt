@@ -1,1 +1,1 @@
-Adds experimental ePass2003 COS 40 30 18 support and certificate company names, thanks to asimionese. Shows existing PDF signers before signing, with the same checks as Verify. Improves saved-card access and PIN controls. USB token support remains experimental.
+Supports compatible ePass2003 and SafeNet eToken IDPrime profiles directly, without experimental settings. Optional secure PIN saving keeps user and signature PINs separate. Choose “Card reader or USB token” for USB signing. Thanks to asimionese for the contribution to ePass2003 support.

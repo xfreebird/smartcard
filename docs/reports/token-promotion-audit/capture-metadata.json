@@ -1,0 +1,112 @@
+{
+  "capturedOn": "2026-12-29",
+  "baselineCommit": "e6b85987b5f06220ae5b7aa52cbd7ead1754707b",
+  "configuration": "Debug",
+  "versionName": "0.2.27",
+  "versionCode": 2,
+  "target": {
+    "serial": "emulator-5560",
+    "avd": "LightOfHuedot_Phone",
+    "androidApi": 36,
+    "package": "md.esemnbun.app"
+  },
+  "language": "en",
+  "data": "Fictional Debug metadata and generated documents; no physical transport or real PIN",
+  "captureMethod": "Native adb exec-out screencap -p; saved files visually inspected",
+  "fixtureSource": "Sibling detached baseline worktree; only DemoMode.kt modified as baseline-fixture.patch",
+  "finalFixtureApkSHA256": "0ef3a13501855b86ee22bb8426f40e0457605b95ae9e03441ba9e3f9cf5fc0bc",
+  "screenshots": [
+    {
+      "step": 1,
+      "file": "baseline/01-reader-with-saved-eids.png",
+      "scenario": "saved-cards",
+      "dimensions": [
+        1080,
+        2424
+      ],
+      "density": 420,
+      "theme": "dark",
+      "fixtureRevision": "baseline built-in"
+    },
+    {
+      "step": 2,
+      "file": "baseline/02-safenet-document-review.png",
+      "scenario": "token-saved-documents",
+      "dimensions": [
+        1080,
+        2424
+      ],
+      "density": 420,
+      "theme": "dark",
+      "fixtureRevision": "audit v1"
+    },
+    {
+      "step": 3,
+      "file": "baseline/03-saved-eid-carousel-disappeared.png",
+      "action": "native horizontal swipe 820,1450 to 230,1450 over 500ms",
+      "dimensions": [
+        1080,
+        2424
+      ],
+      "density": 420,
+      "theme": "dark",
+      "fixtureRevision": "audit v1"
+    },
+    {
+      "step": 4,
+      "file": "baseline/04-method-menu-excludes-tokens.png",
+      "action": "tap method row",
+      "dimensions": [
+        1080,
+        2424
+      ],
+      "density": 420,
+      "theme": "dark",
+      "fixtureRevision": "audit v1"
+    },
+    {
+      "step": 5,
+      "file": "baseline/05-token-pin-no-save.png",
+      "scenario": "token-pin",
+      "dimensions": [
+        1080,
+        2424
+      ],
+      "density": 420,
+      "theme": "dark",
+      "fixtureRevision": "audit v2",
+      "pinEntered": false
+    },
+    {
+      "step": 6,
+      "file": "baseline/06-tablet-safenet-light.png",
+      "scenario": "token-saved-documents",
+      "dimensions": [
+        2560,
+        1600
+      ],
+      "density": 240,
+      "theme": "light",
+      "fixtureRevision": "audit v2"
+    },
+    {
+      "step": 7,
+      "file": "baseline/07-tablet-carousel-disappeared-light.png",
+      "action": "native horizontal swipe 1550,850 to 1120,850 over 500ms",
+      "dimensions": [
+        2560,
+        1600
+      ],
+      "density": 240,
+      "theme": "light",
+      "fixtureRevision": "audit v2"
+    }
+  ],
+  "limits": [
+    "No physical token, reader or card actions",
+    "No PIN value entered or stored",
+    "No signing, biometric, persistence or insertion-launch acceptance",
+    "No TalkBack announcement, focus or contrast measurement",
+    "No iOS/desktop visual captures in this audit run"
+  ]
+}

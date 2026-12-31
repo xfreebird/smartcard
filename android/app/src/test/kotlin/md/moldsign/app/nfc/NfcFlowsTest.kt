@@ -329,7 +329,7 @@ class NfcFlowsTest {
         override fun signXades(files: List<Document>, level: md.moldsign.core.XadesLevel, packaging: md.moldsign.core.XadesPackaging, consent: md.moldsign.core.Consent,
             requester: String?, reader: String?, expectedCertificateSha1: String?, digest: md.moldsign.core.XadesDigest) = throw CardError.NoReader()
         override fun signDigestInfo(digestInfo: ByteArray, documentName: String, consent: md.moldsign.core.Consent, requester: String?,
-            reader: String?, expectedCertificateSha1: String?) = throw CardError.NoReader()
+            reader: String?, expectedCertificateSha1: String?, mpassLogin: Boolean) = throw CardError.NoReader()
         override fun verify(file: Document, detachedDocuments: List<Document>) = emptyList<md.moldsign.core.ValidationReport>()
     }
 }

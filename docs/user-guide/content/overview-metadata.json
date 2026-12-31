@@ -20,17 +20,17 @@
     "en": {
       "title": "MoldSign alternative for Mac — electronic signatures on macOS",
       "description": "Use a Moldovan eID with eSemnBun for Mac. Sign PDFs with a reader or phone, verify signatures, manage saved cards and review MCP requests.",
-      "intro": "**eSemnBun is an independent MoldSign alternative for Mac.** Sign using a card reader or a [paired phone](./macos/signing.md). [Manage saved cards](./macos/saved-cards.md) to check your certificate or add a photo. The desktop app handles [MCP requests](../integrations/mcp-agents.md). Install the separate [Mac CLI](./macos-cli.md) for terminal commands. eSemnBun is independent of STISC."
+      "intro": "**eSemnBun is an independent MoldSign alternative for Mac.** Sign using a card reader or a [paired phone](./macos/signing.md). [Saved ID cards](./macos/saved-cards.md) to check your certificate or add a photo. The desktop app handles [MCP requests](../integrations/mcp-agents.md). Install the separate [Mac CLI](./macos-cli.md) for terminal commands. eSemnBun is independent of STISC."
     },
     "ro": {
       "title": "Alternativă MoldSign pentru Mac — semnătură electronică pe macOS",
       "description": "Folosește cartea de identitate din Moldova cu eSemnBun pentru Mac. Semnează prin cititor sau telefon, verifică semnături și gestionează cardurile salvate și cererile MCP.",
-      "intro": "**eSemnBun este o alternativă independentă la MoldSign pentru Mac.** Semnează cu un cititor sau cu un [telefon asociat](./macos/signing.md). În [Carduri salvate](./macos/saved-cards.md) poți verifica certificatul sau adăuga fotografia. Aplicația desktop gestionează [cererile MCP](../integrations/mcp-agents.md). Pentru terminal instalează separat [CLI pentru Mac](./macos-cli.md). eSemnBun nu este afiliat cu STISC."
+      "intro": "**eSemnBun este o alternativă independentă la MoldSign pentru Mac.** Semnează cu un cititor sau cu un [telefon asociat](./macos/signing.md). În [Cărți de identitate salvate](./macos/saved-cards.md) poți verifica certificatul sau adăuga fotografia. Aplicația desktop gestionează [cererile MCP](../integrations/mcp-agents.md). Pentru terminal instalează separat [CLI pentru Mac](./macos-cli.md). eSemnBun nu este afiliat cu STISC."
     },
     "ru": {
       "title": "Альтернатива MoldSign для Mac — электронная подпись на macOS",
       "description": "eSemnBun для Mac и ID-карты Молдовы. Подписывайте PDF через считыватель или телефон, проверяйте подписи, управляйте картами и запросами MCP.",
-      "intro": "**eSemnBun — независимая альтернатива MoldSign для Mac.** Подписывайте через считыватель или [сопряжённый телефон](./macos/signing.md). В разделе [сохранённых карт](./macos/saved-cards.md) можно проверить сертификат или добавить фотографию. [Запросы MCP](../integrations/mcp-agents.md) принимает настольное приложение. Для терминала отдельно установите [CLI для Mac](./macos-cli.md). eSemnBun не связан со STISC."
+      "intro": "**eSemnBun — независимая альтернатива MoldSign для Mac.** Подписывайте через считыватель или [сопряжённый телефон](./macos/signing.md). В разделе [сохранённых удостоверений](./macos/saved-cards.md) можно проверить сертификат или добавить фотографию. [Запросы MCP](../integrations/mcp-agents.md) принимает настольное приложение. Для терминала отдельно установите [CLI для Mac](./macos-cli.md). eSemnBun не связан со STISC."
     }
   },
   "linux": {

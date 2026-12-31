@@ -82,6 +82,21 @@ final class MoldSignApp {
         addAction("check-updates") { [unowned self] in checkUpdates(automatic: false) }
         addAction("about") { [unowned self] in presentAbout(parent: mainWindow.window.widget) }
         addAction("quit", accels: ["<Control>q"]) { [unowned self] in quit() }
+        addAction(SigningPromptAttention.action) { SigningPromptAttention.present() }
+        SigningPromptAttention.notify = { [unowned self] title in
+            #if os(Linux)
+            let notification = g_notification_new(title)
+            g_notification_set_priority(notification, G_NOTIFICATION_PRIORITY_URGENT)
+            g_notification_set_default_action(notification, "app." + SigningPromptAttention.action)
+            g_application_send_notification(app.cast(), SigningPromptAttention.notificationID, notification)
+            g_object_unref(notification?.raw)
+            #endif
+        }
+        SigningPromptAttention.withdraw = { [unowned self] in
+            #if os(Linux)
+            g_application_withdraw_notification(app.cast(), SigningPromptAttention.notificationID)
+            #endif
+        }
         addAction("open", accels: ["<Control>o"]) { [unowned self] in
             mainWindow.visiblePage == "verify" ? mainWindow.verifyPage.pickFile() : mainWindow.signPage.pickFiles()
         }
@@ -118,6 +133,7 @@ final class MoldSignApp {
         controller.toastWithAction = { text, button, action in window.toast(text, button: button, action: action) }
         controller.reveal = { url in DesktopLauncher.revealFile(url.path, window.window) }
         controller.presentWindow = { [unowned self] in presentWindow() }
+        controller.signPageVisible = { window.showsSignPage }
         controller.requestDemoMode = { [unowned self] enabled in
             guard !controller.isSigning, !controller.bridgeSigning else { return }
             if !enabled && controller.isDemo { quit(); return }

@@ -9,6 +9,7 @@ func identityTexture(_ portrait: Data) -> OpaquePointer? {
     }
 }
 
+/// Identity cards only.
 func showSavedCards(parent: Widget, controller: AppController) {
     let dialog = adw_dialog_new()!
     adw_dialog_set_title(dialog, L10n.text(.linux_cards_title))
@@ -23,7 +24,9 @@ func showSavedCards(parent: Widget, controller: AppController) {
     adw_toolbar_view_add_top_bar(toolbar.opaque, header)
     let body = vbox(spacing: 18)
     margins(body, 20)
-    adw_toolbar_view_set_content(toolbar.opaque, scrolledPage(body))
+    let toasts = adw_toast_overlay_new()!
+    adw_toast_overlay_set_child(toasts.opaque, scrolledPage(body))
+    adw_toolbar_view_set_content(toolbar.opaque, toasts)
     adw_dialog_set_child(dialog, toolbar)
 
     let directory = controller.identityCards
@@ -122,6 +125,12 @@ func showSavedCards(parent: Widget, controller: AppController) {
                 (slot == nil && !controller.isDemo ? .linux_cards_connect : nil)
             gtk_list_box_append(list.opaque, actionRow(title: L10n.text(.linux_cards_pin),
                 subtitle: pinInfo.map { L10n.text($0) }, icon: "dialog-password-symbolic", suffix: suffix))
+            if card.pin, !controller.isDemo {
+                gtk_list_box_append(list.opaque, savedPINActionRow(.saved_pin_change, detail: .saved_pin_change_detail,
+                    icon: "dialog-password-symbolic", enabled: controller.canReplaceSavedPIN(card.id)) {
+                    controller.replaceSavedPIN(account: card.id)
+                })
+            }
             if let target = controller.pinChangeTarget, let certificate, target.certificateDER == certificate.der,
                certificate.sha1Hex == card.id {
                 let change = button(L10n.text(.pin_change_title)) {
@@ -154,16 +163,9 @@ func showSavedCards(parent: Widget, controller: AppController) {
             append(body, list)
             setSensitive(list, !busy)
         }
-        if directory.index.cards.filter({ $0.pin }).count > 1 {
-            let remove = iconButton("user-trash-symbolic", tooltip: L10n.text(.ui_delete_all_pins), classes: ["flat", "error"]) {
-                presentConfirmDialog(parent: parent, heading: L10n.text(.ui_delete_all_saved_pins),
-                    body: L10n.text(.ui_you_will_enter_the_pin_again_the_next_time_you_sign),
-                    action: L10n.text(.ui_delete), defaultApprove: false, destructive: true) { approved in
-                    if approved { controller.forgetAllPINs() }
-                }
-            }
-            let list = boxedList()
-            gtk_list_box_append(list.opaque, actionRow(title: L10n.text(.ui_delete_all_pins), suffix: [remove]))
+        // USB tokens have their own page.
+        if directory.index.cards.contains(where: \.pin), directory.savedPINCount > 1 {
+            let list = deleteAllPINsList(parent: parent, controller: controller)
             append(body, list)
             setSensitive(list, !busy)
         }

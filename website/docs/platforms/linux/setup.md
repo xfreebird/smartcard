@@ -20,6 +20,12 @@ Connect the reader directly or through the appropriate USB adapter. No signing P
 
 <GuideScreenshot src="/img/guide/linux/en/connect.png" alt="Connect a reader" steps={[{"text": "Open Sign.", "x": 41, "y": 4}, {"text": "Attach a compatible USB reader; read the connection prompt.", "x": 50, "y": 27}]} />
 
+### USB tokens in 0.2.28
+
+Compatible native ePass2003 and SafeNet eToken IDPrime profiles, including compatible Fusion devices, can sign directly. Check the [profiles and limits](/devices/); a model name alone does not establish support. In **Sign**, choose **Card reader or USB token**, connect the token and select its exact signing certificate before continuing.
+
+If **Phone** is selected, switch to **Card reader or USB token** for a token connected to this computer. Keep the token connected until signing finishes.
+
 ## Insert the card
 
 Insert your electronic ID and wait for the certificate read. Check the holder and expiry before adding a signing request. Do not keep reconnecting while an operation is already running.

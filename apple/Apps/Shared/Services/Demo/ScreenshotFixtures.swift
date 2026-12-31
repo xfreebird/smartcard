@@ -2,6 +2,10 @@
 import Foundation
 import MoldSignKit
 
+struct SampleSignatureReader: DocumentVerifying {
+    func verify(_ url: URL) async -> [Validator.Report] { ScreenshotFixtures.reports("documents-valid-multiple") }
+}
+
 /// Presentation-only, fictional results. Used exclusively by the isolated screenshot gate;
 /// these are not evidence of cryptographic verification and never enter live preferences.
 enum ScreenshotFixtures {

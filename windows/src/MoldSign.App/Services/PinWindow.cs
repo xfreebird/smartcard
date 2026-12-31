@@ -11,9 +11,9 @@ using Windows.System;
 namespace MoldSign.App.Services;
 
 /// <summary>
-/// PIN QSCD window (docs/10 §4.3), the Windows twin of the macOS auth panel: a small always-on-top window centered on
+/// PIN window (docs/10 §4.3), the Windows twin of the macOS auth panel: a small always-on-top window centered on
 /// the screen under the pointer, so it never depends on where (or whether) the main window is shown and never hides
-/// behind the browser that asked for the signature. No paste, Enter signs, Escape or close cancels.
+/// behind the browser that asked for the signature. Enter signs; Escape or close cancels.
 /// </summary>
 internal sealed partial class PinWindow : Window
 {
@@ -25,29 +25,32 @@ internal sealed partial class PinWindow : Window
     private readonly Grid _root = new() { Padding = new Thickness(28, 20, 28, 24), RowSpacing = 16 };
     private readonly PasswordBox _box = new()
     {
-        MaxLength = 8,
+        // Validate the complete entry; never truncate an overlong entry into a different valid PIN.
+        MaxLength = 0,
         FontSize = 28,
         MinHeight = 56,
         Padding = new Thickness(20, 10, 20, 10),
         HorizontalContentAlignment = HorizontalAlignment.Center,
-        PlaceholderText = "••••",
-        Width = 300,
-        HorizontalAlignment = HorizontalAlignment.Center,
+        PlaceholderText = "",
+        HorizontalAlignment = HorizontalAlignment.Stretch,
         InputScope = new InputScope { Names = { new InputScopeName(InputScopeNameValue.NumericPin) } },
     };
     private readonly CheckBox _remember = new() { Content = Loc.Get("Pin_Remember") };
     private readonly Button _sign = new() { Content = Loc.Get("Action_Sign"), IsEnabled = false, MinWidth = 120 };
 
-    public PinWindow(string heading, IReadOnlyList<string> details, bool remember, int? attemptsLeft,
-                     ElementTheme? appearance = null, TokenFamily? tokenFamily = null, bool usesSignaturePin = false)
+    /// <param name="heading">Which site or program asks; null when the person signs in the app.</param>
+    public PinWindow(CertificateSummary holder, string? heading, IReadOnlyList<string> details, bool remember, int? attemptsLeft,
+                     ElementTheme? appearance = null, TokenFamily? tokenFamily = null, bool usesSignaturePin = false, bool usesMpassSac = false)
     {
         _tokenFamily = tokenFamily;
         if (tokenFamily is not null)
         {
-            // Do not truncate a longer entry into a different valid PIN. Reject it at submission.
-            _box.MaxLength = 0;
+            _box.PlaceholderText = "";
             if (tokenFamily is TokenFamily.EPass2003 or TokenFamily.SafeNetJava or TokenFamily.CryptoMate64)
+            {
                 _box.InputScope = new InputScope { Names = { new InputScopeName(InputScopeNameValue.Password) } };
+                _box.HorizontalContentAlignment = HorizontalAlignment.Left;
+            }
             _box.FontSize = 22;
         }
         _root.RequestedTheme = appearance ?? (App.Current.Services.Settings.Theme switch
@@ -58,7 +61,8 @@ internal sealed partial class PinWindow : Window
         });
         Microsoft.UI.Xaml.Automation.AutomationProperties.SetAutomationId(_box, "SigningPin");
         Microsoft.UI.Xaml.Automation.AutomationProperties.SetAutomationId(_sign, "PinSubmit");
-        var title = Loc.Get(tokenFamily switch
+        Microsoft.UI.Xaml.Automation.AutomationProperties.SetAutomationId(_remember, "RememberSigningPin");
+        var title = usesMpassSac ? Loc.Get("Token_MpassSacPinLabel") : Loc.Get(tokenFamily switch
         {
             TokenFamily.CryptoMate64 => "Token_CryptoMateClientPinHint",
             TokenFamily.SafeNetJava => "Token_SafenetClientPinHint",
@@ -69,6 +73,7 @@ internal sealed partial class PinWindow : Window
             _ => throw new ArgumentOutOfRangeException(nameof(tokenFamily)),
         });
         Title = title;
+        Microsoft.UI.Xaml.Automation.AutomationProperties.SetName(_box, title);
         AppWindow.Title = title;
         AppWindow.SetIcon(Path.Combine(AppContext.BaseDirectory, "Assets", "AppIcon.ico"));
         AppWindow.IsShownInSwitchers = true;
@@ -82,31 +87,26 @@ internal sealed partial class PinWindow : Window
         WindowHelpers.ApplyMica(this);
 
         var text = new StackPanel { Spacing = 6 };
-        text.Children.Add(new FontIcon
-        {
-            Glyph = "\uE72E", // Lock
-            FontSize = 28,
-            HorizontalAlignment = HorizontalAlignment.Center,
-            Foreground = WindowHelpers.ThemeBrush("BrandBrush"),
-        });
+        // Whose PIN comes first: the picture and the name on the card or token.
+        text.Children.Add(holder.IsUsbToken ? Presentation.UsbTokenPresentation.Header(holder) : CardHeader(holder));
         text.Children.Add(new TextBlock
         {
             Text = title, FontSize = 20, FontWeight = FontWeights.SemiBold, TextWrapping = TextWrapping.Wrap,
-            TextAlignment = TextAlignment.Center,
-            HorizontalAlignment = HorizontalAlignment.Center,
+            TextAlignment = TextAlignment.Left,
+            HorizontalAlignment = HorizontalAlignment.Stretch,
         });
-        text.Children.Add(new TextBlock
+        if (heading is not null) text.Children.Add(new TextBlock
         {
-            Text = heading, TextWrapping = TextWrapping.Wrap, TextAlignment = TextAlignment.Center,
-            HorizontalAlignment = HorizontalAlignment.Center,
+            Text = heading, TextWrapping = TextWrapping.Wrap, TextAlignment = TextAlignment.Left,
+            HorizontalAlignment = HorizontalAlignment.Stretch,
         });
         var documentDetails = new StackPanel { Spacing = 6 };
         foreach (var line in details)
         {
             documentDetails.Children.Add(new TextBlock
             {
-                Text = SignatureLabels.Human(line), TextWrapping = TextWrapping.Wrap, TextAlignment = TextAlignment.Center,
-                HorizontalAlignment = HorizontalAlignment.Center, Opacity = 0.75,
+                Text = SignatureLabels.Human(line), TextWrapping = TextWrapping.Wrap, TextAlignment = TextAlignment.Left,
+                HorizontalAlignment = HorizontalAlignment.Stretch, Opacity = 0.75,
             });
         }
 
@@ -116,36 +116,92 @@ internal sealed partial class PinWindow : Window
             HorizontalScrollBarVisibility = ScrollBarVisibility.Disabled, Content = documentDetails,
         });
 
-        _box.Paste += (_, e) => e.Handled = true;
-        _box.PasswordChanged += (_, _) => _sign.IsEnabled = IsValid;
-        _remember.IsChecked = tokenFamily is null && remember;
+        // Printable token PINs can be pasted exactly; validation never trims or truncates them.
+        _box.Paste += (_, e) => e.Handled = tokenFamily is not
+            (TokenFamily.EPass2003 or TokenFamily.SafeNetJava or TokenFamily.CryptoMate64);
+        var canRemember = tokenFamily is null or TokenFamily.EPass2003 or TokenFamily.IdPrime or TokenFamily.SafeNetJava or TokenFamily.CryptoMate64;
+        _remember.IsChecked = canRemember && remember;
 
         var form = new StackPanel { Spacing = 10 };
-        form.Children.Add(_box);
-        if (tokenFamily is not null)
+        {
+            var description = usesMpassSac ? Loc.Get("Token_MpassSacPinHint") : Loc.Get(tokenFamily switch
+            {
+                TokenFamily.CryptoMate64 => "Token_CryptoMateClientPinDescription",
+                TokenFamily.SafeNetJava => "Token_SafenetClientPinDescription",
+                TokenFamily.IdPrime when usesSignaturePin => "Token_SafenetSignaturePinDescription",
+                TokenFamily.IdPrime => "Token_SafenetPinDescription",
+                TokenFamily.EPass2003 => "Token_EpassPinDescription",
+                null => "Pin_Description",
+                _ => throw new ArgumentOutOfRangeException(nameof(tokenFamily)),
+            });
+            Microsoft.UI.Xaml.Automation.AutomationProperties.SetHelpText(_box, description);
             form.Children.Add(new TextBlock
             {
-                Text = Loc.Get(tokenFamily switch
-                {
-                    TokenFamily.CryptoMate64 => "Token_CryptoMateClientPinDescription",
-                    TokenFamily.SafeNetJava => "Token_SafenetClientPinDescription",
-                    TokenFamily.IdPrime when usesSignaturePin => "Token_SafenetSignaturePinDescription",
-                    TokenFamily.IdPrime => "Token_SafenetPinDescription",
-                    TokenFamily.EPass2003 => "Token_EpassPinDescription",
-                    _ => throw new ArgumentOutOfRangeException(nameof(tokenFamily)),
-                }),
+                Text = description,
                 TextWrapping = TextWrapping.Wrap,
-                TextAlignment = TextAlignment.Center,
+                TextAlignment = TextAlignment.Left,
             });
-        else form.Children.Add(_remember);
+        }
+        // One Show/Hide beside the field; hidden at first and again on submit.
+        _box.PasswordRevealMode = PasswordRevealMode.Hidden;
+        var reveal = new Button { Content = Loc.Get("Pin_Show"), VerticalAlignment = VerticalAlignment.Stretch, MinWidth = 88 };
+        Microsoft.UI.Xaml.Automation.AutomationProperties.SetAutomationId(reveal, "PinReveal");
+        reveal.Click += (_, _) =>
+        {
+            var show = _box.PasswordRevealMode == PasswordRevealMode.Hidden;
+            _box.PasswordRevealMode = show ? PasswordRevealMode.Visible : PasswordRevealMode.Hidden;
+            reveal.Content = Loc.Get(show ? "Pin_Hide" : "Pin_Show");
+        };
+        var entry = new Grid { ColumnSpacing = 8 };
+        entry.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
+        entry.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
+        entry.Children.Add(_box);
+        Grid.SetColumn(reveal, 1);
+        entry.Children.Add(reveal);
+        form.Children.Add(entry);
+        var formatError = new TextBlock
+        {
+            Text = Loc.Get("Pin_FormatError"), TextWrapping = TextWrapping.Wrap,
+            Foreground = WindowHelpers.ThemeBrush("DangerBrush"), Visibility = Visibility.Collapsed,
+        };
+        Microsoft.UI.Xaml.Automation.AutomationProperties.SetAutomationId(formatError, "PinFormatError");
+        Microsoft.UI.Xaml.Automation.AutomationProperties.SetLiveSetting(formatError,
+            Microsoft.UI.Xaml.Automation.Peers.AutomationLiveSetting.Polite);
+        var showFormatError = false;
+        void RefreshInput()
+        {
+            _sign.IsEnabled = IsValid;
+            formatError.Visibility = showFormatError && _box.Password.Length > 0 && !IsValid
+                ? Visibility.Visible : Visibility.Collapsed;
+        }
+        _box.PasswordChanged += (_, _) => RefreshInput();
+        _box.LostFocus += (_, _) => { showFormatError = true; RefreshInput(); };
+        form.Children.Add(formatError);
         if (attemptsLeft is { } left)
         {
-            form.Children.Add(new TextBlock
+            var attempts = new TextBlock
             {
                 Text = Loc.Format("Pin_Attempts", left),
                 Foreground = WindowHelpers.ThemeBrush(left <= 2 ? "WarningBrush" : "TextFillColorSecondaryBrush"),
+            };
+            Microsoft.UI.Xaml.Automation.AutomationProperties.SetAutomationId(attempts, "PinAttempts");
+            form.Children.Add(attempts);
+        }
+        if (canRemember)
+        {
+            form.Children.Add(_remember);
+            if (tokenFamily is not null) form.Children.Add(new TextBlock
+            {
+                Text = Loc.Get(usesMpassSac || tokenFamily is TokenFamily.SafeNetJava or TokenFamily.CryptoMate64
+                    ? "Token_ProviderPinSaveHint" : "Token_PinSaveHint"), TextWrapping = TextWrapping.Wrap,
+                TextAlignment = TextAlignment.Left, Opacity = 0.75,
             });
         }
+        if (usesMpassSac) form.Children.Add(new TextBlock
+        {
+            Text = Loc.Get("Token_MpassSacPinSource"), TextWrapping = TextWrapping.Wrap,
+            TextAlignment = TextAlignment.Left, Opacity = 0.75,
+        });
 
         var cancel = new Button { Content = Loc.Get("Action_Cancel"), MinWidth = 120 };
         Microsoft.UI.Xaml.Automation.AutomationProperties.SetAutomationId(cancel, "PinCancel");
@@ -160,17 +216,20 @@ internal sealed partial class PinWindow : Window
         Grid.SetColumn(_sign, 2);
         buttons.Children.Add(_sign);
 
+        _root.RowDefinitions.Add(new RowDefinition { Height = new GridLength(1, GridUnitType.Star) });
         _root.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
-        _root.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
-        _root.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
-        _root.Children.Add(text);
-        Grid.SetRow(form, 1);
-        _root.Children.Add(form);
-        Grid.SetRow(buttons, 2);
+        var body = new StackPanel { Spacing = 16, Children = { text, form } };
+        _root.Children.Add(new ScrollViewer
+        {
+            Content = body, HorizontalContentAlignment = HorizontalAlignment.Stretch,
+            HorizontalScrollBarVisibility = ScrollBarVisibility.Disabled,
+            HorizontalScrollMode = ScrollMode.Disabled, VerticalScrollBarVisibility = ScrollBarVisibility.Auto,
+        });
+        Grid.SetRow(buttons, 1);
         _root.Children.Add(buttons);
         _root.Width = ContentWidth;
         _root.HorizontalAlignment = HorizontalAlignment.Center;
-        _root.VerticalAlignment = VerticalAlignment.Center;
+        _root.VerticalAlignment = VerticalAlignment.Stretch;
         _root.PreviewKeyDown += OnKeyDown;
         _root.Loaded += (_, _) =>
         {
@@ -180,6 +239,21 @@ internal sealed partial class PinWindow : Window
         Content = _root;
 
         AppWindow.Closing += (_, _) => _result.TrySetResult((null, false));
+    }
+
+    private static Grid CardHeader(CertificateSummary holder)
+    {
+        var row = new Grid { ColumnSpacing = 14 };
+        row.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
+        row.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
+        row.Children.Add(new FontIcon { Glyph = "\uE779", FontSize = 28, Foreground = WindowHelpers.ThemeBrush("BrandBrush") });
+        var name = new TextBlock
+        {
+            Text = holder.SigningLabel, FontWeight = FontWeights.SemiBold, TextWrapping = TextWrapping.Wrap, VerticalAlignment = VerticalAlignment.Center,
+        };
+        Grid.SetColumn(name, 1);
+        row.Children.Add(name);
+        return row;
     }
 
 #if DEBUG
@@ -238,17 +312,21 @@ internal sealed partial class PinWindow : Window
     private void FitAndCenter(double? estimatedHeight = null)
     {
         var scale = WindowHelpers.Scale(this);
-        var height = estimatedHeight ?? MeasuredHeight();
-        AppWindow.ResizeClient(new SizeInt32((int)Math.Ceiling(ContentWidth * scale), (int)Math.Ceiling(height * scale)));
         _ = GetCursorPos(out var cursor);
         var area = DisplayArea.GetFromPoint(new PointInt32(cursor.X, cursor.Y), DisplayAreaFallback.Primary).WorkArea;
+        _root.Width = Math.Min(ContentWidth, Math.Max(1, area.Width / scale - 16));
+        // Leave room for the title bar and work-area margins. Actions stay outside the scrollable body.
+        var height = Math.Min(estimatedHeight ?? MeasuredHeight(), Math.Max(1, area.Height / scale - 72));
+        _root.Height = height;
+        AppWindow.ResizeClient(new SizeInt32((int)Math.Ceiling(_root.Width * scale), (int)Math.Ceiling(height * scale)));
         var size = AppWindow.Size;
         AppWindow.Move(new PointInt32(area.X + (area.Width - size.Width) / 2, area.Y + (area.Height - size.Height) / 2));
     }
 
     private double MeasuredHeight()
     {
-        _root.Measure(new Windows.Foundation.Size(ContentWidth, double.PositiveInfinity));
+        _root.Height = double.NaN;
+        _root.Measure(new Windows.Foundation.Size(_root.Width, double.PositiveInfinity));
         return Math.Max(_root.DesiredSize.Height, 240);
     }
 

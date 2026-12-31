@@ -4,7 +4,6 @@ import UniformTypeIdentifiers
 /// Saves shared files to the app group. iOS does not allow a share extension to
 /// bring its containing app to the foreground; the user opens it after saving.
 final class ShareViewController: UIViewController {
-    private let groupID = "group.md.esemnbun.shared"
     private let status = UILabel()
     private let detail = UILabel()
     private let symbol = UIImageView()
@@ -52,6 +51,8 @@ final class ShareViewController: UIViewController {
             number.textColor = .systemBlue
             number.textAlignment = .center
             number.widthAnchor.constraint(greaterThanOrEqualToConstant: 28).isActive = true
+            number.setContentHuggingPriority(.required, for: .horizontal)
+            number.setContentCompressionResistancePriority(.required, for: .horizontal)
             let row = UIStackView(arrangedSubviews: [number, label(NSLocalizedString(key, comment: ""), style: .body)])
             row.spacing = 12
             row.alignment = .top
@@ -106,64 +107,53 @@ final class ShareViewController: UIViewController {
     }
 
     private func receiveFiles() {
-        guard let root = FileManager.default.containerURL(forSecurityApplicationGroupIdentifier: groupID) else {
-            finish(success: false); return
-        }
         let providers = (extensionContext?.inputItems as? [NSExtensionItem] ?? [])
             .flatMap { $0.attachments ?? [] }
             .filter { $0.hasItemConformingToTypeIdentifier(UTType.data.identifier) }
-        guard !providers.isEmpty else { finish(success: false); return }
-        let directory = root.appendingPathComponent("ShareInbox", isDirectory: true)
-            .appendingPathComponent(UUID().uuidString, isDirectory: true)
-        do { try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true) }
-        catch { finish(success: false); return }
+        guard !providers.isEmpty, let inbox = SharedDelivery.inbox(),
+              let delivery = try? SharedDelivery(inbox: inbox) else { finish(success: false); return }
+        receive(providers[...], into: delivery, names: [])
+    }
 
-        let queue = DispatchQueue(label: "md.esemnbun.share")
-        let group = DispatchGroup()
-        var failures = 0
-        var savedNames: [String] = []
-        for provider in providers {
-            group.enter()
-            provider.loadFileRepresentation(forTypeIdentifier: UTType.data.identifier) { url, _ in
-                defer { group.leave() }
-                guard let url else { queue.sync { failures += 1 }; return }
-                do {
-                    // The provider's temporary URL is valid only during this callback.
-                    let name = URL(fileURLWithPath: provider.suggestedName ?? url.lastPathComponent).lastPathComponent
-                    var safeName = name.isEmpty || name == "." || name == ".." ? "document" : name
-                    if URL(fileURLWithPath: safeName).pathExtension.isEmpty, !url.pathExtension.isEmpty {
-                        safeName += "." + url.pathExtension
-                    }
-                    let itemDirectory = directory.appendingPathComponent(UUID().uuidString, isDirectory: true)
-                    try FileManager.default.createDirectory(at: itemDirectory, withIntermediateDirectories: true)
-                    try FileManager.default.copyItem(at: url, to: itemDirectory.appendingPathComponent(safeName))
-                    queue.sync { savedNames.append(safeName) }
-                } catch { queue.sync { failures += 1 } }
-            }
-        }
-        group.notify(queue: .main) {
-            guard failures == 0 else {
-                try? FileManager.default.removeItem(at: directory)
-                self.finish(success: false); return
-            }
+    /// One file at a time: the system's temporary copies do not pile up, and nothing is read into memory (R-06).
+    private func receive(_ providers: ArraySlice<NSItemProvider>, into delivery: SharedDelivery, names: [String]) {
+        guard let provider = providers.first else {
             do {
-                try Data().write(to: directory.appendingPathComponent(".ready"), options: .atomic)
-                self.finish(success: true, names: savedNames.sorted { $0.localizedStandardCompare($1) == .orderedAscending })
-            } catch {
-                try? FileManager.default.removeItem(at: directory)
-                self.finish(success: false)
+                try delivery.commit()
+                finish(success: true, names: names.sorted { $0.localizedStandardCompare($1) == .orderedAscending })
+            } catch { fail(delivery, error) }
+            return
+        }
+        _ = provider.loadFileRepresentation(forTypeIdentifier: UTType.data.identifier) { url, error in
+            // The provider's temporary URL is valid only during this callback.
+            var next = delivery
+            let result = Result {
+                guard let url else { throw error ?? SharedDelivery.Failure.notAFile }
+                return try next.add(url, suggestedName: provider.suggestedName)
+            }
+            DispatchQueue.main.async {
+                switch result {
+                case .success(let name): self.receive(providers.dropFirst(), into: next, names: names + [name])
+                case .failure(let error): self.fail(next, error)
+                }
             }
         }
     }
 
-    private func finish(success: Bool, names: [String] = []) {
+    private func fail(_ delivery: SharedDelivery, _ error: Error) {
+        delivery.cancel()
+        if case SharedDelivery.Failure.overLimit = error { finish(success: false, failure: "share_over_limit") }
+        else { finish(success: false) }
+    }
+
+    private func finish(success: Bool, names: [String] = [], failure: String = "share_failed") {
         DispatchQueue.main.async {
             self.spinner.stopAnimating()
             self.spinner.isHidden = true
             self.symbol.image = UIImage(systemName: success ? "checkmark.circle.fill" : "exclamationmark.triangle.fill")
             self.symbol.tintColor = success ? .systemGreen : .systemOrange
             self.status.text = NSLocalizedString(success ? "share_saved_title" : "share_failed_title", comment: "")
-            self.detail.text = NSLocalizedString(success ? "share_saved_detail" : "share_failed", comment: "")
+            self.detail.text = NSLocalizedString(success ? "share_saved_detail" : failure, comment: "")
             self.documents.isHidden = !success
             self.nextSteps.isHidden = !success
             for name in names {

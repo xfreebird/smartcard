@@ -10,6 +10,7 @@ public sealed record LegacySigningOptions(
     PdfStampPlacement? Stamp = null,
     PdfSignatureReason? Reason = null)
 {
+    internal bool UsesMpassSac { get; init; }
     // A placement can refer to mutable editor collections even though it is a record.
     internal LegacySigningOptions Freeze()
     {

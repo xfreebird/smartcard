@@ -141,7 +141,7 @@ public sealed class IDPrimeTests
         using var wrongReader = new SimulatedIDPrime(identity);
         using var unknown = new SimulatedIDPrime(identity) { Atr = Hex.Decode("3B7F96000080318065B0850300EF120FFE829000") };
         using var blocked = new SimulatedIDPrime(identity);
-        var disabledService = new SigningService(() => disabled);
+        var disabledService = new SigningService(() => disabled) { NativeTokensEnabled = false };
         var other = new SigningService(() => wrongReader) { ExperimentalTokens = true, RequiredIDPrimeReader = "Simulated" };
         var unsupported = new SigningService(() => unknown) { ExperimentalTokens = true };
         var nonSigning = new SigningService(() => blocked) { ExperimentalTokens = true };
@@ -221,7 +221,7 @@ public sealed class IDPrimeTests
                     token.Atr[^1] ^= 1;
                     Assert.True(TokenRecognizer.SupportsSigning(token.Atr));
                 }
-                else service.ExperimentalTokens = false;
+                else service.NativeTokensEnabled = false;
             };
             var error = Assert.Throws<CardException>(() => service.SignDigestInfo(Info,
                 _ => ConsentResult.WithPin(UserPin), reader: Reader));

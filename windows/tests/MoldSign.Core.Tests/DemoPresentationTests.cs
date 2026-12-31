@@ -107,7 +107,7 @@ public partial class DemoPresentationTests
         var reviewed = new Dictionary<string, string[]>(StringComparer.Ordinal)
         {
             // Demo sandbox: only sample documents may be chosen, dropped, signed or verified.
-            ["Views/SignPage.xaml.cs"] = ["demo_fixture_only"],
+            ["Views/SignPage.xaml.cs"] = ["demo_fixture_only", "demo_sign_success"],
             // Local automation says why it is off; nothing else on that page is shown in a demo.
             ["Views/McpSettingsPanel.cs"] = ["demo_mcp_unavailable"],
             ["Views/VerifyPage.xaml.cs"] = ["demo_fixture_only"],

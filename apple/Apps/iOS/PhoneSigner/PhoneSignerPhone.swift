@@ -34,6 +34,8 @@ final class PhoneSignerPhone {
 
     /// Public certificate of the card this phone signs with.
     @ObservationIgnored var certificate: @MainActor () -> Data? = { nil }
+    /// The USB token that holds this certificate; nil for an identity card. The computer draws it.
+    @ObservationIgnored var tokenFamily: @MainActor (Data) -> TokenFamily? = { _ in nil }
     @ObservationIgnored var registeredCertificates: @MainActor () -> [Data] = { [] }
     @ObservationIgnored var canSharePreview: @MainActor () -> Bool = { false }
     @ObservationIgnored private let previewDecision = DecisionChannel<String?>()
@@ -276,6 +278,7 @@ final class PhoneSignerPhone {
         let host = PhoneSignerPhoneHost(
             phoneName: UIDevice.current.name,
             certificate: { [weak self] in await self?.currentCertificate() },
+            tokenFamily: { [weak self] der in await self?.tokenFamily(der) },
             sign: { [weak self] request, computer, progress in
                 guard let self else { throw PhoneSignerFailure(.busy) }
                 return try await self.handle(request, from: computer, progress: progress)

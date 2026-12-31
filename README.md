@@ -7,7 +7,7 @@
 | **Releases** | [![Release](https://github.com/xfreebird/smartcard/actions/workflows/release.yml/badge.svg)](https://github.com/xfreebird/smartcard/actions/workflows/release.yml) [![Latest release](https://img.shields.io/github/v/release/xfreebird/smartcard)](https://github.com/xfreebird/smartcard/releases/latest) [![macOS App Store + TestFlight](https://github.com/xfreebird/smartcard/actions/workflows/macos-app-store.yml/badge.svg)](https://github.com/xfreebird/smartcard/actions/workflows/macos-app-store.yml) [![Apple TestFlight](https://github.com/xfreebird/smartcard/actions/workflows/apple-testflight.yml/badge.svg)](https://github.com/xfreebird/smartcard/actions/workflows/apple-testflight.yml) [![Apple App Review](https://github.com/xfreebird/smartcard/actions/workflows/apple-app-review.yml/badge.svg)](https://github.com/xfreebird/smartcard/actions/workflows/apple-app-review.yml) [![Android build + Play testing](https://github.com/xfreebird/smartcard/actions/workflows/android-build.yml/badge.svg)](https://github.com/xfreebird/smartcard/actions/workflows/android-build.yml) [![Google Play publish](https://github.com/xfreebird/smartcard/actions/workflows/android-play-publish.yml/badge.svg)](https://github.com/xfreebird/smartcard/actions/workflows/android-play-publish.yml) [![Huawei AppGallery upload](https://github.com/xfreebird/smartcard/actions/workflows/huawei-appgallery.yml/badge.svg)](https://github.com/xfreebird/smartcard/actions/workflows/huawei-appgallery.yml) [![Windows build](https://github.com/xfreebird/smartcard/actions/workflows/windows-build.yml/badge.svg)](https://github.com/xfreebird/smartcard/actions/workflows/windows-build.yml) [![CLI package repositories](https://github.com/xfreebird/smartcard/actions/workflows/cli-packages.yml/badge.svg)](https://github.com/xfreebird/smartcard/actions/workflows/cli-packages.yml) |
 | **Platforms** | ![macOS 15 or later](https://img.shields.io/badge/macOS-15%2B-0a7bbb) ![iOS and iPadOS 17 or later](https://img.shields.io/badge/iOS%20and%20iPadOS-17%2B-0a7bbb) ![Android 8 or later](https://img.shields.io/badge/Android-8%2B-0a7bbb) ![Windows 10 version 1809 or later](https://img.shields.io/badge/Windows-10%20%281809%29%2B-0a7bbb) ![Linux GNOME app and CLI](https://img.shields.io/badge/Linux-GNOME%20app%20%2B%20CLI-0a7bbb) [![License: MIT](https://img.shields.io/badge/License-MIT-blue.svg)](LICENSE) |
 
-Sign and verify documents with a Moldovan electronic identity card. eSemnBun supports macOS, iOS, Android, Windows and Linux, with a command-line interface for desktop systems.
+Sign and verify documents with a Moldovan electronic identity card or a supported USB signing token. eSemnBun supports macOS, iOS, Android, Windows and Linux, with a command-line interface for desktop systems.
 
 [![eSemnBun signing screens on iPhone, Android, iPad, Android tablet, macOS, Windows and Windows 7, with CLI verification and MCP signing review](docs/media/platforms.png)](docs/media/platforms.png?raw=1)
 
@@ -17,9 +17,10 @@ Sign and verify documents with a Moldovan electronic identity card. eSemnBun sup
 
 ## What you can do
 
-- Sign PDFs and other documents with a compatible identity card. Use NFC on supported iPhones and Android phones or connect a USB card reader.
+- Sign PDFs and other documents with a compatible identity card, [Feitian ePass2003](docs/epass2003.md) or supported [SafeNet IDPrime token](docs/safenet.md). Use NFC for an eID on supported phones, or choose **Card reader or USB token** for a local USB connection.
 - Pair a phone to approve desktop signatures. Your PIN stays on the phone.
 - Choose a default card in Settings. A saved portrait and document details are optional. Sharing a saved copy with a paired computer needs separate approval.
+- Optionally save a native token's signing PIN with the platform's protected storage and approval controls. Saved token PINs remain separate from eID cards and NFC.
 - Preview a PDF stamp, choose an image and position it on individual pages. Verify signed documents offline.
 - [Connect an AI client using MCP](https://esemnbun.md/docs/integrations/mcp-agents/). Choose a PDF folder and review each signing request in the desktop app.
 - Use supported government services through the browser integration.
@@ -35,7 +36,7 @@ Sign and verify documents with a Moldovan electronic identity card. eSemnBun sup
 <a href="https://appgallery.huawei.com/app/C119651007"><img src="website/static/img/badges/appgallery-en.svg" alt="Explore it on AppGallery" height="40"></a>
 </p>
 
-Install eSemnBun from the [Downloads page](https://esemnbun.md/downloads/). Choose the documents to sign, select NFC or a card reader where supported, and authorize signing with your card’s PIN.
+Install eSemnBun from the [Downloads page](https://esemnbun.md/downloads/). Choose the documents to sign, select NFC or **Card reader or USB token** where supported, and authorize signing with the selected device's PIN.
 
 The `esemnbun` CLI uses a physical reader for card operations and can verify files without hardware. See the [command reference](spec/cli.md). Install with [Homebrew, Scoop, Chocolatey, APT, DNF or the Arch recipe](https://esemnbun.md/downloads/). On macOS: `brew install xfreebird/utils/esemnbun-cli`. Packaging and signing details are in [CLI distribution](distribution/packages/README.md).
 

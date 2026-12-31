@@ -145,6 +145,7 @@ class MainActivity : AppCompatActivity() {
         super.onStart()
         (application as MoldSignApp).container.inForeground = true
         (application as MoldSignApp).container.setComputerSigningActive(true)
+        (application as MoldSignApp).container.recoverReaders()
         md.moldsign.app.widget.DocumentsWidget.refresh(this)
     }
 
@@ -153,6 +154,7 @@ class MainActivity : AppCompatActivity() {
             (application as MoldSignApp).container.inForeground = false
             // Nothing is signed for a computer from the background (spec/phone-signer.md §5).
             (application as MoldSignApp).container.setComputerSigningActive(false)
+            (application as MoldSignApp).container.pauseReaderRecovery()
         }
         md.moldsign.app.widget.DocumentsWidget.refresh(this)
         super.onStop()
@@ -171,7 +173,10 @@ class MainActivity : AppCompatActivity() {
      */
     private fun handleIntent(intent: Intent?) {
         val container = (application as MoldSignApp).container
-        if (intent?.action == UsbManager.ACTION_USB_DEVICE_ATTACHED) container.readerMonitor.rescan()
+        if (intent?.action == UsbManager.ACTION_USB_DEVICE_ATTACHED) {
+            container.readerMonitor.rescan()
+            viewModel.readerAttached()
+        }
         AppShortcuts.destination(intent)?.let { destination ->
             viewModel.receiveShortcut(destination, if (destination == AppShortcuts.Destination.Documents)
                 intent?.getStringExtra(md.moldsign.app.widget.DocumentsWidget.DOCUMENT_ID) else null)

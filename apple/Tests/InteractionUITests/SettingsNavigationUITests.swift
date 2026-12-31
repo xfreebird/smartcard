@@ -46,7 +46,12 @@ final class SettingsNavigationUITests: XCTestCase {
         XCTAssertTrue(app.descendants(matching: .any).matching(NSPredicate(format: "label CONTAINS %@", "Popescu Ion")).firstMatch.exists)
         capture(app, "sign-portrait-actual-reader-card")
         XCTAssertFalse(app.buttons["sign.cardDetails"].exists)
-        openAndCancelPINChange(from: readerChange, in: app)
+        // The change is an entry of the card's menu, which closes when it is chosen.
+        let options = app.buttons["reader.options"]
+        options.tapWhenReady()
+        XCTAssertTrue(readerChange.waitForPresence(timeout: 5))
+        XCTAssertFalse(app.buttons["pin.newWithPUK.unavailable"].isEnabled)
+        openAndCancelPINChange(from: readerChange, returningTo: options, in: app)
         selectTab("Settings", in: app)
         let method = app.buttons["settings.signingMethod"]
         assertSelection("Card reader", in: method)
@@ -110,17 +115,28 @@ final class SettingsNavigationUITests: XCTestCase {
         capture(app, "documents-direct-protection")
     }
 
-    func testDiagnosticsIncludesUSBTokensJustBeforeAbout() {
+    func testUSBTokensHaveTheirOwnPageWithinCardsAndDevices() {
         let app = launch(tab: "settings", language: "ro")
         XCTAssertTrue(app.buttons["settings.signingMethod"].waitForPresence(timeout: 15))
+        let tokens = app.buttons["settings.tokens"]
+        reveal(tokens, in: app)
+        tokens.tapWhenReady()
+        XCTAssertTrue(app.descendants(matching: .any)["settings.tokens.page"].waitForPresence(timeout: 5))
+        let native = app.switches["settings.nativeTokens"]
+        XCTAssertTrue(native.exists)
+        XCTAssertTrue(app.descendants(matching: .any)["settings.tokens.saved.empty"].exists)
+        XCTAssertFalse(app.switches["settings.experimentalTokens"].exists)
+        XCTAssertFalse(app.switches["settings.diagnosticLog"].exists)
+        capture(app, "settings-usb-tokens-ro")
+        // The page is pushed like Saved cards, not presented over Settings.
+        app.navigationBars.buttons.firstMatch.tapWhenReady()
+        XCTAssertTrue(tokens.waitUntilReady())
         let about = app.buttons["settings.about"]
         for _ in 0..<5 where !about.isHittable { app.swipeUp() }
         XCTAssertTrue(about.isHittable)
-        let tokens = app.switches["settings.experimentalTokens"]
         let log = app.switches["settings.diagnosticLog"]
-        XCTAssertTrue(tokens.exists)
+        XCTAssertFalse(native.exists)
         XCTAssertTrue(log.exists)
-        XCTAssertLessThan(tokens.frame.midY, log.frame.midY)
         XCTAssertLessThan(log.frame.midY, about.frame.midY)
         capture(app, "settings-diagnostics-ro")
     }
@@ -222,13 +238,14 @@ final class SettingsNavigationUITests: XCTestCase {
         app.selectMainTab(title)
     }
 
-    private func openAndCancelPINChange(from button: XCUIElement, in app: XCUIApplication) {
+    private func openAndCancelPINChange(from button: XCUIElement, returningTo origin: XCUIElement? = nil,
+                                        in app: XCUIApplication) {
         button.tapWhenReady()
         let current = app.secureTextFields["pinChange.current"]
         XCTAssertTrue(current.waitForPresence(timeout: 5))
         app.buttons["pinChange.cancel"].tapWhenReady()
         XCTAssertTrue(current.waitForNonExistence(timeout: 5))
-        _ = button.waitUntilReady()
+        _ = (origin ?? button).waitUntilReady()
     }
 
     private func assertSelection(_ text: String, in control: XCUIElement) {

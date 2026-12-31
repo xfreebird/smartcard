@@ -37,7 +37,7 @@ internal static class PhoneIdentityWindow
             ReferenceEquals(selected, preview.Selected) && signer.IsSameSession(LegacyPhoneSigner.Capture(computer));
 
         if (selected?.SupportsImport == true) panel.Child = disclosure;
-        else panel.Child = Ui.Text(Get("card_phone_no_import"), 13, Ui.Muted);
+        else if (computer.Token == null) panel.Child = Ui.Text(Get("card_phone_no_import"), 13, Ui.Muted);
         PhoneController.Content(dialog, body, close);
 
         void Changed()

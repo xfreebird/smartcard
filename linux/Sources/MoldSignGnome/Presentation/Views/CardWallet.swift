@@ -12,6 +12,8 @@ final class CardWallet {
     private let previousButton: Widget
     private let nextButton: Widget
     private let pageDots: Widget
+    /// The rows under the card keep their height whatever is inserted or chosen, so the page does not move.
+    private let below = OpaquePointer(gtk_stack_new()!)
     private let guidance: Widget
     private let certificatePicker = gtk_drop_down_new(nil, nil)!
     private var choiceKey: String?
@@ -20,6 +22,8 @@ final class CardWallet {
         let holder: String
         let expiry: String?
         let fingerprint: String
+        /// The closed control has one line; the list shows the whole fingerprint.
+        let shortFingerprint: String
     }
     private var choices = [CertificateChoice]()
     private var updatingChoice = false
@@ -37,6 +41,15 @@ final class CardWallet {
     private var menuReader: String?
     private let selectAction: OpaquePointer    // "s": "Semnează cu …" in the context menu
     private let rereadAction: OpaquePointer    // the context-menu card
+    private let changePINAction: OpaquePointer
+    private let tokenPINHelpAction: OpaquePointer
+    private let newPINWithPUKAction: OpaquePointer    // a stub: never enabled
+    private let savePINAction: OpaquePointer
+    private let replacePINAction: OpaquePointer
+    private let deletePINAction: OpaquePointer
+    private var menuPINChangeTarget: AppController.PINChangeTarget?
+    private var menuTokenPINHelp: SavedTokenPIN?
+    private var changePIN: ChangePINDialog?
 
     init(controller: AppController, opensDetailsOnSelectedCard: Bool = true) {
         self.controller = controller
@@ -82,14 +95,26 @@ final class CardWallet {
 
         pageDots = hbox(spacing: 0)
         gtk_widget_set_halign(pageDots, GTK_ALIGN_CENTER)
-        gtk_widget_set_margin_top(pageDots, 2)
-        gtk_widget_set_margin_bottom(pageDots, 2)
+        let dotsRow = gtk_overlay_new()!
+        let dotSpace = label("●", classes: ["wallet-dot"], xalign: 0.5)
+        gtk_widget_set_opacity(dotSpace, 0)
+        setAccessibleState(dotSpace, GTK_ACCESSIBLE_STATE_HIDDEN, true)
+        gtk_overlay_set_child(dotsRow.opaque, dotSpace)
+        gtk_overlay_add_overlay(dotsRow.opaque, pageDots)
+        gtk_overlay_set_measure_overlay(dotsRow.opaque, pageDots, 1)
+        gtk_widget_set_margin_top(dotsRow, 2)
+        gtk_widget_set_margin_bottom(dotsRow, 2)
         guidance = label(L10n.text(.linux_wallet_insert), classes: ["dim-label"], xalign: 0.5, wrap: true)
-        gtk_widget_set_margin_bottom(guidance, 6)
+        gtk_widget_set_valign(guidance, GTK_ALIGN_START)
         gtk_widget_set_halign(certificatePicker, GTK_ALIGN_CENTER)
+        gtk_widget_set_valign(certificatePicker, GTK_ALIGN_START)
         gtk_widget_set_margin_top(certificatePicker, 6)
-        setVisible(certificatePicker, false)
-        root = vbox(spacing: 0, classes: ["wallet"], [stack.widget, pageDots, guidance, certificatePicker])
+        gtk_widget_set_size_request(certificatePicker, CardArt.large.width, 38)
+        gtk_stack_set_vhomogeneous(below, 1)
+        for (name, child) in [("none", vbox()), ("guidance", guidance), ("certificate", certificatePicker)] {
+            gtk_stack_add_named(below, child, name)
+        }
+        root = vbox(spacing: 0, classes: ["wallet"], [stack.widget, dotsRow, below.widget])
         gtk_widget_set_margin_bottom(root, 6)
 
         // Context menu: actions live on the wallet (`wallet.*`); the popover is a child of `root`.
@@ -98,8 +123,21 @@ final class CardWallet {
         selectAction = g_simple_action_new("select", stringType)!
         g_variant_type_free(stringType)
         rereadAction = g_simple_action_new("reread", nil)!
+        changePINAction = g_simple_action_new("change-pin", nil)!
+        tokenPINHelpAction = g_simple_action_new("token-pin-help", nil)!
+        newPINWithPUKAction = g_simple_action_new("new-pin-puk", nil)!
+        g_simple_action_set_enabled(newPINWithPUKAction, 0)
+        savePINAction = g_simple_action_new("save-pin", nil)!
+        replacePINAction = g_simple_action_new("change-saved-pin", nil)!
+        deletePINAction = g_simple_action_new("delete-pin", nil)!
         g_action_map_add_action(group.opaque, selectAction)
         g_action_map_add_action(group.opaque, rereadAction)
+        g_action_map_add_action(group.opaque, changePINAction)
+        g_action_map_add_action(group.opaque, tokenPINHelpAction)
+        g_action_map_add_action(group.opaque, newPINWithPUKAction)
+        g_action_map_add_action(group.opaque, savePINAction)
+        g_action_map_add_action(group.opaque, replacePINAction)
+        g_action_map_add_action(group.opaque, deletePINAction)
         gtk_widget_insert_action_group(root, "wallet", group.opaque)
         g_object_unref(group.raw)
         popover = gtk_popover_menu_new_from_model(nil)!
@@ -140,8 +178,46 @@ final class CardWallet {
             self.controller.selectCard(reader)
         }
         onSignal(rereadAction, "activate") { [weak self] _ in
-            guard let self, let reader = self.menuReader else { return }
+            guard let self, self.canNavigate, let reader = self.menuReader else { return }
             self.controller.rereadCard(reader: reader)
+        }
+
+        onSignal(changePINAction, "activate") { [weak self] _ in
+            guard let self, self.changePIN == nil, let target = self.menuPINChangeTarget,
+                  self.menuReader == self.controller.selectedCard?.reader,
+                  target == self.controller.pinChangeTarget, self.controller.canChangePIN(for: target) else { return }
+            gtk_popover_popdown(self.popover.cast())
+            self.changePIN = ChangePINDialog(controller: self.controller, target: target, parent: self.root) { [weak self] in
+                self?.changePIN = nil
+            }
+        }
+        // A token's PIN is saved only after a signature proved it: say how.
+        onSignal(savePINAction, "activate") { [weak self] _ in
+            guard let self, self.canNavigate else { return }
+            self.controller.toast?(L10n.text(.token_save_on_sign_detail))
+        }
+        onSignal(replacePINAction, "activate") { [weak self] _ in
+            guard let self, self.canNavigate, let selected = self.menuTokenPINHelp,
+                  self.menuReader == self.controller.selectedCard?.reader,
+                  self.controller.certificate?.linuxPINCredentialID == selected.id else { return }
+            gtk_popover_popdown(self.popover.cast())
+            self.controller.replaceSavedPIN(account: selected.id)
+        }
+        onSignal(deletePINAction, "activate") { [weak self] _ in
+            guard let self, self.canNavigate, let selected = self.menuTokenPINHelp,
+                  self.menuReader == self.controller.selectedCard?.reader,
+                  self.controller.certificate?.linuxPINCredentialID == selected.id,
+                  let parent = gtk_widget_get_root(self.root)?.widget else { return }
+            gtk_popover_popdown(self.popover.cast())
+            confirmTokenPINDeletion(parent: parent, controller: self.controller, account: selected.id)
+        }
+        onSignal(tokenPINHelpAction, "activate") { [weak self] _ in
+            guard let self, self.canNavigate, let selected = self.menuTokenPINHelp,
+                  self.menuReader == self.controller.selectedCard?.reader,
+                  self.controller.certificate?.linuxPINCredentialID == selected.id,
+                  let parent = gtk_widget_get_root(self.root)?.widget else { return }
+            gtk_popover_popdown(self.popover.cast())
+            presentTokenPINHelp(parent: parent, controller: self.controller, selected: selected)
         }
 
         let keys = gtk_event_controller_key_new()!
@@ -193,9 +269,8 @@ final class CardWallet {
         }
         let multiple = pages.count > 1
         for widget in [pageDots, previousButton, nextButton] { setVisible(widget, multiple) }
-        let saved: Bool
-        if case .saved = state.selected { saved = true } else { saved = false }
-        setVisible(guidance, saved)
+        if case .saved = state.selected { gtk_stack_set_visible_child_name(below, "guidance") }
+        else { gtk_stack_set_visible_child_name(below, choiceKey == nil ? "none" : "certificate") }
         guard let selected = state.selected, let current = pages.firstIndex(of: selected) else {
             lastSelected = nil
             placeholder.show(content: .init(status: controller.status), retry: { [weak self] in self?.controller.retryCard() })
@@ -205,6 +280,7 @@ final class CardWallet {
 
         gtk_stack_set_visible_child_name(stack, "cards")
         let enabled = canNavigate
+        if !enabled { gtk_popover_popdown(popover.cast()) }
         setSensitive(previousButton, enabled && current > 0)
         setSensitive(nextButton, enabled && current + 1 < pages.count)
         adw_carousel_set_interactive(carousel.opaque, !aligning && enabled && multiple ? 1 : 0)
@@ -221,7 +297,7 @@ final class CardWallet {
                 else if case .reader = page { action = .read }
             }
             let busy = active && (controller.isSigning || controller.bridgeSigning)
-            var content = page.content(index: index, count: pages.count, busy: busy, selected: active, details: details)
+            var content = page.content(index: index, count: pages.count, busy: busy, changingPIN: active && controller.isChangingPIN, selected: active, details: details)
             content.face.documentExpiry = details.map { CardDates.display($0.document.expiryDate, birth: false) }
             content.face.reservesDetails = action != nil
             if let account = page.account, accounts[account]?.count ?? 0 > 1 {
@@ -232,7 +308,7 @@ final class CardWallet {
             }
             content.face.chosen = !opensDetailsOnSelectedCard && active && multiple
             content.expanded = !opensDetailsOnSelectedCard && multiple
-            item.update(content)
+            item.update(content, enabled: enabled)
             item.identity.show(action: action, portrait: details?.document.portrait, enabled: enabled, decode: identityTexture)
             if multiple {
                 let dot = dots[index]
@@ -259,18 +335,18 @@ final class CardWallet {
             let title = label(choice.holder, classes: ["heading"])
             gtk_label_set_ellipsize(title.opaque, PANGO_ELLIPSIZE_END)
             gtk_label_set_max_width_chars(title.opaque, 36)
-            let details = [choice.expiry, choice.fingerprint].compactMap { $0 }.joined(separator: " · ")
-            let subtitle = label(details, classes: ["caption", "monospace"], wrap: true)
+            let subtitle = label(Format.fingerprint(choice.fingerprint), classes: ["caption", "monospace"], wrap: true)
             gtk_label_set_max_width_chars(subtitle.opaque, 36)
-            return vbox(spacing: 3, [title, subtitle])
+            let expiry = choice.expiry.map { label($0, classes: ["caption"]) }
+            return vbox(spacing: 3, [title, expiry, subtitle].compactMap { $0 })
         }
-        let value = choice.map { "SHA-256  " + $0.fingerprint } ?? L10n.text(.token_choose_certificate)
+        let value = choice.map { "SHA-256  " + $0.shortFingerprint } ?? L10n.text(.token_choose_certificate)
         let title = label(value, classes: choice == nil ? [] : ["monospace"])
         gtk_label_set_single_line_mode(title.opaque, 1)
         gtk_label_set_ellipsize(title.opaque, PANGO_ELLIPSIZE_END)
         gtk_widget_set_hexpand(title, 1)
         let row = hbox(spacing: 8, [image("security-high-symbolic", classes: ["accent"]), title])
-        gtk_widget_set_tooltip_text(row, value)
+        gtk_widget_set_tooltip_text(row, choice.map { Format.fingerprint($0.fingerprint) } ?? value)
         return row
     }
 
@@ -279,7 +355,6 @@ final class CardWallet {
         updatingChoice = true
         defer { updatingChoice = false }
         guard let card, !card.certificateChoices.isEmpty else {
-            setVisible(certificatePicker, false)
             if choiceKey != nil {
                 choiceKey = nil
                 choices.removeAll()
@@ -292,7 +367,7 @@ final class CardWallet {
             choiceKey = card.key
             choices = card.certificateChoices.map {
                 CertificateChoice(der: $0.der, holder: [$0.holder, $0.organizationName].compactMap { $0 }.joined(separator: " · "), expiry: $0.notAfter.map(Format.tokenDate),
-                                  fingerprint: card.fingerprint($0))
+                                  fingerprint: $0.der.sha256().hexString, shortFingerprint: card.fingerprint($0))
             }
             let labels = [L10n.text(.token_choose_certificate)] + card.certificateChoices.map(card.certificateLabel)
             withCStringArray(labels) { strings in
@@ -306,7 +381,6 @@ final class CardWallet {
         setAccessibleLabel(certificatePicker, card.certificate.map(card.certificateLabel) ?? L10n.text(.token_choose_certificate))
         gtk_widget_set_size_request(certificatePicker, compact ? CardArt.compact.width : CardArt.large.width, 38)
         setSensitive(certificatePicker, canNavigate)
-        setVisible(certificatePicker, true)
     }
 
     /// New pages have no snap points until GTK allocates them. An early
@@ -427,7 +501,9 @@ final class CardWallet {
     }
 
     private func openMenuForFocusedCard() -> Bool {
-        guard let item = items.first(where: { gtk_widget_has_focus($0.button) != 0 }) else { return false }
+        guard let item = items.first(where: {
+            gtk_widget_has_focus($0.button) != 0 || gtk_widget_has_focus($0.optionsButton) != 0
+        }) else { return false }
         openMenu(for: item, x: nil, y: nil)
         return true
     }
@@ -439,8 +515,45 @@ final class CardWallet {
         menuReader = item.reader
         let menu = g_menu_new()
         let this = g_menu_new()
-        g_menu_append(this, L10n.text(.ui_read_the_card_again), "wallet.reread")
-        g_menu_append_section(menu, nil, this?.cast())
+        menuPINChangeTarget = item.reader == controller.selectedCard?.reader ? controller.pinChangeTarget : nil
+        menuTokenPINHelp = item.reader == controller.selectedCard?.reader
+            ? controller.certificate.flatMap { SavedTokenPIN($0) } : nil
+        let slot = controller.cards.first { $0.reader == item.reader }
+        let selected = item.reader == controller.selectedCard?.reader ? slot?.certificate : nil
+        let again = g_menu_new()
+        g_menu_append(again, L10n.text(.ui_read_the_card_again), "wallet.reread")
+        if slot?.isUSBToken == true {
+            // The same order as in the other apps.
+            if selected?.isEPass2003 == true || selected?.isIDPrime == true {
+                var change = L10n.text(.token_change_pin) + "…"
+                if selected?.usesSignaturePIN == true { change += " — " + L10n.text(.token_change_signature_refused) }
+                g_menu_append(this, change, "wallet.change-pin")
+            }
+            g_menu_append(this, L10n.text(.token_new_pin_with_puk_stub), "wallet.new-pin-puk")
+            if let selected {
+                let saved = slot?.hasStoredPIN == true
+                    || controller.identityCards.tokenPINs.contains { $0.id == selected.linuxPINCredentialID }
+                if saved, menuTokenPINHelp?.isNative == true {
+                    g_menu_append(this, L10n.text(.saved_pin_change) + "…", "wallet.change-saved-pin")
+                }
+                g_menu_append(this, L10n.text(saved ? .ui_delete_the_saved_pin : .token_save_pin_menu),
+                              saved ? "wallet.delete-pin" : "wallet.save-pin")
+            }
+            if menuTokenPINHelp != nil { g_menu_append(this, L10n.text(.token_pin_help), "wallet.token-pin-help") }
+            g_menu_append_section(menu, nil, this?.cast())
+            g_menu_append_section(menu, nil, again?.cast())
+        } else {
+            g_menu_append_section(menu, nil, again?.cast())
+            if menuPINChangeTarget != nil {
+                g_menu_append(this, L10n.text(.pin_change_title), "wallet.change-pin")
+                g_menu_append(this, L10n.text(.token_new_pin_with_puk_stub), "wallet.new-pin-puk")
+            }
+            g_menu_append_section(menu, nil, this?.cast())
+        }
+        g_simple_action_set_enabled(changePINAction, menuPINChangeTarget.map(controller.canChangePIN) == true ? 1 : 0)
+        g_simple_action_set_enabled(replacePINAction, menuTokenPINHelp.map { controller.canReplaceSavedPIN($0.id) } == true ? 1 : 0)
+        g_simple_action_set_enabled(deletePINAction, menuTokenPINHelp != nil ? 1 : 0)
+        g_simple_action_set_enabled(tokenPINHelpAction, menuTokenPINHelp != nil ? 1 : 0)
         let others = g_menu_new()
         for card in controller.cards where card.reader != controller.selectedCard?.reader {
             guard let holder = card.certificate?.holder else { continue }
@@ -451,7 +564,7 @@ final class CardWallet {
         }
         g_menu_append_section(menu, nil, others?.cast())
         gtk_popover_menu_set_menu_model(popover.opaque, menu?.cast())
-        for model in [this, others, menu] { g_object_unref(model?.raw) }
+        for model in [this, again, others, menu] { g_object_unref(model?.raw) }
         g_simple_action_set_enabled(rereadAction, controller.isSigning ? 0 : 1)
 
         var bounds = graphene_rect_t()

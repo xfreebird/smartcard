@@ -1,0 +1,309 @@
+{
+  "scenario": "token-pin-reuse",
+  "phase": "before",
+  "fixture": "Robolectric native graphics; fictional certificate; empty PIN; synthetic biometric availability",
+  "limitations": "No physical token, native keyboard, TalkBack announcement or Android Keystore\/biometric prompt was exercised.",
+  "nodes": [
+    {
+      "id": 625,
+      "text": [],
+      "description": [],
+      "click": false,
+      "bounds": [
+        0,
+        0,
+        822,
+        1783
+      ]
+    },
+    {
+      "id": 626,
+      "text": [],
+      "description": [],
+      "click": false,
+      "bounds": [
+        0,
+        0,
+        822,
+        1783
+      ]
+    },
+    {
+      "id": 627,
+      "text": [],
+      "description": [],
+      "click": false,
+      "bounds": [
+        0,
+        0,
+        822,
+        1783
+      ]
+    },
+    {
+      "id": 629,
+      "text": [],
+      "description": [],
+      "click": false,
+      "bounds": [
+        32,
+        384,
+        790,
+        1400
+      ]
+    },
+    {
+      "id": 631,
+      "text": [
+        "Token PIN"
+      ],
+      "description": [],
+      "click": false,
+      "bounds": [
+        72,
+        424,
+        750,
+        480
+      ]
+    },
+    {
+      "id": 632,
+      "text": [],
+      "description": [],
+      "click": false,
+      "bounds": [
+        72,
+        480,
+        750,
+        1248
+      ]
+    },
+    {
+      "id": 634,
+      "text": [
+        "for TEST HOLDER\nJan 1, 2025 – Jan 1, 2035\nSHA-256 7DD05B1CD825D573"
+      ],
+      "description": [],
+      "click": false,
+      "bounds": [
+        213,
+        544,
+        609,
+        664
+      ]
+    },
+    {
+      "id": 635,
+      "text": [
+        "Signature requested by you\nfixture.pdf · PDF with timestamp"
+      ],
+      "description": [],
+      "click": false,
+      "bounds": [
+        226,
+        680,
+        596,
+        744
+      ]
+    },
+    {
+      "id": 637,
+      "text": [],
+      "description": [
+        "SafeNet signature PIN (4–16 digits)"
+      ],
+      "click": true,
+      "bounds": [
+        131,
+        784,
+        691,
+        912
+      ]
+    },
+    {
+      "id": 641,
+      "text": [],
+      "description": [],
+      "click": false,
+      "bounds": [
+        131,
+        800,
+        691,
+        912
+      ]
+    },
+    {
+      "id": 646,
+      "text": [
+        "SafeNet signature PIN (4–16 digits)"
+      ],
+      "description": [],
+      "click": false,
+      "bounds": [
+        163,
+        832,
+        707,
+        880
+      ]
+    },
+    {
+      "id": 643,
+      "text": [],
+      "description": [],
+      "click": false,
+      "bounds": [
+        163,
+        832,
+        659,
+        880
+      ]
+    },
+    {
+      "id": 647,
+      "text": [
+        "This certificate uses a separate PIN for signing. Enter your 4–16 digit SafeNet signature PIN. An incorrect PIN costs one attempt."
+      ],
+      "description": [],
+      "click": false,
+      "bounds": [
+        72,
+        928,
+        750,
+        1024
+      ]
+    },
+    {
+      "id": 648,
+      "text": [],
+      "description": [],
+      "role": "Button",
+      "click": true,
+      "bounds": [
+        295,
+        1048,
+        528,
+        1128
+      ]
+    },
+    {
+      "id": 650,
+      "text": [
+        "Use saved PIN"
+      ],
+      "description": [],
+      "click": false,
+      "bounds": [
+        319,
+        1068,
+        504,
+        1108
+      ]
+    },
+    {
+      "id": 652,
+      "text": [
+        "Remember PIN"
+      ],
+      "description": [],
+      "click": false,
+      "bounds": [
+        72,
+        1176,
+        646,
+        1224
+      ]
+    },
+    {
+      "id": 653,
+      "text": [],
+      "description": [],
+      "role": "Switch",
+      "toggle": "Off",
+      "click": true,
+      "bounds": [
+        646,
+        1168,
+        750,
+        1232
+      ]
+    },
+    {
+      "id": 654,
+      "text": [],
+      "description": [],
+      "click": false,
+      "bounds": [
+        662,
+        1184,
+        694,
+        1216
+      ]
+    },
+    {
+      "id": 655,
+      "text": [],
+      "description": [],
+      "click": false,
+      "bounds": [
+        72,
+        1264,
+        750,
+        1360
+      ]
+    },
+    {
+      "id": 656,
+      "text": [],
+      "description": [],
+      "role": "Button",
+      "click": true,
+      "bounds": [
+        443,
+        1272,
+        580,
+        1352
+      ]
+    },
+    {
+      "id": 658,
+      "text": [
+        "Cancel"
+      ],
+      "description": [],
+      "click": false,
+      "bounds": [
+        467,
+        1292,
+        556,
+        1332
+      ]
+    },
+    {
+      "id": 660,
+      "text": [],
+      "description": [],
+      "role": "Button",
+      "click": true,
+      "bounds": [
+        596,
+        1272,
+        750,
+        1352
+      ]
+    },
+    {
+      "id": 662,
+      "text": [
+        "Sign"
+      ],
+      "description": [],
+      "click": false,
+      "bounds": [
+        644,
+        1292,
+        702,
+        1332
+      ]
+    }
+  ]
+}

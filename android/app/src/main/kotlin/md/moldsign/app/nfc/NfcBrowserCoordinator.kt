@@ -57,7 +57,7 @@ class NfcBrowserCoordinator(private val controller: NfcSigningController, contex
                     session.identified()
                     val service = CardSigningService(TransportProvider { session },
                         MutableStateFlow(ReaderState.CardPresent("NFC")), chainDer = ChainCerts.chain,
-                        onCardSignature = session::cardSigned, onProgress = session::step)
+                        onCardSignature = session::cardSigned, onProgress = session::step, nativeTokens = { false })
                     val authorized = Consent { live ->
                         if (live.certificate.der?.contentEquals(card.der) != true)
                             throw CardError.CardChanged(summary.sha1Hex, live.certificate.sha1Hex)

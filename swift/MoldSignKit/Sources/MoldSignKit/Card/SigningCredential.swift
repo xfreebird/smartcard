@@ -41,7 +41,7 @@ enum SigningCredential {
     func withSignature<T>(
         expectedSHA1: String? = nil, expectedSHA256: String? = nil, expectedDER: Data? = nil,
         expectedTokenBinding: Int? = nil, expectedSignaturePIN: Bool? = false, askingPIN: (Bool) throws -> String,
-        progress: ((SigningService.Step) -> Void)? = nil,
+        progress: ((SigningService.Step) -> Void)? = nil, idPrimeMPassSHA1: Bool = false,
         _ body: (Data, (Data) throws -> Data) throws -> T
     ) throws -> T {
         progress?(.readingCertificate)
@@ -70,7 +70,8 @@ enum SigningCredential {
             return try body(cert) { digestInfo in
                 guard !used else { throw CardError.cardChanged }
                 used = true
-                try selected.checkTokenSignature(sha256: PhoneSignerDigestPolicy.algorithm(of: digestInfo) == .sha256)
+                try selected.checkTokenSignature(sha256: PhoneSignerDigestPolicy.algorithm(of: digestInfo) == .sha256,
+                                                 idPrimeMPassSHA1: idPrimeMPassSHA1)
                 switch self {
                 case .eid(let card):
                     let pin = try askingPIN(false)

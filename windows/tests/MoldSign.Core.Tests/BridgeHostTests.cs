@@ -380,7 +380,9 @@ public sealed class BridgeHostTests : IAsyncLifetime
         browserPoll.Headers.Add("Sec-Fetch-Mode", "cors");
         using var rejected = await _client.SendAsync(browserPoll);
         Assert.Equal(HttpStatusCode.Forbidden, rejected.StatusCode);
-        using var result = await _client.GetAsync(created.Headers.Location);
+        var location = Assert.IsType<Uri>(created.Headers.Location);
+        Assert.True(location.IsAbsoluteUri);
+        using var result = await _client.GetAsync(location);
         Assert.Equal(HttpStatusCode.OK, result.StatusCode);
     }
 
@@ -445,6 +447,192 @@ public sealed class BridgeHostTests : IAsyncLifetime
             request => { Interlocked.Increment(ref _consents); return _consent(request); }, _httpPort, _client.BaseAddress!.Port,
             fileSigner: fileSigner);
         await _server.StartAsync();
+    }
+
+    /// <summary>ePass2003 always, SafeNet by the driver-free native route unless the MPass option is off or goes off during consent.</summary>
+    [Theory]
+    [InlineData(false, "on")]
+    [InlineData(true, "on")]
+    [InlineData(true, "off")]
+    [InlineData(true, "revoked")]
+    public async Task MPassTextSHA1EmbeddedXadesTSignsNativelyBehindTheSafeNetOption(bool idPrime, string option)
+    {
+        using var identity = new SigningCoreTests.TestIdentity();
+        using var pki = new SigningCoreTests.FakePki(identity);
+        var epassTokens = new List<SimulatedEPass2003>();
+        var primeTokens = new List<SimulatedIDPrime>();
+        var service = idPrime
+            ? IDPrimeTests.Service(() => { var token = new SimulatedIDPrime(identity); primeTokens.Add(token); return token; }, identity, pki)
+            : EPass2003Tests.Service(() => { var token = new SimulatedEPass2003(identity); epassTokens.Add(token); return token; }, identity, pki);
+        service.ExperimentalTokens = false; // The native setting is independent of optional clients.
+        service.SafeNetMpassEnabled = option != "off";
+        await RestartWithSigningAsync(service);
+        var selected = CertificateSummary.FromDer(identity.Certificate) with { IsIDPrime = idPrime, IsEPass2003 = !idPrime };
+        _cards = [new(idPrime ? SimulatedIDPrime.Name : SimulatedEPass2003.Name, selected)];
+        _client.DefaultRequestHeaders.Remove("Origin");
+        _client.DefaultRequestHeaders.Add("Origin", "https://mpass.gov.md");
+        _consent = request =>
+        {
+            selected.EnsureSameCard(request.Certificate);
+            Assert.Equal("mpass.gov.md", request.Requester);
+            Assert.Equal("XAdES-T", request.Format);
+            Assert.Equal(idPrime, request.UsesNativeMpass);
+            Assert.False(request.UsesMpassSac);
+            if (option == "revoked") service.SafeNetMpassEnabled = false;
+            return ConsentResult.WithPin(idPrime ? SimulatedIDPrime.UserPin : EPass2003Tests.SyntheticPin);
+        };
+        // The native login is only offered to a host whose approval can be cancelled.
+        if (idPrime) _server.AuthorizeCancellable = (request, _) => { _consents++; return _consent(request); };
+        using var certificates = JsonDocument.Parse(await _client.GetStringAsync("/certificates?private_only=true"));
+        var certificate = certificates.RootElement.GetProperty("certificateModel")[0];
+        var challenge = "Synthetic MPass authentication challenge"u8.ToArray();
+        var body = JsonSerializer.Serialize(new
+        {
+            algorithm = "SHA-1", certificate, signatureType = "Embedded", contentType = "Text", signFormat = "XAdES-T",
+            data = Convert.ToBase64String(challenge),
+        });
+        using var created = await PostAsync(body);
+        if (option == "off")
+        {
+            Assert.Equal(HttpStatusCode.BadRequest, created.StatusCode);
+            Assert.Equal(0, _consents + primeTokens.Sum(token => token.PinAttempts) + identity.SignCalls + pki.TimestampRequests);
+            return;
+        }
+        Assert.Equal(HttpStatusCode.Created, created.StatusCode);
+        Assert.Empty(await created.Content.ReadAsByteArrayAsync());
+        var location = Assert.IsType<Uri>(created.Headers.Location);
+        Assert.True(location.IsAbsoluteUri);
+        using var polled = await _client.GetAsync(location);
+        if (option == "revoked")
+        {
+            Assert.Equal(HttpStatusCode.BadRequest, polled.StatusCode);
+            Assert.Equal(1, _consents);
+            Assert.Equal(0, primeTokens.Sum(token => token.PinAttempts) + identity.SignCalls + pki.TimestampRequests);
+            return;
+        }
+        Assert.Equal(HttpStatusCode.OK, polled.StatusCode);
+        using var result = JsonDocument.Parse(await polled.Content.ReadAsByteArrayAsync());
+        var signed = result.RootElement.GetProperty("base64File").GetBytesFromBase64();
+        var report = Assert.Single(Validator.ValidateXades(signed, new Dictionary<string, byte[]>()));
+        Assert.Equal("XAdES-T", report.Level);
+        Assert.True(report.ContentIntact && report.SignatureValid, report.Notes);
+        var document = XDocument.Parse(Encoding.UTF8.GetString(signed));
+        XNamespace ds = SignedXml.XmlDsigNamespaceUrl;
+        Assert.Equal(SignedXml.XmlDsigRSASHA1Url, document.Descendants(ds + "SignatureMethod").Single().Attribute("Algorithm")!.Value);
+        Assert.Contains(Convert.ToBase64String(challenge), document.Descendants(ds + "Object").Select(element => element.Value));
+        Assert.Equal(1, _consents);
+        Assert.Equal(1, epassTokens.Sum(token => token.PinAttempts) + primeTokens.Sum(token => token.PinAttempts));
+        Assert.Equal(1, identity.SignCalls);
+        Assert.Equal(1, pki.TimestampRequests);
+    }
+
+    /// <summary>The PIN remembered at an MPass login is the one document signing uses, and each reuse is approved first.</summary>
+    [Fact]
+    public async Task NativeMPassRemembersThePinAfterAVerifiedSignatureAndReusesItOnlyAfterApproval()
+    {
+        using var identity = new SigningCoreTests.TestIdentity();
+        using var pki = new SigningCoreTests.FakePki(identity);
+        using var files = new SigningCoreTests.TestFiles();
+        var tokens = new List<SimulatedIDPrime>();
+        var service = IDPrimeTests.Service(() => { var token = new SimulatedIDPrime(identity); tokens.Add(token); return token; }, identity, pki);
+        service.SafeNetMpassEnabled = true;
+        await RestartWithSigningAsync(service);
+        var vault = new TokenPinIdentityTests.Vault();
+        var pins = new MoldSign.Desktop.TokenPinSession(vault, new MoldSign.Desktop.TokenPinStore(Path.Combine(files.DirectoryPath, "TokenPins"), vault));
+        var selected = CertificateSummary.FromDer(identity.Certificate) with { IsIDPrime = true };
+        var account = MoldSign.Desktop.TokenPinIdentity.FromCertificate(selected)!.Account;
+        _cards = [new(SimulatedIDPrime.Name, selected)];
+        _client.DefaultRequestHeaders.Remove("Origin");
+        _client.DefaultRequestHeaders.Add("Origin", "https://mpass.gov.md");
+        var approve = true;
+        _server.AuthorizeCancellable = (request, _) =>
+        {
+            Assert.True(request.UsesNativeMpass && !request.UsesMpassSac);
+            var approval = pins.BeginApproval(request.Certificate, usesMpassSac: request.UsesMpassSac);
+            if (pins.HasSaved(request.Certificate))
+                return approval.ReuseSavedAsync("fixture", _ => Task.FromResult(approve)).GetAwaiter().GetResult();
+            Assert.Empty(vault.Values); // Typed, not yet accepted by the token.
+            return approval.Approve(SimulatedIDPrime.UserPin, remember: true);
+        };
+        async Task<HttpStatusCode> LoginAsync()
+        {
+            using var certificates = JsonDocument.Parse(await _client.GetStringAsync("/certificates?private_only=true"));
+            using var created = await PostAsync(JsonSerializer.Serialize(new
+            {
+                algorithm = "SHA-1", certificate = certificates.RootElement.GetProperty("certificateModel")[0], signatureType = "Embedded",
+                contentType = "Text", signFormat = "XAdES-T", data = Convert.ToBase64String("Synthetic MPass challenge"u8.ToArray()),
+            }));
+            using var polled = await _client.GetAsync(created.Headers.Location);
+            return polled.StatusCode;
+        }
+        Assert.Equal(HttpStatusCode.OK, await LoginAsync());
+        Assert.Equal([account], vault.Values.Keys);
+        Assert.Equal(0, vault.LoadCalls);
+        approve = false;
+        Assert.NotEqual(HttpStatusCode.OK, await LoginAsync());
+        Assert.Equal((0, 1), (vault.LoadCalls, tokens.Sum(token => token.PinAttempts)));
+        approve = true;
+        Assert.Equal(HttpStatusCode.OK, await LoginAsync());
+        Assert.Equal((1, 2, account), (vault.LoadCalls, tokens.Sum(token => token.PinAttempts), vault.LoadedAccount));
+    }
+
+    [Theory]
+    [InlineData("absent", true)]
+    [InlineData("null", false)]
+    [InlineData("empty", false)]
+    [InlineData("nested", false)]
+    public async Task MPassSacUsesOneExplicitManualUserApprovalAndRejectsAnyWebsitePinField(string pinField, bool allowed)
+    {
+        using var identity = new SigningCoreTests.TestIdentity();
+        using var pki = new SigningCoreTests.FakePki(identity);
+        var service = IDPrimeTests.Service(() => new SimulatedIDPrime(identity), identity, pki);
+        var backend = new MpassSacOperationTests.Backend(identity, SimulatedIDPrime.Name);
+        service.SafeNetMpassEnabled = true;
+        service.PrefersInstalledIDPrimeMPass = true;
+        service.SyntheticMpassSac = _ => backend;
+        await RestartWithSigningAsync(service);
+        var selected = CertificateSummary.FromDer(identity.Certificate) with { IsIDPrime = true };
+        _cards = [new(SimulatedIDPrime.Name, selected)];
+        _client.DefaultRequestHeaders.Remove("Origin");
+        _client.DefaultRequestHeaders.Add("Origin", "https://mpass.gov.md");
+        _server.AuthorizeCancellable = (request, _) =>
+        {
+            _consents++;
+            Assert.True(request.UsesMpassSac);
+            Assert.Equal("https://mpass.gov.md", request.Requester);
+            Assert.Equal("XAdES-T (SHA-1)", request.Format);
+            selected.EnsureSameCard(request.Certificate);
+            return ConsentResult.WithPin("0000");
+        };
+        var input = new Dictionary<string, object?>
+        {
+            ["algorithm"] = "SHA-1", ["certificate"] = new { certificateBase64 = Convert.ToBase64String(identity.Certificate) },
+            ["signatureType"] = "Embedded", ["contentType"] = "Text", ["signFormat"] = "XAdES-T", ["data"] = "AQID"
+        };
+        if (pinField == "null") input["pin"] = null;
+        if (pinField == "empty") input["pin"] = "";
+        if (pinField == "nested") input["untrusted"] = new { pin = (string?)null };
+        using var created = await PostAsync(JsonSerializer.Serialize(input));
+        if (!allowed)
+        {
+            Assert.Equal(HttpStatusCode.BadRequest, created.StatusCode);
+            Assert.Equal(0, _consents + backend.NativeReads + backend.ProviderReads + backend.SignCalls);
+            return;
+        }
+        Assert.Equal(HttpStatusCode.Created, created.StatusCode);
+        Assert.Empty(await created.Content.ReadAsByteArrayAsync());
+        var location = Assert.IsType<Uri>(created.Headers.Location);
+        Assert.True(location.IsAbsoluteUri);
+        using var result = await _client.GetAsync(location);
+        result.EnsureSuccessStatusCode();
+        using var json = JsonDocument.Parse(await result.Content.ReadAsByteArrayAsync());
+        var report = Assert.Single(Validator.ValidateXades(json.RootElement.GetProperty("base64File").GetBytesFromBase64(), new Dictionary<string, byte[]>()));
+        Assert.True(report.SignatureValid && report.ContentIntact, report.Notes);
+        Assert.Equal("XAdES-T", report.Level);
+        Assert.Equal(1, _consents);
+        Assert.Equal(1, backend.SignCalls);
+        Assert.Equal(2, backend.NativeReads);
+        Assert.Equal(2, backend.ProviderReads);
     }
 
     [Theory]

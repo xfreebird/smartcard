@@ -18,7 +18,7 @@ Read and save a photo, manage your PIN or forget a card.
 
 Signing and reading your photo are separate actions. You can sign without scanning the back. Reading the photo and personal details never needs the signing PIN.
 
-Open **Settings → Signing → Saved cards**. Successful signing registers the card even if you skip saving the PIN. To add a card without signing, tap **Add card** when the list is empty or **+** to add another. To complete an existing entry, choose it and open **Photo and details**.
+Open **Settings → Cards and devices**. Successful signing registers the card even if you skip saving the PIN. To add a card without signing, tap **Add card** when the list is empty or **+** to add another. To complete an existing entry, choose it and open **Photo and details**.
 
 <GuideScreenshot src="/img/guide/android-tablet/en/saved-cards.png" alt="Saved cards" caption="Saved cards" steps={[{"text": "Choose a card to see what is saved on this device.", "x": 18, "y": 16}]} />
 
@@ -43,3 +43,13 @@ With a signing certificate registered, open **PIN** to save your existing signin
 After an update, check the existing entries before adding a card again. If an older copy has no signing certificate, read the same card to link the two. A matching name alone cannot identify a card.
 
 Deleting the saved PIN leaves the card and photo in place. Deleting the saved copy removes the photo and personal details. Removing the entire card also clears its saved PIN and associated data on this device. Signed documents and exported photos stay where you saved them.
+
+### Saved USB token PINs
+
+When protected storage is available, saving a native token PIN is optional and off until you choose it. The saved credential belongs to the exact token, certificate and PIN role: **User PIN** and **Signature PIN** stay separate even if their values happen to match. Choose the correct role and certificate before approving. A dedicated signature PIN signs one document per operation. Manage or remove saved token PINs on the **USB tokens** settings page, including when the token is disconnected. Removing a saved PIN leaves the token PIN unchanged.
+
+The PIN is stored only after a successful signature. Reuse requires device authentication when available.
+
+### Change the eID PIN
+
+For an eligible eID in a reader connected to this device, open the selected card’s **Card options → Change PIN**. This action is also available from its settings or details. Token PIN changes are not available in eSemnBun.

@@ -21,11 +21,12 @@ internal static class ExternalPhoneApproval
             ShowInTaskbar = false, Background = Ui.Canvas, Foreground = Ui.Ink,
             FontFamily = owner.FontFamily, FontSize = 14, UseLayoutRounding = true
         };
+        var settled = ForegroundWindow.Present(window);
         AutomationProperties.SetAutomationId(window, "BrowserPhoneApproval");
         var cancel = Ui.Button(Get("Action_Cancel"), () => window.DialogResult = false);
         cancel.IsCancel = true;
         var accept = Ui.Button(T("Continuă pe telefon", "Continue on phone", "Продолжить на телефоне"),
-            () => window.DialogResult = current(), true);
+            () => { if (settled()) window.DialogResult = current(); }, true);
         accept.IsDefault = true;
         var body = Ui.Stack(
             Ui.Text(T("Confirmă semnarea", "Approve signing", "Подтверждение подписи"), 22, bold: true),

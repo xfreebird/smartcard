@@ -24,7 +24,7 @@ struct PhonePanelContent: Equatable {
     /// One sentence for screen readers.
     var label: String
 
-    init(panel: PhoneSignerPanel, stage: PhoneSignerStage?, busy: Bool) {
+    init(panel: PhoneSignerPanel, stage: PhoneSignerStage?, busy: Bool, changingPIN: Bool = false) {
         switch panel.kind {
         case .intro:
             title = L10n.text(.phone_intro_title)
@@ -43,10 +43,10 @@ struct PhonePanelContent: Equatable {
             indicator = .light(.ready)
         case .connected:
             if let stage {
-                title = stage.label
+                title = stage.label(token: panel.token)
                 indicator = .working
             } else if busy {
-                title = L10n.text(.ui_signing)
+                title = L10n.text(changingPIN ? .ui_changing_pin : .ui_signing)
                 indicator = .working
             } else {
                 title = localized(.phone_status_connected, panel.phone)
@@ -74,9 +74,16 @@ struct PhonePanelContent: Equatable {
         let connected = panel.kind == .connected
         face = CardArt.Face(surname: certificate.surname, givenNames: certificate.givenNames,
                             validUntil: certificate.notAfter.map(Format.cardDate), issuer: certificate.issuerName,
-                            state: connected ? (busy ? .busy : .ready) : .away(panel.phone), reader: panel.phone,
+                            state: connected ? (busy && !changingPIN ? .busy : .ready) : .away(panel.phone), reader: panel.phone,
                             hueShift: CardArt.hueShift(sha1Hex: certificate.sha1Hex, fallback: panel.phone),
-                            showsReader: false, reservesDisclosure: false)   // the line under the card names the phone
-        label = "\(localized(.linux_identity_holder, certificate.holder)), \(label)"
+                            showsReader: false, reservesDisclosure: false,   // the line under the card names the phone
+                            token: panel.token.map(CardArt.USBToken.init),
+                            tokenHolder: panel.token == nil ? nil : CardItemContent.tokenIdentity(
+                                holder: certificate.holder, organization: certificate.organizationName),
+                            tokenCertificateCount: panel.token == nil ? 0 : 1)
+        // A USB token is announced as the device it is, never as an identity card.
+        let device = panel.token.map { "\($0.displayName), \(certificate.holder)" }
+            ?? localized(.linux_identity_holder, certificate.holder)
+        label = "\(device), \(label)"
     }
 }

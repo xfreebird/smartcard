@@ -32,6 +32,12 @@ Conectează cititorul direct sau prin adaptorul USB potrivit. Detectarea cititor
 
 <GuideScreenshot src="/img/guide/linux/ro/connect.png" alt="Conectează cititorul" steps={[{"text": "Deschide Semnează.", "x": 41, "y": 4}, {"text": "Conectează cititorul USB și citește mesajul.", "x": 50, "y": 27}]} />
 
+### Tokenuri USB în 0.2.28
+
+Profilurile native ePass2003 și SafeNet eToken IDPrime compatibile, inclusiv dispozitivele Fusion compatibile, pot semna direct. Verifică [profilurile și limitele](/devices/); numele modelului nu confirmă suportul. În **Semnează**, alege **Cititor de carduri sau token USB**, conectează tokenul și selectează certificatul de semnare exact înainte de a continua.
+
+Dacă este ales **Telefon**, treci la **Cititor de carduri sau token USB** pentru un token conectat la acest calculator. Lasă tokenul conectat până la finalizarea semnării.
+
 ## 2. Introdu cardul
 
 Introdu actul electronic și așteaptă citirea certificatului. Verifică titularul și expirarea înainte de semnare. Nu reconecta repetat în timpul unei operații.
@@ -152,7 +158,7 @@ Treci la Istoric, alege Golește lista și citește confirmarea. Eliminarea isto
 
 ## 20. Alege limba și aspectul
 
-Alege un card în [**Preferințe → Semnare → Carduri salvate**](./linux/saved-cards.md) pentru a verifica certificatul, a adăuga fotografia sau a gestiona PIN-ul salvat. Poți sări peste fotografie și să semnezi imediat.
+Alege un card în [**Preferințe → Carduri și dispozitive**](./linux/saved-cards.md) pentru a verifica certificatul, a adăuga fotografia sau a gestiona PIN-ul salvat. Poți sări peste fotografie și să semnezi imediat.
 
 În **Preferințe → General**, activează **Mod demonstrativ** și confirmă pentru a încerca aplicația cu carduri fictive și documente de exemplu. Rezultatele sunt simulări și nu reprezintă semnături valide. Revino la fereastra inițială pentru a semna cu propriul card.
 
@@ -166,7 +172,7 @@ Deschide secțiunea **Ștampilă** din setări. Alege stema, opțiunea fără im
 
 ### Verifică cititorul
 
-În **Diagnosticare**, folosește raportul dispozitivului ca să verifici cititorul fără PIN. Recunoașterea experimentală identifică tokenurile USB, dar nu activează semnarea cu ele. Verifică raportul înainte de a-l trimite.
+În **Diagnosticare**, folosește raportul dispozitivului ca să verifici un cititor sau token fără PIN. Raportul identifică dispozitivele; semnarea necesită un profil acceptat și un certificat eligibil. Verifică raportul înainte de a-l trimite.
 
 Dacă problema apare doar uneori, activează **Jurnal de diagnosticare** în aceeași secțiune, reproduce problema o dată și oprește înregistrarea. Verifică jurnalul înainte să îl trimiți. Îl poți șterge tot aici.
 
@@ -175,6 +181,12 @@ Dacă problema apare doar uneori, activează **Jurnal de diagnosticare** în ace
 Deblochează portcheiul sistemului când ți se cere. Salvează PIN-ul doar în contul propriu. Pentru semnarea pe site-uri verifică conexiunea pentru browser în Preferințe și lasă aplicația deschisă.
 
 <GuideScreenshot src="/img/guide/linux/ro/settings.png" alt="Preferințe" caption="Preferințe" steps={[{"text": "Deschide raportul dispozitivului din Diagnosticare.", "x": 16, "y": 46}]} />
+
+### Tokenuri USB în 0.2.28
+
+Deschide **Preferințe → Carduri și dispozitive → Tokenuri USB**. Opțiunea stabilă **Tokenuri USB** controlează profilurile native separat de clienții instalați opționali. Este activă la o instalare nouă și păstrează o dezactivare explicită anterioară după actualizare. ePass2003 și IDPrime native nu necesită opțiunea experimentală.
+
+Pe edițiile desktop compatibile, **Software client instalat** conține activări experimentale separate pentru profilul original SafeNet Java și ACS CryptoMate64. Software-ul compatibil trebuie să fie deja instalat. Când este disponibilă stocarea protejată, aceste căi oferă alegerea de a salva PIN-ul. Acesta se stochează doar după o operație reușită cu semnătură verificată. PIN-urile clienților salvate rămân separate de PIN-urile și rolurile tokenurilor native.
 
 ## 22. Păstrează aplicația disponibilă în fundal
 
@@ -219,6 +231,12 @@ Poți revoca accesul fiecărui client în parte. Dacă schimbi sau elimini dosar
 ## Folosește site-urile în browserul tău
 
 Deschide **Browser** și alege o dală salvată (inclusiv MPass) sau introdu adresa site-ului. Site-ul se deschide în browserul implicit. Pentru a salva un site în eSemnBun, copiază adresa, revino în aplicație și alege **Marcaje → Adaugă marcaj**. Din **Gestionează marcajele** poți edita sau elimina site-urile salvate. În Preferințe activează conexiunea și deschide serviciul acceptat pe același calculator. Păstrează aplicația pornită. Verifică adresa solicitantului, documentele, cardul și operația în dialogul de consimțământ/PIN. Ștampilele pentru site-uri sunt opționale. Permite accesul MoldSign Desktop numai pentru clientul dorit. Identitatea HTTPS inclusă este folosită automat; Import înlocuiește deliberat identitatea. Nu ignora avertismentele certificatului browserului. Dacă altă aplicație ocupă porturile, finalizează operația ei și rezolvă conflictul. Consimțământul site-ului, citirea seifului și finalizarea pe portal nu sunt demonstrate de capturile izolate.
+
+### Salvarea PIN-urilor tokenurilor USB
+
+În aplicațiile candidate de pe platformele acceptate, solicitarea de PIN din aplicație pentru cererile web ePass2003 native oferă salvare opțională când este disponibilă stocarea protejată, ca la semnarea PDF. Fiecare cerere web USB necesită în continuare consimțământ nou și acces protejat la PIN-ul salvat. Aplicația stochează un PIN nou introdus în browser doar după reușita operației corespunzătoare și verificarea semnăturii. Acceptanța dedicată pentru acest flux extins rămâne în așteptare.
+
+Calea desktop SafeNet MPass rămâne o integrare candidată, încă indisponibilă într-o versiune lansată. Când este disponibilă stocarea protejată, salvarea opțională folosește o înregistrare separată de PIN-urile și rolurile PDF native, doar după o operație reușită a cărei semnătură este verificată de eSemnBun. Fiecare autentificare necesită în continuare consimțământ nou și acces protejat. SAC compatibil rămâne o instalare separată, cu activare explicită. iOS și Android nu pot folosi această integrare desktop.
 
 ## Rezolvă problemele în siguranță
 
@@ -290,7 +308,7 @@ Pentru a elimina un telefon, folosește **Opțiuni pentru telefon** de lângă a
 
 Poți semna fără a scana versoul cardului. Pentru citirea fotografiei și a datelor personale nu ai nevoie de PIN-ul de semnare.
 
-Deschide **Preferințe → Semnare → Carduri salvate**. Alege un card cu care ai semnat sau selectează **Adaugă un card** cu cardul introdus în cititor. Verifică numele și certificatul înainte să continui.
+Deschide **Preferințe → Carduri și dispozitive**. Alege un card cu care ai semnat sau selectează **Adaugă un card** cu cardul introdus în cititor. Verifică numele și certificatul înainte să continui.
 
 <GuideScreenshot src="/img/guide/linux/ro/saved-pins.png" alt="Carduri salvate" caption="Carduri salvate" steps={[{"text": "Alege Vezi detaliile pentru a debloca fotografia salvată.", "x": 18, "y": 28}]} />
 
@@ -319,3 +337,17 @@ Poți debloca o copie fără card. Copiază valorile pe rând sau exportă fotog
 Dacă ștergi PIN-ul salvat, păstrezi cardul și fotografia. Ștergerea copiei salvate elimină fotografia și datele personale. Dacă elimini cardul, ștergi și PIN-ul salvat și toate datele asociate de pe dispozitiv. Documentele semnate și fotografiile exportate rămân unde le-ai salvat.
 
 Deschide meniul cardului preferat și setează-l ca implicit. Dacă portcheiul sistemului este blocat, deblochează-l înainte să salvezi PIN-ul.
+
+### PIN-uri de token USB salvate
+
+Când este disponibilă stocarea protejată, salvarea PIN-ului unui token nativ este opțională și rămâne dezactivată până o alegi. Datele salvate aparțin tokenului, certificatului și rolului PIN exact: **PIN utilizator** și **PIN de semnare** rămân separate chiar dacă valorile coincid. Verifică rolul și certificatul înainte de aprobare. Un PIN separat de semnare permite un document per operație. Gestionează sau șterge PIN-urile tokenurilor din pagina **Tokenuri USB** a setărilor, inclusiv cu tokenul deconectat. Ștergerea unui PIN salvat nu schimbă PIN-ul tokenului.
+
+PIN-ul se salvează în Secret Service doar după o semnătură reușită. Reutilizarea necesită confirmare locală explicită; nu promite o solicitare separată de deblocare a sistemului.
+
+### PIN-uri pentru clienți instalați
+
+Când este disponibilă stocarea protejată, solicitările clienților desktop instalați oferă și ele alegerea de a salva PIN-ul. Acesta se stochează doar după o operație reușită cu semnătură verificată. Înregistrările rămân separate de PIN-urile și rolurile tokenurilor native. Reutilizarea nu omite aprobarea cererii sau accesul protejat. Integrarea SAC MPass candidată nu este încă disponibilă într-o versiune lansată și are propria înregistrare; fiecare autentificare necesită consimțământ nou și acces protejat.
+
+### Schimbă PIN-ul eID
+
+Pentru un eID eligibil aflat într-un cititor conectat la acest dispozitiv, deschide **Opțiuni card → Schimbă PIN-ul** pentru cardul selectat. Acțiunea este disponibilă și din setările sau detaliile sale. Schimbarea PIN-ului tokenurilor nu este disponibilă în eSemnBun.

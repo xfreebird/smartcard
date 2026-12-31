@@ -13,6 +13,7 @@ import android.content.pm.PackageManager
 import android.content.pm.ServiceInfo
 import android.os.Build
 import android.os.IBinder
+import android.provider.Settings
 import android.util.Log
 import androidx.core.app.NotificationCompat
 import androidx.core.app.ServiceCompat
@@ -30,6 +31,7 @@ import kotlinx.coroutines.flow.drop
 import kotlinx.coroutines.launch
 import md.moldsign.app.application.AppContainer
 import md.moldsign.app.application.AppStatus
+import md.moldsign.app.application.BrowserPinSaving
 import md.moldsign.app.MainActivity
 import md.moldsign.app.MoldSignApp
 import md.moldsign.app.presentation.appString
@@ -41,11 +43,16 @@ import md.moldsign.core.BridgeObserver
 import md.moldsign.core.BridgeOriginPolicy
 import md.moldsign.core.BridgeServer
 import md.moldsign.core.BridgeTls
+import md.moldsign.app.pin.pinAccountId
+import md.moldsign.app.pin.invalidatesSavedPin
 import md.moldsign.core.CardError
 import md.moldsign.core.Consent
 import md.moldsign.core.ConsentRequest
 import md.moldsign.core.SigningBridgeRoutes
 import kotlin.concurrent.thread
+
+/** Whether a request from a browser outside the app can be seen. */
+enum class RequestNotifications { On, NotPermitted, AppOff, ChannelOff }
 
 /**
  * Foreground service (`connectedDevice`) hosting the MoldSign Server bridge so Chrome on the same phone can sign
@@ -71,6 +78,7 @@ class BridgeService : Service() {
     private val lifecycleLock = Any()
     private var destroyed = false
     private var routes: SigningBridgeRoutes? = null
+    private var pinSaving: BrowserPinSaving? = null
     private val serviceScope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
     private var statusJob: Job? = null
     private val status get() = (application as MoldSignApp).container.status
@@ -85,18 +93,25 @@ class BridgeService : Service() {
         startInForeground()
         if (servers.isEmpty()) {
             val container = (application as MoldSignApp).container
+            val pinSaving = BrowserPinSaving(container.consentBroker, container::offerPinSave) {
+                synchronized(lifecycleLock) { !destroyed }
+            }.also { this.pinSaving = it }
             val routes = SigningBridgeRoutes(
                 service = container.signingService,
                 errorMessage = { errorText(this, it) },
                 withSigningService = { card, request, consent, operation ->
                     try {
-                        container.browserNfc.sign(card, request, consent, container.signingService, operation).also {
-                            if (!container.isDemo) container.savedCardIdentities.save(it.certificate)
+                        pinSaving.sign(request) {
+                            container.browserNfc.sign(card, request, consent, container.signingService, operation).also {
+                                if (!container.isDemo) container.savedCardIdentities.save(it.certificate)
+                            }
                         }
-                    } catch (error: CardError.WrongPin) {
+                    } catch (error: Exception) {
                         // Reader and NFC both bind the certificate before sending a PIN.
                         // Invalidate only that card's PIN and never retry a signing request.
-                        if (!container.isDemo && !card.certificate.isUsbToken) container.scope.launch { container.pinVault.delete(card.certificate.sha1Hex) }
+                        if (!container.isDemo && error.invalidatesSavedPin) card.certificate.pinAccountId?.let { account ->
+                            container.scope.launch { container.pinVault.delete(account) }
+                        }
                         throw error
                     }
                 },
@@ -155,6 +170,8 @@ class BridgeService : Service() {
     }
 
     override fun onDestroy() {
+        pinSaving?.close()
+        pinSaving = null
         serviceScope.cancel()
         synchronized(lifecycleLock) {
             destroyed = true
@@ -290,6 +307,27 @@ class BridgeService : Service() {
         val running: StateFlow<Boolean> = _running.asStateFlow()
         private val _startupFailed = MutableStateFlow(false)
         val startupFailed: StateFlow<Boolean> = _startupFailed.asStateFlow()
+
+        /** Where a signing request from another browser is stopped, if anywhere. A channel not made yet is not blocked. */
+        fun requestNotifications(context: Context): RequestNotifications {
+            val manager = context.getSystemService(NotificationManager::class.java)
+            val permitted = Build.VERSION.SDK_INT < Build.VERSION_CODES.TIRAMISU ||
+                context.checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) == PackageManager.PERMISSION_GRANTED
+            return when {
+                !permitted -> RequestNotifications.NotPermitted
+                !manager.areNotificationsEnabled() -> RequestNotifications.AppOff
+                manager.getNotificationChannel(CONSENT_CHANNEL_ID)?.importance == NotificationManager.IMPORTANCE_NONE ->
+                    RequestNotifications.ChannelOff
+                else -> RequestNotifications.On
+            }
+        }
+
+        /** The system page that turns them on: the channel's own when only that is blocked, otherwise the app's. */
+        fun notificationSettings(context: Context, state: RequestNotifications): Intent =
+            (if (state == RequestNotifications.ChannelOff) Intent(Settings.ACTION_CHANNEL_NOTIFICATION_SETTINGS)
+                .putExtra(Settings.EXTRA_CHANNEL_ID, CONSENT_CHANNEL_ID)
+            else Intent(Settings.ACTION_APP_NOTIFICATION_SETTINGS))
+                .putExtra(Settings.EXTRA_APP_PACKAGE, context.packageName)
 
         fun start(context: Context) {
             _startupFailed.value = false

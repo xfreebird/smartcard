@@ -1,0 +1,269 @@
+{
+  "fixture": "Robolectric native graphics; fictional public certificate; no PIN, provider or hardware operation",
+  "nodes": [
+    {
+      "text": [],
+      "click": false,
+      "bounds": [
+        0,
+        0,
+        822,
+        1782
+      ]
+    },
+    {
+      "text": [],
+      "click": false,
+      "bounds": [
+        0,
+        0,
+        822,
+        1782
+      ]
+    },
+    {
+      "text": [],
+      "click": false,
+      "bounds": [
+        0,
+        0,
+        822,
+        1782
+      ]
+    },
+    {
+      "text": [],
+      "click": true,
+      "bounds": [
+        0,
+        0,
+        822,
+        1782
+      ]
+    },
+    {
+      "text": [],
+      "click": false,
+      "bounds": [
+        0,
+        400,
+        822,
+        1782
+      ]
+    },
+    {
+      "text": [],
+      "click": false,
+      "bounds": [
+        0,
+        400,
+        822,
+        1782
+      ]
+    },
+    {
+      "text": [],
+      "click": true,
+      "bounds": [
+        379,
+        400,
+        443,
+        496
+      ]
+    },
+    {
+      "text": [],
+      "click": false,
+      "bounds": [
+        379,
+        444,
+        443,
+        452
+      ]
+    },
+    {
+      "tag": "settings.task",
+      "text": [],
+      "click": false,
+      "bounds": [
+        0,
+        496,
+        822,
+        1782
+      ]
+    },
+    {
+      "text": [
+        "How to change the PIN"
+      ],
+      "click": false,
+      "bounds": [
+        48,
+        528,
+        702,
+        592
+      ]
+    },
+    {
+      "tag": "settings.close",
+      "text": [],
+      "click": true,
+      "bounds": [
+        710,
+        520,
+        790,
+        600
+      ]
+    },
+    {
+      "text": [],
+      "click": false,
+      "bounds": [
+        726,
+        536,
+        774,
+        584
+      ]
+    },
+    {
+      "tag": "token.pinChangeHelp",
+      "text": [],
+      "click": false,
+      "bounds": [
+        0,
+        624,
+        822,
+        1782
+      ]
+    },
+    {
+      "tag": "token.pinChangeHelp.scroll",
+      "text": [],
+      "click": false,
+      "bounds": [
+        0,
+        624,
+        822,
+        1652
+      ]
+    },
+    {
+      "tag": "token.pinChangeHelp.identity",
+      "text": [],
+      "click": false,
+      "bounds": [
+        48,
+        672,
+        480,
+        808
+      ]
+    },
+    {
+      "text": [
+        "SafeNet eToken · Signature PIN"
+      ],
+      "click": false,
+      "bounds": [
+        48,
+        672,
+        480,
+        720
+      ]
+    },
+    {
+      "text": [
+        "TEST HOLDER"
+      ],
+      "click": false,
+      "bounds": [
+        48,
+        728,
+        233,
+        768
+      ]
+    },
+    {
+      "text": [
+        "41f86836"
+      ],
+      "click": false,
+      "bounds": [
+        48,
+        776,
+        157,
+        808
+      ]
+    },
+    {
+      "text": [
+        "Use the issuer-approved desktop token manager and follow the issuer’s PIN policy. eSemnBun does not change USB token PINs. In-app PIN change is available for supported eID cards."
+      ],
+      "click": false,
+      "bounds": [
+        48,
+        840,
+        774,
+        1080
+      ]
+    },
+    {
+      "text": [
+        "This certificate uses the SafeNet signature PIN. Follow your issuer’s instructions for changing that PIN."
+      ],
+      "click": false,
+      "bounds": [
+        48,
+        1112,
+        774,
+        1256
+      ]
+    },
+    {
+      "text": [
+        "Some SafeNet profiles link the user and signature PINs. Confirm with the issuer which PINs will change."
+      ],
+      "click": false,
+      "bounds": [
+        48,
+        1288,
+        774,
+        1432
+      ]
+    },
+    {
+      "text": [
+        "After the change, remove affected entries in Settings → Cards and devices → USB tokens → Saved token PINs. Do this on every device where you saved the PIN. Enter the new PIN when signing and save it again if you choose."
+      ],
+      "click": false,
+      "bounds": [
+        48,
+        1464,
+        774,
+        1652
+      ]
+    },
+    {
+      "tag": "token.pinChangeHelp.manage",
+      "text": [],
+      "click": true,
+      "bounds": [
+        32,
+        1678,
+        790,
+        1758
+      ]
+    },
+    {
+      "text": [
+        "Manage saved token PINs"
+      ],
+      "click": false,
+      "bounds": [
+        245,
+        1698,
+        578,
+        1738
+      ]
+    }
+  ]
+}

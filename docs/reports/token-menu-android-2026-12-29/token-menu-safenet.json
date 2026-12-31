@@ -1,0 +1,137 @@
+{
+  "fixture": "Robolectric native graphics; fictional public certificate; no PIN, provider or hardware operation",
+  "nodes": [
+    {
+      "text": [],
+      "click": false,
+      "bounds": [
+        0,
+        0,
+        528,
+        416
+      ]
+    },
+    {
+      "text": [],
+      "click": false,
+      "bounds": [
+        0,
+        0,
+        528,
+        416
+      ]
+    },
+    {
+      "text": [],
+      "click": false,
+      "bounds": [
+        0,
+        0,
+        528,
+        416
+      ]
+    },
+    {
+      "text": [],
+      "click": false,
+      "bounds": [
+        0,
+        16,
+        528,
+        400
+      ]
+    },
+    {
+      "tag": "sign.cardDetails",
+      "text": [],
+      "click": true,
+      "bounds": [
+        0,
+        16,
+        528,
+        112
+      ]
+    },
+    {
+      "text": [
+        "Token details"
+      ],
+      "click": false,
+      "bounds": [
+        96,
+        44,
+        266,
+        84
+      ]
+    },
+    {
+      "tag": "sign.reread",
+      "text": [],
+      "click": true,
+      "bounds": [
+        0,
+        112,
+        528,
+        208
+      ]
+    },
+    {
+      "text": [
+        "Re-read token"
+      ],
+      "click": false,
+      "bounds": [
+        96,
+        140,
+        274,
+        180
+      ]
+    },
+    {
+      "tag": "sign.tokenChangePin.notImplemented",
+      "text": [],
+      "click": true,
+      "bounds": [
+        0,
+        208,
+        528,
+        304
+      ]
+    },
+    {
+      "text": [
+        "Change PIN — Not implemented"
+      ],
+      "click": false,
+      "bounds": [
+        96,
+        236,
+        504,
+        276
+      ]
+    },
+    {
+      "tag": "sign.tokenPinChangeHelp",
+      "text": [],
+      "click": true,
+      "bounds": [
+        0,
+        304,
+        528,
+        400
+      ]
+    },
+    {
+      "text": [
+        "How to change the PIN"
+      ],
+      "click": false,
+      "bounds": [
+        96,
+        332,
+        390,
+        372
+      ]
+    }
+  ]
+}

@@ -254,6 +254,19 @@ int32_t c_epass_answer(const uint8_t *pin, size_t pin_len, const uint8_t challen
     return result;
 }
 
+// The holder-change write (INS E5) carries the same 24-byte material for the new
+// PIN: SHA-1 of the raw value plus its big-endian byte count. The caller wipes it.
+int32_t c_epass_pin_hash(const uint8_t *pin, size_t pin_len, uint8_t out[24]) {
+    if (!pin || pin_len < 4 || pin_len > 16 || !out) return -1;
+    memset(out, 0, 24);
+    if (!legacy_sha1(pin, pin_len, out)) return -1;
+    out[20] = (uint8_t)(pin_len >> 24);
+    out[21] = (uint8_t)(pin_len >> 16);
+    out[22] = (uint8_t)(pin_len >> 8);
+    out[23] = (uint8_t)pin_len;
+    return 0;
+}
+
 // ePass2003 uses a separate AES-128 profile. Keep the eID primitive strictly AES-256.
 int32_t c_epass_aes_cbc(int32_t encrypt, const uint8_t *key, size_t key_len,
                         const uint8_t *iv, const uint8_t *input, size_t length, uint8_t *output) {

@@ -8,6 +8,7 @@ using System.Windows.Media;
 using System.Windows.Media.Imaging;
 using System.Windows.Shapes;
 using MoldSign.Core;
+using MoldSign.Desktop;
 using VectorPath = System.Windows.Shapes.Path;
 using Face = MoldSign.Core.LegacySignCarousel.Face;
 using static MoldSign.Legacy.CardDetailsView;
@@ -17,13 +18,15 @@ namespace MoldSign.Legacy;
 /// <summary>One centered card at a time. Only user actions change the chosen signing identity.</summary>
 internal sealed class CardWalletView : Grid
 {
+    // One size for no card, an ID card and a token: nothing under the wallet moves when they change.
+    private const double FaceWidth = 352, DotsHeight = 26, PickerHeight = 38;
     private const double W = 400, H = W / 1.61803398875;
     private readonly Action _refresh, _details, _selected;
     private Face[] _choices = [];
     private Face? _current;
     private LegacyCertificate? _refreshSelection;
     private ContextMenu? _picker;
-    private Button? _face;
+    private Button? _face, _tokenOptions;
     private string _state = "";
     private bool _busy, _needsChoice;
 
@@ -41,9 +44,24 @@ internal sealed class CardWalletView : Grid
         };
     }
 
+    internal Action<Button>? TokenOptionsRequested { get; set; }
+
     internal LegacyCertificate? Selected => _current?.Connected;
+    internal IReadOnlyList<LegacyCertificate> Connected => [.. _choices.Select(page => page.Connected).OfType<LegacyCertificate>()];
+
+    /// <summary>Turns to a connected card or token, for an action chosen in Settings.</summary>
+    internal bool Select(LegacyCertificate certificate)
+    {
+        var index = Array.FindIndex(_choices, page => ReferenceEquals(page.Connected, certificate));
+        if (_busy || index < 0) return false;
+        if (!ReferenceEquals(Selected, certificate)) Choose(index);
+        return ReferenceEquals(Selected, certificate);
+    }
+
     internal LegacyCardDetails? SavedPreview => _current?.Connected == null ? _current?.Details : null;
     internal LegacyCardDetails? SavedChoice { get; set; }
+    /// <summary>The certificate picker. The page puts it beside the card's actions, in one row of fixed height.</summary>
+    internal Grid PickerRow { get; } = new() { MinHeight = PickerHeight, Margin = new Thickness(6, 0, 6, 0) };
 
     internal void Update(IReadOnlyList<LegacyCertificate> choices, string state, bool busy = false,
         IReadOnlyList<LegacyCardDetails>? saved = null)
@@ -60,7 +78,7 @@ internal sealed class CardWalletView : Grid
             return;
         }
 
-        var carousel = LegacySignCarousel.Create(choices, saved, previous, SavedChoice, _needsChoice);
+        var carousel = LegacySignCarousel.Create(choices, saved, previous, SavedChoice);
         _choices = carousel.Pages.ToArray();
         _current = carousel.Selected;
         SavedChoice = carousel.Choice;
@@ -83,18 +101,21 @@ internal sealed class CardWalletView : Grid
     {
         var c = page.Details;
         var source = page.Connected is { } card ? Display(card.Reader) : TextCatalog.Get("HomeCardSaved");
-        return $"{Display(c.SigningHolder)} · {c.NotAfter:dd.MM.yyyy} · SHA-256 {c.Sha256.Substring(0, 16)} · {source}";
+        return $"{Display(c.SigningHolder)} · {c.NotAfter:dd MM yyyy} · {CertificateFingerprint.Short(c.Sha256)} · {source}";
     }
 
     private void Render()
     {
         if (_picker != null) _picker.IsOpen = false;
+        if (_tokenOptions?.ContextMenu is { } tokenMenu) tokenMenu.IsOpen = false;
+        _tokenOptions = null;
         _picker = null;
         _face = null;
         Children.Clear();
+        PickerRow.Children.Clear();
         var current = _current;
         var sample = current ?? _choices.FirstOrDefault();
-        var width = sample?.Connected?.Family == null ? 288 : 408;
+        const double width = FaceWidth;
         MaxWidth = width + 88;
         var panel = new StackPanel();
         Children.Add(panel);
@@ -114,30 +135,32 @@ internal sealed class CardWalletView : Grid
         var index = Array.IndexOf(_choices, current);
         var multiple = _choices.Length > 1;
         var label = Ui.Translate("Alege certificatul de semnare");
+        // The row for the pages keeps its place when there is only one.
+        var dotsRow = new Grid { MinHeight = DotsHeight };
+        panel.Children.Add(dotsRow);
         if (sample != null && (_needsChoice || multiple))
         {
             _picker = Menu();
-            if (multiple) Paging(viewport, panel, index);
+            if (multiple) Paging(viewport, dotsRow, index);
             var picker = Ui.Button(label, OpenMenu);
             picker.MaxWidth = width;
             picker.IsEnabled = !_busy;
             picker.HorizontalAlignment = HorizontalAlignment.Center;
             picker.HorizontalContentAlignment = HorizontalAlignment.Stretch;
-            picker.Margin = new Thickness(0, 4, 0, 0);
             var text = Ui.Text("", 14);
-            text.Text = current == null ? label : "SHA-256 " + current.Details.Sha256.Substring(0, 16);
+            text.Text = current == null ? label : CertificateFingerprint.Short(current.Details.Sha256);
             if (current != null) text.FontFamily = new FontFamily("Consolas");
             picker.Content = Ui.Row(text, Ui.Icon("down", 14, Ui.Muted));
             AutomationProperties.SetAutomationId(picker, "WalletCertificate");
             AutomationProperties.SetName(picker, current == null ? label : Describe(current));
-            if (current != null) picker.ToolTip = "SHA-256 " + current.Details.Sha256;
+            if (current != null) picker.ToolTip = CertificateFingerprint.Labelled(current.Details.Sha256);
             _picker.PlacementTarget = picker;
-            panel.Children.Add(picker);
+            PickerRow.Children.Add(picker);
         }
 
         if (sample == null)
         {
-            var placeholder = Placeholder();
+            var placeholder = new Viewbox { Child = Placeholder(), Stretch = Stretch.Uniform, MaxWidth = width };
             SetColumn(placeholder, 1);
             viewport.Children.Add(placeholder);
             return;
@@ -147,17 +170,12 @@ internal sealed class CardWalletView : Grid
         var issue = current == null ? null : ValidityIssue(current.Details);
         var status = saved ? TextCatalog.Get("HomeCardSaved") : issue ??
             (current == null ? label : Ui.Translate("Pregătit pentru semnare"));
-        if (saved)
-        {
-            var instruction = Ui.Text(TextCatalog.Get("HomeCardInsert"), 13, Ui.Muted);
-            instruction.TextAlignment = TextAlignment.Center;
-            instruction.Margin = new Thickness(0, 8, 0, 0);
-            AutomationProperties.SetAutomationId(instruction, "SignInsertCard");
-            panel.Children.Add(instruction);
-        }
-        var face = sample.Connected?.Family is { } family
-            ? TokenFace(family, current?.Connected, status, issue != null)
-            : IdentityFace(current?.Details, status, !saved && issue != null, _busy, saved);
+        // Without a selection an empty card would look like one that is still being read.
+        FrameworkElement face = sample.Connected?.Family is { } family
+            ? TokenFace(family, current?.Connected, status, issue != null, _busy, _choices.Count(c =>
+                c.Connected?.Reader == _choices[0].Connected?.Reader && c.Connected?.Family == family))
+            : current == null ? Placeholder(label, "Folosește săgețile sau lista de mai jos.")
+            : IdentityFace(current.Details, status, !saved && issue != null, _busy, saved);
         _face = Ui.Button("", () =>
         {
             if (!ReferenceEquals(current, _current) || _busy) return;
@@ -174,8 +192,39 @@ internal sealed class CardWalletView : Grid
         AutomationProperties.SetAutomationId(_face, $"WalletCard{Math.Max(0, index) + 1}");
         AutomationProperties.SetName(_face, current == null ? label : Describe(current));
         AutomationProperties.SetItemStatus(_face, status);
-        SetColumn(_face, 1);
-        viewport.Children.Add(_face);
+        var faceHost = new Grid { MaxWidth = width, HorizontalAlignment = HorizontalAlignment.Stretch };
+        faceHost.Children.Add(_face);
+        var token = sample.Connected?.Family != null;
+        if (token || current != null)
+        {
+            // Separate sibling buttons keep the face and its menu independently reachable by keyboard.
+            var name = TextCatalog.Get(token ? "token_options" : "card_actions");
+            var options = Ui.Button("", () => { }, primary: true);
+            options.ToolTip = name;
+            options.Content = Ui.Icon("more", token ? 19 : 17, Brushes.White);
+            // Smaller on an ID card, whose issuer is printed just above this corner.
+            options.Width = options.Height = token ? 36 : 30;
+            options.MinWidth = options.MinHeight = 0;
+            options.Padding = new Thickness(0);
+            options.HorizontalAlignment = HorizontalAlignment.Right;
+            options.VerticalAlignment = VerticalAlignment.Bottom;
+            options.Margin = token ? new Thickness(0, 0, 14, 14) : new Thickness(0, 0, 10, 9);
+            options.Background = token ? Paint(0, 64) : Paint(0x283A8C, 230);
+            options.Foreground = Brushes.White;
+            options.BorderBrush = Paint(0xFFFFFF, 64);
+            options.IsEnabled = !_busy && (!token || current?.Connected != null);
+            if (token && current?.Connected == null) options.Visibility = Visibility.Hidden; // no certificate is chosen yet
+            AutomationProperties.SetAutomationId(options, token ? "TokenFaceOptions" : "SignCardOptions");
+            AutomationProperties.SetName(options, name);
+            options.Click += (_, _) =>
+            {
+                if (ReferenceEquals(current, _current) && !_busy) TokenOptionsRequested?.Invoke(options);
+            };
+            _tokenOptions = options;
+            faceHost.Children.Add(options);
+        }
+        SetColumn(faceHost, 1);
+        viewport.Children.Add(faceHost);
     }
 
     private void OpenMenu()
@@ -195,7 +244,7 @@ internal sealed class CardWalletView : Grid
             var item = new MenuItem
             {
                 Header = new TextBlock { Text = caption, TextWrapping = TextWrapping.Wrap, MaxWidth = 440 },
-                IsChecked = choice == _current, ToolTip = "SHA-256 " + choice.Details.Sha256
+                IsChecked = choice == _current, ToolTip = CertificateFingerprint.Labelled(choice.Details.Sha256)
             };
             AutomationProperties.SetAutomationId(item, $"WalletCertificate{i + 1}");
             AutomationProperties.SetName(item, caption);
@@ -205,7 +254,7 @@ internal sealed class CardWalletView : Grid
         return menu;
     }
 
-    private void Paging(Grid viewport, StackPanel panel, int index)
+    private void Paging(Grid viewport, Grid row, int index)
     {
         var pages = _choices;
         void SelectPage(int target)
@@ -242,15 +291,15 @@ internal sealed class CardWalletView : Grid
                 ? TextCatalog.Get("HomeCardSaved") : ValidityIssue(_choices[i].Details) ?? TextCatalog.Get("Wallet_UsedForSigning"));
             dots.Children.Add(button);
         }
-        panel.Children.Add(dots);
+        row.Children.Add(dots);
     }
 
-    private Grid Placeholder()
+    private Grid Placeholder(string? title = null, string? hint = null)
     {
-        var box = new Grid { Height = 288 / 1.61803398875, MaxWidth = 288 };
+        var box = new Grid { Width = FaceWidth, Height = FaceWidth / 1.61803398875 };
         box.Children.Add(new Rectangle { RadiusX = 13, RadiusY = 13, Stroke = Ui.Muted, Opacity = 0.6,
             StrokeDashArray = new DoubleCollection { 4, 3 }, StrokeThickness = 1.5 });
-        var caption = Ui.Text(_state.Length > 0 ? _state : "Conectează cititorul", 15, bold: true);
+        var caption = Ui.Text(title ?? (_state.Length > 0 ? _state : "Conectează cititorul"), 15, bold: true);
         caption.TextAlignment = TextAlignment.Center;
         var body = new StackPanel { VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(16) };
         var icon = Ui.Icon(_busy ? "time" : "reader", 34, Ui.Muted);
@@ -259,7 +308,8 @@ internal sealed class CardWalletView : Grid
         body.Children.Add(caption);
         if (!_busy)
         {
-            var note = Ui.Text(Ui.Translate("Conectează cititorul") == caption.Text
+            var note = Ui.Text(hint != null ? TextCatalog.T(hint, "Use the arrows or the list below.", "Используйте стрелки или список ниже.")
+                : Ui.Translate("Conectează cititorul") == caption.Text
                 ? "Conectează cititorul de carduri la un port USB."
                 : "Lasă cardul în cititor până când apare pe ecran.", 12, Ui.Muted);
             note.Margin = new Thickness(0, 6, 0, 0);
@@ -352,7 +402,7 @@ internal sealed class CardWalletView : Grid
 
         void Field(string caption, string? value, double x, double y, double width)
         {
-            Place(canvas, Label(Ui.Translate(caption), 10.5, 0x5A6070, width), x, y);
+            Place(canvas, Label(Ui.Translate(caption), 10.5, 0x454B5A, width), x, y);
             if (value == null)
                 Place(canvas, new Rectangle { Width = width * 0.72, Height = 11, RadiusX = 2, RadiusY = 2,
                     Fill = Paint(0xD3D7E0) }, x, y + 19);
@@ -366,7 +416,9 @@ internal sealed class CardWalletView : Grid
         Field("Emitent", details?.IssuerName, 264, 158, 118);
         var dotColor = saved ? 0x59657D : invalid ? 0xB3261E : busy ? 0x2563EB : details == null ? 0xD97706 : 0x15803D;
         Place(canvas, new Ellipse { Width = 10, Height = 10, Fill = Paint(dotColor) }, 112, 213);
-        Place(canvas, Label(status, 14, invalid ? 0xB3261E : 0x1E2230, 254, true), 128, 208);
+        // Up to three quarters of the way across: the options button is in the corner.
+        Place(canvas, new Viewbox { MaxWidth = 196, StretchDirection = StretchDirection.DownOnly,
+            Child = Label(status, 14, invalid ? 0xB3261E : 0x1E2230, 270, true) }, 128, 208);
         return canvas;
     }
 
@@ -404,9 +456,10 @@ internal sealed class CardWalletView : Grid
             }, 224, 125);
     }
 
-    private Canvas TokenFace(TokenFamily family, LegacyCertificate? card, string status, bool invalid)
+    /// <summary>Also a token in a paired phone: the family then comes from the phone, not from a reader here.</summary>
+    internal static Canvas TokenFace(TokenFamily family, LegacyCertificate? card, string status, bool invalid, bool busy, int identities)
     {
-        const int secondary = 0xC5DAFF, white = 0xFFFFFF;
+        const int secondary = 0xE2ECFF, white = 0xFFFFFF;
         var canvas = Surface(true);
         var stroke = new LinearGradientBrush(Ink(white, 0), Ink(white, 50), new Point(0, 1), new Point(1, 0));
         for (var i = 0; i < 17; i++)
@@ -423,7 +476,7 @@ internal sealed class CardWalletView : Grid
             _ => throw new InvalidOperationException()
         };
         Place(canvas, Label(brand, 13, secondary, 190, true), 22, 24);
-        Place(canvas, Label(product, 25, white, 202, true), 22, 42);
+        Place(canvas, Label(product, 25, white, 196, true), 22, 42);
         using var resourceStream = resource == null ? null : typeof(CardWalletView).Assembly.GetManifestResourceStream(resource);
         if (resourceStream != null)
         {
@@ -433,61 +486,65 @@ internal sealed class CardWalletView : Grid
             picture.StreamSource = resourceStream;
             picture.EndInit();
             picture.Freeze();
-            Place(canvas, new Image
+            var art = new Image
             {
-                Source = picture, Width = 148, Height = 56, Stretch = Stretch.Uniform,
+                Source = picture, Width = 132, Height = 52, Stretch = Stretch.Uniform,
                 RenderTransformOrigin = new Point(0.5, 0.5), RenderTransform = new RotateTransform(-10)
-            }, 226, 23);
+            };
+            // The picture is 600 pixels wide: WPF's default filter skips pixels at this size and leaves jagged edges.
+            RenderOptions.SetBitmapScalingMode(art, BitmapScalingMode.HighQuality);
+            Place(canvas, art, 246, 25);
         }
         else Place(canvas, Ui.Icon("usb", 48, Brushes.White), 310, 26);
 
         if (card == null)
         {
-            var reader = _choices[0].Connected?.Reader;
-            var identities = _choices.Count(c => c.Connected?.Reader == reader && c.Connected?.Family == family);
-            var count = Label(identities.ToString(CultureInfo.CurrentCulture), 15, white, 24, true);
-            count.HorizontalAlignment = HorizontalAlignment.Center;
-            count.VerticalAlignment = VerticalAlignment.Center;
-            Place(canvas, new StackPanel
-            {
-                Orientation = Orientation.Horizontal,
-                Children =
-                {
-                    Label(Ui.Translate("Certificate de semnare"), 21, white, 316, true),
-                    new Border { CornerRadius = new CornerRadius(13), Width = 26, Height = 26,
-                        Background = Paint(white, 43), Margin = new Thickness(10, 0, 0, 0), Child = count }
-                }
-            }, 22, 116);
+            var count = Label($"{Ui.Translate("Certificate de semnare")}\u00A0({identities})", 21, white, 356, true);
+            count.TextWrapping = TextWrapping.Wrap;
+            count.MaxHeight = 60;
+            Place(canvas, count, 22, 108);
         }
         else
         {
-            var name = Label(Display(card.SigningHolder), 24, white, 356, true);
+            var name = Label(Display(card.Holder), 24, white, 356, true);
             name.TextWrapping = TextWrapping.Wrap;
             name.MaxHeight = 66;
+            name.ToolTip = Display(card.SigningHolder);
             var issuer = Label($"{Ui.Translate("Emitent")}  {Display(card.Issuer)}", 14, secondary, 356);
+            issuer.ToolTip = Display(card.Issuer);
             issuer.Margin = new Thickness(0, 4, 0, 0);
-            var group = new StackPanel { Children = { name, issuer } };
-            group.Measure(new Size(356, double.PositiveInfinity));
-            Place(canvas, group, 22, 139 - group.DesiredSize.Height / 2);
+            var group = new StackPanel { Children = { name } };
+            if (card.OrganizationName is { Length: > 0 } organization)
+            {
+                name.LineHeight = 28;
+                name.LineStackingStrategy = LineStackingStrategy.BlockLineHeight;
+                name.MaxHeight = 56;
+                var company = Label(Display(organization), 14, white, 356, true);
+                company.LineHeight = company.MaxHeight = 18;
+                company.Margin = new Thickness(0, 2, 0, 0);
+                company.ToolTip = Display(organization);
+                group.Children.Add(company);
+            }
+            group.Children.Add(issuer);
+            FrameworkElement content = group;
+            if (card.OrganizationName is { Length: > 0 })
+            {
+                group.Width = 356;
+                content = new Viewbox { Child = group, MaxWidth = 356, MaxHeight = 88,
+                    Stretch = Stretch.Uniform, StretchDirection = StretchDirection.DownOnly };
+            }
+            content.Measure(new Size(356, double.PositiveInfinity));
+            Place(canvas, content, 22, 139 - content.DesiredSize.Height / 2);
         }
-        Place(canvas, new Rectangle { Width = 356, Height = 1, Fill = Paint(white, 56) }, 22, H - 57);
-        var dot = invalid ? 0xFFACAC : _busy || card == null ? 0xFFD16B : 0x65EDBE;
-        Place(canvas, new Ellipse { Width = 9, Height = 9, Fill = Paint(dot) }, 22, H - 36);
-        var available = 338.0;
+        Place(canvas, new Rectangle { Width = 356, Height = 1, Fill = Paint(white, 56) }, 22, H - 61);
+        var dot = invalid ? 0xFFACAC : busy || card == null ? 0xFFD16B : 0x65EDBE;
+        Place(canvas, new Ellipse { Width = 9, Height = 9, Fill = Paint(dot) }, 22, H - 47);
+        Place(canvas, Label(status, 14, white, 285, true), 39, H - 52);
         if (card != null)
         {
-            var date = card.NotAfter.ToString("dd.MM.yyyy", CultureInfo.InvariantCulture);
-            var expiry = Label($"{Ui.Translate("Valabil până la")} {date}", 14, secondary, 260);
-            expiry.Measure(new Size(double.PositiveInfinity, double.PositiveInfinity));
-            if (expiry.DesiredSize.Width > 184)
-            {
-                expiry.Text = date;
-                expiry.Measure(new Size(double.PositiveInfinity, double.PositiveInfinity));
-            }
-            available -= expiry.DesiredSize.Width + 8;
-            Place(canvas, expiry, 378 - expiry.DesiredSize.Width, H - 41);
+            var date = card.NotAfter.ToString("dd MM yyyy", CultureInfo.InvariantCulture);
+            Place(canvas, Label($"{Ui.Translate("Valabil până la")} {date}", 14, secondary, 304), 22, H - 29);
         }
-        Place(canvas, Label(status, 14, white, available, true), 39, H - 41);
         return canvas;
     }
 }

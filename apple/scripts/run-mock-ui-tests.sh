@@ -65,13 +65,14 @@ for suite in "${suites[@]}"; do
     case "$suite" in
         VerificationJourneyUITests) expected=5 ;;
         MockWorkflowUITests) expected=7 ;;
-        MacFloatingActionUITests) expected=6 ;;
+        MacFloatingActionUITests) expected=7 ;;
         PINActionsUITests) expected=2 ;;
         CardCarouselUITests|DocumentsUITests) expected=3 ;;
         NFCSigningChoiceUITests) expected=8 ;;
-        FloatingActionUITests|SharedCardPINUITests) expected=4 ;;
+        FloatingActionUITests) expected=5 ;;
+        SharedCardPINUITests) expected=9 ;;
         SettingsNavigationUITests) expected=5 ;;
-        MobileIdentityUITests) expected=18 ;;
+        MobileIdentityUITests) expected=19 ;;
         DemoModeUITests|ProtectionFlowUITests|MacBrowserUITests) expected=1 ;;
     esac
     if ! xcrun xcresulttool get test-results summary --path "$out/$suite/$result" |

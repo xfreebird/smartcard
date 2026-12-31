@@ -35,7 +35,9 @@ public sealed partial class LegacySigningTests
             using var card = new ReadOnlyTransport(EidReader, atr);
             var service = Service(identity, pki, () => card, _ => throw new InvalidOperationException("Unexpected provider"));
             Assert.False(service.ExperimentalTokens);
+            Assert.True(service.NativeTokensEnabled);
             service.ExperimentalTokens = enabled;
+            service.NativeTokensEnabled = enabled;
             Assert.Throws<CardException>(() => service.Certificates(EidReader));
             Assert.Equal(0, card.Commands);
             Assert.True(card.Disposed);
@@ -104,7 +106,7 @@ public sealed partial class LegacySigningTests
 
         var disabled = Assert.Throws<CardException>(() => service.SignPdf(original, selected, _ =>
         {
-            service.ExperimentalTokens = false;
+            service.NativeTokensEnabled = false;
             return SimulatedIDPrime.UserPin;
         }));
         Assert.Equal(CardErrorKind.UnsupportedToken, disabled.Kind);

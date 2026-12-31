@@ -42,6 +42,7 @@ internal fun BrowserAuthenticationControls(vm: MainViewModel) {
     val enabled = !status.busy && !working
     val methodLabel = stringResource(if (nfc) R.string.browser_nfc_method else R.string.browser_reader_short)
     var showingOptions by remember { mutableStateOf(false) }
+    val tokenPins = rememberTokenPinActions()
     val needsAttention = if (nfc) card == null else status.wallet.cards.none { it.certificates.isNotEmpty() }
     val attention = stringResource(R.string.browser_needs_attention)
     AssistChip(
@@ -112,7 +113,14 @@ internal fun BrowserAuthenticationControls(vm: MainViewModel) {
                 }
             }
             if (!nfc) CardWallet(status.wallet.toCardWalletContent(status.busy), selectionEnabled = enabled,
-                onSelect = vm::selectCard, onReread = vm::rereadCards, onAllowUsb = vm::requestUsbPermission)
+                onSelect = vm::selectCard, onReread = vm::rereadCards, onAllowUsb = vm::requestUsbPermission,
+                tokenMenu = { readerId, close ->
+                    val card = status.wallet.cards.firstOrNull { it.readerId == readerId }
+                    card?.tokenPinTarget(card.certificate)?.let { target ->
+                        TokenPinMenuItems(vm, target, enabled) { close(); tokenPins.choose(it, target) }
+                    }
+                })
+            if (!nfc) TokenPinActionSheets(vm, tokenPins)
             if (!nfc) status.wallet.selectedCard?.takeIf { it.choices.isNotEmpty() }?.let {
                 TokenCertificatePicker(vm, it, enabled)
             }

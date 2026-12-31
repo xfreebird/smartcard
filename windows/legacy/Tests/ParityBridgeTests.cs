@@ -21,8 +21,11 @@ public sealed partial class ParityBridgeTests : IDisposable
     private readonly TestFiles _files = new();
     private readonly TestIdentity _signer = new(withSecond: true);
     private readonly FakePki _pki;
+    private readonly LegacySigningService _service;
     private readonly List<SimulatedIDPrime> _tokens = [];
     private readonly List<LegacyCertificate> _additionalOffers = [];
+    private Func<ICardTransport>? _alternateToken;
+    private string _reader = SimulatedIDPrime.Name;
     private readonly LegacyBridgeHost _host;
     private readonly HttpClient _client;
     private readonly string _pfx;
@@ -43,8 +46,9 @@ public sealed partial class ParityBridgeTests : IDisposable
         var password = Convert.ToHexString(RandomNumberGenerator.GetBytes(16));
         _pfx = _files.Write("synthetic.p12", certificate.Export(X509ContentType.Pfx, password));
         _pki = new FakePki(_signer);
-        var service = LegacySigningTests.Service(_signer, _pki, () =>
+        var service = _service = LegacySigningTests.Service(_signer, _pki, () =>
         {
+            if (_alternateToken != null) return _alternateToken();
             var card = new SimulatedIDPrime(_changed ? _signer.Second! : _signer) { LosePinAnswer = _lost };
             _tokens.Add(card);
             return card;
@@ -58,7 +62,7 @@ public sealed partial class ParityBridgeTests : IDisposable
         }, () =>
         {
             Interlocked.Increment(ref _discoveries);
-            var offered = service.Certificates(SimulatedIDPrime.Name);
+            var offered = service.Certificates(_reader);
             return _duplicate ? [.. offered, .. offered] : [.. offered, .. _additionalOffers];
         }, _pfx, password);
         _host.Start();
@@ -413,6 +417,79 @@ public sealed partial class ParityBridgeTests : IDisposable
         Assert.Equal(1, _approvals);
         Assert.Equal(1, _tokens.Sum(t => t.PinAttempts));
         Assert.Equal(0, _pki.TimestampRequests);
+    }
+
+    [Theory]
+    [InlineData(false, "on")]
+    [InlineData(true, "on")]
+    [InlineData(true, "off")]
+    [InlineData(true, "revoked")]
+    public async Task MPass_Text_SHA1_Embedded_XAdES_T_signs_natively_behind_the_SafeNet_option(bool idPrime, string option)
+    {
+        _service.SafeNetMpassEnabled = option != "off";
+        var epassTokens = new List<SimulatedEPass2003>();
+        using var vector = JsonDocument.Parse(File.ReadAllBytes(Path.Combine(VectorFile.RepoRoot, "spec", "vectors", "epass2003.json")));
+        var syntheticPin = vector.RootElement.GetProperty("syntheticPIN").GetString()!;
+        if (!idPrime)
+        {
+            _reader = SimulatedEPass2003.Name;
+            _alternateToken = () => { var token = new SimulatedEPass2003(_signer); epassTokens.Add(token); return token; };
+        }
+        _approve = (certificate, origin, _) =>
+        {
+            Assert.Equal(idPrime ? TokenFamily.IdPrime : TokenFamily.EPass2003, certificate.Family);
+            Assert.Equal(OtherPortal, origin);
+            Assert.Equal(_signer.Certificate, certificate.CopyDer());
+            Assert.False(certificate.UsesSignaturePin || certificate.UsesMpassSacPin);
+            if (option == "revoked") _service.SafeNetMpassEnabled = false;
+            return idPrime ? SimulatedIDPrime.UserPin : syntheticPin;
+        };
+        using var discovery = await Send(HttpMethod.Get, Endpoint(true, "/certificates?private_only=true"), OtherPortal);
+        discovery.EnsureSuccessStatusCode();
+        using var certificates = JsonDocument.Parse(await discovery.Content.ReadAsByteArrayAsync());
+        var certificate = Assert.Single(certificates.RootElement.GetProperty("certificateModel").EnumerateArray(),
+            entry => entry.GetProperty("certificateId").GetString() == Id(_signer));
+        var challenge = "Synthetic MPass authentication challenge"u8.ToArray();
+        var body = new StringContent(JsonSerializer.Serialize(new
+        {
+            algorithm = "SHA-1", certificate, signatureType = "Embedded", contentType = "Text", signFormat = "XAdES-T",
+            data = Convert.ToBase64String(challenge),
+        }), Encoding.UTF8, "application/json");
+        using var created = await Send(HttpMethod.Post, Endpoint(true, "/sign/data"), OtherPortal, body);
+        if (option == "off")
+        {
+            Assert.Equal(HttpStatusCode.BadRequest, created.StatusCode);
+            Assert.Equal(0, _approvals + _tokens.Sum(token => token.PinAttempts) + _signer.SignCalls + _pki.TimestampRequests);
+            return;
+        }
+        Assert.Equal(HttpStatusCode.Created, created.StatusCode);
+        Assert.Empty(await created.Content.ReadAsByteArrayAsync());
+        var location = Assert.IsType<Uri>(created.Headers.Location);
+        Assert.True(location.IsAbsoluteUri);
+        Assert.Equal(OtherPortal, Header(created, "Access-Control-Allow-Origin"));
+        using var result = await Send(HttpMethod.Get, location, OtherPortal);
+        if (option == "revoked")
+        {
+            Assert.Equal(HttpStatusCode.BadRequest, result.StatusCode);
+            Assert.Equal(1, _approvals);
+            Assert.Equal(0, _tokens.Sum(token => token.PinAttempts) + _signer.SignCalls + _pki.TimestampRequests);
+            return;
+        }
+        Assert.Equal(HttpStatusCode.OK, result.StatusCode);
+        using var json = JsonDocument.Parse(await result.Content.ReadAsByteArrayAsync());
+        var signed = json.RootElement.GetProperty("base64File").GetBytesFromBase64();
+        var report = Assert.Single(Validator.ValidateXades(signed, new Dictionary<string, byte[]>()));
+        Assert.Equal("XAdES-T", report.Level);
+        Assert.True(report.ContentIntact && report.SignatureValid, report.Notes);
+        var xml = XDocument.Parse(Encoding.UTF8.GetString(signed));
+        XNamespace ds = "http://www.w3.org/2000/09/xmldsig#";
+        Assert.Equal("http://www.w3.org/2000/09/xmldsig#rsa-sha1", xml.Descendants(ds + "SignatureMethod").Single().Attribute("Algorithm")!.Value);
+        Assert.Contains(Convert.ToBase64String(challenge), xml.Descendants(ds + "Object").Select(element => element.Value));
+        Assert.Equal(1, _approvals);
+        Assert.Equal(1, epassTokens.Sum(token => token.PinAttempts) + _tokens.Sum(token => token.PinAttempts));
+        Assert.Equal(1, _signer.SignCalls);
+        Assert.Equal(0, _signer.Second!.SignCalls);
+        Assert.Equal(1, _pki.TimestampRequests);
     }
 
     [Fact]

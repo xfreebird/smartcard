@@ -58,12 +58,14 @@ Plan items: LNX-06…LNX-15, UX-01, UX-02, UX-07, UX-09…UX-12 in [`../PLAN.md`
   (`AdwAlertDialog`, destructive); signed documents stay on disk.
 * GNOME HIG: `AdwToast` for outcomes ("Document semnat" · "Arată"), one suggested-action pill (Semnează),
   `AdwPreferencesDialog`, `AdwAlertDialog` for PIN and consent, `AdwBanner` only for the bridge's busy ports.
-* **Preferences.** Demo mode comes first. Signing groups Cards and readers (with live connection or holder
-  status) with Saved PINs. Both open focused native dialogs; closing returns to the same Preferences
+* **Preferences.** Demo mode comes first. Cards and devices groups Card (with live connection or holder
+  status), USB tokens and Saved cards. These open focused native dialogs; closing returns to the same Preferences
   position. Card management keeps the actual card artwork and carousel, puts the selected card's PIN
   status before its certificate, and folds troubleshooting into a disclosure. Saved PINs shows connected
   identities with individual trash actions plus the existing confirmed delete-all action; deleting another
-  card's saved PIN does not change the signing selection. Signature reason follows (the text written into PDF
+  card's saved PIN does not change the signing selection. USB tokens has the canonical native support switch,
+  saved token PINs (including disconnected entries) and a separate experimental installed-client section;
+  it contains no eID photo-preview unlock controls. Signature reason follows (the text written into PDF
   signatures made in the app). Appearance and background behavior remain inline; browser compatibility and
   HTTPS identity import are under Technical details. Diagnostics (the log switch, "Save log…", "Delete log",
   "Device report…") comes before About, which opens the native dialog.
@@ -117,7 +119,7 @@ ADW_DEBUG_COLOR_SCHEME=prefer-dark …                    # dark style (libadwai
 Phone states for screenshots (Debug, together with `MSIGN_DEMO_CARDS=1`; nothing uses Bluetooth):
 
 ```bash
-MSIGN_DEMO_PHONE=intro|searching|away|choose|connected|off|denied|none …   # the Sign page with "Phone" chosen
+MSIGN_DEMO_PHONE=intro|searching|away|choose|connected|token|safenet|token-away|off|denied|none …   # the Sign page with "Phone" chosen
 MSIGN_DEMO_PAIRING=scan|code|wrong|expired|failed|off …                    # also opens the connection dialog
 ```
 
@@ -200,6 +202,8 @@ Runtime `org.gnome.Platform//51` (freedesktop-sdk 26.08) with the `org.freedeskt
 (same branch). pcsc-lite's client library is built as a module (the runtime does not ship it; pcscd is the
 host's). Permissions: `--socket=pcsc` (reader), `--share=network` (TSA/OCSP/CRL and the loopback bridge),
 `--talk-name=org.freedesktop.secrets` (PIN vault), `--filesystem=xdg-documents` (fallback output folder).
+A file picked outside `Documents` arrives alone through the document portal, which would keep a second file in its
+folder as a hidden `.xdp-…` one: its signed copy goes to `Documents/MoldSign` (`DocumentSigner.isLonePortalDocument`).
 The Background portal needs no permission. The Flatpak sandbox has no direct webcam access
 and does not include Tesseract. To add a card, enter the printed fields manually or use a paired phone
 to share an existing saved copy.
@@ -430,15 +434,25 @@ Swift imports the GTK headers directly. The helper layer only fills the gaps the
   queues; UI state lives on the GTK thread. The core serializes card access (one card operation at a time).
 * **Reader monitor (LNX-08).** Polls `PCSCTransport.readerStates()` every second without connecting.
   When a card appears, it reads the certificate without a PIN so the UI can greet the holder.
-* **USB tokens (experimental).** Native support starts on. Switch it off or back on in **Preferences → Diagnostics**.
-  The app keeps your choice. The installed SafeNet and ACS clients each require a separate opt-in.
-  Choose **Card reader** on the Sign page.
-  A compatible STISC ePass2003 appears by name with a USB key illustration. If it holds several eligible
-  signing certificates, choose one under the token using its expiry and SHA-256 fingerprint. A single eligible
-  certificate is selected automatically. Review the certificate and enter
-  the token PIN in eSemnBun for each request. The entry accepts 4–16 printable ASCII characters and never
-  uses GNOME Keyring. A local batch prompts once and stops at the first error. A lost connection can still
-  cost an attempt. Check the device before starting a new request. See [the supported profile and limitations](../docs/epass2003.md).
+* **USB tokens.** Compatible STISC ePass2003 and SafeNet IDPrime tokens work directly, independently of
+  the optional installed-client switches in **Preferences → Cards and devices → USB tokens**. The stable **USB tokens** switch
+  starts on for a new installation and preserves an existing disabled USB-token choice on upgrade. Choose **Card reader or USB token**
+  on Sign. A supported token appears by name with a USB-key illustration. If it holds several eligible signing
+  certificates, choose one using its expiry and SHA-256 fingerprint. A single eligible certificate is selected
+  automatically. ePass2003 accepts 4–16 printable ASCII characters; native SafeNet accepts 4–16 ASCII digits and
+  distinguishes the user PIN from the dedicated signature PIN. A local batch prompts once and stops at the
+  first token error. The SafeNet signature-PIN role permits only one document per operation.
+  **Remember PIN** saves the PIN in Secret Service only after a successful signature. Every reuse needs the
+  existing local confirmation or browser/agent approval. Token accounts bind the full certificate SHA-256,
+  native family and PIN role, never an eID account. A refused PIN or uncertain authentication outcome clears
+  that token credential. Deleting one PIN or all PINs revokes pending Remember choices, including a signature
+  that is still completing; a late result cannot restore its keyring entry or display metadata. A native token
+  command already underway may finish, but remaining local or agent batch documents cannot reuse its cached PIN
+  after deletion. A lost connection
+  can still cost an attempt; no token operation is retried automatically.
+  Public display metadata is separate in `token-pins.json`; the PIN stays in Secret Service. **USB tokens** lists
+  every saved token PIN, also for a disconnected token, and can replace or delete it; **Saved cards** lists ID cards only. Installed SafeNet/ACS clients retain separate opt-ins and fresh
+  manual PIN entry. See [ePass2003](../docs/epass2003.md) and [SafeNet](../docs/safenet.md) for supported profiles.
 * **eID PIN (LNX-10).** The PIN dialog takes 4–8 digits and shows the remaining attempts. "Ține minte PIN-ul"
   stores the PIN in the Secret Service, keyed by the certificate SHA-1, and only after the card accepted it.
   A wrong or blocked PIN deletes the stored one. The app never retries it automatically.
@@ -447,8 +461,8 @@ Swift imports the GTK headers directly. The helper layer only fills the gaps the
   another consent dialog. An unlocked keyring can therefore allow silent signing. If neither
   source supplies the PIN, GNOME asks for it. A portal can continue a batch only after a successful
   first poll with `keep_pin_session=1` for the same origin and card. A batch lasts at most five
-  minutes and cannot extend a trust window. Each USB token request needs fresh consent and
-  a PIN entered in eSemnBun, even from a trusted site. A page PIN or browser batch cannot
+  minutes and cannot extend a trust window. Each USB token request needs fresh local consent,
+  even when its bound PIN is saved. Installed clients still require fresh manual PIN entry. A page PIN or browser batch cannot
   authorize a USB token. For a paired phone, the phone handles web
   approval and PIN entry. When the vendor suite holds 18480/18443, a banner offers "Reîncearcă".
 * **Background (LNX-12).** With the bridge running and "Rulează în fundal" on, closing the window hides it,
@@ -469,18 +483,29 @@ shows or stores that card's PIN, and a PIN saved for the same card is left alone
 | File | Role |
 |---|---|
 | core `PhoneSigner/PhoneSignerComputerController.swift` | Rules shared with macOS: pairing, reconnect, retry delays, what each state shows (`PhoneSignerPanel`, `PhoneSignerPairingView`) |
-| `Infrastructure/PhoneSigner/BlueZCentral.swift` | BlueZ over the system D-Bus (GDBus, main thread): discovery filtered on the service UUID, `Device1.Connect`, notifications through an `AcquireNotify` socket (the `Value` property would merge packets), `WriteValue` with response, one piece at a time |
+| `Infrastructure/PhoneSigner/BlueZCentral.swift` | BlueZ over the system D-Bus (GDBus, main thread) for the adapter's state, discovery filtered on the service UUID and the phone's address; one connection at a time, retry delays. BlueZ's own GATT client (`Connect`, `AcquireNotify`, `WriteValue`) is the fallback described below |
+| `Infrastructure/PhoneSigner/ATTSocket.swift`, `ATTClient.swift` | The app's own link (LNX-19): a Bluetooth packet socket on the main loop, and the attribute protocol without socket or clock (unit-tested in `ATTClientTests`): packet size, service discovery, "Service Changed", subscription, one write with response at a time, replies to the phone's own questions |
 | `Infrastructure/PhoneSigner/PhoneSignerKeyStore.swift` | This computer's key in the Secret Service (schema `md.moldsign.phone-signer`), read off the main thread and only once a phone is paired or a code is asked for; paired phones in `$XDG_DATA_HOME/moldsign/phone-signer.json` |
 | `Presentation/PhonePanelContent.swift`, `Views/PhonePanel.swift` | Content per state (unit-tested without GTK) and its widgets |
 | `Views/PhonePairingDialog.swift` | QR code drawn with cairo from the core's `QRCode`, three steps, then six digits; Preferences › Phone for signing lists the phones with "Forget" |
 
 Bluetooth is used only while "Phone" is chosen and the window is open, or while the connection dialog is open. No
 Bluetooth pairing is made: after a link ends, the device entry BlueZ created is removed again unless the owner had
-paired or trusted that device themselves. Flatpak: `--system-talk-name=org.bluez`. Without BlueZ or an adapter the
-panel says "This computer has no Bluetooth". Not yet run against a phone (the test VM has no adapter). To check on
-hardware first: that connecting to an iPhone raises no Bluetooth pairing request on the phone (BlueZ plugins such as
-battery may read protected characteristics on their own; if so, they must be kept away from this device), the
-negotiated packet size, discovery time, and that the device entry disappears from GNOME Settings after the link ends.
+paired or trusted that device themselves. Flatpak: `--system-talk-name=org.bluez` and `--allow=bluetooth` (the
+sandbox blocks Bluetooth sockets otherwise); the deb and rpm packages need nothing. Without BlueZ or an adapter the
+panel says "This computer has no Bluetooth".
+
+**Why the app opens the link itself (LNX-19).** When BlueZ connects, its battery plugin reads the iPhone's battery
+level. The iPhone answers "Insufficient Authentication", BlueZ raises the security of the link, a system pairing starts
+that nobody can confirm, and the link ends while the six digits are on screen: with 0.2.27 and older an iPhone could
+not be connected on a stock Fedora. The kernel gives a link's attribute channel to whoever opened the link, so with the
+app's own socket (security "low", never raised) `bluetoothd` only notes that the device is connected and reads nothing.
+BlueZ's client is still used when BlueZ already holds the phone's attribute channel (`EBUSY`: a phone the owner paired
+in the system's settings, whose battery is readable) and when the app may not open Bluetooth sockets. In the second case an
+iPhone has the old problem; the log line "no link of its own" names the reason. A device the owner paired is not
+disconnected when the app is done: the app closes its channel only.
+For 0.2.27 and older the workaround is on the system's side: run `bluetoothd` without the plugins (`-P battery,midi`, a
+systemd drop-in for `bluetooth.service`); the computer then shows no battery level for any Bluetooth device.
 
 ### Local MCP server
 
@@ -506,7 +531,7 @@ Use `get_job` to obtain the absolute `output_path` for each saved file when avai
 | LNX-09 | Detached XAdES: inline picker for signed files that are not next to the `.xml`. Opțiuni avansate (output folder). Translations (`ru`, `en`) via gettext. |
 | LNX-10 | Optional per-use gate for the stored PIN (polkit `auth_self`, or a dedicated locked collection). |
 | LNX-12 | Autostart toggle (`RequestBackground` with `autostart: true` + `--background`). |
-| LNX-13 | First real Flatpak build (CI has no privileged container for `flatpak-builder` yet). Check that Swift 6.4's static Foundation links in the 26.08 SDK and that `--socket=pcsc` reaches the reader. |
+| LNX-13 | Flatpak: a real reader and card, and the phone over Bluetooth, inside the sandbox. A save dialog when `Documents/MoldSign` cannot be written either. |
 | LNX-14 | Final icon, screenshots in metainfo, project license (also `debian/copyright`, the spec's `License:`, the maintainer address). |
 | LNX-15 | Install the `.deb`/`.rpm` on Ubuntu 24.04 and Fedora, launch from the overview and check `esemnbun server` in a terminal. Build the RPM on Fedora itself. Sign the packages / publish a repository. |
 | UX-01 | Blue status light for bridge requests starts when the request is approved, not when it arrives. On host (non-Flatpak) installs the Background Apps list may not show the app (GNOME lists sandboxed apps there). |
@@ -517,16 +542,18 @@ Use `get_job` to obtain the absolute `output_path` for each saved file when avai
 
 Preferences now include system/light/dark appearance, Romanian/English/Russian language selection
 (restart to rebuild the window in the selected language), deleting this application's saved PINs
-including absent cards, and showing the window after a card insertion. Insertion activation requires
+including absent cards and native tokens, and showing the window after a card or USB-token insertion. Insertion activation requires
 the app to remain running; enable background mode before closing the window. It never verifies a PIN.
-The default does not bring the app forward when a card is inserted.
+The default does not bring the app forward when a card or token is inserted.
 
 Enable **Start at login** to keep the utility available after signing in. It starts quietly with
-`--background`; **Show application on card insertion** controls whether an insertion presents the
+`--background`; **Show application on card or USB token insertion** controls whether an insertion presents the
 window. Both options default off. Login registration uses an XDG user autostart entry on native Linux
 and the Background portal inside Flatpak. A denied portal request leaves the option off; disabling it
 removes only this app's login registration. The app never runs a privileged daemon or stores a PIN in
-the startup entry. Enabling login startup also enables background mode.
+the startup entry. Enabling login startup also enables background mode. Once the process has quit, attachment alone
+does not start it: the current native and Flatpak paths provide user-session login startup and a running-app
+PC/SC monitor, rather than an OS device-activation service.
 
 **Show the window when the app starts** (on by default) decides what a plain start does. Off, the app starts
 in the background, with the same notification as after closing the window, and starting it again shows the

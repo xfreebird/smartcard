@@ -22,6 +22,8 @@ class CosmoXCard(
     private val transport: ApduTransport,
     private val log: (String) -> Unit = {},
 ) {
+    init { TokenRecognizer.requireEid(transport.answerToReset()) }
+
     private var channel: SecureChannel? = null
 
     /** ASCII chip serial (16 B) from EF D003, available after [authenticate]. Per-card, do not log. */
@@ -38,6 +40,7 @@ class CosmoXCard(
     // ---------------------------------------------------------------- raw APDUs
 
     fun transmit(apdu: ByteArray): ApduResponse {
+        TokenRecognizer.requireEid(transport.answerToReset())
         val diagnostics = DiagnosticLog.shared
         if (!diagnostics.isEnabled) return ApduResponse.parse(transport.transmit(apdu))
         // The diagnostic log gets the kind of command and the answer's status and size, never their bytes.

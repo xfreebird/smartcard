@@ -1,27 +1,40 @@
 import Foundation
 import MoldSignKit
 
-extension CardItemContent {
-    init(card: CardSlot, index: Int, count: Int, busy: Bool, selected: Bool, expanded: Bool) {
-        let cert = card.certificate
-        let token: CardArt.USBToken? = card.tokenFamily.map { family in
-            switch family {
-            case .ePass2003: return .ePass2003
-            case .idPrime, .safeNetJava: return .safeNet
-            case .cryptoMate64: return .cryptoMate64
-            }
+extension CardArt.USBToken {
+    init(_ family: TokenFamily) {
+        switch family {
+        case .ePass2003: self = .ePass2003
+        case .idPrime, .safeNetJava: self = .safeNet
+        case .cryptoMate64: self = .cryptoMate64
         }
+    }
+}
+
+extension CardItemContent {
+    /// Each field occupies at most one paragraph. Embedded line breaks in a
+    /// certificate must not push the issuer or the validity date off the face.
+    static func tokenIdentity(holder: String, organization: String?) -> String {
+        [holder, organization].compactMap { $0 }
+            .map { $0.split(whereSeparator: \.isNewline).joined(separator: " ") }
+            .filter { !$0.isEmpty }
+            .joined(separator: "\n")
+    }
+
+    init(card: CardSlot, index: Int, count: Int, busy: Bool, changingPIN: Bool = false, selected: Bool, expanded: Bool) {
+        let cert = card.certificate
+        let token = card.tokenFamily.map(CardArt.USBToken.init)
         let state: CardArt.Face.State
-        if cert != nil { state = busy ? .busy : .ready }
+        if cert != nil { state = changingPIN ? .changingPIN : busy ? .busy : .ready }
         else if card.needsCertificateChoice { state = .chooseCertificate }
         else if let problem = card.problem { state = .problem(problem) }
         else { state = .reading }
         face = CardArt.Face(surname: cert?.surname, givenNames: cert?.givenNames,
-            validUntil: cert?.notAfter.map(card.isUSBToken ? Format.tokenDate : Format.cardDate), issuer: cert?.issuerName,
+            validUntil: cert?.notAfter.map(Format.cardDate), issuer: cert?.issuerName,
             state: state, reader: card.reader,
             hueShift: CardArt.hueShift(sha1Hex: cert?.sha1Hex, fallback: card.reader),
             showsReader: true, reservesDisclosure: false, chosen: selected && expanded, token: token,
-            tokenHolder: card.isUSBToken ? cert.map { [$0.holder, $0.organizationName].compactMap { $0 }.joined(separator: " · ") } : nil,
+            tokenHolder: card.isUSBToken ? cert.map { Self.tokenIdentity(holder: $0.holder, organization: $0.organizationName) } : nil,
             tokenCertificateCount: card.isUSBToken ? card.availableCertificates.count : 0)
         self.selected = selected
         self.expanded = expanded
@@ -30,7 +43,7 @@ extension CardItemContent {
         if let family = card.tokenFamily {
             var parts = [family.displayName]
             if let cert {
-                parts += [card.certificateLabel(cert), cert.issuerName, L10n.text(busy ? .ui_signing : .ui_ready_to_sign)]
+                parts += [card.certificateLabel(cert), cert.issuerName, L10n.text(changingPIN ? .ui_changing_pin : busy ? .ui_signing : .ui_ready_to_sign)]
             } else {
                 parts += [L10n.text(.token_signing_certificates) + " " + String(card.certificateChoices.count),
                           L10n.text(.token_choose_certificate)]
@@ -49,10 +62,10 @@ extension CardItemContent {
         }
         var parts: [String]
         switch state {
-        case .ready, .busy:
+        case .ready, .busy, .changingPIN:
             parts = [localized(.linux_identity_holder, holder ?? "—")]
             if let until = cert?.notAfter { parts.append(localized(.linux_valid_until, Format.monthYear(until))) }
-            parts.append(state == .busy ? L10n.text(.ui_signing_2) : L10n.text(.ui_ready_to_sign_2))
+            parts.append(state == .changingPIN ? L10n.text(.ui_changing_pin) : state == .busy ? L10n.text(.ui_signing_2) : L10n.text(.ui_ready_to_sign_2))
         case .reading, .chooseCertificate:
             parts = [localized(.linux_identity_in_reader, card.reader), L10n.text(.ui_reading)]
         case .problem(let problem):
@@ -81,10 +94,10 @@ extension SigningWallet.Page {
         return copy
     }
 
-    func content(index: Int, count: Int, busy: Bool, selected: Bool, details: IdentityCards.Preview?) -> CardItemContent {
+    func content(index: Int, count: Int, busy: Bool, changingPIN: Bool = false, selected: Bool, details: IdentityCards.Preview?) -> CardItemContent {
         switch self {
         case .reader(let slot):
-            return CardItemContent(card: slot, index: index, count: count, busy: busy, selected: selected, expanded: false)
+            return CardItemContent(card: slot, index: index, count: count, busy: busy, changingPIN: changingPIN, selected: selected, expanded: false)
         case .saved(let id):
             let suffix = id.suffix(8).uppercased()
             let cert = details?.certificate

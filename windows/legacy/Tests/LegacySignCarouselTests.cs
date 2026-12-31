@@ -28,17 +28,23 @@ public sealed class LegacySignCarouselTests
         Assert.Same(reinserted, moved.Selected!.Connected);
         var forgotten = LegacySignCarousel.Create([first], [], null, removed.Choice);
         Assert.Null(forgotten.Choice);
-        Assert.Null(forgotten.Selected);
+        Assert.Same(first, forgotten.Selected!.Connected);
     }
 
     [Fact]
-    public void Two_distinct_cards_require_a_choice_and_duplicate_eids_keep_the_original_reader()
+    public void The_first_of_two_cards_shows_at_once_and_duplicate_eids_keep_the_original_reader()
     {
         var first = Card("Reader A", "test-signing-only.der");
         var duplicate = Card("Reader B", "test-signing-only.der");
         var other = Card("Reader C", "test-recipient.der");
         var multiple = LegacySignCarousel.Create([first, other], [], null, null);
-        Assert.Null(multiple.Selected);
+        Assert.Same(first, multiple.Selected!.Connected);
+        Assert.Null(multiple.Choice);
+        // The signer was unplugged: the next connected card takes its place, with its holder.
+        var unplugged = LegacySignCarousel.Create([other], [], first, null);
+        Assert.Same(other, unplugged.Selected!.Connected);
+        // It comes back: the card on screen stays.
+        Assert.Same(other, LegacySignCarousel.Create([first, other], [], unplugged.Selected.Connected, null).Selected!.Connected);
         var same = LegacySignCarousel.Create([first, duplicate], [first.Details, duplicate.Details], duplicate, null);
         Assert.Same(duplicate, Assert.Single(same.Pages).Connected);
         Assert.Same(duplicate, same.Selected!.Connected);

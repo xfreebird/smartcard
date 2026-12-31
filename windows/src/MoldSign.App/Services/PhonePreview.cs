@@ -5,7 +5,7 @@ namespace MoldSign.App.Services;
 
 /// <summary>
 /// Fixed phone-signer states for UI validation in Debug builds: no key, no Bluetooth, no signing.
-/// MSIGN_DEMO_PHONE=intro|searching|away|choose|connected|off|denied|none shows the Sign page's phone panel,
+/// MSIGN_DEMO_PHONE=intro|searching|away|choose|connected|token|safenet|token-away|off|denied|none shows the Sign page's phone panel,
 /// MSIGN_DEMO_PAIRING=scan|code|wrong|expired|failed|off opens the connection dialog. Release builds ignore both.
 /// </summary>
 internal static class PhonePreview
@@ -20,6 +20,9 @@ internal static class PhonePreview
         "away" => new PhonePanelState(PhonePanelKind.Searching, Phone, Card),
         "choose" => new PhonePanelState(PhonePanelKind.ChooseCard, Phone),
         "connected" => new PhonePanelState(PhonePanelKind.Connected, Phone, Card),
+        "token" => new PhonePanelState(PhonePanelKind.Connected, Phone, Card, TokenFamily.EPass2003),
+        "safenet" => new PhonePanelState(PhonePanelKind.Connected, Phone, Card, TokenFamily.IdPrime),
+        "token-away" => new PhonePanelState(PhonePanelKind.Searching, Phone, Card, TokenFamily.EPass2003),
         "off" => new PhonePanelState(PhonePanelKind.BluetoothOff, Phone),
         "denied" => new PhonePanelState(PhonePanelKind.BluetoothDenied, Phone),
         "none" => new PhonePanelState(PhonePanelKind.NoBluetooth, Phone),

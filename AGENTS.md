@@ -95,7 +95,7 @@ swift build && swift test                                # MSIGN_NETWORK_TESTS=1
 xcodebuild -project apple/eSemnBun.xcodeproj -scheme eSemnBun-macOS build   # or open in Xcode
 MSIGN_DEMO_CARDS=2|none [MSIGN_DEMO_SELECTED=1 MSIGN_DEMO_DARK=1] <Debug app binary>  # fictional cards, no PC/SC
 MSIGN_DEMO_PAIRING=code|wrong <Debug app binary>         # phone-connection sheet at the digits step (Mac and iOS; iOS also waiting|connected)
-MSIGN_DEMO_PHONE=intro|searching|away|choose|connected|off|denied|none   # Windows/GNOME Debug: Sign with "Phone", no Bluetooth
+MSIGN_DEMO_PHONE=intro|searching|away|choose|connected|token|safenet|token-away|off|denied|none   # Windows/GNOME Debug: Sign with "Phone", no Bluetooth
 MSIGN_DEMO_PAIRING=scan|code|wrong|expired|failed|off                    # Windows/GNOME Debug: the connection dialog
 MSIGN_DEMO_BRIDGE_NAME=blocked                                           # Mac/Windows Debug demo: the DNS Rebind Protection notice
 ```

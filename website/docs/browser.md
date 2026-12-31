@@ -30,3 +30,9 @@ Keep eSemnBun running when signing with an external browser. Check the website a
 On supported phones, changing the signing method or NFC card in Browser also changes the default in Sign. On a computer, selecting Phone routes the website request to the paired phone. Verify the site, identity and requested action before approving.
 
 To see a stamp preview for supported PDF requests, turn on the website option in **Settings → Stamp**. Choose the pages and move the stamp away from text. The standard signing reason applies. A website login alone does not need a PDF stamp.
+
+## USB token PIN saving
+
+In the candidate apps on supported platforms, the app’s PIN prompt for native ePass2003 browser requests offers optional saving whenever protected storage is available, just as PDF signing does. Each USB website request still needs fresh consent and protected retrieval of a saved PIN. The app stores a newly entered browser PIN only after the matching operation succeeds and its signature is verified. This expanded saving flow in the browser remains pending focused acceptance.
+
+The desktop SafeNet MPass route remains a release-gated candidate. With protected storage available, optional PIN saving uses a separate entry from native PDF PINs and roles, only after a successful operation whose signature eSemnBun verifies. Every sign-in still requires fresh consent and protected retrieval. Compatible SAC remains a separate installation and explicit opt-in. iOS and Android cannot use this desktop integration.

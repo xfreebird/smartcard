@@ -622,7 +622,7 @@ final class StampPreferencesTests: GnomeTestCase {
         XCTAssertEqual(UserFacingError.describe(CardError.signFailed(PDFSigningFailure.encrypted)).message,
                        "The PDF is protected with a password or restrictions")
         XCTAssertEqual(UserFacingError.describe(CardError.signFailed("TSA down")).message,
-                       L10n.text(.ui_the_timestamp_service_is_not_responding))
+                       L10n.text(.timestamp_failed))
         XCTAssertFalse(UserFacingError.isDocumentFailure(CardError.wrongPIN(remaining: 2)))
         XCTAssertEqual(UserFacingError.documentLine(CardError.wrongPIN(remaining: 2), describe: UserFacingError.describe),
                        L10n.text(.ui_incorrect_pin))

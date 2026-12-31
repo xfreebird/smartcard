@@ -26,7 +26,9 @@ final class CardPage {
     private let pinRow: Widget
     private let forget: Widget
     private let setPIN: Widget
+    private let replacePINRow: Widget
     private let changePINRow: Widget
+    private let newPINRow: Widget
     private var displayedTarget: AppController.PINChangeTarget?
     private var changePIN: ChangePINDialog?
     private let cardTips: Widget
@@ -64,7 +66,7 @@ final class CardPage {
         validRow = field(.ui_valid_until) { controller.selectedCard?.certificate?.notAfter.map(Format.longDate) }
         serialRow = field(.ui_serial_number) { controller.selectedCard?.certificate?.serialDecimal }
         sha1Row = field(.ui_sha_1_fingerprint) { controller.selectedCard?.certificate?.sha1Hex }
-        sha256Row = field(.cert_label_sha_256_fingerprint) { controller.selectedCard?.certificate?.der.sha256().hexString }
+        sha256Row = field(.cert_label_sha_256_fingerprint) { controller.selectedCard?.certificate?.der.sha256().hexString.uppercased() }
         readerRow = field(.ui_reader) { controller.selectedCard?.reader }
         addClasses(sha1Row, ["monospace-subtitle"])
         addClasses(sha256Row, ["monospace-subtitle"])
@@ -83,11 +85,20 @@ final class CardPage {
         pinRow = actionRow(title: "", icon: "dialog-password-symbolic", suffix: [setPIN, forget])
         let pinList = boxedList()
         gtk_list_box_append(pinList.opaque, pinRow)
+        replacePINRow = savedPINActionRow(.saved_pin_change, detail: .saved_pin_change_detail,
+                                          icon: "dialog-password-symbolic", enabled: true) {
+            guard let account = controller.selectedCard?.certificate?.linuxPINCredentialID else { return }
+            controller.replaceSavedPIN(account: account)
+        }
+        gtk_list_box_append(pinList.opaque, replacePINRow)
         // The card in the reader only: never a card on a paired phone.
         changePINRow = actionRow(title: L10n.text(.pin_change_title), icon: "document-edit-symbolic",
                                  suffix: [image("go-next-symbolic")])
         gtk_list_box_row_set_activatable(changePINRow.cast(), 1)
         gtk_list_box_append(pinList.opaque, changePINRow)
+        newPINRow = actionRow(title: L10n.text(.token_new_pin_with_puk_stub), icon: "changes-allow-symbolic")
+        setSensitive(newPINRow, false)
+        gtk_list_box_append(pinList.opaque, newPINRow)
         groupAdd(pinGroup, pinList)
 
         cardTips = tipsGroup()
@@ -118,8 +129,14 @@ final class CardPage {
     private func render() {
         let c = controller
         displayedTarget = c.pinChangeTarget
-        setVisible(changePINRow, displayedTarget != nil)
-        setSensitive(changePINRow, c.canChangeCardPIN)
+        let signaturePIN = c.selectedCard?.certificate.map { $0.isIDPrime && $0.usesSignaturePIN } == true
+        setVisible(changePINRow, displayedTarget != nil || signaturePIN)
+        setVisible(newPINRow, displayedTarget != nil || signaturePIN)
+        setSensitive(changePINRow, displayedTarget.map(c.canChangePIN) == true)
+        adw_preferences_row_set_title(changePINRow.cast(),
+            escapeMarkup(L10n.text(c.selectedCard?.isUSBToken == true ? .token_change_pin : .pin_change_title)))
+        adw_action_row_set_subtitle(changePINRow.cast(),
+            signaturePIN ? escapeMarkup(L10n.text(.token_change_signature_refused)) : "")
         guard !c.cards.isEmpty else {
             let status = c.status
             emptyArt.show(content: .init(status: status), retry: nil)
@@ -151,7 +168,9 @@ final class CardPage {
             return
         }
         setVisible(certGroup, true)
-        setVisible(pinGroup, !cert.isUSBToken)
+        setVisible(pinGroup, cert.supportsLinuxSavedPIN)
+        adw_preferences_group_set_title(pinGroup.cast(), L10n.text(cert.isIDPrime
+            ? (cert.usesSignaturePIN ? .token_safenet_signature_pin_hint : .token_safenet_pin_hint) : .ui_pin))
         adw_preferences_group_set_title(certGroup.cast(), escapeMarkup(localized(.ui_certificate_for_value, cert.holder)))
         let summary = [cert.issuerName, cert.notAfter.map(Format.longDate)].compactMap { $0 }.joined(separator: " · ")
         adw_expander_row_set_subtitle(certificate.cast(), escapeMarkup(summary))
@@ -162,7 +181,7 @@ final class CardPage {
         adw_action_row_set_subtitle(serialRow.cast(), escapeMarkup(cert.serialDecimal))
         setVisible(sha1Row, !cert.isUSBToken)
         setVisible(sha256Row, cert.isUSBToken)
-        if cert.isUSBToken { adw_action_row_set_subtitle(sha256Row.cast(), cert.der.sha256().hexString) }
+        if cert.isUSBToken { adw_action_row_set_subtitle(sha256Row.cast(), Format.fingerprint(cert.der.sha256().hexString)) }
         else { adw_action_row_set_subtitle(sha1Row.cast(), cert.sha1Hex) }
         adw_action_row_set_subtitle(readerRow.cast(), escapeMarkup(card.reader))
 
@@ -174,8 +193,13 @@ final class CardPage {
             pinText = c.hasStoredPIN ? L10n.text(.ui_the_pin_is_saved_in_gnome_keyring) : L10n.text(.linux_pin_not_saved)
         }
         adw_preferences_row_set_title(pinRow.cast(), escapeMarkup(pinText))
+        adw_action_row_set_subtitle(pinRow.cast(), cert.isUSBToken && !c.hasStoredPIN ? escapeMarkup(L10n.text(.token_save_on_sign_detail)) : "")
         setVisible(forget, c.hasStoredPIN)
-        setVisible(setPIN, !c.isDemo && !c.hasStoredPIN && c.vaultProblem == nil)
+        let account = cert.linuxPINCredentialID
+        let replaceable = c.hasStoredPIN && account.map { SavedTokenPIN(id: $0)?.isNative ?? true } == true
+        setVisible(replacePINRow, replaceable)
+        setSensitive(replacePINRow, account.map(c.canReplaceSavedPIN) == true)
+        setVisible(setPIN, !cert.isUSBToken && !c.isDemo && !c.hasStoredPIN && c.vaultProblem == nil)
         setSensitive(setPIN, !c.isSigning && !c.bridgeSigning && !c.identityCards.busy)
     }
 }

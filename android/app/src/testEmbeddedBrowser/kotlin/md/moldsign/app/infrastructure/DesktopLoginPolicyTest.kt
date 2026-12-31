@@ -17,7 +17,7 @@ class DesktopLoginPolicyTest {
         assertEquals("testmpass.gov.md", DesktopLoginPolicy.methodList("https://testmpass.gov.md/login"))
         for (other in listOf(card, portal, "https://mpass.gov.md/", "https://mpass.gov.md/login/cancel",
             "https://mpass.gov.md/password/login", "http://mpass.gov.md/login", "https://mpass.gov.md.example.com/login",
-            "https://example.com/login", "about:blank", "", "not an address")) {
+            "https://example.com/login", "https://mpass.gov.md:8443/login", "https://user@mpass.gov.md/login", "about:blank", "", "not an address")) {
             assertEquals(other, null, DesktopLoginPolicy.methodList(other))
         }
     }
@@ -75,6 +75,36 @@ class DesktopLoginPolicyTest {
         assertEquals(Step.RestoreStock, policy.userNavigated())
         assertEquals(Step.None, policy.userNavigated())
         policy.started(portal); assertEquals(Step.None, policy.finished(portal))
+    }
+
+    @Test
+    fun selectingAUsableNativeTokenRefreshesOnlyAnAlreadyRenderedGenuineMethodListOnce() {
+        val policy = DesktopLoginPolicy()
+        assertEquals(Step.None, policy.tokenAvailabilityChanged(list, false))
+        policy.started(list)
+        assertEquals(Step.RequestDesktop(list), policy.finished(list))
+        policy.started(list)
+        assertEquals(Step.RestoreStock, policy.finished(list))
+        assertEquals(Step.RequestDesktop(list), policy.tokenAvailabilityChanged(list, true))
+        assertEquals(Step.None, policy.tokenAvailabilityChanged(list, true))
+        policy.started(list)
+        assertEquals(Step.RestoreStock, policy.finished(list))
+        assertEquals(Step.None, policy.finished(list))
+        assertEquals(Step.None, policy.tokenAvailabilityChanged(portal, false))
+        assertEquals(Step.None, policy.tokenAvailabilityChanged(portal, true))
+    }
+
+    @Test
+    fun aTokenConnectedWhileTheMethodListIsLoadingDoesNotCreateAnotherRequestOrAUserAction() {
+        val policy = DesktopLoginPolicy()
+        policy.started(list)
+        assertEquals(Step.None, policy.tokenAvailabilityChanged(list, true))
+        assertEquals(Step.RequestDesktop(list), policy.finished(list))
+        policy.started(list)
+        assertEquals(Step.None, policy.tokenAvailabilityChanged(list, true))
+        assertEquals(Step.RestoreStock, policy.finished(list))
+        assertEquals(Step.None, policy.tokenAvailabilityChanged(list, true))
+        assertEquals(Step.None, policy.finished("https://mpass.gov.md/moldsign/login?authenticationType=MoldSign"))
     }
 
     @Test

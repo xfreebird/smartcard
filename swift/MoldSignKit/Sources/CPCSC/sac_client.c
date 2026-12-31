@@ -73,10 +73,12 @@ typedef Word (*GetFunctionList)(Functions **);
 
 enum {
     slotPresent = 1, hardwareSlot = 4, loginRequired = 4, userPINInitialized = 8, protectedPath = 0x100,
-    tokenInitialized = 0x400, finalTry = 0x20000, pinLocked = 0x40000, changePIN = 0x80000, errorState = 0x1000000,
+    tokenInitialized = 0x400, userPINCountLow = 0x10000, finalTry = 0x20000,
+    pinLocked = 0x40000, changePIN = 0x80000, errorState = 0x1000000,
     rsaPKCS = 1, canSign = 0x800, serialSession = 4, publicSession = 0, userSession = 1, user = 1,
     attrClass = 0, attrToken = 1, attrPrivate = 2, attrValue = 0x11,
     attrCertType = 0x80, attrKeyType = 0x100, attrID = 0x102, attrSign = 0x108,
+    attrModulus = 0x120, attrExponent = 0x122, attrAlwaysAuthenticate = 0x202,
     certificateClass = 1, privateClass = 3, x509 = 0, rsa = 0,
     badAttribute = 0x12, wrongPIN = 0xa0, invalidPIN = 0xa1, badLength = 0xa2,
     expiredPIN = 0xa3, blockedPIN = 0xa4, alreadyLoggedIn = 0x100,
@@ -126,7 +128,25 @@ static bool trustedLibrary(int32_t client, char *resolved) {
     return !lstat(resolved, &st) && S_ISREG(st.st_mode) && !st.st_uid && !(st.st_mode & 022);
 }
 
-static void *openClient(int32_t client) {
+static bool moduleBinding(const char *resolved, sac_module_binding *binding) {
+    struct stat st;
+    size_t n = strlen(resolved);
+    if (n >= sizeof(binding->path) || lstat(resolved, &st)) return false;
+    memset(binding, 0, sizeof(*binding));
+    binding->device = (uint64_t)st.st_dev;
+    binding->inode = (uint64_t)st.st_ino;
+    binding->size = (uint64_t)st.st_size;
+    binding->modified_seconds = (uint64_t)st.st_mtime;
+#if defined(__APPLE__)
+    binding->modified_nanoseconds = (uint64_t)st.st_mtimespec.tv_nsec;
+#else
+    binding->modified_nanoseconds = (uint64_t)st.st_mtim.tv_nsec;
+#endif
+    memcpy(binding->path, resolved, n + 1);
+    return true;
+}
+
+static void *openClient(int32_t client, sac_module_binding *actual, const sac_module_binding *expected) {
     // Leave native architecture selection, code signing and hardened runtime
     // validation to the OS. No bundled, translated or general PKCS#11 fallback.
     int flags = RTLD_NOW | RTLD_LOCAL;
@@ -140,12 +160,27 @@ static void *openClient(int32_t client) {
         "/usr/lib/libeToken.so", "/usr/lib/x86_64-linux-gnu/libeToken.so", NULL
     };
     static const char *const acs[] = {"/lib/libacospkcs11.so", "/usr/lib/libacospkcs11.so", NULL};
-    const char *const *paths = client == SAC_ETOKEN ? safeNet : acs;
+    const char *const *paths = client == SAC_CRYPTOMATE64 ? acs : safeNet;
 #endif
     for (size_t i = 0; paths[i]; i++) {
         char resolved[PATH_MAX];
-        if (realpath(paths[i], resolved) && trustedLibrary(client, resolved))
-            return dlopen(resolved, flags);
+        // MD940 uses the existing SafeNet module paths and provenance policy unchanged.
+        int32_t pathClient = client == SAC_IDPRIME_MPASS ? SAC_ETOKEN : client;
+        if (realpath(paths[i], resolved) && trustedLibrary(pathClient, resolved)) {
+            sac_module_binding current = {0};
+            if (actual && (!moduleBinding(resolved, &current) ||
+                           (expected && memcmp(expected, &current, sizeof(current))))) return NULL;
+            void *handle = dlopen(resolved, flags);
+            if (handle && actual) {
+                sac_module_binding after = {0};
+                if (!moduleBinding(resolved, &after) || memcmp(&current, &after, sizeof(current))) {
+                    dlclose(handle);
+                    return NULL;
+                }
+                *actual = current;
+            }
+            return handle;
+        }
     }
     return NULL;
 }
@@ -238,6 +273,11 @@ static int32_t checkToken(Functions *f, int32_t client, Word slot, Token *token)
     if (client == SAC_CRYPTOMATE64) {
         if (!fieldEquals(vendor, 32, "Advanced Card Systems Ltd.") ||
             !fieldEquals(model, 16, "ACOS5-64")) return SAC_UNAVAILABLE;
+    } else if (client == SAC_IDPRIME_MPASS) {
+        // Confirmed public metadata for the separately authorized MD940 user identity.
+        // A product label, ATR alone or an original 5110 must not enter this route.
+        if (!fieldEquals(vendor, 32, "Gemalto") || !fieldEquals(model, 16, "ID Prime MD"))
+            return SAC_UNAVAILABLE;
     } else if (client != SAC_ETOKEN ||
                !(fieldEquals(vendor, 32, "SafeNet, Inc.") || fieldEquals(vendor, 32, "SafeNet") ||
                  fieldEquals(vendor, 32, "Thales") || fieldEquals(vendor, 32, "Gemalto") ||
@@ -247,6 +287,9 @@ static int32_t checkToken(Functions *f, int32_t client, Word slot, Token *token)
     if (token->flags & pinLocked) return SAC_PIN_BLOCKED;
     Word required = loginRequired | userPINInitialized | tokenInitialized;
     Word forbidden = protectedPath | changePIN | finalTry | errorState;
+    // MPass must not consume another attempt when SAC warns that the user-PIN counter is low.
+    // checkToken runs both before opening the public session and again immediately before login.
+    if (client == SAC_IDPRIME_MPASS && (token->flags & userPINCountLow)) return SAC_PIN_COUNT_LOW;
     if ((token->flags & required) != required || (token->flags & forbidden)) return SAC_UNAVAILABLE;
     MechanismInfo mechanism = {0};
     if (f->C_GetMechanismInfo(slot, rsaPKCS, &mechanism) || !(mechanism.flags & canSign)) return SAC_UNAVAILABLE;
@@ -280,9 +323,28 @@ typedef struct {
     size_t derLength, infoLength;
     Byte *pin, *signature;
     size_t pinLength, *signatureLength;
+    sac_mpass_binding *capture;
+    const sac_mpass_binding *expected;
+    sac_module_binding module;
+    const Byte *modulus, *exponent;
+    size_t modulusLength, exponentLength;
+    void *authorizationContext;
+    sac_authorized authorized;
+    bool pinDispatched;
 } Operation;
 
 typedef struct { Byte value[maxID]; Word length; } KeyID;
+
+static bool permitted(Operation *op) {
+    return op->client != SAC_IDPRIME_MPASS || op->capture ||
+        (op->authorized && op->authorized(op->authorizationContext));
+}
+
+static bool sameInteger(const Byte *a, size_t n, const Byte *b, size_t m) {
+    while (n > 1 && *a == 0) { a++; n--; }
+    while (m > 1 && *b == 0) { b++; m--; }
+    return n && n == m && !memcmp(a, b, n);
+}
 
 static int32_t certificates(Functions *f, Word session, Operation *op, KeyID *selected) {
     Word kind = certificateClass, type = x509;
@@ -329,14 +391,27 @@ static int32_t signOnce(Functions *f, Word session, Operation *op, KeyID *id) {
     if (f->C_GetAttributeValue(session, key, attributes, 3) || attributes[0].length != sizeof(type) ||
         attributes[1].length != 1 || attributes[2].length != 1 ||
         type != rsa || isPrivate != 1 || signing != 1) return SAC_CHANGED;
+    if (op->client == SAC_IDPRIME_MPASS) {
+        Byte always = 1, modulus[513], exponent[8];
+        Attribute exact[] = {{attrAlwaysAuthenticate, &always, 1},
+                             {attrModulus, modulus, sizeof(modulus)}, {attrExponent, exponent, sizeof(exponent)}};
+        if (f->C_GetAttributeValue(session, key, exact, 3) || exact[0].length != 1 || always != 0 ||
+            exact[1].length > sizeof(modulus) || exact[2].length > sizeof(exponent) ||
+            !sameInteger(modulus, exact[1].length, op->modulus, op->modulusLength) ||
+            !sameInteger(exponent, exact[2].length, op->exponent, op->exponentLength)) return SAC_CHANGED;
+    }
+    if (!permitted(op)) return SAC_CANCELLED;
     Mechanism mechanism = {rsaPKCS, NULL, 0};
     if (f->C_SignInit(session, &mechanism, key)) return SAC_FAILED;
     Word length = *op->signatureLength;
-    Byte info[51]; // DigestInfo(SHA-256), already checked in Swift
-    if (op->infoLength != sizeof(info)) return SAC_FAILED;
-    memcpy(info, op->info, sizeof(info));
-    if (f->C_Sign(session, info, sizeof(info), op->signature, &length) ||
+    Byte info[51];
+    size_t infoCount = op->client == SAC_IDPRIME_MPASS ? 35 : sizeof(info);
+    if (op->infoLength != infoCount) return SAC_FAILED;
+    memcpy(info, op->info, infoCount);
+    if (!permitted(op)) return SAC_CANCELLED;
+    if (f->C_Sign(session, info, infoCount, op->signature, &length) ||
         (length != 256 && length != 384 && length != 512) || length > *op->signatureLength) return SAC_FAILED;
+    if (op->client == SAC_IDPRIME_MPASS && length != op->modulusLength) return SAC_FAILED;
     *op->signatureLength = length;
     return SAC_OK;
 }
@@ -353,6 +428,10 @@ static void clearBytes(void *buffer, size_t length) {
 }
 
 void c_sac_clear_binding(sac_binding *binding) {
+    if (binding) clearBytes(binding, sizeof(*binding));
+}
+
+void c_sac_clear_mpass_binding(sac_mpass_binding *binding) {
     if (binding) clearBytes(binding, sizeof(*binding));
 }
 
@@ -373,17 +452,30 @@ static int32_t useSession(Functions *f, Word session, Word slot, Token *original
     if (changed || !sessionState(f, session, slot, publicSession))
         return SAC_CHANGED;
     if (op->emit) return SAC_OK;
+    if (op->client == SAC_IDPRIME_MPASS) {
+        if (op->capture) {
+            op->capture->key_id_length = (uint32_t)selected.length;
+            memcpy(op->capture->key_id, selected.value, selected.length);
+            op->capture->module = op->module;
+            return SAC_OK;
+        }
+        if (!op->expected || selected.length != op->expected->key_id_length ||
+            memcmp(selected.value, op->expected->key_id, selected.length)) return SAC_CHANGED;
+    }
     if (op->pinLength < 4 || op->pinLength > 64 ||
         op->pinLength < minPIN || op->pinLength > maxPIN) return SAC_PIN_REJECTED;
 
     // One ordinary user login. A refusal, an existing login and transport loss
     // are all terminal. Never close another application's authenticated session.
+    if (!permitted(op)) return SAC_CANCELLED;
+    op->pinDispatched = true;
     Word rv = f->C_Login(session, user, op->pin, op->pinLength);
     if (rv == blockedPIN) return SAC_PIN_BLOCKED;
     if (rv == wrongPIN || rv == invalidPIN || rv == badLength || rv == expiredPIN) return SAC_PIN_REJECTED;
     if (rv == alreadyLoggedIn) return SAC_UNAVAILABLE;
     if (rv) return SAC_PIN_UNKNOWN;
-    result = sessionState(f, session, slot, userSession) ? signOnce(f, session, op, &selected) : SAC_CHANGED;
+    result = !permitted(op) ? SAC_CANCELLED :
+        sessionState(f, session, slot, userSession) ? signOnce(f, session, op, &selected) : SAC_CHANGED;
     if (f->C_Logout(session) && !result) result = SAC_FAILED;
     return result;
 }
@@ -407,7 +499,7 @@ static int32_t transact(Functions *f, Operation *op) {
     // discovery pins the raw CK_TOKEN_INFO serial across provider restarts,
     // even if a replacement exposes the same reader, ATR and certificate.
     bool bound = fieldLength(op->binding->serial, sizeof(op->binding->serial)) != 0;
-    if (!result && (bound ? memcmp(op->binding->serial, token.serial, sizeof(token.serial)) : !op->emit))
+    if (!result && (bound ? memcmp(op->binding->serial, token.serial, sizeof(token.serial)) : !(op->emit || op->capture)))
         result = SAC_CHANGED;
     if (!result) {
         if (f->C_OpenSession(slot, serialSession, NULL, NULL, &session) || !session) result = SAC_UNAVAILABLE;
@@ -417,20 +509,30 @@ static int32_t transact(Functions *f, Operation *op) {
         }
     }
     if (f->C_Finalize(NULL) && !result) result = SAC_FAILED;
-    if (!result && !bound && op->emit)
+    if (!result && !bound && (op->emit || op->capture))
         memcpy(op->binding->serial, token.serial, sizeof(token.serial));
     clearBytes(&token, sizeof(token));
+    return result;
+}
+
+static int32_t operationOutcome(const Operation *op, int32_t result) {
+    if (op->client == SAC_IDPRIME_MPASS && op->pinDispatched && result != SAC_OK &&
+        result != SAC_PIN_REJECTED && result != SAC_PIN_BLOCKED && result != SAC_CANCELLED &&
+        result != SAC_UNAVAILABLE) return SAC_PIN_UNKNOWN;
     return result;
 }
 
 static int32_t run(Operation *op) {
     static pthread_mutex_t lock = PTHREAD_MUTEX_INITIALIZER;
     if (!op->reader || !*op->reader ||
-        (op->client != SAC_ETOKEN && op->client != SAC_CRYPTOMATE64) ||
+        (op->client != SAC_ETOKEN && op->client != SAC_CRYPTOMATE64 && op->client != SAC_IDPRIME_MPASS) ||
+        (op->client == SAC_IDPRIME_MPASS && !(op->capture || (op->expected && op->authorized))) ||
         (op->client == SAC_CRYPTOMATE64 && !cryptoMateReader(op->reader)) ||
         pthread_mutex_trylock(&lock)) return SAC_UNAVAILABLE;
     int32_t result = SAC_UNAVAILABLE;
-    void *handle = openClient(op->client);
+    if (!permitted(op)) { pthread_mutex_unlock(&lock); return SAC_CANCELLED; }
+    void *handle = openClient(op->client, op->client == SAC_IDPRIME_MPASS ? &op->module : NULL,
+                              op->expected ? &op->expected->module : NULL);
     if (handle) {
         GetFunctionList get = (GetFunctionList)dlsym(handle, "C_GetFunctionList");
         Functions *f = NULL;
@@ -438,6 +540,49 @@ static int32_t run(Operation *op) {
         dlclose(handle);
     }
     pthread_mutex_unlock(&lock);
+    return operationOutcome(op, result);
+}
+
+int32_t c_sac_idprime_mpass_bind(const char *reader, const uint8_t *der, size_t der_len,
+                                sac_mpass_binding *binding) {
+    if (!binding) return SAC_FAILED;
+    c_sac_clear_mpass_binding(binding);
+    if (!reader || !der || !der_len || der_len > maxDER) return SAC_FAILED;
+    Operation op = {.client = SAC_IDPRIME_MPASS, .reader = reader, .binding = &binding->token,
+                    .capture = binding, .der = der, .derLength = der_len};
+    int32_t result = run(&op);
+    if (result) c_sac_clear_mpass_binding(binding);
+    return result;
+}
+
+int32_t c_sac_idprime_mpass_sign(const char *reader, const sac_mpass_binding *binding,
+                                const uint8_t *der, size_t der_len,
+                                const uint8_t *modulus, size_t modulus_len,
+                                const uint8_t *exponent, size_t exponent_len,
+                                uint8_t *pin, size_t pin_len, const uint8_t *info, size_t info_len,
+                                uint8_t *signature, size_t *signature_len,
+                                void *context, sac_authorized authorized) {
+    if (!pin) return SAC_FAILED;
+    static const Byte sha1[] = {0x30,0x21,0x30,0x09,0x06,0x05,0x2b,0x0e,0x03,0x02,0x1a,0x05,0x00,0x04,0x14};
+    int32_t result = SAC_FAILED;
+    if (reader && binding && binding->key_id_length && binding->key_id_length <= maxID &&
+        fieldLength(binding->token.serial, sizeof(binding->token.serial)) &&
+        der && der_len && der_len <= maxDER && modulus &&
+        (modulus_len == 256 || modulus_len == 384 || modulus_len == 512) &&
+        exponent && exponent_len && exponent_len <= 8 && pin_len >= 4 && pin_len <= 16 &&
+        info && info_len == 35 && !memcmp(info, sha1, sizeof(sha1)) && signature && signature_len &&
+        *signature_len >= modulus_len && authorized) {
+        sac_binding token = binding->token;
+        Operation op = {.client = SAC_IDPRIME_MPASS, .reader = reader, .binding = &token,
+                        .expected = binding, .der = der, .derLength = der_len,
+                        .modulus = modulus, .modulusLength = modulus_len, .exponent = exponent,
+                        .exponentLength = exponent_len, .pin = pin, .pinLength = pin_len,
+                        .info = info, .infoLength = info_len, .signature = signature, .signatureLength = signature_len,
+                        .authorizationContext = context, .authorized = authorized};
+        result = run(&op);
+        c_sac_clear_binding(&token);
+    }
+    clearBytes(pin, pin_len);
     return result;
 }
 

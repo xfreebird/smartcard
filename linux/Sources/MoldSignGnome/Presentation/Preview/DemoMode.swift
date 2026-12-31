@@ -7,9 +7,9 @@ import MoldSignKit
 ///     MSIGN_DEMO_CARDS=2 .build/debug/moldsign-gnome
 ///
 /// Values: `1`…`4` cards (all readable) · `0` or `empty` (reader, no card) · `noreader` · `error` (one card that
-/// does not answer) · `wallet` (two readers and one disconnected saved card) · `pcscd` (PC/SC service down). Signing and the browser bridge are disabled in this mode.
+/// does not answer) · `wallet` (two readers and one disconnected saved card) · `saved` (one reader, and a disconnected saved card already unlocked) · `tokens` (two USB tokens, `DemoTokens`) · `pcscd` (PC/SC service down). Signing and the browser bridge are disabled in this mode.
 /// For screenshots: `MSIGN_DEMO_PAGE=sign|verify|activity|card|browser` opens that page, `MSIGN_DEMO_WINDOW=420x760`
-/// sets the window size (narrow layouts).
+/// sets the window size (narrow layouts), `MSIGN_DEMO_SIGNERS=1` shows earlier signatures on queued documents.
 struct DemoMode {
     /// Debug capture uses isolated, deterministic fixtures. Interactive demo stays hardware-free.
     static var screenshotCapture: Bool {
@@ -37,6 +37,8 @@ struct DemoMode {
     let snapshot: ReaderSnapshot
     /// Reader → certificate (nil: the read fails with `failure`).
     let certificates: [String: SigningService.CertificateSummary]
+    /// Tokens whose PIN the demo lists as saved (`tokens`): the connected ones and one that is not connected.
+    private(set) var savedTokens: [SigningService.CertificateSummary] = []
     let failure = L10n.text(.ui_the_card_does_not_respond)
 
     static let current: DemoMode? = {
@@ -73,12 +75,25 @@ struct DemoMode {
         case "0", "empty":
             snapshot = ReaderSnapshot(slots: [.init(name: Self.readers[0], state: .empty, generation: 0)])
             certificates = [:]
+        case "tokens":
+            snapshot = ReaderSnapshot(slots: DemoTokens.readers.map { .init(name: $0, state: .card, generation: 1) })
+            let ders = Self.certificatesBase64.prefix(3).compactMap { Data(base64Encoded: $0) }
+            guard ders.count == 3 else { certificates = [:]; return }
+            let safeNet = SigningService.CertificateSummary(der: ders[0], isIDPrime: true)
+            let ePass = SigningService.CertificateSummary(der: ders[1], isEPass2003: true)
+            certificates = [DemoTokens.readers[0]: safeNet, DemoTokens.readers[1]: ePass]
+            savedTokens = [SigningService.CertificateSummary(der: ders[2], isEPass2003: true), safeNet]
         case "error":
             snapshot = ReaderSnapshot(slots: [.init(name: Self.readers[0], state: .card, generation: 1)])
             certificates = [:]
         default:
             let count = value == "wallet" ? 3 : min(max(Int(value) ?? 2, 1), Self.readers.count)
-            let inserted = value == "wallet" ? [1, 0] : Array(0..<count)
+            let inserted: [Int]
+            switch value {
+            case "wallet": inserted = [1, 0]
+            case "saved": inserted = [1]
+            default: inserted = Array(0..<count)
+            }
             snapshot = ReaderSnapshot(slots: inserted.map { .init(name: Self.readers[$0], state: .card, generation: 1) })
             var certificates: [String: SigningService.CertificateSummary] = [:]
             for index in 0..<count {

@@ -1,6 +1,6 @@
 # Feitian ePass2003 with STISC CardFS
 
-**Experimental, enabled by default in the apps.** The Swift, Kotlin and C# drivers support one or more signing
+**Supported natively in the apps and CLI.** The Swift, Kotlin and C# drivers support one or more signing
 certificates on the STISC CardFS profile described below. They use the system reader or Android USB connection
 directly, without loading a FEITIAN library. On 2026-12-29, the owner-authorized desktop check
 signed and independently verified a PDF on macOS, Windows and Linux using one physical `40 08 18`
@@ -19,22 +19,30 @@ The Swift driver has read the certificate from one physical token of each kind o
 without a PIN and without a FEITIAN library. On 2026-12-28 a local macOS build signed a PDF with the `40 30 18`
 token. The app's validator and OpenSSL both accept the signature, which covers the whole file.
 The C# desktop driver also passed the later `40 08 18` hardware check. The Kotlin port uses the same
-synthetic vectors; physical Android acceptance remains open. The `40 30 18` Windows/Linux paths
+synthetic vectors. On 2026-12-31 the Android app signed a PDF with the physical `40 08 18` token (OpenSSL accepts
+the signature and rejects a changed copy) and the owner signed in on MPass with it. This token accepts CCID
+IccPowerOff and still reports its card as active, so the Android driver resets it before it treats the login as
+ended. A wrong PIN is refused with `6300`, which names no attempts count; every core reports
+a wrong PIN without a number, and never retries. The `40 30 18` Windows/Linux paths
 remain simulator-verified.
 
-## Using a test token
+## Using a token
 
-Use **USB tokens (experimental)** in Diagnostics to turn native token support off or back on.
-If you turn it off, it stays off after an update. The CLI still requires explicit token options.
-On a phone or tablet, choose **Card reader** to use the USB connection.
+The supported native profiles use the separate **USB tokens** setting, enabled by default in
+Settings/Preferences. An earlier explicit native-token opt-out stays off when migrated; turn it on
+there when you want to use the token. Experimental recognition and installed-client gates remain
+separate. On a phone or tablet, choose **Card reader or USB token** to use the USB connection.
+The CLI uses the explicit `--epass2003` selector without requiring `--experimental-tokens`;
+the compatibility flag remains accepted. Other token families and installed-client integrations
+keep their own gates.
 
-| Platform | Connection | USB token switch |
-|---|---|---|
-| macOS | PC/SC | Settings → Diagnostics |
-| Linux | PC/SC via pcsc-lite | GNOME Preferences → Diagnostics |
-| Windows | WinSCard | Settings → Diagnostics |
-| iPhone or iPad | CryptoTokenKit with a compatible USB reader | Settings → Diagnostics |
-| Android | USB host, CCID | Settings → Diagnostics |
+| Platform | Connection |
+|---|---|
+| macOS | PC/SC |
+| Linux | PC/SC via pcsc-lite |
+| Windows | WinSCard |
+| iPhone or iPad | CryptoTokenKit with a compatible USB reader |
+| Android | USB host, CCID |
 
 1. Connect the token. Check that the OS exposes a reader and that the app shows the expected
    certificate. The app reads public certificate and key metadata without a PIN. An ATR match
@@ -42,8 +50,9 @@ On a phone or tablet, choose **Card reader** to use the USB connection.
    especially on a phone or tablet.
 2. Choose the token on the signing screen. If it has a single eligible certificate, the app
    selects it automatically. When several qualify, choose one by holder, expiry and fingerprint.
-   Review the document and enter the token PIN locally. A browser cannot supply
-   it or reuse a previous PIN session. Browser signing requires the app's consent interface.
+   Review the document and enter the token PIN locally, or authorize use of a PIN you chose to save.
+   A browser cannot supply it or reuse a previous PIN session. Browser signing requires the app's
+   consent interface before any protected saved-PIN lookup.
 3. Stop at the first error. A lost login response leaves the number of remaining attempts
    unknown. Check the device and its counter with the issuer before trying again.
 4. Verify the resulting PDF or XML independently. When reporting a problem, share the platform,
@@ -53,7 +62,34 @@ The token signs PAdES and XAdES through the existing document writers. A paired 
 also ask a phone with a connected USB reader for a signature. Each token session allows one
 login and one signature. A paired computer receives the certificate and may label the
 remote credential as a generic card. The apps stop the batch on a token failure. NFC, eID identity data,
-file decryption and PIN storage remain unavailable for this USB profile.
+file decryption remain unavailable for this USB profile. The apps and the CLI can change its user PIN (see below).
+
+## Saved PINs and device selection
+
+Saving a native token PIN is optional. **Remember PIN** during signing saves it only after a successful
+signature verified against the selected certificate. An explicit selected-device **Save PIN** action,
+where offered, stores a double-confirmed entry through the existing protected-vault policy without
+authenticating the token to test it. That entry remains unverified until its first use. Public token
+and certificate metadata is stored separately from the protected
+PIN and from saved eID/NFC identities. Saved entries can be removed with the token disconnected.
+The app checks the live certificate, profile, key and user-PIN role before use. A rejected, blocked or
+uncertain authentication invalidates that exact saved credential and stops the operation without retry.
+
+The platform's existing protection still applies: Apple uses protected Keychain authentication,
+Android uses its authenticated Keystore flow, and modern Windows uses Credential Locker with its
+existing verification prompt. Windows compatibility uses DPAPI and confirmation; Linux uses Secret
+Service and confirmation. A saved PIN does not grant a website or paired computer permission to sign.
+
+Keep the selected device in the Sign pager while preparing documents. A saved eID outside a reader
+continues to show its connection or insertion guidance. Desktop token insertion follows the existing
+reader-monitor and startup preferences. Android can offer the app through the OS USB-device choice
+where supported. On iOS, open the app and choose **Card reader or USB token**.
+
+**Change PIN** remains an eID action in the selected device's options menu when that local card is
+eligible. **How to change the PIN** under device options explains the holder procedure through
+the issuer-approved manager. Clear any affected saved entries on every device before reusing the token.
+The app cannot change the token PIN. See the
+[feasibility report](reports/token-pin-change-feasibility-2026-12-29.md).
 
 ## Renewals and multiple certificates
 
@@ -121,6 +157,40 @@ Static inspection of the supplied FEITIAN packages gave three additional checks.
   creates and deletes key objects. Do not run it on an issued token. Neither the headers
   nor the samples document the PIN exchange for this card.
 
+## User PIN metadata
+
+The local, one-use driver operation for COS `40 08 18` rechecks the AES profile,
+the reader and the exact current signing certificate before reading the two-byte
+file `2003/9F00`. The [OpenSC MSCP implementation under review](https://github.com/manoelnetoufc/OpenSC/blob/4f199f22a7199b39a0f9ac8eb3424752ba924bbb/src/libopensc/card-epass2003.c#L3369-L3389)
+uses its first byte as the configured retry limit. On the tested device that byte
+was 10. The driver leaves the other byte uninterpreted and the remaining count
+unknown. This read never authenticates the holder. It ends the session even on
+error. Signing, discovery and web requests never need this file.
+
+Windows MoldSign 2.4.14 listed one matching signing certificate through its
+signed FEITIAN provider. Its user-change form required at least eight digits.
+The provider reported a minimum of eight, a maximum of 255 and a change-required
+flag. The native driver accepts at most 16 characters. A value above that bound
+could leave the holder unable to sign in eSemnBun. No low, final-try or locked
+warning was present. The [PKCS#11 specification](https://docs.oasis-open.org/pkcs11/pkcs11-spec/v3.1/os/pkcs11-spec-v3.1-os.html)
+allows providers to omit low and final-try warnings. A clear flag cannot give
+an exact retry count.
+
+The owner then changed the PIN successfully through the Windows application.
+The change-required flag cleared. The certificate and configured maximum
+matched before and after. Native Mac PDF signing and MPass login passed with
+the changed PIN. See the [hardware report](reports/epass2003-desktop-hardware-2026-12-29.md#holder-change-and-post-change-acceptance).
+
+These observations cannot authorize a native PIN update. See the
+[holder-change contract](../spec/token-pin-change.md) for the remaining checks.
+A [Windows vendor capture](reports/epass2003-pin-change-capture-2026-12-30.md) on
+2026-12-30 established the change wire contract (challenge–response auth at ref
+`0x81`, `9F00` maximum read-echo, proprietary `80 E5 04 01` digest write) and
+recorded the macOS `libcastle` framing blocker. Every core and CLI now implements that
+holder change (`pin status/change --epass2003`), with simulator tests. It is on under
+the owner's validation override of 2026-12-30. The issuer policy, the non-consuming
+remaining probe and per-platform acceptance are still open, so use a dedicated test token.
+
 ## Check a token without a PIN
 
 In the macOS, Linux or Windows CLI, use the exact reader name from the first command.
@@ -130,12 +200,12 @@ It does not issue a PIN challenge, select a signing key or sign. The output cont
 information. Keep it local. For feedback, report only success or the failure stage.
 
 ```sh
-esemnbun readers --experimental-tokens
-esemnbun cert --experimental-tokens --epass2003 --reader "<reader name>"
+esemnbun readers
+esemnbun cert --epass2003 --reader "<reader name>"
 ```
 
 The regular device probe remains unauthenticated and cannot perform this certificate check.
-For a dedicated test token, follow the [CLI instructions](../spec/cli.md#experimental-feitian-epass2003)
+For a dedicated test token, follow the [CLI instructions](../spec/cli.md#feitian-epass2003)
 for PDF, XAdES, DigestInfo or detached CMS signing. Each command requires the reader and the
 SHA-256 fingerprint from this check. Use the hidden prompt or explicit redirected PIN input.
 The eID environment variable `MSIGN_PIN` is ignored for the token.

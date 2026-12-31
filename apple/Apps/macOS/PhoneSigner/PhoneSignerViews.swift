@@ -20,6 +20,7 @@ extension AppModel {
 /// header: where the card is, chosen like a view mode. The content below it is then only the card.
 struct SigningSourcePicker: View {
     @Environment(AppModel.self) private var model
+    var identityOnly = false
     var onSelect: ((AppModel.SigningSource) -> Void)?
 
     var body: some View {
@@ -28,7 +29,9 @@ struct SigningSourcePicker: View {
             model.selectSigningSource(source)
             if model.signingSource == source { onSelect?(source) }
         })) {
-            ForEach(AppModel.SigningSource.allCases, id: \.self) { Text($0.title).tag($0) }
+            ForEach(AppModel.SigningSource.allCases, id: \.self) { source in
+                Text(identityOnly && source == .reader ? L10n.text(.mobile_identity_reader) : source.title).tag(source)
+            }
         }
         .pickerStyle(.segmented)
         .labelsHidden()
@@ -42,6 +45,7 @@ struct SigningSourcePicker: View {
 /// The same choice where the switch has no room (the sidebar, the Browser toolbar): a pull-down that always
 /// names the source in use, so no screen leaves it to memory which card will sign (PS-13).
 struct SigningSourceMenu: View {
+    var sidebar = false
     @Environment(AppModel.self) private var model
 
     var body: some View {
@@ -52,7 +56,16 @@ struct SigningSourceMenu: View {
             }
             .pickerStyle(.inline)
         } label: {
-            Label(model.signingSource.title, systemImage: model.signingSource.symbol)
+            if sidebar, !model.cardIsOnPhone {
+                if let card = model.selectedCard {
+                    Label(card.isToken ? USBTokenContent(slot: card).title : L10n.text(.mobile_identity_reader),
+                          systemImage: card.isToken ? "key.horizontal" : "creditcard")
+                } else {
+                    Label(L10n.text(.sidebar_source_usb), systemImage: "cable.connector")
+                }
+            } else {
+                Label(model.signingSource.title, systemImage: model.signingSource.symbol)
+            }
         }
         .disabled(!model.canChangeSigningMethod)
         .help(L10n.text(.phone_source_label))
@@ -65,21 +78,53 @@ struct SidebarCardStatus: View {
     @Environment(AppModel.self) private var model
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 6) {
+        let ready = model.light == .ready && !model.cardIsOnPhone
+        let holder = ready ? model.certificate?.holder : nil
+        let count = model.cards.lazy.filter { $0.certificate != nil }.count
+        VStack(alignment: .leading, spacing: 7) {
+            Divider().padding(.bottom, 3)
             if model.offersSigningSource {
-                SigningSourceMenu()
+                SigningSourceMenu(sidebar: true)
                     .labelStyle(.titleAndIcon)
                     .menuStyle(.borderlessButton)
-                    .fixedSize()
+                    .lineLimit(1)
+                    .frame(maxWidth: .infinity, alignment: .leading)
                     .accessibilityIdentifier("sidebar.source")
             }
-            HStack(spacing: 8) {
-                StatusLightView(light: model.light)
-                Text(model.lightLabel).font(.caption).foregroundStyle(.secondary).lineLimit(2)
-                Spacer()
+            VStack(alignment: .leading, spacing: 3) {
+                HStack(spacing: 7) {
+                    StatusLightView(light: model.light)
+                    Text(ready ? L10n.text(.sidebar_ready) : model.lightLabel)
+                        .font(.callout.weight(.medium))
+                        .fixedSize(horizontal: false, vertical: true)
+                    if ready && count > 1 {
+                        Spacer(minLength: 0)
+                        HStack(spacing: 4) {
+                            Image(systemName: "square.stack")
+                            Text(verbatim: String(count))
+                        }
+                            .font(.caption.monospacedDigit()).foregroundStyle(.secondary)
+                            .fixedSize()
+                            .padding(.horizontal, 6).padding(.vertical, 2)
+                            .background(.quaternary, in: Capsule())
+                            .accessibilityElement(children: .ignore)
+                            .accessibilityLabel(L10n.text(.sidebar_connected_count, count))
+                            .help(L10n.text(.sidebar_connected_count, count))
+                    }
+                }
+                if let holder, !holder.isEmpty {
+                    Text(verbatim: holder)
+                        .font(.caption).foregroundStyle(.secondary)
+                        .lineLimit(2).fixedSize(horizontal: false, vertical: true)
+                        .padding(.leading, 16)
+                        .help(holder)
+                }
             }
+            .accessibilityElement(children: .combine)
+            .accessibilityIdentifier("sidebar.signerStatus")
         }
-        .padding(12)
+        .padding(.horizontal, 12)
+        .padding(.bottom, 12)
     }
 }
 
@@ -192,6 +237,10 @@ struct PhoneSignerPanel: View {
             }
                 .frame(maxWidth: .infinity, minHeight: cardHeight)
                 .fixedSize(horizontal: false, vertical: true)
+        } else if let certificate = phone.certificate, let family = phone.tokenFamily {
+            USBTokenFace(token: .init(certificate: certificate, family: family, reader: device.name, count: 1,
+                                      busy: phone.stage == .signing, away: phone.connection != .connected), width: cardWidth)
+                .opacity(phone.connection == .connected ? 1 : 0.5)
         } else if let certificate = phone.certificate {
             let slot = CardSlot(reader: device.name, generation: 0, certificate: certificate)
             let selected = model.livePhoneCard
@@ -249,7 +298,7 @@ struct PhoneSignerPanel: View {
         HStack(spacing: Theme.Space.s) {
             if let stage = phone.stage {
                 ProgressView().controlSize(.small)
-                Text(Self.text(stage)).font(.callout.weight(.semibold))
+                Text(Self.text(stage, token: phone.tokenFamily)).font(.callout.weight(.semibold))
             } else if phone.connection == .connected {
                 Circle().fill(Theme.success).frame(width: 8, height: 8).accessibilityHidden(true)
                 Text(L10n.text(.phone_status_connected, device.name)).font(.callout).foregroundStyle(.secondary)
@@ -285,8 +334,10 @@ struct PhoneSignerPanel: View {
         }
     }
 
-    static func text(_ stage: PhoneSignerStage) -> String {
+    /// A token stays plugged in: there is no card to hold to the phone.
+    static func text(_ stage: PhoneSignerStage, token: TokenFamily?) -> String {
         switch stage {
+        case .waitingForCard where token != nil, .signing where token != nil: return L10n.text(.phone_stage_token)
         case .waitingForApproval: return L10n.text(.phone_stage_approval)
         case .waitingForCard: return L10n.text(.phone_stage_card)
         case .signing: return L10n.text(.phone_stage_signing)

@@ -34,6 +34,35 @@ public sealed class MonitorPresenceTests
     }
 
     [Fact]
+    public void A_reader_connected_with_its_card_inside_is_noticed_once_though_windows_7_calls_it_empty()
+    {
+        var token = new ReaderStatus("token", true, EventCount: 1);
+        var reader = new ReaderStatus("reader", false);
+        var watch = new MonitorPresence();
+        Assert.False(watch.Update([token, reader])); // connected before the app: only a baseline
+        for (var i = 0; i < 5; i++) Assert.False(watch.Update([token, reader]));
+        Assert.False(watch.Update([token]));
+        Assert.False(watch.Update([token, reader]));
+        Assert.False(watch.Update([token, reader]));
+        Assert.True(watch.Update([token, reader]));
+        Assert.False(watch.Update([token, reader]));
+        Assert.True(watch.Update([token, reader with { CardPresent = true, EventCount = 1 }]));
+
+        // A card that was taken out is not an unseen card, and a token that needs a moment opens the app once.
+        var unseen = new UnseenCard();
+        for (var i = 0; i < 5; i++) Assert.False(unseen.Update([reader with { EventCount = 2 }]));
+        Assert.False(unseen.Waiting);
+        Assert.False(unseen.Update([reader]));
+        Assert.False(unseen.Update([reader]));
+        Assert.False(unseen.Update([reader with { CardPresent = true }]));
+        Assert.False(unseen.Waiting);
+        for (var i = 0; i < UnseenCard.Checks; i++) unseen.Update([reader]);
+        Assert.True(unseen.Waiting);
+        unseen.Update([]);
+        Assert.False(unseen.Waiting);
+    }
+
+    [Fact]
     public void Counter_changes_detect_fast_swaps_and_wraparound_once()
     {
         var watch = new MonitorPresence();

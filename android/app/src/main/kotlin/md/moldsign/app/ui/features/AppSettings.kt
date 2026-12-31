@@ -6,6 +6,7 @@ import md.moldsign.app.hostActivity
 
 import androidx.appcompat.app.AppCompatDelegate
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -35,6 +36,8 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.semantics
 import md.moldsign.app.MainActivity
 import md.moldsign.app.R
 import md.moldsign.app.presentation.MainViewModel
@@ -109,20 +112,22 @@ fun SignatureReasonSettings(vm: MainViewModel, enabled: Boolean) {
         color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding(start = 16.dp, end = 16.dp, bottom = 14.dp))
 }
 
-/** Phase TOK: experimental native USB signing tokens. */
+/** Supported native token families keep a stable opt-out without an experimental label. */
 @Composable
-fun ExperimentalTokenSettings(vm: MainViewModel, enabled: Boolean) {
-    var tokens by remember { mutableStateOf(vm.experimentalTokensEnabled) }
+fun NativeTokenSettings(vm: MainViewModel, enabled: Boolean) {
+    var tokens by remember { mutableStateOf(vm.nativeTokensEnabled) }
     ListItem(
         colors = ListItemDefaults.colors(containerColor = Color.Transparent),
-        modifier = Modifier.testTag("settings.experimentalTokens"),
-        headlineContent = { Text(stringResource(R.string.token_experimental_title)) },
-        supportingContent = { Text(stringResource(R.string.token_experimental_detail)) },
-        trailingContent = {
-            Switch(checked = tokens, enabled = enabled, onCheckedChange = {
+        modifier = Modifier.testTag("settings.nativeTokens")
+            .semantics(mergeDescendants = true) {}
+            .toggleable(value = tokens, enabled = enabled, role = Role.Switch) {
                 tokens = it
-                vm.experimentalTokensEnabled = it
-            })
+                vm.nativeTokensEnabled = it
+            },
+        headlineContent = { Text(stringResource(R.string.token_native_title)) },
+        supportingContent = { Text(stringResource(R.string.token_native_detail), color = MaterialTheme.colorScheme.onSurface) },
+        trailingContent = {
+            Switch(checked = tokens, enabled = enabled, onCheckedChange = null)
         },
     )
 }

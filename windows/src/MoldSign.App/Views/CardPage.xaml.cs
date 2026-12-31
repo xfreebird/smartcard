@@ -30,6 +30,8 @@ public sealed partial class CardPage : Page
     /// <summary>"Change PIN" was pressed: a dialog too, so the host closes first and opens it.</summary>
     internal event EventHandler<CardPinChangeTarget>? ChangePinRequested;
     private CardPinChangeTarget? _pinChangeTarget;
+    /// <summary>A PIN action of the token, or of a saved PIN, was chosen: its dialog opens after the host has closed.</summary>
+    internal event Action<Func<FrameworkElement, Task>>? TokenActionRequested;
 
     /// <summary>The photo and details of the card shown were asked for; the host closes this dialog and opens that window.</summary>
     internal event EventHandler<CardDetailsTarget>? DetailsRequested;
@@ -42,7 +44,11 @@ public sealed partial class CardPage : Page
     public CardPage()
     {
         InitializeComponent();
+        Wallet.TokenOptionsFactory = () => TokenFaceMenu.Create(State.SelectedReader,
+            action => TokenActionRequested?.Invoke(action), () => CertificateProperties.StartBringIntoView());
+        NewPinPukLabel.Text = Loc.Get(TokenPinMenu.NewWithPuk.TextKey);
         ForgetPinLabel.Text = Loc.Get("CardForgetPin/Content");
+        ChangeSavedPinLabel.Text = Loc.Get("Token_ActionChangeSavedPin");
         ChangePinLabel.Text = Loc.Get("PinChange_Title");
         ForgetPinButton.IsEnabled = !App.Current.Services.IsDemo;
         PhonePinText.Text = Loc.Get("phone_pin_on_phone");
@@ -115,13 +121,16 @@ public sealed partial class CardPage : Page
         ValidityText.Text = certificate is null
             ? "—"
             : string.Create(CultureInfo.CurrentCulture,
-                $"{certificate.NotBefore.ToLocalTime():dd.MM.yyyy} – {certificate.NotAfter.ToLocalTime():dd.MM.yyyy}");
+                $"{certificate.NotBefore.ToLocalTime():dd MM yyyy} – {certificate.NotAfter.ToLocalTime():dd MM yyyy}");
         SerialText.Text = certificate?.SerialNumber ?? "—";
         Sha1Text.Text = certificate?.Sha1 ?? "—";
         ReaderText.Text = phone is not null ? (phone.Phone.Length > 0 ? phone.Phone : "—") : State.SelectedReader ?? "—";
         ForgetPinButton.IsEnabled = showEidActions && !services.IsDemo && certificate is not null && services.Pins.Contains(certificate.Sha1);
+        ChangeSavedPinButton.Visibility = ForgetPinButton.IsEnabled || services.IsDemo && DemoMode.SavedPins ? Visibility.Visible : Visibility.Collapsed;
+        ChangeSavedPinButton.IsEnabled = !services.IsOperationActive;
         _pinChangeTarget = CardPinChangeTarget.Capture(State.SelectedCard, UsePhone, services.IsDemo);
         ChangePinButton.Visibility = _pinChangeTarget is null ? Visibility.Collapsed : Visibility.Visible;
+        NewPinPukButton.Visibility = ChangePinButton.Visibility;
         ChangePinButton.IsEnabled = !State.IsBusy && _pinChangeTarget is not null;
     }
 
@@ -147,6 +156,12 @@ public sealed partial class CardPage : Page
         var services = App.Current.Services;
         if (!services.IsOperationActive && _pinChangeTarget is { } target && target.Matches(State.SelectedCard, UsePhone, services.IsDemo))
             ChangePinRequested?.Invoke(this, target);
+    }
+
+    private void OnChangeSavedPinClick(object sender, RoutedEventArgs e)
+    {
+        if (UsePhone || State.Certificate is not { IsUsbToken: false } certificate) return;
+        TokenActionRequested?.Invoke(owner => SavedPinDialog.ChangeAsync(owner, certificate.Sha1, certificate.CommonName));
     }
 
     private void OnForgetClick(object sender, RoutedEventArgs e)

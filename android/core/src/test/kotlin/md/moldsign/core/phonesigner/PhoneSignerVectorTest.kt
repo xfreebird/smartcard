@@ -2,6 +2,7 @@ package md.moldsign.core.phonesigner
 
 import md.moldsign.core.DigestInfo
 import md.moldsign.core.MiniJson
+import md.moldsign.core.TokenFamily
 import md.moldsign.core.XadesDigest
 import md.moldsign.core.hex
 import md.moldsign.core.list
@@ -273,6 +274,17 @@ class PhoneSignerVectorTest {
     }
 
     @Test
+    fun theIdentityNamesTheTokenThatHoldsTheCertificate() {
+        fun read(json: String) = PhoneSignerMessage.decode(json.toByteArray()) as PhoneSignerMessage.Identity
+        assertEquals(TokenFamily.IDPRIME, read("""{"type":"identity","name":"x","certificate":"AQID","token":"idprime"}""").token)
+        // An identity card, an older phone, a family of a later version: the certificate still signs.
+        assertNull(read("""{"type":"identity","name":"x","certificate":"AQID"}""").token)
+        assertNull(read("""{"type":"identity","name":"x","certificate":"AQID","token":"future-token"}""").token)
+        assertNull(PhoneSignerMessage.Identity(null, "x", token = TokenFamily.EPASS2003).token)
+        assertThrows(PhoneSignerMessageException::class.java) { read("""{"type":"identity","name":"x","token":1}""") }
+    }
+
+    @Test
     fun everyMessageKindSurvivesTheWire() {
         val digest = root.obj("digestInfo").hex("sha1")
         val request = PhoneSignerSignRequest("7", "b", 1, listOf("a.pdf", "ă \"2\".pdf"), "https://msign.gov.md", "AB".repeat(32), digest)
@@ -284,6 +296,7 @@ class PhoneSignerVectorTest {
             PhoneSignerMessage.Failure("7", PhoneSignerFailure(PhoneSignerFailureCode.WrongPin, 2)),
             PhoneSignerMessage.Failure("7", PhoneSignerFailure(PhoneSignerFailureCode.Busy)), PhoneSignerMessage.Cancel("7"),
             PhoneSignerMessage.Identity(null, "Pixel", supportsPreview = true),
+            PhoneSignerMessage.Identity(byteArrayOf(1, 2, 3), "Pixel", token = TokenFamily.EPASS2003),
             PhoneSignerMessage.PreviewRequest("7", "ab".repeat(32)),
             PhoneSignerMessage.PreviewChunk("7", "ab".repeat(32), 0, 3, byteArrayOf(-1, -1, -1)))
         for (message in messages) {

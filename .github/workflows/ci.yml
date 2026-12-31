@@ -175,7 +175,9 @@ jobs:
         run: |
           xcodebuild -project apple/eSemnBun.xcodeproj -scheme eSemnBun-iOS -configuration Debug -destination 'generic/platform=iOS Simulator' -derivedDataPath "$RUNNER_TEMP/ios-build" ARCHS="$(uname -m)" CODE_SIGNING_ALLOWED=NO build
       - name: Swift core and app policy unit tests on the simulator
-        timeout-minutes: 20
+        # The hosted iPad runner can be far slower than the iPhone one: on 31 December 2026 its core tests alone took
+        # 16m38s (iPhone 6m43s) and passed, and 25 minutes ended the step during the app tests.
+        timeout-minutes: 40
         run: bash apple/scripts/run-ios-unit-tests.sh "${{ matrix.family }}" "$RUNNER_TEMP/ios-unit"
       - name: Prepare the UI test harness and fixtures
         if: vars.APPLE_UI_TESTS == 'true' && vars.IOS_UI_TESTS != 'false'
@@ -200,6 +202,8 @@ jobs:
           path: |
             ${{ runner.temp }}/ios-unit/*.xcresult
             ${{ runner.temp }}/ios-unit/*.log
+            ${{ runner.temp }}/ios-unit/*.json
+            ${{ runner.temp }}/ios-unit/*.tsv
             ${{ runner.temp }}/ios-ui/**/*.xcresult
             ${{ runner.temp }}/ios-ui/**/test.log
             ${{ runner.temp }}/ios-ui/**/roundtrip.json

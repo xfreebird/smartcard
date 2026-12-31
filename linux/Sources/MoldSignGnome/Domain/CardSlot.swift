@@ -1,6 +1,17 @@
 import Foundation
 import MoldSignKit
 
+extension TokenFamily {
+    /// Product names on approval surfaces; diagnostics retain the driver's profile name.
+    var signingDeviceName: String {
+        switch self {
+        case .ePass2003: return "ePass2003"
+        case .idPrime: return "SafeNet eToken"
+        case .safeNetJava, .cryptoMate64: return displayName
+        }
+    }
+}
+
 extension SigningService.CertificateSummary {
     var requiresSingleDocument: Bool { usesSignaturePIN || isSafeNetClient || isCryptoMateClient }
 
@@ -20,6 +31,7 @@ struct CardSlot: Equatable {
     var certificate: SigningService.CertificateSummary?
     var problem: String?
     var hasStoredPIN = false
+    var storedPINCredentialIDs: Set<String> = []
     /// A multi-container token has no signing certificate until the owner chooses one.
     var certificateChoices: [SigningService.CertificateSummary] = []
     var needsCertificateChoice: Bool { !certificateChoices.isEmpty && certificate == nil }
@@ -32,10 +44,16 @@ struct CardSlot: Equatable {
     func fingerprint(_ cert: SigningService.CertificateSummary) -> String {
         let hash = cert.der.sha256()
         let ambiguous = certificateChoices.contains { $0.der != cert.der && $0.der.sha256().starts(with: hash.prefix(8)) }
-        return ambiguous ? hash.hexString : hash.prefix(8).hexString
+        return ambiguous ? Format.fingerprint(hash.hexString) : Format.shortFingerprint(hash.hexString)
     }
 
-    /// Shared by the picker and approval prompts. Keep the distinguishing fields before long names.
+    /// Who an approval prompt is about. The prompt shows a token's whole fingerprint beside it.
+    func approvalIdentity(_ cert: SigningService.CertificateSummary) -> String {
+        guard cert.isUSBToken else { return cert.holder }
+        return [cert.notAfter.map(Format.tokenDate), cert.holder, cert.organizationName].compactMap { $0 }.joined(separator: " · ")
+    }
+
+    /// One line for the picker and the card face. Keep the distinguishing fields before long names.
     func certificateLabel(_ cert: SigningService.CertificateSummary) -> String {
         guard cert.isUSBToken else { return cert.holder }
         return [cert.notAfter.map(Format.tokenDate), fingerprint(cert), cert.holder, cert.organizationName].compactMap { $0 }.joined(separator: " · ")

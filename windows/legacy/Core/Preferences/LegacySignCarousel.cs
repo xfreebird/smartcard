@@ -26,8 +26,7 @@ public sealed class LegacySignCarousel
     }
 
     public static LegacySignCarousel Create(IReadOnlyList<LegacyCertificate> choices,
-        IReadOnlyList<LegacyCardDetails>? saved, LegacyCertificate? previous, LegacyCardDetails? choice,
-        bool needsChoice = false)
+        IReadOnlyList<LegacyCardDetails>? saved, LegacyCertificate? previous, LegacyCardDetails? choice)
     {
         // Keep the selected reader when two report the same eID. USB choices
         // always remain distinct by reader and PIN role, even with identical DER.
@@ -50,7 +49,6 @@ public sealed class LegacySignCarousel
         {
             current = pages.Find(page => page.MatchesEid(preferred));
             choice = current?.Details;
-            needsChoice = current == null;
         }
         else if (previous != null)
         {
@@ -60,12 +58,13 @@ public sealed class LegacySignCarousel
             if (matches.Count == 1) current = matches[0];
             if (current == null && previous.Family == null)
                 current = pages.Find(page => page.Connected == null && page.MatchesEid(previous.Details));
-            needsChoice = current == null;
         }
-        // Multiple live certificates still require a deliberate choice. A
-        // default preview with no reader is not an explicit signing choice.
-        if (current == null && (connectedCount == 0 || (!needsChoice && connectedCount == 1)))
-            current = pages.FirstOrDefault();
+        // Show the first connected card at once, as the other apps do, also after the one before it was
+        // unplugged: what is on screen is what signs, never a device without a holder. Only a token with
+        // several certificates still needs a deliberate choice.
+        current ??= connectedCount == 0 ? pages.FirstOrDefault()
+            : pages.Take(connectedCount).FirstOrDefault(page =>
+                pages.Count(other => other.Connected?.Reader == page.Connected!.Reader) == 1);
         return new(pages, current, choice);
     }
 }

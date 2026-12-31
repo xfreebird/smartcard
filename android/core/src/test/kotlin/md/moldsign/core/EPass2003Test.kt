@@ -6,6 +6,7 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import org.junit.Assert.assertArrayEquals
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNull
 import org.junit.Assert.assertThrows
 import org.junit.Assert.assertTrue
 import org.junit.Test
@@ -18,6 +19,109 @@ class EPass2003Test {
     private val issuer = SimulatedEPass2003.issuer
     private val pair = listOf(SimulatedEPass2003.first, SimulatedEPass2003.second)
     private val expected = Sha.sha1(der).toHex()
+
+    private fun local(token: SimulatedEPass2003): LocalReaderTransport = object : LocalReaderTransport {
+        override val readerName get() = token.readerName
+        override val readerId = "fictional-local-token"
+        override val generation = 1L
+        override fun answerToReset() = token.answerToReset()
+        override fun transmit(apdu: ByteArray) = token.transmit(apdu)
+        override fun powerCycle() = token.powerCycle()
+        override fun requirePowerOffOnClose() = token.requirePowerOffOnClose()
+        override fun close() = token.close()
+    }
+
+    @Test fun userPinLimitReportsOnlyThePublicMaximumAndConsumesTheSession() {
+        for (maximum in listOf(1, 7, 15)) for (other in listOf(0, 1, 255)) {
+            val token = SimulatedEPass2003().apply { files[0x9F00] = bytesOf(maximum, other) }
+            val card = EPass2003Card(local(token), issuer)
+            val before = token.calls
+            val status = card.readUserPINLimit(token.readerName, der)
+            assertEquals(TokenPinRetries(maximum = maximum), status)
+            assertEquals(TokenPinCounterMeaning.UNKNOWN, status.meaning)
+            assertNull(status.value)
+            assertFalse(status.hasExactRemaining)
+            assertFalse(TokenPinChangeCapability().isAvailable)
+            assertTrue(token.closed)
+            assertEquals(listOf("0CA40000", "0CB00000"), token.commandHeaders.drop(before))
+            val calls = token.calls
+            assertThrows(CardError.CardChanged::class.java) { card.readUserPINLimit(token.readerName, der) }
+            assertThrows(CardError.Protocol::class.java) { card.sign(info, der, pin) }
+            assertEquals(calls, token.calls)
+            assertEquals(0, token.pinAttempts)
+            assertEquals(0, token.signatures)
+            assertEquals(0, token.powerCycles)
+            assertFalse(token.confirmPowerOff)
+        }
+    }
+
+    @Test fun userPinLimitRejectsAnyMismatchedTargetBeforeReadingMetadata() {
+        for (mismatch in listOf("reader", "empty-reader", "remote", "certificate", "profile", "changed-atr", "disabled")) {
+            val token = SimulatedEPass2003(cipher = if (mismatch == "profile") EPass2003Cipher.TDEA else EPass2003Cipher.AES128)
+                .apply { files[0x9F00] = bytesOf(7, 1) }
+            val transport: ApduTransport = if (mismatch == "remote") token else local(token)
+            val card = EPass2003Card(transport, issuer)
+            if (mismatch == "changed-atr") token.atr = token.atr.changed(12)
+            val before = token.calls
+            val action = {
+                card.readUserPINLimit(when (mismatch) { "reader" -> "other"; "empty-reader" -> ""; else -> token.readerName },
+                    if (mismatch == "certificate") byteArrayOf() else der, enabled = { mismatch != "disabled" })
+            }
+            if (mismatch == "disabled") assertThrows(UnsupportedTokenException::class.java) { action() }
+            else assertThrows(CardError.CardChanged::class.java) { action() }
+            assertEquals(before, token.calls)
+            assertTrue(token.closed)
+            assertEquals(0, token.pinAttempts)
+            assertEquals(0, token.signatures)
+        }
+    }
+
+    @Test fun userPinLimitFailsClosedForMissingMalformedOrUnauthenticatedMetadata() {
+        val metadataFiles = listOf(null, bytesOf(5), bytesOf(0, 9), bytesOf(16, 9), bytesOf(255, 9), bytesOf(5, 9, 0))
+        for (file in metadataFiles) {
+            val token = SimulatedEPass2003().apply {
+                if (file == null) files.remove(0x9F00) else files[0x9F00] = file
+            }
+            val card = EPass2003Card(local(token), issuer)
+            assertThrows(CardError::class.java) { card.readUserPINLimit(token.readerName, der) }
+            assertTrue(token.closed)
+            assertEquals(0, token.pinAttempts)
+            assertEquals(0, token.powerCycles)
+        }
+        val token = SimulatedEPass2003().apply { files[0x9F00] = bytesOf(7, 1) }
+        val card = EPass2003Card(local(token), issuer)
+        token.tamperMacOn = "0CB00000"
+        assertThrows(CardError.SmOutOfSync::class.java) { card.readUserPINLimit(token.readerName, der) }
+        assertTrue(token.closed)
+        assertEquals(0, token.pinAttempts)
+        assertEquals(0, token.signatures)
+    }
+
+    @Test fun userPinLimitStopsOnRevocationOrCancellationWithoutContinuingTheSession() {
+        for (stage in listOf("disabled-after-read", "cancelled-before-read", "cancelled-after-read")) {
+            val token = SimulatedEPass2003().apply { files[0x9F00] = bytesOf(7, 1) }
+            val card = EPass2003Card(local(token), issuer)
+            val before = token.calls
+            var checks = 0
+            try {
+                if (stage == "cancelled-before-read") Thread.currentThread().interrupt()
+                val action = {
+                    card.readUserPINLimit(token.readerName, der) {
+                        checks++
+                        if (stage == "cancelled-after-read" && checks == 2) Thread.currentThread().interrupt()
+                        stage != "disabled-after-read" || checks < 2
+                    }
+                }
+                if (stage == "disabled-after-read") assertThrows(UnsupportedTokenException::class.java) { action() }
+                else assertThrows(CardError.Cancelled::class.java) { action() }
+            } finally { Thread.interrupted() }
+            assertEquals(if (stage == "cancelled-before-read") before else before + 2, token.calls)
+            assertTrue(token.closed)
+            assertEquals(0, token.pinAttempts)
+            assertEquals(0, token.signatures)
+            assertEquals(0, token.powerCycles)
+        }
+    }
 
     @Test fun sharedSecureMessagingVectors() {
         for (cipher in EPass2003Cipher.entries) checkWireVectors(cipher)
@@ -182,7 +286,7 @@ class EPass2003Test {
     private fun service(token: ApduTransport, enabled: () -> Boolean = { true },
                         tsa: TrustServices = OfflineValidatorTest.FakeTsa()) =
         CardSigningService(TransportProvider { token }, MutableStateFlow(ReaderState.NoReader),
-            pades = PadesCmsSigner(tsa), xades = XadesDocumentSigner(tsa), experimentalTokens = enabled
+            pades = PadesCmsSigner(tsa), xades = XadesDocumentSigner(tsa), nativeTokens = enabled, experimentalTokens = { true }
         ).apply { openEPass2003 = { EPass2003Card(it, issuer) } }
 
     @Test fun aBatchKeepsItsOwnPinWhenEachEPassSessionErasesItsCopy() {
@@ -518,6 +622,11 @@ class EPass2003Test {
         }
         val wrong = failure(SimulatedEPass2003(), "Incorrect".toCharArray())
         assertEquals(2, (wrong as CardError.WrongPin).remaining)
+        // The real token names no count (31 December 2026).
+        val uncounted = failure(SimulatedEPass2003().apply { pinStatus = 0x6300 })
+        assertNull((uncounted as CardError.WrongPin).remaining)
+        assertEquals("card.wrong-pin.unknown", md.moldsign.core.DiagnosticLog.codeFor(uncounted))
+        assertTrue(failure(SimulatedEPass2003().apply { pinStatus = 0x6A80 }) is CardError.TokenPinOutcomeUnknown)
         assertTrue(failure(SimulatedEPass2003().apply { pinStatus = 0x6983 }) is CardError.PinBlocked)
         val lost = failure(SimulatedEPass2003().apply { losePinResponse = true })
         assertTrue(lost is CardError.TokenPinOutcomeUnknown)

@@ -125,17 +125,19 @@ def check_bridge_credentials(cli, root, platform, bridge_env):
     return count
 
 TOKEN_SELECTORS = ('--epass2003', '--safenet', '--safenet-client', '--cryptomate-client')
+# Read through an installed manufacturer's client: these keep the explicit --experimental-tokens (spec/cli.md).
+CLIENT_SELECTORS = ('--safenet-client', '--cryptomate-client')
 
 
 def check_usb_tokens(cli, root, unsigned, protected):
     env = {k: v for k, v in os.environ.items() if k not in ('MSIGN_PIN', 'MSIGN_EXPERIMENTAL_TOKENS')}
     count = 0
 
-    def reject(words, required=None, defaults=None):
+    def reject(words, required=None, defaults=None, codes=(1,)):
         nonlocal count
         result = subprocess.run([str(cli), *map(str, words)], cwd=root, stdin=subprocess.DEVNULL,
                                 env={**env, **(defaults or {})}, text=True, capture_output=True, timeout=5)
-        assert result.returncode == 1, (words, result.returncode, result.stderr)
+        assert result.returncode in codes, (words, result.returncode, result.stderr)
         if required:
             assert required in result.stderr, (words, result.stderr)
         assert 'private-value' not in result.stdout + result.stderr
@@ -154,7 +156,6 @@ def check_usb_tokens(cli, root, unsigned, protected):
             ['cert', *token, *fingerprint, *fingerprint],
             ['cert', *token, *fingerprint, '--pin-stdin'],
             ['cert', *token, *fingerprint, '--out'],
-            ['cert', selector, '--reader', 'test'],
             ['cert', selector, '--experimental-tokens'],
             ['cert', selector, '--experimental-tokens', '--reader', '  '],
             ['cert', *token, '--experimental-tokens'],
@@ -192,12 +193,19 @@ def check_usb_tokens(cli, root, unsigned, protected):
         selected = reject(['cert', *token, '--out', protected, '--signing-certificate', 'a0B1' * 16],
                           'destination already exists')
         assert not selected.stdout
-        if selector in ('--safenet-client', '--cryptomate-client'):
+        if selector in CLIENT_SELECTORS:
             # Provider discovery also requires an explicit opt-in on this invocation.
+            reject(['cert', *token[1:]], '--experimental-tokens')
             reject(['cert', *token[1:]], '--experimental-tokens', {'MSIGN_EXPERIMENTAL_TOKENS': '1'})
-        # Environment defaults may enable discovery but must never authorize a token login.
+            reject(['sign', unsigned, 'ignored', *token[1:], *fingerprint, '--pin-stdin'], '--experimental-tokens',
+                   {'MSIGN_EXPERIMENTAL_TOKENS': '1', 'MSIGN_PIN': 'private-value'})
+        else:
+            # A native token needs no opt-in: the arguments pass and only the missing reader stops the command
+            # (5, or 1 on a computer without a smart card service).
+            native = reject(['cert', *token[1:]], codes=(1, 5))
+            assert '--experimental-tokens' not in native.stderr, native.stderr
+        # Environment defaults must never authorize a token login.
         for flags, required in [
-            ([*token[1:], *fingerprint, '--pin-stdin'], '--experimental-tokens'),
             ([*token, *fingerprint, '--silent'], '--pin-stdin'),
             ([*token, *fingerprint], '--pin-stdin'),
         ]:

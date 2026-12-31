@@ -15,7 +15,8 @@ public sealed class BatchConsentSession : IDisposable
     private readonly string _requester;
     private BatchConsentDocument[] _documents;
     private ConsentProvider? _authorize;
-    private string? _pin;
+    private ConsentResult? _decision;
+    private CertificateSummary? _selection;
     private int _next;
     private bool _ended;
 
@@ -46,6 +47,12 @@ public sealed class BatchConsentSession : IDisposable
                 End();
                 throw new CardException(CardErrorKind.CardChanged, "The batch certificate changed.");
             }
+            try
+            {
+                if (_selection is null) _selection = request.Certificate with { Der = (byte[])request.Certificate.Der.Clone() };
+                else _selection.EnsureSameCard(request.Certificate);
+            }
+            catch { End(); throw; }
             if (!string.Equals(request.Requester, _requester, StringComparison.Ordinal) ||
                 _next >= _documents.Length || request.Documents.Count != 1 ||
                 !string.Equals(request.Documents[0], System.IO.Path.GetFileName(_documents[_next].Path), StringComparison.Ordinal) ||
@@ -60,11 +67,11 @@ public sealed class BatchConsentSession : IDisposable
                 {
                     // This PIN authorizes only this document. Never retain it.
                     var decision = _authorize!(request);
-                    if (_ended || decision.IsCancelled) { End(); return ConsentResult.Cancelled; }
+                    if (_ended || !decision.MayUsePin) { End(); return ConsentResult.Cancelled; }
                     _next++;
                     return decision;
                 }
-                if (_pin is null)
+                if (_decision is null)
                 {
                     // Show the whole immutable selection before the first VERIFY, including each chosen format.
                     var answer = _authorize!(request with
@@ -72,11 +79,12 @@ public sealed class BatchConsentSession : IDisposable
                         Documents = Array.AsReadOnly(_documents.Select(document => $"{document.Path} · {document.Format}").ToArray()),
                         Format = string.Join(" / ", _documents.Select(document => document.Format).Distinct(StringComparer.Ordinal)),
                     });
-                    if (_ended || answer.IsCancelled) { End(); return ConsentResult.Cancelled; }
-                    _pin = answer.Pin;
+                    if (_ended || !answer.MayUsePin) { End(); return ConsentResult.Cancelled; }
+                    _decision = answer;
                 }
+                if (!_decision.MayUsePin) { End(); return ConsentResult.Cancelled; }
                 _next++;
-                return ConsentResult.WithPin(_pin!);
+                return _decision;
             }
             catch
             {
@@ -103,7 +111,8 @@ public sealed class BatchConsentSession : IDisposable
     private void End()
     {
         _ended = true;
-        _pin = null;
+        _decision = null;
+        _selection = null;
         _authorize = null;
         _documents = [];
     }

@@ -104,7 +104,7 @@ internal static class McpReview
             name.Text = item.FileName;
             position.Text = Format("automation_mcp_batch_document", index + 1, count);
             details.Text = Get("automation_mcp_file_hash") + "\n" + item.Hash + "\n" +
-                Get("automation_mcp_cert_hash") + "\n" + signer.Sha256 + "\n" + CardDetailsView.Display(folder);
+                Get("automation_mcp_cert_hash") + "\n" + MoldSign.Desktop.CertificateFingerprint.Full(signer.Sha256) + "\n" + CardDetailsView.Display(folder);
             var current = new PdfPreview(pdfs[index]) { PageIndex = options[index].Stamp?.Page ?? 0 };
             preview = current;
             current.StateChanged += (_, _) =>
@@ -186,7 +186,7 @@ internal static class McpReview
             if (stage == null || dialog.Dispatcher.HasShutdownStarted) return;
             dialog.Dispatcher.BeginInvoke(new Action(() =>
             {
-                if (dialog.IsVisible && !stop.IsCancellationRequested) status.Text = PhoneController.Stage(stage);
+                if (dialog.IsVisible && !stop.IsCancellationRequested) status.Text = PhoneController.Stage(stage, phone.Session.Announcement.Token);
             }));
         }
 

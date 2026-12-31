@@ -32,6 +32,7 @@ internal class SimulatedEPass2003(
     override fun powerCycle(): Boolean { powerCycles++; return false }
 
     var calls = 0
+    val commandHeaders = mutableListOf<String>()
     var powerCycles = 0
     var failPowerOff = false
     var closed = false
@@ -46,7 +47,20 @@ internal class SimulatedEPass2003(
     var tamperMacOn: String? = null
     var incorrectSignature = false
 
+    /** Holder PIN change (TOK-18): remaining budget, fault injection and the exact expected 25-byte payload. */
+    var userPINRemaining = 3
+    var probeStatus: Int? = null
+    var changeStatus: Int? = null
+    var loseChangeBeforeMutation = false
+    var loseChangeAfterMutation = false
+    var losePostcheckRead = false
+    var expectedChangePayload: String? = null
+    var probeReads = 0
+    var mutations = 0
+    val changeCommands = mutableListOf<String>()
+
     private enum class Phase { PROBE, INITIALIZE, AUTHENTICATE, SELECT_DF, READING, CHALLENGE, VERIFIED, SELECTED, DONE }
+    private val readable = setOf(Phase.READING, Phase.CHALLENGE, Phase.VERIFIED)
     private var phase = Phase.PROBE
     private lateinit var key: ByteArray
     private lateinit var counter: ByteArray
@@ -60,8 +74,8 @@ internal class SimulatedEPass2003(
 
     override fun transmit(apdu: ByteArray): ByteArray {
         calls++
+        commandHeaders += apdu.copyOf(4).toHex()
         check(!closed)
-        if (apdu.copyOf(4).toHex() == "0C820181") pinAttempts++
         return when (phase) {
             Phase.PROBE -> {
                 check(apdu.toHex() == "00CA018600")
@@ -96,7 +110,7 @@ internal class SimulatedEPass2003(
     }
 
     private fun exchange(apdu: ByteArray): ByteArray {
-        check(apdu[0] == 0x0C.toByte())
+        check(apdu.u8(0) == 0x0C || apdu.copyOf(4).toHex() == "8CE50401")
         val start = if (apdu[4].toInt() == 0) 7 else 5
         val length = number(apdu.copyOfRange(4, start))
         val end = start + length
@@ -141,30 +155,50 @@ internal class SimulatedEPass2003(
                 phase = Phase.READING
                 DF.decodeHex()
             }
-            phase == Phase.READING && header == "0CA40000" -> {
+            phase in readable && header == "0CA40000" -> {
                 check(data.size == 2 && le == 0)
-                selected = files.getValue(number(data))
+                if (losePostcheckRead && mutations > 0) throw CardError.CardNotResponding("Simulated lost postcheck")
+                selected = files[number(data)] ?: return empty to 0x6A82
                 "6F168002".decodeHex() + word(selected.size) + "820201008302".decodeHex() +
                     data + "86089096FF96FFFFFFFF".decodeHex()
             }
-            phase == Phase.READING && header.startsWith("0CB0") -> {
+            phase in readable && header.startsWith("0CB0") -> {
                 val offset = header.takeLast(4).toInt(16)
                 check(data.isEmpty() && le != null && le in 1..0x738 && offset + le <= selected.size)
                 readOffsets += offset
                 selected.copyOfRange(offset, offset + le)
             }
-            phase == Phase.READING && header == "0C840000" -> {
+            (phase == Phase.READING || phase == Phase.CHALLENGE) && header == "0C840000" -> {
                 check(confirmPowerOff && data.isEmpty() && le == 8)
                 phase = Phase.CHALLENGE
                 "0011223344556677".decodeHex()
             }
+            phase == Phase.CHALLENGE && header == "0C820181" && data.isEmpty() -> {
+                // The no-data remaining probe spends no attempt.
+                check(le == null)
+                probeReads++
+                return empty to (probeStatus ?: (0x63C0 or userPINRemaining))
+            }
             phase == Phase.CHALLENGE && header == "0C820181" -> {
                 check(le == null)
+                pinAttempts++
                 phase = Phase.DONE
                 if (losePinResponse) throw CardError.CardNotResponding("Simulated lost reply")
                 pinStatus?.let { return empty to it }
                 if (data.toHex() != "945DE9F70123B826") return empty to 0x63C2
                 phase = Phase.VERIFIED
+                empty
+            }
+            phase == Phase.VERIFIED && header == "8CE50401" -> {
+                check(le == null && data.size == 25)
+                changeCommands += data.toHex()
+                changeStatus?.let { return empty to it }
+                if (loseChangeBeforeMutation) throw CardError.CardNotResponding("Simulated lost change")
+                val maximum = files.getValue(0x9F00).u8(0)
+                if (data.u8(0) != ((maximum shl 4) or maximum) ||
+                    expectedChangePayload != null && data.toHex() != expectedChangePayload) return empty to 0x6A80
+                mutations++
+                if (loseChangeAfterMutation) throw CardError.CardNotResponding("Simulated lost reply")
                 empty
             }
             phase == Phase.VERIFIED && header == "0C2241B8" -> {

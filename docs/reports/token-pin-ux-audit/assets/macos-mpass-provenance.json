@@ -1,0 +1,83 @@
+{
+  "kind": "Hosted offscreen AppKit fixtures, synthetic preflight-approved MPass request",
+  "test_result": "60 tests passed;47MacOffline+11NativeTokenPIN+2fixture",
+  "activation": "NSApplication activation policy prohibited",
+  "hardware": "MSIGN_QA_NO_HARDWARE=1; MockReaderMonitor; MemoryPinVault; transport throws",
+  "source_input_sha256": "3b931a4c7f416705a4a70db63a00a5a6e78884a64c1b530041ac80db97d421d8",
+  "limitations": [
+    "No provider loaded or actual installed-status acceptance",
+    "No typing, PIN submit, biometrics, protected Keychain, hardware or browser acceptance",
+    "Static component fixtures; no Settings navigation interaction proof"
+  ],
+  "sources": {
+    "apple/Apps/Shared/Screens/AuthSheets.swift": "3df682c33d76952f0a554640deac4aadbdfc376834b485f692b2511fb38c5d8d",
+    "apple/Apps/Shared/Screens/Components/ExperimentalTokenSettings.swift": "4648fdf9f80e87b8dd5cf8b70aef3f90448f70b9ea323b682f3a7d4ea175eebf",
+    "apple/Apps/Shared/Screens/USBTokenSettingsView.swift": "75f8b4b38f3f6a9172e5c0903d2bdf37e3ec2616e1e6952bc7db3c5cbbe3bdf1",
+    "apple/Apps/Shared/Model/PinRequest.swift": "dd1181ab5fa9b7c35b5db612bf4c9a9c48d56f03f0f5386e48e17f7d1aeab56d",
+    "apple/Tests/ScreenIntegration/TokenSettingsFixtureTests.swift": "fd48df0d54d8c3e71f8ad1e3c7da28a4e69d2003c69d3b95a346612e250d3d16",
+    "apple/Apps/Shared/Resources/Localizable.xcstrings": "b7d3f08eeb55685a1c1cf8e9fb60a8a451e1b47b7567fbc806c0b99569d37a67"
+  },
+  "captures": {
+    "hosted-mpass-manual-user-pin-fixture.png": "c803f8d6229837b52956619878dc379f2253265c574caf73548040aabb67a19b",
+    "hosted-mpass-provider-consent-fixture.png": "d8f90675d65bf8ecb0ba61fc7a58297600a3aaa692ed66ed0bb3117efb284e75",
+    "hosted-mpass-settings-native-usb-off-fixture.png": "d82d7f9c94018ca9e3f12683ae3b306319f45a9b7522630dfd3985bafd88494c",
+    "hosted-mpass-settings-opted-in-fixture.png": "45efe27fe18cc12bb6817255a953c2e44f5a48a611da35c5efef6c9af8b2669f",
+    "hosted-mpass-settings-default-off-fixture.png": "ba8a86b7cae940b3e283c8752459e7b98807b6efbc03f14e5d076641edf20399"
+  },
+  "sourceHashMatchedAtInspection": {
+    "apple/Apps/Shared/Screens/AuthSheets.swift": true,
+    "apple/Apps/Shared/Screens/Components/ExperimentalTokenSettings.swift": true,
+    "apple/Apps/Shared/Screens/USBTokenSettingsView.swift": true,
+    "apple/Apps/Shared/Model/PinRequest.swift": true,
+    "apple/Tests/ScreenIntegration/TokenSettingsFixtureTests.swift": true,
+    "apple/Apps/Shared/Resources/Localizable.xcstrings": true
+  },
+  "auditStateNote": "Owner retracted initial preview interpretation/rejection for exact opted-in SHA45efe27fe18cc12bb6817255a953c2e44f5a48a611da35c5efef6c9af8b2669f after independent inspection. Image unchanged; right-positioned knob accepted as static ON appearance. No animation/product defect inferred.",
+  "switchAppearanceCheck": {
+    "method": "Read-only original PNG RGBA samples at y76, x1007(left) and1038(right), within the native switch track. No image edit.",
+    "defaultOff": {
+      "left": [
+        255,
+        255,
+        255,
+        255
+      ],
+      "right": [
+        222,
+        222,
+        222,
+        255
+      ]
+    },
+    "nativeUsbOffStoredOn": {
+      "left": [
+        228,
+        228,
+        228,
+        255
+      ],
+      "right": [
+        255,
+        255,
+        255,
+        255
+      ]
+    },
+    "optedIn": {
+      "left": [
+        213,
+        213,
+        213,
+        255
+      ],
+      "right": [
+        255,
+        255,
+        255,
+        255
+      ]
+    }
+  },
+  "status": "Historical SAC snapshot. PIN/consent wording superseded by current macos-mpass-warning-provenance.json. Settings switch appearances retained at original build; their detail copy also changed in current source.",
+  "supersededBy": "macos-mpass-warning-provenance.json"
+}

@@ -188,6 +188,16 @@
         "from" : "phone",
         "plaintext" : "{\"name\":\"iPhone 13 Pro\",\"type\":\"identity\"}",
         "record" : "2011cb86db09a2db8a649fb5162f8523edf6973726e89803f5efcc1c7c531af7028b1d83cf9ca9a7d02eb58af07c0bd93d9d01c8e4ba07aa46a1bc"
+      },
+      {
+        "from" : "phone",
+        "plaintext" : "{\"certificate\":\"MAMCAQU=\",\"name\":\"iPhone 13 Pro\",\"token\":\"epass2003\",\"type\":\"identity\"}",
+        "record" : "208593c863c6a20d0cc40af077a332927348edb54387a98b62ce756ed1759710659ab80f737d4108bf8cfffa4538dda8f9267457a90719ba727371045e2b94fa8dde4e3e29dfec9a7fa5437686809f02e76606fcff9bf398c49bca0c15779d6064f0d30762a6c6aa"
+      },
+      {
+        "from" : "phone",
+        "plaintext" : "{\"certificate\":\"MAMCAQU=\",\"name\":\"iPhone 13 Pro\",\"token\":\"idprime\",\"type\":\"identity\"}",
+        "record" : "20d14185819348c0b8d0ebfd3651178c8dcebec0035628770bb60d7503f3e4953f4fd0a14d35b22601a6bd46d8175e9deffcdba123d0d52bcb164100473100697fa99107ec8a7c1000990eac4fc34e8aa71652c7b1b857adb171e9ca76ab720cbdd4ec1ef3f7"
       }
     ],
     "toComputer" : "166da1a1b024b421080e5efc87672c95343bc24e8d5166ea43aaf2f94f8ad434",

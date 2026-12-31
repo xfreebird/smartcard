@@ -9,7 +9,7 @@ reverse-engineering phase. Grouped by purpose.
 |---|---|---|
 | `apdu_capture.log` | Full plaintext PC/SC trace of a real middleware signing session (from DYLD interposer) | The canonical answer to "what bytes does the middleware send?" — SELECT sequences, VERIFY P2/ref, MSE template, IA payload, chunking. Diff any changed behavior against it |
 | `sm_exchanges.log` | SM-layer auth experiments (variants → challenge/payload pairs) | Reference for mutual-auth construction/debug |
-| `run_capture.sh` + `pcsc_trace.c` + `pcsc_trace.dylib` | The interposer that produces such logs | Rebuild: `swiftc/clang re/pcsc_trace.c …`; use: `re/run_capture.sh` (the vendor server under the interposer) for a fresh trace, written to the git-ignored `.local/captures/`. The script does not set the driver's `USE_CLEARTEXT_LOG`, which makes it log PINs in clear |
+| `run_capture.sh` + `pcsc_trace.c` + `pcsc_trace.dylib` | The interposer that produces such logs | Rebuild: `clang -dynamiclib -arch x86_64 -arch arm64 -o re/pcsc_trace.dylib re/pcsc_trace.c -framework PCSC`; use: `re/run_capture.sh` (the vendor server under the interposer) for a fresh trace, written to the git-ignored `.local/captures/`. The script does not set the driver's `USE_CLEARTEXT_LOG`, which makes it log PINs in clear. The mask covers INS 20/21/24/2C/DA/DB/D6 — the SafeNet provider verifies with INS `21` and writes PIN-derived cache bytes with `D6` (2026-12-30 capture) |
 | `specs/IAS_ECC_v2_config3.pdf` | The IAS/ECC spec the card follows | Look up SM/APDU rules to distinguish spec from vendor quirks |
 
 ## Keys & test vectors (goldens)
@@ -53,6 +53,7 @@ reverse-engineering phase. Grouped by purpose.
 | Tool | Purpose |
 |---|---|
 | `pcsc_trace.c` | DYLD interposer for APDU capture (see above) |
+| `pcsc_hook.c` + `inject.c` | Windows x86 in-process IAT capture hook for the FEITIAN provider (a proxy winscard.dll cannot work: Java `sunmscapi` pins the system winscard first). Build: `i686-w64-mingw32-gcc -shared -O2 -o pcsc_hook.dll pcsc_hook.c -lkernel32` and `i686-w64-mingw32-gcc -O2 -o inject.exe inject.c -lkernel32 -ladvapi32`; inject into the vendor server pid. Used for the [ePass2003 change capture](reports/epass2003-pin-change-capture-2026-12-30.md) |
 | `memscan.c` (+ `memscan`, `memscan_x86` built) | Scan dumped memory regions for key material; needs `dump_regions.py` output |
 | `dump_regions.py` | Dumps readable regions of a pid (run right after middleware signing) into `re/dumps/` (deleted — re-creates) |
 | `scan.py` | Generic byte-pattern scanner over dumps (used during key hunts) |

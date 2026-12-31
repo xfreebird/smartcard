@@ -28,10 +28,10 @@ const inside = ([px, py], polygon) => polygon.reduce((hit, [x1, y1], index) => {
 
 const lineup = [
  ['minilector-pocket-evo', 'bit4id miniLector POCKET EVO', 'reader', 'USB-A', 'tested'],
- ['epass2003', 'FEITIAN ePass2003', 'token', 'USB-A', 'experimental'],
- ['fusion-type-a', 'SafeNet eToken Fusion Type A', 'token', 'USB-A', 'experimental'],
- ['fusion-type-c', 'SafeNet eToken Fusion Type C', 'token', 'USB-C', 'experimental'],
- ['etoken-5110', 'SafeNet eToken 5110', 'token', 'USB-A', 'experimental'],
+ ['epass2003', 'FEITIAN ePass2003', 'token', 'USB-A', 'supported'],
+ ['fusion-type-a', 'SafeNet eToken Fusion Type A', 'token', 'USB-A', 'supported'],
+ ['fusion-type-c', 'SafeNet eToken Fusion Type C', 'token', 'USB-C', 'supported'],
+ ['etoken-5110', 'SafeNet eToken 5110', 'token', 'USB-A', 'profile'],
  ['cryptomate64', 'ACS CryptoMate64', 'token', 'USB-A', 'experimental'],
 ];
 const ids = lineup.map(([id]) => id);
@@ -139,13 +139,29 @@ test('all languages share one short schema and keep the limits in the collapsed 
   const defaults = {
    en: [/enabled by default/, /Settings/, /separate opt-ins/],
    ro: [/activate implicit/, /Setări/, /activare separată/],
-   ru: [/включены по умолчанию/, /настройк/, /отдельного включения/],
+   ru: [/включены по умолчанию/, /[Нн]астройк/, /отдельного включения/],
   }[locale];
   assert.match(copy.tokenNote, defaults[0], locale);
   assert.match(copy.tokenNote, defaults[1], locale);
   assert.match(copy.details.tokens.points[0], defaults[2], locale);
   assert.doesNotMatch(copy.tokenNote + copy.details.tokens.points.join(' '), /off by default|dezactivate implicit|по умолчанию выключены/i, locale);
-  assert.equal(copy.details.certificates.points.length, 5, locale);
+  assert.equal(copy.details.certificates.points.length, 7, locale);
+  assert.ok(copy.tokenNote.includes('0.2.28'), locale);
+  const tokenDetails = JSON.stringify(copy.details.tokens);
+  for (const marker of ['40 08 18', '40 30 18', 'MPass', 'SHA-1', 'SHA-256', 'asimionese']) assert.ok(tokenDetails.includes(marker), `${locale}: ${marker}`);
+  for (const marker of ['Secret Service', 'PIN']) assert.ok(JSON.stringify(copy.details.certificates).includes(marker), `${locale}: ${marker}`);
+  const mpass = copy.details.tokens.groups[1].points.join(' ');
+  for (const marker of ['Fusion', 'IDPrime MD 940', 'SafeNet Authentication Client', 'MPass', 'iOS', 'Android']) assert.ok(mpass.includes(marker), `${locale}: MPass ${marker}`);
+  assert.ok(copy.clientNote.includes('SafeNet Authentication Client') && copy.clientNote.includes('PDF') && copy.clientNote.includes('ePass2003'), locale);
+  const candidateCopy = {en: [/installed separately/, /does not include/, /awaits owner acceptance/, /fresh consent and protected retrieval/], ro: [/instalat separat/, /neinclus/, /acceptanța proprietarului/, /consimțământ nou și acces protejat/], ru: [/отдельно установленный/, /нет в eSemnBun/, /приёмки владельцем/, /нового согласия и защищённого получения PIN/]}[locale];
+  assert.match(copy.clientNote, candidateCopy[0], locale);
+  assert.match(copy.clientNote, candidateCopy[1], locale);
+  assert.match(mpass, candidateCopy[2], locale);
+  assert.match(mpass, candidateCopy[3], locale);
+  const clientPIN = copy.details.certificates.points[4];
+  const protectedPolicy = {en: [/protected storage/, /verified success/, /separate/], ro: [/stocarea protejată/, /succes verificat/, /separate/], ru: [/защищённом хранилище/, /проверенного успеха/, /отдельно/]}[locale];
+  for (const expression of protectedPolicy) assert.match(clientPIN, expression, locale);
+  assert.doesNotMatch(clientPIN, /not saved|nu se salvează|не сохраняются/i, locale);
   const details = JSON.stringify(copy.details);
   for (const fact of facts) assert.ok(details.includes(fact), `${locale}: ${fact}`);
  }
@@ -227,10 +243,10 @@ test('the page leads with six product photos, then compatibility, then adapters'
   for (const id of ['token-profiles', 'legacy-windows']) assert.equal(root.byId(id).type, 'details', note(id));
   assert.ok(position(cards[5]) < position(root.byId('drivers')) && position(root.byId('drivers')) < position(root.byId('adapters')));
 
-  // The experimental status stays visible right under the cards and points to the collapsed profiles.
+  // The notice identifies supported native profiles; experimental status belongs to optional client paths.
   const notice = root.find(node => node.props.role === 'note');
   assert.ok(position(notice) > position(cards[5]) && position(notice) < position(root.byId('drivers')));
-  assert.ok(textOf(notice).includes(copy.status.experimental) && textOf(notice).includes(copy.tokenNote));
+  assert.ok(textOf(notice).includes(copy.status.supported) && textOf(notice).includes(copy.tokenNote));
   assert.deepEqual(within(notice).filter(node => node.type === 'a').map(link => link.props.href), ['#token-profiles']);
 
   // Two compact tables, each named by a visible heading, with short cells.
@@ -287,7 +303,7 @@ test('the page leads with six product photos, then compatibility, then adapters'
   }
   const shown = root.tree.map(node => visible(node)).join(' ');
   for (const fact of collapsedOnly) assert.ok(!shown.includes(fact), note(`${fact} is collapsed`));
-  for (const line of [copy.intro, copy.tokenNote, copy.compatibility.intro, legacy.badge, copy.adapters.intro, copy.adapters.usb.body, copy.adapters.lightning.body,
+  for (const line of [copy.intro, copy.tokenNote, copy.clientNote, copy.compatibility.intro, legacy.badge, copy.adapters.intro, copy.adapters.usb.body, copy.adapters.lightning.body,
    copy.adapters.wrong.flag, copy.adapters.wrong.body, copy.adapters.untested, copy.notes]) {
    assert.ok(shown.includes(line), note(line));
   }

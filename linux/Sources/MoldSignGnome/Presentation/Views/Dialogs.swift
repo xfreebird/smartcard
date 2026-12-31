@@ -54,90 +54,170 @@ private func presentSigningPrompt(_ dialog: UnsafeMutablePointer<AdwDialog>, par
     gtk_window_set_destroy_with_parent(prompt, 1)
     gtk_window_set_modal(prompt, 1)
     gtk_window_set_application(prompt, gtk_window_get_application(root.cast()))
+    let heading = adw_alert_dialog_get_heading(dialog.cast()).map { String(cString: $0) } ?? "eSemnBun"
+    SigningPromptAttention.watch(prompt, title: heading)
 }
 
 // MARK: - PIN
 
 func presentPINDialog(parent: Widget, request: PinRequest, completion: @escaping (PinEntry?) -> Void) {
-    let token: (family: TokenFamily, hint: L10n.Key, description: L10n.Key)?
+    let token: (family: TokenFamily, role: L10n.Key, format: L10n.Key, description: L10n.Key)?
     switch request.tokenPIN {
-    case .ePass2003: token = (.ePass2003, .token_epass_pin_hint, .token_epass_pin_description)
-    case .safeNetUser: token = (.idPrime, .token_safenet_pin_hint, .token_safenet_pin_description)
-    case .safeNetSignature: token = (.idPrime, .token_safenet_signature_pin_hint, .token_safenet_signature_pin_description)
-    case .safeNetClient: token = (.safeNetJava, .token_safenet_client_pin_hint, .token_safenet_client_pin_description)
-    case .cryptoMateClient: token = (.cryptoMate64, .token_cryptomate_client_pin_hint, .token_cryptomate_client_pin_description)
+    case .ePass2003: token = (.ePass2003, .token_pin_role_user, .token_pin_format_characters_4_16, .token_epass_pin_description)
+    case .safeNetUser: token = (.idPrime, .token_pin_role_user, .token_pin_format_digits_4_16, .token_safenet_pin_description)
+    case .safeNetSignature: token = (.idPrime, .token_pin_role_signature, .token_pin_format_digits_4_16, .token_safenet_signature_pin_description)
+    case .safeNetMPass: token = (.idPrime, .token_mpass_sac_pin_label, .token_pin_format_digits_4_16, .token_mpass_sac_pin_hint)
+    case .safeNetClient: token = (.safeNetJava, .token_safenet_client_pin_label, .token_pin_format_characters_4_64, .token_safenet_client_pin_description)
+    case .cryptoMateClient: token = (.cryptoMate64, .token_pin_role_user, .token_pin_format_characters_4_64, .token_cryptomate_client_pin_description)
     case nil: token = nil
     }
-    let heading = token.map { $0.family.displayName + " · " + L10n.text(.ui_pin) }
-        ?? L10n.text(request.saveOnly ? .linux_cards_set_pin : .ui_qscd_pin)
-    let dialog = alert(heading: heading, body: request.purpose)
+    let heading = request.replacing ? L10n.text(.saved_pin_change) : request.tokenPIN == .safeNetMPass ? L10n.text(.token_mpass_pin_title) :
+        token.map { $0.family.signingDeviceName }
+            ?? L10n.text(request.saveOnly ? .linux_cards_set_pin : .ui_pin)
+    var body = [request.purpose]
+    if !request.holder.isEmpty && !request.purpose.components(separatedBy: "\n").contains(request.holder) {
+        body.append(request.holder)
+    }
+    let dialog = alert(heading: heading, body: nil)
     addResponse(dialog, "cancel", L10n.text(.ui_cancel))
     addResponse(dialog, "sign", L10n.text(request.saveOnly ? .browser_bookmark_save : .ui_sign), ADW_RESPONSE_SUGGESTED)
     adw_alert_dialog_set_default_response(dialog.cast(), "sign")
     adw_alert_dialog_set_close_response(dialog.cast(), "cancel")
     adw_alert_dialog_set_response_enabled(dialog.cast(), "sign", 0)
 
-    let content = vbox(spacing: 18)
+    let content = vbox(spacing: 12)
     gtk_widget_set_margin_top(content, 12)
     gtk_widget_set_margin_bottom(content, 12)
+    // What the PIN belongs to comes first: the token's own picture, or a card.
+    let art = token.map { tokenIllustration($0.family) } ?? image("auth-smartcard-symbolic", size: 40, classes: ["accent"])
+    gtk_widget_set_halign(art, GTK_ALIGN_CENTER)
+    append(content, art)
+    let context = label(body.joined(separator: "\n"), classes: ["dim-label"], wrap: true)
+    gtk_widget_set_name(context, "pin-context")
+    append(content, context)
+    if token != nil, let fingerprint = request.certificateFingerprint, !fingerprint.isEmpty {
+        append(content, vbox(spacing: 2, [label(L10n.text(.cert_label_sha_256_fingerprint), classes: ["dim-label", "caption"]),
+                                          fingerprintLabel(fingerprint)]))
+    }
+    let field = vbox(spacing: 6)
+    let role = token?.role ?? .ui_qscd_pin
+    let roleLabel = label(L10n.text(role), classes: ["heading"], wrap: true)
+    gtk_widget_set_name(roleLabel, "pin-role-label")
+    append(field, roleLabel)
     let entry = gtk_password_entry_new()!
     if token == nil { addClasses(entry, ["pin-entry"]) }
-    gtk_editable_set_alignment(entry.opaque, 0.5)
+    gtk_editable_set_alignment(entry.opaque, 0)
     gtk_editable_set_max_width_chars(entry.opaque, token != nil ? 20 : 12)
-    gtk_widget_set_size_request(entry, 320, 64)
-    gtk_widget_set_halign(entry, GTK_ALIGN_CENTER)
+    gtk_widget_set_size_request(entry, 320, 52)
+    gtk_widget_set_hexpand(entry, 1)
+    gtk_widget_set_halign(entry, GTK_ALIGN_FILL)
     setProperty(entry, "activates-default", bool: true)   // Enter = "Semnează" (when enabled)
-    setProperty(entry, "placeholder-text", string: L10n.text(token?.hint ?? .ui_48_digits))
-    setAccessibleLabel(entry, L10n.text(token?.hint ?? .ui_qscd_pin))
-    append(content, entry)
+    setProperty(entry, "show-peek-icon", bool: true)
+    setProperty(entry, "placeholder-text", string: L10n.text(token?.format ?? .ui_48_digits))
+    setAccessibleLabel(entry, L10n.text(role) + ". " + L10n.text(token?.format ?? .ui_48_digits))
+    append(field, entry)
+    let format = label(L10n.text(token?.format ?? .ui_48_digits), classes: ["dim-label", "caption"])
+    gtk_widget_set_name(format, "pin-format")
+    append(field, format)
+    append(content, field)
+    // A PIN that replaces the saved one is typed twice: a slip here would cost an attempt later.
+    let repeated = request.replacing ? gtk_password_entry_new() : nil
+    let mismatch = label(L10n.text(.pin_change_mismatch), classes: ["warning", "caption"], wrap: true)
+    if let repeated {
+        let title = L10n.text(.token_change_repeat)
+        if token == nil { addClasses(repeated, ["pin-entry"]) }
+        gtk_editable_set_max_width_chars(repeated.opaque, token != nil ? 20 : 12)
+        gtk_widget_set_size_request(repeated, 320, 52)
+        setProperty(repeated, "activates-default", bool: true)
+        setProperty(repeated, "show-peek-icon", bool: true)
+        setAccessibleLabel(repeated, title)
+        setVisible(mismatch, false)
+        append(content, vbox(spacing: 6, [label(title, classes: ["heading"], wrap: true), repeated, mismatch]))
+    }
+    if let problem = request.saveProblem {
+        append(content, label(problem, classes: ["error"], wrap: true))
+    }
 
     if let left = request.attemptsLeft {
         let line = hbox(spacing: 6, [image("dialog-warning-symbolic"), label(localized(.ui_attempts_remaining_value, String(left)))])
-        gtk_widget_set_halign(line, GTK_ALIGN_CENTER)
+        gtk_widget_set_halign(line, GTK_ALIGN_START)
         addClasses(line, [left <= 2 ? "warning" : "dim-label"])
         append(content, line)
     }
 
     var rememberRow: Widget?
-    if let token {
-        append(content, label(L10n.text(token.description), classes: ["dim-label", "caption"], xalign: 0.5, wrap: true))
-    } else if request.canRemember {
+    if let token, !request.replacing {
+        append(content, label(L10n.text(token.description), classes: ["dim-label", "caption"], wrap: true))
+    }
+    if request.canRemember && (request.tokenPIN?.supportsSavedPIN ?? true) {
         let list = boxedList()
         let row = adw_switch_row_new()!
         adw_preferences_row_set_title(row.cast(), L10n.text(.ui_remember_pin))
-        adw_action_row_set_subtitle(row.cast(), L10n.text(.ui_in_gnome_keyring_only_for_this_card))
+        adw_action_row_set_subtitle(row.cast(), L10n.text(token == nil ? .ui_in_gnome_keyring_only_for_this_card : .token_remember_detail))
+        setSensitive(row, request.vaultProblem == nil)
         gtk_list_box_append(list.opaque, row)
         append(content, list)
         rememberRow = row
-    } else if let problem = request.vaultProblem {
-        append(content, label(localized(.ui_pin_cannot_be_saved_value, problem), classes: ["dim-label", "caption"], xalign: 0.5, wrap: true))
+    }
+    if let problem = request.vaultProblem {
+        append(content, label(localized(.ui_pin_cannot_be_saved_value, problem), classes: ["dim-label", "caption"], wrap: true))
     }
     adw_alert_dialog_set_extra_child(dialog.cast(), content)
 
     // Keep the token password exact. Reject an unsupported character or length without rewriting it.
     var filtering = false
-    onSignal(entry, "changed") {
-        guard !filtering else { return }
-        let text = String(cString: gtk_editable_get_text(entry.opaque))
-        let candidate = token != nil ? text : String(text.filter(\.isASCII).filter(\.isNumber).prefix(8))
-        if candidate != text {
-            filtering = true
-            gtk_editable_set_text(entry.opaque, candidate)
-            gtk_editable_set_position(entry.opaque, -1)
-            filtering = false
+    func typed(_ field: Widget) -> String { String(cString: gtk_editable_get_text(field.opaque)) }
+    func agrees(_ pin: String) -> Bool { repeated.map { typed($0) == pin } ?? true }
+    for field in [entry, repeated].compactMap({ $0 }) {
+        onSignal(field, "changed") {
+            guard !filtering else { return }
+            let text = typed(field)
+            let candidate = token != nil ? text : String(text.filter(\.isASCII).filter(\.isNumber).prefix(8))
+            if candidate != text {
+                filtering = true
+                gtk_editable_set_text(field.opaque, candidate)
+                gtk_editable_set_position(field.opaque, -1)
+                filtering = false
+            }
+            let pin = typed(entry)
+            if let repeated {
+                let again = typed(repeated)
+                setVisible(mismatch, !again.isEmpty && again != pin && again.count >= pin.count)
+            }
+            adw_alert_dialog_set_response_enabled(dialog.cast(), "sign", request.accepts(pin) && agrees(pin) ? 1 : 0)
         }
-        adw_alert_dialog_set_response_enabled(dialog.cast(), "sign", request.accepts(candidate) ? 1 : 0)
     }
 
-    onResponse(dialog, ifUnanswered: { completion(nil) }) { response in
-        let pin = String(cString: gtk_editable_get_text(entry.opaque))
+    var answered = false
+    onResponse(dialog, ifUnanswered: { answered = true; completion(nil) }) { response in
+        answered = true
+        let pin = typed(entry)
+        let matches = agrees(pin)
         gtk_editable_set_text(entry.opaque, "")
-        guard response == "sign", request.accepts(pin) else { return completion(nil) }
-        let remember = rememberRow.map { adw_switch_row_get_active($0.opaque) != 0 } ?? false
+        if let repeated { gtk_editable_set_text(repeated.opaque, "") }
+        guard response == "sign", request.accepts(pin), matches else { return completion(nil) }
+        let remember = request.vaultProblem == nil && (rememberRow.map { adw_switch_row_get_active($0.opaque) != 0 } ?? false)
         completion(PinEntry(pin: pin, remember: remember))
     }
     adw_dialog_set_focus(dialog, entry)
     presentSigningPrompt(dialog, parent: parent, fromBrowser: request.fromBrowser)
+    request.presented? {
+        guard !answered else { return }
+        for field in [entry, repeated].compactMap({ $0 }) { gtk_editable_set_text(field.opaque, "") }
+        adw_dialog_force_close(dialog)
+        // libadwaita 1.5 ignores a close until the dialog has opened.
+        if !answered { onFrame(dialog.widget) { if !answered { adw_dialog_force_close(dialog) } } }
+    }
+}
+
+/// The whole SHA-256 of a certificate, to compare and to copy.
+func fingerprintLabel(_ hex: String) -> Widget {
+    let value = label(Format.fingerprint(hex), classes: ["caption", "monospace"], wrap: true, selectable: true)
+    gtk_widget_set_name(value, "certificate-fingerprint")
+    gtk_label_set_max_width_chars(value.opaque, 36)
+    // It would take the focus from the PIN field, and then select all of itself.
+    gtk_widget_set_focusable(value, 0)
+    return value
 }
 
 // MARK: - Consent (ConsentSheet, SEC-02)
@@ -173,12 +253,21 @@ func presentConsentDialog(parent: Widget, consent: ConsentRequest, completion: @
     if request.remoteCard { certificate = L10n.text(.phone_source_phone) }
     else if request.isCryptoMateClient { certificate = TokenFamily.cryptoMate64.displayName }
     else if request.isSafeNetClient { certificate = TokenFamily.safeNetJava.displayName }
-    else if request.isIDPrime { certificate = TokenFamily.idPrime.displayName }
-    else if request.isEPass2003 { certificate = TokenFamily.ePass2003.displayName }
+    else if request.isIDPrime { certificate = TokenFamily.idPrime.signingDeviceName }
+    else if request.isEPass2003 { certificate = TokenFamily.ePass2003.signingDeviceName }
     else { certificate = L10n.text(.ui_mdqsign_certificate) }
-    gtk_list_box_append(list.opaque, actionRow(title: consent.holder, subtitle: certificate,
+    let fingerprint = request.isUSBToken ? request.tokenCertificateDER.map { "SHA-256 " + Format.fingerprint($0.sha256().hexString) } : nil
+    gtk_list_box_append(list.opaque, actionRow(title: consent.holder,
+                                               subtitle: [certificate, fingerprint].compactMap { $0 }.joined(separator: "\n"),
                                                icon: "auth-smartcard-symbolic"))
-    if consent.usesPagePIN {
+    if request.isIDPrime {
+        let role: L10n.Key = request.usesIDPrimeMPassProvider ? .token_mpass_sac_pin_label :
+            request.usesSignaturePIN ? .token_safenet_signature_pin_hint : .token_safenet_pin_hint
+        gtk_list_box_append(list.opaque, actionRow(title: L10n.text(role), icon: "dialog-password-symbolic"))
+    }
+    if request.usesIDPrimeMPassProvider {
+        gtk_list_box_append(list.opaque, actionRow(title: L10n.text(.token_mpass_sac_pin_source), icon: "dialog-password-symbolic"))
+    } else if consent.usesPagePIN {
         gtk_list_box_append(list.opaque, actionRow(title: L10n.text(.ui_pin_entered_on_the_page), icon: "dialog-password-symbolic"))
     } else if consent.hasStoredPIN {
         gtk_list_box_append(list.opaque, actionRow(title: L10n.text(.ui_the_pin_is_saved_in_gnome_keyring), icon: "dialog-password-symbolic"))
@@ -210,6 +299,18 @@ func presentConfirmDialog(parent: Widget, heading: String, body: String, action:
     adw_alert_dialog_set_default_response(dialog.cast(), defaultApprove ? "ok" : "cancel")
     adw_alert_dialog_set_close_response(dialog.cast(), "cancel")
     onResponse(dialog) { completion($0 == "ok") }
+    adw_dialog_present(dialog, parent)
+}
+
+// MARK: - No timestamp without internet
+
+/// Why a PDF signature needs internet, and what can be signed without it.
+func presentOfflineHelp(parent: Widget) {
+    let body = [L10n.text(.offline_help_why), L10n.text(.offline_help_how)].joined(separator: "\n\n")
+    let dialog = alert(heading: L10n.text(.offline_help_title), body: body)
+    gtk_widget_set_name(dialog.widget, "offline-help")
+    addResponse(dialog, "close", L10n.text(.ui_close))
+    adw_alert_dialog_set_close_response(dialog.cast(), "close")
     adw_dialog_present(dialog, parent)
 }
 
@@ -352,16 +453,25 @@ func presentPreferences(parent: Widget, controller: AppController) {
     if controller.isDemo && DemoMode.screenshotCapture { setVisible(demoGroup, false) }
     adw_preferences_page_add(page.cast(), demoGroup.cast())
 
-    let cardsGroup = preferencesGroup(title: L10n.text(.settings_signing))
+    let signingGroup = preferencesGroup(title: L10n.text(.settings_signing))
     let source = comboRow(title: L10n.text(.phone_source_label),
                           labels: [L10n.text(.phone_source_reader), L10n.text(.phone_source_phone)],
                           selected: controller.usesPhone ? 1 : 0)
-    groupAdd(cardsGroup, source)
+    groupAdd(signingGroup, source)
     setVisible(source, controller.offersPhone)
-    let cards = preferencesAction(title: L10n.text(.settings_card_reader), icon: "auth-smartcard-symbolic") {
+    setVisible(signingGroup, controller.offersPhone)
+    adw_preferences_page_add(page.cast(), signingGroup.cast())
+
+    let cardsGroup = preferencesGroup(title: L10n.text(.settings_card_reader))
+    let cards = preferencesAction(title: L10n.text(.ui_card), icon: "auth-smartcard-symbolic") {
         presentCardSettings(parent: parent, controller: controller)
     }
     groupAdd(cardsGroup, cards)
+    let tokenSettings = preferencesAction(title: L10n.text(.token_native_title),
+                                         subtitle: L10n.text(.token_settings_detail), icon: "drive-removable-media-symbolic") {
+        presentUSBTokenSettings(parent: parent, controller: controller)
+    }
+    groupAdd(cardsGroup, tokenSettings)
     groupAdd(cardsGroup, preferencesAction(title: L10n.text(.linux_saved_cards), icon: "folder-symbolic") {
         showSavedCards(parent: parent, controller: controller)
     })
@@ -466,18 +576,6 @@ func presentPreferences(parent: Widget, controller: AppController) {
     let diagnostics = diagnosticsGroup(parent: parent, controller: controller) { text in
         adw_preferences_dialog_add_toast(dialog.cast(), adw_toast_new(escapeMarkup(text)))
     }
-    func tokenSwitch(_ title: L10n.Key, _ detail: L10n.Key) -> Widget {
-        let row = adw_switch_row_new()!
-        adw_preferences_row_set_title(row.cast(), L10n.text(title))
-        adw_action_row_set_subtitle(row.cast(), L10n.text(detail))
-        groupAdd(diagnostics.group, row)
-        return row
-    }
-    let tokens = tokenSwitch(.token_experimental_title, .token_experimental_detail)
-    let safeNetClient = tokenSwitch(.token_safenet_client_title, .token_safenet_client_detail)
-    let cryptoMateClient = tokenSwitch(.token_cryptomate_client_title, .token_cryptomate_client_detail)
-    let tokenClients = [safeNetClient, cryptoMateClient]
-    for row in tokenClients { setVisible(row, controller.offersTokenClients) }
     adw_preferences_page_add(page.cast(), diagnostics.group.cast())
 
     let about = preferencesGroup(title: nil)
@@ -496,10 +594,6 @@ func presentPreferences(parent: Widget, controller: AppController) {
         adw_action_row_set_subtitle(agents.cast(), controller.mcp.status)
         gtk_widget_set_sensitive(agents, controller.isDemo ? 0 : 1)
         adw_switch_row_set_active(stamps.opaque, controller.settings.browserStampsEnabled ? 1 : 0)
-        adw_switch_row_set_active(tokens.opaque, controller.settings.experimentalTokensEnabled ? 1 : 0)
-        adw_switch_row_set_active(safeNetClient.opaque, controller.settings.safeNetClientEnabled ? 1 : 0)
-        adw_switch_row_set_active(cryptoMateClient.opaque, controller.settings.cryptoMateClientEnabled ? 1 : 0)
-        for row in tokenClients { setSensitive(row, controller.offersTokenClients && controller.settings.experimentalTokensEnabled) }
         adw_switch_row_set_active(bridgeRow.opaque, controller.settings.bridgeEnabled ? 1 : 0)
         adw_switch_row_set_active(legacy.opaque, controller.settings.legacyDesktopClientEnabled ? 1 : 0)
         let nameBlocked = controller.bridgeState == .running && controller.bridgeNameBlocked
@@ -524,18 +618,6 @@ func presentPreferences(parent: Widget, controller: AppController) {
     onSignal(stamps, "notify::active") { _ in
         guard !updating else { return }
         controller.setBrowserStampsEnabled(adw_switch_row_get_active(stamps.opaque) != 0)
-    }
-    onSignal(tokens, "notify::active") { _ in
-        guard !updating else { return }
-        controller.setExperimentalTokensEnabled(adw_switch_row_get_active(tokens.opaque) != 0)
-    }
-    onSignal(safeNetClient, "notify::active") { _ in
-        guard !updating else { return }
-        controller.setSafeNetClientEnabled(adw_switch_row_get_active(safeNetClient.opaque) != 0)
-    }
-    onSignal(cryptoMateClient, "notify::active") { _ in
-        guard !updating else { return }
-        controller.setCryptoMateClientEnabled(adw_switch_row_get_active(cryptoMateClient.opaque) != 0)
     }
     onSignal(bridgeRow, "notify::active") { _ in
         guard !updating else { return }
@@ -572,8 +654,8 @@ func launchWindowDetail(shown: Bool, obstacle: LaunchWindowPolicy.Obstacle?) -> 
 }
 
 /// A full-row action opens a focused native dialog without replacing the preferences page.
-private func preferencesAction(title: String, icon: String, action: @escaping () -> Void) -> Widget {
-    let row = actionRow(title: title, icon: icon, suffix: [image("go-next-symbolic")])
+private func preferencesAction(title: String, subtitle: String? = nil, icon: String, action: @escaping () -> Void) -> Widget {
+    let row = actionRow(title: title, subtitle: subtitle, icon: icon, suffix: [image("go-next-symbolic")])
     gtk_list_box_row_set_activatable(row.cast(), 1)
     onSignal(row, "activated", action)
     return row

@@ -23,9 +23,15 @@ In **Sign**, choose **NFC** to sign with a contactless card. Choose the document
 
 ### Sign with a USB card reader
 
-For USB, connect the reader with the appropriate [adapter](/devices), select **With a card reader** in **Sign**, and insert the card. When several cards are connected, select the intended holder before continuing.
+For USB, connect the reader with the appropriate [adapter](/devices), select **Card reader or USB token** in **Sign**, and insert the card. When several cards are connected, select the intended holder before continuing.
 
 <GuideScreenshot src="/img/guide/android-phone/en/reader-sign.png" alt="The Sign screen with a USB card reader selected" steps={[{"text": "Check the cardholder and use View to open saved details.", "x": 78, "y": 32}]} />
+
+### USB tokens in 0.2.28
+
+Compatible native ePass2003 and SafeNet eToken IDPrime profiles, including compatible Fusion devices, can sign directly. Check the [profiles and limits](/devices/); a model name alone does not establish support. In **Sign**, choose **Card reader or USB token**, connect the token and select its exact signing certificate before continuing.
+
+USB tokens use this USB choice, not NFC. On iPhone or Android, NFC remains available for a compatible eID; on iPad use a compatible USB connection. Keep the token connected until signing finishes.
 
 ## 2. Add files and prepare a batch
 
@@ -33,7 +39,7 @@ For USB, connect the reader with the appropriate [adapter](/devices), select **W
 
 Choose **With your phone · NFC** in **Sign** and add your document. Tap **Continue**, review the request and confirm your signing PIN. Hold the card near the device’s NFC antenna until the app reports completion. Android devices need NFC enabled.
 
-For USB, connect the reader with the appropriate [adapter](/devices), select **With a card reader** in **Sign**, and insert the card. When several cards are connected, select the intended holder before continuing. With USB, keep the reader connected and the card inserted until the signature and timestamp are complete.
+For USB, connect the reader with the appropriate [adapter](/devices), select **Card reader or USB token** in **Sign**, and insert the card. When several cards are connected, select the intended holder before continuing. With USB, keep the reader connected and the card inserted until the signature and timestamp are complete.
 
 The original input remains separate from the signed output. You can also share documents from Files or another app to eSemnBun.
 
@@ -153,6 +159,10 @@ Use only a service whose address and request you recognize. The app is independe
 
 Changing the signing method or selected NFC card here also changes it in **Sign**. Check the holder before you approve.
 
+### USB token PIN saving
+
+In the candidate apps on supported platforms, the app’s PIN prompt for native ePass2003 browser requests offers optional saving whenever protected storage is available, just as PDF signing does. Each USB website request still needs fresh consent and protected retrieval of a saved PIN. The app stores a newly entered browser PIN only after the matching operation succeeds and its signature is verified. This expanded saving flow in the browser remains pending focused acceptance.
+
 ## Use browser controls and services
 
 Open **Browser** and choose a saved tile (including MPass) or enter a website address. On an open page, **Bookmarks → Save this page** fills in its title and address. Confirm the icon and save. If it is already saved, choose **Edit this bookmark**. From an external browser, copy the address and add it in eSemnBun.
@@ -179,13 +189,13 @@ Open Bookmarks → Clear browsing data. Clearing cookies signs you out. Removing
 
 ## 14. Inspect or refresh the card
 
-Select a card in [**Settings → Signing → Saved cards**](./android/saved-cards.md) to review its certificate, add a photo or manage the stored PIN. You can skip the photo and sign right away.
+Select a card in [**Settings → Cards and devices**](./android/saved-cards.md) to review its certificate, add a photo or manage the stored PIN. You can skip the photo and sign right away.
 
 <GuideScreenshot src="/img/guide/android-phone/en/card.png" alt="Signing certificate" caption="Signing certificate" steps={[{"text": "Check the certificate expiry.", "x": 16, "y": 80}]} />
 
 ## 15. Language, appearance, demo, and support
 
-Select a card in [**Settings → Signing → Saved cards**](./android/saved-cards.md) to review its certificate, add a photo or manage the stored PIN. You can skip the photo and sign right away.
+Select a card in [**Settings → Cards and devices**](./android/saved-cards.md) to review its certificate, add a photo or manage the stored PIN. You can skip the photo and sign right away.
 
 The icon next to **Default method** shows waves for NFC and a card for the reader. Tap it to change the method. **Sign** and **Browser** use the same choice. Change the default card in **Saved cards**.
 
@@ -199,11 +209,15 @@ Open the **Stamp** section of settings. Choose the coat of arms, no picture or a
 
 ### Check a reader
 
-In **Diagnostics**, use the device report to check a reader without entering a PIN. Experimental USB token recognition helps identify devices. Detecting a token does not enable signing with it. Review the report before sharing it.
+In **Diagnostics**, use the device report to check a reader or token without entering a PIN. The report identifies devices; signing still requires a supported profile and eligible certificate. Review the report before sharing it.
 
 For an intermittent problem, turn on **Diagnostic log** in the same section, reproduce the issue once and switch logging off. Review the log before you share it. You can delete it here too.
 
 <GuideScreenshot src="/img/guide/android-phone/en/settings.png" alt="Diagnostics and help" caption="Diagnostics and help" steps={[{"text": "Review the diagnostic options.", "x": 19, "y": 43}]} />
+
+### USB tokens in 0.2.28
+
+Open **Settings → Cards and devices → USB tokens**. The stable **USB tokens** switch controls native profiles independently of optional installed clients. It starts on for a new installation and preserves an earlier explicit off choice after an update. Native ePass2003 and IDPrime do not require the experimental switch.
 
 ## Troubleshooting
 
@@ -285,7 +299,7 @@ To show a saved portrait on your computer, select the matching card on this devi
 
 Signing and reading your photo are separate actions. You can sign without scanning the back. Reading the photo and personal details never needs the signing PIN.
 
-Open **Settings → Signing → Saved cards**. Successful signing registers the card even if you skip saving the PIN. To add a card without signing, tap **Add card** when the list is empty or **+** to add another. To complete an existing entry, choose it and open **Photo and details**.
+Open **Settings → Cards and devices**. Successful signing registers the card even if you skip saving the PIN. To add a card without signing, tap **Add card** when the list is empty or **+** to add another. To complete an existing entry, choose it and open **Photo and details**.
 
 <GuideScreenshot src="/img/guide/android-phone/en/saved-cards.png" alt="Saved cards" caption="Saved cards" steps={[{"text": "Choose a card to see what is saved on this device.", "x": 18, "y": 18}]} />
 
@@ -310,3 +324,13 @@ With a signing certificate registered, open **PIN** to save your existing signin
 After an update, check the existing entries before adding a card again. If an older copy has no signing certificate, read the same card to link the two. A matching name alone cannot identify a card.
 
 Deleting the saved PIN leaves the card and photo in place. Deleting the saved copy removes the photo and personal details. Removing the entire card also clears its saved PIN and associated data on this device. Signed documents and exported photos stay where you saved them.
+
+### Saved USB token PINs
+
+When protected storage is available, saving a native token PIN is optional and off until you choose it. The saved credential belongs to the exact token, certificate and PIN role: **User PIN** and **Signature PIN** stay separate even if their values happen to match. Choose the correct role and certificate before approving. A dedicated signature PIN signs one document per operation. Manage or remove saved token PINs on the **USB tokens** settings page, including when the token is disconnected. Removing a saved PIN leaves the token PIN unchanged.
+
+The PIN is stored only after a successful signature. Reuse requires device authentication when available.
+
+### Change the eID PIN
+
+For an eligible eID in a reader connected to this device, open the selected card’s **Card options → Change PIN**. This action is also available from its settings or details. Token PIN changes are not available in eSemnBun.

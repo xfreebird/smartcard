@@ -610,6 +610,7 @@ enum L10n {
         case share_next
         case share_step_close
         case share_step_open
+        case share_over_limit
         case saved_delete
         case saved_delete_all
         case saved_delete_warning
@@ -744,6 +745,7 @@ enum L10n {
         case phone_stage_approval
         case phone_stage_card
         case phone_stage_signing
+        case phone_stage_token
         case phone_menu_another
         case phone_menu_forget
         case phone_options
@@ -804,17 +806,63 @@ enum L10n {
         case computer_activity_signed
         case token_experimental_title
         case token_experimental_detail
+        case token_native_title
+        case token_native_detail
+        case token_settings_detail
+        case token_pin_change_help_title
+        case token_pin_change_help_detail
+        case token_pin_change_help_settings_detail
+        case token_pin_change_help_epass
+        case token_pin_change_help_safenet
+        case token_pin_change_help_safenet_user
+        case token_pin_change_help_safenet_signature
+        case token_pin_change_help_linked
+        case token_pin_change_help_saved
+        case token_manage_saved_pins
+        case token_support_section
+        case token_saved_pins_title
+        case token_saved_pins_empty
+        case token_installed_clients_section
+        case token_pin_save_hint
+        case pin_token_password
+        case pin_digits_4_16
+        case pin_ascii_4_16
+        case pin_ascii_4_64
+        case pin_digits_only
+        case pin_ascii_only
+        case pin_wrong_length
+        case pin_attempt_notice
+        case pin_signature_notice
+        case pin_save_mac
+        case pin_save_mac_help
+        case pin_mpass_notice
+        case token_pin_remember
+        case token_pin_unverified
         case token_signing_certificates
         case token_choose_certificate
         case token_epass_pin_hint
+        case token_epass_pin_label
         case token_epass_pin_description
         case token_safenet_pin_hint
+        case token_safenet_pin_label
         case token_safenet_pin_description
         case token_safenet_signature_pin_hint
+        case token_safenet_signature_pin_label
         case token_safenet_signature_pin_description
         case token_safenet_signature_pin_single
+        case token_mpass_mobile_unsupported
         case token_safenet_client_title
         case token_safenet_client_detail
+        case token_safenet_mpass_title
+        case token_safenet_mpass_detail
+        case token_safenet_mpass_approval
+        case token_mpass_sac_pin_label
+        case token_mpass_sac_pin_hint
+        case token_safenet_mpass_pin_context
+        case token_mpass_unavailable
+        case token_mpass_authentication_failed
+        case token_mpass_outcome_unknown
+        case token_mpass_invalid_signature
         case token_safenet_client_pin_hint
         case token_safenet_client_pin_description
         case token_cryptomate_client_title
@@ -1055,12 +1103,106 @@ enum L10n {
         case home_card_saved
         case home_card_insert
         case card_saved_pin_on_device
+        case settings_cards_tokens
+        case settings_connected
+        case settings_connected_hint
+        case settings_saved_ids
+        case settings_add_id
+        case settings_saved_ids_hint
+        case settings_insert_id
+        case settings_usb_detected
+        case settings_view_token
+        case token_options
+        case token_details
+        case token_reread
+        case token_help_heading
+        case token_download_safenet
+        case token_download_cryptomate
+        case sidebar_connected_count
+        case sidebar_source_usb
+        case sidebar_ready
+        case token_pin_scope_native
+        case token_pin_scope_client
+        case token_device_options
+        case token_connected_devices_title
+        case token_connected_devices_empty
+        case token_pin_not_checked
+        case token_change_pin
+        case pin_new_with_puk_stub
+        case token_save_pin
+        case token_delete_saved_pin
+        case token_pin_help
+        case pin_show
+        case pin_hide
+        case token_pin_saved
+        case token_connected
+        case token_connect_to_change
+        case token_signature_pin_fixed
+        case token_attempts_up_to
+        case token_attempts_low
+        case token_change_note
+        case token_change_current
+        case token_change_new
+        case token_change_repeat
+        case pin_rule_length_token
+        case pin_rule_length_card
+        case pin_rule_different
+        case pin_rule_match
+        case pin_rule_met
+        case pin_rule_unmet
+        case token_change_step_card
+        case token_change_step_status
+        case token_change_step_changing
+        case token_change_wrong
+        case token_change_blocked
+        case token_change_blocked_help
+        case token_change_unknown
+        case token_change_postcheck
+        case token_change_refused
+        case token_change_not_sent
+        case token_change_other_token
+        case token_change_status_unreadable
+        case token_change_unsupported
+        case token_change_check_fields
+        case token_change_removal_failed
+        case token_change_saved_removed
+        case token_change_save_new
+        case token_change_new_saved
+        case pin_storage_line
+        case token_details_disclosure
+        case computer_token_ready
+        case computer_token_ready_any
+        case computer_token_section
+        case computer_token_use
+        case token_change_pin_detail
+        case saved_pin_change
+        case saved_pin_change_detail
+        case file_signatures_existing
+        case file_signed_by_you
+        case file_signatures_all
+        case timestamp_failed
+        case offline_help_action
+        case offline_help_title
+        case offline_help_why
+        case offline_help_how
+        case browser_service_off_title
+        case browser_service_off_body
+        case browser_start
     }
+    #if DEBUG
+    private final class BundleMarker {}
+    /// The screen tests compile these sources into a test bundle, whose main bundle is the test runner.
+    private static let resources = ProcessInfo.processInfo.environment["MSIGN_QA_NO_HARDWARE"] == "1"
+        && Bundle.main.path(forResource: "ro", ofType: "lproj") == nil ? Bundle(for: BundleMarker.self) : .main
+    #else
+    private static let resources = Bundle.main
+    #endif
+
     static func text(_ key: Key, _ arguments: CVarArg...) -> String {
         let preference = AppPreferencesStore.defaults.string(forKey: "appLanguage") ?? "system"
         let language = preference == "system" ? Locale.preferredLanguages.first : preference
         let code = language.map { String($0.prefix(2)) } ?? "ro"
-        let bundle = Bundle.main.path(forResource: code, ofType: "lproj").flatMap(Bundle.init(path:)) ?? .main
+        let bundle = resources.path(forResource: code, ofType: "lproj").flatMap(Bundle.init(path:)) ?? .main
         let template = bundle.localizedString(forKey: key.rawValue, value: nil, table: nil)
         return arguments.isEmpty ? template : String(format: template, locale: Locale(identifier: code), arguments: arguments)
     }

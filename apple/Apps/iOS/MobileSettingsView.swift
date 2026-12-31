@@ -63,6 +63,8 @@ struct MobileSettingsView: View {
                     NavigationLink { SavedCardPINsView() } label: {
                         Label(L10n.text(.card_saved_identities_title), systemImage: "person.text.rectangle")
                     }.accessibilityIdentifier("card.savedPINs")
+                    NavigationLink { USBTokenSettingsView() } label: { USBTokenSettingsLabel() }
+                        .accessibilityIdentifier("settings.tokens")
                     #if DEBUG && targetEnvironment(simulator)
                     if model.identitySample != nil && !model.demoMode {
                         setting(.identity, title: .identity_title, icon: "person.crop.rectangle.stack", id: "settings.identity")
@@ -73,7 +75,7 @@ struct MobileSettingsView: View {
                     }
                     setting(.help, title: .nfc_how_it_works, icon: "questionmark.circle", id: "settings.help")
                 } header: {
-                    Text(L10n.text(.settings_signing))
+                    Text(L10n.text(.settings_card_reader))
                 } footer: {
                     if model.nfcAvailable && !model.demoMode { Text(L10n.text(.signing_shared_hint)) }
                 }
@@ -116,7 +118,7 @@ struct MobileSettingsView: View {
                 if model.isScreenshotCapture,
                    let raw = ProcessInfo.processInfo.environment["MSIGN_CAPTURE_SHEET"],
                    let sheet = MobileSettingsDestination(rawValue: raw),
-                   [.details, .pins, .identity, .cards, .help].contains(sheet) {
+                   [.details, .pins, .identity, .cards, .tokens, .help].contains(sheet) {
                     if sheet == .cards || sheet == .details { model.selectSigningMethod(.reader) }
                     presentedSetting = sheet
                 }
@@ -124,9 +126,16 @@ struct MobileSettingsView: View {
             #endif
     }
 
-    private func setting(_ destination: MobileSettingsDestination, title: L10n.Key, icon: String, id: String) -> some View {
+    private func setting(_ destination: MobileSettingsDestination, title: L10n.Key, detail: L10n.Key? = nil,
+                         icon: String, id: String) -> some View {
         Button { presentedSetting = destination } label: {
-            Label { Text(L10n.text(title)).foregroundStyle(.primary) }
+            Label {
+                VStack(alignment: .leading, spacing: 3) {
+                    // A button's tint would otherwise turn hierarchical styles blue.
+                    Text(L10n.text(title)).foregroundStyle(Color.primary)
+                    if let detail { Text(L10n.text(detail)).font(.caption).foregroundStyle(Color.secondary) }
+                }
+            }
                 icon: { Image(systemName: icon).foregroundStyle(Theme.brand) }
                 .frame(maxWidth: .infinity, alignment: .leading).contentShape(Rectangle())
         }.accessibilityIdentifier(id)
@@ -134,7 +143,7 @@ struct MobileSettingsView: View {
 }
 
 enum MobileSettingsDestination: String, Identifiable {
-    case identity, cards, details, pins, computer, help, about
+    case identity, cards, details, pins, tokens, computer, help, about
     var id: String { rawValue }
 }
 
@@ -152,6 +161,7 @@ struct MobileSettingsSheet: View {
                 case .cards: CardScreen()
                 case .details: CardScreen(detailsOnly: true)
                 case .pins: SavedCardPINsView()
+                case .tokens: USBTokenSettingsView()
                 case .computer: ComputerSigningScreen()
                 case .help: SigningHelpPage()
                 case .about: AboutContent()

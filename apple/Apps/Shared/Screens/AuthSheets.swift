@@ -3,15 +3,22 @@ import SwiftUI
 import UIKit
 #endif
 
-/// The eID uses digit boxes. USB tokens need an unmodified password and manual entry.
+/// The eID uses digit boxes. USB tokens keep their original password and PIN role.
 struct PinEntryView: View {
     let request: PinRequest
     let onSubmit: (String, Bool) -> Void
     let onCancel: () -> Void
 
     @State private var pin = L10n.text(.ui_)
-    @State private var remember = true
+    @State private var remember: Bool
     @State private var documentsExpanded = false
+    @State private var shown = false
+    init(request: PinRequest, onSubmit: @escaping (String, Bool) -> Void, onCancel: @escaping () -> Void) {
+        self.request = request
+        self.onSubmit = onSubmit
+        self.onCancel = onCancel
+        _remember = State(initialValue: request.savePINSelectedByDefault)
+    }
     #if os(iOS)
     @Environment(\.verticalSizeClass) private var verticalSizeClass
     #endif
@@ -27,86 +34,35 @@ struct PinEntryView: View {
     private var valid: Bool { request.accepts(pin) }
 
     var body: some View {
-        ScrollView {
-            VStack(spacing: shortViewport ? 8 : Theme.Space.l) {
-                if !shortViewport { Image(systemName: "lock.fill").font(.system(size: 28)).foregroundStyle(Theme.brand) }
-                if shortViewport {
-                    HStack {
-                        Text(L10n.text(request.isUSBToken ? .ui_pin : .ui_qscd_pin)).font(.headline)
-                        Text(L10n.text(.ui_for_value, request.holder)).foregroundStyle(.secondary)
-                    }.font(.subheadline)
-                } else {
-                    VStack(spacing: 4) {
-                        Text(L10n.text(request.isUSBToken ? .ui_pin : .ui_qscd_pin)).font(.title3.weight(.semibold))
-                        Text(L10n.text(.ui_for_value, request.holder)).foregroundStyle(.secondary)
-                    }
-                }
-                if let origin = request.origin {
-                    Text(verbatim: origin)
-                        .font(.subheadline.weight(.semibold))
-                        .fixedSize(horizontal: false, vertical: true)
-                        .accessibilityIdentifier("pin.origin")
-                }
-                if !request.documentNames.isEmpty {
-                    VStack(alignment: .center, spacing: 6) {
-                        if shortViewport {
-                            Button { documentsExpanded.toggle() } label: {
-                                Label(L10n.text(.ui_pin_documents_selected_count, request.documentNames.count),
-                                      systemImage: documentsExpanded ? "chevron.up" : "chevron.down")
-                            }
-                            .nativeButtonStyle(.automatic)
-                        } else {
-                            Text(L10n.text(.ui_pin_documents_selected_count, request.documentNames.count))
-                                .font(.subheadline.weight(.semibold))
-                        }
-                        if !shortViewport || documentsExpanded {
-                            ScrollView {
-                                VStack(alignment: .center, spacing: 4) {
-                                    ForEach(Array(request.documentNames.enumerated()), id: \.offset) { _, name in
-                                        Label(name, systemImage: "doc").lineLimit(2).truncationMode(.middle)
-                                    }
-                                }
-                                .frame(maxWidth: .infinity, alignment: .center)
-                            }
-                            // A batch can contain more rows than fit in the sheet.  The count
-                            // remains visible and the scroll indicator makes the rest explicit.
-                            .frame(maxHeight: min(132, CGFloat(request.documentNames.count) * 32))
-                            .scrollIndicators(.visible)
-                        }
-                    }
-                    .font(.caption)
-                }
-                if let kind = request.tokenPIN {
-                    tokenPIN(kind)
-                } else {
-                    cardPIN
-                }
-
-                if request.canRemember {
-                    Toggle(isOn: $remember) {
-                        Text(L10n.text(.ui_remember_pin_touch_id_face_id))
-                            .fixedSize(horizontal: false, vertical: true)
-                            .multilineTextAlignment(.leading)
-                    }
-                }
-                if let left = request.attemptsLeft {
-                    Label(L10n.text(.ui_attempts_left_count, left), systemImage: "exclamationmark.triangle.fill")
-                        .foregroundStyle(left <= 2 ? Theme.warning : .secondary)
-                        .font(.subheadline)
-                }
-                #if os(macOS)
-                actions
-                #endif
+        #if os(macOS)
+        VStack(alignment: .leading, spacing: 0) {
+            // Only scroll the context if a long identity, URL or batch exceeds the available space.
+            // Keep a single secure field and the action row mounted as input changes.
+            ViewThatFits(in: .vertical) {
+                context.fixedSize(horizontal: false, vertical: true)
+                ScrollView { context }
             }
-            .multilineTextAlignment(.center)
-            .padding(shortViewport ? 12 : Theme.Space.xl)
+            .frame(maxHeight: 238, alignment: .topLeading)
+            .fixedSize(horizontal: false, vertical: true)
+            entry.padding(.top, 18)
+            Divider().padding(.top, 18)
+            actions.padding(.top, 14)
+        }
+        .padding(.horizontal, 24).padding(.top, 18).padding(.bottom, 18)
+        .frame(width: 440)
+        .fixedSize(horizontal: false, vertical: true)
+        .onAppear { focused = true }
+        #else
+        ScrollView {
+            VStack(alignment: .leading, spacing: shortViewport ? 10 : 20) {
+                context
+                entry
+            }
+            .padding(shortViewport ? 12 : 20)
             .frame(maxWidth: 480)
             .frame(maxWidth: .infinity)
         }
         .scrollBounceBehavior(.basedOnSize)
-        #if os(macOS)
-        .frame(minWidth: 340, idealHeight: 440)
-        #else
         .scrollDismissesKeyboard(.interactively)
         .safeAreaInset(edge: .bottom, spacing: 0) {
             actions
@@ -117,30 +73,144 @@ struct PinEntryView: View {
                 .frame(maxWidth: .infinity)
                 .background(.bar)
         }
-        #endif
         .onAppear { focused = true }
+        #endif
+    }
+
+    private var context: some View {
+        VStack(alignment: .leading, spacing: shortViewport ? 8 : 14) {
+            PINIdentityHeader(holder: request.holder, identity: request.identity, compact: shortViewport,
+                              family: request.tokenPIN?.family)
+            if let origin = request.origin {
+                Label {
+                    Text(verbatim: origin).font(.subheadline.weight(.semibold))
+                        .fixedSize(horizontal: false, vertical: true)
+                        .accessibilityIdentifier("pin.origin")
+                } icon: {
+                    Image(systemName: "globe").foregroundStyle(Theme.brand)
+                }
+                if request.usesIDPrimeMPassProvider {
+                    Text(L10n.text(.token_safenet_mpass_pin_context))
+                        .font(.caption.weight(.semibold))
+                        .accessibilityIdentifier("pin.safeNetMPassProvider")
+                }
+            }
+            if !request.documentNames.isEmpty { documents }
+        }
+        .frame(maxWidth: .infinity, alignment: .leading)
+    }
+
+    private var documents: some View {
+        VStack(alignment: .leading, spacing: 8) {
+            if shortViewport {
+                Button { documentsExpanded.toggle() } label: {
+                    Label(L10n.text(.ui_pin_documents_selected_count, request.documentNames.count),
+                          systemImage: documentsExpanded ? "chevron.up" : "chevron.down")
+                }
+                .nativeButtonStyle(.automatic)
+            } else if request.documentNames.count > 1 {
+                Text(L10n.text(.ui_pin_documents_selected_count, request.documentNames.count))
+                    .font(.subheadline.weight(.semibold))
+            }
+            if !shortViewport || documentsExpanded {
+                if request.documentNames.count == 1, let name = request.documentNames.first {
+                    documentRow(name)
+                } else {
+                    ScrollView {
+                        VStack(alignment: .leading, spacing: 6) {
+                            ForEach(Array(request.documentNames.enumerated()), id: \.offset) { _, name in
+                                documentRow(name)
+                            }
+                        }.frame(maxWidth: .infinity, alignment: .leading)
+                    }
+                    .frame(height: min(100, CGFloat(request.documentNames.count) * 28))
+                    .scrollIndicators(.visible)
+                }
+            }
+        }
+        .padding(.horizontal, 12).padding(.vertical, 10)
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .background(.primary.opacity(0.045), in: RoundedRectangle(cornerRadius: Theme.Radius.control))
+    }
+
+    private func documentRow(_ name: String) -> some View {
+        HStack(spacing: 8) {
+            Image(systemName: "doc.text").foregroundStyle(.secondary).accessibilityHidden(true)
+            Text(verbatim: name).lineLimit(2).truncationMode(.middle)
+                .fixedSize(horizontal: false, vertical: true)
+                .help(Text(verbatim: name))
+        }
+    }
+
+    private var entry: some View {
+        VStack(alignment: .leading, spacing: 12) {
+            if let kind = request.tokenPIN {
+                tokenPIN(kind)
+            } else {
+                PINFieldHeading(title: .ui_qscd_pin, format: .card_pin_format)
+                HStack { Spacer(); PINShowButton(shown: $shown) }.padding(.vertical, -6)
+                cardPIN.frame(maxWidth: .infinity)
+                if cardFormatError {
+                    Label(L10n.text(.card_pin_format), systemImage: "exclamationmark.circle.fill")
+                        .font(.callout).foregroundStyle(Theme.danger)
+                }
+            }
+            if let left = request.attemptsLeft {
+                Label(L10n.text(.ui_attempts_left_count, left), systemImage: "exclamationmark.triangle.fill")
+                    .foregroundStyle(left <= 2 ? Theme.warning : .secondary)
+                    .font(.subheadline.weight(.medium))
+            }
+            if request.canRemember {
+                Toggle(isOn: $remember) {
+                    VStack(alignment: .leading, spacing: 2) {
+                        Text(L10n.text(.token_pin_remember))
+                        #if os(macOS)
+                        Text(L10n.text(.pin_save_mac_help)).font(.caption).foregroundStyle(.secondary)
+                        #else
+                        Text(L10n.text(.pin_storage_line)).font(.caption).foregroundStyle(.secondary)
+                        #endif
+                    }
+                    .fixedSize(horizontal: false, vertical: true)
+                }
+                .accessibilityIdentifier("pin.remember")
+            }
+        }
     }
 
     private func tokenPIN(_ kind: USBTokenPIN) -> some View {
-        VStack(spacing: 8) {
-            // Never truncate or filter a pasted password into a different, valid PIN.
-            SecureField(L10n.text(kind.hint), text: $pin)
+        let title = request.usesIDPrimeMPassProvider ? L10n.Key.token_mpass_sac_pin_label : kind.entryLabel
+        let instructions = request.usesIDPrimeMPassProvider ? L10n.Key.token_mpass_sac_pin_hint : kind.instructions
+        let error = kind.formatError(pin, editing: focused)
+        let notice: L10n.Key = request.usesIDPrimeMPassProvider ? .pin_mpass_notice :
+            kind == .safeNetSignature ? .pin_signature_notice : .pin_attempt_notice
+        return VStack(alignment: .leading, spacing: 8) {
+            PINFieldHeading(title: request.usesIDPrimeMPassProvider ? .ui_pin : title, format: kind.formatLabel)
+            // Keep paste and editing native. Never normalize a credential. It is visible only on request.
+            RevealablePINField(text: $pin, shown: shown)
                 .focused($focused)
-                #if os(iOS)
-                .keyboardType(kind == .ePass2003 ? .asciiCapable : .asciiCapableNumberPad)
-                .textInputAutocapitalization(.never)
-                .autocorrectionDisabled()
-                #endif
-                .textFieldStyle(.roundedBorder)
-                .controlSize(.large)
-                .frame(maxWidth: 376)
+                .signingPINField(kind: kind, focused: focused, invalid: error != nil)
+                .contentShape(Rectangle())
+                .onTapGesture { focused = true }
+                .accessibilityLabel(L10n.text(title))
                 .accessibilityIdentifier("pin.input")
+                .accessibilityHint(L10n.text(error ?? instructions))
                 .onSubmit { submit() }
-            Text(L10n.text(kind.instructions))
-                .font(.callout)
-                .foregroundStyle(.secondary)
-                .fixedSize(horizontal: false, vertical: true)
+            HStack(alignment: .firstTextBaseline, spacing: 6) {
+                if error != nil {
+                    Image(systemName: "exclamationmark.circle.fill").accessibilityHidden(true)
+                }
+                Text(L10n.text(error ?? notice)).fixedSize(horizontal: false, vertical: true)
+                Spacer(minLength: 8)
+                PINShowButton(shown: $shown)
+            }
+            .font(.callout)
+            .foregroundStyle(error != nil ? Theme.danger : Color.secondary)
+
         }
+    }
+
+    private var cardFormatError: Bool {
+        !pin.isEmpty && !valid && (!focused || pin.utf8.count > 8 || !pin.utf8.allSatisfy { (48...57).contains($0) })
     }
 
     private var cardPIN: some View {
@@ -156,16 +226,21 @@ struct PinEntryView: View {
                 .foregroundStyle(.clear)
                 .tint(.clear)
                 .frame(maxWidth: 376, minHeight: 48, maxHeight: 48)
-                .accessibilityLabel(L10n.text(.ui_pin))
+                .accessibilityLabel(L10n.text(.ui_qscd_pin))
+                .accessibilityHint(L10n.text(.card_pin_format))
                 .accessibilityIdentifier("pin.input")
-                .onChange(of: pin) { _, value in pin = String(value.filter(\.isNumber).prefix(8)) }
                 .onSubmit { submit() }
             HStack(spacing: 6) {
                 ForEach(0..<8, id: \.self) { i in
                     RoundedRectangle(cornerRadius: 6)
-                        .strokeBorder(i == pin.count && focused ? Theme.brand : .secondary.opacity(0.4), lineWidth: 1.5)
+                        .strokeBorder(cardFormatError ? Theme.danger : i == pin.count && focused ? Theme.brand : .secondary.opacity(0.4), lineWidth: 1.5)
                         .frame(maxWidth: 40, minHeight: 48, maxHeight: 48)
-                        .overlay { if i < pin.count { Circle().frame(width: 8, height: 8) } }
+                        .overlay {
+                            if i < pin.count {
+                                if shown { Text(verbatim: String(Array(pin)[i])).font(.title3.monospacedDigit()).accessibilityHidden(true) }
+                                else { Circle().frame(width: 8, height: 8) }
+                            }
+                        }
                 }
             }
             .frame(maxWidth: 376)
@@ -176,12 +251,17 @@ struct PinEntryView: View {
     }
 
     private var actions: some View {
-        HStack {
+        HStack(spacing: 10) {
+            #if os(macOS)
+            Spacer()
+            #endif
             Button(L10n.text(.ui_cancel), role: .cancel) { focused = false; onCancel() }
                 .nativeButtonStyle(.automatic)
                 .keyboardShortcut(.cancelAction)
                 .accessibilityIdentifier("pin.cancel")
+            #if os(iOS)
             Spacer()
+            #endif
             Button(L10n.text(.ui_sign)) { submit() }
                 .nativeButtonStyle(.prominent)
                 .keyboardShortcut(.defaultAction)
@@ -193,7 +273,160 @@ struct PinEntryView: View {
     private func submit() {
         guard valid else { return }
         focused = false
+        shown = false
         onSubmit(pin, remember && request.canRemember)
+    }
+}
+
+struct PINIdentityHeader: View {
+    let holder: String
+    let identity: PINPromptIdentity?
+    var compact = false
+    var family: SavedTokenIdentityStore.Entry.Family? = nil
+
+    var body: some View {
+        HStack(alignment: .top, spacing: 12) {
+            if let family, !compact {
+                TokenDeviceArtwork(family: family)
+            } else if !compact {
+                Image(systemName: "person.text.rectangle")
+                    .font(.system(size: 20, weight: .medium))
+                    .foregroundStyle(Theme.brand)
+                    .frame(width: 42, height: 42)
+                    .background(Theme.brandSoft, in: RoundedRectangle(cornerRadius: 11))
+                    .accessibilityHidden(true)
+            }
+            VStack(alignment: .leading, spacing: 4) {
+                if let family { Text(verbatim: family.productName).font(.caption.weight(.semibold)).foregroundStyle(.secondary) }
+                Text(verbatim: identity?.holder ?? holder)
+                    .font(.title3.weight(.semibold))
+                if let identity {
+                    if let organization = identity.organization { Text(verbatim: organization) }
+                    ViewThatFits(in: .horizontal) {
+                        HStack(spacing: 8) {
+                            Text(verbatim: identity.expiry)
+                            Text(verbatim: "·").accessibilityHidden(true)
+                            Text(verbatim: identity.fingerprint).monospaced()
+                        }.fixedSize()
+                        VStack(alignment: .leading, spacing: 2) {
+                            Text(verbatim: identity.expiry)
+                            Text(verbatim: identity.fingerprint).monospaced()
+                        }
+                    }
+                    .font(.caption).foregroundStyle(.secondary)
+                }
+            }
+            .fixedSize(horizontal: false, vertical: true)
+            .accessibilityElement(children: .combine)
+        }
+    }
+}
+
+struct PINFieldHeading: View {
+    let title: L10n.Key
+    let format: L10n.Key
+    var body: some View {
+        ViewThatFits(in: .horizontal) {
+            HStack(alignment: .firstTextBaseline) {
+                Text(L10n.text(title)).font(.headline).fixedSize()
+                Spacer(minLength: 8)
+                Text(L10n.text(format)).font(.subheadline).foregroundStyle(.secondary).fixedSize()
+            }
+            VStack(alignment: .leading, spacing: 2) {
+                Text(L10n.text(title)).font(.headline)
+                Text(L10n.text(format)).font(.subheadline).foregroundStyle(.secondary)
+            }
+        }
+        .accessibilityHidden(true) // The secure control announces its own role and format.
+    }
+}
+
+extension View {
+    func signingPINField(kind: USBTokenPIN?, focused: Bool, invalid: Bool) -> some View {
+        let color: Color = invalid ? Theme.danger : focused ? Theme.brand : .secondary.opacity(0.45)
+        let shape = RoundedRectangle(cornerRadius: Theme.Radius.control, style: .continuous)
+        return self
+            #if os(iOS)
+            .keyboardType(kind == .ePass2003 ? .asciiCapable : .asciiCapableNumberPad)
+            .textInputAutocapitalization(.never)
+            .autocorrectionDisabled()
+            #endif
+            .textFieldStyle(.plain)
+            .focusEffectDisabled()
+            .font(.system(.title3, design: .monospaced))
+            .multilineTextAlignment(.leading)
+            .padding(.leading, 38).padding(.trailing, 12)
+            .frame(maxWidth: .infinity, minHeight: 44)
+            .background(Theme.surfaceRaised, in: shape)
+            .overlay(alignment: .leading) {
+                Image(systemName: "lock.fill").foregroundStyle(focused ? Theme.brand : Color.secondary)
+                    .padding(.leading, 14).accessibilityHidden(true).allowsHitTesting(false)
+            }
+            .overlay { shape.strokeBorder(color, lineWidth: focused || invalid ? 1.8 : 1).allowsHitTesting(false) }
+            .privacySensitive()
+    }
+}
+
+enum PINSaveField: Hashable { case pin, confirmation }
+
+/// The owner can check the identity and confirm the value before placing it in the vault.
+/// This form never tests a PIN against the token.
+struct PINSaveFields: View {
+    let kind: USBTokenPIN?
+    @Binding var pin: String
+    @Binding var confirmation: String
+    @Binding var saveFailed: Bool
+    let validPIN: Bool
+    var focus: FocusState<PINSaveField?>.Binding
+    let save: () -> Void
+    @State private var shown = false
+
+    private var inputError: L10n.Key? {
+        if let kind { return kind.formatError(pin, editing: focus.wrappedValue == .pin) }
+        return !pin.isEmpty && !validPIN && (pin.count >= 4 || focus.wrappedValue != .pin) ? .card_pin_format : nil
+    }
+
+    private var mismatch: Bool {
+        validPIN && !confirmation.isEmpty && confirmation != pin &&
+            (confirmation.utf8.count >= pin.utf8.count || focus.wrappedValue != .confirmation)
+    }
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 8) {
+            PINFieldHeading(title: kind?.entryLabel ?? .ui_pin, format: kind?.formatLabel ?? .card_pin_format)
+            RevealablePINField(text: $pin, shown: shown)
+                .focused(focus, equals: .pin)
+                .signingPINField(kind: kind, focused: focus.wrappedValue == .pin, invalid: inputError != nil)
+                .contentShape(Rectangle())
+                .onTapGesture { focus.wrappedValue = .pin }
+                .accessibilityLabel(L10n.text(kind?.entryLabel ?? .ui_pin))
+                .accessibilityHint(L10n.text(kind?.formatLabel ?? .card_pin_format))
+                .accessibilityIdentifier("card.pin.input")
+                .submitLabel(.next)
+                .onSubmit { if validPIN { focus.wrappedValue = .confirmation } }
+                .onChange(of: pin) { _, value in
+                    confirmation = ""
+                    if !value.isEmpty { saveFailed = false }
+                }
+            HStack {
+                Text(L10n.text(.card_pin_confirm)).font(.headline).accessibilityHidden(true)
+                Spacer(minLength: 8)
+                PINShowButton(shown: $shown)
+            }.padding(.top, 4)
+            RevealablePINField(text: $confirmation, shown: shown)
+                .focused(focus, equals: .confirmation)
+                .signingPINField(kind: kind, focused: focus.wrappedValue == .confirmation, invalid: mismatch)
+                .contentShape(Rectangle())
+                .onTapGesture { focus.wrappedValue = .confirmation }
+                .accessibilityLabel(L10n.text(.card_pin_confirm))
+                .accessibilityIdentifier("card.pin.confirm")
+                .onSubmit { save() }
+            if let message = saveFailed ? L10n.Key.card_pin_save_failed : inputError ?? (mismatch ? .card_pin_mismatch : nil) {
+                Label(L10n.text(message), systemImage: "exclamationmark.triangle.fill")
+                    .foregroundStyle(Theme.danger).font(.callout)
+                    .fixedSize(horizontal: false, vertical: true)
+            }
+        }
     }
 }
 
@@ -264,6 +497,11 @@ struct ConsentView: View {
                         Label(signatureLabels(format), systemImage: "signature")
                     }
                     Label(L10n.text(.ui_value_mdqsign, consent.holder), systemImage: "person.text.rectangle")
+                    if consent.request.usesIDPrimeMPassProvider {
+                        Label(L10n.text(.token_safenet_mpass_approval), systemImage: "lock.shield")
+                            .fixedSize(horizontal: false, vertical: true)
+                            .accessibilityIdentifier("consent.safeNetMPassProvider")
+                    }
                     if consent.request.remoteCard {
                         Label(L10n.text(.phone_pin_on_phone), systemImage: "iphone")
                     }

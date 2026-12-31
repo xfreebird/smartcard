@@ -86,7 +86,8 @@ class BrowserAndLayoutUiTest : AppUiTest() {
         launch("one", "browser").use {
             awaitTag("browser.authentication")
             drawAll()
-            assertTrue(shows(string(R.string.browser_service)))
+            assertTrue(shows(string(R.string.browser_service_off_title)))
+            assertFalse("one control starts it", showsTag("browser.service"))
             clickTag("browser.authentication")
             awaitTag("browser.method.reader")
             drawAll()
@@ -358,7 +359,8 @@ class BrowserAndLayoutUiTest : AppUiTest() {
     fun serviceSwitchExplainsCertificateAccessAndCanBeCancelledOnSmallScreens() {
         RuntimeEnvironment.setFontScale(1.3f)
         launch("one", "browser").use {
-            clickTag("browser.service")
+            assertTrue(shows(string(R.string.browser_service_off_body)))
+            clickTag("browser.serviceOff.start")
             awaitText(string(R.string.browser_service_disclosure))
             tag("browser.start").assertIsDisplayed()
             assertFalse(showsTag("browser.startAndOpen"))
@@ -423,6 +425,94 @@ class BrowserAndLayoutUiTest : AppUiTest() {
             }
         } finally {
             ready.value = false
+        }
+    }
+
+    /** The Browser tab as it is while the service runs; the fixture never starts a real one. */
+    private fun withServiceOn(external: Boolean = true, test: (androidx.test.core.app.ActivityScenario<md.moldsign.app.MainActivity>) -> Unit) {
+        @Suppress("UNCHECKED_CAST")
+        val running = BridgeService::class.java.getDeclaredField("_running").let {
+            it.isAccessible = true
+            it.get(null) as MutableStateFlow<Boolean>
+        }
+        app.getSharedPreferences("browser-launcher", 0).edit().putBoolean("external", external).commit()
+        running.value = true
+        try {
+            launch("one", "browser").use {
+                awaitTag("browser.address")
+                while (shadowOf(app).nextStartedActivity != null) { /* drain the fixture launch */ }
+                test(it)
+            }
+        } finally {
+            running.value = false
+        }
+    }
+
+    private val notifications get() = app.getSystemService(android.app.NotificationManager::class.java)
+    private fun allowNotifications() = shadowOf(app).grantPermissions(Manifest.permission.POST_NOTIFICATIONS)
+
+    private fun returnToTheApp(scenario: androidx.test.core.app.ActivityScenario<md.moldsign.app.MainActivity>) {
+        scenario.moveToState(androidx.lifecycle.Lifecycle.State.STARTED)
+        scenario.moveToState(androidx.lifecycle.Lifecycle.State.RESUMED)
+        settle()
+    }
+
+    @Test fun aDeniedNotificationPermissionIsAskedForAndTheNoticeLeavesOnReturn() {
+        shadowOf(app).denyPermissions(Manifest.permission.POST_NOTIFICATIONS)
+        withServiceOn { scenario ->
+            awaitTag("browser.notificationsOff")
+            assertTrue(shows(string(R.string.browser_notifications_off_body)))
+            drawAll()
+            clickTag("browser.notificationsOff.turnOn")
+            settle()
+            scenario.onActivity {
+                assertEquals(listOf(Manifest.permission.POST_NOTIFICATIONS),
+                    shadowOf(it).lastRequestedPermission?.requestedPermissions?.toList())
+            }
+            allowNotifications()
+            returnToTheApp(scenario)
+            assertFalse(showsTag("browser.notificationsOff"))
+        }
+    }
+
+    @Test fun notificationsOffForTheAppOpenItsSettings() {
+        allowNotifications()
+        shadowOf(notifications).setNotificationsEnabled(false)
+        withServiceOn { scenario ->
+            clickTag("browser.notificationsOff.turnOn")
+            val opened = shadowOf(app).nextStartedActivity
+            assertEquals(android.provider.Settings.ACTION_APP_NOTIFICATION_SETTINGS, opened.action)
+            assertEquals(app.packageName, opened.getStringExtra(android.provider.Settings.EXTRA_APP_PACKAGE))
+            shadowOf(notifications).setNotificationsEnabled(true)
+            returnToTheApp(scenario)
+            assertFalse(showsTag("browser.notificationsOff"))
+        }
+    }
+
+    @Test fun aBlockedRequestChannelOpensThatChannelsSettings() {
+        allowNotifications()
+        notifications.createNotificationChannel(android.app.NotificationChannel("bridge_consent", "requests",
+            android.app.NotificationManager.IMPORTANCE_NONE))
+        withServiceOn {
+            clickTag("browser.notificationsOff.turnOn")
+            val opened = shadowOf(app).nextStartedActivity
+            assertEquals(android.provider.Settings.ACTION_CHANNEL_NOTIFICATION_SETTINGS, opened.action)
+            assertEquals("bridge_consent", opened.getStringExtra(android.provider.Settings.EXTRA_CHANNEL_ID))
+        }
+    }
+
+    @Test fun theNotificationNoticeStaysAwayWhenNothingWouldBeMissed() {
+        allowNotifications()
+        withServiceOn { assertFalse("notifications are on", showsTag("browser.notificationsOff")) }
+        shadowOf(notifications).setNotificationsEnabled(false)
+        withServiceOn(external = false) {
+            assertFalse("the in-app browser asks on screen", showsTag("browser.notificationsOff"))
+            clickTag("browser.external")
+            awaitTag("browser.notificationsOff")
+        }
+        launch("one", "browser").use {
+            awaitTag("browser.serviceOff")
+            assertFalse("the service is off", showsTag("browser.notificationsOff"))
         }
     }
 

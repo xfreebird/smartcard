@@ -60,10 +60,63 @@ validation reports a valid, intact, trusted signing chain; this does not establi
 | Kotlin ePass2003 tests | 27 passed |
 | Windows net461 Framework smoke | x86 and x64 builds and execution passed on Windows 11/.NET 4.8. |
 
-This establishes the tested single-container AES desktop PDF path. It does not establish native
+The original run establishes the tested single-container AES desktop PDF path. It does not establish native
 Windows 7/8 execution, Linux x86-64 distribution execution, mobile USB acceptance, other token
-generations, hardware multi-certificate selection, XAdES/digest signing, GUI or portal behavior.
+generations, hardware multi-certificate selection or other untested formats/platforms. The later Mac
+browser acceptance below establishes that additional recorded path only.
 The contributor's earlier macOS TDEA evidence remains documented separately in
 [the protocol guide](../epass2003.md), with credit to [asimionese](https://github.com/asimionese).
 
 The published 0.2.27 downloads have not been replaced. The corrected implementation requires a new build/release.
+
+## Native eSemnBun MPass acceptance
+
+The same physical AES token subsequently completed a genuine production MPass **Semnătura
+electronică** login through the macOS eSemnBun Debug 0.2.28 (1) candidate. The app executable's
+SHA-256 was `823a2d549ef79c66ce1d49e6cf0a9a43c1b6ea60f410fce791db87bc0e037710`.
+
+The normal portal certificate list displayed the expected identity and fingerprint. eSemnBun required
+fresh native approval showing the MPass origin, selected identity and document summary, then one
+manual ePass2003 PIN submission. The unchanged portal SHA-1, Embedded XAdES-T operation completed,
+and the browser reached the expected authenticated profile. Sign-out returned to the public login
+page. No account change, PIN change, automatic retry or saved-PIN lookup occurred.
+
+The candidate used isolated preferences and the development Keychain namespace. This proves the
+recorded Mac native browser path, not protected PIN saving/reuse, mobile login or live browser
+acceptance on Windows/Linux. Holder/profile data, certificate material, challenge and session values
+remain outside committed evidence. See the [cross-token web-login report](token-web-login-acceptance-plan-2026-12-29.md).
+
+## Official MoldSign provider discovery
+
+With only the ePass2003 passed through to Windows 11 ARM64, the installed MoldSign
+Server 2.4.14 listed one FEITIAN identity through its local certificate endpoint.
+The certificate matched the exact DER from the independent Mac read. The server
+reported a trusted certificate and a private key. The FEITIAN provider's
+Authenticode signature was valid. This check requested no PIN and performed no
+login, signing operation or PIN change.
+
+The owner saw only SafeNet in the Mac MoldSign Server 2.4.12 card list when both
+devices were connected. The Mac FEITIAN module's public slot list did not supply
+a unique reader binding. This difference does not affect the independent native
+Mac ePass2003 login result above.
+
+## Holder change and post-change acceptance
+
+With only the selected ePass2003 in the Windows 11 guest, the owner changed its
+user PIN once in MoldSign Server 2.4.14. The signed FEITIAN provider exposed
+one exact reader. Its public change-required flag was set before the operation
+and clear after the success dialog. No low, final-try or locked warning was
+reported. The signing certificate matched byte for byte across the change.
+
+The Mac native driver read a configured maximum of ten attempts both before
+handoff and after the guest shut down. This public value gives no remaining
+count. The Mac CLI then signed one synthetic PDF with the changed credential.
+Independent checks accepted the expected signer, CMS, timestamp signature and
+imprint, and rejected changed content. Chain trust and revocation were outside
+this check.
+
+With both devices present, the Mac candidate selected the same certificate
+under **Semnătura electronică**. One manual approval reached the authenticated
+MPass profile. Signing out returned to the login page. There was no saved-PIN
+lookup or test of the previous value. This validates interoperability after an
+official holder change. eSemnBun performed no PIN write.

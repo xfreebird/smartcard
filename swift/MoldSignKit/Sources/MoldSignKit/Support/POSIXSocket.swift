@@ -87,6 +87,8 @@ final class POSIXHTTPListener {
     private let maxRequestBytes: Int
     private let handler: (Data, @escaping (Data) -> Void) -> Void
     private let connections = DispatchQueue(label: "msign-posix-conn", attributes: .concurrent)
+    private let stopLock = NSLock()
+    private var stopped = false
 
     init(port: UInt16, tls: UnsafeMutableRawPointer?, maxRequestBytes: Int,
          handler: @escaping (Data, @escaping (Data) -> Void) -> Void) throws {
@@ -118,7 +120,12 @@ final class POSIXHTTPListener {
         thread.start()
     }
 
+    /// Safe to call again: by then the number of a closed descriptor may belong to another file of this process.
     func stop() {
+        stopLock.lock()
+        defer { stopLock.unlock() }
+        guard !stopped else { return }
+        stopped = true
         shutdown(fd, Int32(SHUT_RDWR))
         BridgeConnection(fd: fd, tls: nil).close()
     }

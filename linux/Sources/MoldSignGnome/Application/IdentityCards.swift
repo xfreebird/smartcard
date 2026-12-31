@@ -30,6 +30,9 @@ final class IdentityCards {
     }
 
     private(set) var index: SavedCardIndex
+    private(set) var tokenPINs: [SavedTokenPIN]
+    /// ID cards and tokens together: what "Delete all PINs" deletes.
+    var savedPINCount: Int { index.cards.filter(\.pin).count + tokenPINs.count }
     private(set) var busy = false
     private(set) var lockGeneration = 0
     private(set) var revision = 0
@@ -60,6 +63,7 @@ final class IdentityCards {
         // Demo and injected stores must never access real keyring data or settings.
         copies = pins is PinVault ? PinVault(previews: true) : previews
         index = pins is PinVault ? Store.loadCards() : SavedCardIndex()
+        tokenPINs = pins is PinVault ? Store.loadTokenPINs() : []
     }
 
     func start() {
@@ -83,10 +87,15 @@ final class IdentityCards {
 
     func refresh() {
         guard let vault = pins as? PinVault, let copies = copies as? PinVault else { return }
+        let expectedRevision = revision
         queue.async { [weak self] in
             let ids = vault.accounts()
             let saved = copies.accounts()
-            onMain { self?.update { $0.reconcile(pins: ids, previews: saved) } }
+            onMain {
+                guard self?.revision == expectedRevision else { return }
+                self?.update { $0.reconcile(pins: ids, previews: saved) }
+                for id in ids ?? [] { self?.setTokenPIN(true, id: id) }
+            }
         }
     }
 
@@ -115,11 +124,38 @@ final class IdentityCards {
         return update { $0.register(id, pin: pin) }
     }
 
+    /// Earlier versions listed every certificate a phone announced as an identity card, USB tokens too.
+    /// Only an entry without a PIN or a preview goes: nothing saved is lost.
+    func unregisterToken(_ id: String) {
+        guard index.cards.contains(where: { $0.id == id.lowercased() && !$0.pin && !$0.preview }) else { return }
+        update { $0.forget(id.lowercased()) }
+    }
+
     func setPIN(_ saved: Bool, id: String) {
+        if SavedTokenPIN(id: id) != nil { setTokenPIN(saved, id: id); return }
         if saved || index.cards.contains(where: { $0.id == id }) { register(id, pin: saved) }
     }
 
+    func rememberToken(_ certificate: Certificate, account: String? = nil) {
+        guard let entry = SavedTokenPIN(certificate, account: account) else { return }
+        setTokenPIN(true, id: entry.id, metadata: entry)
+    }
+
+    private func setTokenPIN(_ saved: Bool, id: String, metadata: SavedTokenPIN? = nil) {
+        guard let entry = metadata ?? SavedTokenPIN(id: id) else { return }
+        var next = tokenPINs
+        if let index = next.firstIndex(where: { $0.id == id }) {
+            if !saved { next.remove(at: index) }
+            else if metadata != nil { next[index] = entry }
+        } else if saved { next.append(entry) }
+        guard next != tokenPINs else { return }
+        if pins is PinVault, !Store.saveTokenPINs(next) { storageError(); return }
+        tokenPINs = next
+        notify()
+    }
+
     func clearPINFlags() {
+        for entry in tokenPINs { setTokenPIN(false, id: entry.id) }
         update { index in
             for card in index.cards where card.pin { index.register(card.id, pin: false) }
         }
@@ -162,7 +198,9 @@ final class IdentityCards {
     /// discovery finishes out of order. Switching providers is not removal.
     func observe(cards: [CardSlot], phone: PhoneSignerComputerSession?, select: (String) -> Void) {
         for slot in cards where slot.hasStoredPIN {
-            if let id = slot.certificate?.sha1Hex, !index.cards.contains(where: { $0.id == id && $0.pin }) {
+            if let certificate = slot.certificate, certificate.isUSBToken {
+                rememberToken(certificate)
+            } else if let id = slot.certificate?.sha1Hex, !index.cards.contains(where: { $0.id == id && $0.pin }) {
                 register(id, pin: true)
             }
         }
@@ -171,7 +209,7 @@ final class IdentityCards {
         let departed = previews.filter { !$0.value.source.matches($0.value.certificate, cards: cards, phone: phone) }
         for id in departed.keys { conceal(id) }
         if phone.flatMap({ shared(on: $0) }) == nil { clearShared() }
-        guard let preferred = index.preferred, let slot = cards.first(where: { $0.certificate?.sha1Hex == preferred }) else {
+        guard let preferred = index.preferred, let slot = cards.first(where: { $0.certificate?.isUSBToken == false && $0.certificate?.sha1Hex == preferred }) else {
             preferredInsertion = nil
             return
         }
@@ -277,16 +315,20 @@ final class IdentityCards {
         }
     }
 
-    func savePIN(_ pin: String, for cert: Certificate, completion: @escaping (Bool) -> Void) {
+    func savePIN(_ pin: String, for cert: Certificate, pinSavePermit: PINSavePermit? = nil, completion: @escaping (Bool) -> Void) {
         guard !cert.isUSBToken, begin() else { return completion(false) }
         let pins = self.pins
         queue.async { [weak self] in
-            let saved = (try? pins.save(pin, certID: cert.sha1Hex, holder: cert.holder)) != nil
+            let saved: Bool
+            if let pinSavePermit {
+                saved = pinSavePermit.perform { try pins.save(pin, certID: cert.sha1Hex, holder: cert.holder) }
+            } else { saved = (try? pins.save(pin, certID: cert.sha1Hex, holder: cert.holder)) != nil }
             onMain {
                 guard let self else { return }
                 self.finish()
-                if saved { self.setPIN(true, id: cert.sha1Hex) }
-                completion(saved)
+                let current = saved && pinSavePermit?.isCurrent != false
+                if current { self.setPIN(true, id: cert.sha1Hex) }
+                completion(current)
             }
         }
     }

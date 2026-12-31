@@ -203,6 +203,9 @@ public partial class App : Application
                         _main?.ShowSection(page);
                         _main?.PrepareDemoCapture(page);
 #if DEBUG
+                        if (DemoMode.TokenChange is not null && CardPinChangeTarget.CaptureToken(AppState.Current.SelectedCard,
+                                AppState.Current.SelectedCard?.Certificate, Services.UsePhone, isDemo: true) is { } token)
+                            TokenPinActions.RunOnMainWindow(owner => TokenPinActions.ChangePinAsync(owner, token));
                         if (DemoMode.ScreenshotCapture && AppSettings.IsolatedTestPreferences &&
                             Environment.GetEnvironmentVariable("MSIGN_QA_ONBOARDING") == "1")
                             dispatcher.TryEnqueue(async () =>

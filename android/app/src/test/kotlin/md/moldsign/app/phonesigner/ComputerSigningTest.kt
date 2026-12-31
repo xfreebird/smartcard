@@ -12,6 +12,8 @@ import kotlinx.coroutines.cancel
 import kotlinx.coroutines.launch
 import md.moldsign.app.application.ConsentBroker
 import md.moldsign.app.application.PinRequest
+import md.moldsign.app.application.PinToSave
+import md.moldsign.app.pin.pinAccountId
 import md.moldsign.app.nfc.FakeIsoDep
 import md.moldsign.app.nfc.FakeNfcRadio
 import md.moldsign.app.nfc.FakeTag
@@ -47,6 +49,11 @@ import org.robolectric.annotation.Config
 import java.io.File
 import java.io.IOException
 import java.util.Collections
+import java.util.concurrent.CountDownLatch
+import java.util.concurrent.TimeUnit
+import md.moldsign.core.SigningService
+import md.moldsign.core.Consent
+import md.moldsign.core.RawSignature
 
 /**
  * Signing for a paired computer (spec/phone-signer.md §5) with a simulated eID: over NFC against the full card
@@ -71,12 +78,14 @@ class ComputerSigningTest {
     private val wrongPins = Collections.synchronizedList(mutableListOf<String>())
     private val failures = Collections.synchronizedList(mutableListOf<String>())
     private val prompts = Collections.synchronizedList(mutableListOf<PinRequest>())
+    private val pinSaves = Collections.synchronizedList(mutableListOf<PinToSave>())
     @Volatile private var clock = 10_000L
     @Volatile private var busy = false
 
     private fun signing(controller: NfcSigningController = nfc) = ComputerSigning(broker, controller, reader,
         whileBusy = { job -> busy = true; try { job() } finally { busy = false } }, isBusy = { busy },
-        signed = { document, name -> signedFor += "$document for $name" }, wrongPin = { wrongPins += it }, now = { clock }).also { made ->
+        signed = { document, name -> signedFor += "$document for $name" }, wrongPin = { wrongPins += it }, now = { clock },
+        savePin = pinSaves::add).also { made ->
         made.idle = { true }
         made.card = { ComputerSigningCard(certificate, null) }
         scope.launch { made.failures.collect { (document, error) -> failures += "$document: ${error.javaClass.simpleName}" } }
@@ -84,7 +93,7 @@ class ComputerSigningTest {
 
     private val signing by lazy { signing() }
 
-    @After fun tearDown() = scope.cancel()
+    @After fun tearDown() { pinSaves.forEach { it.pin.fill('\u0000') }; scope.cancel() }
 
     private fun request(id: String, index: Int = 0, batch: String = "batch", origin: String? = null, card: ByteArray = this.card.certificate) =
         PhoneSignerSignRequest(id, batch, index, listOf("contract.pdf", "anexă.pdf"), origin,
@@ -103,21 +112,22 @@ class ComputerSigningTest {
 
     /** Runs one request as the session does, answering the sheet with [pin] (null: the owner refuses). */
     private fun sign(request: PhoneSignerSignRequest, pin: String? = card.pin, from: PhoneSignerPeer = computer,
-                     with: ComputerSigning = signing): Pair<Result<ByteArray>, List<PhoneSignerStage>> {
+                     with: ComputerSigning = signing, remember: Boolean = false): Pair<Result<ByteArray>, List<PhoneSignerStage>> {
         val stages = Collections.synchronizedList(mutableListOf<PhoneSignerStage>())
         val job = scope.async { runCatching { with.sign(request, from) { stages += it } } }
-        answer(job, pin)
+        answer(job, pin, remember)
         awaitMain { job.isCompleted }
         return job.getCompleted() to stages.toList()
     }
 
     /** Answers the sheet from another thread, as the screen would, if one comes up before the job ends. */
-    private fun answer(job: Deferred<*>, pin: String?) = Thread {
+    private fun answer(job: Deferred<*>, pin: String?, remember: Boolean = false) = Thread {
         while (!job.isCompleted) {
             val prompt = broker.pending.value
             if (prompt == null) { Thread.sleep(5); continue }
             prompts += prompt.request
-            prompt.answer(if (pin == null) ConsentResult.Cancelled else ConsentResult.Pin(pin.toCharArray()))
+            if (remember) assertTrue(prompt.rememberAvailable)
+            prompt.answer(if (pin == null) ConsentResult.Cancelled else ConsentResult.Pin(pin.toCharArray()), rememberPin = remember)
             return@Thread
         }
     }.apply { start() }
@@ -252,6 +262,56 @@ class ComputerSigningTest {
 
     // MARK: In a reader
 
+    @Test fun pairedComputerOffersRememberForExactVerifiedCardsAndBothTokenRoles() {
+        val variants = listOf(certificate, certificate.copy(isEPass2003 = true), certificate.copy(isIDPrime = true),
+            certificate.copy(isIDPrime = true, usesSignaturePin = true))
+        for ((index, selected) in variants.withIndex()) {
+            signing.card = { ComputerSigningCard(selected, "usb-1") }
+            reader.credential = { it.copy(isEPass2003 = selected.isEPass2003, isIDPrime = selected.isIDPrime,
+                usesSignaturePin = selected.usesSignaturePin) }
+            val req = request("remember-$index", batch = "remember-$index", origin = "https://example.test")
+            assertTrue(verified(sign(req, remember = true).first, req))
+            val candidate = pinSaves.last()
+            assertEquals(selected.pinAccountId, candidate.certificate.pinAccountId)
+            assertTrue(candidate.approval(requireNotNull(selected.pinAccountId)))
+            assertArrayEquals(card.pin.toCharArray(), candidate.pin)
+        }
+        assertEquals(4, pinSaves.size)
+    }
+
+    @Test fun pairedComputerFailuresAndDeclinesNeverPublishARememberedPin() {
+        signing.card = { ComputerSigningCard(certificate, "usb-1") }
+        for ((index, failure) in listOf(CardError.WrongPin(2), CardError.TokenPinOutcomeUnknown(), CardError.Cancelled()).withIndex()) {
+            reader.failure = failure
+            assertTrue(sign(request("failed-$index", batch = "failed-$index"), remember = true).first.isFailure)
+            assertTrue(pinSaves.isEmpty())
+        }
+        reader.failure = null
+        assertTrue(sign(request("declined"), pin = null, remember = true).first.isFailure)
+        assertTrue(pinSaves.isEmpty())
+    }
+
+    @Test fun cancelledNonCooperativeComputerSignatureCannotPublishARememberedPin() {
+        val entered = CountDownLatch(1)
+        val release = CountDownLatch(1)
+        val blockingReader = object : SigningService by reader {
+            override fun signDigestInfo(digestInfo: ByteArray, documentName: String, consent: Consent, requester: String?,
+                                        reader: String?, expectedCertificateSha1: String?, mpassLogin: Boolean): RawSignature {
+                entered.countDown()
+                assertTrue(release.await(5, TimeUnit.SECONDS))
+                return this@ComputerSigningTest.reader.signDigestInfo(digestInfo, documentName, consent, requester, reader, expectedCertificateSha1)
+            }
+        }
+        val made = ComputerSigning(broker, nfc, blockingReader, whileBusy = { it() }, isBusy = { false }, savePin = pinSaves::add)
+        made.idle = { true }; made.card = { ComputerSigningCard(certificate, "usb-1") }
+        val job = scope.async { made.sign(request("late"), computer) {} }
+        answer(job, card.pin, remember = true)
+        assertTrue(entered.await(5, TimeUnit.SECONDS))
+        job.cancel(); release.countDown()
+        awaitMain { job.isCompleted }
+        assertTrue(pinSaves.isEmpty())
+    }
+
     @Test fun safeNetAsksForEachDocumentAndChecksThePinRoleBeforeReleasingAPin() {
         val token = certificate.copy(isIDPrime = true, usesSignaturePin = true)
         signing.card = { ComputerSigningCard(token, "usb-1") }
@@ -278,9 +338,27 @@ class ComputerSigningTest {
         val unsupported = PhoneSignerSignRequest("two", req.batch, 0, req.documents, null,
             req.certificateSHA256, XadesDigest.SHA1.digestInfo(byteArrayOf(1)))
         assertEquals(PhoneSignerFailureCode.InvalidRequest, code(sign(unsupported).first))
+        // The signature-PIN role and other sites stay refused; the exact MPass login does not (test below).
+        for ((origin, card) in listOf("https://mpass.gov.md" to token.copy(usesSignaturePin = true), "https://msign.gov.md" to token)) {
+            signing.card = { ComputerSigningCard(card, "usb-1") }
+            assertEquals(PhoneSignerFailureCode.InvalidRequest, code(sign(PhoneSignerSignRequest("three", req.batch, 0,
+                req.documents.take(1), origin, req.certificateSHA256, XadesDigest.SHA1.digestInfo(byteArrayOf(1)))).first))
+        }
         assertTrue(prompts.isEmpty())
         assertTrue(reader.calls.isEmpty())
         assertTrue(radio.calls.isEmpty())
+    }
+
+    @Test fun safeNetInTheReaderSignsTheExactMPassLoginForAComputer() {
+        signing.card = { ComputerSigningCard(certificate.copy(isIDPrime = true), "usb-1") }
+        reader.credential = { it.copy(isIDPrime = true) }
+        val req = request("one")
+        val login = PhoneSignerSignRequest("mpass", req.batch, 0, listOf("XAdES-T"), "https://mpass.gov.md",
+            req.certificateSHA256, XadesDigest.SHA1.digestInfo(byteArrayOf(1)))
+        assertTrue(login.isMPassLogin)
+        assertTrue(verified(sign(login).first, login))
+        assertEquals(1, prompts.size)
+        assertEquals(listOf(true), reader.mpassLogins)
     }
 
     @Test fun inAReaderOneApprovalServesTheBatchUntilItEnds() {

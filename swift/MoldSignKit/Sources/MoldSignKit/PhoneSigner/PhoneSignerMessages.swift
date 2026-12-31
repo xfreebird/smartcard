@@ -109,7 +109,7 @@ public struct PhoneSignerFailure: Error, Equatable, Sendable {
     /// What the computer raises locally for a failure reported by the phone.
     public var cardError: Error {
         switch code {
-        case .wrongPIN: return CardError.wrongPIN(remaining: attemptsLeft ?? 0)
+        case .wrongPIN: return CardError.wrongPIN(remaining: attemptsLeft)
         case .pinBlocked: return CardError.pinBlocked
         case .cardChanged: return CardError.cardChanged
         case .cancelled, .declined: return CancellationError()
@@ -131,8 +131,9 @@ public enum PhoneSignerStage: String, Sendable, CaseIterable {
 public enum PhoneSignerMessage: Equatable, Sendable {
     /// Computer → phone, first message of every session. Proves the computer's key and names it.
     case hello(name: String, version: Int)
-    /// Phone → computer: the public certificate this phone signs with, or nil when none is chosen.
-    case identity(certificate: Data?, name: String, supportsPreview: Bool = false)
+    /// Phone → computer: the public certificate this phone signs with, or nil when none is chosen. `token`
+    /// names the USB token that holds it; nil is an identity card, or a phone too old to say.
+    case identity(certificate: Data?, name: String, supportsPreview: Bool = false, token: TokenFamily? = nil)
     /// A separate, owner-approved card preview. Neither signing nor pairing requests one.
     case previewRequest(id: String, certificateSHA256: String)
     case previewChunk(id: String, certificateSHA256: String, offset: Int, total: Int, bytes: Data)
@@ -178,6 +179,12 @@ public struct PhoneSignerSignRequest: Equatable, Sendable {
         self.digestInfo = digestInfo
     }
 
+    /// The MPass login: one document with SHA-1, for exactly that site. It is the only SHA-1 request
+    /// a SafeNet token in the phone answers.
+    public var isMPassLogin: Bool {
+        origin == "https://mpass.gov.md" && documents.count == 1 && PhoneSignerDigestPolicy.algorithm(of: digestInfo) == .sha1
+    }
+
     /// Structural rules every phone enforces before showing anything.
     public var isWellFormed: Bool {
         !id.isEmpty && id.utf8.count <= 64 && !batch.isEmpty && batch.utf8.count <= 64
@@ -200,6 +207,7 @@ extension PhoneSignerMessage {
         var name: String?
         var certificate: String?
         var supportsPreview: Bool?
+        var token: String?
         var offset: Int?
         var total: Int?
         var chunk: String?
@@ -224,8 +232,9 @@ extension PhoneSignerMessage {
         switch self {
         case .hello(let name, let version):
             wire = Wire(type: "hello"); wire.name = PhoneSigner.deviceName(name); wire.version = version
-        case .identity(let certificate, let name, let supportsPreview):
+        case .identity(let certificate, let name, let supportsPreview, let token):
             wire = Wire(type: "identity"); wire.certificate = certificate?.base64EncodedString()
+            wire.token = certificate == nil ? nil : token?.rawValue
             wire.name = PhoneSigner.deviceName(name)
             wire.supportsPreview = supportsPreview ? true : nil
         case .previewRequest(let id, let hash):
@@ -281,8 +290,10 @@ extension PhoneSignerMessage {
             guard let version = wire.version else { throw CodingFailure.malformed }
             self = .hello(name: try text(wire.name), version: version)
         case "identity":
-            self = .identity(certificate: try wire.certificate.map { try bytes($0) }, name: try text(wire.name),
-                             supportsPreview: wire.supportsPreview == true)
+            let certificate = try wire.certificate.map { try bytes($0) }
+            // A family this version does not know reads like none: the certificate still signs.
+            self = .identity(certificate: certificate, name: try text(wire.name), supportsPreview: wire.supportsPreview == true,
+                             token: certificate == nil ? nil : wire.token.flatMap(TokenFamily.init(rawValue:)))
         case "previewRequest", "previewChunk":
             let id = try text(wire.id)
             guard id.utf8.count <= 64, let hash = wire.certificateSHA256, hash.utf8.count == 64,

@@ -1,0 +1,500 @@
+{
+  "scenario": "token-pin-remember-ru-320-user",
+  "phase": "after",
+  "fixture": "Robolectric native graphics; fictional certificate; empty PIN; synthetic biometric availability",
+  "limitations": "No physical token, native keyboard, TalkBack announcement or Android Keystore\/biometric prompt was exercised.",
+  "nodes": [
+    {
+      "id": 876,
+      "text": [],
+      "description": [],
+      "click": false,
+      "bounds": [
+        0,
+        0,
+        640,
+        1441
+      ]
+    },
+    {
+      "id": 883,
+      "text": [],
+      "description": [],
+      "click": false,
+      "bounds": [
+        0,
+        0,
+        640,
+        1441
+      ]
+    },
+    {
+      "id": 884,
+      "text": [],
+      "description": [],
+      "click": false,
+      "bounds": [
+        0,
+        0,
+        640,
+        1441
+      ]
+    },
+    {
+      "id": 886,
+      "tag": "pin.dialog",
+      "text": [],
+      "description": [],
+      "click": false,
+      "bounds": [
+        32,
+        285,
+        608,
+        1157
+      ]
+    },
+    {
+      "id": 888,
+      "text": [
+        "PIN-код токена"
+      ],
+      "description": [],
+      "click": false,
+      "bounds": [
+        72,
+        325,
+        568,
+        381
+      ]
+    },
+    {
+      "id": 889,
+      "tag": "pin.details",
+      "text": [],
+      "description": [],
+      "click": false,
+      "bounds": [
+        72,
+        381,
+        568,
+        1005
+      ]
+    },
+    {
+      "id": 891,
+      "text": [
+        "для TEST HOLDER\n1 янв. 2025 г. – 1 янв. 2035 г.\nSHA-256 BD877BDF7FDE8DD6"
+      ],
+      "description": [],
+      "click": false,
+      "bounds": [
+        123,
+        445,
+        518,
+        565
+      ]
+    },
+    {
+      "id": 892,
+      "text": [
+        "Запрос подписи от вас\nfixture.pdf · PDF с отметкой времени"
+      ],
+      "description": [],
+      "click": false,
+      "bounds": [
+        100,
+        581,
+        540,
+        645
+      ]
+    },
+    {
+      "id": 894,
+      "tag": "pin.field",
+      "text": [],
+      "description": [
+        "PIN-код пользователя SafeNet (4–16 цифр)"
+      ],
+      "click": true,
+      "bounds": [
+        72,
+        685,
+        568,
+        813
+      ]
+    },
+    {
+      "id": 898,
+      "text": [],
+      "description": [],
+      "click": false,
+      "bounds": [
+        72,
+        701,
+        568,
+        813
+      ]
+    },
+    {
+      "id": 903,
+      "text": [
+        "PIN-код пользователя SafeNet"
+      ],
+      "description": [],
+      "click": false,
+      "bounds": [
+        104,
+        685,
+        470,
+        717
+      ]
+    },
+    {
+      "id": 900,
+      "text": [],
+      "description": [],
+      "click": false,
+      "bounds": [
+        104,
+        733,
+        536,
+        781
+      ]
+    },
+    {
+      "id": 904,
+      "text": [
+        "Введите PIN-код пользователя SafeNet из 4–16 цифр. Неверный PIN-код расходует одну попытку."
+      ],
+      "description": [],
+      "click": false,
+      "bounds": [
+        72,
+        829,
+        568,
+        925
+      ]
+    },
+    {
+      "id": 905,
+      "tag": "pin.remember",
+      "text": [],
+      "description": [],
+      "role": "Switch",
+      "toggle": "Off",
+      "click": true,
+      "bounds": [
+        72,
+        941,
+        568,
+        1005
+      ]
+    },
+    {
+      "id": 906,
+      "text": [
+        "Запомнить PIN-код"
+      ],
+      "description": [],
+      "click": false,
+      "bounds": [
+        72,
+        949,
+        464,
+        997
+      ]
+    },
+    {
+      "id": 907,
+      "text": [],
+      "description": [],
+      "click": false,
+      "bounds": [
+        464,
+        941,
+        568,
+        1005
+      ]
+    },
+    {
+      "id": 908,
+      "text": [],
+      "description": [],
+      "click": false,
+      "bounds": [
+        480,
+        957,
+        512,
+        989
+      ]
+    },
+    {
+      "id": 909,
+      "tag": "pin.actions",
+      "text": [],
+      "description": [],
+      "click": false,
+      "bounds": [
+        72,
+        1021,
+        568,
+        1117
+      ]
+    },
+    {
+      "id": 910,
+      "tag": "pin.cancel",
+      "text": [],
+      "description": [],
+      "role": "Button",
+      "click": true,
+      "bounds": [
+        159,
+        1029,
+        310,
+        1109
+      ]
+    },
+    {
+      "id": 912,
+      "text": [
+        "Отмена"
+      ],
+      "description": [],
+      "click": false,
+      "bounds": [
+        183,
+        1049,
+        286,
+        1089
+      ]
+    },
+    {
+      "id": 914,
+      "tag": "pin.confirm",
+      "text": [],
+      "description": [],
+      "role": "Button",
+      "click": true,
+      "bounds": [
+        326,
+        1029,
+        568,
+        1109
+      ]
+    },
+    {
+      "id": 916,
+      "text": [
+        "Подписать"
+      ],
+      "description": [],
+      "click": false,
+      "bounds": [
+        374,
+        1049,
+        520,
+        1089
+      ]
+    }
+  ],
+  "mergedNodes": [
+    {
+      "id": 876,
+      "text": [],
+      "description": [],
+      "click": false,
+      "bounds": [
+        0,
+        0,
+        640,
+        1441
+      ]
+    },
+    {
+      "id": 883,
+      "text": [],
+      "description": [],
+      "click": false,
+      "bounds": [
+        0,
+        0,
+        640,
+        1441
+      ]
+    },
+    {
+      "id": 884,
+      "text": [],
+      "description": [],
+      "click": false,
+      "bounds": [
+        0,
+        0,
+        640,
+        1441
+      ]
+    },
+    {
+      "id": 886,
+      "tag": "pin.dialog",
+      "text": [],
+      "description": [],
+      "click": false,
+      "bounds": [
+        32,
+        285,
+        608,
+        1157
+      ]
+    },
+    {
+      "id": 888,
+      "text": [
+        "PIN-код токена"
+      ],
+      "description": [],
+      "click": false,
+      "bounds": [
+        72,
+        325,
+        568,
+        381
+      ]
+    },
+    {
+      "id": 889,
+      "tag": "pin.details",
+      "text": [],
+      "description": [],
+      "click": false,
+      "bounds": [
+        72,
+        381,
+        568,
+        1005
+      ]
+    },
+    {
+      "id": 891,
+      "text": [
+        "для TEST HOLDER\n1 янв. 2025 г. – 1 янв. 2035 г.\nSHA-256 BD877BDF7FDE8DD6"
+      ],
+      "description": [],
+      "click": false,
+      "bounds": [
+        123,
+        445,
+        518,
+        565
+      ]
+    },
+    {
+      "id": 892,
+      "text": [
+        "Запрос подписи от вас\nfixture.pdf · PDF с отметкой времени"
+      ],
+      "description": [],
+      "click": false,
+      "bounds": [
+        100,
+        581,
+        540,
+        645
+      ]
+    },
+    {
+      "id": 894,
+      "tag": "pin.field",
+      "text": [
+        "PIN-код пользователя SafeNet"
+      ],
+      "description": [
+        "PIN-код пользователя SafeNet (4–16 цифр)"
+      ],
+      "click": true,
+      "bounds": [
+        72,
+        685,
+        568,
+        813
+      ]
+    },
+    {
+      "id": 904,
+      "text": [
+        "Введите PIN-код пользователя SafeNet из 4–16 цифр. Неверный PIN-код расходует одну попытку."
+      ],
+      "description": [],
+      "click": false,
+      "bounds": [
+        72,
+        829,
+        568,
+        925
+      ]
+    },
+    {
+      "id": 905,
+      "tag": "pin.remember",
+      "text": [
+        "Запомнить PIN-код"
+      ],
+      "description": [],
+      "role": "Switch",
+      "toggle": "Off",
+      "click": true,
+      "bounds": [
+        72,
+        941,
+        568,
+        1005
+      ]
+    },
+    {
+      "id": 909,
+      "tag": "pin.actions",
+      "text": [],
+      "description": [],
+      "click": false,
+      "bounds": [
+        72,
+        1021,
+        568,
+        1117
+      ]
+    },
+    {
+      "id": 910,
+      "tag": "pin.cancel",
+      "text": [
+        "Отмена"
+      ],
+      "description": [],
+      "role": "Button",
+      "click": true,
+      "bounds": [
+        159,
+        1029,
+        310,
+        1109
+      ]
+    },
+    {
+      "id": 914,
+      "tag": "pin.confirm",
+      "text": [
+        "Подписать"
+      ],
+      "description": [],
+      "role": "Button",
+      "click": true,
+      "bounds": [
+        326,
+        1029,
+        568,
+        1109
+      ]
+    }
+  ]
+}

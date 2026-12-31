@@ -71,6 +71,7 @@ object TravelDocumentReader {
         if (expectedHolderID != null && !IdentityDocument.validHolderID(expectedHolderID))
             throw TravelDocumentException(TravelDocumentFailure.INVALID_INPUT)
         if (expectedCertificate == null) return expectedHolderID
+        if (expectedCertificate.isUsbToken) throw TravelDocumentException(TravelDocumentFailure.APPLICATION_UNAVAILABLE)
         return documentStep(TravelDocumentFailure.WRONG_CARD) {
             val holder = requireNotNull(IdentityDocument.holderID(requireNotNull(expectedCertificate.der)))
             require(IdentityDocument.validHolderID(holder) && (expectedHolderID == null || expectedHolderID == holder))

@@ -8,6 +8,7 @@ final class EPass2003BridgeTests: XCTestCase {
         let server: MoldSignServer
         let port: UInt16
         private let desktop: Bool
+        var origin = "https://msign.gov.md"
         let certificate: Data
         let pin: String
         var attachedIdentities: [TestIdentity]
@@ -15,7 +16,8 @@ final class EPass2003BridgeTests: XCTestCase {
         var attempts: Int { connections.reduce(0) { $0 + $1.pinAttempts } }
         var signatures: Int { connections.reduce(0) { $0 + $1.signatures } }
 
-        init(identities: [TestIdentity] = [.shared], desktop: Bool = false) throws {
+        init(identities: [TestIdentity] = [.shared], desktop: Bool = false,
+             mpassProvider: IDPrimeMPassProvider? = nil) throws {
             struct Fixture: Decodable { let syntheticPIN: String }
             let url = VectorTests.repoRoot.appendingPathComponent("spec/vectors/epass2003.json")
             pin = try JSONDecoder().decode(Fixture.self, from: Data(contentsOf: url)).syntheticPIN
@@ -25,7 +27,7 @@ final class EPass2003BridgeTests: XCTestCase {
             attachedIdentities = identities
             server = MoldSignServer(tlsP12: nil, httpPort: port, allowsFileSystemRoutes: desktop,
                                     allowsLegacyDesktopClient: desktop)
-            let service = SigningService(tokenIssuers: identities.map(\.certDER))
+            let service = SigningService(tokenIssuers: identities.map(\.certDER), mpassProvider: mpassProvider)
             service.experimentalTokens = true
             service.readersWithCards = { ["Simulated ePass2003"] }
             service.transportFactory = { [weak self] _ in
@@ -44,7 +46,7 @@ final class EPass2003BridgeTests: XCTestCase {
             let response = try PlainHTTP.sendReturningRaw(
                 method: body == nil ? "GET" : "POST", url: "http://127.0.0.1:\(port)\(path)", body: body,
                 contentType: body == nil ? nil : contentType,
-                extraHeaders: [desktop ? "moldSign: DesktopSuiteClient" : "Origin: https://msign.gov.md"], timeout: 30)
+                extraHeaders: [desktop ? "moldSign: DesktopSuiteClient" : "Origin: \(origin)"], timeout: 30)
             return String(decoding: response, as: UTF8.self)
         }
 
@@ -78,8 +80,9 @@ final class EPass2003BridgeTests: XCTestCase {
                      websitePIN: websitePIN, reusing: id)
         }
 
-        func sign(selection: [String: String]?, websitePIN: String, file: URL? = nil,
+        func sign(selection: [String: String]?, websitePIN: String?, file: URL? = nil,
                   additionalFile: URL? = nil, algorithm: String = "SHA-1",
+                  content: String = "Xml", format: String = "XAdES-BES", type: String = "Embedded",
                   reusing id: String? = nil) throws -> (session: String?, response: String) {
             let suffix = id.map { "?use_pin_session=" + $0 } ?? ""
             let created: String
@@ -89,21 +92,26 @@ final class EPass2003BridgeTests: XCTestCase {
                 let xml = """
                 <SignFileInputModel>\(files)
                 <signFormat>XAdES-BES</signFormat><type>Embedded</type><signAlgorithm>\(algorithm)</signAlgorithm>
-                <certificate>\(fields)</certificate><pin>\(BridgeWireFormat.xmlEsc(websitePIN))</pin></SignFileInputModel>
+                <certificate>\(fields)</certificate><pin>\(BridgeWireFormat.xmlEsc(websitePIN ?? ""))</pin></SignFileInputModel>
                 """
                 created = try request("/sign/file" + suffix, body: Data(xml.utf8), contentType: "application/xml")
             } else {
                 var fields: [String: Any] = [
-                    "data": Data("<challenge/>".utf8).base64EncodedString(), "contentType": "Xml",
-                    "signFormat": "XAdES-BES", "signatureType": "Embedded", "algorithm": algorithm, "pin": websitePIN,
+                    "data": Data("<challenge/>".utf8).base64EncodedString(), "contentType": content,
+                    "signFormat": format, "signatureType": type, "algorithm": algorithm,
                 ]
+                fields["pin"] = websitePIN
                 fields["certificate"] = selection
                 created = try request("/sign/data" + suffix, body: JSONSerialization.data(withJSONObject: fields))
             }
             if created.hasPrefix("HTTP/1.1 400") { return (nil, created) }
             XCTAssertTrue(created.hasPrefix("HTTP/1.1 201"))
+            XCTAssertTrue(created.hasSuffix("\r\n\r\n"))
+            XCTAssertEqual(BridgeWireFormat.headerValue(created, "Content-Length"), "0")
             let location = try XCTUnwrap(BridgeWireFormat.headerValue(created, "Location"))
             let target = try XCTUnwrap(URL(string: location))
+            XCTAssertNotNil(target.scheme)
+            XCTAssertNotNil(target.host)
             let session = try XCTUnwrap(BridgeWireFormat.headerValue(created, "sessionId"))
             return (session, try request(target.path + "?keep_pin_session=1"))
         }
@@ -225,6 +233,359 @@ final class EPass2003BridgeTests: XCTestCase {
         XCTAssertTrue(swapped.response.hasPrefix("HTTP/1.1 400"))
         XCTAssertEqual(client.submissions, 1)
         XCTAssertEqual(transport.calls, 0)
+    }
+    #endif
+
+    private final class MPassFixture: IDPrimeMPassProvider {
+        let identity: TestIdentity
+        var bindingValue = Data([1])
+        var calls = 0
+        var bindingChecks = 0
+        var damaged = false
+        var isReleased: () -> Bool = { false }
+        var afterSigning: () -> Void = {}
+
+        init(_ identity: TestIdentity) { self.identity = identity }
+
+        func binding(reader: String, certificate: Data) throws -> Data {
+            bindingChecks += 1
+            XCTAssertTrue(isReleased())
+            XCTAssertEqual(reader, "Simulated IDPrime")
+            XCTAssertEqual(certificate, identity.certDER)
+            return bindingValue
+        }
+
+        func sign(digestInfo: Data, certificate: Data, pin: String, reader: String, binding: Data,
+                  stillAuthorized: () -> Bool) throws -> Data {
+            XCTAssertTrue(isReleased())
+            XCTAssertEqual(reader, "Simulated IDPrime")
+            XCTAssertEqual(certificate, identity.certDER)
+            XCTAssertEqual(binding, bindingValue)
+            XCTAssertTrue(stillAuthorized())
+            XCTAssertEqual(PhoneSignerDigestPolicy.algorithm(of: digestInfo), .sha1)
+            XCTAssertTrue(pin == SimulatedIDPrime.pin)
+            calls += 1
+            var signature = identity.sign(digestInfo: digestInfo)
+            if damaged { signature[0] ^= 1 }
+            afterSigning()
+            return signature
+        }
+    }
+
+    /// The loopback TSA returns a fixed test token. Verify the outbound imprint separately.
+    private func checkMPassResponse(_ response: String, tsa: LoopbackTimestampAuthority) throws {
+        XCTAssertEqual(try verifiedSigner(response, digest: .sha1), "TEST SEMNATAR")
+        let body = try XCTUnwrap(response.components(separatedBy: "\r\n\r\n").last)
+        let encoded = try XCTUnwrap(BridgeWireFormat.parseJSON(Data(body.utf8))["base64File"] as? String)
+        let xml = String(decoding: try XCTUnwrap(Data(base64Encoded: encoded)), as: UTF8.self)
+        let challenge = Data("<challenge/>".utf8).base64EncodedString()
+        XCTAssertTrue(xml.contains(">\(challenge)</ds:Object>"))
+        XCTAssertTrue(xml.contains("<xades:EncapsulatedTimeStamp "))
+        let start = try XCTUnwrap(xml.range(of: "<ds:SignatureValue "))
+        let end = try XCTUnwrap(xml.range(of: "</ds:SignatureValue>", range: start.upperBound..<xml.endIndex))
+        let canonical = "<ds:SignatureValue xmlns:ds=\"http://www.w3.org/2000/09/xmldsig#\" " +
+            xml[start.upperBound..<end.upperBound]
+        let request = TimestampRequest.build(messageBytes: Data(canonical.utf8).sha256())
+        XCTAssertEqual(tsa.requests.count, 1)
+        let received = try XCTUnwrap(tsa.requests.first)
+        XCTAssertEqual(Data(received.suffix(request.count)), request)
+    }
+
+    func testMPassEPass2003SignsThePortalChallengeWithoutAnInstalledClient() throws {
+        let identity = try TestIdentity(signing: true)
+        let provider = MPassFixture(identity)
+        let portal = try Portal(identities: [identity], mpassProvider: provider)
+        portal.origin = "https://mpass.gov.md"
+        let service = portal.server.bridgeSigningService
+        service.experimentalTokens = false
+        service.safeNetMPassEnabled = true
+        let pin = portal.pin
+        var approvals = 0
+        var approved: UUID?
+        let completed = expectation(description: "The host can commit the exact authorized credential")
+        portal.server.onSignResult = { request, error in
+            XCTAssertNil(error)
+            XCTAssertEqual(request.approvalID, approved)
+            XCTAssertEqual(request.signedCertificateDER, identity.certDER)
+            completed.fulfill()
+        }
+        portal.server.authorize = { request in
+            XCTAssertNil(request.signedCertificateDER)
+            approved = request.approvalID
+            XCTAssertTrue(request.isEPass2003 && request.requiresNativePIN)
+            XCTAssertFalse(request.usesIDPrimeMPassProvider || request.pinIncluded || request.isIDPrime)
+            XCTAssertEqual(request.tokenCertificateDER, identity.certDER)
+            XCTAssertEqual(request.origin, "https://mpass.gov.md")
+            XCTAssertNil(request.batchSession)
+            approvals += 1
+            return .allow(pin: pin, certificateSHA1: request.certificateSHA1)
+        }
+        let tsa = try LoopbackTimestampAuthority()
+        defer { tsa.stop() }
+        try start(portal)
+        try portal.discover()
+        let result = try portal.sign(selection: ["certificateBase64": identity.certDER.base64EncodedString()],
+                                     websitePIN: nil, content: "Text", format: "XAdES-T")
+        try checkMPassResponse(result.response, tsa: tsa)
+        wait(for: [completed], timeout: 3)
+        XCTAssertEqual(approvals, 1)
+        XCTAssertEqual(portal.attempts, 1)
+        XCTAssertEqual(portal.signatures, 1)
+        XCTAssertEqual(provider.bindingChecks, 0)
+        XCTAssertEqual(provider.calls, 0)
+    }
+
+    func testMPassNativeIDPrimeSignsThePortalChallengeWithoutAnInstalledClient() throws {
+        let identity = try TestIdentity(signing: true)
+        let provider = MPassFixture(identity)
+        let portal = try Portal(identities: [identity], mpassProvider: provider)
+        portal.origin = "https://mpass.gov.md"
+        let service = portal.server.bridgeSigningService
+        service.experimentalTokens = false
+        service.safeNetMPassEnabled = true
+        var tokens = [SimulatedIDPrime]()
+        service.readersWithCards = { ["Simulated IDPrime"] }
+        service.transportFactory = { _ in
+            let token = try SimulatedIDPrime(identities: [identity], signaturePIN: false, profile: .md940)
+            token.isLocalReader = true
+            tokens.append(token)
+            return token
+        }
+        let pin = SimulatedIDPrime.pin
+        var approvals = 0
+        let completed = expectation(description: "The native md940 SHA-1 MPass login completes")
+        portal.server.onSignResult = { request, error in
+            XCTAssertNil(error)
+            XCTAssertEqual(request.signedCertificateDER, identity.certDER)
+            XCTAssertTrue(request.usesNativeIDPrimeMPass)
+            XCTAssertFalse(request.usesIDPrimeMPassProvider)
+            completed.fulfill()
+        }
+        portal.server.authorize = { request in
+            XCTAssertTrue(request.isIDPrime && request.requiresNativePIN)
+            XCTAssertTrue(request.usesNativeIDPrimeMPass)
+            XCTAssertFalse(request.usesIDPrimeMPassProvider || request.usesSignaturePIN || request.pinIncluded)
+            XCTAssertEqual(request.tokenCertificateDER, identity.certDER)
+            XCTAssertEqual(request.origin, "https://mpass.gov.md")
+            XCTAssertNil(request.batchSession)
+            approvals += 1
+            return .allow(pin: pin, certificateSHA1: request.certificateSHA1)
+        }
+        let tsa = try LoopbackTimestampAuthority()
+        defer { tsa.stop() }
+        try start(portal)
+        try portal.discover()
+        let result = try portal.sign(selection: ["certificateBase64": identity.certDER.base64EncodedString()],
+                                     websitePIN: nil, content: "Text", format: "XAdES-T")
+        try checkMPassResponse(result.response, tsa: tsa)
+        wait(for: [completed], timeout: 3)
+        XCTAssertEqual(approvals, 1)
+        XCTAssertEqual(provider.bindingChecks, 0)
+        XCTAssertEqual(provider.calls, 0)
+        XCTAssertTrue(tokens.contains { $0.signatures == 1 && $0.pinAttempts == 1 })
+        // The captured native SHA-1 wire contract: MSE algorithm reference 0x02.
+        XCTAssertTrue(tokens.contains { $0.signingCommands.contains(Data(hex: "002241B606800102840155")) })
+    }
+
+    func testMPassNativeIDPrimeRefusedBeforeConsentWhenGateOff() throws {
+        let identity = try TestIdentity(signing: true)
+        let provider = MPassFixture(identity)
+        let portal = try Portal(identities: [identity], mpassProvider: provider)
+        portal.origin = "https://mpass.gov.md"
+        let service = portal.server.bridgeSigningService
+        service.experimentalTokens = false
+        service.safeNetMPassEnabled = false
+        var tokens = [SimulatedIDPrime]()
+        service.readersWithCards = { ["Simulated IDPrime"] }
+        service.transportFactory = { _ in
+            let token = try SimulatedIDPrime(identities: [identity], signaturePIN: false, profile: .md940)
+            token.isLocalReader = true
+            tokens.append(token)
+            return token
+        }
+        portal.server.authorize = { _ in XCTFail("Gate-off MPass reached consent"); return .deny }
+        try start(portal)
+        try portal.discover()
+        let result = try portal.sign(selection: ["certificateBase64": identity.certDER.base64EncodedString()],
+                                     websitePIN: nil, content: "Text", format: "XAdES-T")
+        XCTAssertTrue(result.response.hasPrefix("HTTP/1.1 400"))
+        XCTAssertEqual(provider.calls, 0)
+        XCTAssertTrue(tokens.allSatisfy { $0.pinAttempts == 0 && $0.signatures == 0 })
+    }
+
+    #if os(iOS)
+    func testMPassOnMobileWithSafeNetOffExplainsWithoutSuggestingTheDesktopClient() throws {
+        let identity = try TestIdentity(signing: true)
+        let provider = MPassFixture(identity)
+        let portal = try Portal(identities: [identity], mpassProvider: provider)
+        portal.origin = "https://mpass.gov.md"
+        let service = portal.server.bridgeSigningService
+        service.safeNetMPassEnabled = false
+        var tokens = [SimulatedIDPrime]()
+        service.readersWithCards = { ["Simulated IDPrime"] }
+        service.transportFactory = { _ in
+            let token = try SimulatedIDPrime(identities: [identity], signaturePIN: false, profile: .md940)
+            token.isLocalReader = true
+            tokens.append(token)
+            return token
+        }
+        portal.server.authorize = { _ in XCTFail("A switched-off mobile operation reached consent"); return .deny }
+        try start(portal)
+        try portal.discover()
+        let result = try portal.sign(selection: ["certificateBase64": identity.certDER.base64EncodedString()],
+                                     websitePIN: nil, content: "Text", format: "XAdES-T")
+        XCTAssertTrue(result.response.hasPrefix("HTTP/1.1 400"))
+        XCTAssertTrue(result.response.contains("No PIN was sent"))
+        XCTAssertFalse(result.response.contains("Authentication Client"))
+        XCTAssertEqual(provider.bindingChecks, 0)
+        XCTAssertEqual(provider.calls, 0)
+        XCTAssertTrue(tokens.allSatisfy { $0.pinAttempts == 0 && $0.signatures == 0 })
+    }
+    #else
+    func testMPassApprovalIsSingleUseEvenWhenRevokedOrRejected() throws {
+        let identity = try TestIdentity(signing: true)
+        let provider = MPassFixture(identity)
+        let service = SigningService(tokenIssuers: [identity.certDER], mpassProvider: provider)
+        var tokens = [SimulatedIDPrime]()
+        service.transportFactory = { _ in
+            let token = try SimulatedIDPrime(identities: [identity], signaturePIN: false, profile: .md940)
+            token.isLocalReader = true
+            tokens.append(token)
+            return token
+        }
+        service.safeNetMPassEnabled = true
+        provider.isReleased = { tokens.last?.disconnected == true }
+        let info = XAdESSigner.DigestAlgorithm.sha1.digestInfo(of: Data("synthetic".utf8))
+        var approved = true
+        func prepare() throws -> IDPrimeMPassSelection {
+            try service.prepareIDPrimeMPass(reader: "Simulated IDPrime", certificate: identity.certDER)
+        }
+        func use(_ selection: IDPrimeMPassSelection, _ digest: Data) throws -> Data {
+            try service.signIDPrimeMPass(digest, selection: selection, pin: SimulatedIDPrime.pin) { approved }
+        }
+        let malformed = try prepare()
+        XCTAssertThrowsError(try use(malformed, Data(info.dropLast())))
+        XCTAssertThrowsError(try use(malformed, info))
+        XCTAssertEqual(provider.calls, 0)
+        let revoked = try prepare()
+        provider.afterSigning = { approved = false }
+        XCTAssertThrowsError(try use(revoked, info)) { XCTAssertTrue($0 is CancellationError) }
+        approved = true
+        XCTAssertThrowsError(try use(revoked, info))
+        XCTAssertEqual(provider.calls, 1)
+        provider.afterSigning = {}
+        let valid = try prepare()
+        XCTAssertFalse(try use(valid, info).isEmpty)
+        XCTAssertThrowsError(try use(valid, info))
+        XCTAssertEqual(provider.calls, 2)
+        XCTAssertTrue(tokens.allSatisfy { $0.pinAttempts == 0 && $0.signatures == 0 && $0.disconnected })
+    }
+
+    func testMPassUsesApprovedInstalledClientOnlyForExactLogin() throws {
+        let identity = try TestIdentity(signing: true)
+        let provider = MPassFixture(identity)
+        let portal = try Portal(identities: [identity], mpassProvider: provider)
+        let service = portal.server.bridgeSigningService
+        var tokens: [SimulatedIDPrime] = []
+        var signatureRole = false
+        var profile = IDPrimeProfile.md940
+        var local = true
+        service.experimentalTokens = false
+        service.prefersInstalledIDPrimeMPass = true
+        service.readersWithCards = { ["Simulated IDPrime"] }
+        service.transportFactory = { _ in
+            let token = try SimulatedIDPrime(identities: [identity], signaturePIN: signatureRole, profile: profile)
+            token.isLocalReader = local
+            tokens.append(token)
+            return token
+        }
+        provider.isReleased = { tokens.last?.disconnected == true }
+        var approvals = 0
+        var duringConsent: () -> Void = {}
+        var deny = false
+        portal.server.authorize = { request in
+            XCTAssertTrue(request.usesIDPrimeMPassProvider && request.isIDPrime && request.requiresNativePIN)
+            XCTAssertFalse(request.usesSignaturePIN || request.isSafeNetClient || request.remoteCard)
+            XCTAssertNil(request.batchSession)
+            XCTAssertEqual(request.origin, "https://mpass.gov.md")
+            XCTAssertEqual(request.tokenCertificateDER, identity.certDER)
+            XCTAssertTrue(provider.isReleased())
+            approvals += 1
+            duringConsent()
+            if deny { return .deny }
+            return .allow(pin: SimulatedIDPrime.pin, certificateSHA1: request.certificateSHA1)
+        }
+        let tsa = try LoopbackTimestampAuthority()
+        defer { tsa.stop() }
+        try start(portal)
+        try portal.discover()
+        let chosen = ["certificateBase64": identity.certDER.base64EncodedString()]
+        func login(pin: String? = nil, content: String = "Text", format: String = "XAdES-T",
+                   type: String = "Embedded", algorithm: String = "SHA-1", batch: String? = nil) throws -> String {
+            try portal.sign(selection: chosen, websitePIN: pin, algorithm: algorithm, content: content,
+                            format: format, type: type, reusing: batch).response
+        }
+        func rejected(_ response: String, line: UInt = #line) {
+            XCTAssertTrue(response.hasPrefix("HTTP/1.1 400"), line: line)
+        }
+        service.safeNetMPassEnabled = false
+        XCTAssertFalse(service.safeNetMPassEnabled)
+        portal.origin = "https://mpass.gov.md"
+        rejected(try login())
+        service.safeNetMPassEnabled = true
+        portal.origin = "https://msign.gov.md"
+        rejected(try login())
+        portal.origin = "https://mpass.gov.md"
+        rejected(try login(pin: "from-page"))
+        rejected(try login(pin: ""))
+        rejected(try login(content: "Xml"))
+        rejected(try login(format: "XAdES-BES"))
+        rejected(try login(format: "unknown"))
+        rejected(try login(type: "Detached"))
+        rejected(try login(algorithm: "MD5"))
+        rejected(try login(batch: "prior"))
+        XCTAssertEqual(provider.bindingChecks, 0)
+        local = false
+        rejected(try login())
+        local = true
+        profile = .md930
+        rejected(try login())
+        profile = .md940
+        signatureRole = true
+        rejected(try login())
+        signatureRole = false
+        provider.bindingValue = Data()
+        rejected(try login())
+        XCTAssertEqual(approvals, 0)
+        provider.bindingValue = Data([1])
+        deny = true
+        rejected(try login())
+        deny = false
+        duringConsent = { provider.bindingValue = Data([2]) }
+        rejected(try login())
+        duringConsent = { signatureRole = true }
+        rejected(try login())
+        signatureRole = false
+        duringConsent = { service.safeNetMPassEnabled = false; service.safeNetMPassEnabled = true }
+        rejected(try login())
+        duringConsent = { service.nativeTokensEnabled = false; service.nativeTokensEnabled = true }
+        rejected(try login())
+        duringConsent = { [weak portal] in portal?.server.forgetCard(certificateSHA1: identity.certDER.sha1().hexString.lowercased()) }
+        rejected(try login())
+        XCTAssertEqual(provider.calls, 0)
+        duringConsent = {}
+        provider.damaged = true
+        let damaged = try login()
+        rejected(damaged)
+        XCTAssertTrue(damaged.contains("Sign-in stopped"))
+        XCTAssertTrue(tsa.requests.isEmpty)
+        XCTAssertEqual(provider.calls, 1)
+        provider.damaged = false
+        let result = try login()
+        try checkMPassResponse(result, tsa: tsa)
+        XCTAssertEqual(provider.calls, 2)
+        XCTAssertEqual(approvals, 8)
+        XCTAssertTrue(tokens.allSatisfy { $0.pinAttempts == 0 && $0.signatures == 0 && $0.disconnected })
     }
     #endif
 

@@ -9,14 +9,11 @@ extension IdentityCardContent {
 
     init(certificate: SigningService.CertificateSummary?, reader: String = "", problem: String? = nil,
          documentExpiry: String? = nil, needsCertificateChoice: Bool = false) {
-        let formatter = DateFormatter()
-        formatter.locale = Locale(identifier: "en_US_POSIX")
-        formatter.dateFormat = "dd MM yyyy"
         let validity: String?
         let validityLabel: String
         // Until a chip read succeeds, only the signing certificate's own expiry is known.
         validity = documentExpiry.map(Self.documentExpiryDate)
-            ?? certificate.map { $0.notAfter.map(formatter.string(from:)) ?? "—" }
+            ?? certificate.map { Self.certificateExpiryDate($0.notAfter) }
         validityLabel = L10n.text(documentExpiry == nil ? .identity_certificate : .identity_expiry)
         let accessible: String
         if needsCertificateChoice {

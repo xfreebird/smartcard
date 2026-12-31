@@ -14,19 +14,36 @@ public sealed class FileRow(string path) : INotifyPropertyChanged
 {
     public event PropertyChangedEventHandler? PropertyChanged;
     internal string SignatureVersion = "";
-    private string _existingSignatures = "";
-    public string ExistingSignatures
+    private IReadOnlyList<VerificationReport>? _reports;
+    /// <summary>The signatures already in the PDF; null while unread or unreadable.</summary>
+    internal IReadOnlyList<VerificationReport>? Reports
     {
-        get => _existingSignatures;
-        set { _existingSignatures = value; PropertyChanged?.Invoke(this, new(nameof(ExistingSignatures))); }
+        get => _reports;
+        set { _reports = value; ShowsAllSignatures = false; PropertyChanged?.Invoke(this, new(nameof(Reports))); }
     }
+    private byte[]? _signer;
+    /// <summary>The certificate that would sign now.</summary>
+    internal byte[]? Signer
+    {
+        get => _signer;
+        set
+        {
+            if (ReferenceEquals(_signer, value) || _signer is not null && value is not null && _signer.AsSpan().SequenceEqual(value)) return;
+            _signer = value;
+            PropertyChanged?.Invoke(this, new(nameof(Signer)));
+        }
+    }
+    internal bool ShowsAllSignatures { get; set; }
     private string _error = "";
     public string Error
     {
         get => _error;
-        set { _error = value; PropertyChanged?.Invoke(this, new(nameof(Error))); PropertyChanged?.Invoke(this, new(nameof(ErrorVisibility))); }
+        set { _error = value; PropertyChanged?.Invoke(this, new(nameof(Error))); PropertyChanged?.Invoke(this, new(nameof(ErrorVisibility))); PropertyChanged?.Invoke(this, new(nameof(OfflineHelpVisibility))); }
     }
     public Visibility ErrorVisibility => string.IsNullOrEmpty(Error) ? Visibility.Collapsed : Visibility.Visible;
+    /// <summary>The timestamp did not come: the row explains why a PDF needs it and what works without internet.</summary>
+    public Visibility OfflineHelpVisibility => Error == AppState.ErrorText(CardErrorKind.Network) ? Visibility.Visible : Visibility.Collapsed;
+    public string OfflineHelpLabel => Loc.Get("offline_help_action");
     public string RetryLabel => Loc.Get("File_Retry");
     private readonly List<SignatureFormat> _formats = [.. SignatureFormats.Allowed(path)];
 

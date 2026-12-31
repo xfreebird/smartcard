@@ -24,6 +24,8 @@ public sealed partial class AppServices
     private ImageSource? _phonePortrait;
     /// <summary>Demo only: the drawn portraits of the fictional cards whose details were opened.</summary>
     private readonly Dictionary<string, ImageSource> _demoPortraits = [];
+    /// <summary>Saved copies unlocked without their cards, shown on those saved faces only.</summary>
+    private OpenSavedCopies<ImageSource>? _openCopies;
     private SessionWatch? _sessionWatch;
     private IdentityUnlockSession? _unlock;
 
@@ -45,6 +47,8 @@ public sealed partial class AppServices
             if (_details is { } open && open.Certificate.AsSpan().SequenceEqual(certificate)) CloseDetails();
             if (Phone.Preview.Selected is { } card && card.Certificate.Der.AsSpan().SequenceEqual(certificate)) Phone.Preview.Clear();
         };
+        _openCopies = new OpenSavedCopies<ImageSource>(session);
+        _openCopies.Expired += PublishDetails;
         return session;
     }
 
@@ -75,7 +79,9 @@ public sealed partial class AppServices
     public void LockDetails()
     {
         _unlock?.Lock();
-        if (_demoPortraits.Count > 0) { _demoPortraits.Clear(); PublishDetails(); }
+        var hidden = _demoPortraits.Count > 0 | _openCopies?.Clear() == true;
+        _demoPortraits.Clear();
+        if (hidden) PublishDetails();
         CloseDetails();
         if (Phone.Preview.Document is not null || Phone.Preview.Busy) Phone.Preview.Clear();
         DetailsLocked?.Invoke();
@@ -232,10 +238,29 @@ public sealed partial class AppServices
                 ?? throw new PhoneSignerException(PhoneSignerFailureCode.NoCard), cancellation);
     }
 
-    /// <summary>From Settings, without the card: for one window only, nothing stays open here.</summary>
-    public async Task<IdentityDocument?> OpenLocalCopyAsync(SavedCard card, CancellationToken cancellation) =>
-        card.CertificateDer is not { } certificate ? null
-            : SavedCards.DecodeDetails(await Unlock.LoadLocalCopyAsync(card.Id, Reader(card.Id), cancellation), certificate);
+    /// <summary>
+    /// Without the card. The saved face of exactly this certificate shows the photo as long as the confirmation holds;
+    /// with "every time" only the window that asked does.
+    /// </summary>
+    public async Task<(IdentityDocument Document, ImageSource? Portrait)?> OpenLocalCopyAsync(SavedCard card, CancellationToken cancellation)
+    {
+        if (card.CertificateDer is not { } certificate ||
+            SavedCards.DecodeDetails(await Unlock.LoadLocalCopyAsync(card.Id, Reader(card.Id), cancellation), certificate) is not { } document) return null;
+        var portrait = await CardPortrait.SourceAsync(document);
+        cancellation.ThrowIfCancellationRequested();
+        if (!_disposed && _openCopies?.Keep(card.Id, certificate, document, portrait) == true) PublishDetails();
+        return (document, portrait);
+    }
+
+    /// <summary>What an unlocked saved face shows; nothing for any other certificate, and nothing once locked.</summary>
+    internal (ImageSource? Portrait, string? Expiry) OpenSavedFace(CertificateSummary certificate)
+    {
+        if (IsDemo) return _demoPortraits.TryGetValue(certificate.Sha1, out var drawn) ? (drawn, DemoIdentity.ExpiryOf(certificate)) : default;
+        return _openCopies?.Find(certificate.Der) is { } open ? (open.Portrait, open.Document.ExpiryDate) : default;
+    }
+
+    internal bool IsSavedFaceOpen(CertificateSummary certificate) =>
+        IsDemo ? _demoPortraits.ContainsKey(certificate.Sha1) : _openCopies?.Find(certificate.Der) is not null;
 
     private IdentityUnlockSession.Reader Reader(string id) => async (confirmed, revoked) =>
     {
@@ -278,7 +303,9 @@ public sealed partial class AppServices
         _unlock?.Forget(id);
         if (_details is { } open && string.Equals(SavedCards.IdOf(open.Certificate), id, StringComparison.OrdinalIgnoreCase)) CloseDetails();
         if (PhoneHolding(id) is not null) Phone.Preview.Clear();
-        DetailsChanged?.Invoke();
+        _openCopies?.Remove(id);
+        _demoPortraits.Remove(id);
+        PublishDetails();
     }
 
     /// <summary>Deletes everything kept here for one card. Signed documents and the pairing with a phone stay.</summary>

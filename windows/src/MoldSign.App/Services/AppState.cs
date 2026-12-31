@@ -7,6 +7,7 @@ using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Controls;
 using Microsoft.UI.Xaml.Media;
 using MoldSign.Core;
+using MoldSign.App.Presentation;
 
 namespace MoldSign.App.Services;
 
@@ -98,6 +99,9 @@ public sealed class AppState : INotifyPropertyChanged
     public IReadOnlyList<CardEntry> BridgeCards => _wallet.Cards
         .Where(c => c.Problem is null)
         .SelectMany(c => c.Certificates, (card, certificate) => new CardEntry(card.Reader, certificate)).ToArray();
+
+    /// <summary>Every card or token in a reader.</summary>
+    internal IReadOnlyList<WalletCard> WalletCards => _wallet.Cards;
 
     public string? SelectedReader => _wallet.Selected?.Reader;
 
@@ -446,6 +450,8 @@ public sealed class AppState : INotifyPropertyChanged
         CardErrorKind.NoCard => Loc.Get("Error_NoCard"),
         CardErrorKind.WrongPin => Loc.Get("Error_WrongPin"),
         CardErrorKind.PinBlocked => Loc.Get("Error_PinBlocked"),
+        CardErrorKind.TokenPinOutcomeUnknown => Loc.Get("Token_MpassSacUnknown"),
+        CardErrorKind.TokenPinAttemptsLow => Loc.Get("Token_MpassSacPinAttemptsLow"),
         CardErrorKind.CardStateStuck or CardErrorKind.CardNotResponding => Loc.Get("Error_CardStuck"),
         CardErrorKind.SmOutOfSync => Loc.Get("Error_SmOutOfSync"),
         CardErrorKind.CardChanged => Loc.Get("Error_CardChanged"),
@@ -508,8 +514,10 @@ public sealed class AppState : INotifyPropertyChanged
             case StatusLight.Busy:
                 return Loc.Get("Light_Busy");
             case StatusLight.Ready:
+                if (selected?.Certificate is { IsUsbToken: true } token)
+                    return UsbTokenPresentation.ReadyLabel(token, Loc.Get);
                 var holder = selected?.Certificate?.CommonName ?? "";
-                return _wallet.Cards.Count > 1
+                return _wallet.Cards.Count > 1 && !_wallet.Cards.Any(card => card.Certificates.Any(certificate => certificate.IsUsbToken))
                     ? Loc.Format("Light_ReadyMany", holder, _wallet.Cards.Count)
                     : Loc.Format("Light_Ready", holder);
             case StatusLight.Reader:

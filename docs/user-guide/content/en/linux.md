@@ -32,6 +32,12 @@ Connect the reader directly or through the appropriate USB adapter. No signing P
 
 <GuideScreenshot src="/img/guide/linux/en/connect.png" alt="Connect a reader" steps={[{"text": "Open Sign.", "x": 41, "y": 4}, {"text": "Attach a compatible USB reader; read the connection prompt.", "x": 50, "y": 27}]} />
 
+### USB tokens in 0.2.28
+
+Compatible native ePass2003 and SafeNet eToken IDPrime profiles, including compatible Fusion devices, can sign directly. Check the [profiles and limits](/devices/); a model name alone does not establish support. In **Sign**, choose **Card reader or USB token**, connect the token and select its exact signing certificate before continuing.
+
+If **Phone** is selected, switch to **Card reader or USB token** for a token connected to this computer. Keep the token connected until signing finishes.
+
 ## 2. Insert the card
 
 Insert your electronic ID and wait for the certificate read. Check the holder and expiry before adding a signing request. Do not keep reconnecting while an operation is already running.
@@ -152,7 +158,7 @@ Switch to History, choose Clear list and read the confirmation before accepting 
 
 ## 20. Choose language and appearance
 
-Select a card in [**Preferences → Signing → Saved cards**](./linux/saved-cards.md) to review its certificate, add a photo or manage the stored PIN. You can skip the photo and sign right away.
+Select a card in [**Preferences → Cards and devices**](./linux/saved-cards.md) to review its certificate, add a photo or manage the stored PIN. You can skip the photo and sign right away.
 
 In **Preferences → General**, turn on **Demo mode** and confirm to try fictional cards and sample documents. The results are simulations and do not count as valid signatures. Return to the original window to sign with your own card.
 
@@ -166,7 +172,7 @@ Open the **Stamp** section of settings. Choose the coat of arms, no picture or a
 
 ### Check a reader
 
-In **Diagnostics**, use the device report to check a reader without entering a PIN. Experimental USB token recognition helps identify devices. Detecting a token does not enable signing with it. Review the report before sharing it.
+In **Diagnostics**, use the device report to check a reader or token without entering a PIN. The report identifies devices; signing still requires a supported profile and eligible certificate. Review the report before sharing it.
 
 For an intermittent problem, turn on **Diagnostic log** in the same section, reproduce the issue once and switch logging off. Review the log before you share it. You can delete it here too.
 
@@ -175,6 +181,12 @@ For an intermittent problem, turn on **Diagnostic log** in the same section, rep
 Unlock the system keyring when asked. Save a PIN only on your own account. For website signing, check the browser connection in Preferences and keep the app running.
 
 <GuideScreenshot src="/img/guide/linux/en/settings.png" alt="Preferences" caption="Preferences" steps={[{"text": "Open the device report under Diagnostics.", "x": 16, "y": 46}]} />
+
+### USB tokens in 0.2.28
+
+Open **Preferences → Cards and devices → USB tokens**. The stable **USB tokens** switch controls native profiles independently of optional installed clients. It starts on for a new installation and preserves an earlier explicit off choice after an update. Native ePass2003 and IDPrime do not require the experimental switch.
+
+On supported desktop editions, **Installed client software** contains separate experimental opt-ins for the original SafeNet Java profile and ACS CryptoMate64. Compatible client software must already be installed. Where protected storage is available, these paths offer a choice to save the PIN. It is stored only after a successful operation with a verified signature. Saved client PINs stay separate from native token PINs and roles.
 
 ## 22. Keep the app available in the background
 
@@ -219,6 +231,12 @@ Revoke individual clients to end their access. Changing or forgetting the folder
 ## Use government websites in your own browser
 
 Open **Browser** and choose a saved tile (including MPass) or enter a website address. The site opens in your default browser. To save a site in eSemnBun, copy its address, return to the app and choose **Bookmarks → Add bookmark**. Use **Manage bookmarks** to edit or remove saved sites. In Preferences, enable Browser connection and open the intended supported service on this same Linux machine. Keep eSemnBun running. Check the exact requesting site, document list, card and operation in the consent/PIN dialog before approving. Optional website stamps are configured separately. Enable legacy MoldSign Desktop access only for the client software you intend to use. The packaged HTTPS identity is used automatically; Import replaces it only when deliberately configured. Never bypass a browser certificate warning. If another bridge owns the ports, finish its operation and resolve the conflict before reconnecting. Website consent, keyring retrieval and live portal completion are not demonstrated by these isolated captures.
+
+### USB token PIN saving
+
+In the candidate apps on supported platforms, the app’s PIN prompt for native ePass2003 browser requests offers optional saving whenever protected storage is available, just as PDF signing does. Each USB website request still needs fresh consent and protected retrieval of a saved PIN. The app stores a newly entered browser PIN only after the matching operation succeeds and its signature is verified. This expanded saving flow in the browser remains pending focused acceptance.
+
+The desktop SafeNet MPass route remains a release-gated candidate. With protected storage available, optional PIN saving uses a separate entry from native PDF PINs and roles, only after a successful operation whose signature eSemnBun verifies. Every sign-in still requires fresh consent and protected retrieval. Compatible SAC remains a separate installation and explicit opt-in. iOS and Android cannot use this desktop integration.
 
 ## Recover safely
 
@@ -290,7 +308,7 @@ To remove a phone, use **Phone options** next to the choice or **Preferences →
 
 Signing and reading your photo are separate actions. You can sign without scanning the back. Reading the photo and personal details never needs the signing PIN.
 
-Open **Preferences → Signing → Saved cards**. Choose a card you used for signing or select **Add card** with the card in a connected reader. Check the name and certificate before you continue.
+Open **Preferences → Cards and devices**. Choose a card you used for signing or select **Add card** with the card in a connected reader. Check the name and certificate before you continue.
 
 <GuideScreenshot src="/img/guide/linux/en/saved-pins.png" alt="Saved cards" caption="Saved cards" steps={[{"text": "Choose View details to unlock a saved photo.", "x": 18, "y": 28}]} />
 
@@ -319,3 +337,17 @@ You can unlock the saved copy without the card. Copy individual values or export
 Deleting the saved PIN leaves the card and photo in place. Deleting the saved copy removes the photo and personal details. Removing the entire card also clears its saved PIN and associated data on this device. Signed documents and exported photos stay where you saved them.
 
 To choose a preferred card, open its menu and set it as the default. If the system keyring is locked, unlock it before saving a PIN.
+
+### Saved USB token PINs
+
+When protected storage is available, saving a native token PIN is optional and off until you choose it. The saved credential belongs to the exact token, certificate and PIN role: **User PIN** and **Signature PIN** stay separate even if their values happen to match. Choose the correct role and certificate before approving. A dedicated signature PIN signs one document per operation. Manage or remove saved token PINs on the **USB tokens** settings page, including when the token is disconnected. Removing a saved PIN leaves the token PIN unchanged.
+
+The PIN is stored in Secret Service only after a successful signature. Reuse requires explicit local confirmation; it does not promise a separate operating-system unlock prompt.
+
+### Installed-client PINs
+
+Where protected storage is available, desktop installed-client prompts also offer a choice to save the PIN. It is stored only after a successful operation with a verified signature. These entries stay separate from native token PINs and roles. Reuse does not bypass request approval or protected retrieval. The SAC MPass candidate remains release-gated and has its own entry; every sign-in still needs fresh consent and protected retrieval.
+
+### Change the eID PIN
+
+For an eligible eID in a reader connected to this device, open the selected card’s **Card options → Change PIN**. This action is also available from its settings or details. Token PIN changes are not available in eSemnBun.

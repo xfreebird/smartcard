@@ -53,6 +53,9 @@ public static class TravelDocumentReader
                                         CancellationToken cancellationToken = default)
     {
         ArgumentNullException.ThrowIfNull(transport);
+        // This public entry point does not pass through the signing service's device-family guard.
+        if (TokenRecognizer.Family(transport.Atr) is not null)
+            throw new TravelDocumentException(TravelDocumentFailure.ApplicationUnavailable);
         using var access = BacAccess.Create(documentNumber, birthDate, expiryDate)
             ?? throw new TravelDocumentException(TravelDocumentFailure.InvalidInput);
         var random = RandomNumberGenerator.GetBytes(24);

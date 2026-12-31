@@ -39,6 +39,7 @@ import kotlinx.coroutines.launch
 import md.moldsign.app.R
 import md.moldsign.app.hostActivity
 import md.moldsign.app.presentation.MainViewModel
+import md.moldsign.app.pin.TokenPinIdentity
 import md.moldsign.core.CertificateSummary
 
 @Composable
@@ -52,7 +53,8 @@ internal fun SavedCardsScreen(vm: MainViewModel, onBack: () -> Unit) {
     val primary = if (demo) cards.firstOrNull()?.sha1Hex else vm.defaultCardId.collectAsStateWithLifecycle().value
     val pins = if (demo) emptySet() else vm.savedPinIds.collectAsStateWithLifecycle().value
     val photos = if (demo) cards.map { it.sha1Hex }.toSet() else vm.savedDetailIds.collectAsStateWithLifecycle().value
-    val unmatched = (pins + photos) - cards.map { it.sha1Hex }.toSet()
+    // USB tokens have their own page.
+    val unmatched = (pins + photos).filter { TokenPinIdentity.parse(it) == null }.toSet() - cards.map { it.sha1Hex }.toSet()
     val empty = cards.isEmpty() && unmatched.isEmpty()
     var removeUnmatched by remember { mutableStateOf<String?>(null) }
     var selected by remember { mutableStateOf<String?>(null) }
@@ -195,7 +197,7 @@ private fun CardDialog(vm: MainViewModel, initialId: String?, startReading: Bool
     }
 }
 
-private enum class Removal(val label: Int, val hint: Int) {
+internal enum class Removal(val label: Int, val hint: Int) {
     Card(R.string.eidui_remove, R.string.eidui_remove_hint),
     Photo(R.string.eidui_preview_delete, R.string.eidui_delete),
     Pin(R.string.eidui_pin_remove, R.string.eidui_pin_remove_hint),
@@ -213,19 +215,20 @@ private fun ColumnScope.ManageCard(vm: MainViewModel, card: CertificateSummary, 
     val document = unlocked[id]
     var confirm by remember { mutableStateOf<Removal?>(null) }
     var certificate by remember { mutableStateOf(false) }
-    var pinPrompt by remember { mutableStateOf(false) }
+    /** True: another PIN in place of the saved one. */
+    var pinPrompt by remember { mutableStateOf<Boolean?>(null) }
     var busy by remember { mutableStateOf(false) }
     var error by remember { mutableIntStateOf(0) }
     val enabled = !busy && !status.busy && !vm.demoMode
     val scope = rememberCoroutineScope()
 
-    fun authenticate(pin: CharArray? = null) {
+    fun authenticate(pin: CharArray? = null, replacing: Boolean = false, approval: (String) -> Boolean = { false }) {
         error = 0
         busy = true
         scope.launch {
             try {
                 val ok = activity != null && if (pin == null) vm.unlockDetails(activity, id)
-                    else vm.setCardPin(activity, id, pin)
+                    else vm.setCardPin(activity, id, pin, approval, replacing)
                 if (!ok) error = if (pin == null) R.string.eidui_preview_failed else R.string.eidui_failed_save
             } catch (e: CancellationException) {
                 throw e
@@ -281,8 +284,12 @@ private fun ColumnScope.ManageCard(vm: MainViewModel, card: CertificateSummary, 
                     when {
                         id in pins -> confirm = Removal.Pin
                         !vm.pinVaultAvailable -> error = R.string.eidui_biometric_setup
-                        else -> pinPrompt = true
+                        else -> pinPrompt = false
                     }
+                }
+                if (id in pins) SavedPinRow(Icons.Outlined.Key, R.string.saved_pin_change_title, R.string.saved_pin_change_detail,
+                    enabled = enabled, modifier = Modifier.testTag("saved_card_replace_pin")) {
+                    if (vm.pinVaultAvailable) pinPrompt = true else error = R.string.eidui_biometric_setup
                 }
                 HorizontalDivider(Modifier.padding(horizontal = 16.dp))
                 Row(Modifier.fillMaxWidth().clickable { certificate = !certificate }.padding(16.dp),
@@ -319,9 +326,14 @@ private fun ColumnScope.ManageCard(vm: MainViewModel, card: CertificateSummary, 
         Spacer(Modifier.width(8.dp))
         Text(stringResource(R.string.eidui_remove), textAlign = TextAlign.Center)
     }
-    if (pinPrompt) SavePinDialog(onDismiss = { pinPrompt = false }) { pin ->
-        pinPrompt = false
-        authenticate(pin)
+    pinPrompt?.let { replacing ->
+        val approval = remember(vm, id) { vm.unlockedPinSaveAuthority() }
+        // Deleted while the form was open: there is nothing to replace.
+        LaunchedEffect(id in pins) { if (replacing && id !in pins) pinPrompt = null }
+        SavePinDialog(replacing, onDismiss = { pinPrompt = null }) { pin ->
+            pinPrompt = null
+            authenticate(pin, replacing, approval)
+        }
     }
     confirm?.let { action ->
         ConfirmRemoval(action, enabled, onDismiss = { confirm = null }) {
@@ -335,11 +347,17 @@ private fun ColumnScope.ManageCard(vm: MainViewModel, card: CertificateSummary, 
 }
 
 @Composable
-private fun ConfirmRemoval(action: Removal, enabled: Boolean, onDismiss: () -> Unit, onConfirm: () -> Unit) {
+internal fun ConfirmRemoval(action: Removal, enabled: Boolean, detail: String? = null, hint: Int = action.hint,
+                            onDismiss: () -> Unit, onConfirm: () -> Unit) {
     AlertDialog(
         onDismissRequest = onDismiss,
         title = { Text(stringResource(action.label)) },
-        text = { Text(stringResource(action.hint)) },
+        text = {
+            Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                detail?.let { Text(it) }
+                Text(stringResource(hint))
+            }
+        },
         confirmButton = {
             TextButton(onClick = {
                 onDismiss()
@@ -387,32 +405,47 @@ private fun CardAction(
 }
 
 @Composable
-private fun SavePinDialog(onDismiss: () -> Unit, onSave: (CharArray) -> Unit) {
+private fun SavePinDialog(replacing: Boolean, onDismiss: () -> Unit, onSave: (CharArray) -> Unit) {
     // Keep only a composition-local buffer. Neither SavedState nor clipboard should contain the PIN.
     val pin = remember { TextFieldState() }
+    val repeated = remember { TextFieldState() }
+    val same = pin.text.contentEquals(repeated.text)
+    val digits = InputTransformation {
+        if (length > 8 || asCharSequence().any { it !in '0'..'9' }) revertAllChanges()
+    }
     AlertDialog(
         onDismissRequest = onDismiss,
         properties = DialogProperties(securePolicy = SecureFlagPolicy.SecureOn),
-        title = { Text(stringResource(R.string.eidui_pin_set)) },
+        title = { Text(stringResource(if (replacing) R.string.saved_pin_change_title else R.string.eidui_pin_set)) },
         text = {
             Column(Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(16.dp)) {
+                if (replacing) Text(stringResource(R.string.saved_pin_change_detail), fontWeight = FontWeight.SemiBold)
                 Text(stringResource(R.string.eidui_pin_hint))
                 OutlinedSecureTextField(
                     state = pin, label = { Text(stringResource(R.string.pin_hint)) },
-                    inputTransformation = InputTransformation {
-                        if (length > 8 || asCharSequence().any { it !in '0'..'9' }) revertAllChanges()
-                    },
-                    textObfuscationMode = TextObfuscationMode.Hidden,
+                    inputTransformation = digits, textObfuscationMode = TextObfuscationMode.Hidden,
                     keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.NumberPassword),
+                    modifier = Modifier.testTag("saved_card_pin"),
                 )
+                if (replacing) {
+                    val mismatch = repeated.text.isNotEmpty() && repeated.text.length >= pin.text.length && !same
+                    OutlinedSecureTextField(
+                        state = repeated, label = { Text(stringResource(R.string.pin_new_repeat)) }, isError = mismatch,
+                        supportingText = if (mismatch) ({ Text(stringResource(R.string.pin_change_mismatch)) }) else null,
+                        inputTransformation = digits, textObfuscationMode = TextObfuscationMode.Hidden,
+                        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.NumberPassword),
+                        modifier = Modifier.testTag("saved_card_pin_repeat"),
+                    )
+                }
             }
         },
         confirmButton = {
             TextButton(onClick = {
                 val chars = CharArray(pin.text.length) { pin.text[it] }
                 pin.edit { replace(0, length, "") }
+                repeated.edit { replace(0, length, "") }
                 onSave(chars)
-            }, enabled = pin.text.length in 4..8) {
+            }, enabled = pin.text.length in 4..8 && (!replacing || same), modifier = Modifier.testTag("saved_card_pin_save")) {
                 Text(stringResource(R.string.eidui_save))
             }
         },

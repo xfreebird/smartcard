@@ -172,7 +172,7 @@ class DiagnosticLog {
             is CardError.NoReader -> "card.no-reader"
             is CardError.NoCard -> "card.no-card"
             is CardError.CardNotResponding -> "card.not-responding"
-            is CardError.WrongPin -> "card.wrong-pin.${error.remaining}"
+            is CardError.WrongPin -> "card.wrong-pin.${error.remaining ?: "unknown"}"
             is CardError.PinBlocked -> "card.pin-blocked"
             is CardError.CardStateStuck -> "card.sw.6985"
             is CardError.CardChanged -> "card.changed"

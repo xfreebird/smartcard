@@ -116,7 +116,7 @@
   <data name="Error_PinBlocked" xml:space="preserve"><value>PIN-код заблокирован. Обратитесь в CEV для разблокировки</value></data>
   <data name="Error_CardStuck" xml:space="preserve"><value>Извлеките и снова вставьте карту</value></data>
   <data name="Error_SmOutOfSync" xml:space="preserve"><value>Соединение с картой потеряно. Попробуйте ещё раз.</value></data>
-  <data name="Error_Network" xml:space="preserve"><value>Служба меток времени не отвечает. Попробуйте ещё раз.</value></data>
+  <data name="Error_Network" xml:space="preserve"><value>Метка времени не получена. Проверьте подключение к интернету и подпишите ещё раз.</value></data>
   <data name="Error_Generic" xml:space="preserve"><value>Карта ответила некорректно. Попробуйте ещё раз.</value></data>
   <data name="Error_NotImplemented" xml:space="preserve"><value>Эта функция пока недоступна на Windows (WIN-01).</value></data>
   <data name="Tray_OpenWindow" xml:space="preserve"><value>Открыть окно</value></data>
@@ -224,7 +224,7 @@
   <data name="SignFileList.[using:Microsoft.UI.Xaml.Automation]AutomationProperties.Name" xml:space="preserve"><value>Документы для подписания</value></data>
   <data name="Wallet_Previous" xml:space="preserve"><value>Предыдущая карта</value></data>
   <data name="Wallet_Next" xml:space="preserve"><value>Следующая карта</value></data>
-  <data name="SettingsOpenOnInsertion.Header" xml:space="preserve"><value>Открывать приложение при вставке карты</value></data>
+  <data name="SettingsOpenOnInsertion.Header" xml:space="preserve"><value>Открывать при вставке карты или USB-токена</value></data>
   <data name="SettingsLanguageRestart.Text" xml:space="preserve"><value>Язык изменится после перезапуска приложения.</value></data>
   <data name="SettingsTheme.Header" xml:space="preserve"><value>Оформление</value></data>
   <data name="SettingsThemeSystem.Content" xml:space="preserve"><value>Системное</value></data>
@@ -236,7 +236,7 @@
   <data name="Settings_PinsDeleted" xml:space="preserve"><value>Сохранённые PIN-коды удалены.</value></data>
   <data name="Demo_NoSigning" xml:space="preserve"><value>Демонстрационный режим: подписание отключено.</value></data>
   <data name="Action_ForgetPin" xml:space="preserve"><value>Удалить сохранённый PIN-код</value></data>
-  <data name="SettingsOpenOnReaderInsertion.Header" xml:space="preserve"><value>Открывать при подключении считывателя</value></data>
+  <data name="SettingsOpenOnReaderInsertion.Header" xml:space="preserve"><value>Открывать при подключении картридера или USB-токена</value></data>
   <data name="Settings_HelperInstalled" xml:space="preserve"><value>Помощник работает отдельно и может открыть закрытое приложение.</value></data>
   <data name="Settings_HelperUnavailable" xml:space="preserve"><value>Помощник не установлен. Установите полную настольную версию.</value></data>
   <data name="Settings_HelperPackaged" xml:space="preserve"><value>Помощник запускается отдельно при входе с разрешения Windows.</value></data>
@@ -444,7 +444,8 @@ eSemnBun</value></data>
   <data name="protect_encrypted_hint" xml:space="preserve"><value>Выберите «Расшифровать» в разделе «Документы». В зависимости от метода шифрования потребуется пароль файла или карта получателя.</value></data>
   <data name="protect_save_file" xml:space="preserve"><value>Сохранить файл</value></data>
   <data name="settings_signing" xml:space="preserve"><value>Подписание</value></data>
-  <data name="settings_card_reader" xml:space="preserve"><value>Карты и считыватели</value></data>
+  <data name="settings_card_reader" xml:space="preserve"><value>Карты и устройства</value></data>
+  <data name="Settings_ConnectedDevices" xml:space="preserve"><value>Подключённые карты и устройства</value></data>
   <data name="file_open_document" xml:space="preserve"><value>Открыть</value></data>
   <data name="protect_key_size" xml:space="preserve"><value>Размер ключа AES</value></data>
   <data name="protect_rsa_recipient" xml:space="preserve"><value>Сертификат RSA</value></data>
@@ -492,17 +493,17 @@ eSemnBun</value></data>
   <data name="browser_load_error" xml:space="preserve"><value>Не удалось загрузить страницу. Проверьте адрес и подключение.</value></data>
   <data name="ui_remove" xml:space="preserve"><value>Удалить</value></data>
   <data name="phone_source_label" xml:space="preserve"><value>Где находится карта</value></data>
-  <data name="phone_source_reader" xml:space="preserve"><value>Считыватель</value></data>
+  <data name="phone_source_reader" xml:space="preserve"><value>Картридер или USB-токен</value></data>
   <data name="phone_source_phone" xml:space="preserve"><value>Телефон</value></data>
   <data name="phone_pin_on_phone" xml:space="preserve"><value>PIN вводится на телефоне и никогда не попадает на этот компьютер.</value></data>
   <data name="automation_approve_phone" xml:space="preserve"><value>Карта на телефоне: затем подтвердите на {0} и введите PIN там.</value></data>
-  <data name="phone_intro_title" xml:space="preserve"><value>Подписывайте картой с телефона</value></data>
-  <data name="phone_intro_body" xml:space="preserve"><value>Приложите удостоверение личности к телефону. PIN вводится на телефоне и никогда не попадает на этот компьютер.</value></data>
+  <data name="phone_intro_title" xml:space="preserve"><value>Подписывайте с помощью телефона</value></data>
+  <data name="phone_intro_body" xml:space="preserve"><value>Телефон может использовать карту по NFC, считыватель карт или USB-токен. PIN вводится на телефоне и никогда не попадает на этот компьютер.</value></data>
   <data name="phone_connect_action" xml:space="preserve"><value>Подключить телефон…</value></data>
   <data name="phone_status_searching" xml:space="preserve"><value>Откройте eSemnBun на {0}</value></data>
   <data name="phone_status_searching_hint" xml:space="preserve"><value>Держите телефон рядом с открытым приложением.</value></data>
   <data name="phone_status_connected" xml:space="preserve"><value>{0} подключён</value></data>
-  <data name="phone_status_no_card" xml:space="preserve"><value>Выберите карту на телефоне</value></data>
+  <data name="phone_status_no_card" xml:space="preserve"><value>Выберите карту или токен на телефоне</value></data>
   <data name="phone_status_no_card_hint" xml:space="preserve"><value>В eSemnBun на телефоне: Настройки › Подпись на компьютере.</value></data>
   <data name="phone_bluetooth_off" xml:space="preserve"><value>Включите Bluetooth</value></data>
   <data name="phone_bluetooth_off_hint" xml:space="preserve"><value>Телефон подключается к этому компьютеру по Bluetooth.</value></data>
@@ -510,6 +511,7 @@ eSemnBun</value></data>
   <data name="phone_stage_approval" xml:space="preserve"><value>Подтвердите на телефоне</value></data>
   <data name="phone_stage_card" xml:space="preserve"><value>Приложите карту к телефону</value></data>
   <data name="phone_stage_signing" xml:space="preserve"><value>Подписание… не убирайте карту</value></data>
+  <data name="phone_stage_token" xml:space="preserve"><value>Подписание… не отключайте токен</value></data>
   <data name="phone_menu_another" xml:space="preserve"><value>Подключить другой телефон…</value></data>
   <data name="phone_menu_forget" xml:space="preserve"><value>Забыть {0}</value></data>
   <data name="phone_options" xml:space="preserve"><value>Параметры телефона</value></data>
@@ -544,8 +546,25 @@ eSemnBun</value></data>
   <data name="phone_error_card_changed" xml:space="preserve"><value>К телефону приложили другую карту. Используйте карту, показанную здесь.</value></data>
   <data name="phone_open_settings" xml:space="preserve"><value>Открыть Параметры</value></data>
   <data name="phone_settings_paired" xml:space="preserve"><value>Подключён {0}</value></data>
-  <data name="Token_ExperimentalTitle" xml:space="preserve"><value>USB-токены (экспериментально)</value></data>
-  <data name="Token_ExperimentalDetail" xml:space="preserve"><value>Подписывайте документы с помощью совместимого токена STISC ePass2003 или SafeNet eToken с IDPrime. Вводите PIN-код при каждом запросе. Мы его не сохраняем. Другие модели могут только распознаваться.</value></data>
+  <data name="Token_ExperimentalTitle" xml:space="preserve"><value>Разрешить сторонние программы для подписи</value></data>
+  <data name="Token_ExperimentalDetail" xml:space="preserve"><value>Включите, чтобы выбрать клиент ниже. Отключение сбросит выбор. Встроенная поддержка USB и вход в MPass настраиваются отдельно.</value></data>
+  <data name="Token_NativeTitle" xml:space="preserve"><value>USB-токены</value></data>
+  <data name="Token_NativeDetail" xml:space="preserve"><value>Включите прямую поддержку совместимых профилей ePass2003 и SafeNet eToken IDPrime. Выберите сертификат для подписи перед продолжением.</value></data>
+  <data name="Token_SettingsDetail" xml:space="preserve"><value>Управляйте поддержкой USB-токенов и сохранёнными PIN-кодами.</value></data>
+  <data name="Token_PinChangeHelpTitle" xml:space="preserve"><value>Справка о PIN</value></data>
+  <data name="Token_PinChangeHelpDetail" xml:space="preserve"><value>Здесь можно изменить PIN пользователя токена ePass2003 или SafeNet, подключённого к этому компьютеру. Соблюдайте правила издателя для PIN.</value></data>
+  <data name="Token_PinChangeHelpSettingsDetail" xml:space="preserve"><value>Что можно изменить здесь, а что остаётся за издателем.</value></data>
+  <data name="Token_PinChangeHelpEpass" xml:space="preserve"><value>ePass2003: новый PIN содержит 8–16 цифр. Токен не сообщает, сколько попыток осталось.</value></data>
+  <data name="Token_PinChangeHelpSafenet" xml:space="preserve"><value>SafeNet: здесь меняется PIN пользователя, 8–16 цифр. PIN подписи меняется только программой издателя.</value></data>
+  <data name="Token_PinChangeHelpSafenetUser" xml:space="preserve"><value>Этот сертификат использует PIN пользователя SafeNet, его можно изменить здесь.</value></data>
+  <data name="Token_PinChangeHelpSafenetSignature" xml:space="preserve"><value>Этот сертификат использует PIN подписи SafeNet. Он меняется только программой издателя.</value></data>
+  <data name="Token_PinChangeHelpLinked" xml:space="preserve"><value>В некоторых профилях SafeNet PIN-коды пользователя и подписи связаны. Уточните у поставщика, какие PIN-коды изменятся.</value></data>
+  <data name="Token_PinChangeHelpSaved" xml:space="preserve"><value>PIN, сохранённый на этом компьютере, удаляется перед изменением. Новый можно сохранить после. Удалите его и на других устройствах, где он сохранён.</value></data>
+  <data name="Token_ManageSavedPins" xml:space="preserve"><value>Токены и сохранённые PIN</value></data>
+  <data name="Token_SupportSection" xml:space="preserve"><value>Поддержка USB-токенов</value></data>
+  <data name="Token_SavedPinsTitle" xml:space="preserve"><value>USB-токены и сохранённые PIN</value></data>
+  <data name="Token_SavedPinsEmpty" xml:space="preserve"><value>Пока нет USB-токенов. Подключите токен, и он появится здесь; его PIN можно сохранить после успешной подписи.</value></data>
+  <data name="Token_InstalledClientsSection" xml:space="preserve"><value>Установленное клиентское ПО</value></data>
   <data name="Token_SigningCertificates" xml:space="preserve"><value>Сертификаты для подписи</value></data>
   <data name="Token_ChooseCertificate" xml:space="preserve"><value>Выберите сертификат для подписи</value></data>
   <data name="Token_EpassPinHint" xml:space="preserve"><value>PIN-код ePass2003 (4–16 символов)</value></data>
@@ -554,15 +573,24 @@ eSemnBun</value></data>
   <data name="Token_SafenetPinDescription" xml:space="preserve"><value>Введите PIN-код пользователя SafeNet из 4–16 цифр. Неверный PIN-код расходует одну попытку.</value></data>
   <data name="Token_SafenetSignaturePinHint" xml:space="preserve"><value>PIN-код подписи SafeNet (4–16 цифр)</value></data>
   <data name="Token_SafenetSignaturePinDescription" xml:space="preserve"><value>Для этого сертификата нужен отдельный PIN-код подписи. Введите PIN-код подписи SafeNet из 4–16 цифр. Неверный PIN-код расходует одну попытку.</value></data>
-  <data name="Token_SafenetSignaturePinSingle" xml:space="preserve"><value>Для каждого документа нужно заново вводить PIN-код. Подписывайте документы по одному.</value></data>
-  <data name="Token_SafenetClientTitle" xml:space="preserve"><value>Использовать SafeNet Authentication Client</value></data>
-  <data name="Token_SafenetClientDetail" xml:space="preserve"><value>Для оригинального eToken 5110 используется уже установленный клиент SafeNet. Эта настройка ничего не устанавливает. Совместимые токены IDPrime работают напрямую.</value></data>
+  <data name="Token_SafenetSignaturePinSingle" xml:space="preserve"><value>Этот ключ подписывает документы по одному.</value></data>
+  <data name="Token_SafenetClientTitle" xml:space="preserve"><value>SafeNet Authentication Client</value></data>
+  <data name="Token_SafenetClientDetail" xml:space="preserve"><value>Для оригинального eToken 5110 Java. Для IDPrime используйте встроенную поддержку USB.</value></data>
+  <data name="Token_MpassSacTitle" xml:space="preserve"><value>Вход в MPass с SafeNet</value></data>
+  <data name="Token_MpassSacDetail" xml:space="preserve"><value>Работает без другой программы. Используется только для входа в MPass, и каждый вход требует вашего согласия.</value></data>
+  <data name="Token_MpassSacPinSource" xml:space="preserve"><value>MPass использует SafeNet Authentication Client. Перед продолжением уточните, какой PIN-код требует клиент. Его сохранённый PIN-код отделён от PIN-кодов встроенного подписания. Каждый вход требует нового подтверждения и защищённой разблокировки при использовании сохранённого PIN-кода. Доверие сайту не применяется.</value></data>
+  <data name="Token_MpassSacPinLabel" xml:space="preserve"><value>PIN-код для SafeNet Authentication Client</value></data>
+  <data name="Token_MpassSacPinHint" xml:space="preserve"><value>Введите от 4 до 16 цифр. Этот PIN-код может отличаться от PIN-кода для подписи PDF. Если сомневаетесь, отмените вход. Неверный PIN-код расходует одну попытку.</value></data>
+  <data name="Token_MpassSacUnavailable" xml:space="preserve"><value>Совместимый провайдер SafeNet недоступен. Используйте одобренный поставщиком SafeNet Authentication Client для архитектуры этого приложения и включите опцию MPass в разделе USB-токены. Попытка ввода PIN-кода не выполнялась.</value></data>
+  <data name="Token_MpassSacPinAttemptsLow" xml:space="preserve"><value>SafeNet предупреждает, что осталось мало попыток ввода PIN-кода. PIN-код не отправлен. Перед новой попыткой обратитесь к организации, выдавшей токен.</value></data>
+  <data name="Token_MpassSacUnknown" xml:space="preserve"><value>Токен мог получить PIN-код. Остановитесь и проверьте токен перед следующей попыткой.</value></data>
   <data name="Token_SafenetClientPinHint" xml:space="preserve"><value>Пароль токена SafeNet (4–64 символа)</value></data>
   <data name="Token_SafenetClientPinDescription" xml:space="preserve"><value>Введите PIN-код пользователя SafeNet (пароль токена) из 4–64 печатных символов ASCII. Неверный PIN-код расходует одну попытку.</value></data>
-  <data name="Token_CryptoMateClientTitle" xml:space="preserve"><value>Использовать клиент ACS для CryptoMate64</value></data>
-  <data name="Token_CryptoMateClientDetail" xml:space="preserve"><value>Для подписи на компьютере должен быть установлен совместимый клиент ACS. Вводите PIN-код токена для каждого документа.</value></data>
+  <data name="Token_CryptoMateClientTitle" xml:space="preserve"><value>Клиент ACS для CryptoMate64</value></data>
+  <data name="Token_CryptoMateClientDetail" xml:space="preserve"><value>Требуется совместимый клиент ACOS5-64 от издателя токена.</value></data>
   <data name="Token_CryptoMateClientPinHint" xml:space="preserve"><value>PIN-код пользователя CryptoMate64</value></data>
-  <data name="Token_CryptoMateClientPinDescription" xml:space="preserve"><value>Введите PIN-код пользователя CryptoMate64, указанный вашим поставщиком сертификата. Неверный PIN-код расходует одну попытку.</value></data>
+  <data name="Token_CryptoMateClientPinDescription" xml:space="preserve"><value>Введите PIN-код клиента CryptoMate64, указанный издателем: 4–64 печатных символа ASCII. Неверный PIN-код расходует попытку.</value></data>
+  <data name="Token_ClientPinNoSave" xml:space="preserve"><value>Вводите PIN-код для каждого документа. Он не будет сохранён.</value></data>
   <data name="Token_EpassPinUnknown" xml:space="preserve"><value>Связь с токеном прервалась. Если вы ввели PIN-код, попытка могла быть израсходована. Проверьте токен перед повторной попыткой.</value></data>
   <data name="Error_UnsupportedToken" xml:space="preserve"><value>Обнаружен USB-токен. Эта операция недоступна для данного токена.</value></data>
   <data name="BridgeName_Blocked" xml:space="preserve"><value>DNS Rebind Protection в роутере блокирует браузеры</value></data>
@@ -629,11 +657,11 @@ eSemnBun</value></data>
   <data name="card_pin_saved" xml:space="preserve"><value>Сохранён</value></data>
   <data name="card_pin_not_saved" xml:space="preserve"><value>Не сохранён</value></data>
   <data name="card_add" xml:space="preserve"><value>Добавить карту</value></data>
-  <data name="card_sources_hint" xml:space="preserve"><value>Используйте считыватель или телефон.</value></data>
+  <data name="card_sources_hint" xml:space="preserve"><value>Используйте картридер, USB-токен или телефон.</value></data>
   <data name="card_phone_match" xml:space="preserve"><value>Выберите эту же карту в eSemnBun на телефоне.</value></data>
   <data name="card_phone_no_import" xml:space="preserve"><value>Этот телефон не может отправить данные карты. Используйте считыватель.</value></data>
   <data name="card_phone_failed" xml:space="preserve"><value>Не удалось добавить карту. Проверьте подключение телефона и повторите попытку.</value></data>
-  <data name="card_switch_reader" xml:space="preserve"><value>Использовать считыватель</value></data>
+  <data name="card_switch_reader" xml:space="preserve"><value>Использовать картридер или USB-токен</value></data>
   <data name="card_reader_wait_insert" xml:space="preserve"><value>Оставьте карту в считывателе, пока она не появится на экране.</value></data>
   <data name="card_preview" xml:space="preserve"><value>Просмотр</value></data>
   <data name="card_add_details" xml:space="preserve"><value>Добавить данные</value></data>
@@ -825,4 +853,82 @@ eSemnBun</value></data>
   <data name="file_signed_by" xml:space="preserve"><value>Подписано: {0}</value></data>
   <data name="file_extended_after_signing" xml:space="preserve"><value>данные добавлены после подписания</value></data>
   <data name="file_no_signature" xml:space="preserve"><value>Распознанная подпись не найдена</value></data>
+  <data name="Token_UserPin" xml:space="preserve"><value>PIN-код пользователя</value></data>
+  <data name="Token_SignaturePin" xml:space="preserve"><value>PIN-код подписи</value></data>
+  <data name="Token_SavedPin" xml:space="preserve"><value>Сохранённый PIN-код · Windows Hello</value></data>
+  <data name="Token_SavedPinReference" xml:space="preserve"><value>SHA-256 сертификата {0}</value></data>
+  <data name="Token_PinSaveHint" xml:space="preserve"><value>Хранится на этом устройстве под защитой Windows Hello, когда токен примет PIN.</value></data>
+  <data name="Pin_Description" xml:space="preserve"><value>Введите 4–8 цифр. Неверный PIN-код расходует попытку.</value></data>
+  <data name="Pin_FormatError" xml:space="preserve"><value>Проверьте указанный выше формат PIN-кода. PIN-код не отправлен.</value></data>
+  <data name="token_options" xml:space="preserve"><value>Параметры токена</value></data>
+  <data name="Token_ProviderPinRole" xml:space="preserve"><value>PIN-код установленного клиента</value></data>
+  <data name="Token_ProviderPinSaveHint" xml:space="preserve"><value>Сохранение PIN-кода клиента выполняется только после проверенной подписи. Повторное использование требует нового подтверждения и Windows Hello. Он отделён от PIN-кодов встроенного доступа к токену и не меняет PIN-код токена.</value></data>
+  <data name="Token_PinStorageUnavailable" xml:space="preserve"><value>Защищённое хранилище PIN-кодов недоступно. Введите PIN-код для этого запроса; он не будет сохранён.</value></data>
+  <data name="Token_DownloadSafeNet" xml:space="preserve"><value>Загрузки SafeNet · GlobalSign</value></data>
+  <data name="Token_DownloadCryptoMate" xml:space="preserve"><value>Загрузки CryptoMate64 · STISC</value></data>
+  <data name="Token_PinScopeNative" xml:space="preserve"><value>Встроенное подписание</value></data>
+  <data name="Token_PinScopeClient" xml:space="preserve"><value>Установленный клиент</value></data>
+  <data name="Token_DeviceOptions" xml:space="preserve"><value>Параметры устройства</value></data>
+  <data name="Token_ConnectedDevicesTitle" xml:space="preserve"><value>Подключённые USB-токены</value></data>
+  <data name="Token_ConnectedDevicesEmpty" xml:space="preserve"><value>Подключите USB-токен, чтобы увидеть его здесь.</value></data>
+  <data name="Token_PinNotChecked" xml:space="preserve"><value>Не проверен</value></data>
+  <data name="Token_ActionChangePin" xml:space="preserve"><value>Изменить PIN USB-токена…</value></data>
+  <data name="Token_ActionNewPinPuk" xml:space="preserve"><value>Новый PIN с PUK — Не реализовано</value></data>
+  <data name="Token_ActionSavePin" xml:space="preserve"><value>Сохранить PIN…</value></data>
+  <data name="Token_ActionDeletePin" xml:space="preserve"><value>Удалить сохранённый PIN</value></data>
+  <data name="Token_SignaturePinNoChange" xml:space="preserve"><value>PIN подписи здесь изменить нельзя.</value></data>
+  <data name="Token_ConnectToChange" xml:space="preserve"><value>Подключите токен, чтобы изменить его PIN.</value></data>
+  <data name="Token_SaveExplain" xml:space="preserve"><value>PIN сохранится при следующей подписи, когда токен его примет. Пункт запоминания уже будет отмечен. Сейчас PIN не отправляется.</value></data>
+  <data name="Pin_Show" xml:space="preserve"><value>Показать</value></data>
+  <data name="Pin_Hide" xml:space="preserve"><value>Скрыть</value></data>
+  <data name="TokenChange_Title" xml:space="preserve"><value>Изменить PIN USB-токена</value></data>
+  <data name="TokenChange_Submit" xml:space="preserve"><value>Изменить PIN</value></data>
+  <data name="TokenChange_Current" xml:space="preserve"><value>Текущий PIN</value></data>
+  <data name="TokenChange_New" xml:space="preserve"><value>Новый PIN</value></data>
+  <data name="TokenChange_Repeat" xml:space="preserve"><value>Повторите новый PIN</value></data>
+  <data name="TokenChange_RuleFormat" xml:space="preserve"><value>8–16 цифр</value></data>
+  <data name="TokenChange_RuleDifferent" xml:space="preserve"><value>Отличается от текущего</value></data>
+  <data name="TokenChange_RuleMatch" xml:space="preserve"><value>Оба совпадают</value></data>
+  <data name="TokenChange_Shared" xml:space="preserve"><value>Он изменится для всех сертификатов на этом токене, которые используют этот PIN. PIN отправляется один раз.</value></data>
+  <data name="TokenChange_AttemptsUpTo" xml:space="preserve"><value>Не более {0} попыток; токен не сообщает, сколько осталось.</value></data>
+  <data name="TokenChange_TooFew" xml:space="preserve"><value>Осталось слишком мало попыток, чтобы безопасно изменить PIN здесь. PIN не отправлен.</value></data>
+  <data name="TokenChange_StepCard" xml:space="preserve"><value>Проверка токена…</value></data>
+  <data name="TokenChange_StepStatus" xml:space="preserve"><value>Чтение оставшихся попыток…</value></data>
+  <data name="TokenChange_StepChanging" xml:space="preserve"><value>PIN изменяется. Не извлекайте токен…</value></data>
+  <data name="TokenChange_Wrong" xml:space="preserve"><value>Текущий PIN неверен. Ничего не изменено. Осталось попыток: {0}</value></data>
+  <data name="TokenChange_WrongNoCount" xml:space="preserve"><value>Текущий PIN неверен. Ничего не изменено. Использована одна попытка.</value></data>
+  <data name="TokenChange_Blocked" xml:space="preserve"><value>PIN токена заблокирован. Обратитесь к тому, кто выдал токен.</value></data>
+  <data name="TokenChange_Unknown" xml:space="preserve"><value>Неизвестно, изменился ли PIN. Остановитесь и проверьте токен перед новой попыткой.</value></data>
+  <data name="TokenChange_Refused" xml:space="preserve"><value>Токен не принял новый PIN. Текущий PIN действует. Выберите другой новый PIN.</value></data>
+  <data name="TokenChange_SavedNotDeleted" xml:space="preserve"><value>Сохранённый PIN не удалось удалить, поэтому PIN не отправлен. Удалите его в настройках и попробуйте снова.</value></data>
+  <data name="TokenChange_CardChanged" xml:space="preserve"><value>Токен извлечён или заменён. PIN не отправлен. Подключите его и снова откройте изменение PIN.</value></data>
+  <data name="TokenChange_Stopped" xml:space="preserve"><value>Остановлено до отправки PIN. Ничего не изменено.</value></data>
+  <data name="TokenChange_NoPostcheck" xml:space="preserve"><value>Токен подтвердил изменение, но не ответил на последующую проверку.</value></data>
+  <data name="TokenChange_SaveNew" xml:space="preserve"><value>Сохранить новый PIN на этом устройстве</value></data>
+  <data name="TokenChange_SaveNewDone" xml:space="preserve"><value>Новый PIN сохранён на этом устройстве.</value></data>
+  <data name="TokenChange_SaveNewFailed" xml:space="preserve"><value>Не удалось сохранить новый PIN. На токене он изменён.</value></data>
+  <data name="Token_PinSavedLabel" xml:space="preserve"><value>PIN сохранён</value></data>
+  <data name="Token_PinNotSavedLabel" xml:space="preserve"><value>PIN не сохранён</value></data>
+  <data name="Token_ConnectedLabel" xml:space="preserve"><value>Подключён</value></data>
+  <data name="Token_MoreDetails" xml:space="preserve"><value>Технические сведения</value></data>
+  <data name="Token_ActionChangeSavedPin" xml:space="preserve"><value>Изменить сохранённый PIN…</value></data>
+  <data name="SavedPin_ChangeTitle" xml:space="preserve"><value>Изменить сохранённый PIN</value></data>
+  <data name="Token_ActionChangePinDetail" xml:space="preserve"><value>Меняет PIN в самом токене.</value></data>
+  <data name="Token_ActionChangeSavedPinDetail" xml:space="preserve"><value>Заменяет только PIN, сохранённый на этом устройстве.</value></data>
+  <data name="file_signatures_existing" xml:space="preserve"><value>Уже подписано</value></data>
+  <data name="file_signed_by_you" xml:space="preserve"><value>Вы уже подписали этот документ.</value></data>
+  <data name="file_signatures_all" xml:space="preserve"><value>Показать все подписи ({0})</value></data>
+  <data name="timestamp_failed" xml:space="preserve"><value>Метка времени не получена. Проверьте подключение к интернету и подпишите ещё раз.</value></data>
+  <data name="offline_help_action" xml:space="preserve"><value>Подпись без интернета</value></data>
+  <data name="offline_help_title" xml:space="preserve"><value>Зачем нужен интернет</value></data>
+  <data name="offline_help_why" xml:space="preserve"><value>Подпись PDF получает дату и время от государственной службы меток времени через интернет. Без этой метки msign.gov.md показывает подпись как недействительную, поэтому eSemnBun не сохраняет PDF без неё.</value></data>
+  <data name="offline_help_how" xml:space="preserve"><value>Без интернета выберите для файла формат «Подпись XML». Подпись сохраняется в отдельном файле .xml без подтверждённого времени. Отправьте его вместе с исходным документом и уточните у получателя, принимает ли он такую подпись.</value></data>
+  <data name="browser_service_off_title" xml:space="preserve"><value>Подключение браузера отключено</value></data>
+  <data name="browser_service_off_body" xml:space="preserve"><value>Сайты, например msign.gov.md, не найдут карту или токен, пока вы его не запустите.</value></data>
+  <data name="browser_start" xml:space="preserve"><value>Запустить</value></data>
+  <data name="results_clear" xml:space="preserve"><value>Скрыть результаты</value></data>
+  <data name="results_hint" xml:space="preserve"><value>Файлы остаются доступны в разделе «Документы».</value></data>
+  <data name="results_documents" xml:space="preserve"><value>Открыть в «Документах»</value></data>
+  <data name="phone_windows7_note" xml:space="preserve"><value>В Windows 7 обычные адаптеры Bluetooth не могут подключить телефон. Нужен BLED112 или адаптер с чипом Broadcom и программой Broadcom для Bluetooth LE. Это экспериментальная возможность: считыватель карт или USB-токен проще.</value></data>
+  <data name="phone_windows8_note" xml:space="preserve"><value>В Windows 8 и 8.1 сначала выполните сопряжение телефона в настройках Bluetooth Windows. Адаптер должен поддерживать Bluetooth Low Energy (4.0 или новее). Если телефон не появляется, используйте считыватель карт или USB-токен.</value></data>
 </root>

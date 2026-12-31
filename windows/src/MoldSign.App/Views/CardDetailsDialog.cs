@@ -229,7 +229,8 @@ internal sealed class CardDetailsDialog
         if (_progress is not null) return;
         if (document is not null)
         {
-            if (_target.Saved is null && !_services.IsDemo) _dialog.SecondaryButtonText = Loc.Get("identity_clear");
+            // A saved face keeps showing what was opened: the same button hides it there.
+            if (!_services.IsDemo && (_target.Saved is null || _services.IsSavedFaceOpen(_target.Certificate))) _dialog.SecondaryButtonText = Loc.Get("identity_clear");
             _dialog.IsSecondaryButtonEnabled = true;
             if (_target.Reader is not null && SourceKey == "identity_preview_source") _dialog.PrimaryButtonText = Loc.Get("identity_read");
         }
@@ -352,9 +353,8 @@ internal sealed class CardDetailsDialog
         if (_target.Reader is { } reader)
             return await _services.OpenSavedDetailsAsync(reader, _certificate, silent: false, cancelled) ? null : await RefusedAsync();
         if (_target.Phone is { } phone) { await _services.OpenSavedPhoneDetailsAsync(phone, cancelled); return null; }
-        _local = await _services.OpenLocalCopyAsync(_target.Saved!, cancelled);
-        if (_local is null) return await RefusedAsync();
-        _localPortrait = await CardPortrait.SourceAsync(_local);
+        if (await _services.OpenLocalCopyAsync(_target.Saved!, cancelled) is not { } opened) return await RefusedAsync();
+        (_local, _localPortrait) = opened;
         return null;
     });
 

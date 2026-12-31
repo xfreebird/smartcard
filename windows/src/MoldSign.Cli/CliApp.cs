@@ -60,6 +60,9 @@ internal static class CliApp
                     Photo export preserves the original chip format.
           esemnbun pin status                                Attempts left on the PIN and the unblocking code (no PIN)
           esemnbun pin change                                Change the card's PIN; the new PIN is 8 digits
+          esemnbun pin status|change --safenet|--epass2003 --reader NAME --signing-certificate SHA256
+                    User PIN of a native USB token. Status sends no PIN; ePass2003 shows only its configured maximum.
+                    Change: new PIN of 8-16 digits, one attempt. With --pin-stdin, three lines: current, new, new again.
           esemnbun sign-hex <digestinfo_hex>                 Developer: raw card signature over a DigestInfo
           esemnbun probe [--out <file>]                      Read-only report about the device in the reader; no PIN
 
@@ -84,14 +87,14 @@ internal static class CliApp
           --silent, --quiet, -q    No prompts or progress. Keep results and errors.
                             Pipe input with --pin-stdin, --mrz-stdin or --password-stdin as needed.
           --pin-stdin       Read the PIN from the first line of stdin ('pin change': current PIN, then the new PIN)
-          --experimental-tokens   Recognize supported USB tokens
+          --experimental-tokens   Opt in to installed token clients
           --epass2003       Select Feitian ePass2003.
           --safenet         Select a supported SafeNet IDPrime token (SHA-256 only).
           --safenet-client  Use the installed SafeNet Authentication Client for supported eToken
                             devices (SHA-256 only).
           --cryptomate-client  Use the installed ACS client for CryptoMate64 v2 (SHA-256 only).
                             Both clients require explicit --experimental-tokens even for cert.
-                            Choose one token flag with --experimental-tokens --reader NAME (exact).
+                            Choose one token flag with --reader NAME (exact).
                             List token certificates with cert.
                             Use --signing-certificate SHA256 to display or export one with --out.
                             For sign, xades, sign-hex or cms-for-hash also pass --signing-certificate SHA256
@@ -161,9 +164,8 @@ internal static class CliApp
             DebugCommand(options.Command);
             if (options.IsUsbToken)
             {
-                if (!options.ExperimentalTokens && host.GetEnvironmentVariable("MSIGN_EXPERIMENTAL_TOKENS") != "1")
-                    throw new UsageException("Use --epass2003 or --safenet with --experimental-tokens.");
-                if (options.Command != "cert" && (options.PinStdin != host.IsInputRedirected() ||
+                var needsPin = options.Command != "cert" && !(options.Command == "pin" && options.Arguments[0] == "status");
+                if (needsPin && (options.PinStdin != host.IsInputRedirected() ||
                     mode == CliMode.Silent && !options.PinStdin))
                     throw new UsageException("Use the hidden token PIN prompt or pipe --pin-stdin.");
             }
@@ -199,7 +201,8 @@ internal static class CliApp
                 "verify" => VerificationCommand.Run(host, options.Arguments, json: false),
                 "cms-for-hash" => CmsForHash(host, options),
                 "cert" => Cert(host, options),
-                "pin" => options.Arguments[0] == "status" ? PinStatus(host, options) : PinChange(host, options),
+                "pin" => options.IsUsbToken ? TokenPin(host, options)
+                    : options.Arguments[0] == "status" ? PinStatus(host, options) : PinChange(host, options),
                 "sign-hex" => SignHex(host, options),
                 "probe" => Probe(host, options),
                 _ => throw new UsageException($"unknown command '{options.Command}'"),
@@ -506,6 +509,31 @@ internal static class CliApp
     }
 
     /// <summary>
+    /// The user PIN of one exactly selected native token. Every step opens its own short session: no card is held
+    /// while a person types, and the card driver checks the certificate again before the PIN.
+    /// </summary>
+    private static int TokenPin(CliHost host, CliOptions options)
+    {
+        var service = Service(host, options);
+        var reader = options.Reader!;
+        var matches = service.Certificates(reader).Where(c => options.MatchesFamily(c) && !c.UsesSignaturePin &&
+            c.Sha256.Equals(options.SigningCertificate, StringComparison.OrdinalIgnoreCase)).ToArray();
+        if (matches.Length != 1) throw TokenPinCommand.NoCertificate(options);
+        var der = matches[0].Der;
+        if (options.Arguments[0] == "status")
+            return TokenPinCommand.ShowStatus(host, options,
+                options.SafeNet ? service.SafeNetUserPinStatus(reader, der) : service.EPassUserPinLimit(reader, der));
+        var insertion = Guid.NewGuid().ToString();
+        return options.SafeNet
+            ? TokenPinCommand.Change(host, options, service.SafeNetPinChangeCapability(), service.ValidateSafeNetPinChange,
+                (current, replacement, confirmation) => service.ChangeSafeNetUserPIN(current, replacement, confirmation,
+                    reader, der, insertion, holderConsent: true))
+            : TokenPinCommand.Change(host, options, service.EPassPinChangeCapability(), service.ValidateEPassPinChange,
+                (current, replacement, confirmation) => service.ChangeEPassUserPIN(current, replacement, confirmation,
+                    reader, der, insertion, holderConsent: true));
+    }
+
+    /// <summary>
     /// spec/cli.md "PIN change": with --pin-stdin the current PIN and the new PIN are the first two lines of stdin;
     /// otherwise MSIGN_PIN and MSIGN_NEW_PIN; otherwise prompts without echo, the new PIN twice.
     /// </summary>
@@ -569,11 +597,11 @@ internal static class CliApp
 
     private static SigningService Service(CliHost host, CliOptions options)
     {
-        var tokens = options.ExperimentalTokens || host.GetEnvironmentVariable("MSIGN_EXPERIMENTAL_TOKENS") == "1";
+        var clients = options.ExperimentalTokens || host.GetEnvironmentVariable("MSIGN_EXPERIMENTAL_TOKENS") == "1";
         ICardTransport Connect()
         {
             var transport = host.Cards.Connect(options.Reader);
-            if (tokens && !options.IsUsbToken && (TokenRecognizer.SupportsSigning(transport.Atr) ||
+            if (!options.IsUsbToken && (TokenRecognizer.SupportsSigning(transport.Atr) ||
                 TokenRecognizer.Family(transport.Atr) is TokenFamily.SafeNetJava or TokenFamily.CryptoMate64))
             {
                 transport.Dispose();
@@ -583,7 +611,8 @@ internal static class CliApp
         }
         var service = new SigningService(Connect, host.Trust)
         {
-            ExperimentalTokens = tokens,
+            NativeTokensEnabled = true,
+            ExperimentalTokens = clients,
             RequiredEPass2003Reader = options.EPass2003 ? options.Reader : null,
             RequiredIDPrimeReader = options.SafeNet ? options.Reader : null,
             SafeNetClientEnabled = options.SafeNetClient,

@@ -1,0 +1,1257 @@
+{
+  "scenario": "token-management",
+  "phase": "after",
+  "fixture": "Robolectric native graphics; fictional certificate; empty PIN; synthetic biometric availability",
+  "limitations": "No physical token, native keyboard, TalkBack announcement or Android Keystore\/biometric prompt was exercised.",
+  "nodes": [
+    {
+      "id": 917,
+      "text": [],
+      "description": [],
+      "click": false,
+      "bounds": [
+        0,
+        0,
+        822,
+        1782
+      ]
+    },
+    {
+      "id": 918,
+      "tag": "app.window",
+      "text": [],
+      "description": [],
+      "click": false,
+      "bounds": [
+        0,
+        0,
+        822,
+        1782
+      ]
+    },
+    {
+      "id": 920,
+      "text": [],
+      "description": [],
+      "click": false,
+      "bounds": [
+        0,
+        0,
+        822,
+        1782
+      ]
+    },
+    {
+      "id": 1048,
+      "text": [],
+      "description": [],
+      "click": false,
+      "bounds": [
+        0,
+        0,
+        822,
+        1622
+      ]
+    },
+    {
+      "id": 1233,
+      "tag": "usb_tokens",
+      "text": [],
+      "description": [],
+      "click": false,
+      "bounds": [
+        0,
+        0,
+        822,
+        1622
+      ]
+    },
+    {
+      "id": 1235,
+      "tag": "usb_tokens_back",
+      "text": [],
+      "description": [],
+      "role": "Button",
+      "click": true,
+      "bounds": [
+        24,
+        24,
+        104,
+        104
+      ]
+    },
+    {
+      "id": 1236,
+      "text": [],
+      "description": [
+        "Back"
+      ],
+      "role": "Image",
+      "click": false,
+      "bounds": [
+        40,
+        40,
+        88,
+        88
+      ]
+    },
+    {
+      "id": 1237,
+      "text": [
+        "USB tokens"
+      ],
+      "description": [],
+      "click": false,
+      "bounds": [
+        112,
+        36,
+        342,
+        92
+      ]
+    },
+    {
+      "id": 1238,
+      "text": [],
+      "description": [],
+      "click": false,
+      "bounds": [
+        0,
+        128,
+        822,
+        968
+      ]
+    },
+    {
+      "id": 1240,
+      "text": [
+        "USB token support"
+      ],
+      "description": [],
+      "click": false,
+      "bounds": [
+        80,
+        176,
+        320,
+        216
+      ]
+    },
+    {
+      "id": 1241,
+      "text": [],
+      "description": [],
+      "click": false,
+      "bounds": [
+        48,
+        236,
+        774,
+        492
+      ]
+    },
+    {
+      "id": 1243,
+      "tag": "settings.nativeTokens",
+      "text": [],
+      "description": [],
+      "role": "Switch",
+      "toggle": "On",
+      "click": true,
+      "bounds": [
+        48,
+        236,
+        774,
+        492
+      ]
+    },
+    {
+      "id": 1246,
+      "text": [
+        "USB tokens"
+      ],
+      "description": [],
+      "click": false,
+      "bounds": [
+        80,
+        260,
+        255,
+        308
+      ]
+    },
+    {
+      "id": 1249,
+      "text": [
+        "Enable direct support for compatible ePass2003 and SafeNet eToken IDPrime profiles. Choose the signing certificate before continuing."
+      ],
+      "description": [],
+      "click": false,
+      "bounds": [
+        80,
+        308,
+        606,
+        468
+      ]
+    },
+    {
+      "id": 1253,
+      "text": [],
+      "description": [],
+      "click": false,
+      "bounds": [
+        638,
+        260,
+        742,
+        324
+      ]
+    },
+    {
+      "id": 1254,
+      "text": [],
+      "description": [],
+      "click": false,
+      "bounds": [
+        686,
+        268,
+        734,
+        316
+      ]
+    },
+    {
+      "id": 1256,
+      "text": [
+        "Saved token PINs"
+      ],
+      "description": [],
+      "click": false,
+      "bounds": [
+        80,
+        540,
+        306,
+        580
+      ]
+    },
+    {
+      "id": 1257,
+      "text": [],
+      "description": [],
+      "click": false,
+      "bounds": [
+        48,
+        600,
+        774,
+        920
+      ]
+    },
+    {
+      "id": 1259,
+      "tag": "saved_token_token-v1:idprime:signature:bd877bdf7fde8dd6fc7099ae3f4743d4f178ca0f171eddcb159d57d2f6acae01",
+      "text": [],
+      "description": [],
+      "click": false,
+      "bounds": [
+        48,
+        600,
+        774,
+        760
+      ]
+    },
+    {
+      "id": 1263,
+      "text": [
+        "SafeNet eToken · TEST HOLDER"
+      ],
+      "description": [],
+      "click": false,
+      "bounds": [
+        152,
+        636,
+        590,
+        684
+      ]
+    },
+    {
+      "id": 1264,
+      "text": [
+        "Signature PIN · f6acae01 · PIN saved"
+      ],
+      "description": [],
+      "click": false,
+      "bounds": [
+        152,
+        692,
+        572,
+        724
+      ]
+    },
+    {
+      "id": 1265,
+      "tag": "saved_token_remove_token-v1:idprime:signature:bd877bdf7fde8dd6fc7099ae3f4743d4f178ca0f171eddcb159d57d2f6acae01",
+      "text": [],
+      "description": [],
+      "role": "Button",
+      "click": true,
+      "bounds": [
+        654,
+        640,
+        734,
+        720
+      ]
+    },
+    {
+      "id": 1266,
+      "text": [],
+      "description": [
+        "Remove saved PIN · SafeNet eToken · TEST HOLDER · Signature PIN · f6acae01"
+      ],
+      "role": "Image",
+      "click": false,
+      "bounds": [
+        670,
+        656,
+        718,
+        704
+      ]
+    },
+    {
+      "id": 1267,
+      "tag": "saved_token_token-v1:idprime:user:bd877bdf7fde8dd6fc7099ae3f4743d4f178ca0f171eddcb159d57d2f6acae01",
+      "text": [],
+      "description": [],
+      "click": false,
+      "bounds": [
+        48,
+        760,
+        774,
+        920
+      ]
+    },
+    {
+      "id": 1271,
+      "text": [
+        "SafeNet eToken · TEST HOLDER"
+      ],
+      "description": [],
+      "click": false,
+      "bounds": [
+        152,
+        796,
+        590,
+        844
+      ]
+    },
+    {
+      "id": 1272,
+      "text": [
+        "User PIN · f6acae01 · PIN saved"
+      ],
+      "description": [],
+      "click": false,
+      "bounds": [
+        152,
+        852,
+        516,
+        884
+      ]
+    },
+    {
+      "id": 1273,
+      "tag": "saved_token_remove_token-v1:idprime:user:bd877bdf7fde8dd6fc7099ae3f4743d4f178ca0f171eddcb159d57d2f6acae01",
+      "text": [],
+      "description": [],
+      "role": "Button",
+      "click": true,
+      "bounds": [
+        654,
+        800,
+        734,
+        880
+      ]
+    },
+    {
+      "id": 1274,
+      "text": [],
+      "description": [
+        "Remove saved PIN · SafeNet eToken · TEST HOLDER · User PIN · f6acae01"
+      ],
+      "role": "Image",
+      "click": false,
+      "bounds": [
+        670,
+        816,
+        718,
+        864
+      ]
+    },
+    {
+      "id": 936,
+      "text": [],
+      "description": [],
+      "click": false,
+      "bounds": [
+        0,
+        1622,
+        822,
+        1782
+      ]
+    },
+    {
+      "id": 937,
+      "text": [],
+      "description": [],
+      "click": false,
+      "bounds": [
+        0,
+        1622,
+        822,
+        1782
+      ]
+    },
+    {
+      "id": 938,
+      "tag": "nav.sign",
+      "text": [],
+      "description": [],
+      "role": "Tab",
+      "click": true,
+      "bounds": [
+        0,
+        1622,
+        151,
+        1782
+      ]
+    },
+    {
+      "id": 941,
+      "text": [],
+      "description": [],
+      "click": false,
+      "bounds": [
+        0,
+        0,
+        0,
+        0
+      ]
+    },
+    {
+      "id": 945,
+      "text": [],
+      "description": [],
+      "click": false,
+      "bounds": [
+        0,
+        1718,
+        151,
+        1750
+      ]
+    },
+    {
+      "id": 946,
+      "text": [
+        "Sign"
+      ],
+      "description": [],
+      "click": false,
+      "bounds": [
+        0,
+        1718,
+        154,
+        1750
+      ]
+    },
+    {
+      "id": 943,
+      "text": [],
+      "description": [],
+      "click": false,
+      "bounds": [
+        51,
+        1654,
+        99,
+        1702
+      ]
+    },
+    {
+      "id": 944,
+      "text": [],
+      "description": [
+        "Sign"
+      ],
+      "role": "Image",
+      "click": false,
+      "bounds": [
+        51,
+        1654,
+        99,
+        1702
+      ]
+    },
+    {
+      "id": 940,
+      "text": [],
+      "description": [],
+      "click": false,
+      "bounds": [
+        19,
+        1646,
+        131,
+        1710
+      ]
+    },
+    {
+      "id": 947,
+      "tag": "nav.verify",
+      "text": [],
+      "description": [],
+      "role": "Tab",
+      "click": true,
+      "bounds": [
+        167,
+        1622,
+        318,
+        1782
+      ]
+    },
+    {
+      "id": 950,
+      "text": [],
+      "description": [],
+      "click": false,
+      "bounds": [
+        0,
+        0,
+        0,
+        0
+      ]
+    },
+    {
+      "id": 954,
+      "text": [],
+      "description": [],
+      "click": false,
+      "bounds": [
+        167,
+        1718,
+        318,
+        1750
+      ]
+    },
+    {
+      "id": 955,
+      "text": [
+        "Verify"
+      ],
+      "description": [],
+      "click": false,
+      "bounds": [
+        165,
+        1718,
+        321,
+        1750
+      ]
+    },
+    {
+      "id": 952,
+      "text": [],
+      "description": [],
+      "click": false,
+      "bounds": [
+        218,
+        1654,
+        266,
+        1702
+      ]
+    },
+    {
+      "id": 953,
+      "text": [],
+      "description": [
+        "Verify"
+      ],
+      "role": "Image",
+      "click": false,
+      "bounds": [
+        218,
+        1654,
+        266,
+        1702
+      ]
+    },
+    {
+      "id": 949,
+      "text": [],
+      "description": [],
+      "click": false,
+      "bounds": [
+        186,
+        1646,
+        298,
+        1710
+      ]
+    },
+    {
+      "id": 956,
+      "tag": "nav.activity",
+      "text": [],
+      "description": [],
+      "role": "Tab",
+      "click": true,
+      "bounds": [
+        334,
+        1622,
+        486,
+        1782
+      ]
+    },
+    {
+      "id": 959,
+      "text": [],
+      "description": [],
+      "click": false,
+      "bounds": [
+        0,
+        0,
+        0,
+        0
+      ]
+    },
+    {
+      "id": 963,
+      "text": [],
+      "description": [],
+      "click": false,
+      "bounds": [
+        334,
+        1718,
+        486,
+        1750
+      ]
+    },
+    {
+      "id": 964,
+      "text": [
+        "Files"
+      ],
+      "description": [],
+      "click": false,
+      "bounds": [
+        332,
+        1718,
+        488,
+        1750
+      ]
+    },
+    {
+      "id": 961,
+      "text": [],
+      "description": [],
+      "click": false,
+      "bounds": [
+        386,
+        1654,
+        434,
+        1702
+      ]
+    },
+    {
+      "id": 962,
+      "text": [],
+      "description": [
+        "Documents"
+      ],
+      "role": "Image",
+      "click": false,
+      "bounds": [
+        386,
+        1654,
+        434,
+        1702
+      ]
+    },
+    {
+      "id": 958,
+      "text": [],
+      "description": [],
+      "click": false,
+      "bounds": [
+        354,
+        1646,
+        466,
+        1710
+      ]
+    },
+    {
+      "id": 965,
+      "tag": "nav.browser",
+      "text": [],
+      "description": [],
+      "role": "Tab",
+      "click": true,
+      "bounds": [
+        502,
+        1622,
+        654,
+        1782
+      ]
+    },
+    {
+      "id": 968,
+      "text": [],
+      "description": [],
+      "click": false,
+      "bounds": [
+        0,
+        0,
+        0,
+        0
+      ]
+    },
+    {
+      "id": 972,
+      "text": [],
+      "description": [],
+      "click": false,
+      "bounds": [
+        502,
+        1718,
+        654,
+        1750
+      ]
+    },
+    {
+      "id": 973,
+      "text": [
+        "Browser"
+      ],
+      "description": [],
+      "click": false,
+      "bounds": [
+        500,
+        1718,
+        656,
+        1750
+      ]
+    },
+    {
+      "id": 970,
+      "text": [],
+      "description": [],
+      "click": false,
+      "bounds": [
+        554,
+        1654,
+        602,
+        1702
+      ]
+    },
+    {
+      "id": 971,
+      "text": [],
+      "description": [
+        "Browser"
+      ],
+      "role": "Image",
+      "click": false,
+      "bounds": [
+        554,
+        1654,
+        602,
+        1702
+      ]
+    },
+    {
+      "id": 967,
+      "text": [],
+      "description": [],
+      "click": false,
+      "bounds": [
+        522,
+        1646,
+        634,
+        1710
+      ]
+    },
+    {
+      "id": 974,
+      "tag": "nav.settings",
+      "text": [],
+      "description": [],
+      "role": "Tab",
+      "click": true,
+      "bounds": [
+        670,
+        1622,
+        822,
+        1782
+      ]
+    },
+    {
+      "id": 977,
+      "text": [],
+      "description": [],
+      "click": false,
+      "bounds": [
+        690,
+        1646,
+        802,
+        1710
+      ]
+    },
+    {
+      "id": 981,
+      "text": [],
+      "description": [],
+      "click": false,
+      "bounds": [
+        670,
+        1718,
+        822,
+        1750
+      ]
+    },
+    {
+      "id": 982,
+      "text": [
+        "Settings"
+      ],
+      "description": [],
+      "click": false,
+      "bounds": [
+        668,
+        1718,
+        822,
+        1750
+      ]
+    },
+    {
+      "id": 979,
+      "text": [],
+      "description": [],
+      "click": false,
+      "bounds": [
+        722,
+        1654,
+        770,
+        1702
+      ]
+    },
+    {
+      "id": 980,
+      "text": [],
+      "description": [
+        "Settings"
+      ],
+      "role": "Image",
+      "click": false,
+      "bounds": [
+        722,
+        1654,
+        770,
+        1702
+      ]
+    },
+    {
+      "id": 976,
+      "text": [],
+      "description": [],
+      "click": false,
+      "bounds": [
+        690,
+        1646,
+        802,
+        1710
+      ]
+    }
+  ],
+  "mergedNodes": [
+    {
+      "id": 917,
+      "text": [],
+      "description": [],
+      "click": false,
+      "bounds": [
+        0,
+        0,
+        822,
+        1782
+      ]
+    },
+    {
+      "id": 918,
+      "tag": "app.window",
+      "text": [],
+      "description": [],
+      "click": false,
+      "bounds": [
+        0,
+        0,
+        822,
+        1782
+      ]
+    },
+    {
+      "id": 920,
+      "text": [],
+      "description": [],
+      "click": false,
+      "bounds": [
+        0,
+        0,
+        822,
+        1782
+      ]
+    },
+    {
+      "id": 1048,
+      "text": [],
+      "description": [],
+      "click": false,
+      "bounds": [
+        0,
+        0,
+        822,
+        1622
+      ]
+    },
+    {
+      "id": 1233,
+      "tag": "usb_tokens",
+      "text": [],
+      "description": [],
+      "click": false,
+      "bounds": [
+        0,
+        0,
+        822,
+        1622
+      ]
+    },
+    {
+      "id": 1235,
+      "tag": "usb_tokens_back",
+      "text": [],
+      "description": [
+        "Back"
+      ],
+      "role": "Button",
+      "click": true,
+      "bounds": [
+        24,
+        24,
+        104,
+        104
+      ]
+    },
+    {
+      "id": 1237,
+      "text": [
+        "USB tokens"
+      ],
+      "description": [],
+      "click": false,
+      "bounds": [
+        112,
+        36,
+        342,
+        92
+      ]
+    },
+    {
+      "id": 1238,
+      "text": [],
+      "description": [],
+      "click": false,
+      "bounds": [
+        0,
+        128,
+        822,
+        968
+      ]
+    },
+    {
+      "id": 1240,
+      "text": [
+        "USB token support"
+      ],
+      "description": [],
+      "click": false,
+      "bounds": [
+        80,
+        176,
+        320,
+        216
+      ]
+    },
+    {
+      "id": 1241,
+      "text": [],
+      "description": [],
+      "click": false,
+      "bounds": [
+        48,
+        236,
+        774,
+        492
+      ]
+    },
+    {
+      "id": 1243,
+      "tag": "settings.nativeTokens",
+      "text": [
+        "USB tokens",
+        "Enable direct support for compatible ePass2003 and SafeNet eToken IDPrime profiles. Choose the signing certificate before continuing."
+      ],
+      "description": [],
+      "role": "Switch",
+      "toggle": "On",
+      "click": true,
+      "bounds": [
+        48,
+        236,
+        774,
+        492
+      ]
+    },
+    {
+      "id": 1256,
+      "text": [
+        "Saved token PINs"
+      ],
+      "description": [],
+      "click": false,
+      "bounds": [
+        80,
+        540,
+        306,
+        580
+      ]
+    },
+    {
+      "id": 1257,
+      "text": [],
+      "description": [],
+      "click": false,
+      "bounds": [
+        48,
+        600,
+        774,
+        920
+      ]
+    },
+    {
+      "id": 1259,
+      "tag": "saved_token_token-v1:idprime:signature:bd877bdf7fde8dd6fc7099ae3f4743d4f178ca0f171eddcb159d57d2f6acae01",
+      "text": [],
+      "description": [],
+      "click": false,
+      "bounds": [
+        48,
+        600,
+        774,
+        760
+      ]
+    },
+    {
+      "id": 1263,
+      "text": [
+        "SafeNet eToken · TEST HOLDER"
+      ],
+      "description": [],
+      "click": false,
+      "bounds": [
+        152,
+        636,
+        590,
+        684
+      ]
+    },
+    {
+      "id": 1264,
+      "text": [
+        "Signature PIN · f6acae01 · PIN saved"
+      ],
+      "description": [],
+      "click": false,
+      "bounds": [
+        152,
+        692,
+        572,
+        724
+      ]
+    },
+    {
+      "id": 1265,
+      "tag": "saved_token_remove_token-v1:idprime:signature:bd877bdf7fde8dd6fc7099ae3f4743d4f178ca0f171eddcb159d57d2f6acae01",
+      "text": [],
+      "description": [
+        "Remove saved PIN · SafeNet eToken · TEST HOLDER · Signature PIN · f6acae01"
+      ],
+      "role": "Button",
+      "click": true,
+      "bounds": [
+        654,
+        640,
+        734,
+        720
+      ]
+    },
+    {
+      "id": 1267,
+      "tag": "saved_token_token-v1:idprime:user:bd877bdf7fde8dd6fc7099ae3f4743d4f178ca0f171eddcb159d57d2f6acae01",
+      "text": [],
+      "description": [],
+      "click": false,
+      "bounds": [
+        48,
+        760,
+        774,
+        920
+      ]
+    },
+    {
+      "id": 1271,
+      "text": [
+        "SafeNet eToken · TEST HOLDER"
+      ],
+      "description": [],
+      "click": false,
+      "bounds": [
+        152,
+        796,
+        590,
+        844
+      ]
+    },
+    {
+      "id": 1272,
+      "text": [
+        "User PIN · f6acae01 · PIN saved"
+      ],
+      "description": [],
+      "click": false,
+      "bounds": [
+        152,
+        852,
+        516,
+        884
+      ]
+    },
+    {
+      "id": 1273,
+      "tag": "saved_token_remove_token-v1:idprime:user:bd877bdf7fde8dd6fc7099ae3f4743d4f178ca0f171eddcb159d57d2f6acae01",
+      "text": [],
+      "description": [
+        "Remove saved PIN · SafeNet eToken · TEST HOLDER · User PIN · f6acae01"
+      ],
+      "role": "Button",
+      "click": true,
+      "bounds": [
+        654,
+        800,
+        734,
+        880
+      ]
+    },
+    {
+      "id": 936,
+      "text": [],
+      "description": [],
+      "click": false,
+      "bounds": [
+        0,
+        1622,
+        822,
+        1782
+      ]
+    },
+    {
+      "id": 937,
+      "text": [],
+      "description": [],
+      "click": false,
+      "bounds": [
+        0,
+        1622,
+        822,
+        1782
+      ]
+    },
+    {
+      "id": 938,
+      "tag": "nav.sign",
+      "text": [
+        "Sign"
+      ],
+      "description": [],
+      "role": "Tab",
+      "click": true,
+      "bounds": [
+        0,
+        1622,
+        151,
+        1782
+      ]
+    },
+    {
+      "id": 947,
+      "tag": "nav.verify",
+      "text": [
+        "Verify"
+      ],
+      "description": [],
+      "role": "Tab",
+      "click": true,
+      "bounds": [
+        167,
+        1622,
+        318,
+        1782
+      ]
+    },
+    {
+      "id": 956,
+      "tag": "nav.activity",
+      "text": [
+        "Files"
+      ],
+      "description": [],
+      "role": "Tab",
+      "click": true,
+      "bounds": [
+        334,
+        1622,
+        486,
+        1782
+      ]
+    },
+    {
+      "id": 965,
+      "tag": "nav.browser",
+      "text": [
+        "Browser"
+      ],
+      "description": [],
+      "role": "Tab",
+      "click": true,
+      "bounds": [
+        502,
+        1622,
+        654,
+        1782
+      ]
+    },
+    {
+      "id": 974,
+      "tag": "nav.settings",
+      "text": [
+        "Settings"
+      ],
+      "description": [],
+      "role": "Tab",
+      "click": true,
+      "bounds": [
+        670,
+        1622,
+        822,
+        1782
+      ]
+    }
+  ]
+}

@@ -1,32 +1,81 @@
 import SwiftUI
 
+/// Stable native support has its own preference, independent of installed software.
+struct NativeTokenSupportSettings: View {
+    @Environment(AppModel.self) private var model
+
+    var body: some View {
+        @Bindable var model = model
+        Toggle(isOn: $model.nativeTokensEnabled) {
+            VStack(alignment: .leading, spacing: 5) {
+                Text(L10n.text(.token_native_title)).foregroundStyle(Color.primary)
+                Text(L10n.text(.token_native_detail)).font(.caption).foregroundStyle(Color.secondary)
+                    .fixedSize(horizontal: false, vertical: true)
+            }
+        }
+        .accessibilityIdentifier("settings.nativeTokens")
+        .disabled(!model.canChangeSigningMethod)
+    }
+}
+
+#if os(macOS)
+/// The built-in MPass login with SafeNet: on by default, needs no other software.
+struct SafeNetMPassSettings: View {
+    @Environment(AppModel.self) private var model
+
+    var body: some View {
+        @Bindable var model = model
+        Toggle(isOn: $model.safeNetMPassEnabled) {
+            Text(L10n.text(.token_safenet_mpass_title))
+            Text(L10n.text(.token_safenet_mpass_detail)).font(.caption).foregroundStyle(.secondary)
+        }
+        .accessibilityIdentifier("settings.safeNetMPass")
+        .disabled(!model.nativeTokensEnabled || !model.canChangeSigningMethod)
+    }
+}
+#endif
+
 /// Each installed client requires separate consent in addition to USB token support.
 struct ExperimentalTokenSettings: View {
     @Environment(AppModel.self) private var model
 
     var body: some View {
         @Bindable var model = model
+        #if os(macOS)
         Toggle(isOn: $model.experimentalTokens) {
             Text(L10n.text(.token_experimental_title))
             Text(L10n.text(.token_experimental_detail)).font(.caption).foregroundStyle(.secondary)
         }
         .accessibilityIdentifier("settings.experimentalTokens")
         .disabled(!model.canChangeSigningMethod)
-        #if os(macOS)
-        Toggle(isOn: $model.safeNetClientEnabled) {
-            Text(L10n.text(.token_safenet_client_title))
-            Text(L10n.text(.token_safenet_client_detail)).font(.caption).foregroundStyle(.secondary)
+        VStack(alignment: .leading, spacing: 6) {
+            Toggle(isOn: $model.safeNetClientEnabled) {
+                Text(L10n.text(.token_safenet_client_title))
+                Text(L10n.text(.token_safenet_client_detail)).font(.caption).foregroundStyle(.secondary)
+            }
+            .accessibilityIdentifier("settings.safeNetClient")
+            .disabled(!model.experimentalTokens || !model.canChangeSigningMethod)
+            Link(destination: URL(string: "https://support.globalsign.com/digital-certificates/manage-safeNet-eToken/safenet-drivers")!) {
+                Label(L10n.text(.token_download_safenet), systemImage: "arrow.up.right.square")
+            }
+            .accessibilityIdentifier("settings.download.safeNet")
         }
-        .accessibilityIdentifier("settings.safeNetClient")
-        .disabled(!model.experimentalTokens || !model.canChangeSigningMethod)
+        .padding(.leading, 16)
         #endif
         #if os(macOS) && !APP_STORE
-        Toggle(isOn: $model.cryptoMateClientEnabled) {
-            Text(L10n.text(.token_cryptomate_client_title))
-            Text(L10n.text(.token_cryptomate_client_detail)).font(.caption).foregroundStyle(.secondary)
+        VStack(alignment: .leading, spacing: 6) {
+            Toggle(isOn: $model.cryptoMateClientEnabled) {
+                Text(L10n.text(.token_cryptomate_client_title))
+                Text(L10n.text(.token_cryptomate_client_detail)).font(.caption).foregroundStyle(.secondary)
+            }
+            .accessibilityIdentifier("settings.cryptoMateClient")
+            .disabled(!model.experimentalTokens || !model.canChangeSigningMethod)
+            Link(destination: URL(string: "https://www.acs.com.hk/en/products/273/acos5-64-client-kit/")!) {
+                Label(L10n.text(.token_download_cryptomate), systemImage: "arrow.up.right.square")
+            }
+            .accessibilityIdentifier("settings.download.cryptoMate")
         }
-        .accessibilityIdentifier("settings.cryptoMateClient")
-        .disabled(!model.experimentalTokens || !model.canChangeSigningMethod)
+        .padding(.leading, 16)
         #endif
     }
 }

@@ -456,7 +456,7 @@ card is left alone.
 
 Bluetooth is used only while "Phone" is chosen and the main window is visible, or while the connection dialog is
 open; the package declares the `bluetooth` device capability. Debug builds render every state without a radio:
-`MSIGN_DEMO_PHONE=intro|searching|away|choose|connected|off|denied|none` and
+`MSIGN_DEMO_PHONE=intro|searching|away|choose|connected|token|safenet|token-away|off|denied|none` and
 `MSIGN_DEMO_PAIRING=scan|code|wrong|expired|failed|off`. With "Phone" chosen the title bar's light describes the
 phone (`PhoneStatusLight`), not the reader.
 

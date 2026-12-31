@@ -11,11 +11,12 @@ enum ReaderStatus: Equatable {
     case chooseCertificate(reader: String)
     case ready(reader: String, holder: String, validUntil: Date?)
     case busy(reader: String, holder: String)
+    case changingPIN(reader: String, holder: String)
     case error(message: String, recovery: String)
 
     var cardPresent: Bool {
         switch self {
-        case .reading, .chooseCertificate, .ready, .busy: return true
+        case .reading, .chooseCertificate, .ready, .busy, .changingPIN: return true
         default: return false
         }
     }
@@ -31,7 +32,7 @@ enum ReaderStatus: Equatable {
         case .empty: return L10n.text(.ui_insert_the_card)
         case .reading: return L10n.text(.ui_reading_the_card)
         case .chooseCertificate: return L10n.text(.token_choose_certificate)
-        case .ready(_, let holder, _), .busy(_, let holder): return holder
+        case .ready(_, let holder, _), .busy(_, let holder), .changingPIN(_, let holder): return holder
         case .error(let message, _): return message
         }
     }
@@ -43,6 +44,7 @@ enum ReaderStatus: Equatable {
         case .empty(let reader), .reading(let reader), .chooseCertificate(let reader): return reader
         case .ready(let reader, _, _): return localized(.ui_card_ready_value, reader)
         case .busy: return L10n.text(.ui_signing)
+        case .changingPIN: return L10n.text(.ui_changing_pin)
         case .error(_, let recovery): return recovery
         }
     }

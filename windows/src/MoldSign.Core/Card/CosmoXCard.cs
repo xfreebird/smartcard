@@ -210,6 +210,13 @@ public sealed class CosmoXCard
 
     private void AuthenticateExclusively()
     {
+        // Public callers can bypass SigningService.OpenCard. Never send IAS authentication to a token,
+        // including an unsupported profile, or to a different device after a recovery power cycle.
+        if (TokenRecognizer.Family(_transport.Atr) is not null)
+        {
+            Channel = null;
+            throw new CardException(CardErrorKind.UnsupportedToken, "Identity-card authentication is unavailable for a USB token.");
+        }
         _transport.BeginExclusive();
         try
         {

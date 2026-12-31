@@ -17,6 +17,14 @@ enum CardArt {
     static let compact = (width: Int32(260), height: Int32(161))
     /// Includes the details button and padding on both sides of it.
     static let detailsReserve = 112.0
+
+    /// Top of the ID card's options button, centred between the heading and the chip.
+    static func optionsTop(width: Double, side: Double) -> Double {
+        let height = width * Double(large.height) / Double(large.width)
+        let headingEnd = 0.06 * height + 0.105 * width
+        let chipTop = height / 2 - 0.0375 * width
+        return ((headingEnd + chipTop - side) / 2).rounded()
+    }
     /// Placeholder corner radius at the large size (docs/10 §2 "card 14"); the face uses 0.045 W.
     static let radius = 14.0
 
@@ -87,7 +95,7 @@ enum CardArt {
     /// What the face shows. Values are nil while the card is read (placeholder bars are drawn instead).
     struct Face: Equatable {
         /// `away`: the card is on a paired phone that is not connected now; one neutral line (the phone's name).
-        enum State: Equatable { case ready, reading, chooseCertificate, busy, problem(String), away(String), saved(String) }
+        enum State: Equatable { case ready, reading, chooseCertificate, busy, changingPIN, problem(String), away(String), saved(String) }
         var surname: String?
         var givenNames: String?
         var validUntil: String?
@@ -353,6 +361,7 @@ enum CardArt {
         case .reading: (color, line) = (statusAmber, L10n.text(.ui_reading_the_card))
         case .chooseCertificate: (color, line) = (statusAmber, L10n.text(.token_choose_certificate))
         case .busy: (color, line) = (statusBlue, L10n.text(.ui_signing))
+        case .changingPIN: (color, line) = (statusBlue, L10n.text(.ui_changing_pin))
         case .problem(let message): (color, line) = (statusRed, message)
         case .away(let phone): (color, line) = (statusGrey, phone)
         case .saved: (color, line) = (statusGrey, L10n.text(.linux_wallet_saved))

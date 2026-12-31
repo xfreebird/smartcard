@@ -28,6 +28,7 @@ internal class DesktopLoginPolicy {
     private var phase = Phase.Stock
     /** The sign-in service whose list was already asked for as a desktop page during this visit to it. */
     private var served: String? = null
+    private var nativeTokenAvailable = false
 
     /** The main page started loading [url]. */
     fun started(@Suppress("UNUSED_PARAMETER") url: String) {
@@ -58,6 +59,20 @@ internal class DesktopLoginPolicy {
         }
     }
 
+    /**
+     * MPass omits the genuine electronic-signature option from mobile HTML. A newly selected native token on an
+     * already rendered method list asks for that same list once more through the existing compatibility flow.
+     * It never creates an authentication link or chooses a method for the person.
+     */
+    fun tokenAvailabilityChanged(url: String, available: Boolean): Step {
+        val gained = available && !nativeTokenAvailable
+        nativeTokenAvailable = available
+        val service = methodList(url)
+        if (!gained || phase != Phase.Stock || service == null || served != service) return Step.None
+        served = null
+        return finished(url)
+    }
+
     /** The person went somewhere themselves (address, bookmark, reload, back): start over as the web view itself. */
     fun userNavigated(): Step {
         served = null
@@ -73,7 +88,8 @@ internal class DesktopLoginPolicy {
         /** The sign-in service's host when [url] is its list of sign-in methods, else null. */
         fun methodList(url: String): String? {
             val address = runCatching { URI(url) }.getOrNull() ?: return null
-            if (!address.scheme.equals("https", ignoreCase = true)) return null
+            if (!address.scheme.equals("https", ignoreCase = true) || address.rawUserInfo != null ||
+                address.port !in listOf(-1, 443)) return null
             val host = address.host?.lowercase(Locale.ROOT) ?: return null
             val path = address.path.orEmpty().trimEnd('/')
             return host.takeIf { it in hosts && path in listPaths }

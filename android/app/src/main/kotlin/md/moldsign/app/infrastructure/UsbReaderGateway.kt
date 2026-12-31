@@ -15,5 +15,6 @@ class UsbReaderGateway(app: Application, scope: CoroutineScope) : ReaderGateway 
     override fun start() = monitor.start()
     override fun stop() = monitor.stop()
     override fun rescan() = monitor.rescan()
+    override fun recover() = monitor.recover()
     override fun requestPermission(readerId: String?) = monitor.requestPermission(readerId)
 }

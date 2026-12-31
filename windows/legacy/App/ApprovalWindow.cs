@@ -11,16 +11,32 @@ namespace MoldSign.Legacy;
 /// <summary>One modal decision for the immutable selection supplied by LegacyBatchConsent.</summary>
 internal static class ApprovalWindow
 {
+    private static readonly HashSet<string> Offered = [];
+
+    /// <summary>"Save PIN…": the token's next approval has the choice to save ticked, once.</summary>
+    internal static void OfferToRemember(LegacyCertificate cert)
+    {
+        if (LegacyPinVault.IsEligible(cert)) Offered.Add(LegacyPinVault.Account(cert));
+    }
+
     internal static string? Request(Window owner, LegacyCertificate cert, IReadOnlyList<LegacyBatchItem> items,
         string outputDirectory, string requester = "Tu", LegacyPinVault? vault = null,
-        CancellationToken cancellation = default, string? trustScope = null, IBiometricVerifier? biometrics = null)
+        CancellationToken cancellation = default, string? trustScope = null, IBiometricVerifier? biometrics = null, bool usesMpassSac = false)
     {
+        if (usesMpassSac)
+        {
+            if (!cert.UsesMpassSacPin) return null; // Provider credentials can never use the native user-PIN account.
+            trustScope = null;
+        }
         var documents = items.ToArray();
         if (documents.Length == 0 || cancellation.IsCancellationRequested || string.IsNullOrWhiteSpace(requester) ||
             string.IsNullOrWhiteSpace(outputDirectory)) return null;
         var perDocument = cert.UsesSignaturePin || cert.Family is TokenFamily.SafeNetJava or TokenFamily.CryptoMate64;
         if (perDocument && documents.Length != 1) return null;
-        var canRemember = vault?.Available == true && LegacyPinVault.IsEligible(cert);
+        var supportsRemember = LegacyPinVault.IsEligible(cert);
+        var canRemember = vault?.Available == true && supportsRemember;
+        var authority = canRemember ? vault!.BeginApproval(cert, cancellation) : null;
+        if (canRemember && authority?.IsCurrent != true) return null;
         var hasSaved = canRemember && vault!.HasSaved(cert);
         var hasTrust = canRemember && vault!.IsTrusted(cert, trustScope);
         var title = T("Confirmă semnarea", "Confirm signing", "Подтвердите подписание");
@@ -34,22 +50,36 @@ internal static class ApprovalWindow
             FontFamily = new FontFamily("Segoe UI"), FontSize = 14, UseLayoutRounding = true
         };
         AutomationProperties.SetAutomationId(window, "SigningApproval");
+        var settled = requester == "Tu" ? () => true : ForegroundWindow.Present(window);
         var origin = requester == "Tu" ? T("Tu · eSemnBun", "You · eSemnBun", "Вы · eSemnBun") : requester;
         var heading = new StackPanel();
-        var icon = Ui.Icon("lock", 22, Ui.Brand);
-        icon.Margin = new Thickness(0, 0, 10, 0);
-        heading.Children.Add(new DockPanel { Children = { icon, Ui.Text(title, 22, bold: true) } });
+        heading.Children.Add(Ui.Text(title, 22, bold: true));
+        // Whose PIN comes first: the picture and the name on the card or token.
+        var whose = TokenHeader.Create(cert.Family, cert.SigningHolder);
+        whose.Margin = new Thickness(0, 10, 0, 6);
+        heading.Children.Add(whose);
         heading.Children.Add(Field(T("Solicitant", "Requested by", "Запрос от"), origin, "SigningRequester"));
         var review = Ui.Stack(Files(documents, outputDirectory), Identity(cert));
-        var (label, hint) = PinPrompt(cert);
+        var (label, hint) = usesMpassSac
+            ? (Get("Token_MpassSacPinLabel"), Get("Token_MpassSacPinHint")) : PinPrompt(cert);
         var pin = new PasswordBox
         {
             MaxLength = 0, FontSize = 22, MinHeight = 44, Padding = new Thickness(12, 5, 12, 5),
             HorizontalContentAlignment = HorizontalAlignment.Center, VerticalContentAlignment = VerticalAlignment.Center,
-            Background = Ui.Surface, Foreground = Ui.Ink, CaretBrush = Ui.Ink, BorderBrush = Ui.Stroke,
+            Background = Ui.Surface, Foreground = Ui.Ink, CaretBrush = Ui.Ink, BorderBrush = Ui.Outline,
             Margin = new Thickness(0, 6, 0, 0), AllowDrop = false, ContextMenu = null
         };
-        DataObject.AddPastingHandler(pin, (_, e) => e.CancelCommand());
+        var entry = new PinField(pin);
+        var (reveal, hide) = PinField.Toggle(entry);
+        reveal.VerticalAlignment = VerticalAlignment.Stretch;
+        reveal.Margin = new Thickness(8, 6, 0, 0);
+        reveal.MinWidth = 84;
+        DockPanel.SetDock(reveal, Dock.Right);
+        var input = new DockPanel { Children = { reveal, entry } };
+        DataObject.AddPastingHandler(pin, (_, e) =>
+        {
+            if (cert.Family is not (TokenFamily.EPass2003 or TokenFamily.SafeNetJava or TokenFamily.CryptoMate64)) e.CancelCommand();
+        });
         AutomationProperties.SetAutomationId(pin, "SigningPin");
         AutomationProperties.SetName(pin, label);
         AutomationProperties.SetHelpText(pin, hint);
@@ -67,8 +97,8 @@ internal static class ApprovalWindow
         useSaved.Visibility = hasSaved || hasTrust ? Visibility.Visible : Visibility.Collapsed;
         var remember = Check(T("Salvează PIN-ul pentru acest certificat în contul meu Windows",
             "Save this certificate's PIN for my Windows account", "Сохранить PIN-код этого сертификата в моей учётной записи Windows"),
-            "RememberSigningPin", hasSaved);
-        remember.Visibility = canRemember ? Visibility.Visible : Visibility.Collapsed;
+            "RememberSigningPin", hasSaved || canRemember && Offered.Remove(LegacyPinVault.Account(cert)));
+        remember.Visibility = supportsRemember ? Visibility.Visible : Visibility.Collapsed;
         var accountOnly = Check(T("Fără senzor înscris, permite deblocarea PIN-ului salvat doar prin contul Windows",
             "Without an enrolled sensor, allow saved PIN unlocking through the Windows account only",
             "Без зарегистрированного датчика разрешить разблокировку PIN-кода только через учётную запись Windows"),
@@ -77,20 +107,22 @@ internal static class ApprovalWindow
         var trust = Check(T("Autorizează folosirea PIN-ului pentru această sursă timp de 10 minute",
             "Authorize PIN reuse for this source for 10 minutes", "Разрешить использование PIN-кода для этого источника на 10 минут"),
             "TrustSigningPin");
-        trust.Visibility = canRemember && !string.IsNullOrEmpty(trustScope) ? Visibility.Visible : Visibility.Collapsed;
+        trust.Visibility = canRemember && !cert.UsesSignaturePin && !cert.UsesProviderPin && !string.IsNullOrEmpty(trustScope) ? Visibility.Visible : Visibility.Collapsed;
         trust.IsEnabled = !hasTrust;
         var storageHint = Ui.Text(T(
             "PIN-ul este criptat cu DPAPI pentru contul Windows. Amprenta îl deblochează dacă există un senzor înscris. Fără el, alege explicit protecția doar prin contul Windows sau introdu PIN-ul manual. Fiecare document necesită în continuare confirmare.",
             "DPAPI encrypts the PIN for your Windows account. An enrolled fingerprint unlocks it when available. Without an enrolled sensor, choose account-only protection explicitly or enter the PIN manually. Every document still needs approval.",
             "DPAPI шифрует PIN-код для вашей учётной записи Windows. Зарегистрированный отпечаток разблокирует его. Без датчика явно выберите защиту только учётной записью Windows или введите PIN-код вручную. Каждый документ требует подтверждения."), 12, Ui.Muted);
         storageHint.Margin = new Thickness(0, 6, 0, 0);
-        storageHint.Visibility = canRemember ? Visibility.Visible : Visibility.Collapsed;
+        if (!canRemember) storageHint.Text = Get("Token_PinStorageUnavailable");
+        storageHint.Visibility = supportsRemember ? Visibility.Visible : Visibility.Collapsed;
         var warning = Ui.Text("", 13, Ui.Danger);
         warning.Margin = new Thickness(0, 6, 0, 0);
         warning.Visibility = Visibility.Collapsed;
         AutomationProperties.SetAutomationId(warning, "PinFormatError");
         var form = Ui.Stack(Ui.Text(label, 15, bold: true), Ui.Text(hint, 13, Ui.Muted),
-            useSaved, pin, remember, accountOnly, trust, storageHint, warning);
+            useSaved, input, warning, remember, accountOnly, trust, storageHint);
+        if (usesMpassSac) form.Children.Add(Ui.Text(Get("Token_MpassSacPinSource"), 12, Ui.Muted));
         form.Margin = new Thickness(0, 14, 0, 0);
         review.Children.Add(form);
         var scroll = new ScrollViewer { Content = review, HorizontalScrollBarVisibility = ScrollBarVisibility.Disabled,
@@ -103,13 +135,13 @@ internal static class ApprovalWindow
         void Refresh()
         {
             hasTrust = canRemember && vault!.IsTrusted(cert, trustScope);
-            pin.Visibility = useSaved.IsChecked == true ? Visibility.Collapsed : Visibility.Visible;
-            useSaved.IsEnabled = remember.IsEnabled = !checking;
+            input.Visibility = useSaved.IsChecked == true ? Visibility.Collapsed : Visibility.Visible;
+            useSaved.IsEnabled = !checking;
+            remember.IsEnabled = canRemember && !checking;
             accountOnly.IsEnabled = !checking && useSaved.IsChecked == true;
             trust.IsEnabled = !checking && !hasTrust;
             pin.IsEnabled = !checking;
-            using var password = pin.SecurePassword;
-            sign.IsEnabled = !checking && (useSaved.IsChecked == true || password.Length != 0);
+            sign.IsEnabled = !checking && (useSaved.IsChecked == true || cert.IsValidPin(pin.Password));
         }
         void Notice(string text)
         {
@@ -118,11 +150,13 @@ internal static class ApprovalWindow
         }
         async void Submit()
         {
-            if (checking || closed || lifetime.IsCancellationRequested) return;
+            if (checking || closed || lifetime.IsCancellationRequested || !settled()) return;
             string? candidate = null;
             var manual = useSaved.IsChecked != true;
             var grantManualTrust = false;
+            var invalidFormat = false;
             checking = true;
+            hide();
             Refresh();
             try
             {
@@ -131,6 +165,7 @@ internal static class ApprovalWindow
                     candidate = pin.Password;
                     if (!cert.IsValidPin(candidate))
                     {
+                        invalidFormat = true;
                         pin.Clear();
                         Notice(T("Format incorect. Nicio comandă PIN nu a fost trimisă.",
                             "Invalid format. No PIN command was sent.", "Неверный формат. Команда проверки PIN-кода не отправлена."));
@@ -176,8 +211,13 @@ internal static class ApprovalWindow
                     }
                 }
                 if (closed || lifetime.IsCancellationRequested) return;
-                if (canRemember) vault!.Stage(cert, candidate!, remember.IsChecked == true,
-                    trustScope, trust.IsChecked == true && (!manual || grantManualTrust));
+                if (canRemember && authority!.Stage(candidate!, remember.IsChecked == true,
+                    trustScope, trust.IsChecked == true && (!manual || grantManualTrust)) != true)
+                {
+                    finishing = true;
+                    window.DialogResult = false;
+                    return;
+                }
                 approved = candidate;
                 finishing = true;
                 window.DialogResult = true;
@@ -192,7 +232,11 @@ internal static class ApprovalWindow
             {
                 candidate = null;
                 checking = false;
-                if (!closed) Refresh();
+                if (!closed)
+                {
+                    Refresh();
+                    if (invalidFormat) pin.Focus();
+                }
             }
         }
         var cancel = Ui.Button(Get("Action_Cancel"), () => { finishing = true; window.DialogResult = false; });
@@ -202,7 +246,13 @@ internal static class ApprovalWindow
         cancel.MinWidth = sign.MinWidth = 112;
         AutomationProperties.SetAutomationId(sign, "PinSubmit");
         AutomationProperties.SetAutomationId(cancel, "PinCancel");
-        pin.PasswordChanged += (_, _) => { warning.Visibility = Visibility.Collapsed; Refresh(); };
+        pin.PasswordChanged += (_, _) =>
+        {
+            warning.Visibility = Visibility.Collapsed;
+            // Every PIN has at least four characters: before that nothing is wrong yet.
+            if (!checking && pin.Password.Length >= 4 && !cert.IsValidPin(pin.Password)) Notice(Get("Pin_FormatError"));
+            Refresh();
+        };
         useSaved.Click += (_, _) => { pin.Clear(); warning.Visibility = Visibility.Collapsed; Refresh(); if (useSaved.IsChecked != true) pin.Focus(); };
         var actions = Ui.Row(cancel, sign);
         actions.Margin = new Thickness(0, 16, 0, 0);
@@ -298,16 +348,16 @@ internal static class ApprovalWindow
 
     private static Border Identity(LegacyCertificate cert)
     {
-        var validity = $"{cert.NotBefore:dd.MM.yyyy} – {cert.NotAfter:dd.MM.yyyy}";
+        var validity = $"{cert.NotBefore:dd MM yyyy} – {cert.NotAfter:dd MM yyyy}";
         var details = new StackPanel();
         details.Children.Add(Field(Get("CardIssuer.Text"), cert.Issuer, "ApprovalIssuer"));
         details.Children.Add(Field(Get("CardReader.Text"), cert.Reader, "ApprovalReader"));
         details.Children.Add(Field(Get("CardValidity.Text"), validity, "ApprovalValidity"));
-        details.Children.Add(Field("SHA-256", cert.Sha256, "ApprovalSha256", mono: true));
+        details.Children.Add(Field("SHA-256", MoldSign.Desktop.CertificateFingerprint.Full(cert.Sha256), "ApprovalSha256", mono: true));
         var disclosure = new Expander
         {
             Header = Ui.Text(Get("cert_label_certificate_details"), 13, Ui.Brand),
-            IsExpanded = true, Margin = new Thickness(0, 6, 0, 0), Foreground = Ui.Ink,
+            IsExpanded = false, Margin = new Thickness(0, 6, 0, 0), Foreground = Ui.Ink,
             HorizontalContentAlignment = HorizontalAlignment.Stretch, Content = details
         };
         return Ui.Card(new StackPanel

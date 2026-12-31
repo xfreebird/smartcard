@@ -1,5 +1,10 @@
 package md.moldsign.app.presentation
 
+import androidx.datastore.preferences.core.edit
+import androidx.datastore.preferences.core.stringPreferencesKey
+import kotlinx.coroutines.flow.first
+import md.moldsign.app.pin.pinStore
+import md.moldsign.app.pin.pinAccountId
 import android.content.Intent
 import android.net.Uri
 import androidx.lifecycle.ViewModelStore
@@ -232,7 +237,7 @@ class MainViewModelTest {
         assertTrue(vm.signItems.value.isEmpty())
         assertEquals(listOf("a.pdf", "b.txt"), signing.signed)
         assertEquals(2, vm.savedDocuments.value.count { it.signedOutput })
-        assertTrue(vm.message.value is UiMessage.Saved)
+        assertNull("the results list is the one confirmation", vm.message.value)
         vm.clearSignedResults()
         assertTrue(vm.signedResults.value.isEmpty())
     }
@@ -280,6 +285,40 @@ class MainViewModelTest {
         assertEquals(UiMessage.Text(R.string.card_forgotten), vm.message.value)
     }
 
+    @Test fun tokenPinFailuresClearOnlyTheBoundSavedCredentialAndNeverStartTheNextDocument() {
+        val eid = signing.certificate
+        val tokens = listOf(eid.copy(isEPass2003 = true), eid.copy(isIDPrime = true),
+            eid.copy(isIDPrime = true, usesSignaturePin = true))
+        try {
+            for (token in tokens) for (failure in listOf(CardError.WrongPin(2), CardError.PinBlocked(), CardError.TokenPinOutcomeUnknown())) {
+                signing.certificate = token
+                vm.rereadCards()
+                awaitMain { container.wallet.value.selectedCard?.certificate?.pinAccountId == token.pinAccountId }
+                val account = requireNotNull(token.pinAccountId)
+                runBlocking { app.pinStore.edit {
+                    it[stringPreferencesKey("pin_v2_$account")] = "synthetic encrypted record"
+                    it[stringPreferencesKey("pin_v2_${eid.sha1Hex}")] = "other account"
+                } }
+                vm.signItems.value.toList().forEach(vm::remove)
+                queue("one.pdf", "two.pdf")
+                signing.failure = failure
+                vm.sign()
+                awaitMain { idle() && vm.signItems.value.firstOrNull()?.error === failure }
+                assertTrue(signing.signed.isEmpty())
+                assertNull(vm.signItems.value.last().error)
+                val records = runBlocking { app.pinStore.data.first() }
+                assertNull(records[stringPreferencesKey("pin_v2_$account")])
+                assertEquals("other account", records[stringPreferencesKey("pin_v2_${eid.sha1Hex}")])
+                assertNull(vm.pendingPinSave.value)
+                signing.failure = null
+            }
+        } finally {
+            runBlocking { app.pinStore.edit { it.clear() } }
+            signing.certificate = eid
+            signing.failure = null
+        }
+    }
+
     @Test fun wrongPinForgetsTheIdentity() {
         queue("a.pdf")
         signing.failure = CardError.WrongPin(2)
@@ -296,6 +335,38 @@ class MainViewModelTest {
         assertFalse(vm.working.value)
         assertNull(vm.pinChangeStep.value)
         return outcome
+    }
+
+    @Test fun anEidFormOpenedBeforeDeleteAllCannotRestoreOrReplaceCredentialsAfterLateEntry() {
+        val id = signing.certificate.sha1Hex
+        val oldSetForm = vm.pinSaveAuthority()
+        val oldChangeForm = vm.pinSaveAuthority()
+        val activity = org.robolectric.Robolectric.buildActivity(androidx.fragment.app.FragmentActivity::class.java).setup().get()
+        try {
+            // Robolectric has no AndroidKeyStore. DeleteAll still clears/revokes before its key deletion attempt.
+            runBlocking { runCatching { container.pinVault.deleteAll() } }
+            assertFalse(oldSetForm(id))
+            assertFalse(oldChangeForm(id))
+            val typed = CharArray(6) { '7' }
+            assertFalse(runBlocking { vm.setCardPin(activity, id, typed, oldSetForm) })
+            assertTrue(typed.all { it == '\u0000' })
+            assertTrue(vm.pinSaveAuthority()(id)) // A newly opened form has new authority.
+
+            // A stale Change PIN form must not overwrite or delete a credential saved by a newer form.
+            runBlocking { app.pinStore.edit { it[stringPreferencesKey("pin_v2_$id")] = "newer opaque encrypted record" } }
+            awaitMain { id in vm.savedPinIds.value }
+            val current = "12345678".toCharArray()
+            val new = "87651234".toCharArray()
+            val outcome = runBlocking { vm.changeCardPin(activity, container.wallet.value.selectedCard!!, current, new, oldChangeForm) }
+            assertTrue(outcome is MainViewModel.PinChangeOutcome.Changed)
+            assertEquals(md.moldsign.core.SavedPinAction.KEEP, (outcome as MainViewModel.PinChangeOutcome.Changed).saved)
+            assertEquals("newer opaque encrypted record", runBlocking { app.pinStore.data.first()[stringPreferencesKey("pin_v2_$id")] })
+            assertEquals("The simulated card operation is unchanged", 1, signing.pinChanges.size)
+            assertTrue(current.all { it == '\u0000' } && new.all { it == '\u0000' })
+        } finally {
+            runBlocking { app.pinStore.edit { it.clear() } }
+            activity.finish()
+        }
     }
 
     @Test fun pinChangeGoesToTheSelectedReaderCardAndReportsTheCounters() {

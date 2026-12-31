@@ -77,6 +77,13 @@ public sealed partial class MainWindow : Window
         Navigate(PageFor(tag));
     }
 
+    public void ShowTokenSettings()
+    {
+        SettingsPage.RequestedCategory = "tokens";
+        ShowSection("settings");
+        (ContentFrame.Content as SettingsPage)?.ShowSavedTokenPins();
+    }
+
     public void ResetForServices()
     {
         Nav.SelectedItem = Nav.SettingsItem;
@@ -101,6 +108,9 @@ public sealed partial class MainWindow : Window
             : PageFor((args.SelectedItem as NavigationViewItem)?.Tag as string);
         Navigate(page);
     }
+
+    internal void ShowDocuments() => Nav.SelectedItem = Nav.MenuItems.OfType<NavigationViewItem>()
+        .First(item => item.Tag as string == "activity");
 
     private void Navigate(Type page)
     {

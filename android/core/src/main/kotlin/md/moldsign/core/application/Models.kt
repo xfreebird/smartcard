@@ -69,6 +69,19 @@ data class CertificateSummary(
     }
 
     /**
+     * Check the operation before a host prompts, including requests from the browser.
+     * [idPrimeMPassSHA1] is the scoped exemption for the exact gated MPass login on a native md940
+     * user-role identity; general SHA-1 and the signature-PIN role stay refused.
+     */
+    fun checkTokenSignature(sha256: Boolean, documentCount: Int = 1, idPrimeMPassSHA1: Boolean = false) {
+        if (!isIDPrime) return
+        val mpassExempt = idPrimeMPassSHA1 && isIDPrime && !usesSignaturePin
+        if (!sha256 && !mpassExempt) throw CardError.Protocol("SafeNet requires SHA-256")
+        if (documentCount > 1 && usesSignaturePin)
+            throw CardError.Protocol("SafeNet requires a fresh PIN for each document")
+    }
+
+    /**
      * Surname and given name(s) for the ID-card face (docs/10 §0.2b): the subject's SN / GN when present,
      * otherwise the holder name split at the first space (first word = surname, the rest = given names).
      */

@@ -185,7 +185,7 @@ internal static class FileProtectionWindow
         {
             var box = new PasswordBox
             {
-                Background = Ui.Surface, Foreground = Ui.Ink, BorderBrush = Ui.Stroke, CaretBrush = Ui.Ink,
+                Background = Ui.Surface, Foreground = Ui.Ink, BorderBrush = Ui.Outline, CaretBrush = Ui.Ink,
                 Padding = new Thickness(10, 6, 10, 6), MinHeight = 36, MaxLength = 0,
                 VerticalContentAlignment = VerticalAlignment.Center, AllowDrop = false
             };
@@ -417,7 +417,7 @@ internal static class FileProtectionWindow
             if (_identity != null && !string.Equals(_identity.Fingerprint, fingerprint, StringComparison.OrdinalIgnoreCase)) throw new InvalidOperationException();
             _recipient.Text = Get("protect_recipient") + " · " + Display(certificate.GetNameInfo(X509NameType.SimpleName, false)) +
                 "\n" + Get("CardIssuer.Text") + " · " + Display(certificate.GetNameInfo(X509NameType.SimpleName, true)) +
-                $"\n{certificate.NotBefore:d} – {certificate.NotAfter:d}\nSHA-256  {fingerprint}" +
+                $"\n{certificate.NotBefore:d} – {certificate.NotAfter:d}\n{MoldSign.Desktop.CertificateFingerprint.Labelled(fingerprint)}" +
                 (_card == null ? "" : "\n" + Get("CardReader.Text") + " · " + Display(_card.Reader));
             Notice("");
         }

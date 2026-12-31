@@ -21,7 +21,7 @@ internal static partial class Program
 {
     // Make a temporary chain entirely in memory, without installing a certificate or importing a PFX.
     private static (AsymmetricCipherKeyPair Key, X509Certificate Cert) Issue(int serial, string name, bool ca,
-        (AsymmetricCipherKeyPair Key, X509Certificate Cert)? parent = null, string? dns = null)
+        (AsymmetricCipherKeyPair Key, X509Certificate Cert)? parent = null, string? dns = null, string? holder = null)
     {
         // Each fixture gets a fresh ephemeral key from the explicit Windows software provider.
         var parameters = new CspParameters(24, "Microsoft Enhanced RSA and AES Cryptographic Provider")
@@ -31,14 +31,14 @@ internal static partial class Program
         using var rsa = new RSACryptoServiceProvider(2048, parameters);
         Require(rsa.KeySize == 2048, "fixture RSA key size");
         var key = DotNetUtilities.GetRsaKeyPair(rsa);
-        var subject = new X509Name("CN=Fixture " + name);
+        var subject = new X509Name(holder ?? "CN=Fixture " + name);
         var cert = new X509V3CertificateGenerator();
         cert.SetSerialNumber(BigInteger.ValueOf(serial));
         cert.SetSubjectDN(subject);
         cert.SetIssuerDN(parent?.Cert.SubjectDN ?? subject);
         cert.SetPublicKey(key.Public);
         cert.SetNotBefore(DateTime.UtcNow.AddDays(-1));
-        cert.SetNotAfter(DateTime.UtcNow.AddDays(1));
+        cert.SetNotAfter(DateTime.UtcNow.AddDays(holder == null ? 1 : 900));
         cert.AddExtension(X509Extensions.BasicConstraints, true, new BasicConstraints(ca));
         if (dns != null)
             cert.AddExtension(X509Extensions.SubjectAlternativeName, false,

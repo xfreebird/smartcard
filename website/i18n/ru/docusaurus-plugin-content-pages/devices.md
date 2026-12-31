@@ -1,7 +1,7 @@
 ---
 hide_table_of_contents: true
 title: Считыватели, токены и адаптеры
-description: Считыватель для нового электронного удостоверения и пять экспериментальных USB-токенов. Совместимость, драйверы и адаптеры USB-C и Lightning.
+description: Проверьте считыватель eID, поддерживаемые встроенные профили ePass2003 и SafeNet IDPrime, экспериментальные клиенты и адаптеры USB-C или Lightning.
 ---
 
 import DevicesGuide from '@site/src/components/DevicesGuide';

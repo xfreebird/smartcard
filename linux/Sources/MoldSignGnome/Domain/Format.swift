@@ -29,8 +29,20 @@ enum Format {
     }
 
     static func tokenDate(_ date: Date) -> String {
-        cardDate(date).replacingOccurrences(of: " ", with: ".")
+        cardDate(date)
     }
+
+    /// A certificate's SHA-256 as a person reads it: every digit, upper case, in groups of eight.
+    static func fingerprint(_ hex: String) -> String {
+        let digits = Array(hex.uppercased())
+        let groups = stride(from: 0, to: digits.count, by: 8).map { start in
+            String(digits[start..<min(start + 8, digits.count)])
+        }
+        return groups.joined(separator: " ")
+    }
+
+    /// Only for a line that would be cut: the first sixteen digits.
+    static func shortFingerprint(_ hex: String) -> String { fingerprint(String(hex.prefix(16))) }
 
     /// "acum 2 min", "10:12", "24.10.2026".
     static func relative(_ date: Date, now: Date = Date()) -> String {

@@ -40,6 +40,36 @@ public sealed class BatchConsentSessionTests
         Assert.True(batch.Request(Request("a.pdf")).IsCancelled); // no operations beyond the frozen batch
     }
 
+    [Fact]
+    public void Native_user_PIN_batches_preserve_the_exact_approval_and_credential_completion_callback()
+    {
+        var selected = Certificate with { IsIDPrime = true, Der = [1, 2, 3] };
+        var completion = 0;
+        var consent = ConsentResult.WithTokenPin(FixturePin, _ => completion++);
+        using var batch = Session(_ => consent);
+        var first = batch.Request(Request("a.pdf") with { Certificate = selected });
+        var second = batch.Request(Request("b.pdf") with { Certificate = selected });
+        Assert.Same(consent, first);
+        Assert.Same(first, second);
+        first.TokenPinCompleted!(new(selected, true, true));
+        second.TokenPinCompleted!(new(selected, false, true));
+        Assert.Equal(2, completion);
+    }
+
+    [Fact]
+    public void A_changed_native_family_or_PIN_role_ends_a_cached_batch_even_with_the_same_SHA1()
+    {
+        var selected = Certificate with { IsIDPrime = true, Der = [1, 2, 3] };
+        using var batch = Session(_ => ConsentResult.WithPin(FixturePin));
+        batch.Request(Request("a.pdf") with { Certificate = selected });
+        var error = Assert.Throws<CardException>(() => batch.Request(Request("b.pdf") with
+        {
+            Certificate = selected with { UsesSignaturePin = true },
+        }));
+        Assert.Equal(CardErrorKind.CardChanged, error.Kind);
+        Assert.True(batch.Request(Request("b.pdf") with { Certificate = selected }).IsCancelled);
+    }
+
     [Theory]
     [InlineData(TokenFamily.IdPrime)]
     [InlineData(TokenFamily.SafeNetJava)]

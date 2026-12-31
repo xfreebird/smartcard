@@ -5,7 +5,7 @@ namespace MoldSign.Core;
 /// Owns the process-wide card lock: UI and bridge requests queue behind it, because two interleaved
 /// secure-messaging sessions desync the SSC (6988).
 /// </summary>
-public sealed class SigningService : IDocumentSigner, IDocumentVerifier
+public sealed partial class SigningService : IDocumentSigner, IDocumentVerifier
 {
     private static readonly object s_cardLock = new();
 
@@ -15,6 +15,9 @@ public sealed class SigningService : IDocumentSigner, IDocumentVerifier
     private readonly XadesSigner _xades;
     private ReaderState _readerState = new ReaderState.NoReader();
     private volatile bool _experimentalTokens;
+    private volatile bool _nativeTokensEnabled = true;
+    /// <summary>Stable native ePass2003 and IDPrime support. Applications supply the user's saved choice.</summary>
+    public bool NativeTokensEnabled { get => _nativeTokensEnabled; set => _nativeTokensEnabled = value; }
     private volatile bool _safeNetClientEnabled;
     private volatile bool _cryptoMateClientEnabled;
 
@@ -62,7 +65,7 @@ public sealed class SigningService : IDocumentSigner, IDocumentVerifier
     }
 
     /// <summary>
-    /// Opt in to the exact supported USB token profile. Never try a second driver after a failed exchange.
+    /// Opt in to optional installed-client token providers. Native support has a separate stable setting.
     /// </summary>
     public bool ExperimentalTokens
     {
@@ -141,6 +144,7 @@ public sealed class SigningService : IDocumentSigner, IDocumentVerifier
 
     /// <summary>"progress: stream&lt;Step&gt;".</summary>
     public event EventHandler<SigningStep>? Progress;
+
 
     public IReadOnlyList<Protection.CardEncryptionIdentity> EncryptionIdentities(string? reader = null,
         Protection.CertificateRecipientPolicy policy = Protection.CertificateRecipientPolicy.EncryptionCertificate) =>
@@ -310,7 +314,7 @@ public sealed class SigningService : IDocumentSigner, IDocumentVerifier
     public SignResult SignXades(IReadOnlyList<string> files, XadesFormat format, XadesPackaging packaging,
                                 string output, ConsentProvider consent, string requester = "Tu",
                                 string? reader = null, string? expectedCertificateSha1 = null, string? digestAlgorithm = null,
-                                string? expectedCertificateSha256 = null)
+                                string? expectedCertificateSha256 = null, bool idPrimeMPassSHA1 = false)
     {
         ArgumentNullException.ThrowIfNull(files);
         ArgumentNullException.ThrowIfNull(consent);
@@ -321,13 +325,14 @@ public sealed class SigningService : IDocumentSigner, IDocumentVerifier
             var der = summary.Der;
             if ((summary.UsesSignaturePin || summary.UsesInstalledClient) && files.Count != 1)
                 throw new CardException(CardErrorKind.Format, "This token requires separate approval for each document.");
-            if ((summary.IsIDPrime || summary.UsesInstalledClient) && digestAlgorithm is not null &&
+            var mpassExempt = idPrimeMPassSHA1 && summary.IsIDPrime && !summary.UsesSignaturePin;
+            if ((summary.IsIDPrime || summary.UsesInstalledClient) && !mpassExempt && digestAlgorithm is not null &&
                 !digestAlgorithm.Equals("SHA-256", StringComparison.OrdinalIgnoreCase) &&
                 !digestAlgorithm.Equals("SHA256", StringComparison.OrdinalIgnoreCase))
                 throw new CardException(CardErrorKind.Format, "This token requires SHA-256.");
             var xml = _xades.Sign(files, format, packaging, der, ChainCertificates.All, digestInfo =>
                 SignWithConsent(card, summary, digestInfo, consent, requester,
-                                files.Select(Path.GetFileName).OfType<string>().ToArray(), label), digestAlgorithm);
+                                files.Select(Path.GetFileName).OfType<string>().ToArray(), label, idPrimeMPassSHA1), digestAlgorithm);
             Report(SigningStep.Writing);
             WriteNew(output, xml);
             Report(SigningStep.Done);
@@ -555,16 +560,17 @@ public sealed class SigningService : IDocumentSigner, IDocumentVerifier
                 (new SafeNetClientProvider(clientFamily), new UsbTokenTrust(ChainCertificates.MdqSign, ChainCertificates.MdTrustCa));
             return new LocalCard(null, new InstalledClientToken(clientFamily, reader, original, _connect, provider, trust), insertion);
         }
-        if ((epass || idPrime) && !eidOnly && enabled)
+        var nativeEnabled = NativeTokensEnabled;
+        if ((epass || idPrime) && !eidOnly && nativeEnabled)
         {
             var insertion = InsertionFor(transport.ReaderName);
             IUsbSigningToken token = idPrime
-                ? OpenIDPrime?.Invoke(transport, enabled) ?? new IDPrimeCard(transport, enabled)
-                : OpenEPass2003?.Invoke(transport, enabled) ?? new EPass2003Card(transport, enabled);
+                ? OpenIDPrime?.Invoke(transport, nativeEnabled) ?? new IDPrimeCard(transport, nativeEnabled)
+                : OpenEPass2003?.Invoke(transport, nativeEnabled) ?? new EPass2003Card(transport, nativeEnabled);
             return new LocalCard(null, token, insertion);
         }
 
-        if (family is { } known && (epass || known != TokenFamily.EPass2003 || enabled || eidOnly))
+        if (family is { } known)
             throw new CardException(CardErrorKind.UnsupportedToken, $"{known.DisplayName()} is unavailable for this operation.");
 
         var eid = new CosmoXCard(transport, _trace);
@@ -574,7 +580,7 @@ public sealed class SigningService : IDocumentSigner, IDocumentVerifier
     }
 
     private T WithCard<T>(string? reader, Func<LocalCard, T> operation, bool eidOnly = false,
-                           bool localReaderOnly = false)
+                           bool localReaderOnly = false, bool nativeTokenLocalOnly = false)
     {
         lock (s_cardLock)
         {
@@ -600,6 +606,8 @@ public sealed class SigningService : IDocumentSigner, IDocumentVerifier
             }
             try
             {
+                if (nativeTokenLocalOnly && !transport.IsLocalReader)
+                    throw new CardException(CardErrorKind.NoReader, "MPass SAC compatibility requires the selected local USB token.");
                 var connected = transport.ReaderName;
                 var idle = previous as ReaderState.CardPresent ?? new ReaderState.CardPresent(connected, null);
                 var log = DiagnosticLog.Shared;
@@ -681,12 +689,21 @@ public sealed class SigningService : IDocumentSigner, IDocumentVerifier
 
     private byte[] SignWithConsent(LocalCard card, CertificateSummary summary, byte[] digestInfo,
                                    ConsentProvider consent, string requester, IReadOnlyList<string> documents,
-                                   string format)
+                                   string format, bool idPrimeMPassSHA1 = false)
     {
+        // The scoped exemption for the exact gated MPass login on a native md940 user-role identity;
+        // general SHA-1 and the signature-PIN role stay refused.
+        var mpassExempt = idPrimeMPassSHA1 && summary.IsIDPrime && !summary.UsesSignaturePin;
+        void EnsureMpassEnabled()
+        {
+            if (mpassExempt && !SafeNetMpassEnabled)
+                throw new CardException(CardErrorKind.UnsupportedToken, "The SafeNet MPass option is disabled. No PIN attempt was made.");
+        }
+        EnsureMpassEnabled();
         if (card.Token is not null)
         {
             digestInfo = (byte[])digestInfo.Clone();
-            UsbTokenTrust.ValidateDigestInfo(digestInfo, sha256Only: summary.IsIDPrime || summary.UsesInstalledClient);
+            UsbTokenTrust.ValidateDigestInfo(digestInfo, sha256Only: (summary.IsIDPrime || summary.UsesInstalledClient) && !mpassExempt);
         }
         // Keep the DER used for signing separate from the copy given to the consent code.
         var presented = card.Token is null ? summary : summary with { Der = (byte[])summary.Der.Clone() };
@@ -697,6 +714,7 @@ public sealed class SigningService : IDocumentSigner, IDocumentVerifier
             Format = format,
             Certificate = presented,
             RemainingAttempts = card.Insertion?.Remaining(summary.UsesSignaturePin),
+            UsesNativeMpass = mpassExempt,
         });
         if (answer.IsCancelled)
             throw new CardException(CardErrorKind.Cancelled, "Signing cancelled by the user");
@@ -708,22 +726,35 @@ public sealed class SigningService : IDocumentSigner, IDocumentVerifier
         Report(SigningStep.VerifyingPin);
         if (card.Token is { } token)
         {
+            var pinMayHaveBeenSent = false;
             void EnsureEnabled()
             {
-                if (!ExperimentalTokens || (summary.UsesInstalledClient && !ClientEnabled(token.Family)))
-                    throw new CardException(CardErrorKind.UnsupportedToken, "Experimental USB tokens disabled.");
+                if (!answer.MayUsePin) throw new CardException(CardErrorKind.Cancelled, "The PIN approval was revoked.");
+                if (summary.UsesInstalledClient ? !ExperimentalTokens || !ClientEnabled(token.Family) : !NativeTokensEnabled)
+                    throw new CardException(CardErrorKind.UnsupportedToken, "USB token support is disabled.");
+                // IDPrime also runs this guard after VERIFY. The option gates the PIN, not a login already under way.
+                if (!pinMayHaveBeenSent) EnsureMpassEnabled();
             }
-            EnsureEnabled();
-            Report(SigningStep.Signing);
             try
             {
-                var signature = token.Sign(digestInfo, answer.Pin!, summary.Der, EnsureEnabled);
+                EnsureEnabled();
+                Report(SigningStep.Signing);
+                var signature = token.Sign(digestInfo, answer.Pin!, summary.Der, () =>
+                {
+                    EnsureEnabled();
+                    pinMayHaveBeenSent = true;
+                });
+                if (!PhoneSigner.PhoneSignerDigestPolicy.Verify(signature, digestInfo, summary.Der))
+                    throw new CardException(CardErrorKind.UnexpectedResponse, "The signature does not belong to the chosen token");
                 card.Insertion!.SetRemaining(summary.UsesSignaturePin, -1);
+                NotifyTokenPin(answer, new(summary, Succeeded: true, pinMayHaveBeenSent));
                 return signature;
             }
-            catch (CardException error) when (error.Kind is CardErrorKind.WrongPin or CardErrorKind.PinBlocked)
+            catch (Exception error)
             {
-                if (error.RemainingAttempts is { } attempts) card.Insertion!.SetRemaining(summary.UsesSignaturePin, attempts);
+                if (error is CardException { Kind: CardErrorKind.WrongPin or CardErrorKind.PinBlocked, RemainingAttempts: { } attempts })
+                    card.Insertion!.SetRemaining(summary.UsesSignaturePin, attempts);
+                NotifyTokenPin(answer, new(summary, Succeeded: false, pinMayHaveBeenSent));
                 throw;
             }
         }
@@ -732,6 +763,12 @@ public sealed class SigningService : IDocumentSigner, IDocumentVerifier
         eid.VerifyPin(answer.Pin!);
         Report(SigningStep.Signing);
         return eid.Sign(digestInfo);
+    }
+
+    private static void NotifyTokenPin(ConsentResult consent, TokenPinOutcome outcome)
+    {
+        // A credential-storage failure must not turn a completed card signature into a failed one.
+        try { consent.TokenPinCompleted?.Invoke(outcome); } catch (Exception) { }
     }
 
     private void Report(SigningStep step)

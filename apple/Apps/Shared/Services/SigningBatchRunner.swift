@@ -29,8 +29,12 @@ final class SigningBatchRunner {
                 if !authorizeEachItem { batchCredential = entry }
                 credential = entry
             }
+            guard !Task.isCancelled else { return .cancelled }
             do {
                 let output = try await sign(item, context, credential)
+                // A card/export operation may finish after its caller cancelled.
+                // Its late output must not commit success or retain a credential.
+                guard !Task.isCancelled else { return .cancelled }
                 didSign(item, output, credential)
             } catch {
                 didFail(item, error)

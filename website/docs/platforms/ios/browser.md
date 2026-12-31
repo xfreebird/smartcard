@@ -25,3 +25,7 @@ Tap the indicator beside Bookmarks to change the signing method or card for both
 <GuideScreenshot src="/img/guide/iphone/en/browser-authentication.png" alt="Signing method in Browser" caption="Signing method in Browser" steps={[{"text": "Tap the NFC indicator to check or change your signing card.", "x": 74, "y": 10}]} />
 
 On an open page, **Bookmarks → Save this page** fills in its title and address. Confirm the icon and save. If it is already saved, choose **Edit this bookmark**. From an external browser, copy the address and add it in eSemnBun. **Manage bookmarks** opens the saved list. **Add bookmark** opens a blank form. Choose an existing entry to edit it; confirm removal to delete it.
+
+### USB token PIN saving
+
+In the candidate apps on supported platforms, the app’s PIN prompt for native ePass2003 browser requests offers optional saving whenever protected storage is available, just as PDF signing does. Each USB website request still needs fresh consent and protected retrieval of a saved PIN. The app stores a newly entered browser PIN only after the matching operation succeeds and its signature is verified. This expanded saving flow in the browser remains pending focused acceptance.

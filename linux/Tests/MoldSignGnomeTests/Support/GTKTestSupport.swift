@@ -20,6 +20,11 @@ enum GTKTest {
         setenv("GTK_USE_PORTAL", "0", 0)
         guard gtk_init_check() != 0 else { return false }
         adw_init()
+        // Screenshot fixtures construct widgets without MoldSignApp startup.
+        // Match the shipped styling before capture, leaving ordinary tests alone.
+        if ProcessInfo.processInfo.environment["MSIGN_UI_EVIDENCE_DIR"] != nil {
+            installCSS(Style.css)
+        }
         return true
     }()
 
@@ -67,6 +72,44 @@ enum GTKTest {
                 return
             }
             if g_get_monotonic_time() >= deadline { return }
+        }
+    }
+
+    static func scrollIntoView(_ widget: Widget) {
+        var parent = gtk_widget_get_parent(widget)
+        while let current = parent {
+            if isA(current, gtk_scrolled_window_get_type()), let adjustment = gtk_scrolled_window_get_vadjustment(current.opaque) {
+                var bounds = graphene_rect_t()
+                if gtk_widget_compute_bounds(widget, current, &bounds) != 0 {
+                    let offset = gtk_adjustment_get_value(adjustment)
+                    let visible = gtk_adjustment_get_page_size(adjustment)
+                    gtk_adjustment_set_value(adjustment, offset + Double(bounds.origin.y) - visible / 2 + Double(bounds.size.height) / 2)
+                    pump(0.3)
+                }
+                return
+            }
+            parent = gtk_widget_get_parent(current)
+        }
+    }
+
+    /// Optional evidence from the isolated Xvfb display. Only fixture tests call this, before dismissing
+    /// their real GTK widgets. No hardware, real keyring, document or user desktop is captured.
+    static func captureEvidence(_ name: String) throws {
+        guard let directory = ProcessInfo.processInfo.environment["MSIGN_UI_EVIDENCE_DIR"] else { return }
+        let target = URL(fileURLWithPath: directory)
+        try FileManager.default.createDirectory(at: target, withIntermediateDirectories: true)
+        let manager = adw_style_manager_get_default()!
+        let previous = adw_style_manager_get_color_scheme(manager)
+        defer { adw_style_manager_set_color_scheme(manager, previous); pump() }
+        for (theme, scheme) in [("light", ADW_COLOR_SCHEME_FORCE_LIGHT), ("dark", ADW_COLOR_SCHEME_FORCE_DARK)] {
+            adw_style_manager_set_color_scheme(manager, scheme)
+            pump(0.3)
+            let capture = Process()
+            capture.executableURL = URL(fileURLWithPath: "/usr/bin/import")
+            capture.arguments = ["-window", "root", target.appendingPathComponent(name + "-" + theme + ".png").path]
+            try capture.run()
+            capture.waitUntilExit()
+            XCTAssertEqual(capture.terminationStatus, 0, "The isolated fixture display was captured")
         }
     }
 

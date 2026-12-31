@@ -127,9 +127,11 @@ internal class TestCardReader(private val card: TestEidCard) : SigningService by
     @Volatile var failure: Throwable? = null
     val pins: MutableList<String> = Collections.synchronizedList(mutableListOf())
     val calls: MutableList<String> = Collections.synchronizedList(mutableListOf())
+    val mpassLogins: MutableList<Boolean> = Collections.synchronizedList(mutableListOf())
 
     override fun signDigestInfo(digestInfo: ByteArray, documentName: String, consent: Consent, requester: String?, reader: String?,
-                                expectedCertificateSha1: String?): RawSignature {
+                                expectedCertificateSha1: String?, mpassLogin: Boolean): RawSignature {
+        mpassLogins += mpassLogin
         calls += "$documentName|$requester|$reader|$expectedCertificateSha1"
         failure?.let { throw it }
         val answer = consent.obtain(ConsentRequest(requester, listOf(documentName), "PKCS#1", credential(CertificateSummary.parse(inserted))))

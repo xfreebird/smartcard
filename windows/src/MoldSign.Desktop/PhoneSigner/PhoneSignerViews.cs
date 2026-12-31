@@ -21,7 +21,8 @@ public enum PhonePanelKind
 /// <summary>What the Sign page shows in place of the card carousel while "Phone" is chosen.</summary>
 /// <param name="Phone">Name of the phone the line is about; empty for <see cref="PhonePanelKind.Intro"/>.</param>
 /// <param name="Certificate">The phone's card; while searching, the one it announced last time.</param>
-public sealed record PhonePanelState(PhonePanelKind Kind, string Phone = "", CertificateSummary? Certificate = null)
+/// <param name="Token">The USB token to draw instead of an identity card.</param>
+public sealed record PhonePanelState(PhonePanelKind Kind, string Phone = "", CertificateSummary? Certificate = null, TokenFamily? Token = null)
 {
     public bool CanSign => Kind == PhonePanelKind.Connected;
 
@@ -34,9 +35,9 @@ public sealed record PhonePanelState(PhonePanelKind Kind, string Phone = "", Cer
             PhoneConnection.BluetoothOff => new PhonePanelState(PhonePanelKind.BluetoothOff, phone),
             PhoneConnection.BluetoothDenied => new PhonePanelState(PhonePanelKind.BluetoothDenied, phone),
             PhoneConnection.Unsupported => new PhonePanelState(PhonePanelKind.NoBluetooth, phone),
-            PhoneConnection.Connected when computer.Certificate is { } card => new PhonePanelState(PhonePanelKind.Connected, phone, card),
+            PhoneConnection.Connected when computer.Certificate is { } card => new PhonePanelState(PhonePanelKind.Connected, phone, card, computer.Token),
             PhoneConnection.Connected => new PhonePanelState(PhonePanelKind.ChooseCard, phone),
-            _ => new PhonePanelState(PhonePanelKind.Searching, phone, computer.Certificate),
+            _ => new PhonePanelState(PhonePanelKind.Searching, phone, computer.Certificate, computer.Token),
         };
     }
 }
@@ -50,6 +51,8 @@ public sealed record PhoneStatusLight(StatusLight Light, string TextKey, string?
     public static PhoneStatusLight From(PhonePanelState state, PhoneSignerStage? stage) => stage switch
     {
         PhoneSignerStage.WaitingForApproval => new(StatusLight.Busy, "phone_stage_approval"),
+        // A token stays plugged in: there is no card to hold to the phone.
+        PhoneSignerStage.WaitingForCard or PhoneSignerStage.Signing when state.Token is not null => new(StatusLight.Busy, "phone_stage_token"),
         PhoneSignerStage.WaitingForCard => new(StatusLight.Busy, "phone_stage_card"),
         PhoneSignerStage.Signing => new(StatusLight.Busy, "phone_stage_signing"),
         _ => state.Kind switch

@@ -144,6 +144,20 @@ final class InfrastructureTests: GnomeTestCase {
         XCTAssertEqual(output.pathExtension, "xml")
     }
 
+    func testAFileFromTheDocumentPortalIsNotSignedIntoThePortalsFolder() throws {
+        for path in ["/run/user/1000/doc/6037TXe7/a.pdf", "/run/flatpak/doc/6037TXe7/a.pdf"] {
+            let input = URL(fileURLWithPath: path)
+            XCTAssertTrue(DocumentSigner.isLonePortalDocument(input), path)
+            let fallback = folder.appendingPathComponent("Documents/MoldSign")
+            let output = try DocumentSigner(producer: Producer(), fallbackFolder: { fallback })
+                .sign(SignItem(url: input), pin: "1", reader: "R", expectedCertificate: Fixtures.certificate()) { _ in }
+            XCTAssertEqual(output.deletingLastPathComponent().path, fallback.path)
+        }
+        for path in ["/run/user/1000/doc/6037TXe7/Contracts/a.pdf", "/home/ana/doc/x/a.pdf", "/run/media/ana/USB/a.pdf"] {
+            XCTAssertFalse(DocumentSigner.isLonePortalDocument(URL(fileURLWithPath: path)), path)
+        }
+    }
+
     func testCardBackedAdaptersReportCardErrors() throws {
         let service = SigningService()
         service.transportFactory = { _ in throw CardError.noCard }

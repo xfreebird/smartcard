@@ -116,6 +116,8 @@ public sealed class PhoneSignerComputer
     public PhoneConnection Connection { get; private set; } = PhoneConnection.Off;
     /// <summary>The card announced by the connected phone; while searching, the one it announced last time.</summary>
     public CertificateSummary? Certificate { get; private set; }
+    /// <summary>The USB token that holds <see cref="Certificate"/>; null: an identity card, or a phone too old to say.</summary>
+    public TokenFamily? Token { get; private set; }
     /// <summary>Where the phone is with the request in flight.</summary>
     public PhoneSignerStage? Stage { get; private set; }
     public PhonePairing? Pairing { get; private set; }
@@ -141,7 +143,8 @@ public sealed class PhoneSignerComputer
     private void BindPreview()
     {
         var session = EligiblePreviewSession;
-        if (session is null || Certificate is not { } certificate || !session.Certificate.AsSpan().SequenceEqual(certificate.Der))
+        // A USB token has no identity document to show, import or save.
+        if (session is null || Token is not null || Certificate is not { } certificate || !session.Certificate.AsSpan().SequenceEqual(certificate.Der))
         {
             _boundPreviewSession = null;
             Preview.Connect(null);
@@ -294,7 +297,7 @@ public sealed class PhoneSignerComputer
     {
         bool Matches(PhoneSignerPeer peer) => peer.Certificate is { } der && SavedCards.CertificateId(der) is { } id
             && string.Equals(id, certificateSha1, StringComparison.OrdinalIgnoreCase);
-        PhoneSignerPeer Scrubbed(PhoneSignerPeer peer) => Matches(peer) ? peer with { Certificate = null } : peer;
+        PhoneSignerPeer Scrubbed(PhoneSignerPeer peer) => Matches(peer) ? peer with { Certificate = null, Token = null } : peer;
 
         // Scrub the display even if persistence fails. Check storage independently, so a retry still finds a
         // certificate that is already gone from memory.
@@ -317,6 +320,7 @@ public sealed class PhoneSignerComputer
     private void RestoreCachedCertificate()
     {
         var cached = Phone?.Certificate;
+        Token = cached is null ? null : Phone?.Token;
         if (Certificate is { } shown && cached.AsSpan().SequenceEqual(shown.Der)) return;
         Certificate = Summary(cached);
     }
@@ -499,11 +503,11 @@ public sealed class PhoneSignerComputer
     {
         _session = session;
         Connection = PhoneConnection.Connected;
-        IdentityChanged(session.Certificate, session);
+        IdentityChanged(session);
         session.Observe(
-            identityChanged: certificate => _context.Post(_ =>
+            identityChanged: _ => _context.Post(_ =>
             {
-                if (ReferenceEquals(_session, session)) IdentityChanged(certificate, session);
+                if (ReferenceEquals(_session, session)) IdentityChanged(session);
             }, null),
             ended: () => _context.Post(_ =>
             {
@@ -516,8 +520,9 @@ public sealed class PhoneSignerComputer
             }, null));
     }
 
-    private void IdentityChanged(byte[]? der, PhoneSignerComputerSession session)
+    private void IdentityChanged(PhoneSignerComputerSession session)
     {
+        var (der, token) = session.Announcement;
         var known = _phones.FirstOrDefault(peer => peer.Is(session.PhoneKey));
         // A repeated announcement on this link must not cache a forgotten card again.
         var repeated = known is not null && Phone?.Is(session.PhoneKey) == true && (Certificate?.Der).AsSpan().SequenceEqual(der);
@@ -525,7 +530,10 @@ public sealed class PhoneSignerComputer
         {
             Name = session.PhoneName, Certificate = repeated ? known!.Certificate : der,
         };
+        // An app updated on the phone names the token for a card it announced before.
+        peer = peer with { Token = peer.Certificate is null ? null : token };
         Certificate = Summary(der);
+        Token = token;
         _phones.RemoveAll(other => other.Is(peer.Key));
         _phones.Insert(0, peer);
         _store.Save(_phones);

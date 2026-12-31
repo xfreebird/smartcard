@@ -30,6 +30,22 @@ enum DemoScenario: String, CaseIterable {
         return self == .activity ? "activity" : "sign"
     }
 
+    /// `MSIGN_DEMO_SIGNERS=1`: what a queued PDF shows about the people who signed it before.
+    static var earlierSignatures: [SignatureReport] {
+        [("RUSU ANA", 11, false, ""), ("MUNTEANU ION", 12, true, "EXEMPLU S.R.L."), ("CEBAN OLGA", 13, true, "")].map { signer, day, trusted, company in
+            var report = SignatureReport()
+            report.kind = "PAdES"
+            report.signer = signer
+            report.contentIntact = true
+            report.signatureValid = true
+            report.chainTrusted = trusted
+            report.signingTime = "2026-11-\(day)T08:15:00Z"
+            report.level = "PAdES-B-T"
+            report.certificateDetails = ["Subject · Organization": company]
+            return report
+        }
+    }
+
     func report() -> SignatureReport {
         var report = SignatureReport()
         report.kind = "PAdES"

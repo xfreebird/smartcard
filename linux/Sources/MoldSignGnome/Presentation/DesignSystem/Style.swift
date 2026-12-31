@@ -23,6 +23,8 @@ enum Style {
     /* FormatChip: small capsule */
     .file-row { border: 1px solid alpha(currentColor, 0.18); border-radius: 10px; margin: 3px; }
     .file-tag { border-radius: 6px; padding: 2px 5px; font-size: 0.8em; }
+    .existing-signer { font-weight: 500; }
+    button.existing-signature { padding: 6px 4px; font-weight: normal; }
     .file-tag image { -gtk-icon-size: 12px; }
     .format-tag { background: alpha(@accent_bg_color, 0.14); color: @accent_color; }
     .stamp-tag { background: alpha(@success_color, 0.12); color: @success_color; }
@@ -36,6 +38,7 @@ enum Style {
         background-color: alpha(@accent_bg_color, 0.14);
         color: @accent_color;
     }
+    .chip.connected { background-color: alpha(@success_color, 0.14); color: @success_color; }
     dropdown.chip > button { min-height: 0; padding: 2px 6px; background: none; color: inherit; }
 
     /* StepProgress */
@@ -104,6 +107,28 @@ enum Style {
     button.card-disclosure:hover { background-color: alpha(white, 0.95); }
     button.card-disclosure:active { background-color: white; }
 
+    /* A separate focusable options control on the USB face. Keep its hit area clear of the art. */
+    button.token-options {
+        min-width: 32px; min-height: 32px; padding: 0;
+        color: white; background: alpha(white, 0.16);
+        box-shadow: none; border: 1px solid alpha(white, 0.35);
+        -gtk-icon-size: 16px;
+    }
+    button.token-options:hover { background: alpha(white, 0.28); }
+    button.token-options:active { background: alpha(white, 0.38); }
+    button.token-options:focus-visible { outline: 2px solid white; outline-offset: 2px; }
+
+    /* The paper stays light in either theme. */
+    button.card-options {
+        min-width: 28px; min-height: 28px; padding: 0;
+        color: #183ea9; background: white;
+        box-shadow: 0 0 0 1px alpha(#183ea9, 0.48), 0 1px 2px alpha(black, 0.1);
+        -gtk-icon-size: 16px;
+    }
+    button.card-options.compact { min-width: 24px; min-height: 24px; }
+    button.card-options:hover { background: #edf3ff; }
+    button.card-options:active { background: #d6e4ff; }
+
     .identity-portrait { border-radius: 6px; }
     /* The paper stays light in either theme. Keep text and symbolic icons dark on it. */
     button.identity-details, button.identity-details label, button.identity-details image {
@@ -119,7 +144,7 @@ enum Style {
     button.identity-details:hover { background: #edf3ff; }
     button.identity-details:active { background: #d6e4ff; }
 
-    button.wallet-dot { min-width: 20px; min-height: 20px; padding: 0; }
+    .wallet-dot { min-width: 20px; min-height: 20px; padding: 0; }
 
     .wallet-placeholder .placeholder-title { font-weight: bold; font-size: 1.1em; }
     .wallet-placeholder .placeholder-caption { opacity: 0.7; font-size: 0.9em; }
@@ -134,5 +159,13 @@ enum Style {
     .compact-navigation viewswitcherbutton { padding-left: 4px; padding-right: 4px; min-width: 0; }
 
     .monospace-subtitle .subtitle { font-family: monospace; }
+    /* Descriptions remain readable in both themes without inheriting link tint. */
+    row.saved-pin-action:disabled .subtitle { filter: none; opacity: 0.8; }
+    row.saved-pin-action:disabled image { opacity: 0.5; }
+    row.token-settings-row .subtitle { color: @window_fg_color; opacity: 0.85; }
+    .saved-token-art {
+        background: alpha(@accent_bg_color, 0.10); border-radius: 10px;
+        border: 1px solid alpha(currentColor, 0.12); padding: 6px;
+    }
     """
 }

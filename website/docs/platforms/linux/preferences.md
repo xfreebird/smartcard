@@ -16,7 +16,7 @@ Choose how to sign, customize your stamp and find diagnostics.
 
 ## Choose language and appearance
 
-Select a card in [**Preferences → Signing → Saved cards**](../linux/saved-cards.md) to review its certificate, add a photo or manage the stored PIN. You can skip the photo and sign right away.
+Select a card in [**Preferences → Cards and devices**](../linux/saved-cards.md) to review its certificate, add a photo or manage the stored PIN. You can skip the photo and sign right away.
 
 In **Preferences → General**, turn on **Demo mode** and confirm to try fictional cards and sample documents. The results are simulations and do not count as valid signatures. Return to the original window to sign with your own card.
 
@@ -30,7 +30,7 @@ Open the **Stamp** section of settings. Choose the coat of arms, no picture or a
 
 ### Check a reader
 
-In **Diagnostics**, use the device report to check a reader without entering a PIN. Experimental USB token recognition helps identify devices. Detecting a token does not enable signing with it. Review the report before sharing it.
+In **Diagnostics**, use the device report to check a reader or token without entering a PIN. The report identifies devices; signing still requires a supported profile and eligible certificate. Review the report before sharing it.
 
 For an intermittent problem, turn on **Diagnostic log** in the same section, reproduce the issue once and switch logging off. Review the log before you share it. You can delete it here too.
 
@@ -39,6 +39,12 @@ For an intermittent problem, turn on **Diagnostic log** in the same section, rep
 Unlock the system keyring when asked. Save a PIN only on your own account. For website signing, check the browser connection in Preferences and keep the app running.
 
 <GuideScreenshot src="/img/guide/linux/en/settings.png" alt="Preferences" caption="Preferences" steps={[{"text": "Open the device report under Diagnostics.", "x": 16, "y": 46}]} />
+
+### USB tokens in 0.2.28
+
+Open **Preferences → Cards and devices → USB tokens**. The stable **USB tokens** switch controls native profiles independently of optional installed clients. It starts on for a new installation and preserves an earlier explicit off choice after an update. Native ePass2003 and IDPrime do not require the experimental switch.
+
+On supported desktop editions, **Installed client software** contains separate experimental opt-ins for the original SafeNet Java profile and ACS CryptoMate64. Compatible client software must already be installed. Where protected storage is available, these paths offer a choice to save the PIN. It is stored only after a successful operation with a verified signature. Saved client PINs stay separate from native token PINs and roles.
 
 ## Keep the app available in the background
 

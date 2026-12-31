@@ -7,6 +7,34 @@ enum USBTokenPIN: Hashable, CaseIterable {
     #if os(macOS)
     case safeNetClient
     #endif
+
+    var isNative: Bool {
+        switch self {
+        case .ePass2003, .safeNetUser, .safeNetSignature: return true
+        default: return false
+        }
+    }
+
+    /// A token cannot read the old certificate-only eID account or another token/PIN role.
+    func acceptsCredentialID(_ account: String, mpass: Bool = false) -> Bool {
+        guard !mpass || self == .safeNetUser else { return false }
+        let prefix: String
+        switch self {
+        case .ePass2003: prefix = "token-v1:epass2003:user:"
+        case .safeNetUser: prefix = mpass ? "token-v1:sac-mpass:user:" : "token-v1:idprime:user:"
+        case .safeNetSignature: prefix = "token-v1:idprime:signature:"
+        #if os(macOS)
+        case .safeNetClient: prefix = "token-v1:safenet-client:user:"
+        #if !APP_STORE
+        case .cryptoMateClient: prefix = "token-v1:cryptomate-client:user:"
+        #endif
+        #endif
+        }
+        let digest = account.dropFirst(prefix.count)
+        return account.hasPrefix(prefix) && digest.count == 64 && digest.utf8.allSatisfy {
+            (48...57).contains($0) || (97...102).contains($0)
+        }
+    }
     #if os(macOS) && !APP_STORE
     case cryptoMateClient
     #endif
@@ -22,6 +50,16 @@ enum USBTokenPIN: Hashable, CaseIterable {
         #if os(macOS) && !APP_STORE
         case .cryptoMateClient: return .token_cryptomate_client_pin_hint
         #endif
+        }
+    }
+
+    /// Compact field/identity labels keep policy ranges in help and accessibility context.
+    var label: L10n.Key {
+        switch self {
+        case .ePass2003: return .token_epass_pin_label
+        case .safeNetUser: return .token_safenet_pin_label
+        case .safeNetSignature: return .token_safenet_signature_pin_label
+        default: return hint
         }
     }
 
@@ -53,29 +91,88 @@ enum USBTokenPIN: Hashable, CaseIterable {
     }
 }
 
+/// Display the exact identity selected by the coordinator without parsing a localized
+/// summary (holder and organization names can contain the summary separator).
+struct PINPromptIdentity: Equatable {
+    let holder: String
+    let organization: String?
+    let expiry: String
+    let fingerprint: String
+}
+
+extension SigningService.CertificateSummary {
+    var pinPromptIdentity: PINPromptIdentity {
+        PINPromptIdentity(holder: holder, organization: organizationName, expiry: signingExpiry,
+                          fingerprint: fullFingerprint)
+    }
+}
+
+extension USBTokenPIN {
+    var entryLabel: L10n.Key {
+        #if os(macOS)
+        if self == .safeNetClient { return .pin_token_password }
+        #endif
+        return label
+    }
+
+    var formatLabel: L10n.Key {
+        switch self {
+        case .safeNetUser, .safeNetSignature: .pin_digits_4_16
+        case .ePass2003: .pin_ascii_4_16
+        #if os(macOS)
+        case .safeNetClient: .pin_ascii_4_64
+        #if !APP_STORE
+        case .cryptoMateClient: .pin_ascii_4_64
+        #endif
+        #endif
+        }
+    }
+
+    /// Do not trim, convert digits or truncate. A partially typed value only needs
+    /// feedback after leaving the field, unless it already breaks the format.
+    func formatError(_ value: String, editing: Bool) -> L10n.Key? {
+        guard !value.isEmpty, !accepts(value) else { return nil }
+        if self == .safeNetUser || self == .safeNetSignature {
+            if !value.utf8.allSatisfy({ (48...57).contains($0) }) { return .pin_digits_only }
+        } else if !value.utf8.allSatisfy({ (32...126).contains($0) }) {
+            return .pin_ascii_only
+        }
+        return editing && value.utf8.count < 4 ? nil : .pin_wrong_length
+    }
+}
+
 /// What the PIN sheet shows. `attemptsLeft` comes from the last 63Cx.
 struct PinRequest: Identifiable {
     let id = UUID()
     let holder: String
+    let identity: PINPromptIdentity?
     let attemptsLeft: Int?
     let canRemember: Bool
     let tokenPIN: USBTokenPIN?
+    /// The installed provider has a distinct PIN account and always needs fresh consent.
+    let usesIDPrimeMPassProvider: Bool
     var isUSBToken: Bool { tokenPIN != nil }
     let documentNames: [String]
     let origin: String?
+    /// A new native token PIN is retained only after an explicit choice on this prompt.
+    var savePINSelectedByDefault: Bool { !isUSBToken }
 
     init(holder: String, attemptsLeft: Int?, canRemember: Bool, documentNames: [String] = [],
-         tokenPIN: USBTokenPIN? = nil, origin: String? = nil) {
+         tokenPIN: USBTokenPIN? = nil, origin: String? = nil, usesIDPrimeMPassProvider: Bool = false,
+         identity: PINPromptIdentity? = nil) {
         self.holder = holder
+        self.identity = tokenPIN == nil ? nil : identity
         self.attemptsLeft = attemptsLeft
         self.tokenPIN = tokenPIN
-        self.canRemember = canRemember && tokenPIN == nil
+        self.usesIDPrimeMPassProvider = usesIDPrimeMPassProvider
+        self.canRemember = canRemember && (!usesIDPrimeMPassProvider || tokenPIN == .safeNetUser)
         self.documentNames = documentNames
         self.origin = origin
     }
 
     func accepts(_ pin: String) -> Bool {
+        if usesIDPrimeMPassProvider && tokenPIN != .safeNetUser { return false }
         if let tokenPIN { return tokenPIN.accepts(pin) }
-        return (4...8).contains(pin.count) && pin.allSatisfy(\.isNumber)
+        return (4...8).contains(pin.utf8.count) && pin.utf8.allSatisfy { (48...57).contains($0) }
     }
 }

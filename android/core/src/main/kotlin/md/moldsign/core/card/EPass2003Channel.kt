@@ -79,6 +79,32 @@ internal object EPass2003Crypto {
             key.fill(0)
         }
     }
+
+    /**
+     * The 24-byte material the holder-change write (INS E5) carries for the new PIN: SHA-1 of the raw
+     * value plus its big-endian byte count. Consume the mutable PIN and wipe the result after use.
+     */
+    fun pinHash(pin: CharArray): ByteArray {
+        val output = ByteArray(24)
+        try {
+            if (!EPass2003Card.acceptsPIN(pin)) throw CardError.Protocol("Unsupported ePass2003 PIN format")
+            val ascii = ByteArray(pin.size) { pin[it].code.toByte() }
+            val digest = try { Sha.sha1(ascii) } finally { ascii.fill(0) }
+            try {
+                if (digest.size != 20) throw CardError.Protocol("ePass2003 PIN digest unavailable")
+                digest.copyInto(output)
+            } finally {
+                digest.fill(0)
+            }
+            output[20] = (pin.size ushr 24).toByte()
+            output[21] = (pin.size ushr 16).toByte()
+            output[22] = (pin.size ushr 8).toByte()
+            output[23] = pin.size.toByte()
+            return output
+        } finally {
+            pin.fill('\u0000')
+        }
+    }
 }
 
 /** One command/response pair per counter. Any failure invalidates this channel. */
@@ -111,7 +137,12 @@ internal class EPass2003Channel(private val transport: ApduTransport) : Closeabl
         }
     }
 
-    fun send(ins: Int, p1: Int, p2: Int, data: ByteArray = byteArrayOf(), le: Int? = null): ByteArray {
+    /**
+     * [cla] is 0x0C for ISO commands; the proprietary key write (INS E5) uses 0x8C, as captured.
+     * Empty data with no Le is the case-1 remaining probe. An authenticated card refusal (a verified
+     * non-9000 status, e.g. the probe's 63Cx) leaves the session in sync and restores ready.
+     */
+    fun send(ins: Int, p1: Int, p2: Int, data: ByteArray = byteArrayOf(), le: Int? = null, cla: Int = 0x0C): ByteArray {
         if (!ready) throw CardError.CardNotResponding()
         ready = false
         try {
@@ -119,8 +150,15 @@ internal class EPass2003Channel(private val transport: ApduTransport) : Closeabl
                 counter[i]++
                 if (counter[i].toInt() != 0) break
             }
-            val command = wrap(bytesOf(0x0C, ins, p1, p2), data, le, key, counter, cipher)
-            val result = unwrap(transport.transmit(command), key, counter, cipher)
+            val command = wrap(bytesOf(cla, ins, p1, p2), data, le, key, counter, cipher)
+            val result = try {
+                unwrap(transport.transmit(command), key, counter, cipher)
+            } catch (refusal: CardError.UnexpectedStatus) {
+                // unwrap verifies the MAC and counter before reporting a card status, so an
+                // authenticated refusal leaves the session in sync.
+                ready = true
+                throw refusal
+            }
             ready = true
             return result
         } finally {
@@ -173,7 +211,8 @@ internal class EPass2003Channel(private val transport: ApduTransport) : Closeabl
 
         fun wrap(header: ByteArray, data: ByteArray, le: Int?, key: ByteArray, counter: ByteArray,
                  cipher: EPass2003Cipher = EPass2003Cipher.AES128): ByteArray {
-            if (header.size != 4 || data.size > 256 || (data.isEmpty() && le == null) || (le != null && le !in 0..65535)) {
+            // Empty data with no Le is the case-1 remaining probe; it carries only the authenticated header.
+            if (header.size != 4 || data.size > 256 || (le != null && le !in 0..65535)) {
                 throw CardError.Protocol("Invalid ePass2003 command")
             }
             var objects = byteArrayOf()

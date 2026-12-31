@@ -23,7 +23,7 @@ final class NFCSigningChoiceUITests: XCTestCase {
         XCTAssertTrue(reader.label.contains("reader"))
         XCTAssertTrue(app.descendants(matching: .any)["signing.reader.cards"].exists)
         app.buttons["signing.reader.cards"].tapWhenReady()
-        XCTAssertTrue(app.staticTexts["Swipe to choose the card you want to use."].exists)
+        XCTAssertTrue(app.staticTexts["Swipe to choose a card or USB token."].exists)
         app.buttons["Done"].tapWhenReady()
         XCTAssertTrue(app.buttons["sign.submit"].isEnabled)
         app.selectSigningMethod("nfc")

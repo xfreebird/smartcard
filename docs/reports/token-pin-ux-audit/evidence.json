@@ -1,0 +1,1118 @@
+{
+  "date": "2026-12-29",
+  "scope": "Cross-platform token PIN UX audit; native Android flow, fictional GNOME captures, hosted AppKit/UIKit and Compose/Robolectric fixtures plus current code review",
+  "screenshots": [
+    {
+      "file": "assets/gnome-epass-pin-light.png",
+      "sha256": "8e193933a12cf0d7268636f5a01acc420c8ba38e760b73c84bda7b8c9d231814",
+      "dimensions": [
+        1440,
+        1200
+      ],
+      "source": "Owner-provided current-run native Fedora fictional fixture capture",
+      "accepted": true,
+      "edited": false
+    },
+    {
+      "file": "assets/gnome-safenet-signature-pin-light.png",
+      "sha256": "d89b8d8655a1f6705b5068f2e396ef3f46a5e13c38f080e942d2f6c542c4b25e",
+      "dimensions": [
+        1440,
+        1200
+      ],
+      "source": "Owner-provided current-run native Fedora fictional fixture capture",
+      "accepted": true,
+      "edited": false
+    },
+    {
+      "file": "assets/gnome-safenet-user-pin-dark.png",
+      "sha256": "12304e16aaa8c4fc908f3f74d0da2ddf36d09077787a9223099ae49fdb8003bf",
+      "dimensions": [
+        1440,
+        1200
+      ],
+      "source": "Owner-provided current-run native Fedora fictional fixture capture",
+      "accepted": true,
+      "edited": false
+    },
+    {
+      "file": "assets/gnome-safenet-wallet-dark.png",
+      "sha256": "19c2466f95009ca2712d52840fd98bb0affb9d011b1057c51d055d2afe9bbea3",
+      "dimensions": [
+        1440,
+        1200
+      ],
+      "source": "Owner-provided current-run native Fedora fictional fixture capture",
+      "accepted": true,
+      "edited": false
+    },
+    {
+      "file": "assets/gnome-saved-token-light.png",
+      "sha256": "71e869c2b58aed7e8add4f7e7ad96a16536feb66e6dee57a323052d3c87543c0",
+      "dimensions": [
+        1440,
+        1200
+      ],
+      "source": "Owner-provided current-run native Fedora fictional fixture capture",
+      "accepted": true,
+      "edited": false
+    },
+    {
+      "file": "assets/gnome-usb-support-light.png",
+      "sha256": "5b85c832a7f0419b6d342860d4feeca721501a7ae84649905ac9b26a3bb358fe",
+      "dimensions": [
+        1440,
+        1200
+      ],
+      "source": "Owner-provided current-run native Fedora fictional fixture capture",
+      "accepted": true,
+      "edited": false
+    },
+    {
+      "file": "assets/macos-hosted-manual-save-signature-confirmation-fixture.png",
+      "sha256": "0287949fa6363044907dd35c3659643c60b9e138890284de925d2b1e05dff448",
+      "dimensions": [
+        880,
+        1120
+      ],
+      "source": "Owner-provided offscreen NSHostingView fixture with real localization/resources, MemoryPinVault and synthetic DER; app activation prohibited",
+      "accepted": true,
+      "edited": false,
+      "limits": "Inactive control tint expected; no actual window/keyboard/biometric/Keychain/hardware acceptance"
+    },
+    {
+      "file": "assets/macos-hosted-pin-input-ePass2003-fixture.png",
+      "sha256": "fd93e5af6c7e32f2a0980ee4ae86387a70a54035a33dd2f8e00ab37ff45ce439",
+      "dimensions": [
+        880,
+        1020
+      ],
+      "source": "Owner-provided offscreen NSHostingView fixture with real localization/resources, MemoryPinVault and synthetic DER; app activation prohibited",
+      "accepted": true,
+      "edited": false,
+      "limits": "Inactive control tint expected; no actual window/keyboard/biometric/Keychain/hardware acceptance"
+    },
+    {
+      "file": "assets/macos-hosted-pin-input-safeNetSignature-fixture.png",
+      "sha256": "b7231767ce0507b1a5137ef7dc504231bb7ca36f5c0bde4725dc8ff87d2f6505",
+      "dimensions": [
+        880,
+        1020
+      ],
+      "source": "Owner-provided offscreen NSHostingView fixture with real localization/resources, MemoryPinVault and synthetic DER; app activation prohibited",
+      "accepted": true,
+      "edited": false,
+      "limits": "Inactive control tint expected; no actual window/keyboard/biometric/Keychain/hardware acceptance"
+    },
+    {
+      "file": "assets/macos-hosted-pin-input-safeNetUser-fixture.png",
+      "sha256": "e55b504f2e5b1989828f4bf592324a5313267dee0ccc262c126d1f84fe145b62",
+      "dimensions": [
+        880,
+        1020
+      ],
+      "source": "Owner-provided offscreen NSHostingView fixture with real localization/resources, MemoryPinVault and synthetic DER; app activation prohibited",
+      "accepted": true,
+      "edited": false,
+      "limits": "Inactive control tint expected; no actual window/keyboard/biometric/Keychain/hardware acceptance"
+    },
+    {
+      "file": "assets/macos-hosted-usb-settings-after-remove-fixture.png",
+      "sha256": "03a1c0ad6fb82fe79900c783b2e62fe232ea66e3b35e41e0e5289a056ed96ad1",
+      "dimensions": [
+        1120,
+        1520
+      ],
+      "source": "Owner-provided offscreen NSHostingView fixture with real localization/resources, MemoryPinVault and synthetic DER; app activation prohibited",
+      "accepted": true,
+      "edited": false,
+      "limits": "Inactive control tint expected; no actual window/keyboard/biometric/Keychain/hardware acceptance"
+    },
+    {
+      "file": "assets/macos-hosted-usb-settings-disconnected-unverified-fixture.png",
+      "sha256": "7541056a8dbac35029384704b69f0e2c9eec6f171099c46245691f421297c39f",
+      "dimensions": [
+        1120,
+        1520
+      ],
+      "source": "Owner-provided offscreen NSHostingView fixture with real localization/resources, MemoryPinVault and synthetic DER; app activation prohibited",
+      "accepted": true,
+      "edited": false,
+      "limits": "Inactive control tint expected; no actual window/keyboard/biometric/Keychain/hardware acceptance"
+    },
+    {
+      "file": "assets/android-before-manual-eid-save.png",
+      "sha256": "147bdb291fda63007c30855617b0eda5ac40864ef252dbcfed41f28fbb21c885",
+      "dimensions": [
+        822,
+        616
+      ],
+      "source": "Owner-provided Robolectric native-graphics rendered fixture, empty PIN and synthetic biometric availability",
+      "accepted": true,
+      "edited": false,
+      "semantics": "assets/android-before-manual-eid-save.json",
+      "limits": "No emulator keyboard, TalkBack, Android Keystore or actual biometric prompt"
+    },
+    {
+      "file": "assets/android-before-native-support.png",
+      "sha256": "0ec577f51f07c4f9132d1669346c6733ab8024658efd41b59f441fdaea07c832",
+      "dimensions": [
+        822,
+        1782
+      ],
+      "source": "Owner-provided Robolectric native-graphics rendered fixture, empty PIN and synthetic biometric availability",
+      "accepted": true,
+      "edited": false,
+      "semantics": "assets/android-before-native-support.json",
+      "limits": "No emulator keyboard, TalkBack, Android Keystore or actual biometric prompt"
+    },
+    {
+      "file": "assets/android-before-token-pin-remember.png",
+      "sha256": "c745cfb3c2fc2e8be4f10d3f88157a3f87826fa78cf3dc083a9caba450dd219f",
+      "dimensions": [
+        822,
+        1782
+      ],
+      "source": "Owner-provided Robolectric native-graphics rendered fixture, empty PIN and synthetic biometric availability",
+      "accepted": true,
+      "edited": false,
+      "semantics": "assets/android-before-token-pin-remember.json",
+      "limits": "No emulator keyboard, TalkBack, Android Keystore or actual biometric prompt"
+    },
+    {
+      "file": "assets/android-before-token-pin-reuse.png",
+      "sha256": "449ad38b4e4107eb2614f4d7a0a5a209d3ed96c519947aab69d700a659ff871e",
+      "dimensions": [
+        822,
+        1782
+      ],
+      "source": "Owner-provided Robolectric native-graphics rendered fixture, empty PIN and synthetic biometric availability",
+      "accepted": true,
+      "edited": false,
+      "semantics": "assets/android-before-token-pin-reuse.json",
+      "limits": "No emulator keyboard, TalkBack, Android Keystore or actual biometric prompt"
+    },
+    {
+      "file": "assets/android-after-native-support.png",
+      "sha256": "3c6da5751782bb33f0cb2a79d6a402e3588fdd4b0af9a0807a352a5624f08b56",
+      "dimensions": [
+        822,
+        1782
+      ],
+      "source": "Owner-provided Robolectric rendered root-page/dialog fixture, synthetic credential metadata and biometric availability",
+      "accepted": true,
+      "edited": false,
+      "semantics": "assets/android-after-native-support.json",
+      "limits": "No native keyboard, TalkBack speech, real biometric or Android Keystore prompt. Full root page PNGs and dialog-window PNGs are original and unchanged."
+    },
+    {
+      "file": "assets/android-after-token-management.png",
+      "sha256": "648ea17f738d4665da80764db1f83584365118cdeddbc3aa3631bde579c67f41",
+      "dimensions": [
+        822,
+        1782
+      ],
+      "source": "Owner-provided Robolectric rendered root-page/dialog fixture, synthetic credential metadata and biometric availability",
+      "accepted": true,
+      "edited": false,
+      "semantics": "assets/android-after-token-management.json",
+      "limits": "No native keyboard, TalkBack speech, real biometric or Android Keystore prompt. Full root page PNGs and dialog-window PNGs are original and unchanged."
+    },
+    {
+      "file": "assets/android-after-token-remove-confirmation.png",
+      "sha256": "b4c56a6b456b4e0d64bded11fdcd07948fd0942a1fb174939acb4bd50194cd3c",
+      "dimensions": [
+        822,
+        560
+      ],
+      "source": "Owner-provided Robolectric rendered root-page/dialog fixture, synthetic credential metadata and biometric availability",
+      "accepted": true,
+      "edited": false,
+      "semantics": "assets/android-after-token-remove-confirmation.json",
+      "limits": "No native keyboard, TalkBack speech, real biometric or Android Keystore prompt. Full root page PNGs and dialog-window PNGs are original and unchanged."
+    },
+    {
+      "file": "assets/macos-final-hosted-manual-save-signature-confirmation-fixture.png",
+      "sha256": "3091117f768116cee98089c35101cd8ea1c6b0433ea9ee8e5bf7679698d72f05",
+      "dimensions": [
+        880,
+        1120
+      ],
+      "source": "Final-copy offscreen NSHostingView fixture with real resources, MemoryPinVault and synthetic DER; no app activation",
+      "accepted": true,
+      "edited": false,
+      "limits": "Inactive tint expected; no actual keyboard, biometric, Keychain, provider or hardware acceptance"
+    },
+    {
+      "file": "assets/macos-final-hosted-pin-input-ePass2003-fixture.png",
+      "sha256": "8b473134c7217eb34fdc58babab95b1191217250b2928342f8dd2b58d78685f4",
+      "dimensions": [
+        880,
+        1020
+      ],
+      "source": "Final-copy offscreen NSHostingView fixture with real resources, MemoryPinVault and synthetic DER; no app activation",
+      "accepted": true,
+      "edited": false,
+      "limits": "Inactive tint expected; no actual keyboard, biometric, Keychain, provider or hardware acceptance"
+    },
+    {
+      "file": "assets/macos-final-hosted-pin-input-safeNetSignature-fixture.png",
+      "sha256": "84905baede33f273596998fb4b05a20841ee69c6460aad98af4dc58fa3d1d467",
+      "dimensions": [
+        880,
+        1020
+      ],
+      "source": "Final-copy offscreen NSHostingView fixture with real resources, MemoryPinVault and synthetic DER; no app activation",
+      "accepted": true,
+      "edited": false,
+      "limits": "Inactive tint expected; no actual keyboard, biometric, Keychain, provider or hardware acceptance"
+    },
+    {
+      "file": "assets/macos-final-hosted-pin-input-safeNetUser-fixture.png",
+      "sha256": "4536d5156af5df4692069d6164219828cac0074ee0a27d5afc89e1a51076c92c",
+      "dimensions": [
+        880,
+        1020
+      ],
+      "source": "Final-copy offscreen NSHostingView fixture with real resources, MemoryPinVault and synthetic DER; no app activation",
+      "accepted": true,
+      "edited": false,
+      "limits": "Inactive tint expected; no actual keyboard, biometric, Keychain, provider or hardware acceptance"
+    },
+    {
+      "file": "assets/macos-final-hosted-usb-settings-after-remove-fixture.png",
+      "sha256": "03a1c0ad6fb82fe79900c783b2e62fe232ea66e3b35e41e0e5289a056ed96ad1",
+      "dimensions": [
+        1120,
+        1520
+      ],
+      "source": "Final-copy offscreen NSHostingView fixture with real resources, MemoryPinVault and synthetic DER; no app activation",
+      "accepted": true,
+      "edited": false,
+      "limits": "Inactive tint expected; no actual keyboard, biometric, Keychain, provider or hardware acceptance"
+    },
+    {
+      "file": "assets/macos-final-hosted-usb-settings-disconnected-unverified-fixture.png",
+      "sha256": "8da59a7f59282a9a1179c4772ae66645d05875c29e0547281fbbfa9fde401c46",
+      "dimensions": [
+        1120,
+        1520
+      ],
+      "source": "Final-copy offscreen NSHostingView fixture with real resources, MemoryPinVault and synthetic DER; no app activation",
+      "accepted": true,
+      "edited": false,
+      "limits": "Inactive tint expected; no actual keyboard, biometric, Keychain, provider or hardware acceptance"
+    },
+    {
+      "file": "assets/macos-hosted-pin-input-safeNetClient-fixture.png",
+      "sha256": "6c3527fd67fe0fcdbe309b52e5d8209b810ec8ea7dfe980d594461fa1b82f483",
+      "dimensions": [
+        880,
+        1020
+      ],
+      "source": "Offscreen AppKit optional-client PIN form fixture; no provider loaded/called, no Save control",
+      "accepted": true,
+      "edited": false,
+      "limits": "No provider, keyboard, PIN, biometric or storage acceptance; CryptoMate capture precedes added range/no-save copy"
+    },
+    {
+      "file": "assets/macos-hosted-pin-input-cryptoMateClient-fixture.png",
+      "sha256": "9a5c221e21ec2f492995d8eb812e1c19e004464d063bb03dd8aaa7c59b1523eb",
+      "dimensions": [
+        880,
+        1020
+      ],
+      "source": "Offscreen AppKit optional-client PIN form fixture; no provider loaded/called, no Save control",
+      "accepted": true,
+      "edited": false,
+      "limits": "No provider, keyboard, PIN, biometric or storage acceptance; CryptoMate capture precedes added range/no-save copy"
+    },
+    {
+      "file": "assets/ios-hosted-manual-save-signature-confirmation-fixture.png",
+      "sha256": "87043728f7944d81862ab6b2ca7e2606c1826325932d8dac9ccea18fccd0df34",
+      "dimensions": [
+        1170,
+        2532
+      ],
+      "source": "Owner-provided hosted UIWindow + actual SwiftUI/UIKit controls/resources, synthetic active scene, MemoryPinVault and synthetic DER; empty fields, no submission",
+      "accepted": true,
+      "edited": false,
+      "limits": "No actual keyboard, biometric, Keychain or hardware acceptance; compact PIN fixtures 390x620pt, page/manual fixtures 390x844pt"
+    },
+    {
+      "file": "assets/ios-hosted-pin-input-ePass2003-fixture.png",
+      "sha256": "2e67ed4513636ba5c097d7cb61209c8c402519083c1e4153016a88cc05997c80",
+      "dimensions": [
+        1170,
+        1860
+      ],
+      "source": "Owner-provided hosted UIWindow + actual SwiftUI/UIKit controls/resources, synthetic active scene, MemoryPinVault and synthetic DER; empty fields, no submission",
+      "accepted": false,
+      "edited": false,
+      "limits": "No actual keyboard, biometric, Keychain or hardware acceptance; compact PIN fixtures 390x620pt, page/manual fixtures 390x844pt",
+      "rejection": "Compact fixture clipped the decorative top icon. Replaced by accepted full natural-viewport ios-hosted-pin-input-ePass2003-full-height-fixture.png; no product clipping defect claimed."
+    },
+    {
+      "file": "assets/ios-hosted-pin-input-safeNetSignature-fixture.png",
+      "sha256": "4466bb7bc00a1bdf190895b2c9c7c9e79bc8b2617ad41bc994463ad037b530e3",
+      "dimensions": [
+        1170,
+        1860
+      ],
+      "source": "Owner-provided hosted UIWindow + actual SwiftUI/UIKit controls/resources, synthetic active scene, MemoryPinVault and synthetic DER; empty fields, no submission",
+      "accepted": true,
+      "edited": false,
+      "limits": "No actual keyboard, biometric, Keychain or hardware acceptance; compact PIN fixtures 390x620pt, page/manual fixtures 390x844pt"
+    },
+    {
+      "file": "assets/ios-hosted-pin-input-safeNetUser-fixture.png",
+      "sha256": "5c7f14d01e2f9c424b63e6eb96a899f67b80f3eda351dcc0a394a581bdf4e68b",
+      "dimensions": [
+        1170,
+        1860
+      ],
+      "source": "Owner-provided hosted UIWindow + actual SwiftUI/UIKit controls/resources, synthetic active scene, MemoryPinVault and synthetic DER; empty fields, no submission",
+      "accepted": true,
+      "edited": false,
+      "limits": "No actual keyboard, biometric, Keychain or hardware acceptance; compact PIN fixtures 390x620pt, page/manual fixtures 390x844pt"
+    },
+    {
+      "file": "assets/ios-hosted-usb-settings-after-remove-fixture.png",
+      "sha256": "0fb0b31e075ea1eb8c243570fb0a4615d3390727a6c49881f68afc65c9b8b9a0",
+      "dimensions": [
+        1170,
+        2532
+      ],
+      "source": "Owner-provided hosted UIWindow + actual SwiftUI/UIKit controls/resources, synthetic active scene, MemoryPinVault and synthetic DER; empty fields, no submission",
+      "accepted": true,
+      "edited": false,
+      "limits": "No actual keyboard, biometric, Keychain or hardware acceptance; compact PIN fixtures 390x620pt, page/manual fixtures 390x844pt"
+    },
+    {
+      "file": "assets/ios-hosted-usb-settings-disconnected-unverified-fixture.png",
+      "sha256": "93b8d06976fa8ad209433330759197fbf6ac206cbb722e2a8ea76a0ca1362e70",
+      "dimensions": [
+        1170,
+        2532
+      ],
+      "source": "Owner-provided hosted UIWindow + actual SwiftUI/UIKit controls/resources, synthetic active scene, MemoryPinVault and synthetic DER; empty fields, no submission",
+      "accepted": true,
+      "edited": false,
+      "limits": "No actual keyboard, biometric, Keychain or hardware acceptance; compact PIN fixtures 390x620pt, page/manual fixtures 390x844pt"
+    },
+    {
+      "file": "assets/android-final-manual-eid-save.png",
+      "sha256": "147bdb291fda63007c30855617b0eda5ac40864ef252dbcfed41f28fbb21c885",
+      "dimensions": [
+        822,
+        616
+      ],
+      "source": "Final owner-provided Robolectric native-graphics fixture with fictional certificate, empty PIN and synthetic biometric availability",
+      "accepted": true,
+      "edited": false,
+      "semantics": "assets/android-final-manual-eid-save.json",
+      "limits": "No native keyboard, TalkBack speech, real biometric or Android Keystore prompt. Full root page PNGs and dialog-window PNGs are original and unchanged."
+    },
+    {
+      "file": "assets/android-final-native-support.png",
+      "sha256": "3c6da5751782bb33f0cb2a79d6a402e3588fdd4b0af9a0807a352a5624f08b56",
+      "dimensions": [
+        822,
+        1782
+      ],
+      "source": "Final owner-provided Robolectric native-graphics fixture with fictional certificate, empty PIN and synthetic biometric availability",
+      "accepted": true,
+      "edited": false,
+      "semantics": "assets/android-final-native-support.json",
+      "limits": "No native keyboard, TalkBack speech, real biometric or Android Keystore prompt. Full root page PNGs and dialog-window PNGs are original and unchanged."
+    },
+    {
+      "file": "assets/android-final-token-management.png",
+      "sha256": "1d1092d0477adb02105cc63526194e5446e39d673adef979a2b2c04a4a11e6c0",
+      "dimensions": [
+        822,
+        1782
+      ],
+      "source": "Final owner-provided Robolectric native-graphics fixture with fictional certificate, empty PIN and synthetic biometric availability",
+      "accepted": true,
+      "edited": false,
+      "semantics": "assets/android-final-token-management.json",
+      "limits": "No native keyboard, TalkBack speech, real biometric or Android Keystore prompt. Full root page PNGs and dialog-window PNGs are original and unchanged."
+    },
+    {
+      "file": "assets/android-final-token-pin-remember-enabled.png",
+      "sha256": "aa1785cfe92e51cef1dc40daac08b5c67f063d7deac00273a3e70c268fc25a3d",
+      "dimensions": [
+        822,
+        1782
+      ],
+      "source": "Final owner-provided Robolectric native-graphics fixture with fictional certificate, empty PIN and synthetic biometric availability",
+      "accepted": true,
+      "edited": false,
+      "semantics": "assets/android-final-token-pin-remember-enabled.json",
+      "limits": "No native keyboard, TalkBack speech, real biometric or Android Keystore prompt. Full root page PNGs and dialog-window PNGs are original and unchanged."
+    },
+    {
+      "file": "assets/android-final-token-pin-remember-ru-320-epass.png",
+      "sha256": "31b9a035270a4bf613525b79db6db3598d0faa9b32227f167282436d8ba88efc",
+      "dimensions": [
+        640,
+        1440
+      ],
+      "source": "Final owner-provided Robolectric native-graphics fixture with fictional certificate, empty PIN and synthetic biometric availability",
+      "accepted": true,
+      "edited": false,
+      "semantics": "assets/android-final-token-pin-remember-ru-320-epass.json",
+      "limits": "No native keyboard, TalkBack speech, real biometric or Android Keystore prompt. Full root page PNGs and dialog-window PNGs are original and unchanged."
+    },
+    {
+      "file": "assets/android-final-token-pin-remember-ru-320-user.png",
+      "sha256": "4e3e9ae2b35ffcf74d1973a8dcf128e4cab2beabab2557309206e9156497d9eb",
+      "dimensions": [
+        640,
+        1440
+      ],
+      "source": "Final owner-provided Robolectric native-graphics fixture with fictional certificate, empty PIN and synthetic biometric availability",
+      "accepted": true,
+      "edited": false,
+      "semantics": "assets/android-final-token-pin-remember-ru-320-user.json",
+      "limits": "No native keyboard, TalkBack speech, real biometric or Android Keystore prompt. Full root page PNGs and dialog-window PNGs are original and unchanged."
+    },
+    {
+      "file": "assets/android-final-token-pin-remember-ru-320.png",
+      "sha256": "5a1c055d367c69c576b796bfcb5788cdca2b81d7c86b1b0c7ee5d3248795c2e5",
+      "dimensions": [
+        640,
+        1440
+      ],
+      "source": "Final owner-provided Robolectric native-graphics fixture with fictional certificate, empty PIN and synthetic biometric availability",
+      "accepted": true,
+      "edited": false,
+      "semantics": "assets/android-final-token-pin-remember-ru-320.json",
+      "limits": "No native keyboard, TalkBack speech, real biometric or Android Keystore prompt. Full root page PNGs and dialog-window PNGs are original and unchanged."
+    },
+    {
+      "file": "assets/android-final-token-pin-remember.png",
+      "sha256": "b05167050f0cf5432c6eadbc62e401650c0fd2d51cd0e4d18f79d7db5a321cc4",
+      "dimensions": [
+        822,
+        1782
+      ],
+      "source": "Final owner-provided Robolectric native-graphics fixture with fictional certificate, empty PIN and synthetic biometric availability",
+      "accepted": true,
+      "edited": false,
+      "semantics": "assets/android-final-token-pin-remember.json",
+      "limits": "No native keyboard, TalkBack speech, real biometric or Android Keystore prompt. Full root page PNGs and dialog-window PNGs are original and unchanged."
+    },
+    {
+      "file": "assets/android-final-token-pin-reuse.png",
+      "sha256": "ff348e382330fd14cbc5bea78089919dfd73d7f33514916c1e551684dc3008a6",
+      "dimensions": [
+        822,
+        1782
+      ],
+      "source": "Final owner-provided Robolectric native-graphics fixture with fictional certificate, empty PIN and synthetic biometric availability",
+      "accepted": true,
+      "edited": false,
+      "semantics": "assets/android-final-token-pin-reuse.json",
+      "limits": "No native keyboard, TalkBack speech, real biometric or Android Keystore prompt. Full root page PNGs and dialog-window PNGs are original and unchanged."
+    },
+    {
+      "file": "assets/android-final-token-remove-confirmation.png",
+      "sha256": "4fd6a6578a42b27941410c677ddd859d618fb598133b619dff2aab51d5dbff29",
+      "dimensions": [
+        822,
+        560
+      ],
+      "source": "Final owner-provided Robolectric native-graphics fixture with fictional certificate, empty PIN and synthetic biometric availability",
+      "accepted": true,
+      "edited": false,
+      "semantics": "assets/android-final-token-remove-confirmation.json",
+      "limits": "No native keyboard, TalkBack speech, real biometric or Android Keystore prompt. Full root page PNGs and dialog-window PNGs are original and unchanged."
+    },
+    {
+      "file": "assets/macos-final-hosted-pin-input-cryptoMateClient-fixture.png",
+      "sha256": "9112e4ccbbf11282cc572f07953623100ba5b04b1d9f2d3ba21cfa36e111fc1b",
+      "dimensions": [
+        880,
+        1020
+      ],
+      "source": "Final-copy offscreen AppKit optional-client PIN form with actual resources, synthetic identity; no provider loaded/called",
+      "accepted": true,
+      "edited": false,
+      "limits": "No keyboard, provider, PIN submission, biometric or vault acceptance"
+    },
+    {
+      "file": "assets/macos-final-hosted-pin-input-safeNetClient-fixture.png",
+      "sha256": "13de6a644818fedc195ea1a29fc6b98cad533168f91ebe97e246972ae7e75ff9",
+      "dimensions": [
+        880,
+        1020
+      ],
+      "source": "Final-copy offscreen AppKit optional-client PIN form with actual resources, synthetic identity; no provider loaded/called",
+      "accepted": true,
+      "edited": false,
+      "limits": "No keyboard, provider, PIN submission, biometric or vault acceptance"
+    },
+    {
+      "file": "assets/ios-hosted-pin-input-ePass2003-full-height-fixture.png",
+      "sha256": "238b647eac95502f13a2bfe468e842bba027a566f7da53b14bb43297acc0e333",
+      "dimensions": [
+        1206,
+        2622
+      ],
+      "source": "Owner-provided natural-viewport iOS simulator capture of dedicated QA app rendering unchanged production PinEntryView prefix and actual dependencies",
+      "accepted": true,
+      "edited": false,
+      "provenance": "assets/ios-epass-full-height-provenance.json",
+      "limits": "Empty PIN; keyboard dismissed without entry/submit. No signing model, vault, provider, real device, biometric or Keychain acceptance."
+    },
+    {
+      "file": "assets/gnome-final-native-pin-ePass2003-dark.png",
+      "sha256": "e598635f1dba2f6edc3ea7f61c42fce6774e27c0a16f67211bdba93b5130fa5d",
+      "dimensions": [
+        1440,
+        1200
+      ],
+      "source": "Final owner-provided native GNOME fixture, Xvfb 1440x1200, GDK_BACKEND=x11, GSK_RENDERER=cairo, English light/dark; in-memory vault and fictional identity",
+      "accepted": true,
+      "edited": false,
+      "limits": "No physical PIN/token/provider/Secret Service unlock or live screenreader. PIN fixture explicitly turned Remember ON; factory default OFF. RO/RU fit unverified. Saved-page scroll viewport shows required support/role/removal content; empty-page capture shows full client group."
+    },
+    {
+      "file": "assets/gnome-final-native-pin-ePass2003-light.png",
+      "sha256": "c24507bef4ba26ad829205c1aa60dfaf722f1426bfd339a3f77fba53b3f07fbb",
+      "dimensions": [
+        1440,
+        1200
+      ],
+      "source": "Final owner-provided native GNOME fixture, Xvfb 1440x1200, GDK_BACKEND=x11, GSK_RENDERER=cairo, English light/dark; in-memory vault and fictional identity",
+      "accepted": true,
+      "edited": false,
+      "limits": "No physical PIN/token/provider/Secret Service unlock or live screenreader. PIN fixture explicitly turned Remember ON; factory default OFF. RO/RU fit unverified. Saved-page scroll viewport shows required support/role/removal content; empty-page capture shows full client group."
+    },
+    {
+      "file": "assets/gnome-final-native-pin-safeNetSignature-dark.png",
+      "sha256": "4deb7b1ec049d9e6f606b28f33af7b77ce740fd27582af83ebc27917c6dd185f",
+      "dimensions": [
+        1440,
+        1200
+      ],
+      "source": "Final owner-provided native GNOME fixture, Xvfb 1440x1200, GDK_BACKEND=x11, GSK_RENDERER=cairo, English light/dark; in-memory vault and fictional identity",
+      "accepted": true,
+      "edited": false,
+      "limits": "No physical PIN/token/provider/Secret Service unlock or live screenreader. PIN fixture explicitly turned Remember ON; factory default OFF. RO/RU fit unverified. Saved-page scroll viewport shows required support/role/removal content; empty-page capture shows full client group."
+    },
+    {
+      "file": "assets/gnome-final-native-pin-safeNetSignature-light.png",
+      "sha256": "199e732189f6e978848770b5d63982d068327c5897a92895e3d73f9fab02e367",
+      "dimensions": [
+        1440,
+        1200
+      ],
+      "source": "Final owner-provided native GNOME fixture, Xvfb 1440x1200, GDK_BACKEND=x11, GSK_RENDERER=cairo, English light/dark; in-memory vault and fictional identity",
+      "accepted": true,
+      "edited": false,
+      "limits": "No physical PIN/token/provider/Secret Service unlock or live screenreader. PIN fixture explicitly turned Remember ON; factory default OFF. RO/RU fit unverified. Saved-page scroll viewport shows required support/role/removal content; empty-page capture shows full client group."
+    },
+    {
+      "file": "assets/gnome-final-native-pin-safeNetUser-dark.png",
+      "sha256": "cc9268e11a178ecc61ca308c6aac45e07aa5f743541e2e9dfe99530dba9e3307",
+      "dimensions": [
+        1440,
+        1200
+      ],
+      "source": "Final owner-provided native GNOME fixture, Xvfb 1440x1200, GDK_BACKEND=x11, GSK_RENDERER=cairo, English light/dark; in-memory vault and fictional identity",
+      "accepted": true,
+      "edited": false,
+      "limits": "No physical PIN/token/provider/Secret Service unlock or live screenreader. PIN fixture explicitly turned Remember ON; factory default OFF. RO/RU fit unverified. Saved-page scroll viewport shows required support/role/removal content; empty-page capture shows full client group."
+    },
+    {
+      "file": "assets/gnome-final-native-pin-safeNetUser-light.png",
+      "sha256": "02667a4747d245f0afa59de505ff6e205d1dde726220b8ef5458b5bd781d2f44",
+      "dimensions": [
+        1440,
+        1200
+      ],
+      "source": "Final owner-provided native GNOME fixture, Xvfb 1440x1200, GDK_BACKEND=x11, GSK_RENDERER=cairo, English light/dark; in-memory vault and fictional identity",
+      "accepted": true,
+      "edited": false,
+      "limits": "No physical PIN/token/provider/Secret Service unlock or live screenreader. PIN fixture explicitly turned Remember ON; factory default OFF. RO/RU fit unverified. Saved-page scroll viewport shows required support/role/removal content; empty-page capture shows full client group."
+    },
+    {
+      "file": "assets/gnome-final-stable-usb-preferences-dark.png",
+      "sha256": "db57e3507214717318e5950c2c05240dd1bd2be85593ced2ff5a11fef956a9fa",
+      "dimensions": [
+        1440,
+        1200
+      ],
+      "source": "Final owner-provided native GNOME fixture, Xvfb 1440x1200, GDK_BACKEND=x11, GSK_RENDERER=cairo, English light/dark; in-memory vault and fictional identity",
+      "accepted": true,
+      "edited": false,
+      "limits": "No physical PIN/token/provider/Secret Service unlock or live screenreader. PIN fixture explicitly turned Remember ON; factory default OFF. RO/RU fit unverified. Saved-page scroll viewport shows required support/role/removal content; empty-page capture shows full client group."
+    },
+    {
+      "file": "assets/gnome-final-stable-usb-preferences-light.png",
+      "sha256": "73da0e1c0311d43b6fa6c36ffd211a00e30f3fd06b17f425661d0650ac4d6083",
+      "dimensions": [
+        1440,
+        1200
+      ],
+      "source": "Final owner-provided native GNOME fixture, Xvfb 1440x1200, GDK_BACKEND=x11, GSK_RENDERER=cairo, English light/dark; in-memory vault and fictional identity",
+      "accepted": true,
+      "edited": false,
+      "limits": "No physical PIN/token/provider/Secret Service unlock or live screenreader. PIN fixture explicitly turned Remember ON; factory default OFF. RO/RU fit unverified. Saved-page scroll viewport shows required support/role/removal content; empty-page capture shows full client group."
+    },
+    {
+      "file": "assets/gnome-final-usb-token-settings-disconnected-dark.png",
+      "sha256": "c65a68b693f05bc83f7a4641dbd809f16780af22720379609314bfd6e773643a",
+      "dimensions": [
+        1440,
+        1200
+      ],
+      "source": "Final owner-provided native GNOME fixture, Xvfb 1440x1200, GDK_BACKEND=x11, GSK_RENDERER=cairo, English light/dark; in-memory vault and fictional identity",
+      "accepted": true,
+      "edited": false,
+      "limits": "No physical PIN/token/provider/Secret Service unlock or live screenreader. PIN fixture explicitly turned Remember ON; factory default OFF. RO/RU fit unverified. Saved-page scroll viewport shows required support/role/removal content; empty-page capture shows full client group."
+    },
+    {
+      "file": "assets/gnome-final-usb-token-settings-disconnected-light.png",
+      "sha256": "e0abc246487e328343fbc8c7657a01f3b4c4f4d5b3ade7b9352238881b791d92",
+      "dimensions": [
+        1440,
+        1200
+      ],
+      "source": "Final owner-provided native GNOME fixture, Xvfb 1440x1200, GDK_BACKEND=x11, GSK_RENDERER=cairo, English light/dark; in-memory vault and fictional identity",
+      "accepted": true,
+      "edited": false,
+      "limits": "No physical PIN/token/provider/Secret Service unlock or live screenreader. PIN fixture explicitly turned Remember ON; factory default OFF. RO/RU fit unverified. Saved-page scroll viewport shows required support/role/removal content; empty-page capture shows full client group."
+    },
+    {
+      "file": "assets/windows-legacy-cards-devices.png",
+      "sha256": "af16583a0ee21ec58a8c43d8fab4b508d24cf91df8258f33bae077f6f7893411",
+      "dimensions": [
+        720,
+        680
+      ],
+      "source": "Owner-provided WPF x86 RenderTargetBitmap own-visual fictional settings fixture, zero device/protected-PIN calls; synthetic public certificate and random opaque encrypted-record blobs",
+      "accepted": true,
+      "edited": false,
+      "limits": "Settings page evidence only; legacy paired scroll viewports show disconnected roles and separate clients. No PIN form/review/deletion-modal/high-DPI/Hello/protected storage acceptance; these captures predate latest backend authority corrections."
+    },
+    {
+      "file": "assets/windows-legacy-usb-clients.png",
+      "sha256": "0a023b135978fe3d04fc7d7f746f6d280beb179367fbffc273f433bf71417955",
+      "dimensions": [
+        720,
+        680
+      ],
+      "source": "Owner-provided WPF x86 RenderTargetBitmap own-visual fictional settings fixture, zero device/protected-PIN calls; synthetic public certificate and random opaque encrypted-record blobs",
+      "accepted": true,
+      "edited": false,
+      "limits": "Settings page evidence only; legacy paired scroll viewports show disconnected roles and separate clients. No PIN form/review/deletion-modal/high-DPI/Hello/protected storage acceptance; these captures predate latest backend authority corrections."
+    },
+    {
+      "file": "assets/windows-legacy-usb-tokens.png",
+      "sha256": "9b2e6dccad33f1bd69c4e44dc368e3d8bce26552a6d82d315f909b16d17d8809",
+      "dimensions": [
+        720,
+        680
+      ],
+      "source": "Owner-provided WPF x86 RenderTargetBitmap own-visual fictional settings fixture, zero device/protected-PIN calls; synthetic public certificate and random opaque encrypted-record blobs",
+      "accepted": true,
+      "edited": false,
+      "limits": "Settings page evidence only; legacy paired scroll viewports show disconnected roles and separate clients. No PIN form/review/deletion-modal/high-DPI/Hello/protected storage acceptance; these captures predate latest backend authority corrections."
+    },
+    {
+      "file": "assets/windows-modern-cards-devices-empty.png",
+      "sha256": "bb6cf87b75a6b8a13b9e09b290467b282ff0656ba8a1de920eafd8e12678082b",
+      "dimensions": [
+        1100,
+        720
+      ],
+      "source": "Owner-provided actual WinUI empty Debug/demo settings capture with no personal identity, native switch disabled by demo",
+      "accepted": true,
+      "edited": false,
+      "limits": "Settings page evidence only; legacy paired scroll viewports show disconnected roles and separate clients. No PIN form/review/deletion-modal/high-DPI/Hello/protected storage acceptance; these captures predate latest backend authority corrections."
+    },
+    {
+      "file": "assets/windows-modern-usb-tokens-empty.png",
+      "sha256": "b62dbaac192df65c6b39f94d260fc6184d46d1e6170d7f35e493a09e7e3812ca",
+      "dimensions": [
+        1100,
+        720
+      ],
+      "source": "Owner-provided actual WinUI empty Debug/demo settings capture with no personal identity, native switch disabled by demo",
+      "accepted": true,
+      "edited": false,
+      "limits": "Settings page evidence only; legacy paired scroll viewports show disconnected roles and separate clients. No PIN form/review/deletion-modal/high-DPI/Hello/protected storage acceptance; these captures predate latest backend authority corrections."
+    },
+    {
+      "file": "assets/android-help-epass-user-help-ru-320.png",
+      "sha256": "ae50ef2d2fba2d9a26bc3aeeecf1ac30a8373e7988de7691ba1425250d369833",
+      "dimensions": [
+        640,
+        1440
+      ],
+      "source": "Owner-provided Compose/Robolectric native-graphics PIN-help fixture, fictional public certificate; no PIN/provider/hardware operation",
+      "accepted": true,
+      "edited": false,
+      "semantics": "assets/android-help-epass-user-help-ru-320.json",
+      "limits": "Historical initial help fixture before final explicit SHA-256 reference-label refinement; retained unchanged. No native/OS/TalkBack/scroll-gesture acceptance."
+    },
+    {
+      "file": "assets/android-help-generic-usb-help.png",
+      "sha256": "75875111f6f15b13390a3872650a164e2989761bb9bc5cb4f60986ca758eeb13",
+      "dimensions": [
+        822,
+        1782
+      ],
+      "source": "Owner-provided Compose/Robolectric native-graphics PIN-help fixture, fictional public certificate; no PIN/provider/hardware operation",
+      "accepted": true,
+      "edited": false,
+      "semantics": "assets/android-help-generic-usb-help.json",
+      "limits": "Historical initial help fixture before final explicit SHA-256 reference-label refinement; retained unchanged. No native/OS/TalkBack/scroll-gesture acceptance."
+    },
+    {
+      "file": "assets/android-help-safenet-signature-help.png",
+      "sha256": "e7c78252b850f83a55227ca1c7c0bed8e46949ad94ca62ac37844280e9538831",
+      "dimensions": [
+        822,
+        1782
+      ],
+      "source": "Owner-provided Compose/Robolectric native-graphics PIN-help fixture, fictional public certificate; no PIN/provider/hardware operation",
+      "accepted": true,
+      "edited": false,
+      "semantics": "assets/android-help-safenet-signature-help.json",
+      "limits": "Historical initial help fixture before final explicit SHA-256 reference-label refinement; retained unchanged. No native/OS/TalkBack/scroll-gesture acceptance."
+    },
+    {
+      "file": "assets/macos-help-hosted-pin-change-help-ePass2003-fixture.png",
+      "sha256": "a0cbd0bcedfc8102a5f69a4724521a6f63c375dd5c3eff500a39c49e2884c5d9",
+      "dimensions": [
+        1120,
+        1520
+      ],
+      "source": "Owner-provided offscreen AppKit help-content fixture, actual source/resources, MemoryPinVault/MockReaderMonitor and transport throws; NSApplication activation prohibited",
+      "accepted": true,
+      "edited": false,
+      "provenance": "assets/macos-pin-help-provenance.json",
+      "limits": "Static component content only. Native window title/toolbar/Done not rendered; Manage\u2192Back/Done interaction not exercised. No keyboard/provider/PIN/Keychain or physical acceptance."
+    },
+    {
+      "file": "assets/macos-help-hosted-pin-change-help-safeNetSignature-fixture.png",
+      "sha256": "d9ffa5e3f83f82de16ade37f375d4ded71c5a78b25ea573406a019a9234c9c7a",
+      "dimensions": [
+        1120,
+        1520
+      ],
+      "source": "Owner-provided offscreen AppKit help-content fixture, actual source/resources, MemoryPinVault/MockReaderMonitor and transport throws; NSApplication activation prohibited",
+      "accepted": true,
+      "edited": false,
+      "provenance": "assets/macos-pin-help-provenance.json",
+      "limits": "Static component content only. Native window title/toolbar/Done not rendered; Manage\u2192Back/Done interaction not exercised. No keyboard/provider/PIN/Keychain or physical acceptance."
+    },
+    {
+      "file": "assets/macos-help-hosted-pin-change-help-settings-fixture.png",
+      "sha256": "eeecfd703df8d8ad1a2660ce30fc7effe1116b7c7641b76b716aa9facc153dee",
+      "dimensions": [
+        1120,
+        1520
+      ],
+      "source": "Owner-provided offscreen AppKit help-content fixture, actual source/resources, MemoryPinVault/MockReaderMonitor and transport throws; NSApplication activation prohibited",
+      "accepted": true,
+      "edited": false,
+      "provenance": "assets/macos-pin-help-provenance.json",
+      "limits": "Static component content only. Native window title/toolbar/Done not rendered; Manage\u2192Back/Done interaction not exercised. No keyboard/provider/PIN/Keychain or physical acceptance."
+    },
+    {
+      "file": "assets/android-help-final-epass-user-help-ru-320.png",
+      "sha256": "8a2c707222740217718b67e59abdefd8a356d6c5ae53e6ebfc32936d19d85664",
+      "dimensions": [
+        640,
+        1440
+      ],
+      "source": "Final Compose/Robolectric PIN-help fixture with explicit localized SHA-256 reference label, fictional public certificate; no PIN/provider/hardware operation",
+      "accepted": true,
+      "edited": false,
+      "semantics": "assets/android-help-final-epass-user-help-ru-320.json",
+      "limits": "Initial viewport/geometry only; RU320dp1.5x font. No native TalkBack/keyboard/scroll gesture/OS protection or token operation acceptance."
+    },
+    {
+      "file": "assets/android-help-final-generic-usb-help.png",
+      "sha256": "75875111f6f15b13390a3872650a164e2989761bb9bc5cb4f60986ca758eeb13",
+      "dimensions": [
+        822,
+        1782
+      ],
+      "source": "Final Compose/Robolectric PIN-help fixture with explicit localized SHA-256 reference label, fictional public certificate; no PIN/provider/hardware operation",
+      "accepted": true,
+      "edited": false,
+      "semantics": "assets/android-help-final-generic-usb-help.json",
+      "limits": "Initial viewport/geometry only; RU320dp1.5x font. No native TalkBack/keyboard/scroll gesture/OS protection or token operation acceptance."
+    },
+    {
+      "file": "assets/android-help-final-safenet-signature-help.png",
+      "sha256": "ca08e1ee98aee6b59ad2392610ec5e2de01bb92cb17d8bc9dab88b515567dbd3",
+      "dimensions": [
+        822,
+        1782
+      ],
+      "source": "Final Compose/Robolectric PIN-help fixture with explicit localized SHA-256 reference label, fictional public certificate; no PIN/provider/hardware operation",
+      "accepted": true,
+      "edited": false,
+      "semantics": "assets/android-help-final-safenet-signature-help.json",
+      "limits": "Initial viewport/geometry only; RU320dp1.5x font. No native TalkBack/keyboard/scroll gesture/OS protection or token operation acceptance."
+    },
+    {
+      "file": "assets/macos-mpass-hosted-mpass-manual-user-pin-fixture.png",
+      "sha256": "c803f8d6229837b52956619878dc379f2253265c574caf73548040aabb67a19b",
+      "dimensions": [
+        880,
+        1520
+      ],
+      "source": "Offscreen AppKit SAC-MPass component fixture with synthetic preflight-approved request, actual source/resources, activation prohibited, mock reader/in-memory vault and transport throws",
+      "accepted": true,
+      "edited": false,
+      "provenance": "assets/macos-mpass-provenance.json",
+      "limits": "Static component only; no provider/install/browser/PIN entry/submit/biometric/Keychain/navigation acceptance. Settings frames show isolated control, not full USB page.",
+      "currentWording": false,
+      "supersededBy": "assets/macos-mpass-warning-full-mpass-pin.png",
+      "acceptanceScope": "Historical static wording at original capture only; superseded after updated SAC PIN/consent warning. Not current presentation acceptance."
+    },
+    {
+      "file": "assets/macos-mpass-hosted-mpass-provider-consent-fixture.png",
+      "sha256": "d8f90675d65bf8ecb0ba61fc7a58297600a3aaa692ed66ed0bb3117efb284e75",
+      "dimensions": [
+        880,
+        1520
+      ],
+      "source": "Offscreen AppKit SAC-MPass component fixture with synthetic preflight-approved request, actual source/resources, activation prohibited, mock reader/in-memory vault and transport throws",
+      "accepted": true,
+      "edited": false,
+      "provenance": "assets/macos-mpass-provenance.json",
+      "limits": "Static component only; no provider/install/browser/PIN entry/submit/biometric/Keychain/navigation acceptance. Settings frames show isolated control, not full USB page.",
+      "currentWording": false,
+      "supersededBy": "assets/macos-mpass-warning-mpass-consent.png",
+      "acceptanceScope": "Historical static wording at original capture only; superseded after updated SAC PIN/consent warning. Not current presentation acceptance."
+    },
+    {
+      "file": "assets/macos-mpass-hosted-mpass-settings-default-off-fixture.png",
+      "sha256": "ba8a86b7cae940b3e283c8752459e7b98807b6efbc03f14e5d076641edf20399",
+      "dimensions": [
+        1120,
+        880
+      ],
+      "source": "Offscreen AppKit SAC-MPass component fixture with synthetic preflight-approved request, actual source/resources, activation prohibited, mock reader/in-memory vault and transport throws",
+      "accepted": true,
+      "edited": false,
+      "provenance": "assets/macos-mpass-provenance.json",
+      "limits": "Static component only; no provider/install/browser/PIN entry/submit/biometric/Keychain/navigation acceptance. Settings frames show isolated control, not full USB page.",
+      "currentWording": false,
+      "acceptanceScope": "Historical switch-position appearance at original build only. Current settings detail text changed; no new current-copy settings frame supplied."
+    },
+    {
+      "file": "assets/macos-mpass-hosted-mpass-settings-native-usb-off-fixture.png",
+      "sha256": "d82d7f9c94018ca9e3f12683ae3b306319f45a9b7522630dfd3985bafd88494c",
+      "dimensions": [
+        1120,
+        880
+      ],
+      "source": "Offscreen AppKit SAC-MPass component fixture with synthetic preflight-approved request, actual source/resources, activation prohibited, mock reader/in-memory vault and transport throws",
+      "accepted": true,
+      "edited": false,
+      "provenance": "assets/macos-mpass-provenance.json",
+      "limits": "Static component only; no provider/install/browser/PIN entry/submit/biometric/Keychain/navigation acceptance. Settings frames show isolated control, not full USB page.",
+      "currentWording": false,
+      "acceptanceScope": "Historical switch-position appearance at original build only. Current settings detail text changed; no new current-copy settings frame supplied."
+    },
+    {
+      "file": "assets/macos-mpass-hosted-mpass-settings-opted-in-fixture.png",
+      "sha256": "45efe27fe18cc12bb6817255a953c2e44f5a48a611da35c5efef6c9af8b2669f",
+      "dimensions": [
+        1120,
+        880
+      ],
+      "source": "Offscreen AppKit SAC-MPass component fixture with synthetic preflight-approved request, actual source/resources, activation prohibited, mock reader/in-memory vault and transport throws",
+      "accepted": true,
+      "edited": false,
+      "provenance": "assets/macos-mpass-provenance.json",
+      "limits": "Static component only; no provider/install/browser/PIN entry/submit/biometric/Keychain/navigation acceptance. Settings frames show isolated control, not full USB page.",
+      "clarification": "Initial preview rejection retracted by owner after independent exact-file visual/pixel check; static right-positioned ON appearance accepted. No image/source/build changed.",
+      "currentWording": false,
+      "acceptanceScope": "Historical switch-position appearance at original build only. Current settings detail text changed; no new current-copy settings frame supplied."
+    },
+    {
+      "file": "assets/macos-mpass-warning-compact-mpass-pin-top.png",
+      "sha256": "a13a04b2dddbc64ab3804d3edb3b2fbc4e90dbb595b52cdca03774780c9d71c0",
+      "dimensions": [
+        760,
+        880
+      ],
+      "source": "Current hosted offscreen AppKit pure-component warning fixture, English/light, actual production source; no model/service/provider/transport/vault constructed by component",
+      "accepted": true,
+      "edited": false,
+      "currentWording": true,
+      "provenance": "assets/macos-mpass-warning-provenance.json",
+      "accessibility": "assets/macos-mpass-warning-compact-mpass-pin-top-accessibility.json",
+      "limits": "Static content/layout only. Actual SwiftUI AX subtree unavailable (hosting root only); source labels/hints/IDs only, no runtime speech/focus/actions. No provider/PIN entry/keyboard/biometric/Keychain/browser/live-app acceptance."
+    },
+    {
+      "file": "assets/macos-mpass-warning-full-mpass-pin.png",
+      "sha256": "f91fe15506b9be7c295315885780ce19f320fc5e76d89dc0a09f49f31f403221",
+      "dimensions": [
+        880,
+        1520
+      ],
+      "source": "Current hosted offscreen AppKit pure-component warning fixture, English/light, actual production source; no model/service/provider/transport/vault constructed by component",
+      "accepted": true,
+      "edited": false,
+      "currentWording": true,
+      "provenance": "assets/macos-mpass-warning-provenance.json",
+      "accessibility": "assets/macos-mpass-warning-full-mpass-pin-accessibility.json",
+      "limits": "Static content/layout only. Actual SwiftUI AX subtree unavailable (hosting root only); source labels/hints/IDs only, no runtime speech/focus/actions. No provider/PIN entry/keyboard/biometric/Keychain/browser/live-app acceptance."
+    },
+    {
+      "file": "assets/macos-mpass-warning-mpass-consent.png",
+      "sha256": "d52ef8cca7f2f0cc294dfaeafb78aa237da25bf77c9d7df9f0c7df37db18cb55",
+      "dimensions": [
+        880,
+        1520
+      ],
+      "source": "Current hosted offscreen AppKit pure-component warning fixture, English/light, actual production source; no model/service/provider/transport/vault constructed by component",
+      "accepted": true,
+      "edited": false,
+      "currentWording": true,
+      "provenance": "assets/macos-mpass-warning-provenance.json",
+      "accessibility": "assets/macos-mpass-warning-mpass-consent-accessibility.json",
+      "limits": "Static content/layout only. Actual SwiftUI AX subtree unavailable (hosting root only); source labels/hints/IDs only, no runtime speech/focus/actions. No provider/PIN entry/keyboard/biometric/Keychain/browser/live-app acceptance."
+    }
+  ],
+  "limits": [
+    "No physical token/card/PIN action",
+    "No actual biometric/Keychain/Keystore/Credential Locker/Secret Service acceptance",
+    "Windows full role-form/review/high-DPI/current deletion-modal captures pending; GNOME final primary English/light+dark captures accepted",
+    "Android native demo intentionally excludes vault access; synthetic controls use fixture biometric availability",
+    "Native token mutation absent/out of guidance-only scope; Android/AppKit help partial acceptance only. Other help navigation/native-shell captures pending."
+  ],
+  "gnomeBuild": {
+    "baseCommit": "e6b85987b5f06220ae5b7aa52cbd7ead1754707b",
+    "sourceState": "Uncommitted integration sources copied 2026-12-29 before pending-prompt follow-up",
+    "sourceManifest": ".local/token28-fedora-validation/validated-source-before-pending-prompt-fix.sha256",
+    "sourceManifestSHA256": "14bf7d82d99675b37de8d8461fbb7858a1398dd277862f9413ebdca0f1bdc903",
+    "os": "Fedora 44 aarch64 normal-user VM",
+    "swift": "6.4.1",
+    "gtk": "4.22.5",
+    "libadwaita": "1.9.4",
+    "captureSurface": "Xvfb 1440x1200",
+    "theme": "Fictional fixtures in light/dark English",
+    "renderer": "GTK default; actual selected renderer not recorded",
+    "hardware": "No USB or actual Secret Service"
+  },
+  "appleFixture": {
+    "macOS": "Six readable original plus six final-copy offscreen AppKit fixtures inspected; final copies displayed in report",
+    "iOS": "Five readable UIWindow-hosted fixtures plus full natural-viewport ePass simulator replacement inspected and accepted. Earlier compact cropped ePass remains rejected historical evidence only.",
+    "vault": "MemoryPinVault only",
+    "displayFingerprint": "Short 16-hex SHA256 display reference; full digest remains credential binding"
+  },
+  "androidFinal": {
+    "ownerReportedChecks": "98/98 affected/authority tests passed; lintDebug 0 errors; Debug and unsigned optimized Release passed. Artifact hashes/logs recorded by Android owner at .local/android-final-artifacts.json.",
+    "labelMeasurements": "Role labels EN411dp and RU320dp each actual glyph excess 0px, no ellipsis and no vertical overflow. Paragraph allocation and wrap-content semantic label width recorded separately. hasVisualOverflow discarded for this floating-label width comparison; no clipping waiver.",
+    "semantics": "One merged labelled clickable Switch for Support and Remember; contextual role-bound Remove saved PIN descriptions."
+  },
+  "derivedReportArtifacts": [
+    {
+      "file": "assets/annotations-deletion.png",
+      "sha256": "cfd270c776c3aa2808ce8ad9a6f483e4a41f93283fabce5959489603f0f541e7",
+      "dimensions": [
+        1120,
+        1080
+      ],
+      "source": "Local HTML report rendered in isolated headless Chrome; original product PNGs embedded unchanged with CSS explanatory frames",
+      "accepted": true,
+      "limits": "Report overlays are not native focus rings; accompanying notes are Compose semantics, not TalkBack speech"
+    },
+    {
+      "file": "assets/annotations-remember.png",
+      "sha256": "f642ae4e967a886f9680f644356df54ec8defcb2192076ea088b55a06f365f26",
+      "dimensions": [
+        1120,
+        1080
+      ],
+      "source": "Local HTML report rendered in isolated headless Chrome; original product PNGs embedded unchanged with CSS explanatory frames",
+      "accepted": true,
+      "limits": "Report overlays are not native focus rings; accompanying notes are Compose semantics, not TalkBack speech"
+    },
+    {
+      "file": "assets/annotations-support.png",
+      "sha256": "501797baafffe4d2995084229f9941dc64dfbd01dbb2fe474353fa4a6430260b",
+      "dimensions": [
+        1120,
+        1080
+      ],
+      "source": "Local HTML report rendered in isolated headless Chrome; original product PNGs embedded unchanged with CSS explanatory frames",
+      "accepted": true,
+      "limits": "Report overlays are not native focus rings; accompanying notes are Compose semantics, not TalkBack speech"
+    }
+  ],
+  "windowsFixture": {
+    "captureState": "Five settings images accepted: two actual WinUI empty-state pages and three WPF x86 own-visual hierarchy/role/client page captures. Full PIN forms/review/high-DPI/deletion-modal acceptance remains incomplete.",
+    "captureSourceFolder": ".local/safenet-windows-token28-validation/settings-usb/captures/",
+    "ownerFinalReport": ".local/safenet-windows-token28-validation/settings-usb/final-report.md",
+    "frozenUpdateSHA256": "ef6dd1b82eda38e9431e3efe8dbc71e34d14d7d96f59b4285f1715390b9a056e",
+    "finalHostChecks": "53 modern + 49 legacy passed, owner-reported; latest backend corrections still need root-owned native validation.",
+    "confirmationCopy": "Before text generic despite exact immutable account binding; current frozen source repeats holder/family/role/short cert reference. No current native confirmation capture.",
+    "readinessLimit": "Two modern pages succeeded after longer startup wait. Full forms run remains incomplete; dynamic installed-client child lookup now has a bounded wait. Do not infer OS/SDK defect.",
+    "limits": "Fictional/no-PIN fixtures only; no real token, Hello, actual credential reuse, Win7/8.1 runtime or token PIN-change acceptance."
+  },
+  "gnomeFinalBuild": {
+    "ownerReportedSourceManifestSHA256": "bf300dcf75e7e3a2b989174709512324f5fccb8f5ac6cf48085f1a98700a3221",
+    "ownerReportedScope": "466 public files at accepted capture build, before later behavior-only authority/routing delta",
+    "captureSourceFolder": ".local/token28-fedora-settings-final-fba24a/captures-x11/",
+    "checks": "83 selected UI/native policy tests and 80 AppController tests passed, owner-reported; native source compiled",
+    "rejectedSet": "Initial black captures with backend not forced to X11 remain rejected and are not copied",
+    "limits": "No actual PIN, hardware/provider/Secret Service unlock; RO/RU and screenreader unverified"
+  },
+  "gnomePostCaptureDelta": {
+    "ownerReportedPublicSourceManifestSHA256": "dafb4cc30d162345e91abc2f73a0adc0065bd9fcd5d109f22d4f1fc92e64bafa",
+    "publicFiles": 466,
+    "changes": "Additional authority guard stops remaining local/agent batch documents after Forget/DeleteAll; root core routing/test/spec refresh.",
+    "visualSourceStatus": "Owner reports captured Dialogs.swift, USBTokenSettings.swift, SavedCards.swift, PinRequest.swift and L10n byte-identical to accepted capture build.",
+    "acceptanceBoundary": "Captures predate this behavior-only delta; images do not establish its authority behavior. Final affected checks still running at notification."
+  },
+  "pinHelpDelta": {
+    "scope": "Guidance-only selected-native How to change the PIN action and secondary USB-settings help across platforms",
+    "status": "Final Android help initial-viewports/geometry accepted with digest-label polish closed; AppKit static content accepted. Other help/native-shell navigation gaps remain.",
+    "context": "Selected help identifies actual family/role/holder/short cert ref; settings generic help invents no live role/cert.",
+    "management": "Issuer-managed change followed by explicit removal of affected saved PINs on every device; navigation itself never deletes.",
+    "limits": "No PIN fields, token mutation, automatic deletion or software launch; no new help visual acceptance yet.",
+    "appleSourceReview": "Current TokenPINHelpView/Context and secondary menu/settings integrations reviewed: native-only public cert context, exact role/ref, conditional SafeNet warning, no fields/provider/mutation/launch/delete. Source syntax/whitespace passed by owner. Hosted captures pending root window.",
+    "interactionChecks": "Selected Manage\u2192canonical USB saved section with no deletion; Back/Done remains reachable after push. Generic settings help uses native Back/Close and omits redundant same-page management navigation.",
+    "androidSourceReview": "Native-only identity parse, exact family/role/holder and final explicit localized SHA-256 short reference; conditional SafeNet guidance, scroll body/fixed selected Manage. Generic has no fabricated context or redundant Manage. Final captures inspected and focused tests reported passed; no new source issue.",
+    "gnomeSourceReview": "Current TokenPINHelp/USBTokenSettings/CardWallet reviewed: selected exact native public context; one generic settings row; no fabricated role, chooser or per-saved-row menu; conditional SafeNet, scroll body/fixed Close; selected management closes help before canonical page; generic has no redundant navigation. Native captures pending.",
+    "androidAcceptance": "Latest final explicit localized SHA-256 label inspected in three fixtures; owner-reported5/5 focused help within28-app batch passed;68 focused core/app checks total. RU320dp1.5x fixed actions remain bounded. No fresh APK/emulator/OS/TalkBack/scroll-gesture acceptance in this final polish run.",
+    "macOSAcceptance": "Three static AppKit content frames accepted; five provenance source hashes independently match at inspection. Owner-reported50 hardware-free tests passed. Native title/toolbar/Done and Manage/Back/Done interaction remain unaccepted."
+  },
+  "macOSSACMPassDelta": {
+    "scope": "Root-prioritized macOS-only independent default-OFF Use SafeNet Authentication Client for MPass preference; native USB support also required, independent Java/experimental gates",
+    "supportedRoute": "Supported IDPrime MD940 MPass route through installed signed Thales system provider. Current prompt deliberately says SAC PIN and warns it may differ from the PIN used for PDFs; no same-user-PIN identity is claimed from UI.",
+    "UXContract": "Independent defaultOFF/nativeUSB prerequisite; opt-in does not establish installed/ready. Request names origin/document/certificate/SAC. Confirm which PIN the client requires; manual each time, no save/reuse/Remember/website trust. Current input allows4\u201316digits and warns cancel if unsure, one attempt. No silent retry/fallback.",
+    "status": "Current compact/full generic SAC PIN warning + consent frames accepted and supersede two earlier definite-User-PIN wording frames. Earlier three settings frames retain historical switch-position acceptance only; current settings detail text changed and is not re-captured.",
+    "currentWarningChecks": "Owner-reported12passed:11NativeTokenPIN+1temporary pure component. All8production source hashes and harness hash independently matched at inspection. Compact415pt content fits440pt viewport; top/bottom exports identical because no scroll is needed. Runtime AX subtree unavailable.",
+    "historicalChecks": "Previous snapshot only: 60 tests passed:47MacOffline+11NativeTokenPIN+2fixture; provenance source hashes independently match at inspection."
+  },
+  "windowsPendingNativeCaptureRun": {
+    "status": "Owner-reported UIA assertions passed modern five forms/review/settings and WPF x86/x64 normal plus150% content-scale/560-DIP layout-stress forms; curated visual handoff pending.",
+    "rejectedOrHeld": "Modern signature PNG blank; modern optional-client shows raw Token_ClientPinNoSave despite frozen resw containing key. Both held for capture-readiness/PRI refresh, not accepted as final visual states.",
+    "limits": "WPF simulated content scale is layout stress, not actual OS DPI proof. No raw new images copied/accepted before curated handoff."
+  },
+  "windowsSACMPassDelta": {
+    "scope": "Root-authorized separate Windows md940 USER-only installed-SAC MPass opt-in; compatible issuer-approved software matching app architecture; native USB prerequisite",
+    "copyReview": "Unavailable/no-PIN-attempt copy only for proven pre-PIN refusal. Unknown after ambiguous provider call states token may have received PIN and directs stop/check before any next attempt. No automatic retry/fallback/save/reuse/trust.",
+    "status": "Copy coordinated; current source/capture/runtime acceptance pending."
+  },
+  "linuxSACMPassDelta": {
+    "ownerReportedSourceDelta": "Separate defaultOFF SAC-MPass switch with native prerequisite and independence from optional clients; new manual PIN/consent path with role/holder/ref and no Remember/trust/stored/PIN-from-page copy.",
+    "status": "Source/capture follow-up pending; Fedora remains off for memory pressure and no boot authorized. No provider/hardware acceptance."
+  }
+}

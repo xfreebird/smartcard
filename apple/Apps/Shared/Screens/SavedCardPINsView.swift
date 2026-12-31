@@ -71,6 +71,7 @@ private struct DefaultCardBadge: View {
     }
 }
 
+/// ID cards only: USB tokens and their saved PINs have a page of their own.
 /// Showing the list neither unlocks personal data nor changes the selected card.
 struct SavedCardPINsView: View {
     @Environment(AppModel.self) private var model
@@ -244,6 +245,13 @@ struct RegisteredMobileCardView: View {
                         .accessibilityIdentifier("savedCard.changePIN.\(id)")
                     }
                     if card.hasPIN {
+                        if let certificate, model.demoMode || certificate.der == card.certificateDER {
+                            Button { pinRequest = MobilePINRequest(certificate: certificate, replacing: true) } label: {
+                                Label(L10n.text(.saved_pin_change), systemImage: "key")
+                            }
+                            .disabled(!model.canReplaceSavedPIN(for: certificate))
+                            .accessibilityIdentifier("savedPIN.change.\(id)")
+                        }
                         Button(role: .destructive) { removal = .pin(id) } label: {
                             MobileCardRemovalLabel(title: .card_pin_remove)
                         }
@@ -281,7 +289,7 @@ struct RegisteredMobileCardView: View {
         .modifier(SavedCardRemovalAlert(removal: $removal, didForget: { dismiss() }))
         .sheet(item: $viewer) { MobileSettingsSheet(destination: .identity, identitySource: $0.source) }
         .sheet(item: $demoSample) { MobileDemoCardSheet(sample: $0) }
-        .sheet(item: $pinRequest) { MobileSavePINSheet(certificate: $0.certificate) }
+        .sheet(item: $pinRequest) { MobileSavePINSheet(certificate: $0.certificate, replacing: $0.replacing) }
         .pinChangeDestination($changingPINFor)
     }
 
@@ -329,16 +337,12 @@ enum SavedCardRemoval {
     }
 
     @MainActor func apply(to model: AppModel) -> Bool {
-        guard model.canChangeSigningMethod else { return false }
         switch self {
         case let .pin(id): return model.deleteSavedPIN(certID: id)
         case let .card(id): return model.forgetCard(certID: id)
         #if os(macOS)
-        case let .preview(id): return model.forgetIdentityPreview(certID: id)
-        case let .allPINs(ids):
-            var success = true
-            for id in ids where !model.deleteSavedPIN(certID: id) { success = false }
-            return success
+        case let .preview(id): return model.canChangeSigningMethod && model.forgetIdentityPreview(certID: id)
+        case let .allPINs(ids): return model.deleteAllSavedPINs(certIDs: ids)
         #endif
         }
     }

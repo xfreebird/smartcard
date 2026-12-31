@@ -1,0 +1,276 @@
+{
+  "scenario": "token-remove-confirmation",
+  "phase": "after",
+  "fixture": "Robolectric native graphics; fictional certificate; empty PIN; synthetic biometric availability",
+  "limitations": "No physical token, native keyboard, TalkBack announcement or Android Keystore\/biometric prompt was exercised.",
+  "nodes": [
+    {
+      "id": 10834,
+      "text": [],
+      "description": [],
+      "click": false,
+      "bounds": [
+        0,
+        0,
+        822,
+        560
+      ]
+    },
+    {
+      "id": 10835,
+      "text": [],
+      "description": [],
+      "click": false,
+      "bounds": [
+        0,
+        0,
+        822,
+        560
+      ]
+    },
+    {
+      "id": 10836,
+      "text": [],
+      "description": [],
+      "click": false,
+      "bounds": [
+        0,
+        0,
+        822,
+        560
+      ]
+    },
+    {
+      "id": 10837,
+      "text": [],
+      "description": [],
+      "click": false,
+      "bounds": [
+        0,
+        0,
+        822,
+        560
+      ]
+    },
+    {
+      "id": 10840,
+      "text": [
+        "Remove saved PIN"
+      ],
+      "description": [],
+      "click": false,
+      "bounds": [
+        48,
+        48,
+        446,
+        112
+      ]
+    },
+    {
+      "id": 10843,
+      "text": [
+        "SafeNet eToken · TEST HOLDER\nSignature PIN · 4db940c5 · PIN saved"
+      ],
+      "description": [],
+      "click": false,
+      "bounds": [
+        48,
+        144,
+        530,
+        224
+      ]
+    },
+    {
+      "id": 10844,
+      "text": [
+        "Removes only the PIN saved on this device. The card PIN stays the same. You will enter it the next time you sign."
+      ],
+      "description": [],
+      "click": false,
+      "bounds": [
+        48,
+        248,
+        774,
+        368
+      ]
+    },
+    {
+      "id": 10848,
+      "tag": "saved_card_confirm_remove",
+      "text": [],
+      "description": [],
+      "role": "Button",
+      "click": true,
+      "bounds": [
+        487,
+        424,
+        774,
+        504
+      ]
+    },
+    {
+      "id": 10850,
+      "text": [
+        "Remove saved PIN"
+      ],
+      "description": [],
+      "click": false,
+      "bounds": [
+        511,
+        444,
+        750,
+        484
+      ]
+    },
+    {
+      "id": 10851,
+      "text": [],
+      "description": [],
+      "role": "Button",
+      "click": true,
+      "bounds": [
+        334,
+        424,
+        471,
+        504
+      ]
+    },
+    {
+      "id": 10853,
+      "text": [
+        "Cancel"
+      ],
+      "description": [],
+      "click": false,
+      "bounds": [
+        358,
+        444,
+        447,
+        484
+      ]
+    }
+  ],
+  "mergedNodes": [
+    {
+      "id": 10834,
+      "text": [],
+      "description": [],
+      "click": false,
+      "bounds": [
+        0,
+        0,
+        822,
+        560
+      ]
+    },
+    {
+      "id": 10835,
+      "text": [],
+      "description": [],
+      "click": false,
+      "bounds": [
+        0,
+        0,
+        822,
+        560
+      ]
+    },
+    {
+      "id": 10836,
+      "text": [],
+      "description": [],
+      "click": false,
+      "bounds": [
+        0,
+        0,
+        822,
+        560
+      ]
+    },
+    {
+      "id": 10837,
+      "text": [],
+      "description": [],
+      "click": false,
+      "bounds": [
+        0,
+        0,
+        822,
+        560
+      ]
+    },
+    {
+      "id": 10840,
+      "text": [
+        "Remove saved PIN"
+      ],
+      "description": [],
+      "click": false,
+      "bounds": [
+        48,
+        48,
+        446,
+        112
+      ]
+    },
+    {
+      "id": 10843,
+      "text": [
+        "SafeNet eToken · TEST HOLDER\nSignature PIN · 4db940c5 · PIN saved"
+      ],
+      "description": [],
+      "click": false,
+      "bounds": [
+        48,
+        144,
+        530,
+        224
+      ]
+    },
+    {
+      "id": 10844,
+      "text": [
+        "Removes only the PIN saved on this device. The card PIN stays the same. You will enter it the next time you sign."
+      ],
+      "description": [],
+      "click": false,
+      "bounds": [
+        48,
+        248,
+        774,
+        368
+      ]
+    },
+    {
+      "id": 10848,
+      "tag": "saved_card_confirm_remove",
+      "text": [
+        "Remove saved PIN"
+      ],
+      "description": [],
+      "role": "Button",
+      "click": true,
+      "bounds": [
+        487,
+        424,
+        774,
+        504
+      ]
+    },
+    {
+      "id": 10851,
+      "text": [
+        "Cancel"
+      ],
+      "description": [],
+      "role": "Button",
+      "click": true,
+      "bounds": [
+        334,
+        424,
+        471,
+        504
+      ]
+    }
+  ]
+}

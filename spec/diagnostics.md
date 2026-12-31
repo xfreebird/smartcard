@@ -22,7 +22,7 @@ choose (e-mail, a message). The app sends nothing by itself.
 
 Event names and field names obey the code rule too. There is no text field: a holder's name, a file name, a path,
 a web address or an error description cannot be logged. Errors are logged as codes (`card.sw.6985`,
-`card.wrong-pin.2`, `pdf.encrypted`, `net.http.503`, `other.<TypeName>`). A reader's product name becomes a code
+`card.wrong-pin.2`, `card.wrong-pin.unknown` without a count, `pdf.encrypted`, `net.http.503`, `other.<TypeName>`). A reader's product name becomes a code
 with every character outside `A-Za-z0-9._` replaced by `-`, cut to 48.
 
 **Never logged:** PIN, keys, session keys, command or response data of the card, certificates and anything from
@@ -50,6 +50,9 @@ stays (from a line start) behind one `log.trimmed` line. Deleting the log in Set
 | `card.recovery` | `power-cycle` bool, or `error` when the second authentication failed; `card.recovered` |
 | `card.pin` | `result` = `accepted` / `wrong` (+`left`) / `blocked` |
 | `card.session.done`, `card.session.failed` | `ms`, `error` |
+| `token.sign.failed` (Android) | `stage` (`prepare`, `challenge`, `pin`, `key`, `signature`, `check`), `error` |
+| `token.pin.unknown` (Android) | `error`: how the token refused a PIN when the answer names no attempts |
+| `reader.power-off.unconfirmed` (Android) | `type`, `status`, `error`, `bytes` of the reader's answer |
 | `pdf.sign` | `bytes`, `xref` = `table`/`stream`, `rebuilt`, `before-header`, `stamp` |
 | `net.request` | `service` = `timestamp`/`ocsp`/`crl`/`other`, `bytes` or `error`, `ms` |
 | `bridge.request` | `method`, `route` (first two path parts joined by `.`), `body` (length) |
@@ -91,7 +94,9 @@ the device where it can.
    (PKCS#15, PIV, OpenPGP, GIDS, IDPrime, the GlobalPlatform manager, IAS-ECC, and four owners' prefixes).
 5. `# summary` lists the ATR match, token signing status, application statuses and probe result.
    `atr-match` describes the family table pattern. A masked family match can still be the exact
-   [STISC ePass2003](../docs/epass2003.md) ATR. That ATR and the eligible native [SafeNet IDPrime](../docs/safenet.md) profiles report `token-signing experimental`.
+   [STISC ePass2003](../docs/epass2003.md) ATR. The exact supported AES and TDEA ePass2003 ATRs and
+   eligible native [SafeNet IDPrime](../docs/safenet.md) profiles report `token-signing supported`,
+   independently of the experimental-token setting. A family-only match is not sufficient.
    Other recognized profiles report `unsupported`, including the original eToken Java profile and CryptoMate64.
    This field describes native drivers only. The probe never loads an installed client.
    Other devices report `not-tested`.

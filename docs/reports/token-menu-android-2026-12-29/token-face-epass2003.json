@@ -1,0 +1,847 @@
+{
+  "fixture": "Robolectric native graphics; fictional public certificate; no PIN, provider or hardware operation",
+  "nodes": [
+    {
+      "text": [],
+      "click": false,
+      "bounds": [
+        0,
+        0,
+        640,
+        1440
+      ]
+    },
+    {
+      "tag": "app.window",
+      "text": [],
+      "click": false,
+      "bounds": [
+        0,
+        0,
+        640,
+        1440
+      ]
+    },
+    {
+      "text": [],
+      "click": false,
+      "bounds": [
+        0,
+        0,
+        640,
+        1440
+      ]
+    },
+    {
+      "text": [],
+      "click": false,
+      "bounds": [
+        0,
+        128,
+        640,
+        1280
+      ]
+    },
+    {
+      "text": [],
+      "click": false,
+      "bounds": [
+        0,
+        128,
+        640,
+        1280
+      ]
+    },
+    {
+      "text": [],
+      "click": false,
+      "bounds": [
+        0,
+        128,
+        640,
+        1120
+      ]
+    },
+    {
+      "tag": "reader.cards",
+      "text": [],
+      "click": false,
+      "bounds": [
+        32,
+        144,
+        608,
+        472
+      ]
+    },
+    {
+      "tag": "sign.cardPager",
+      "text": [],
+      "click": false,
+      "bounds": [
+        32,
+        144,
+        608,
+        472
+      ]
+    },
+    {
+      "text": [],
+      "click": false,
+      "bounds": [
+        74,
+        156,
+        566,
+        460
+      ]
+    },
+    {
+      "tag": "signing.token.face",
+      "text": [],
+      "click": false,
+      "bounds": [
+        74,
+        156,
+        566,
+        460
+      ]
+    },
+    {
+      "text": [
+        "FEITIAN"
+      ],
+      "click": false,
+      "bounds": [
+        101,
+        190,
+        171,
+        208
+      ]
+    },
+    {
+      "tag": "token.product",
+      "text": [
+        "ePass2003"
+      ],
+      "click": false,
+      "bounds": [
+        101,
+        210,
+        259,
+        248
+      ]
+    },
+    {
+      "tag": "token.artwork",
+      "text": [],
+      "click": false,
+      "bounds": [
+        291,
+        196,
+        446,
+        243
+      ]
+    },
+    {
+      "tag": "token.holder",
+      "text": [
+        "TEST HOLDER"
+      ],
+      "click": false,
+      "bounds": [
+        101,
+        287,
+        289,
+        321
+      ]
+    },
+    {
+      "text": [
+        "Издатель"
+      ],
+      "click": false,
+      "bounds": [
+        101,
+        327,
+        177,
+        347
+      ]
+    },
+    {
+      "tag": "token.issuer",
+      "text": [
+        "TEST HOLDER"
+      ],
+      "click": false,
+      "bounds": [
+        184,
+        327,
+        293,
+        347
+      ]
+    },
+    {
+      "text": [],
+      "click": false,
+      "bounds": [
+        101,
+        378,
+        539,
+        380
+      ]
+    },
+    {
+      "tag": "token.statusPanel",
+      "text": [],
+      "click": false,
+      "bounds": [
+        101,
+        400,
+        539,
+        434
+      ]
+    },
+    {
+      "tag": "token.status",
+      "text": [],
+      "click": false,
+      "bounds": [
+        101,
+        407,
+        427,
+        427
+      ]
+    },
+    {
+      "tag": "token.status.dot",
+      "text": [],
+      "click": false,
+      "bounds": [
+        101,
+        412,
+        112,
+        423
+      ]
+    },
+    {
+      "tag": "token.status.label",
+      "text": [
+        "Готова к подписанию"
+      ],
+      "click": false,
+      "bounds": [
+        122,
+        407,
+        427,
+        427
+      ]
+    },
+    {
+      "tag": "token.expiry",
+      "text": [],
+      "click": false,
+      "bounds": [
+        442,
+        400,
+        539,
+        434
+      ]
+    },
+    {
+      "text": [
+        "Действителен до"
+      ],
+      "click": false,
+      "bounds": [
+        442,
+        400,
+        539,
+        414
+      ]
+    },
+    {
+      "tag": "token.expiry.value",
+      "text": [
+        "01 01 2035"
+      ],
+      "click": false,
+      "bounds": [
+        451,
+        414,
+        539,
+        434
+      ]
+    },
+    {
+      "tag": "sign.cardOptions",
+      "text": [],
+      "click": true,
+      "bounds": [
+        462,
+        164,
+        558,
+        260
+      ]
+    },
+    {
+      "text": [],
+      "click": false,
+      "bounds": [
+        478,
+        180,
+        542,
+        244
+      ]
+    },
+    {
+      "text": [],
+      "click": false,
+      "bounds": [
+        490,
+        192,
+        530,
+        232
+      ]
+    },
+    {
+      "text": [
+        "Подпишем документ"
+      ],
+      "click": false,
+      "bounds": [
+        32,
+        488,
+        608,
+        648
+      ]
+    },
+    {
+      "text": [],
+      "click": false,
+      "bounds": [
+        32,
+        664,
+        608,
+        976
+      ]
+    },
+    {
+      "tag": "sign.method",
+      "text": [],
+      "click": true,
+      "bounds": [
+        32,
+        664,
+        608,
+        976
+      ]
+    },
+    {
+      "text": [
+        "Способ подписания"
+      ],
+      "click": false,
+      "bounds": [
+        144,
+        700,
+        508,
+        796
+      ]
+    },
+    {
+      "text": [
+        "Картридер или USB-токен"
+      ],
+      "click": false,
+      "bounds": [
+        144,
+        802,
+        508,
+        940
+      ]
+    },
+    {
+      "tag": "nfc.help.open",
+      "text": [],
+      "click": true,
+      "bounds": [
+        89,
+        993,
+        552,
+        1088
+      ]
+    },
+    {
+      "text": [
+        "Как это работает"
+      ],
+      "click": false,
+      "bounds": [
+        165,
+        1009,
+        528,
+        1072
+      ]
+    },
+    {
+      "text": [],
+      "click": false,
+      "bounds": [
+        0,
+        1120,
+        640,
+        1280
+      ]
+    },
+    {
+      "tag": "sign.pickFiles",
+      "text": [],
+      "click": true,
+      "bounds": [
+        48,
+        1144,
+        592,
+        1256
+      ]
+    },
+    {
+      "text": [
+        "Выбрать документ"
+      ],
+      "click": false,
+      "bounds": [
+        114,
+        1164,
+        527,
+        1236
+      ]
+    },
+    {
+      "text": [],
+      "click": false,
+      "bounds": [
+        0,
+        0,
+        640,
+        128
+      ]
+    },
+    {
+      "text": [],
+      "click": false,
+      "bounds": [
+        0,
+        0,
+        640,
+        128
+      ]
+    },
+    {
+      "text": [],
+      "click": false,
+      "bounds": [
+        32,
+        29,
+        294,
+        98
+      ]
+    },
+    {
+      "tag": "navigation.title",
+      "text": [
+        "eSemnBun"
+      ],
+      "click": false,
+      "bounds": [
+        32,
+        29,
+        294,
+        98
+      ]
+    },
+    {
+      "text": [],
+      "click": false,
+      "bounds": [
+        0,
+        1280,
+        640,
+        1440
+      ]
+    },
+    {
+      "text": [],
+      "click": false,
+      "bounds": [
+        0,
+        1280,
+        640,
+        1440
+      ]
+    },
+    {
+      "tag": "nav.sign",
+      "text": [],
+      "click": true,
+      "bounds": [
+        0,
+        1280,
+        116,
+        1440
+      ]
+    },
+    {
+      "text": [],
+      "click": false,
+      "bounds": [
+        2,
+        1296,
+        114,
+        1360
+      ]
+    },
+    {
+      "text": [],
+      "click": false,
+      "bounds": [
+        0,
+        1368,
+        116,
+        1416
+      ]
+    },
+    {
+      "text": [
+        "Подпись"
+      ],
+      "click": false,
+      "bounds": [
+        0,
+        1368,
+        118,
+        1416
+      ]
+    },
+    {
+      "text": [],
+      "click": false,
+      "bounds": [
+        34,
+        1304,
+        82,
+        1352
+      ]
+    },
+    {
+      "text": [],
+      "click": false,
+      "bounds": [
+        34,
+        1304,
+        82,
+        1352
+      ]
+    },
+    {
+      "text": [],
+      "click": false,
+      "bounds": [
+        2,
+        1296,
+        114,
+        1360
+      ]
+    },
+    {
+      "tag": "nav.verify",
+      "text": [],
+      "click": true,
+      "bounds": [
+        132,
+        1280,
+        247,
+        1440
+      ]
+    },
+    {
+      "text": [],
+      "click": false,
+      "bounds": [
+        0,
+        0,
+        0,
+        0
+      ]
+    },
+    {
+      "text": [],
+      "click": false,
+      "bounds": [
+        132,
+        1368,
+        247,
+        1416
+      ]
+    },
+    {
+      "text": [
+        "Проверка"
+      ],
+      "click": false,
+      "bounds": [
+        130,
+        1368,
+        250,
+        1416
+      ]
+    },
+    {
+      "text": [],
+      "click": false,
+      "bounds": [
+        165,
+        1304,
+        213,
+        1352
+      ]
+    },
+    {
+      "text": [],
+      "click": false,
+      "bounds": [
+        165,
+        1304,
+        213,
+        1352
+      ]
+    },
+    {
+      "text": [],
+      "click": false,
+      "bounds": [
+        133,
+        1296,
+        245,
+        1360
+      ]
+    },
+    {
+      "tag": "nav.activity",
+      "text": [],
+      "click": true,
+      "bounds": [
+        263,
+        1280,
+        378,
+        1440
+      ]
+    },
+    {
+      "text": [],
+      "click": false,
+      "bounds": [
+        0,
+        0,
+        0,
+        0
+      ]
+    },
+    {
+      "text": [],
+      "click": false,
+      "bounds": [
+        263,
+        1368,
+        378,
+        1416
+      ]
+    },
+    {
+      "text": [
+        "Файлы"
+      ],
+      "click": false,
+      "bounds": [
+        261,
+        1368,
+        381,
+        1416
+      ]
+    },
+    {
+      "text": [],
+      "click": false,
+      "bounds": [
+        296,
+        1304,
+        344,
+        1352
+      ]
+    },
+    {
+      "text": [],
+      "click": false,
+      "bounds": [
+        296,
+        1304,
+        344,
+        1352
+      ]
+    },
+    {
+      "text": [],
+      "click": false,
+      "bounds": [
+        264,
+        1296,
+        376,
+        1360
+      ]
+    },
+    {
+      "tag": "nav.browser",
+      "text": [],
+      "click": true,
+      "bounds": [
+        394,
+        1280,
+        509,
+        1440
+      ]
+    },
+    {
+      "text": [],
+      "click": false,
+      "bounds": [
+        0,
+        0,
+        0,
+        0
+      ]
+    },
+    {
+      "text": [],
+      "click": false,
+      "bounds": [
+        394,
+        1368,
+        509,
+        1416
+      ]
+    },
+    {
+      "text": [
+        "Браузер"
+      ],
+      "click": false,
+      "bounds": [
+        392,
+        1368,
+        512,
+        1416
+      ]
+    },
+    {
+      "text": [],
+      "click": false,
+      "bounds": [
+        427,
+        1304,
+        475,
+        1352
+      ]
+    },
+    {
+      "text": [],
+      "click": false,
+      "bounds": [
+        427,
+        1304,
+        475,
+        1352
+      ]
+    },
+    {
+      "text": [],
+      "click": false,
+      "bounds": [
+        395,
+        1296,
+        507,
+        1360
+      ]
+    },
+    {
+      "tag": "nav.settings",
+      "text": [],
+      "click": true,
+      "bounds": [
+        525,
+        1280,
+        640,
+        1440
+      ]
+    },
+    {
+      "text": [],
+      "click": false,
+      "bounds": [
+        0,
+        0,
+        0,
+        0
+      ]
+    },
+    {
+      "text": [],
+      "click": false,
+      "bounds": [
+        525,
+        1368,
+        640,
+        1416
+      ]
+    },
+    {
+      "text": [
+        "Настройки"
+      ],
+      "click": false,
+      "bounds": [
+        523,
+        1368,
+        640,
+        1416
+      ]
+    },
+    {
+      "text": [],
+      "click": false,
+      "bounds": [
+        558,
+        1304,
+        606,
+        1352
+      ]
+    },
+    {
+      "text": [],
+      "click": false,
+      "bounds": [
+        558,
+        1304,
+        606,
+        1352
+      ]
+    },
+    {
+      "text": [],
+      "click": false,
+      "bounds": [
+        526,
+        1296,
+        638,
+        1360
+      ]
+    }
+  ]
+}

@@ -377,6 +377,11 @@ jobs:
             Measure-Coverage "app-ui-security-$arch" ('"' + $smoke + '" --app-ui-security') @('MoldSign.Legacy.FrameworkSmoke.exe') @('windows/legacy/App') 'APP_UI_SECURITY PASS APPROVAL TRUST SAVED DETAILS CHANGE_CANCEL STATUS_REFUSAL'
             Measure-Coverage "app-ui-shell-$arch" ('"' + $smoke + '" --app-ui-shell') @('MoldSign.Legacy.FrameworkSmoke.exe') @('windows/legacy/App') 'APP_UI_SHELL PASS ACTIVATION QUEUE MODAL SESSION SHORTCUTS TRAY QUIT'
             Measure-Coverage "app-ui-validation-$arch" ('"' + $smoke + '" --app-ui-validation') @('MoldSign.Legacy.FrameworkSmoke.exe') @('windows/legacy/App') 'APP_UI_VALIDATION PASS PDF XML STAMP SAVED_CARDS RECIPIENT'
+            Measure-Coverage "app-ui-token-settings-$arch" ('"' + $smoke + '" --app-ui-token-settings') @('MoldSign.Legacy.FrameworkSmoke.exe') @('windows/legacy/App') 'APP_UI_TOKEN_SETTINGS PASS HIERARCHY'
+            Measure-Coverage "app-ui-token-pins-$arch" ('"' + $smoke + '" --app-ui-token-pins') @('MoldSign.Legacy.FrameworkSmoke.exe') @('windows/legacy/App') 'APP_UI_TOKEN_PINS PASS FIVE_ROLES'
+            Measure-Coverage "app-ui-token-menu-$arch" ('"' + $smoke + '" --app-ui-token-menu') @('MoldSign.Legacy.FrameworkSmoke.exe') @('windows/legacy/App') 'APP_UI_TOKEN_MENU PASS THREE_LANGUAGES'
+            Measure-Coverage "app-ui-token-change-$arch" ('"' + $smoke + '" --app-ui-token-change') @('MoldSign.Legacy.FrameworkSmoke.exe') @('windows/legacy/App') 'APP_UI_TOKEN_CHANGE PASS TWO_FAMILIES'
+            Measure-Coverage "app-ui-gallery-$arch" ('"' + $smoke + '" --app-ui-gallery') @('MoldSign.Legacy.FrameworkSmoke.exe') @('windows/legacy/App') 'APP_UI_GALLERY PASS'
             Measure-Coverage "app-ui-foundations-$arch" ('"' + $smoke + '" --app-ui-foundations') @('MoldSign.Legacy.Core.dll', 'MoldSign.Legacy.FrameworkSmoke.exe') @('windows/legacy/Core/Pdf', 'windows/legacy/Core/Preferences', 'windows/legacy/Core/Transport', 'windows/legacy/App') 'APP_UI_FOUNDATIONS PASS ZLIB OUTPUT_IDENTITY SYSTEM_LOADER IDENTITY_FIELDS'
             Measure-Coverage "cli-$arch" ('"' + $cli + '" help') @('esemnbun.exe') @('windows/legacy/Cli')
           }

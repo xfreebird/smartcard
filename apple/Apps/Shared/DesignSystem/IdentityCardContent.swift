@@ -22,6 +22,15 @@ struct IdentityCardContent: Equatable {
         printedDate(text, expiry: true, separator: " ")
     }
 
+    /// Certificate dates follow the same day-month-year presentation as the card.
+    static func certificateExpiryDate(_ date: Date?) -> String {
+        guard let date else { return "—" }
+        let formatter = DateFormatter()
+        formatter.locale = Locale(identifier: "en_US_POSIX")
+        formatter.dateFormat = "dd MM yyyy"
+        return formatter.string(from: date)
+    }
+
     /// DG11 supplies YYYYMMDD when available. For a YYMMDD birth date from the printed rows or DG1,
     /// use the most recent matching birthday that is not in the future. Keep the card's calendar day.
     static func printedDate(_ text: String, expiry: Bool = false, separator: String = ".", today: Date = Date()) -> String {

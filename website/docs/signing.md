@@ -11,7 +11,11 @@ You can sign without saving a PIN, taking a photo or reading personal details. T
 
 On a compatible iPhone or Android device, choose **NFC** and hold the card near the antenna when prompted. On iPad, use a compatible USB reader. A [USB reader and adapter](/devices/) also work on phones.
 
-On Mac, Windows or Linux, choose **Card reader** for an inserted card or **Phone** to use a paired device. With Phone, check the computer name and approve on the phone. The signing PIN stays on the phone.
+On Mac, Windows or Linux, choose **Card reader or USB token** for a connected card or token or **Phone** to use a paired device. With Phone, check the computer name and approve on the phone. The signing PIN stays on the phone.
+
+### USB tokens in 0.2.28
+
+For a compatible native ePass2003 or SafeNet eToken IDPrime profile, choose **Card reader or USB token**, connect the token and select its exact certificate. Compatible Fusion and 5110 IDPrime variants use this path. Check the [device profiles and limits](/devices/). Manage native support in **Settings → Cards and devices → USB tokens**; optional installed-client paths remain experimental and require separate opt-ins. USB tokens use the reader choice on iPhone and Android; NFC remains available for a compatible eID.
 
 ## Prepare the signing workspace
 
@@ -39,6 +43,12 @@ Tap **Continue** on mobile or **Sign** on your computer. Review the request, the
 Batch approval is scoped to the selected certificate and listed documents. The app can reuse the approved session PIN during that batch. It is not permission for later documents or a new batch. Keep the card and reader connected and avoid switching identities while signing.
 
 Timestamped signatures contact public trust services. XAdES-C also obtains certificate-status references. A valid PIN cannot overcome an unavailable timestamp service or a malformed document.
+
+Native token PIN saving is optional and local to this device, scoped to the token, certificate and PIN role. User and signature PINs stay separate. A dedicated signature PIN signs one document per operation. Where protected storage is available, installed-client prompts offer optional PIN saving. The PIN is stored only after verified success, separately from native token PINs and roles. Manage saved token PINs under **USB tokens**. Saving or deleting a saved PIN does not change the token PIN; token PIN changes are not available in eSemnBun. Native SafeNet supports SHA-256 and refuses SHA-1 website requests, including the tested MPass flow.
+
+In the candidate apps on supported platforms, the app’s PIN prompt for native ePass2003 browser requests offers optional saving whenever protected storage is available, just as PDF signing does. Each USB website request still needs fresh consent and protected retrieval of a saved PIN. The app stores a newly entered browser PIN only after the matching operation succeeds and its signature is verified. This expanded saving flow in the browser remains pending focused acceptance.
+
+For selected Fusion IDPrime MD 940 user-PIN devices, the **release-gated desktop MPass candidate** needs compatible **SafeNet Authentication Client installed separately**, native USB support enabled and an explicit MPass opt-in under **USB tokens**. With protected storage available, optional saving uses a separate PIN entry only after a successful operation with a verified signature. Every sign-in still needs fresh consent and protected retrieval. eSemnBun does not bundle, download or install SAC; use the [official STISC downloads](https://semnatura.md/productsdownloads), SafeNet section, for matching issuer-approved software. iOS and Android cannot use this desktop integration. Native PDF and ePass2003 signing do not need SAC. Candidate acceptance remains pending.
 
 ## Find and share the signed files
 
@@ -74,6 +84,6 @@ Offline verification does not establish current online revocation status. The pr
 
 ## Saved cards and demo mode
 
-Open **Saved cards** in Settings to view your signing certificate, save an existing PIN or add a photo. On mobile, look under **Signing**. To read a photo, scan the three lines on the back, check the values against the front, then read the chip and save the result. This step uses the printed document expiry and needs no signing PIN.
+Open **Cards and devices** in Settings and choose a saved card to view its signing certificate, save an existing PIN or add a photo. To read a photo, scan the three lines on the back, check the values against the front, then read the chip and save the result. This step uses the printed document expiry and needs no signing PIN.
 
 In the app settings, turn on **Demo mode** and confirm to try fictional cards and sample documents. Simulated results are not valid signatures. Exit demo mode before signing with your own card. [Choose your device for step-by-step instructions](./platforms.md).

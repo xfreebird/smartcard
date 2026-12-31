@@ -1,5 +1,6 @@
 using System.Text.Json;
 using System.Text.Json.Nodes;
+using MoldSign.Core;
 using MoldSign.Core.PhoneSigner;
 
 namespace MoldSign.Desktop.PhoneSigner;
@@ -31,7 +32,8 @@ public sealed class PhoneSignerFileStore(string directory, Func<byte[], byte[]> 
                     var key = Convert.FromBase64String((string?)entry["key"] ?? "");
                     if (!PhoneSignerPrimitives.IsPoint(key) || (string?)entry["name"] is not { Length: > 0 } name) continue;
                     var certificate = (string?)entry["certificate"] is { } der ? Convert.FromBase64String(der) : null;
-                    peers.Add(new PhoneSignerPeer(key, name, DateTimeOffset.FromUnixTimeSeconds((long?)entry["pairedAt"] ?? 0), certificate));
+                    peers.Add(new PhoneSignerPeer(key, name, DateTimeOffset.FromUnixTimeSeconds((long?)entry["pairedAt"] ?? 0), certificate,
+                        certificate is null ? null : TokenFamilies.FromId((string?)entry["token"])));
                 }
                 return peers;
             }
@@ -53,6 +55,7 @@ public sealed class PhoneSignerFileStore(string directory, Func<byte[], byte[]> 
                 ["key"] = Convert.ToBase64String(peer.Key), ["name"] = peer.Name, ["pairedAt"] = peer.PairedAt.ToUnixTimeSeconds(),
             };
             if (peer.Certificate is { } certificate) entry["certificate"] = Convert.ToBase64String(certificate);
+            if (peer.Certificate is not null && peer.Token is { } token) entry["token"] = token.Id();
             list.Add(entry);
         }
         try

@@ -23,8 +23,8 @@ internal sealed class BrowserPage : StackPanel
     private readonly BrowserBookmarks _bookmarks;
     private readonly Action<string>? _showMessage;
     private readonly Func<bool>? _startConnection;
-    private readonly Func<bool>? _connectionActive;
-    private readonly ContentControl _setup = new() { Margin = new Thickness(0, 0, 0, 18) };
+    private readonly Func<bool>? _connectionActive, _startNow;
+    private readonly ContentControl _setup = new() { IsTabStop = false };
     private readonly bool _preview;
     private bool _editing;
     private int _columns;
@@ -32,12 +32,13 @@ internal sealed class BrowserPage : StackPanel
     private static string Manage => TextCatalog.T("Gestionează", "Manage", "Управление");
 
     internal BrowserPage(Action<string>? showMessage = null, Func<bool>? startConnection = null, bool preview = false,
-        Func<bool>? connectionActive = null)
+        Func<bool>? connectionActive = null, Func<bool>? startNow = null)
     {
         MaxWidth = 840;
         _showMessage = showMessage;
         _startConnection = startConnection;
         _connectionActive = connectionActive;
+        _startNow = startNow;
         _preview = preview;
         var writable = true;
         try
@@ -98,11 +99,9 @@ internal sealed class BrowserPage : StackPanel
             Margin = new Thickness(0, 10, 0, 24),
             Children = { external, Ui.Text(note, 13, Ui.Muted) }
         });
-        if (!_preview && startConnection != null)
-        {
-            Children.Add(_setup);
-            IsVisibleChanged += (_, _) => { if (IsVisible) RefreshConnection(); };
-        }
+        // First on the page: without the connection no site finds the card.
+        Children.Insert(0, _setup);
+        IsVisibleChanged += (_, _) => RefreshConnection();
 
         var add = Ui.Button("Adaugă marcaj", () => Edit(null));
         _manage = Ui.Button(Manage, ToggleManagement);
@@ -131,7 +130,8 @@ internal sealed class BrowserPage : StackPanel
     internal void RefreshConnection()
     {
         if (!_preview && IsVisible && _startConnection != null)
-            _setup.Content = new BridgeSetupPanel(_connectionActive?.Invoke() == true, RefreshConnection);
+            _setup.Content = new BridgeSetupPanel(_connectionActive?.Invoke() == true, RefreshConnection,
+                () => { if (_startNow?.Invoke() != true) RefreshConnection(); }) { Margin = new Thickness(0, 0, 0, 18) };
     }
 
     internal void FocusAddress()

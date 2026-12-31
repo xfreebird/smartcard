@@ -18,15 +18,15 @@ Choose how to sign, customize your stamp and find diagnostics.
 
 In **Settings → General**, turn on **Demo mode** and confirm to try fictional cards and sample documents. The results are simulations and do not count as valid signatures. Turn it off before signing with your own card. You can also change the app language and appearance here.
 
-Under **Signing**, choose **Card reader** or **Phone** next to **Cards and readers**. Open **Cards and readers** to use the same switch and check the connection. If you choose **Phone** before pairing a phone, this window opens automatically so you can connect one.
+Open **Settings → Cards & tokens**. Choose **Connected devices** to view a card or token, save its PIN or pair a phone. **USB tokens** manages token support and saved token PINs. **Saved ID cards** contains the ID cards stored on this Mac; use **Add ID card** to register one.
 
 In **Settings → Stamp**, you can also turn on **Show stamp when signing on websites**. Websites use the standard signing reason.
 
 For Spotlight/Siri discovery, enable Find signed documents in Siri and Spotlight. Only readable app-owned signed PDF/XML filenames and dates are exposed. Document bodies, certificate identities and PINs are not indexed. In standalone macOS this excludes arbitrary files beside your originals; only eligible app-owned imports qualify. Disable discovery to remove this index.
 
-<GuideScreenshot src="/img/guide/macos/en/settings.png" alt="General settings" caption="General settings" steps={[{"text": "Open Cards and readers to check your connection.", "x": 14, "y": 15}]} />
+<GuideScreenshot src="/img/guide/macos/en/settings.png" alt="General settings" caption="Earlier General settings layout" steps={[{"text": "Choose the language and appearance in General.", "x": 92, "y": 34.6}]} />
 
-Select a card in [**Settings → Saved cards**](../macos/saved-cards.md) to review its certificate, add a photo or manage the stored PIN. You can skip the photo and sign right away.
+Select a card in [**Settings → Cards & tokens → Saved ID cards**](../macos/saved-cards.md) to review its certificate, add a photo or manage its saved details. To view a connected card or token, save a PIN or pair a phone, open **Connected devices** in the same tab.
 
 ### Use a custom stamp
 
@@ -36,11 +36,17 @@ Open the **Stamp** section of settings. Choose the coat of arms, no picture or a
 
 ### Check a reader
 
-In **Diagnostics**, use the device report to check a reader without entering a PIN. Experimental USB token recognition helps identify devices. Detecting a token does not enable signing with it. Review the report before sharing it.
+In **Diagnostics**, use the device report to check a reader or token without entering a PIN. The report identifies devices; signing still requires a supported profile and eligible certificate. Review the report before sharing it.
 
 For an intermittent problem, turn on **Diagnostic log** in the same section, reproduce the issue once and switch logging off. Review the log before you share it. You can delete it here too.
 
 <GuideScreenshot src="/img/guide/macos/en/diagnostics.png" alt="Diagnostics in General settings" caption="Diagnostics in General settings" steps={[{"text": "Use the device report to check a reader.", "x": 23, "y": 87}]} />
+
+### USB tokens in 0.2.28
+
+Open **Settings → Cards & tokens → USB tokens**. The stable **USB tokens** switch controls native profiles independently of optional installed clients. It starts on for a new installation and preserves an earlier explicit off choice after an update. Native ePass2003 and IDPrime do not require the experimental switch.
+
+On supported desktop editions, **Installed client software** contains separate experimental opt-ins for the original SafeNet Java profile and ACS CryptoMate64. Compatible client software must already be installed. Where protected storage is available, these paths offer a choice to save the PIN. It is stored only after a successful operation with a verified signature. Saved client PINs stay separate from native token PINs and roles.
 
 ## Menu bar, startup, updates and help
 

@@ -39,7 +39,9 @@ internal sealed class LegacyPhoneStore : IPhoneSignerStore
                 return;
             }
             using var reader = new BinaryReader(new MemoryStream(data, writable: false), new UTF8Encoding(false, true));
-            if (reader.ReadInt32() != 1) return;
+            // Version 2 adds the USB token's family after each certificate.
+            var version = reader.ReadInt32();
+            if (version is not (1 or 2)) return;
             var identity = ReadIdentity();
             if (identity == null || !reader.ReadBytes(33).AsSpan().SequenceEqual(identity.PublicKey)) return;
             var count = reader.ReadInt32();
@@ -56,7 +58,8 @@ internal sealed class LegacyPhoneStore : IPhoneSignerStore
                     PhoneSignerContract.ScalarCount(name) is < 1 or > PhoneSignerContract.MaxNameLength) return;
                 byte[]? certificate = length == 0 ? null : reader.ReadBytes(length);
                 if (certificate?.Length != length && length != 0) return;
-                peers.Add(new PhoneSignerPeer(key, name, paired, certificate));
+                var token = version == 2 ? TokenFamilies.FromId(reader.ReadString()) : null;
+                peers.Add(new PhoneSignerPeer(key, name, paired, certificate, certificate == null ? null : token));
             }
             if (reader.BaseStream.Position != reader.BaseStream.Length) return;
             _peers = peers.AsReadOnly();
@@ -97,7 +100,9 @@ internal sealed class LegacyPhoneStore : IPhoneSignerStore
             if (_identity == null || peers.Count > 256) return;
             using var memory = new MemoryStream();
             using var writer = new BinaryWriter(memory, new UTF8Encoding(false, true), leaveOpen: true);
-            writer.Write(1);
+            // An older eSemnBun can still read the pairings of phones without a token.
+            var tokens = peers.Any(peer => peer.Token != null);
+            writer.Write(tokens ? 2 : 1);
             writer.Write(_identity.PublicKey);
             writer.Write(peers.Count);
             foreach (var peer in peers)
@@ -107,6 +112,7 @@ internal sealed class LegacyPhoneStore : IPhoneSignerStore
                 writer.Write(peer.PairedAt.ToUnixTimeSeconds());
                 writer.Write(peer.Certificate?.Length ?? 0);
                 if (peer.Certificate != null) writer.Write(peer.Certificate);
+                if (tokens) writer.Write(peer.Certificate != null && peer.Token is { } token ? token.Id() : "");
             }
             writer.Flush();
             Write("pairings", memory.ToArray(), replace: true);

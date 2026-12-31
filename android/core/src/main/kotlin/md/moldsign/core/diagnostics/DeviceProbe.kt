@@ -1,9 +1,9 @@
 package md.moldsign.core
 
 /**
- * A report about the device in the reader for people who help us support more devices: the Feitian ePass2003
- * and SafeNet tokens the vendor suite supports and we do not drive yet (spec/diagnostics.md §2). Port of the
- * Swift `DeviceProbe`; `spec/diagnostics/vectors.json` holds what both must write.
+ * A read-only report about a reader's device and public layout (spec/diagnostics.md §2), including supported
+ * native ePass2003/IDPrime profiles and recognized devices without a signing driver. Port of the Swift
+ * `DeviceProbe`; `spec/diagnostics/vectors.json` holds what both must write.
  *
  * The probe is read-only by construction. Every command passes [allows], which knows SELECT, READ BINARY,
  * GET RESPONSE and GET DATA and nothing else: no PIN command, no authentication, no signature, no write.
@@ -81,7 +81,7 @@ object DeviceProbe {
         session.lines += "# summary"
         session.lines += "atr-match $match"
         session.lines += "token-signing " + when {
-            EPass2003Card.matches(atr) || IDPrimeCard.matches(atr) -> "experimental"
+            EPass2003Card.matches(atr) || IDPrimeCard.matches(atr) -> "supported"
             token != null -> "unsupported"
             else -> "not-tested"
         }

@@ -6,6 +6,7 @@ import androidx.compose.material.icons.outlined.*
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
@@ -14,6 +15,7 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import md.moldsign.app.R
 import md.moldsign.app.presentation.MainViewModel
 import md.moldsign.app.ui.components.ConnectionGuide
+import md.moldsign.app.ui.components.FaceOptionsButton
 import md.moldsign.core.WalletCard
 import md.moldsign.core.CertificateSummary
 
@@ -39,6 +41,54 @@ internal fun CardPinChangeAction(vm: MainViewModel, certificate: CertificateSumm
             Text(stringResource(R.string.pin_change_title))
         }
     }
+    // Not possible yet for any card: shown so nobody looks for it elsewhere in the app.
+    if (certificate != null && !certificate.isUsbToken) OutlinedButton(onClick = {}, enabled = false,
+        modifier = Modifier.fillMaxWidth().testTag("pin.puk.notImplemented")) {
+        Icon(Icons.Outlined.LockReset, null)
+        Spacer(Modifier.width(8.dp))
+        Text(stringResource(R.string.pin_puk_not_implemented))
+    }
+}
+
+/** The selected card's secondary actions. The page shows what they open: a card page can go away under an open form. */
+@Composable
+internal fun SigningCardOptions(vm: MainViewModel, certificate: CertificateSummary?, enabled: Boolean,
+                                tokenPins: TokenPinActions, onChangePin: (WalletCard) -> Unit, onFace: Boolean = false,
+                                modifier: Modifier = Modifier, onDetails: () -> Unit) {
+    val cards by vm.signCards.collectAsStateWithLifecycle()
+    val reader = cards.selected.reader
+    val token = certificate?.isUsbToken == true || reader?.choices?.any { it.isUsbToken } == true
+    val target = reader?.takeIf {
+        certificate != null && it.certificate?.sha1Hex == certificate.sha1Hex &&
+            it.certificate?.der.contentEquals(certificate.der) && vm.isCurrentPinChangeCard(it)
+    }
+    var expanded by remember(certificate?.sha1Hex, reader?.readerId, reader?.generation, enabled) { mutableStateOf(false) }
+    val tokenTarget = if (token) reader?.tokenPinTarget(certificate) else null
+    if (certificate != null || reader != null) Box(modifier) {
+        if (onFace) FaceOptionsButton(if (token) R.string.token_options else R.string.card_options, enabled) { expanded = true }
+        else IconButton(onClick = { expanded = true }, enabled = enabled, modifier = Modifier.testTag("sign.cardOptions")) {
+            Icon(Icons.Outlined.MoreHoriz, stringResource(if (token) R.string.token_options else R.string.card_options))
+        }
+        DropdownMenu(expanded = expanded, onDismissRequest = { expanded = false }) {
+            if (tokenTarget != null) {
+                TokenPinMenuItems(vm, tokenTarget, enabled) { expanded = false; tokenPins.choose(it, tokenTarget) }
+                HorizontalDivider()
+            }
+            if (certificate != null) DropdownMenuItem(
+                text = { Text(stringResource(if (token) R.string.token_details else R.string.card_details_title)) },
+                leadingIcon = { Icon(Icons.Outlined.Badge, null) }, enabled = enabled,
+                onClick = { expanded = false; onDetails() }, modifier = Modifier.testTag("sign.cardDetails"))
+            if (reader != null) DropdownMenuItem(
+                text = { Text(stringResource(if (token) R.string.token_reread else R.string.action_reread)) },
+                leadingIcon = { Icon(Icons.Outlined.Refresh, null) }, enabled = enabled,
+                onClick = { expanded = false; vm.rereadCards() }, modifier = Modifier.testTag("sign.reread"))
+            if (target != null) DropdownMenuItem(
+                text = { Text(stringResource(R.string.pin_change_title)) },
+                leadingIcon = { Icon(Icons.Outlined.Password, null) }, enabled = enabled,
+                onClick = { expanded = false; onChangePin(target) }, modifier = Modifier.testTag("sign.changePin"))
+            if (!token) PukMenuItem()
+        }
+    }
 }
 
 /** Help is shared between Sign and Settings and never requests an identity read. */
@@ -49,6 +99,7 @@ internal fun SigningHelpContent(vm: MainViewModel, nfc: Boolean) {
     val working by vm.working.collectAsStateWithLifecycle()
     val reader = if (nfc) null else signCards.selected.reader
     val certificate = signCards.selected.certificate
+    val detailsTitle = if (certificate?.isUsbToken == true) R.string.token_details else R.string.card_details_title
     var details by remember(certificate?.sha1Hex) { mutableStateOf(false) }
     val pinCard = reader?.takeIf(vm::isCurrentPinChangeCard)
     val idle = !working && !status.busy
@@ -69,7 +120,7 @@ internal fun SigningHelpContent(vm: MainViewModel, nfc: Boolean) {
             TextButton(onClick = { details = true }, modifier = Modifier.testTag("help.cardDetails")) {
                 Icon(Icons.Outlined.Badge, null)
                 Spacer(Modifier.width(8.dp))
-                Text(stringResource(R.string.card_details_title))
+                Text(stringResource(detailsTitle))
             }
             // Over NFC the card could leave the field between commands.
             if (pinCard != null) {
@@ -80,7 +131,7 @@ internal fun SigningHelpContent(vm: MainViewModel, nfc: Boolean) {
                     Text(stringResource(R.string.pin_change_title))
                 }
             }
-            if (details) FocusedTaskSheet(stringResource(R.string.card_details_title), onDismiss = { details = false }) {
+            if (details) FocusedTaskSheet(stringResource(detailsTitle), onDismiss = { details = false }) {
                 CardDetails(certificate, readerName = reader?.readerName)
             }
         }

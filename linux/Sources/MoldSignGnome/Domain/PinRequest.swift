@@ -6,7 +6,7 @@ struct PinRequest {
     /// The PIN belongs to the approved certificate's key, even when the same
     /// SafeNet token also holds keys protected by a different PIN.
     enum TokenPIN {
-        case ePass2003, safeNetUser, safeNetSignature, safeNetClient, cryptoMateClient
+        case ePass2003, safeNetUser, safeNetSignature, safeNetClient, cryptoMateClient, safeNetMPass
 
         init?(_ certificate: SigningService.CertificateSummary) {
             switch certificate.tokenFamily {
@@ -18,12 +18,16 @@ struct PinRequest {
             }
         }
 
+        var supportsSavedPIN: Bool {
+            true
+        }
+
         func enabled(in settings: AppSettings) -> Bool {
-            guard settings.experimentalTokensEnabled else { return false }
             switch self {
-            case .safeNetClient: return settings.safeNetClientEnabled
-            case .cryptoMateClient: return settings.cryptoMateClientEnabled
-            case .ePass2003, .safeNetUser, .safeNetSignature: return true
+            case .safeNetClient: return settings.experimentalTokensEnabled && settings.safeNetClientEnabled
+            case .cryptoMateClient: return settings.experimentalTokensEnabled && settings.cryptoMateClientEnabled
+            case .safeNetMPass: return settings.nativeTokensEnabled && settings.safeNetMPassEnabled
+            case .ePass2003, .safeNetUser, .safeNetSignature: return settings.nativeTokensEnabled
             }
         }
     }
@@ -36,13 +40,21 @@ struct PinRequest {
     /// nil when the vault works; otherwise why "remember" is unavailable.
     let vaultProblem: String?
     var saveOnly = false
+    /// A new value for the PIN already saved here: typed twice, and never sent to the card or token.
+    var replacing = false
+    /// Why the last attempt to save failed.
+    var saveProblem: String?
+    /// Hands over the way to withdraw the prompt, as if it had been cancelled.
+    var presented: ((_ close: @escaping () -> Void) -> Void)?
     var fromBrowser = false
     var tokenPIN: TokenPIN?
+    /// Public certificate identity for the native token approval. Never a PIN or vault account.
+    var certificateFingerprint: String?
 
     func accepts(_ pin: String) -> Bool {
         switch tokenPIN {
         case .ePass2003: return ExperimentalTokens.acceptsPIN(pin)
-        case .safeNetUser, .safeNetSignature: return ExperimentalTokens.acceptsSafeNetPIN(pin)
+        case .safeNetUser, .safeNetSignature, .safeNetMPass: return ExperimentalTokens.acceptsSafeNetPIN(pin)
         case .safeNetClient: return ExperimentalTokens.acceptsSafeNetClientPIN(pin)
         case .cryptoMateClient: return ExperimentalTokens.acceptsCryptoMatePIN(pin)
         case nil: return (4...8).contains(pin.count) && pin.allSatisfy { $0.isASCII && $0.isNumber }

@@ -76,6 +76,7 @@ class UsbReaderMonitor internal constructor(
         @Volatile var generation: Long = 0
 
         @Volatile var sessionActive = false
+        @Volatile var opening = false
         var pollJob: Job? = null
     }
 
@@ -113,6 +114,20 @@ class UsbReaderMonitor internal constructor(
     }
 
     /**
+     * [rescan], and a new connection for every reader that only reports errors: its first open failed, or the phone
+     * cut its power while locked and the old connection stays dead without a detach. Working readers and readers in
+     * a session are left alone.
+     */
+    fun recover() {
+        rescan()
+        val broken = synchronized(lock) {
+            slots.values.filter { it.presence == ReaderSlot.State.Error && !it.sessionActive && !it.opening && host.hasPermission(it.device) }
+                .map { slot -> slot to slot.transport.also { slot.transport = null } }
+        }
+        broken.forEach { (slot, dead) -> openAndPoll(slot, dead) }
+    }
+
+    /**
      * Shows the system "allow access" dialog for [readerId] (default: the first reader still waiting for it).
      * The UI shows the "Permite accesul la cititor" explainer first (docs/10 §4.5).
      */
@@ -128,17 +143,18 @@ class UsbReaderMonitor internal constructor(
      * (`null` = the first reader holding a card); that reader's polling pauses while the session is open.
      */
     val transportProvider = TransportProvider { readerId ->
-        val slot = synchronized(lock) {
-            if (readerId != null) {
+        val (slot, t) = synchronized(lock) {
+            val slot = if (readerId != null) {
                 slots[readerId] ?: throw CardError.NoReader("Reader $readerId is not connected")
             } else {
                 slots.values.firstOrNull { it.presence == ReaderSlot.State.Card }
                     ?: slots.values.firstOrNull { it.transport != null }
                     ?: throw CardError.NoReader()
             }
+            val t = slot.transport ?: throw CardError.NoReader("${slot.productName}: no USB access")
+            slot.sessionActive = true
+            slot to t
         }
-        val t = slot.transport ?: throw CardError.NoReader("${slot.productName}: no USB access")
-        slot.sessionActive = true
         publish()
         val session = try {
             t.session()
@@ -204,9 +220,12 @@ class UsbReaderMonitor internal constructor(
         }
     }
 
-    private fun openAndPoll(slot: Slot) {
+    private fun openAndPoll(slot: Slot, dead: CcidTransport? = null) {
         slot.pollJob?.cancel()
+        slot.opening = true
         slot.pollJob = scope.launch(io) {
+            // It still holds the interface.
+            dead?.let { runCatching { it.close() } }
             val t = try {
                 host.open(slot.device)
             } catch (e: CardError) {
@@ -214,6 +233,8 @@ class UsbReaderMonitor internal constructor(
                 slot.presence = ReaderSlot.State.Error
                 publish()
                 return@launch
+            } finally {
+                slot.opening = false
             }
             slot.transport?.close()
             slot.transport = t
@@ -228,7 +249,7 @@ class UsbReaderMonitor internal constructor(
     }
 
     private fun poll(slot: Slot, t: CcidTransport) {
-        if (slot.sessionActive) return
+        if (slot.sessionActive || slot.transport !== t) return
         val (presence, generation) = try {
             when (t.slotStatus()) {
                 CcidTransport.SlotState.Absent -> ReaderSlot.State.Empty to generations.observe(slot.id, cardPresent = false)
@@ -238,7 +259,7 @@ class UsbReaderMonitor internal constructor(
             Log.w(TAG, "${slot.productName}: slot status failed: ${e.javaClass.simpleName}: ${e.message}")
             ReaderSlot.State.Error to generations.observe(slot.id, cardPresent = false)
         }
-        if (slot.sessionActive) return
+        if (slot.sessionActive || slot.transport !== t) return
         if (presence != slot.presence || generation != slot.generation) {
             slot.presence = presence
             slot.generation = generation

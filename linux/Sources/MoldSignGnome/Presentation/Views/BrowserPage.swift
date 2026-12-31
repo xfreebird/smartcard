@@ -31,6 +31,8 @@ final class BrowserPage {
     private let embedding: BrowserEmbedding?
     private var engine: BrowserEngine?
     private var nameBlocked = false
+    /// Above the bookmarks, and above an open page.
+    private let notices: [BridgeNotice]
 
     /// A page is open in the app's own browser (the launcher is hidden).
     var showsPage: Bool {
@@ -39,12 +41,14 @@ final class BrowserPage {
 
     init(bookmarks: BrowserBookmarks, window: @escaping () -> UnsafeMutablePointer<GtkWindow>?,
          canLaunch: Bool = true, embedding: BrowserEmbedding? = nil,
+         startBridge: @escaping () -> Void = {}, retryBridge: @escaping () -> Void = {},
          launch: @escaping (URL, UnsafeMutablePointer<GtkWindow>?, @escaping (String?) -> Void) -> Void = BrowserPage.launchURI) {
         self.bookmarks = bookmarks
         parent = window
         self.canLaunch = canLaunch
         self.embedding = canLaunch ? embedding : nil
         self.launch = launch
+        notices = [BridgeNotice(start: startBridge, retry: retryBridge), BridgeNotice(start: startBridge, retry: retryBridge)]
         menuButton = gtk_menu_button_new()!
         gtk_menu_button_set_icon_name(menuButton.opaque, "user-bookmarks-symbolic")
         gtk_widget_set_tooltip_text(menuButton, L10n.text(.browser_bookmarks))
@@ -73,7 +77,7 @@ final class BrowserPage {
         let title = label(L10n.text(.ui_browser), classes: ["title-1"])
         gtk_widget_set_hexpand(title, 1)
         let heading = hbox(spacing: 12, [title])
-        let content = vbox(spacing: 12, [heading, hint, controls, message,
+        let content = vbox(spacing: 12, [heading, notices[0].root, hint, controls, message,
                                          label(L10n.text(.browser_bookmarks), classes: ["title-3"]), tiles, empty])
         margins(content, 18)
 
@@ -88,7 +92,8 @@ final class BrowserPage {
         setVisible(progress, false)
         setVisible(pageMessage, false)
         margins(pageMessage, 8)
-        for child in [bar, progress, pageMessage] { append(pageBox, child) }
+        margins(notices[1].root, 8)
+        for child in [bar, progress, notices[1].root, pageMessage] { append(pageBox, child) }
 
         gtk_stack_add_named(stack.opaque, scrolledPage(content), "launcher")
         gtk_stack_add_named(stack.opaque, pageBox, "page")
@@ -231,6 +236,11 @@ final class BrowserPage {
         if !typing, let address = state.address, !address.isEmpty, address != "about:blank" {
             gtk_editable_set_text(location.opaque, address)
         }
+    }
+
+    /// Whether sites can reach the card at all, and if not, how to start the connection.
+    func setBridge(_ content: BridgeNotice.Content) {
+        for notice in notices { notice.show(content) }
     }
 
     /// The bridge runs and this network does not lead its name here: pages in the app get their own way to it.

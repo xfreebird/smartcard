@@ -11,8 +11,15 @@ import kotlinx.coroutines.flow.SharedFlow
 import kotlinx.coroutines.flow.asSharedFlow
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
+import kotlinx.coroutines.currentCoroutineContext
+import kotlinx.coroutines.ensureActive
+import kotlinx.coroutines.Job
 import md.moldsign.app.application.ConsentBroker
 import md.moldsign.app.application.PinRequest
+import md.moldsign.app.application.PinToSave
+import md.moldsign.app.application.PinSaveOperation
+import md.moldsign.app.pin.pinAccountId
+import md.moldsign.app.pin.invalidatesSavedPin
 import md.moldsign.app.nfc.NfcConnectionLost
 import md.moldsign.app.nfc.NfcScanTimeout
 import md.moldsign.app.nfc.NfcSigningController
@@ -57,10 +64,11 @@ class ComputerSigning(
     private val isBusy: () -> Boolean,
     /** A document was signed for [computer]: the activity list says so. */
     private val signed: (document: String, computer: String) -> Unit = { _, _ -> },
-    /** The card refused the PIN of this certificate: a saved copy of it is wrong. */
-    private val wrongPin: (certificateSha1: String) -> Unit = {},
+    /** A rejected or uncertain PIN invalidates only this credential account. */
+    private val wrongPin: (pinAccount: String) -> Unit = {},
     private val now: () -> Long = System::currentTimeMillis,
     private val rememberCard: (CertificateSummary) -> Unit = {},
+    private val savePin: (PinToSave) -> Unit = { it.pin.fill('\u0000') },
 ) {
     /** The card chosen on screen, or null. Set by the screen's model. */
     @Volatile var card: () -> ComputerSigningCard? = { null }
@@ -106,7 +114,8 @@ class ComputerSigning(
         val card = card() ?: throw PhoneSignerFailure(PhoneSignerFailureCode.NoCard)
         val certificate = card.certificate
         if (certificate.isUsbToken && card.readerId.isNullOrBlank()) throw PhoneSignerFailure(PhoneSignerFailureCode.NoCard)
-        if (certificate.isIDPrime && PhoneSignerDigestPolicy.algorithm(request.digestInfo) != XadesDigest.SHA256)
+        if (certificate.isIDPrime && PhoneSignerDigestPolicy.algorithm(request.digestInfo) != XadesDigest.SHA256 &&
+            (certificate.usesSignaturePin || !request.isMPassLogin))
             throw PhoneSignerFailure(PhoneSignerFailureCode.InvalidRequest)
         val der = certificate.der?.copyOf() ?: throw PhoneSignerFailure(PhoneSignerFailureCode.NoCard)
         if (PhoneSignerDigestPolicy.certificateHash(der) != request.certificateSHA256) {
@@ -114,9 +123,14 @@ class ComputerSigning(
         }
         val name = request.documents[request.index]
         val key = BatchKey(computer.id, request.batch, certificate.sha1Hex)
-        return whileBusy {
-            val pin = if (certificate.isUsbToken) ask(request, computer, certificate)
-                else batchPin(key) ?: ask(request, computer, certificate)
+        val owner = currentCoroutineContext()[Job]
+        val requester = request.origin?.let { "${computer.name} · $it" } ?: computer.name
+        val documents = if (certificate.isUsbToken) listOf(name) else request.documents
+        val pinSaving = consent.beginPinSaving(PinRequest(requester, documents, "", certificate)) { owner?.isCancelled != true }
+        owner?.invokeOnCompletion { cause -> if (cause != null) pinSaving.cancel() }
+        try { return whileBusy {
+            val pin = if (certificate.isUsbToken) ask(request, computer, certificate, pinSaving)
+                else batchPin(key) ?: ask(request, computer, certificate, pinSaving)
             try {
                 progress(PhoneSignerStage.WaitingForCard)
                 val signature = try {
@@ -125,35 +139,46 @@ class ComputerSigning(
                         progress(PhoneSignerStage.Signing)
                         withContext(Dispatchers.IO) {
                             reader.signDigestInfo(request.digestInfo, name, bound(certificate, der, pin, card.readerId), computer.name,
-                                card.readerId, certificate.sha1Hex).signature
+                                card.readerId, certificate.sha1Hex, request.isMPassLogin).also {
+                                if (!it.certificateDer.contentEquals(der)) throw CardError.CardChanged(certificate.sha1Hex, "")
+                            }.signature
                         }
                     }
                 } catch (error: Throwable) {
                     forgetBatch()
-                    if (error is CardError.WrongPin && !certificate.isUsbToken) wrongPin(certificate.sha1Hex)
+                    if (error.invalidatesSavedPin) certificate.pinAccountId?.let(wrongPin)
                     if (error !is CancellationException && error !is CardError.Cancelled) _failures.tryEmit(name to error)
                     throw reported(error)
                 }
+                currentCoroutineContext().ensureActive()
+                if (!PhoneSignerDigestPolicy.verify(signature, request.digestInfo, der))
+                    throw CardError.Protocol("The computer signature did not verify")
                 if (!certificate.isUsbToken) {
                     keep(key, pin)
                     rememberCard(certificate)
                 }
                 signed(name, computer.name)
+                currentCoroutineContext().ensureActive()
+                pinSaving.afterSuccess(certificate)?.let(savePin)
                 signature
             } finally {
                 pin.fill('\u0000')
             }
-        }
+        } } catch (error: Throwable) { forgetBatch(); pinSaving.cancel(); throw error }
+        finally { pinSaving.close() }
     }
 
     /** Each token approval names only the document about to be signed. An eID approval covers the batch. */
-    private suspend fun ask(request: PhoneSignerSignRequest, computer: PhoneSignerPeer, certificate: CertificateSummary): CharArray {
+    private suspend fun ask(request: PhoneSignerSignRequest, computer: PhoneSignerPeer, certificate: CertificateSummary,
+                            pinSaving: PinSaveOperation): CharArray {
         val requester = request.origin?.let { "${computer.name} · $it" } ?: computer.name
         val documents = if (certificate.isUsbToken) listOf(request.documents[request.index]) else request.documents
         val typed = AtomicReference<ConsentResult?>()
         val answer = try {
             blocking(onCancel = consent::cancelPending) {
-                consent.obtainPin(PinRequest(requester, documents, format = "", certificate = certificate)).also(typed::set)
+                consent.withPinSaving(pinSaving) {
+                    consent.obtainPin(PinRequest(requester, documents, format = "", certificate = certificate)).also(typed::set)
+                }
             }
         } catch (error: CancellationException) {
             // Withdrawn at the moment the owner confirmed: the PIN is not used and not kept.
@@ -173,7 +198,7 @@ class ComputerSigning(
                 session.identified()
                 progress(PhoneSignerStage.Signing)
                 val service = CardSigningService(TransportProvider { session }, MutableStateFlow(ReaderState.CardPresent("NFC")),
-                    chainDer = ChainCerts.chain, onCardSignature = session::cardSigned, onProgress = session::step)
+                    chainDer = ChainCerts.chain, onCardSignature = session::cardSigned, onProgress = session::step, nativeTokens = { false })
                 service.signDigestInfo(request.digestInfo, name, bound(certificate, der, pin), computer.name, null,
                     certificate.sha1Hex).signature
             } catch (error: Throwable) {

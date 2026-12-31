@@ -10,10 +10,12 @@ object ContactlessCertificateReader {
         return CertificateSummary.parse(der)
     }
     fun read(transport: ApduTransport): ByteArray {
+        TokenRecognizer.requireEid(transport.answerToReset())
         fun exchange(command: ByteArray): ByteArray {
             var request = command
             var data = ByteArray(0)
             repeat(8) {
+                TokenRecognizer.requireEid(transport.answerToReset())
                 val response = ApduResponse.parse(transport.transmit(request))
                 data += response.data
                 if (data.size > 4096) throw CardError.Protocol("Public response too large")

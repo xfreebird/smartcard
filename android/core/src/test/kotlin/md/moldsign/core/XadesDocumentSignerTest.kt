@@ -97,6 +97,7 @@ class XadesDocumentSignerTest {
         assertTrue(text.contains("<xades:SigningTime>2026-10-25T21:30:00+02:00</xades:SigningTime>"))
         assertEquals("one signature, SHA-256 DigestInfo", 1, digestInfos.size)
         assertArrayEquals(DigestInfo.SHA256_PREFIX, digestInfos[0].copyOf(DigestInfo.SHA256_PREFIX.size))
+        assertTrue("signing without internet: no service is asked", trust.imprints.isEmpty() && trust.crlUrls.isEmpty() && trust.ocspCalls.isEmpty())
         write("bes-detached", xml)
     }
 

@@ -1656,19 +1656,19 @@
         "ro": {
           "stringUnit": {
             "state": "translated",
-            "value": "Folosește un cititor de carduri sau telefonul."
+            "value": "Folosește un cititor de carduri, un token USB sau telefonul."
           }
         },
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Use a card reader or your phone."
+            "value": "Use a card reader, USB token or your phone."
           }
         },
         "ru": {
           "stringUnit": {
             "state": "translated",
-            "value": "Используйте считыватель или телефон."
+            "value": "Используйте картридер, USB-токен или телефон."
           }
         }
       }
@@ -1854,19 +1854,19 @@
         "ro": {
           "stringUnit": {
             "state": "translated",
-            "value": "Folosește cititorul"
+            "value": "Folosește un cititor sau un token USB"
           }
         },
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Use card reader"
+            "value": "Use a reader or USB token"
           }
         },
         "ru": {
           "stringUnit": {
             "state": "translated",
-            "value": "Использовать считыватель"
+            "value": "Использовать картридер или USB-токен"
           }
         }
       }
@@ -2382,19 +2382,19 @@
         "ro": {
           "stringUnit": {
             "state": "translated",
-            "value": "PIN-urile salvate se șterg de pe acest Mac. Cardurile și celelalte date salvate se păstrează."
+            "value": "Se șterg toate PIN-urile salvate pe acest Mac pentru carduri și tokenuri USB. Celelalte date ale cardurilor se păstrează."
           }
         },
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "This removes all saved PINs from this Mac. Your cards and other saved details stay on this Mac."
+            "value": "This removes saved PINs for all ID cards and USB tokens on this Mac. Other saved card details stay on this Mac."
           }
         },
         "ru": {
           "stringUnit": {
             "state": "translated",
-            "value": "С этого Mac будут удалены все сохранённые PIN-коды. Карты и остальные данные сохранятся."
+            "value": "С этого Mac будут удалены все сохранённые PIN-коды карт и USB-токенов. Остальные данные карт сохранятся."
           }
         }
       }
@@ -4186,19 +4186,19 @@
         "ro": {
           "stringUnit": {
             "state": "translated",
-            "value": "Ține minte PIN-ul (Touch ID / Face ID)"
+            "value": "Ține minte PIN-ul"
           }
         },
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Remember PIN (Touch ID / Face ID)"
+            "value": "Remember PIN"
           }
         },
         "ru": {
           "stringUnit": {
             "state": "translated",
-            "value": "Запомнить PIN-код (Touch ID / Face ID)"
+            "value": "Запомнить PIN"
           }
         }
       }
@@ -13355,6 +13355,28 @@
         }
       }
     },
+    "share_over_limit": {
+      "localizations": {
+        "ro": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Sunt prea multe fișiere sau sunt prea mari. Deschide eSemnBun pentru a prelua documentele trimise deja, apoi trimite mai puține o dată."
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "There are too many files, or they are too large. Open eSemnBun to receive the documents already sent, then send fewer at a time."
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Файлов слишком много, или они слишком большие. Откройте eSemnBun, чтобы принять уже отправленные документы, затем отправляйте меньше за раз."
+          }
+        }
+      }
+    },
     "saved_delete": {
       "localizations": {
         "ro": {
@@ -13602,19 +13624,19 @@
         "ro": {
           "stringUnit": {
             "state": "translated",
-            "value": "Cititor de carduri"
+            "value": "Cititor de carduri sau token USB"
           }
         },
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Card reader"
+            "value": "Card reader or USB token"
           }
         },
         "ru": {
           "stringUnit": {
             "state": "translated",
-            "value": "Картридер"
+            "value": "Картридер или USB-токен"
           }
         }
       }
@@ -14614,19 +14636,19 @@
         "ro": {
           "stringUnit": {
             "state": "translated",
-            "value": "Cu un cititor de carduri"
+            "value": "Cititor de carduri sau token USB"
           }
         },
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "With a card reader"
+            "value": "Card reader or USB token"
           }
         },
         "ru": {
           "stringUnit": {
             "state": "translated",
-            "value": "Через картридер"
+            "value": "Картридер или USB-токен"
           }
         }
       }
@@ -14680,19 +14702,19 @@
         "ro": {
           "stringUnit": {
             "state": "translated",
-            "value": "Alege cardul din cititor"
+            "value": "Alege un card sau un token USB"
           }
         },
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Choose your reader card"
+            "value": "Choose a card or USB token"
           }
         },
         "ru": {
           "stringUnit": {
             "state": "translated",
-            "value": "Выбрать карту в картридере"
+            "value": "Выберите карту или USB-токен"
           }
         }
       }
@@ -14702,19 +14724,19 @@
         "ro": {
           "stringUnit": {
             "state": "translated",
-            "value": "Conectează cititorul și introdu cardul."
+            "value": "Conectează un token USB sau conectează un cititor și introdu cardul."
           }
         },
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Connect your reader and insert the card."
+            "value": "Connect a USB token, or connect a reader and insert your card."
           }
         },
         "ru": {
           "stringUnit": {
             "state": "translated",
-            "value": "Подключите картридер и вставьте карту."
+            "value": "Подключите USB-токен или картридер и вставьте карту."
           }
         }
       }
@@ -14790,19 +14812,19 @@
         "ro": {
           "stringUnit": {
             "state": "translated",
-            "value": "Glisează pentru a alege cardul pe care vrei să-l folosești."
+            "value": "Glisează pentru a alege un card sau un token USB."
           }
         },
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Swipe to choose the card you want to use."
+            "value": "Swipe to choose a card or USB token."
           }
         },
         "ru": {
           "stringUnit": {
             "state": "translated",
-            "value": "Смахните, чтобы выбрать нужную карту."
+            "value": "Смахните, чтобы выбрать карту или USB-токен."
           }
         }
       }
@@ -15054,19 +15076,19 @@
         "ro": {
           "stringUnit": {
             "state": "translated",
-            "value": "Carduri și cititoare"
+            "value": "Carduri și dispozitive"
           }
         },
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Cards and readers"
+            "value": "Cards and devices"
           }
         },
         "ru": {
           "stringUnit": {
             "state": "translated",
-            "value": "Карты и считыватели"
+            "value": "Карты и устройства"
           }
         }
       }
@@ -15142,19 +15164,19 @@
         "ro": {
           "stringUnit": {
             "state": "translated",
-            "value": "Cititor de carduri"
+            "value": "Cititor de carduri sau token USB"
           }
         },
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Card reader"
+            "value": "Card reader or USB token"
           }
         },
         "ru": {
           "stringUnit": {
             "state": "translated",
-            "value": "Считыватель карт"
+            "value": "Картридер или USB-токен"
           }
         }
       }
@@ -15868,19 +15890,19 @@
         "ro": {
           "stringUnit": {
             "state": "translated",
-            "value": "Cititor de carduri"
+            "value": "Cititor de carduri sau token USB"
           }
         },
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Card reader"
+            "value": "Card reader or USB token"
           }
         },
         "ru": {
           "stringUnit": {
             "state": "translated",
-            "value": "Считыватель"
+            "value": "Картридер или USB-токен"
           }
         }
       }
@@ -15912,19 +15934,19 @@
         "ro": {
           "stringUnit": {
             "state": "translated",
-            "value": "Semnează cu cardul de la telefon"
+            "value": "Semnează cu telefonul"
           }
         },
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Sign with the card on your phone"
+            "value": "Sign with your phone"
           }
         },
         "ru": {
           "stringUnit": {
             "state": "translated",
-            "value": "Подписывайте картой с телефона"
+            "value": "Подписывайте с помощью телефона"
           }
         }
       }
@@ -15934,19 +15956,19 @@
         "ro": {
           "stringUnit": {
             "state": "translated",
-            "value": "Apropie cartea de identitate de telefon. PIN-ul îl introduci pe telefon și nu ajunge niciodată pe acest computer."
+            "value": "Telefonul poate folosi cartea de identitate prin NFC, un cititor de carduri sau un token USB. PIN-ul îl introduci pe telefon și nu ajunge niciodată pe acest computer."
           }
         },
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Hold your identity card to your phone. You enter the PIN on the phone; it never reaches this computer."
+            "value": "The phone can use an identity card over NFC, a card reader or a USB token. You enter the PIN on the phone; it never reaches this computer."
           }
         },
         "ru": {
           "stringUnit": {
             "state": "translated",
-            "value": "Приложите удостоверение личности к телефону. PIN вводится на телефоне и никогда не попадает на этот компьютер."
+            "value": "Телефон может использовать удостоверение личности через NFC, считыватель карт или USB-токен. PIN вводится на телефоне и никогда не попадает на этот компьютер."
           }
         }
       }
@@ -16044,19 +16066,19 @@
         "ro": {
           "stringUnit": {
             "state": "translated",
-            "value": "Alege cardul pe telefon"
+            "value": "Alege cardul sau tokenul pe telefon"
           }
         },
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Choose the card on the phone"
+            "value": "Choose the card or token on the phone"
           }
         },
         "ru": {
           "stringUnit": {
             "state": "translated",
-            "value": "Выберите карту на телефоне"
+            "value": "Выберите карту или токен на телефоне"
           }
         }
       }
@@ -16299,6 +16321,28 @@
           "stringUnit": {
             "state": "translated",
             "value": "Подписание… не убирайте карту"
+          }
+        }
+      }
+    },
+    "phone_stage_token": {
+      "localizations": {
+        "ro": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Se semnează… lasă tokenul conectat"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Signing… keep the token connected"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Подписание… не отключайте токен"
           }
         }
       }
@@ -16858,19 +16902,19 @@
         "ro": {
           "stringUnit": {
             "state": "translated",
-            "value": "Documentele rămân pe computer. Fiecare semnătură o aprobi aici, cu PIN-ul și cardul tău."
+            "value": "Documentele rămân pe computer. Fiecare semnătură o aprobi aici, cu PIN-ul și cardul sau tokenul tău USB."
           }
         },
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Documents stay on the computer. You approve each signature here, with your PIN and your card."
+            "value": "Documents stay on the computer. You approve each signature here, with your PIN and your card or USB token."
           }
         },
         "ru": {
           "stringUnit": {
             "state": "translated",
-            "value": "Документы остаются на компьютере. Каждую подпись вы подтверждаете здесь, своим PIN и картой."
+            "value": "Документы остаются на компьютере. Каждую подпись вы подтверждаете здесь, своим PIN и картой или USB-токеном."
           }
         }
       }
@@ -17100,19 +17144,19 @@
         "ro": {
           "stringUnit": {
             "state": "translated",
-            "value": "Computerul trebuie să știe cu ce card semnezi. Nu se solicită PIN-ul."
+            "value": "Adaugă un card sau conectează un token USB la telefon, ca să știe computerul cu ce semnezi. Nu se solicită PIN-ul."
           }
         },
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "The computer needs to know which card signs. No PIN is required."
+            "value": "Add a card or connect a USB token to the phone, so the computer knows what signs. No PIN is required."
           }
         },
         "ru": {
           "stringUnit": {
             "state": "translated",
-            "value": "Компьютеру нужно знать, какой картой вы подписываете. PIN не требуется."
+            "value": "Добавьте карту или подключите USB-токен к телефону, чтобы компьютер знал, чем вы подписываете. PIN не требуется."
           }
         }
       }
@@ -17584,19 +17628,19 @@
         "ro": {
           "stringUnit": {
             "state": "translated",
-            "value": "Token-uri USB (experimental)"
+            "value": "Permite aplicații externe de semnare"
           }
         },
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "USB tokens (experimental)"
+            "value": "Allow external signing software"
           }
         },
         "ru": {
           "stringUnit": {
             "state": "translated",
-            "value": "USB-токены (экспериментально)"
+            "value": "Разрешить сторонние программы для подписи"
           }
         }
       }
@@ -17606,19 +17650,723 @@
         "ro": {
           "stringUnit": {
             "state": "translated",
-            "value": "Semnează cu un token STISC ePass2003 sau SafeNet eToken cu profil IDPrime compatibil. Introdu PIN-ul la fiecare cerere. Nu îl salvăm. Alte modele pot fi doar recunoscute."
+            "value": "Activează pentru a alege un client mai jos. Dezactivarea anulează selecțiile. Suportul USB integrat și MPass se configurează separat."
           }
         },
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Sign with a compatible STISC ePass2003 or SafeNet eToken with IDPrime. Enter the PIN for each request. It won’t be saved. Other models may only be recognized."
+            "value": "Turn on to choose a client below. Turning off clears those choices. Built-in USB support and MPass are separate."
           }
         },
         "ru": {
           "stringUnit": {
             "state": "translated",
-            "value": "Подписывайте документы с помощью совместимого токена STISC ePass2003 или SafeNet eToken с IDPrime. Вводите PIN-код при каждом запросе. Мы его не сохраняем. Другие модели могут только распознаваться."
+            "value": "Включите, чтобы выбрать клиент ниже. Отключение сбросит выбор. Встроенная поддержка USB и вход в MPass настраиваются отдельно."
+          }
+        }
+      }
+    },
+    "token_native_title": {
+      "localizations": {
+        "ro": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Tokenuri USB"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "USB tokens"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "USB-токены"
+          }
+        }
+      }
+    },
+    "token_native_detail": {
+      "localizations": {
+        "ro": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Activează suportul direct pentru profilurile ePass2003 și SafeNet eToken IDPrime compatibile. Alege certificatul de semnare înainte de a continua."
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Enable direct support for compatible ePass2003 and SafeNet eToken IDPrime profiles. Choose the signing certificate before continuing."
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Включите прямую поддержку совместимых профилей ePass2003 и SafeNet eToken IDPrime. Выберите сертификат для подписи перед продолжением."
+          }
+        }
+      }
+    },
+    "token_settings_detail": {
+      "localizations": {
+        "ro": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Gestionează suportul pentru tokenuri USB și PIN-urile salvate."
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Manage USB token support and saved PINs."
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Управляйте поддержкой USB-токенов и сохранёнными PIN-кодами."
+          }
+        }
+      }
+    },
+    "token_pin_change_help_title": {
+      "localizations": {
+        "ro": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ajutor pentru PIN"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "PIN help"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Справка о PIN"
+          }
+        }
+      }
+    },
+    "token_pin_change_help_detail": {
+      "localizations": {
+        "ro": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Poți schimba PIN-ul de utilizator din meniul „…” al tokenului conectat. Ai nevoie de PIN-ul actual."
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "You can change the user PIN from the “…” menu of the connected token. You need the current PIN."
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "PIN пользователя можно изменить в меню «…» подключённого токена. Нужен текущий PIN."
+          }
+        }
+      }
+    },
+    "token_pin_change_help_settings_detail": {
+      "localizations": {
+        "ro": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Cum schimbi PIN-ul și ce faci cu PIN-urile salvate."
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "How to change the PIN and what to do with saved PINs."
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Как изменить PIN и что делать с сохранёнными PIN."
+          }
+        }
+      }
+    },
+    "token_pin_change_help_epass": {
+      "localizations": {
+        "ro": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "ePass2003: PIN-ul nou are 8–16 cifre. Tokenul nu arată câte încercări au rămas."
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "ePass2003: the new PIN has 8–16 digits. The token does not show how many attempts are left."
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "ePass2003: новый PIN состоит из 8–16 цифр. Токен не показывает, сколько попыток осталось."
+          }
+        }
+      }
+    },
+    "token_pin_change_help_safenet": {
+      "localizations": {
+        "ro": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "SafeNet: PIN-ul de utilizator poate fi schimbat aici. PIN-ul de semnare, dacă există, nu poate fi schimbat aici."
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "SafeNet: the user PIN can be changed here. A separate signature PIN, if there is one, cannot."
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "SafeNet: PIN пользователя можно изменить здесь. Отдельный PIN подписи, если он есть, — нельзя."
+          }
+        }
+      }
+    },
+    "token_pin_change_help_safenet_user": {
+      "localizations": {
+        "ro": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Acest certificat folosește PIN-ul de utilizator SafeNet. PIN-ul nou are 8–16 cifre."
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "This certificate uses the SafeNet user PIN. The new PIN has 8–16 digits."
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Этот сертификат использует PIN пользователя SafeNet. Новый PIN состоит из 8–16 цифр."
+          }
+        }
+      }
+    },
+    "token_pin_change_help_safenet_signature": {
+      "localizations": {
+        "ro": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Acest certificat folosește PIN-ul de semnare SafeNet, care nu poate fi schimbat aici. Urmează instrucțiunile emitentului."
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "This certificate uses the SafeNet signature PIN, which cannot be changed here. Follow your issuer’s instructions."
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Этот сертификат использует PIN подписи SafeNet, который нельзя изменить здесь. Следуйте инструкциям поставщика."
+          }
+        }
+      }
+    },
+    "token_pin_change_help_linked": {
+      "localizations": {
+        "ro": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Unele profiluri SafeNet leagă PIN-ul utilizatorului de PIN-ul de semnare. Confirmă cu emitentul care PIN-uri se vor schimba."
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Some SafeNet profiles link the user and signature PINs. Confirm with the issuer which PINs will change."
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "В некоторых профилях SafeNet PIN-коды пользователя и подписи связаны. Уточните у поставщика, какие PIN-коды изменятся."
+          }
+        }
+      }
+    },
+    "token_pin_change_help_saved": {
+      "localizations": {
+        "ro": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "PIN-ul salvat pe acest dispozitiv se șterge la schimbare; îl poți salva din nou după aceea. Pe celelalte dispozitive șterge-l din Tokenuri USB."
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "The PIN saved on this device is deleted when you change it; you can save the new one afterwards. On your other devices, delete it under USB tokens."
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "PIN, сохранённый на этом устройстве, удаляется при изменении; новый можно сохранить после этого. На других устройствах удалите его в разделе «USB-токены»."
+          }
+        }
+      }
+    },
+    "token_manage_saved_pins": {
+      "localizations": {
+        "ro": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Gestionează PIN-urile de token salvate"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Manage saved token PINs"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Управление сохранёнными PIN-кодами токенов"
+          }
+        }
+      }
+    },
+    "token_support_section": {
+      "localizations": {
+        "ro": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Suport pentru tokenuri USB"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "USB token support"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Поддержка USB-токенов"
+          }
+        }
+      }
+    },
+    "token_saved_pins_title": {
+      "localizations": {
+        "ro": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "PIN-uri de token salvate"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Saved token PINs"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Сохранённые PIN-коды токенов"
+          }
+        }
+      }
+    },
+    "token_saved_pins_empty": {
+      "localizations": {
+        "ro": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Niciun PIN salvat. Când semnezi, poți alege să ții minte PIN-ul tokenului."
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "No saved PINs yet. When you sign, you can choose to remember the token’s PIN."
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Сохранённых PIN пока нет. При подписании можно выбрать запоминание PIN токена."
+          }
+        }
+      }
+    },
+    "token_installed_clients_section": {
+      "localizations": {
+        "ro": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Clienți instalați (experimental)"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Installed clients (experimental)"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Установленные клиенты (экспериментально)"
+          }
+        }
+      }
+    },
+    "token_pin_save_hint": {
+      "localizations": {
+        "ro": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Introdu PIN-ul existent al acestui token. Se salvează doar pe acest dispozitiv și necesită autentificarea pe dispozitiv la semnare. Această acțiune nu schimbă PIN-ul tokenului."
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Enter this token’s existing PIN. It is saved only on this device and requires device authentication when signing. This does not change the token PIN."
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Введите существующий PIN-код этого токена. Он сохраняется только на этом устройстве и требует подтверждения личности на устройстве при подписании. Это не изменяет PIN-код токена."
+          }
+        }
+      }
+    },
+    "pin_token_password": {
+      "localizations": {
+        "ro": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Parola tokenului SafeNet"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "SafeNet Token Password"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Пароль токена SafeNet"
+          }
+        }
+      }
+    },
+    "pin_digits_4_16": {
+      "localizations": {
+        "ro": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "4–16 cifre"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "4–16 digits"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "4–16 цифр"
+          }
+        }
+      }
+    },
+    "pin_ascii_4_16": {
+      "localizations": {
+        "ro": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "4–16 caractere ASCII"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "4–16 ASCII characters"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "4–16 символов ASCII"
+          }
+        }
+      }
+    },
+    "pin_ascii_4_64": {
+      "localizations": {
+        "ro": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "4–64 de caractere ASCII"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "4–64 ASCII characters"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "4–64 символа ASCII"
+          }
+        }
+      }
+    },
+    "pin_digits_only": {
+      "localizations": {
+        "ro": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Folosește doar cifre de la 0 la 9."
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Use only digits 0–9."
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Используйте только цифры от 0 до 9."
+          }
+        }
+      }
+    },
+    "pin_ascii_only": {
+      "localizations": {
+        "ro": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Folosește doar caractere ASCII imprimabile."
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Use only printable ASCII characters."
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Используйте только печатные символы ASCII."
+          }
+        }
+      }
+    },
+    "pin_wrong_length": {
+      "localizations": {
+        "ro": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Verifică lungimea indicată mai sus."
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Check the length shown above."
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Проверьте указанную выше длину."
+          }
+        }
+      }
+    },
+    "pin_attempt_notice": {
+      "localizations": {
+        "ro": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Un PIN greșit consumă o încercare."
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "An incorrect PIN uses one attempt."
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Неверный PIN-код расходует одну попытку."
+          }
+        }
+      }
+    },
+    "pin_signature_notice": {
+      "localizations": {
+        "ro": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Folosește PIN-ul separat pentru semnătură. Un PIN greșit consumă o încercare."
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Use the separate signature PIN. An incorrect PIN uses one attempt."
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Используйте отдельный PIN-код подписи. Неверный PIN-код расходует одну попытку."
+          }
+        }
+      }
+    },
+    "pin_save_mac": {
+      "localizations": {
+        "ro": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Salvează PIN-ul pe acest Mac"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Save PIN on this Mac"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Сохранить PIN-код на этом Mac"
+          }
+        }
+      }
+    },
+    "pin_save_mac_help": {
+      "localizations": {
+        "ro": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Data viitoare, confirmă cu Touch ID sau parola Mac-ului."
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Use Touch ID or your Mac password next time."
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "В следующий раз используйте Touch ID или пароль Mac."
+          }
+        }
+      }
+    },
+    "pin_mpass_notice": {
+      "localizations": {
+        "ro": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "PIN-ul poate fi diferit de cel pentru PDF-uri. Dacă nu ești sigur, anulează. Un PIN greșit consumă o încercare."
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "This PIN may differ from your PDF signing PIN. If unsure, cancel. An incorrect PIN uses one attempt."
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Этот PIN-код может отличаться от PIN-кода для PDF. Если вы не уверены, отмените вход. Неверный PIN-код расходует одну попытку."
+          }
+        }
+      }
+    },
+    "token_pin_remember": {
+      "localizations": {
+        "ro": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ține minte PIN-ul"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Remember PIN"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Запомнить PIN"
+          }
+        }
+      }
+    },
+    "token_pin_unverified": {
+      "localizations": {
+        "ro": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Acest PIN salvat nu a fost încă verificat de token. Va fi verificat când semnezi."
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "This saved PIN has not been checked by the token yet. It will be checked when you sign."
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Этот сохранённый PIN-код ещё не проверен токеном. Он будет проверен при подписании."
           }
         }
       }
@@ -17689,6 +18437,28 @@
         }
       }
     },
+    "token_epass_pin_label": {
+      "localizations": {
+        "ro": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "PIN ePass2003"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "ePass2003 PIN"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "PIN-код ePass2003"
+          }
+        }
+      }
+    },
     "token_epass_pin_description": {
       "localizations": {
         "ro": {
@@ -17729,6 +18499,28 @@
           "stringUnit": {
             "state": "translated",
             "value": "PIN-код пользователя SafeNet (4–16 цифр)"
+          }
+        }
+      }
+    },
+    "token_safenet_pin_label": {
+      "localizations": {
+        "ro": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "PIN utilizator SafeNet"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "SafeNet user PIN"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "PIN-код пользователя SafeNet"
           }
         }
       }
@@ -17777,6 +18569,28 @@
         }
       }
     },
+    "token_safenet_signature_pin_label": {
+      "localizations": {
+        "ro": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "PIN de semnare SafeNet"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "SafeNet signature PIN"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "PIN-код подписи SafeNet"
+          }
+        }
+      }
+    },
     "token_safenet_signature_pin_description": {
       "localizations": {
         "ro": {
@@ -17804,19 +18618,41 @@
         "ro": {
           "stringUnit": {
             "state": "translated",
-            "value": "Această cheie necesită PIN-ul pentru fiecare document. Semnează câte un document pe rând."
+            "value": "Această cheie semnează un document per operație. Semnează câte un document pe rând."
           }
         },
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "This key requires a fresh PIN for each document. Sign one document at a time."
+            "value": "This key signs one document per operation. Sign one document at a time."
           }
         },
         "ru": {
           "stringUnit": {
             "state": "translated",
-            "value": "Для каждого документа нужно заново вводить PIN-код. Подписывайте документы по одному."
+            "value": "Этот ключ подписывает один документ за операцию. Подписывайте документы по одному."
+          }
+        }
+      }
+    },
+    "token_mpass_mobile_unsupported": {
+      "localizations": {
+        "ro": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Autentificarea MPass cu acest token este oprită. Activează tokenurile USB în Setări. PIN-ul nu a fost trimis."
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "MPass login with this token is off. Turn on USB tokens in Settings. No PIN was sent."
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Вход в MPass с этим токеном выключен. Включите USB-токены в настройках. PIN не отправлен."
           }
         }
       }
@@ -17826,19 +18662,19 @@
         "ro": {
           "stringUnit": {
             "state": "translated",
-            "value": "Folosește SafeNet Authentication Client"
+            "value": "SafeNet Authentication Client"
           }
         },
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Use SafeNet Authentication Client"
+            "value": "SafeNet Authentication Client"
           }
         },
         "ru": {
           "stringUnit": {
             "state": "translated",
-            "value": "Использовать SafeNet Authentication Client"
+            "value": "SafeNet Authentication Client"
           }
         }
       }
@@ -17848,19 +18684,239 @@
         "ro": {
           "stringUnit": {
             "state": "translated",
-            "value": "Pentru modelul original eToken 5110, folosește clientul SafeNet deja instalat. Aplicația nu instalează nimic. Tokenurile IDPrime compatibile funcționează direct."
+            "value": "Pentru modelul original eToken 5110 Java. Pentru IDPrime folosește suportul USB integrat."
           }
         },
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Use the installed SafeNet client for the original eToken 5110. This setting installs nothing. Compatible IDPrime tokens still work directly."
+            "value": "For the original eToken 5110 Java. For IDPrime, use built-in USB support."
           }
         },
         "ru": {
           "stringUnit": {
             "state": "translated",
-            "value": "Для оригинального eToken 5110 используется уже установленный клиент SafeNet. Эта настройка ничего не устанавливает. Совместимые токены IDPrime работают напрямую."
+            "value": "Для оригинального eToken 5110 Java. Для IDPrime используйте встроенную поддержку USB."
+          }
+        }
+      }
+    },
+    "token_safenet_mpass_title": {
+      "localizations": {
+        "ro": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Autentificare MPass cu SafeNet"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "MPass login with SafeNet"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Вход в MPass с SafeNet"
+          }
+        }
+      }
+    },
+    "token_safenet_mpass_detail": {
+      "localizations": {
+        "ro": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Funcționează fără alte programe și se folosește doar la autentificarea în MPass."
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Works without other software and is used only for the MPass sign-in."
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Работает без других программ и используется только для входа в MPass."
+          }
+        }
+      }
+    },
+    "token_safenet_mpass_approval": {
+      "localizations": {
+        "ro": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "MPass folosește SafeNet Authentication Client. Dacă alegi să salvezi PIN-ul, acesta se păstrează separat. Confirmă fiecare autentificare, chiar și pentru site-urile de încredere."
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "MPass uses SafeNet Authentication Client. Its PIN is stored separately if you choose to save it. Approve each sign-in, even for trusted sites."
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "MPass использует SafeNet Authentication Client. Если вы решите сохранить PIN-код, он будет храниться отдельно. Подтверждайте каждый вход, даже на доверенных сайтах."
+          }
+        }
+      }
+    },
+    "token_mpass_sac_pin_label": {
+      "localizations": {
+        "ro": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "PIN pentru SafeNet Authentication Client"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "SafeNet Authentication Client PIN"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "PIN-код для SafeNet Authentication Client"
+          }
+        }
+      }
+    },
+    "token_mpass_sac_pin_hint": {
+      "localizations": {
+        "ro": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Introdu 4–16 cifre. PIN-ul poate fi diferit de cel folosit la semnarea PDF-urilor. Dacă nu ești sigur, anulează. Un PIN greșit consumă o încercare."
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Enter 4–16 digits. This PIN may differ from the one you use to sign PDFs. If unsure, cancel. An incorrect PIN costs one attempt."
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Введите от 4 до 16 цифр. Этот PIN-код может отличаться от PIN-кода для подписи PDF. Если сомневаетесь, отмените вход. Неверный PIN-код расходует одну попытку."
+          }
+        }
+      }
+    },
+    "token_safenet_mpass_pin_context": {
+      "localizations": {
+        "ro": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "SafeNet Authentication Client · MPass"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "SafeNet Authentication Client · MPass"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "SafeNet Authentication Client · MPass"
+          }
+        }
+      }
+    },
+    "token_mpass_unavailable": {
+      "localizations": {
+        "ro": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Autentificarea SafeNet nu este disponibilă. Verifică dacă „Autentificare MPass cu SafeNet” este activată la Tokenuri USB, apoi încearcă din nou."
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "SafeNet sign-in is not available. Check that “MPass login with SafeNet” is on under USB tokens, then sign in again."
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Вход с SafeNet недоступен. Проверьте, что «Вход в MPass с SafeNet» включён в разделе «USB-токены», и войдите снова."
+          }
+        }
+      }
+    },
+    "token_mpass_authentication_failed": {
+      "localizations": {
+        "ro": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Autentificarea SafeNet a eșuat. Este posibil să fi consumat o încercare de introducere a PIN-ului. Oprește-te și verifică tokenul în SafeNet Authentication Client."
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "SafeNet authentication failed. A PIN attempt may have been used. Stop and check the token in SafeNet Authentication Client."
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ошибка аутентификации SafeNet. Возможно, израсходована одна попытка ввода PIN-кода. Остановитесь и проверьте токен в SafeNet Authentication Client."
+          }
+        }
+      }
+    },
+    "token_mpass_outcome_unknown": {
+      "localizations": {
+        "ro": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Este posibil ca tokenul să fi primit PIN-ul. Oprește-te și verifică tokenul înainte de o altă încercare."
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "The token may have received the PIN. Stop and check the token before another attempt."
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Токен мог получить PIN-код. Остановитесь и проверьте токен перед следующей попыткой."
+          }
+        }
+      }
+    },
+    "token_mpass_invalid_signature": {
+      "localizations": {
+        "ro": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Semnătura SafeNet nu a putut fi verificată. Autentificarea s-a oprit. Verifică tokenul înainte de o altă încercare."
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "The SafeNet signature could not be verified. Sign-in stopped. Check the token before another attempt."
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Не удалось проверить подпись SafeNet. Вход остановлен. Проверьте токен перед следующей попыткой."
           }
         }
       }
@@ -17914,19 +18970,19 @@
         "ro": {
           "stringUnit": {
             "state": "translated",
-            "value": "Folosește clientul ACS pentru CryptoMate64"
+            "value": "Client ACS pentru CryptoMate64"
           }
         },
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Use the ACS client for CryptoMate64"
+            "value": "ACS client for CryptoMate64"
           }
         },
         "ru": {
           "stringUnit": {
             "state": "translated",
-            "value": "Использовать клиент ACS для CryptoMate64"
+            "value": "Клиент ACS для CryptoMate64"
           }
         }
       }
@@ -17936,19 +18992,19 @@
         "ro": {
           "stringUnit": {
             "state": "translated",
-            "value": "Pentru a semna, ai nevoie de un client ACS compatibil deja instalat. Introdu PIN-ul tokenului pentru fiecare document."
+            "value": "Necesită un client ACOS5-64 compatibil de la emitent."
           }
         },
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Signing requires a compatible ACS client already installed on this computer. Enter your token PIN for each document."
+            "value": "Requires a compatible ACOS5-64 client from your issuer."
           }
         },
         "ru": {
           "stringUnit": {
             "state": "translated",
-            "value": "Для подписи на компьютере должен быть установлен совместимый клиент ACS. Вводите PIN-код токена для каждого документа."
+            "value": "Требуется совместимый клиент ACOS5-64 от издателя токена."
           }
         }
       }
@@ -17980,19 +19036,19 @@
         "ro": {
           "stringUnit": {
             "state": "translated",
-            "value": "Introdu PIN-ul de utilizator CryptoMate64 stabilit de emitent. Un PIN greșit consumă o încercare."
+            "value": "Introdu PIN-ul de utilizator CryptoMate64 stabilit de emitent, folosind 4–64 de caractere ASCII imprimabile. Un PIN greșit consumă o încercare."
           }
         },
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Enter the CryptoMate64 user PIN specified by your issuer. An incorrect PIN costs one attempt."
+            "value": "Enter the CryptoMate64 user PIN specified by your issuer, using 4–64 printable ASCII characters. An incorrect PIN costs one attempt."
           }
         },
         "ru": {
           "stringUnit": {
             "state": "translated",
-            "value": "Введите PIN-код пользователя CryptoMate64, указанный вашим поставщиком сертификата. Неверный PIN-код расходует одну попытку."
+            "value": "Введите PIN-код пользователя CryptoMate64, указанный вашим поставщиком сертификата, из 4–64 печатных символов ASCII. Неверный PIN-код расходует одну попытку."
           }
         }
       }
@@ -19834,7 +20890,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Remove saved PIN"
+            "value": "Delete saved PIN"
           }
         },
         "ru": {
@@ -23141,6 +24197,1876 @@
           "stringUnit": {
             "state": "translated",
             "value": "ПИН на этом устройстве"
+          }
+        }
+      }
+    },
+    "settings_cards_tokens": {
+      "localizations": {
+        "ro": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Carduri și tokenuri"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Cards & tokens"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Карты и токены"
+          }
+        }
+      }
+    },
+    "settings_connected": {
+      "localizations": {
+        "ro": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Dispozitive conectate"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Connected devices"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Подключённые устройства"
+          }
+        }
+      }
+    },
+    "settings_connected_hint": {
+      "localizations": {
+        "ro": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Vezi un card sau un token, salvează PIN-ul sau asociază un telefon."
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "View a card or token, save its PIN or pair a phone."
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Просмотрите карту или токен, сохраните PIN-код или подключите телефон."
+          }
+        }
+      }
+    },
+    "settings_saved_ids": {
+      "localizations": {
+        "ro": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Cărți de identitate salvate"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Saved ID cards"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Сохранённые удостоверения"
+          }
+        }
+      }
+    },
+    "settings_add_id": {
+      "localizations": {
+        "ro": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Adaugă o carte de identitate"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Add ID card"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Добавить удостоверение"
+          }
+        }
+      }
+    },
+    "settings_saved_ids_hint": {
+      "localizations": {
+        "ro": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Folosește un cititor sau telefonul pentru a salva o carte de identitate pe acest Mac."
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Use a card reader or your phone to save an ID card on this Mac."
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Используйте считыватель или телефон, чтобы сохранить удостоверение личности на этом Mac."
+          }
+        }
+      }
+    },
+    "settings_insert_id": {
+      "localizations": {
+        "ro": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Introdu cartea de identitate într-un cititor conectat."
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Insert your ID card in a connected card reader."
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Вставьте удостоверение личности в подключённый считыватель."
+          }
+        }
+      }
+    },
+    "settings_usb_detected": {
+      "localizations": {
+        "ro": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Poți folosi un token USB fără să adaugi o carte de identitate."
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "You can use a USB token without adding an ID card."
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "USB-токеном можно пользоваться без добавления удостоверения личности."
+          }
+        }
+      }
+    },
+    "settings_view_token": {
+      "localizations": {
+        "ro": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Vezi tokenul USB"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "View USB token"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Просмотреть USB-токен"
+          }
+        }
+      }
+    },
+    "token_options": {
+      "localizations": {
+        "ro": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Opțiuni pentru token"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Token options"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Параметры токена"
+          }
+        }
+      }
+    },
+    "token_details": {
+      "localizations": {
+        "ro": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Detalii token"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Token details"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Сведения о токене"
+          }
+        }
+      }
+    },
+    "token_reread": {
+      "localizations": {
+        "ro": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Recitește tokenul"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Re-read token"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Повторно считать токен"
+          }
+        }
+      }
+    },
+    "token_help_heading": {
+      "localizations": {
+        "ro": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ajutor pentru token"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Token help"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Помощь по токену"
+          }
+        }
+      }
+    },
+    "token_download_safenet": {
+      "localizations": {
+        "ro": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Descărcări SafeNet · GlobalSign"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "SafeNet downloads · GlobalSign"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Загрузки SafeNet · GlobalSign"
+          }
+        }
+      }
+    },
+    "token_download_cryptomate": {
+      "localizations": {
+        "ro": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Pachetul ACOS5-64 Client Kit · ACS"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "ACOS5-64 Client Kit · ACS"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Комплект ACOS5-64 Client Kit · ACS"
+          }
+        }
+      }
+    },
+    "sidebar_connected_count": {
+      "localizations": {
+        "ro": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Conectate: %lld"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%lld connected"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Подключено: %lld"
+          }
+        }
+      }
+    },
+    "sidebar_source_usb": {
+      "localizations": {
+        "ro": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Cititor sau token USB"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Reader or USB token"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Считыватель или USB-токен"
+          }
+        }
+      }
+    },
+    "sidebar_ready": {
+      "localizations": {
+        "ro": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Gata de semnat"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ready to sign"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Готово к подписи"
+          }
+        }
+      }
+    },
+    "token_pin_scope_native": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Built-in signing"
+          }
+        },
+        "ro": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Semnare integrată"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Встроенное подписание"
+          }
+        }
+      }
+    },
+    "token_pin_scope_client": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Installed client"
+          }
+        },
+        "ro": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Client instalat"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Установленный клиент"
+          }
+        }
+      }
+    },
+    "token_device_options": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Device options"
+          }
+        },
+        "ro": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Opțiuni dispozitiv"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Параметры устройства"
+          }
+        }
+      }
+    },
+    "token_connected_devices_title": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Connected USB tokens"
+          }
+        },
+        "ro": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Tokenuri USB conectate"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Подключённые USB-токены"
+          }
+        }
+      }
+    },
+    "token_connected_devices_empty": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Connect a USB token to see it here."
+          }
+        },
+        "ro": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Conectează un token USB pentru a-l vedea aici."
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Подключите USB-токен, чтобы увидеть его здесь."
+          }
+        }
+      }
+    },
+    "token_pin_not_checked": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Not checked"
+          }
+        },
+        "ro": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Neverificat"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Не проверен"
+          }
+        }
+      }
+    },
+    "token_change_pin": {
+      "localizations": {
+        "ro": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Schimbă PIN-ul tokenului USB"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Change USB token PIN"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Изменить PIN USB-токена"
+          }
+        }
+      }
+    },
+    "pin_new_with_puk_stub": {
+      "localizations": {
+        "ro": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "PIN nou cu PUK — Neimplementat"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "New PIN with PUK — Not implemented"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Новый PIN с PUK — Не реализовано"
+          }
+        }
+      }
+    },
+    "token_save_pin": {
+      "localizations": {
+        "ro": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Salvează PIN-ul"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Save PIN"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Сохранить PIN"
+          }
+        }
+      }
+    },
+    "token_delete_saved_pin": {
+      "localizations": {
+        "ro": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Șterge PIN-ul salvat"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Delete saved PIN"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Удалить сохранённый PIN"
+          }
+        }
+      }
+    },
+    "token_pin_help": {
+      "localizations": {
+        "ro": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ajutor pentru PIN"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "PIN help"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Справка о PIN"
+          }
+        }
+      }
+    },
+    "pin_show": {
+      "localizations": {
+        "ro": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Arată"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Show"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Показать"
+          }
+        }
+      }
+    },
+    "pin_hide": {
+      "localizations": {
+        "ro": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ascunde"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Hide"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Скрыть"
+          }
+        }
+      }
+    },
+    "token_pin_saved": {
+      "localizations": {
+        "ro": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "PIN salvat"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "PIN saved"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "PIN сохранён"
+          }
+        }
+      }
+    },
+    "token_connected": {
+      "localizations": {
+        "ro": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Conectat"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Connected"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Подключён"
+          }
+        }
+      }
+    },
+    "token_connect_to_change": {
+      "localizations": {
+        "ro": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Conectează tokenul ca să-i schimbi PIN-ul"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Connect the token to change its PIN"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Подключите токен, чтобы изменить его PIN"
+          }
+        }
+      }
+    },
+    "token_signature_pin_fixed": {
+      "localizations": {
+        "ro": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "PIN-ul de semnare nu poate fi schimbat aici"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "The signature PIN cannot be changed here"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "PIN подписи нельзя изменить здесь"
+          }
+        }
+      }
+    },
+    "token_attempts_up_to": {
+      "localizations": {
+        "ro": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Până la %lld încercări; tokenul nu spune câte au rămas"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Up to %lld attempts; the token does not say how many are left"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "До %lld попыток; токен не сообщает, сколько осталось"
+          }
+        }
+      }
+    },
+    "token_attempts_low": {
+      "localizations": {
+        "ro": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Au rămas prea puține încercări ca să schimbi PIN-ul în siguranță."
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Too few attempts are left to change the PIN safely."
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Осталось слишком мало попыток, чтобы безопасно изменить PIN."
+          }
+        }
+      }
+    },
+    "token_change_note": {
+      "localizations": {
+        "ro": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Se schimbă pentru toate certificatele de pe acest token care folosesc PIN-ul. PIN-ul este trimis o singură dată."
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Every certificate that uses this PIN on this token changes with it. The PIN is sent once."
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "PIN изменится для всех сертификатов на этом токене, которые его используют. PIN отправляется один раз."
+          }
+        }
+      }
+    },
+    "token_change_current": {
+      "localizations": {
+        "ro": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "PIN actual"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Current PIN"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Текущий PIN"
+          }
+        }
+      }
+    },
+    "token_change_new": {
+      "localizations": {
+        "ro": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "PIN nou"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "New PIN"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Новый PIN"
+          }
+        }
+      }
+    },
+    "token_change_repeat": {
+      "localizations": {
+        "ro": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Repetă PIN-ul nou"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Repeat the new PIN"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Повторите новый PIN"
+          }
+        }
+      }
+    },
+    "pin_rule_length_token": {
+      "localizations": {
+        "ro": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "8–16 cifre"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "8–16 digits"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "8–16 цифр"
+          }
+        }
+      }
+    },
+    "pin_rule_length_card": {
+      "localizations": {
+        "ro": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "8 cifre"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "8 digits"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "8 цифр"
+          }
+        }
+      }
+    },
+    "pin_rule_different": {
+      "localizations": {
+        "ro": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Diferit de PIN-ul actual"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Different from the current PIN"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Отличается от текущего PIN"
+          }
+        }
+      }
+    },
+    "pin_rule_match": {
+      "localizations": {
+        "ro": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "PIN-ul nou este repetat identic"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Both entries of the new PIN match"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Оба ввода нового PIN совпадают"
+          }
+        }
+      }
+    },
+    "pin_rule_met": {
+      "localizations": {
+        "ro": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "îndeplinit"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "met"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "выполнено"
+          }
+        }
+      }
+    },
+    "pin_rule_unmet": {
+      "localizations": {
+        "ro": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "neîndeplinit"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "not met"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "не выполнено"
+          }
+        }
+      }
+    },
+    "token_change_step_card": {
+      "localizations": {
+        "ro": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Se verifică tokenul…"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Checking the token…"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Проверка токена…"
+          }
+        }
+      }
+    },
+    "token_change_step_status": {
+      "localizations": {
+        "ro": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Se citește starea PIN-ului…"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Reading the PIN status…"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Чтение состояния PIN…"
+          }
+        }
+      }
+    },
+    "token_change_step_changing": {
+      "localizations": {
+        "ro": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Se schimbă PIN-ul. Nu scoate tokenul."
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Changing the PIN. Do not remove the token."
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "PIN изменяется. Не извлекайте токен."
+          }
+        }
+      }
+    },
+    "token_change_wrong": {
+      "localizations": {
+        "ro": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "PIN actual greșit. Nu s-a schimbat nimic."
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Wrong current PIN. Nothing was changed."
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Неверный текущий PIN. Ничего не изменено."
+          }
+        }
+      }
+    },
+    "token_change_blocked": {
+      "localizations": {
+        "ro": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "PIN-ul este blocat. Nu s-a schimbat nimic."
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "The PIN is blocked. Nothing was changed."
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "PIN заблокирован. Ничего не изменено."
+          }
+        }
+      }
+    },
+    "token_change_blocked_help": {
+      "localizations": {
+        "ro": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Cere emitentului tokenului să îl deblocheze."
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ask the issuer of the token to unblock it."
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Обратитесь к поставщику токена, чтобы разблокировать его."
+          }
+        }
+      }
+    },
+    "token_change_unknown": {
+      "localizations": {
+        "ro": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Nu se știe dacă PIN-ul s-a schimbat. Oprește-te și verifică tokenul înainte de altă încercare."
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "It is not known whether the PIN changed. Stop and check the token before another attempt."
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Неизвестно, изменился ли PIN. Остановитесь и проверьте токен перед новой попыткой."
+          }
+        }
+      }
+    },
+    "token_change_postcheck": {
+      "localizations": {
+        "ro": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Tokenul nu a răspuns la verificarea finală, dar a confirmat schimbarea."
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "The token confirmed the change but did not answer the final check."
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Токен подтвердил изменение, но не ответил на последнюю проверку."
+          }
+        }
+      }
+    },
+    "token_change_refused": {
+      "localizations": {
+        "ro": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Tokenul nu a acceptat PIN-ul nou. Nu s-a schimbat nimic."
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "The token did not accept the new PIN. Nothing was changed."
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Токен не принял новый PIN. Ничего не изменено."
+          }
+        }
+      }
+    },
+    "token_change_not_sent": {
+      "localizations": {
+        "ro": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "PIN-ul nu a fost trimis și nu s-a schimbat nimic."
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "The PIN was not sent and nothing was changed."
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "PIN не отправлен, ничего не изменено."
+          }
+        }
+      }
+    },
+    "token_change_other_token": {
+      "localizations": {
+        "ro": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Reconectează același token și încearcă din nou."
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Connect the same token and try again."
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Подключите тот же токен и повторите попытку."
+          }
+        }
+      }
+    },
+    "token_change_status_unreadable": {
+      "localizations": {
+        "ro": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Tokenul nu a răspuns. Reconectează-l și încearcă din nou."
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "The token did not answer. Reconnect it and try again."
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Токен не ответил. Подключите его снова и повторите попытку."
+          }
+        }
+      }
+    },
+    "token_change_unsupported": {
+      "localizations": {
+        "ro": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Acest model de token nu permite schimbarea PIN-ului aici."
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "The PIN of this token model cannot be changed here."
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "PIN этой модели токена нельзя изменить здесь."
+          }
+        }
+      }
+    },
+    "token_change_check_fields": {
+      "localizations": {
+        "ro": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Verifică PIN-urile introduse."
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Check the PINs you entered."
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Проверьте введённые PIN."
+          }
+        }
+      }
+    },
+    "token_change_removal_failed": {
+      "localizations": {
+        "ro": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "PIN-ul salvat nu a putut fi șters de pe acest dispozitiv."
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "The saved PIN could not be deleted from this device."
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Не удалось удалить сохранённый PIN с этого устройства."
+          }
+        }
+      }
+    },
+    "token_change_saved_removed": {
+      "localizations": {
+        "ro": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "PIN-ul salvat anterior a fost șters de pe acest dispozitiv."
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "The previously saved PIN was deleted from this device."
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ранее сохранённый PIN удалён с этого устройства."
+          }
+        }
+      }
+    },
+    "token_change_save_new": {
+      "localizations": {
+        "ro": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Salvează PIN-ul nou pe acest dispozitiv"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Save the new PIN on this device"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Сохранить новый PIN на этом устройстве"
+          }
+        }
+      }
+    },
+    "token_change_new_saved": {
+      "localizations": {
+        "ro": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "PIN-ul nou este salvat pe acest dispozitiv."
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "The new PIN is saved on this device."
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Новый PIN сохранён на этом устройстве."
+          }
+        }
+      }
+    },
+    "pin_storage_line": {
+      "localizations": {
+        "ro": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Rămâne doar pe acest dispozitiv, protejat de Face ID, Touch ID sau parola dispozitivului."
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Stays only on this device, protected by Face ID, Touch ID or the device password."
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Хранится только на этом устройстве под защитой Face ID, Touch ID или пароля устройства."
+          }
+        }
+      }
+    },
+    "token_details_disclosure": {
+      "localizations": {
+        "ro": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Detalii"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Details"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Подробности"
+          }
+        }
+      }
+    },
+    "computer_token_ready": {
+      "localizations": {
+        "ro": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Pregătit pentru %@"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ready for %@"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Готов для %@"
+          }
+        }
+      }
+    },
+    "computer_token_ready_any": {
+      "localizations": {
+        "ro": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Pregătit pentru computer"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ready for the computer"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Готов для компьютера"
+          }
+        }
+      }
+    },
+    "computer_token_section": {
+      "localizations": {
+        "ro": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Token USB folosit"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "USB token used"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Используемый USB-токен"
+          }
+        }
+      }
+    },
+    "computer_token_use": {
+      "localizations": {
+        "ro": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Folosește acest token"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Use this token"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Использовать этот токен"
+          }
+        }
+      }
+    },
+    "token_change_pin_detail": {
+      "localizations": {
+        "ro": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Schimbă PIN-ul din interiorul tokenului."
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Changes the PIN inside the token."
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Меняет PIN в самом токене."
+          }
+        }
+      }
+    },
+    "saved_pin_change": {
+      "localizations": {
+        "ro": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Schimbă PIN-ul salvat"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Change saved PIN"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Изменить сохранённый PIN"
+          }
+        }
+      }
+    },
+    "saved_pin_change_detail": {
+      "localizations": {
+        "ro": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Înlocuiește doar PIN-ul păstrat pe acest dispozitiv."
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Replaces only the PIN kept on this device."
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Заменяет только PIN, сохранённый на этом устройстве."
+          }
+        }
+      }
+    },
+    "file_signatures_existing": {
+      "localizations": {
+        "ro": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Semnat deja"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Already signed"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Уже подписано"
+          }
+        }
+      }
+    },
+    "file_signed_by_you": {
+      "localizations": {
+        "ro": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ai semnat deja acest document."
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "You have already signed this document."
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Вы уже подписали этот документ."
+          }
+        }
+      }
+    },
+    "file_signatures_all": {
+      "localizations": {
+        "ro": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Arată toate semnăturile (%lld)"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Show all signatures (%lld)"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Показать все подписи (%lld)"
+          }
+        }
+      }
+    },
+    "timestamp_failed": {
+      "localizations": {
+        "ro": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Nu am primit marca temporală. Verifică conexiunea la internet și semnează din nou."
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "No timestamp was received. Check your internet connection and sign again."
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Метка времени не получена. Проверьте подключение к интернету и подпишите ещё раз."
+          }
+        }
+      }
+    },
+    "offline_help_action": {
+      "localizations": {
+        "ro": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Semnare fără internet"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Signing without internet"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Подпись без интернета"
+          }
+        }
+      }
+    },
+    "offline_help_title": {
+      "localizations": {
+        "ro": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "De ce este nevoie de internet"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Why internet is needed"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Зачем нужен интернет"
+          }
+        }
+      }
+    },
+    "offline_help_why": {
+      "localizations": {
+        "ro": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "O semnătură PDF primește data și ora de la serviciul de marcă temporală al statului, prin internet. Fără această marcă, msign.gov.md arată semnătura ca nevalidă, așa că eSemnBun nu salvează un PDF fără ea."
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "A PDF signature gets its date and time from the state timestamp service, over the internet. Without that timestamp, msign.gov.md shows the signature as invalid, so eSemnBun does not save a PDF without it."
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Подпись PDF получает дату и время от государственной службы меток времени через интернет. Без этой метки msign.gov.md показывает подпись как недействительную, поэтому eSemnBun не сохраняет PDF без неё."
+          }
+        }
+      }
+    },
+    "offline_help_how": {
+      "localizations": {
+        "ro": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Fără internet, alege pentru fișier formatul „Semnătură XML”. Semnătura se salvează într-un fișier .xml separat, fără oră confirmată. Trimite-l împreună cu documentul original și întreabă destinatarul dacă îl acceptă."
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Without internet, choose the “XML signature” format for the file. The signature is saved in a separate .xml file, without a confirmed time. Send it together with the original document, and ask the recipient whether they accept it."
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Без интернета выберите для файла формат «Подпись XML». Подпись сохраняется в отдельном файле .xml без подтверждённого времени. Отправьте его вместе с исходным документом и уточните у получателя, принимает ли он такую подпись."
+          }
+        }
+      }
+    },
+    "browser_service_off_title": {
+      "localizations": {
+        "ro": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Conexiunea cu browserul este oprită"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "The browser connection is off"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Подключение браузера отключено"
+          }
+        }
+      }
+    },
+    "browser_service_off_body": {
+      "localizations": {
+        "ro": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Site-uri precum msign.gov.md nu găsesc cardul sau tokenul până nu o pornești."
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Sites such as msign.gov.md cannot find your card or token until you start it."
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Сайты, например msign.gov.md, не найдут карту или токен, пока вы его не запустите."
+          }
+        }
+      }
+    },
+    "browser_start": {
+      "localizations": {
+        "ro": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Pornește"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Start"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Запустить"
           }
         }
       }

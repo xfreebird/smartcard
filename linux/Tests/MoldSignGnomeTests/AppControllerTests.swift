@@ -360,6 +360,7 @@ final class AppControllerTests: GnomeTestCase {
         let observer = h.controller.observe {
             guard let step = h.controller.pinChangeStep, step != steps.last else { return }
             steps.append(step)
+            XCTAssertEqual(h.controller.signStatusLight.text, L10n.text(.ui_changing_pin))
             rendered.signal()
         }
         h.controller.changeCardPIN(for: target, current: current, new: new) { outcome = $0 }
@@ -564,7 +565,8 @@ final class AppControllerTests: GnomeTestCase {
         XCTAssertFalse(service.cryptoMateClientEnabled)
         for json in ["{}", #"{"experimentalTokensEnabled":false,"safeNetClientEnabled":true,"cryptoMateClientEnabled":true}"#] {
             let settings = try JSONDecoder().decode(AppSettings.self, from: Data(json.utf8))
-            XCTAssertTrue(settings.experimentalTokensEnabled)
+            XCTAssertEqual(settings.experimentalTokensEnabled, json == "{}")
+            XCTAssertEqual(settings.nativeTokensEnabled, json == "{}")
             XCTAssertFalse(settings.safeNetClientEnabled)
             XCTAssertFalse(settings.cryptoMateClientEnabled)
         }
@@ -656,6 +658,7 @@ final class AppControllerTests: GnomeTestCase {
     private func checkRevokedPrompt(_ h: ControllerHarness, type: PinRequest.TokenPIN) throws {
         h.controller.addFiles([try pdf().path])
         h.controller.signAll()
+        XCTAssertTrue(h.settle(until: { !h.pinRequests.isEmpty }))
         let prompt = try XCTUnwrap(h.pinRequests.first)
         XCTAssertEqual(prompt.request.tokenPIN, type)
         let toggle = type == .cryptoMateClient ? h.controller.setCryptoMateClientEnabled : h.controller.setSafeNetClientEnabled
@@ -683,6 +686,7 @@ final class AppControllerTests: GnomeTestCase {
         h.signer.failures["contract.pdf"] = CardError.signFailed(failure)
         h.controller.addFiles([try pdf().path])
         h.controller.signAll()
+        XCTAssertTrue(h.settle(until: { !h.pinRequests.isEmpty }))
         try XCTUnwrap(h.pinRequests.first).answer(PinEntry(pin: "sample C#9", remember: true))
         XCTAssertTrue(h.settle(until: { !h.controller.isSigning }, timeout: 3))
         XCTAssertEqual(h.signer.signed.count, 1)
@@ -690,7 +694,8 @@ final class AppControllerTests: GnomeTestCase {
         XCTAssertEqual(h.controller.lastError?.message, L10n.text(message))
         XCTAssertEqual(h.controller.lastError?.recovery, "")
         XCTAssertNil(h.controller.lastAttemptsLeft)
-        XCTAssertTrue(h.vault.saves.isEmpty && h.vault.deleted.isEmpty)
+        XCTAssertTrue(h.vault.saves.isEmpty)
+        XCTAssertEqual(h.vault.deleted, [try XCTUnwrap(h.controller.certificate?.linuxPINCredentialID)])
     }
 
     private func tokenHarness(_ cert: SigningService.CertificateSummary = Fixtures.certificate(sha1: "token", isEPass2003: true)) -> ControllerHarness {
@@ -704,12 +709,12 @@ final class AppControllerTests: GnomeTestCase {
         return h
     }
 
-    func testEPass2003RequiresManualPINAndStopsBatchOnUnknownResult() throws {
+    func testEPass2003OffersPINStorageAndStopsBatchOnUnknownResult() throws {
         try checkTokenBatch(tokenHarness(), type: .ePass2003, error: "ePass2003 PIN outcome unknown.",
                             firstPIN: "Example A#9", secondPIN: "New A#9")
     }
 
-    func testSafeNetUserPINStopsBatchOnUnknownResultAndNeverUsesVault() throws {
+    func testSafeNetUserPINStopsBatchOnUnknownResultAndClearsOnlyItsAccount() throws {
         try checkTokenBatch(tokenHarness(Fixtures.safeNetChoices[0]), type: .safeNetUser, error: "SafeNet PIN outcome unknown.",
                             firstPIN: "012345678910", secondPIN: "543210")
     }
@@ -717,16 +722,17 @@ final class AppControllerTests: GnomeTestCase {
     private func checkTokenBatch(_ h: ControllerHarness, type: PinRequest.TokenPIN, error: String,
                                  firstPIN: String, secondPIN: String) throws {
         XCTAssertFalse(h.controller.hasStoredPIN)
-        XCTAssertNil(h.controller.pinChangeTarget)
+        XCTAssertEqual(h.controller.pinChangeTarget?.family, h.controller.certificate?.tokenFamily)
         XCTAssertNil(h.controller.signingWallet.selected?.account)
         h.controller.saveCurrentPIN()
         XCTAssertTrue(h.pinRequests.isEmpty)
         h.signer.failures["contract.pdf"] = CardError.signFailed(error)
         h.controller.addFiles([try pdf().path, try pdf("second.pdf").path])
         h.controller.signAll()
+        XCTAssertTrue(h.settle(until: { !h.pinRequests.isEmpty }))
         let prompt = try XCTUnwrap(h.pinRequests.first)
         XCTAssertEqual(prompt.request.tokenPIN, type)
-        XCTAssertFalse(prompt.request.canRemember)
+        XCTAssertTrue(prompt.request.canRemember)
         XCTAssertFalse(prompt.request.accepts("abc"))
         XCTAssertFalse(prompt.request.accepts("Ș12345"))
         XCTAssertFalse(prompt.request.accepts(String(repeating: "x", count: 17)))
@@ -738,20 +744,23 @@ final class AppControllerTests: GnomeTestCase {
         XCTAssertEqual(h.signer.certificates, [try XCTUnwrap(h.controller.certificate)])
         XCTAssertEqual(h.controller.signItems.count, 2)
         XCTAssertTrue(h.vault.saves.isEmpty)
-        XCTAssertTrue(h.vault.deleted.isEmpty)
+        XCTAssertEqual(h.vault.deleted, [try XCTUnwrap(h.controller.certificate?.savedPINCredentialID)])
+        XCTAssertEqual(h.vault.stored[h.controller.certificate!.sha1Hex], "stale", "An eID-format account never receives a token PIN")
         XCTAssertTrue(h.confirmations.isEmpty)
 
         h.signer.failures.removeAll()
         h.controller.signAll()
-        XCTAssertEqual(h.pinRequests.count, 2)
+        XCTAssertTrue(h.settle(until: { h.pinRequests.count == 2 }))
         try XCTUnwrap(h.pinRequests.last).answer(PinEntry(pin: secondPIN, remember: true))
         XCTAssertTrue(h.settle(until: { !h.controller.isSigning }, timeout: 3))
         XCTAssertEqual(h.signer.signed.map(\.pin), [firstPIN, secondPIN, secondPIN])
-        XCTAssertTrue(h.vault.saves.isEmpty)
+        XCTAssertEqual(h.vault.saves.map(\.certID), [try XCTUnwrap(h.controller.certificate?.savedPINCredentialID)])
+        XCTAssertTrue(h.controller.hasStoredPIN)
+        XCTAssertEqual(h.controller.identityCards.tokenPINs.count, 1)
         XCTAssertTrue(h.controller.identityCards.index.cards.isEmpty)
     }
 
-    func testEPass2003BridgeNeedsNativePINAndDoesNotDeleteKeyringItems() throws {
+    func testEPass2003BridgeNeedsLocalConsentAndClearsOnlyTheTokenAccount() throws {
         try checkTokenBridge(tokenHarness(), type: .ePass2003, input: "Test#A")
     }
 
@@ -814,6 +823,7 @@ final class AppControllerTests: GnomeTestCase {
         XCTAssertFalse(consent.request.usesPagePIN)
         XCTAssertFalse(consent.request.hasStoredPIN)
         consent.answer(.signAndTrust)
+        XCTAssertTrue(h.settle(until: { !h.pinRequests.isEmpty }))
         let prompt = try XCTUnwrap(h.pinRequests.first)
         XCTAssertEqual(prompt.request.tokenPIN, type)
         XCTAssertTrue(prompt.request.fromBrowser)
@@ -822,12 +832,15 @@ final class AppControllerTests: GnomeTestCase {
         XCTAssertEqual(pin, input)
         XCTAssertEqual(certificate, h.controller.certificate?.sha1Hex)
         h.bridge.onSignResult?(request, CardError.wrongPIN(remaining: 2))
-        XCTAssertTrue(h.vault.deleted.isEmpty)
+        if let credentialID = token.linuxPINCredentialID {
+            XCTAssertTrue(h.settle(until: { h.vault.deleted.contains(credentialID) }))
+            XCTAssertEqual(h.vault.deleted, [credentialID])
+        } else { XCTAssertTrue(h.vault.deleted.isEmpty) }
         decision = nil
         h.bridge.authorize?(request) { decision = $0 }
         XCTAssertEqual(h.consents.count, 2, "The same origin needs fresh consent for every token request")
         try XCTUnwrap(h.consents.last).answer(.signAndTrust)
-        XCTAssertEqual(h.pinRequests.count, 2)
+        XCTAssertTrue(h.settle(until: { h.pinRequests.count == 2 }))
         try XCTUnwrap(h.pinRequests.last).answer(nil)
         guard case .deny? = decision else { return XCTFail("Cancelled") }
         decision = nil
@@ -848,7 +861,7 @@ final class AppControllerTests: GnomeTestCase {
         XCTAssertEqual(h.consents.count, 4, "An eID trust window must never carry over to the token")
         h.consents.last?.answer(.deny)
         guard case .deny? = decision else { return XCTFail("Trusted origin still needs consent") }
-        XCTAssertEqual(h.pinRequests.count, 2)
+        XCTAssertTrue(h.settle(until: { h.pinRequests.count == 2 }))
     }
 
     func testEPass2003MultipleCertificatesRequireSelectionAndKeepExactDERUntilRemoval() throws {
@@ -876,8 +889,9 @@ final class AppControllerTests: GnomeTestCase {
         XCTAssertTrue(h.controller.canSign)
         h.controller.signAll()
         h.controller.selectCertificate(choices[0].der, on: card.key)
+        XCTAssertTrue(h.settle(until: { !h.pinRequests.isEmpty }))
         let prompt = try XCTUnwrap(h.pinRequests.first)
-        XCTAssertTrue(prompt.request.purpose.contains(choices[1].der.sha256().hexString.prefix(16)))
+        XCTAssertEqual(prompt.request.certificateFingerprint?.lowercased(), choices[1].der.sha256().hexString.lowercased())
         prompt.answer(PinEntry(pin: "Test#A", remember: false))
         XCTAssertTrue(h.settle(until: { !h.controller.isSigning }, timeout: 3))
         XCTAssertEqual(h.signer.certificates, [choices[1]])
@@ -952,10 +966,11 @@ final class AppControllerTests: GnomeTestCase {
         XCTAssertTrue(h.consents.isEmpty)
         h.bridge.authorize?(request) { decision = $0 }
         let consent = try XCTUnwrap(h.consents.first)
-        XCTAssertTrue(consent.request.holder.contains(choices[1].der.sha256().hexString.prefix(16)))
+        XCTAssertEqual(consent.request.request.tokenCertificateDER, choices[1].der, "The prompt shows its fingerprint")
         consent.answer(.sign)
+        XCTAssertTrue(h.settle(until: { !h.pinRequests.isEmpty }))
         let prompt = try XCTUnwrap(h.pinRequests.first)
-        XCTAssertTrue(prompt.request.purpose.contains(choices[1].der.sha256().hexString.prefix(16)))
+        XCTAssertEqual(prompt.request.certificateFingerprint?.lowercased(), choices[1].der.sha256().hexString.lowercased())
         XCTAssertEqual(prompt.request.tokenPIN, PinRequest.TokenPIN(choices[1]))
         prompt.answer(PinEntry(pin: input, remember: false))
         guard case .allow(_, let sha, nil)? = decision else { return XCTFail("Expected native approval") }
@@ -965,6 +980,7 @@ final class AppControllerTests: GnomeTestCase {
         decision = nil
         h.bridge.authorize?(request) { decision = $0 }
         try XCTUnwrap(h.consents.last).answer(.sign)
+        XCTAssertTrue(h.settle(until: { h.pinRequests.count == 2 }))
         h.insert(1, generation: 2)
         try XCTUnwrap(h.pinRequests.last).answer(PinEntry(pin: input, remember: false))
         guard case .deny? = decision else { return XCTFail("Changed insertion invalidates consent") }
@@ -1002,6 +1018,7 @@ final class AppControllerTests: GnomeTestCase {
         h.controller.remove(try XCTUnwrap(h.controller.signItems.last).id)
         XCTAssertTrue(h.controller.canSign)
         h.controller.signAll()
+        XCTAssertTrue(h.settle(until: { !h.pinRequests.isEmpty }))
         let prompt = try XCTUnwrap(h.pinRequests.first)
         XCTAssertEqual(prompt.request.tokenPIN, type)
         prompt.answer(PinEntry(pin: "0123", remember: true))
@@ -1009,9 +1026,19 @@ final class AppControllerTests: GnomeTestCase {
         XCTAssertEqual(h.signer.certificates, [cert])
         h.controller.addFiles([try pdf("next.pdf").path])
         h.controller.signAll()
-        XCTAssertEqual(h.pinRequests.count, 2)
-        try XCTUnwrap(h.pinRequests.last).answer(nil)
-        XCTAssertTrue(h.vault.saves.isEmpty && h.vault.deleted.isEmpty)
+        if cert.supportsLinuxSavedPIN {
+            XCTAssertTrue(h.settle(until: { h.confirmations.count == 1 }))
+            XCTAssertEqual(h.pinRequests.count, 1)
+            if cert.isIDPrime { XCTAssertTrue(h.confirmations[0].body.contains(L10n.text(.token_safenet_signature_pin_hint))) }
+            h.confirmations[0].answer(false)
+            XCTAssertEqual(h.vault.saves.map(\.certID), [try XCTUnwrap(cert.linuxPINCredentialID)])
+            XCTAssertTrue(h.vault.deleted.isEmpty)
+        } else {
+            XCTAssertEqual(h.pinRequests.count, 2)
+            try XCTUnwrap(h.pinRequests.last).answer(nil)
+            XCTAssertTrue(h.vault.saves.isEmpty && h.vault.deleted.isEmpty)
+        }
+        XCTAssertEqual(h.signer.certificates, [cert], "A second operation needs its own approval")
         XCTAssertTrue(h.controller.identityCards.index.cards.isEmpty)
     }
 
@@ -1043,13 +1070,14 @@ final class AppControllerTests: GnomeTestCase {
                                   authorized: { true }, willSign: { started = true }, completion: { result = $0 })
         try XCTUnwrap(h.stamps.first).answer(.proceed(nil))
         let approval = try XCTUnwrap(h.approvals.first)
-        XCTAssertTrue(approval.body.contains(choices[1].der.sha256().hexString))
-        XCTAssertTrue(approval.body.contains(card.certificateLabel(choices[1])))
+        XCTAssertTrue(approval.body.contains(Format.fingerprint(choices[1].der.sha256().hexString)))
+        XCTAssertTrue(approval.body.contains(card.approvalIdentity(choices[1])))
         approval.answer(true)
+        XCTAssertTrue(h.settle(until: { !h.pinRequests.isEmpty }))
         let prompt = try XCTUnwrap(h.pinRequests.first)
         XCTAssertEqual(prompt.request.tokenPIN, type)
-        XCTAssertTrue(prompt.request.purpose.contains(choices[1].der.sha256().hexString.prefix(16)))
-        XCTAssertFalse(prompt.request.canRemember)
+        XCTAssertEqual(prompt.request.certificateFingerprint?.lowercased(), choices[1].der.sha256().hexString.lowercased())
+        XCTAssertTrue(prompt.request.canRemember)
         prompt.answer(nil)
         XCTAssertFalse(started)
         guard case .failure? = result else { return XCTFail("Cancelled PIN must cancel the request") }

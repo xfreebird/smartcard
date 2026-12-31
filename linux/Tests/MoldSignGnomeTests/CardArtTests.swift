@@ -69,6 +69,12 @@ final class CardArtTests: GnomeTestCase {
         }
     }
 
+    func testTokenIdentityKeepsOrganizationOnItsOwnLine() {
+        XCTAssertEqual(CardItemContent.tokenIdentity(holder: "Test User", organization: nil), "Test User")
+        XCTAssertEqual(CardItemContent.tokenIdentity(holder: "Test\nUser", organization: "Example\r\nCompany"),
+                       "Test User\nExample Company")
+    }
+
     func testEPass2003UsesTokenArtworkAndAccessibleName() {
         XCTAssertNotNil(CardArt.USBToken.ePass2003.illustration)
         let certificate = Fixtures.certificate(sha1: "token", isEPass2003: true)

@@ -111,6 +111,9 @@ internal class BacSession private constructor(
             var data = ByteArray(0)
             // GET RESPONSE continues a split short APDU. Do not repeat the command.
             repeat(4) {
+                documentStep(TravelDocumentFailure.APPLICATION_UNAVAILABLE) {
+                    TokenRecognizer.requireEid(transport.answerToReset())
+                }
                 val raw = documentStep(TravelDocumentFailure.CONNECTION_LOST) { transport.transmit(next) }
                 if (raw.size !in 2..(258 - data.size)) throw TravelDocumentException(TravelDocumentFailure.INVALID_RESPONSE)
                 val response = ApduResponse.parse(raw)

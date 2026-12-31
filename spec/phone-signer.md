@@ -118,7 +118,7 @@ fields are ignored; an unknown `type` ends the link. Lengths of names are counte
 | `type` | Direction | Fields |
 |---|---|---|
 | `hello` | computer → phone | `name` (1…200), `version` (this contract: 1) |
-| `identity` | phone → computer | `name` (1…200), `certificate` (DER, absent when the phone has no card chosen), optional `supportsPreview` (boolean, default false) |
+| `identity` | phone → computer | `name` (1…200), `certificate` (DER, absent when the phone has no card chosen), optional `supportsPreview` (boolean, default false), optional `token` (the USB token that holds the certificate: `epass2003` or `idprime`, the identifiers of `spec/tokens/token-families.json`; absent for an identity card) |
 | `previewRequest` | computer → phone | `id` (1…64 bytes), `certificateSHA256` (64 lowercase hex) |
 | `previewChunk` | phone → computer | `id`, `certificateSHA256`, `offset`, `total`, `chunk` (base64) |
 | `pair` | computer → phone, pairing links only, first message | `name` |
@@ -127,7 +127,7 @@ fields are ignored; an unknown `type` ends the link. Lengths of names are counte
 | `sign` | computer → phone | `id`, `batch` (1…64 bytes each), `index`, `documents` (1…50 names, each 1…64), `origin` (optional, ≤ 200), `certificateSHA256` (64 lowercase hex), `digestInfo` |
 | `progress` | phone → computer | `id`, `stage`: `waitingForApproval`, `waitingForCard`, `signing` |
 | `signature` | phone → computer | `id`, `signature`, `certificate` (DER of the card that signed) |
-| `failure` | phone → computer | `id`, `code`, `attemptsLeft` (with `wrongPIN`) |
+| `failure` | phone → computer | `id`, `code`, `attemptsLeft` (with `wrongPIN`, left out when the token names no count) |
 | `cancel` | computer → phone | `id` |
 
 `documents` lists the display names of the whole batch and is identical in each of its requests; `index`
@@ -144,9 +144,17 @@ code reads as `cardError`.
 The phone sends `identity` in answer to `hello` and again, unasked, whenever its owner switches to another
 card or to none; the computer replaces what it knew.
 
+`token` says what the computer draws: the token's picture and product, never an identity card. It decides
+nothing else, and the certificate still names the signer. A computer keeps it with the cached certificate, so the
+same device is shown while the phone is away. Without it (an identity card, or a phone from before this field) and
+for a family the computer does not know, the certificate is shown as an identity card. For a token the phone sends
+`supportsPreview` as absent, and a computer offers no document details, never lists the certificate among the saved
+cards, and does not ask the owner to hold a card to the phone.
+
 ### 4.1 Optional saved card preview
 
 The Swift implementation supports this extension on the paired, encrypted session after `hello`.
+
 The phone sets `supportsPreview: true` in each `identity` only when the app handles preview requests.
 The flag says nothing about whether the owner saved any cards. Older computers ignore the field.
 A computer receiving a missing or false flag sends no preview messages, so existing phones can
@@ -184,6 +192,8 @@ continue signing unchanged. Pairing, reconnection, browser and agent requests ne
 
 1. Accept `digestInfo` only in these exact forms: SHA-256 (`3031300D060960864801650304020105000420` ‖ 32
    bytes) or SHA-1 (`3021300906052B0E03021A05000414` ‖ 20 bytes; the portal asks for it in XAdES).
+   A SafeNet token signs SHA-256, and SHA-1 only for one document from exactly `https://mpass.gov.md`
+   with its user-PIN key.
    Anything else, including a bare hash or a raw RSA block, is `invalidRequest` before the owner is asked.
 2. Refuse a request whose `certificateSHA256` is not the card the phone currently signs with
    (`cardChanged`), before the owner is asked.
@@ -225,7 +235,7 @@ While the owner has chosen the phone, the computer's browser bridge (docs/04) si
    card, kept by `keep_pin_session=1`, used within 5 minutes). One approval and one PIN entry on the phone
    then serve the page's batch, as one consent and one PIN do on the computer. The approval names the
    first document; unnamed content is named by its format (`XAdES-T`).
-5. XAdES honours the digest the page asks for (the portal: SHA-1, phone rule 1); PAdES stays SHA-256.
+5. XAdES honours the digest the page asks for (the portal: SHA-1, phone rule 1; a SafeNet token: only the MPass login); PAdES stays SHA-256.
 6. A failure reported by the phone says nothing about a PIN saved on the computer for the same card: the
    computer keeps it.
 
@@ -278,7 +288,9 @@ docs/15) is signed by the phone's card (PS-13):
   either a computer is paired or a pairing code was just accepted. The computer is the central and scans
   only while its owner has chosen the phone as the card source, or a pairing code is on screen.
 * The service identifier is the same for every phone, so an advertisement says "eSemnBun is open" and
-  nothing about whose phone it is. Bluetooth pairing/bonding is not used.
+  nothing about whose phone it is. Bluetooth pairing/bonding is not used, and a computer must not read other
+  attributes of the phone: an iPhone's battery level, for one, is refused without a system pairing, and a
+  Bluetooth stack that then starts one on its own ends the link (PLAN.md LNX-19).
 * Framed records (§2) are cut to the negotiated packet size: one ATT write per piece toward the phone,
   one notification per piece toward the computer. The bytes of one direction form one stream. A piece is
   never longer than 512 bytes, the largest attribute value: a 517-byte packet has room for 514, but a
@@ -320,7 +332,7 @@ docs/15) is signed by the phone's card (PS-13):
 |---|---|---|---|
 | Computer | macOS | Swift core + `apple/Apps/macOS/PhoneSigner` | CoreBluetooth central |
 | Computer | Windows | C# port `MoldSign.Core/PhoneSigner` (PS-10) | WinRT `BluetoothLEAdvertisementWatcher` + GATT |
-| Computer | Linux (GNOME) | Swift core, OpenSSL backend (PS-12) | BlueZ over the system D-Bus |
+| Computer | Linux (GNOME) | Swift core, OpenSSL backend (PS-12) | BlueZ over the system D-Bus for discovery, the app's own attribute-protocol socket for the link |
 | Phone | iOS | Swift core + `apple/Apps/Shared/Services/PhoneSigner` | CoreBluetooth peripheral |
 | Phone | Android | Kotlin port `md.moldsign.core.phonesigner` + `md.moldsign.app.phonesigner` (PS-09) | `BluetoothGattServer` + LE advertiser |
 

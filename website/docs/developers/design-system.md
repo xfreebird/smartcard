@@ -91,7 +91,7 @@ On phones, keep the signing method and primary action at stable positions. NFC s
 
 When adding a card, use one progress indicator for the current operation. Let users review the scan and save or close it. Keep copy, photo export and PIN setup on the saved card. A saved portrait is optional and the signer can proceed without one.
 
-Group saved cards and the default signing method with signing settings. The mobile browser uses the same default. Group stamp artwork and appearance together, and put experimental token recognition with diagnostics. Use dismissible sheets or dialogs for a focused task such as card details or signing help. Desktop Settings follows each platform’s navigation conventions. File protection belongs in Documents, while Sign and Verify retain their file-selection and desktop drop areas.
+Group saved cards, connected devices and USB token management under Cards and devices. Keep the stable native USB switch, saved token PINs and experimental installed-client controls in separate sections of the USB tokens page. The mobile browser uses the same default signing method as Sign. Group stamp artwork and appearance together; Diagnostics contains device reports and logging. Use dismissible sheets or dialogs for a focused task such as card details or signing help. Desktop Settings follows each platform’s navigation conventions. File protection belongs in Documents, while Sign and Verify retain their file-selection and desktop drop areas.
 
 ### Desktop MCP
 
