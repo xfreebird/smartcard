@@ -12,6 +12,7 @@
 - The macOS download is notarized and stapled. Both Android packages carry the upload certificate, version 0.2.28 and code 1793624714.
 - The six Linux files need the same system versions as 0.2.27: GLIBC 2.38, GLIBCXX 3.4.30, GNOME 51 for Flatpak. The Flatpak additionally asks for Bluetooth, used for a phone as the card.
 - The Chocolatey package holds the same signed program as the release ZIP, and the checksum file covers every other release file.
+- After publication, both Windows 7 installers passed on a Windows 7 SP1 x64 test VM: installing 0.2.27, upgrading to 0.2.28, repair, refusal to go back to 0.2.27, and removal that keeps user data. The x64 app then opened. The VM had no network, card reader or token.
 
 No installer was run on a physical Windows 7 or 8 computer after the final signing, and no card or PIN operation was part of the release work.
 

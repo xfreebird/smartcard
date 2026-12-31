@@ -3399,3 +3399,4 @@ Screens follow [spec/token-pin-change.md](spec/token-pin-change.md) "App screens
 
 - Published [0.2.28](https://github.com/xfreebird/smartcard/releases/tag/v0.2.28) from `d1562d8b` with 14 signed or verified downloads, and regenerated the command-line packages. The website and the desktop update notices move to 0.2.28.
 - Submitted to the App Store (iOS and macOS, replacing the waiting macOS 0.2.27), Google Play production, Huawei (after the owner cancelled the 0.2.27 review) and the Microsoft Store. Evidence, checksums and limits: [release report](docs/reports/release-0.2.28-2026-12-31.md).
+- The published Windows 7 installers (x64 and x86) passed install, upgrade from 0.2.27, repair, downgrade refusal and removal on the Windows 7 SP1 x64 test VM. Card and token use with the final signed files on a physical computer stays unverified.
