@@ -3227,7 +3227,7 @@ Current 0.2.28 candidate, unpublished. This is a source and acceptance checkpoin
 | Current Mac test build | Available |
 | Current legacy Windows x86/x64 builds | Build successfully |
 | Final cross-platform validation and CI | Incomplete |
-| 0.2.28 release | On hold |
+| 0.2.28 release | Authorized by the owner on 31 December 2026 |
 
 Remaining work before release
 
@@ -3388,3 +3388,9 @@ Screens follow [spec/token-pin-change.md](spec/token-pin-change.md) "App screens
 ### 2026-12-31 · Integration guide for developers
 
 - New [integration guide](docs/18-integration-guide.md) with its parts in [docs/integration/](docs/integration/): every connection, the PIN change, the phone, the browser, documents and other entry points, with 26 diagrams rendered locally. Written from the code of the three cores. Outdated statements in docs 01, 02, 03, 05, 06, 09, ePass2003, SafeNet and the token PIN-change contract were corrected on the way. Documentation only, no code changed and no device used.
+
+### 2026-12-31 — Release 0.2.28 authorized
+
+- The owner authorized building and publishing 0.2.28 on every channel and replacing versions that still wait for review. The paused iPad and iPhone screen tests, the `html-minifier-terser` alerts and the older Android test build do not hold it.
+- Release notes in EN/RO/RU now name PDF signing, MPass login and PIN change with ePass2003 and SafeNet tokens, and existing signers shown before signing.
+- App Store status read on 31 December: iOS 0.2.27 is live and macOS 0.2.27 waits for review, so only the macOS review is replaced, after build 228 is processed.

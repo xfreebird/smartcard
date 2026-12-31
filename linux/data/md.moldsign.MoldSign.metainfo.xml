@@ -59,7 +59,7 @@
   <!-- TODO(LNX-14): screenshots (Sign, Verify, Card pages) hosted at a stable URL. -->
   <content_rating type="oars-1.1"/>
   <releases>
-    <release version="0.2.28" date="2026-12-29"><description><p>Native ePass2003 and supported SafeNet eToken profiles, protected PIN saving, clearer USB selection and saved-card navigation.</p></description></release>
+    <release version="0.2.28" date="2026-12-31"><description><p>ePass2003 and supported SafeNet eToken profiles for signing, MPass login and PIN change, existing PDF signers before signing, and reliable pairing with a phone.</p></description></release>
     <release version="0.2.27" date="2026-12-28"><description><p>Experimental ePass2003 COS 40 30 18 support, certificate companies and existing PDF signers, with contributions from asimionese.</p></description></release>
     <release version="0.2.26" date="2026-12-28"><description><p>Adds Change card PIN to the matching saved card when its local reader is selected. Clarifies changing the card PIN versus saving or removing a PIN on this computer. Experimental USB tokens are enabled by default, including upgrades.</p></description></release>
     <release version="0.2.25" date="2026-12-27"><description><p>Change the PIN of your eID using a local card reader. Swipe through saved cards on Sign and use clearer NFC guidance. Adds USB token profiles for ePass2003 and SafeNet, with separate PIN prompts and certificate selection. Improves browser signing and document handling.</p></description></release>
