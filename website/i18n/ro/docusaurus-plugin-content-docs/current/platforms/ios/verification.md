@@ -1,32 +1,39 @@
 ---
-title: "Verifică o semnătură — iPhone"
-sidebar_label: "Verifică o semnătură"
-description: "Verifică un PDF sau XML și inspectează semnatarul și certificatul."
-pagination_prev: "platforms/ios/signing"
-pagination_next: "platforms/ios/results"
+title: "Verifică un document semnat — iPhone"
+sidebar_label: "Verifică un document semnat"
+sidebar_position: 6
+description: "Vezi cine a semnat documentul, când și dacă a fost modificat după aceea."
+pagination_prev: "platforms/ios/stamp"
+pagination_next: "platforms/ios/browser"
 ---
 
 import GuideScreenshot from '@site/src/components/GuideScreenshot';
 
-# Verifică o semnătură — iPhone
+# Verifică un document semnat
 
-[Ghidurile platformei](../ios.md) · [Primii pași](./setup.md)
+Vezi cine a semnat documentul, când și dacă a fost modificat după aceea.
 
-Verifică un PDF sau XML și inspectează semnatarul și certificatul.
+<div className="guide-needs">
 
-## Verifică un PDF semnat și certificatul său
+**Ai nevoie de**
 
-Verificarea necesită fișierul, nu cititorul sau PIN-ul. În Verifică, alege PDF-ul ori XML-ul semnat. Extinde fiecare semnătură, apoi certificatul și detaliile tehnice. Verifică toate semnăturile unui document contrasemnat. Rezultatele offline separă integritatea, semnătura criptografică, încrederea în lanțul inclus și marca temporală; nu reprezintă verificarea revocării curente.
+- Fișierul semnat. Nu ai nevoie de card, PIN sau internet
 
-<GuideScreenshot src="/img/guide/iphone/ro/verify-current.png" alt="Ecranul Verifică" steps={[{"text": "Alege un PDF sau un fișier XML semnat pentru verificare.", "x": 50, "y": 86}]} />
+</div>
 
-<GuideScreenshot src="/img/guide/iphone/ro/verify.png" alt="Consultă întâi rezultatul pentru document. Deschide fiecare semnatar pentru a-i examina semnătura." steps={[{"text": "Consultă întâi rezultatul pentru document. Deschide fiecare semnatar pentru a-i examina semnătura.", "x": 32, "y": 26}, {"text": "Folosește Șterge rezultatele din bara de navigare pentru a goli sesiunea de verificare.", "x": 91, "y": 10}]} />
-<GuideScreenshot src="/img/guide/iphone/ro/certificate.png" alt="Deschide Detaliile certificatului pentru a consulta certificatul public al semnatarului, emitentul și amprenta." steps={[{"text": "Deschide Detaliile certificatului pentru a consulta certificatul public al semnatarului, emitentul și amprenta.", "x": 39, "y": 16}]} />
+<GuideScreenshot src="/img/guide/iphone/ro/verify.png" alt="Verifică un document semnat" steps={[{"text": "Deschide Verifică."}, {"text": "Alege documentul semnat."}, {"text": "Citește rezultatul."}, {"text": "Deschide un semnatar ca să vezi detaliile."}]} />
 
-<GuideScreenshot src="/img/guide/iphone/ro/technical.png" alt="Deschide Detalii tehnice sub o semnătură pentru a citi raportul de verificare. Apasă din nou pe rând pentru a-l restrânge." steps={[{"text": "Deschide Detalii tehnice sub o semnătură pentru a citi raportul de verificare. Apasă din nou pe rând pentru a-l restrânge.", "x": 33, "y": 65}]} />
+## Ce înseamnă rezultatul
+| Rezultat | Ce înseamnă | Ce faci |
+| --- | --- | --- |
+| Validă | Semnătura este autentică, iar documentul nu a fost modificat. | Verifică dacă semnatarul este persoana așteptată. |
+| Nevalidă | Documentul a fost modificat după semnare sau semnătura este deteriorată. | Nu te baza pe el. Cere din nou documentul. |
+| Neconfirmată | Semnătura poate fi bună, dar aplicația nu poate confirma emitentul sau are nevoie de fișierul original. | Citește explicația afișată, iar pentru fișiere .xml vezi secțiunea următoare. |
+| Fără semnătură | Fișierul nu are semnătură electronică. O semnătură scanată sau imaginea unei ștampile nu contează. | Cere fișierul semnat. |
 
-## Furnizează originalul pentru XML detașat
+1. Exemplu de document modificat după semnare.
 
-Semnătura XML detașată nu poate confirma amprenta documentului până când originalul nemodificat este disponibil. În rezultatul incomplet, folosește Alege originalele și selectează fișierele corespunzătoare. Așteaptă actualizarea rezultatului. Alegerea altui fișier schimbă dovezile; lipsa originalului nu dovedește singură modificarea.
+## Verifică o semnătură .xml
+Fișierul .xml conține doar semnătura. Când aplicația cere documentul original, alege exact fișierul care a fost semnat, nemodificat.
 
-<GuideScreenshot src="/img/guide/iphone/ro/incomplete.png" alt="Citește ce original lipsește." steps={[{"text": "Citește ce original lipsește.", "x": 45, "y": 29}, {"text": "Alege originalele nemodificate și așteaptă actualizarea verificării.", "x": 46, "y": 44}]} />
+> Verificarea se face fără internet. Ea nu arată dacă certificatul a fost anulat ulterior.

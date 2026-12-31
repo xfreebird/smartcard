@@ -1,25 +1,30 @@
 ---
-title: "Folosește Scurtături și automatizări — iPhone"
-sidebar_label: "Folosește Scurtături și automatizări"
-description: "Folosește Scurtături, Siri, Spotlight și Handoff pentru documentele tale."
+title: "Folosește Scurtături și Siri — iPhone"
+sidebar_label: "Folosește Scurtături și Siri"
+sidebar_position: 13
+description: "Deschide documente, pregătește un PDF sau verifică o semnătură din Scurtături, Siri și Spotlight."
 pagination_prev: "platforms/ios/preferences"
 pagination_next: "platforms/ios/help"
 ---
 
 
+# Folosește Scurtături și Siri
 
-# Folosește Scurtături și automatizări — iPhone
+Deschide documente, pregătește un PDF sau verifică o semnătură din Scurtături, Siri și Spotlight.
 
-[Ghidurile platformei](../ios.md) · [Primii pași](./setup.md)
+<div className="guide-needs">
 
-Folosește Scurtături, Siri, Spotlight și Handoff pentru documentele tale.
+**Ai nevoie de**
 
-## Folosește Scurtături, Siri, Spotlight și Handoff
+- Aplicația Scurtături de la Apple
 
-În aplicația Apple Scurtături, creează o scurtătură, adaugă o acțiune, caută eSemnBun și alege Deschide Documente, Pregătește PDF pentru semnare ori Verifică PDF. Oferă un PDF acțiunilor de pregătire/verificare. Pregătirea deschide aplicația cu PDF-ul în listă; verifici și aprobi semnarea în prim-plan. Verificarea returnează rezultatul offline și deschide detaliile. Limita PDF este 32 MiB. Rulează scurtătura din aplicație ori printr-o expresie Siri disponibilă; Siri nu primește PIN-ul cardului.
+</div>
 
-1. Deschide Scurtături, adaugă o acțiune și caută eSemnBun.
-2. Alege Deschide Documente, Pregătește PDF pentru semnare ori Verifică PDF; oferă un PDF când este cerut.
-3. Rulează scurtătura. Verifică lista pregătită ori rezultatul offline în eSemnBun; semnarea necesită în continuare aprobarea ta.
+1. Deschide **Scurtături**, creează o scurtătură și caută **eSemnBun**.
+2. Adaugă o acțiune: deschiderea documentelor, pregătirea unui PDF pentru semnare sau verificarea unui PDF.
+3. Dă-i un nume. Apoi o poți porni cu Siri.
 
-Pentru căutare, activează Găsește documentele semnate în Siri și Spotlight din Setări, finalizează un PDF/XML semnat deținut de aplicație și caută numele în Spotlight. Indexul opțional expune numele și datele, nu conținutul, PIN-ul ori identitatea certificatului. Schemele sistem Open/Search necesită funcțiile OS/SDK acceptate; sugestiile depind de dispozitiv, limbă și configurare. Cu Handoff activ pe dispozitive Apple compatibile, deschide Documente pe unul și continuă de pe celălalt. Handoff reia navigarea către Documente; nu transferă PDF-ul, PIN-ul sau sesiunea cardului. Verifică disponibilitatea Siri, Spotlight și Handoff în versiunea instalată; capturile arată comenzile aplicației, nu un rezultat real între dispozitive.
+O scurtătură nu semnează niciodată singură. Tu verifici documentul și introduci PIN-ul în aplicație.
+
+## Găsește documentele semnate cu Spotlight
+În **Setări**, activează **Găsește documentele semnate în Siri și Spotlight**. Se folosesc doar numele și datele documentelor, nu și conținutul lor.

@@ -1,55 +1,34 @@
 ---
-title: "Semnează pe site-uri — Telefon Android"
-sidebar_label: "Semnează pe site-uri"
-description: "Conectează un serviciu, verifică cererile și gestionează sesiunile web."
-pagination_prev: "platforms/android/documents"
-pagination_next: "platforms/android/preferences"
+title: "Intră și semnează pe site-uri — Telefon Android"
+sidebar_label: "Intră și semnează pe site-uri"
+sidebar_position: 7
+description: "Folosește cardul sau tokenul cu MPass, MSign, EVO și alte servicii publice."
+pagination_prev: "platforms/android/verification"
+pagination_next: "platforms/android/pin"
 ---
 
 import GuideScreenshot from '@site/src/components/GuideScreenshot';
 
-# Semnează pe site-uri — Telefon Android
+# Intră și semnează pe site-uri
 
-[Ghidurile platformei](../android.md) · [Primii pași](./setup.md)
+Folosește cardul sau tokenul cu MPass, MSign, EVO și alte servicii publice.
 
-Conectează un serviciu, verifică cererile și gestionează sesiunile web.
+<div className="guide-needs">
 
-## Semnează pe un site
+**Ai nevoie de**
 
-Deschide **Browser** și alege o dală salvată (inclusiv MPass) sau introdu adresa site-ului. Alege **În aplicație** sau **Browser extern** înainte de a deschide site-ul. Poți porni sau opri serviciul direct din Browser. Dacă serviciul este oprit, alege **Pornește și deschide** pentru a continua către adresa aleasă. Indicatorul de lângă Marcaje arată metoda activă. Apasă-l pentru a alege NFC sau cititorul. Semnul exclamării indică o problemă cu metoda aleasă. Pentru NFC, citește sau selectează o identitate. Pentru cititor, conectează-l și introdu cardul.
+- Cardul sau tokenul, [pregătit](./setup.md)
+- PIN-ul lui
 
-Folosește doar un serviciu cu adresă și cerere cunoscute. Aplicația este independentă de Guvernul Republicii Moldova; sursele oficiale sunt în Browser și Despre. Aspectul site-urilor poate varia.
+</div>
 
-<GuideScreenshot src="/img/guide/android-phone/ro/browser.png" alt="Semnează pe un site" steps={[{"text": "Apasă pictograma metodei pentru a trece de la NFC la cititor sau invers.", "x": 80, "y": 9}, {"text": "Activează serviciul pentru browser ca să semnezi din alt browser de pe acest dispozitiv.", "x": 92, "y": 15}, {"text": "Alege În aplicație și introdu adresa sau deschide un marcaj.", "x": 24, "y": 28}, {"text": "Pentru a include ștampila la semnarea pe site-uri, deschide Setări → Ștampilă. Verifică site-ul și cardul înainte de aprobare."}]} />
+Deschide site-ul în eSemnBun, ca să poată folosi cardul.
 
-<GuideScreenshot src="/img/guide/android-phone/ro/browser-authentication.png" alt="Pe dispozitivele compatibile, deschide Autentificare pentru a alege NFC sau un cititor de carduri." steps={[{"text": "Alege NFC sau Cititor de carduri. Rândul albastru este selectat.", "x": 14, "y": 37}, {"text": "Alege un card cunoscut și verifică numărul său de serie.", "x": 19, "y": 62}, {"text": "Folosește Citește cardul NFC pentru a identifica alt card. Acest pas nu cere PIN-ul.", "x": 49, "y": 72}]} />
+<GuideScreenshot src="/img/guide/android-phone/ro/browser.png" alt="Intră și semnează pe site-uri" steps={[{"text": "Deschide Browser."}, {"text": "Alege serviciul sau scrie adresa lui."}]} />
 
-Dacă schimbi aici metoda de semnare sau cardul NFC, alegerea se aplică și în **Semnează**. Verifică titularul înainte să aprobi.
+1. Pe site, alege autentificarea sau semnarea cu **semnătura electronică**.
+2. eSemnBun arată cine cere semnătura și ce urmează să fie semnat.
 
-### Salvarea PIN-urilor tokenurilor USB
-
-În aplicațiile candidate de pe platformele acceptate, solicitarea de PIN din aplicație pentru cererile web ePass2003 native oferă salvare opțională când este disponibilă stocarea protejată, ca la semnarea PDF. Fiecare cerere web USB necesită în continuare consimțământ nou și acces protejat la PIN-ul salvat. Aplicația stochează un PIN nou introdus în browser doar după reușita operației corespunzătoare și verificarea semnăturii. Acceptanța dedicată pentru acest flux extins rămâne în așteptare.
-
-## Folosește comenzile browserului și serviciile
-
-Deschide **Browser** și alege o dală salvată (inclusiv MPass) sau introdu adresa site-ului. Pe pagina deschisă, **Marcaje → Salvează această pagină** completează titlul și adresa. Verifică pictograma și salvează. Dacă pagina este deja salvată, alege **Editează acest marcaj**. Din browserul extern, copiază adresa și adaug-o în eSemnBun.
-
-<GuideScreenshot src="/img/guide/android-phone/ro/browser-menu.png" alt="Folosește comenzile browserului și serviciile" steps={[{"text": "Deschide un serviciu salvat din meniul de marcaje.", "x": 19, "y": 59}, {"text": "Închide meniul, introdu o adresă HTTPS completă și atinge Accesează. Folosește Înapoi, Înainte și Reîncarcă; Închide revine la ecranul Browser."}]} />
-
-## Adaugă un marcaj util
-
-Pe pagina deschisă, **Marcaje → Salvează această pagină** completează titlul și adresa. Verifică pictograma și salvează. Dacă pagina este deja salvată, alege **Editează acest marcaj**. Din browserul extern, copiază adresa și adaug-o în eSemnBun.
-
-<GuideScreenshot src="/img/guide/android-phone/ro/bookmark.png" alt="Adaugă un marcaj util" steps={[{"text": "Introdu titlul și adresa serviciului.", "x": 18.8, "y": 37}, {"text": "Alege pictograma, apoi Salvează. Anulează păstrează marcajele existente.", "x": 14.9, "y": 55}]} />
-
-## Editează sau elimină marcaje
-
-**Gestionează marcajele** deschide lista. **Adaugă marcaj** deschide un formular gol. Alege o intrare existentă pentru a o edita. Confirmă ștergerea pentru a o elimina.
-
-<GuideScreenshot src="/img/guide/android-phone/ro/bookmarks.png" alt="Editează sau elimină marcaje" steps={[{"text": "Atinge rândul unui marcaj pentru titlu, adresă sau pictogramă și salvează.", "x": 66, "y": 34}, {"text": "Folosește coșul pentru eliminare sau Adaugă marcaj pentru un marcaj nou. Închide revine la navigare.", "x": 76, "y": 43}]} />
-
-## Resetează sesiunea unui site
-
-Deschide Marcaje → Șterge datele de navigare. Ștergerea cookie-urilor te deconectează. Cookie-urile sau istoricul închid pagina curentă; documentele aplicației rămân salvate.
-
-<GuideScreenshot src="/img/guide/android-phone/ro/browser-data.png" alt="Resetează sesiunea unui site" steps={[{"text": "Selectează cache, cookie-uri și/sau istoricul browserului, după necesitate.", "x": 20.8, "y": 54}, {"text": "Atinge Șterge datele selectate sau Anulează pentru păstrarea sesiunii.", "x": 43.4, "y": 64}]} />
+1. Verifică site-ul.
+2. Verifică documentul.
+3. Continuă doar dacă tu ai pornit acțiunea. Apoi introdu PIN-ul și revino pe site.

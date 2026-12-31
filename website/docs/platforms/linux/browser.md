@@ -1,25 +1,43 @@
 ---
-title: "Sign on websites — Linux"
-sidebar_label: "Sign on websites"
-description: "Connect a service, review requests and manage website sessions."
-pagination_prev: "platforms/linux/documents"
-pagination_next: "platforms/linux/preferences"
+title: "Log in and sign on websites — Linux"
+sidebar_label: "Log in and sign on websites"
+sidebar_position: 7
+description: "Use your card or token with MPass, MSign, EVO and other public services."
+pagination_prev: "platforms/linux/verification"
+pagination_next: "platforms/linux/pin"
 ---
 
 
+# Log in and sign on websites
 
-# Sign on websites — Linux
+Use your card or token with MPass, MSign, EVO and other public services.
 
-[Platform overview](../linux.md) · [Installation and reader setup](./setup.md)
+<div className="guide-needs">
 
-Connect a service, review requests and manage website sessions.
+**You need**
 
-## Use government websites in your own browser
+- Your card or token, [ready](./setup.md)
+- Its PIN
 
-Open **Browser** and choose a saved tile (including MPass) or enter a website address. The site opens in your default browser. To save a site in eSemnBun, copy its address, return to the app and choose **Bookmarks → Add bookmark**. Use **Manage bookmarks** to edit or remove saved sites. In Preferences, enable Browser connection and open the intended supported service on this same Linux machine. Keep eSemnBun running. Check the exact requesting site, document list, card and operation in the consent/PIN dialog before approving. Optional website stamps are configured separately. Enable legacy MoldSign Desktop access only for the client software you intend to use. The packaged HTTPS identity is used automatically; Import replaces it only when deliberately configured. Never bypass a browser certificate warning. If another bridge owns the ports, finish its operation and resolve the conflict before reconnecting. Website consent, keyring retrieval and live portal completion are not demonstrated by these isolated captures.
+</div>
 
-### USB token PIN saving
+You can use the browser inside eSemnBun or your usual one, such as Chrome, Firefox or Edge.
 
-In the candidate apps on supported platforms, the app’s PIN prompt for native ePass2003 browser requests offers optional saving whenever protected storage is available, just as PDF signing does. Each USB website request still needs fresh consent and protected retrieval of a saved PIN. The app stores a newly entered browser PIN only after the matching operation succeeds and its signature is verified. This expanded saving flow in the browser remains pending focused acceptance.
+1. Open **Browser**.
+2. Choose the service, or type its address.
 
-The desktop SafeNet MPass route remains a release-gated candidate. With protected storage available, optional PIN saving uses a separate entry from native PDF PINs and roles, only after a successful operation whose signature eSemnBun verifies. Every sign-in still requires fresh consent and protected retrieval. Compatible SAC remains a separate installation and explicit opt-in. iOS and Android cannot use this desktop integration.
+1. On the website, choose the login or signature with an **electronic signature**.
+2. eSemnBun shows who is asking and what will be signed.
+
+1. Check the website.
+2. Check the document.
+3. Continue only if you started this. Then enter the PIN and return to the website.
+
+## Use your usual browser
+Keep eSemnBun running and check in the settings that the browser connection is on.
+
+| What happens | What to do |
+| --- | --- |
+| The website finds no card | Connect the card, then reload the page. If the browser asks to access your local network, allow it. |
+| Another program uses the connection | Close MoldSign, then try again. |
+| It still does not work | Open the website in the **Browser** page of eSemnBun. |

@@ -1,33 +1,12 @@
 ---
-title: "Understand verification results — Linux"
-sidebar_label: "Understand verification results"
-description: "Distinguish invalid signatures, unconfirmed trust and unsigned files."
-pagination_prev: "platforms/linux/verification"
-pagination_next: "platforms/linux/documents"
+title: "Check a signed document"
+unlisted: true
+pagination_prev: null
+pagination_next: null
 ---
 
-import GuideScreenshot from '@site/src/components/GuideScreenshot';
+import GuideMoved from '@site/src/components/GuideMoved';
 
-# Understand verification results — Linux
+<GuideMoved to="/docs/platforms/linux/verification/" />
 
-[Platform overview](../linux.md) · [Installation and reader setup](./setup.md)
-
-Distinguish invalid signatures, unconfirmed trust and unsigned files.
-
-## Recognize a modified document
-
-An invalid result can mean the document bytes no longer match what was signed. Obtain an intact signed copy from the sender and verify that copy. Adding a stamp or renaming the file does not repair it.
-
-<GuideScreenshot src="/img/guide/linux/en/invalid.png" alt="Recognize a modified document" steps={[{"text": "Read the invalid verdict.", "x": 49, "y": 22}, {"text": "Inspect the failed integrity/signature check.", "x": 47, "y": 63}]} />
-
-## Distinguish unconfirmed trust
-
-An unconfirmed/unknown chain is different from proven document modification. Check integrity and signature separately, then apply your recipient’s certificate policy before relying on the file.
-
-<GuideScreenshot src="/img/guide/linux/en/untrusted.png" alt="Distinguish unconfirmed trust" steps={[{"text": "Read the unconfirmed verdict.", "x": 48, "y": 22}, {"text": "Inspect the trust-chain check separately.", "x": 70, "y": 75}]} />
-
-## Recognize an unsigned file
-
-No recognized signature means this file has no signature the app can verify. A scanned signature image or visible stamp is not a substitute. Ask for the actual electronic signed output.
-
-<GuideScreenshot src="/img/guide/linux/en/unsigned.png" alt="Recognize an unsigned file" steps={[{"text": "Read the no-signature verdict before sending the file as signed.", "x": 49, "y": 22}]} />
+[Check a signed document](./verification.md)

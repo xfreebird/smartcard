@@ -1,36 +1,36 @@
 ---
-title: "Get started — Windows"
-sidebar_label: "Get started"
-description: "Install, connect a reader and choose your card."
+title: "Get ready to sign — Windows"
+sidebar_label: "Get ready to sign"
+sidebar_position: 1
+description: "Install eSemnBun, connect your card or token and check that it is recognised."
 pagination_prev: "platforms/windows"
-pagination_next: "platforms/windows/saved-cards"
+pagination_next: "platforms/windows/signing"
 ---
 
-import GuideScreenshot from '@site/src/components/GuideScreenshot';
 
-# Get started — Windows
+# Get ready to sign
 
-[Platform overview](../windows.md)
+Install eSemnBun, connect your card or token and check that it is recognised.
 
-Install, connect a reader and choose your card.
+<div className="guide-needs">
 
-## Install the appropriate edition
+**You need**
 
-Use the **MSI** from [GitHub Releases](https://github.com/xfreebird/smartcard/releases/latest) for standalone installation, or install [eSemnBun from Microsoft Store](https://apps.microsoft.com/detail/9pdpr6rnt42s?hl=en-US&gl=MD). Choose the architecture listed for your machine in the release assets. An unsigned development MSIX can require a signing certificate and is not a substitute for the public MSI.
+- Your electronic identity card or USB token
+- Its signing PIN
+- A USB card reader, or a phone with eSemnBun
 
-1. Run the MSI and complete the installation, or install from the store.
-2. Open **eSemnBun** from Start. The main window appears on the first launch.
-3. Connect the reader. The miniLector uses the Windows CCID driver and Smart Card service.
-4. Insert the card and wait for its certificate. Check the holder and expiry before signing.
+</div>
 
-With several cards connected, select the correct holder in the carousel. Check the signing certificate’s expiry. The card can show your portrait once you read or unlock it. You can sign while the placeholder is visible.
+1. Install eSemnBun from **Microsoft Store**, or download the MSI from [Downloads](/downloads/) and open it. You need Windows 10 or later.
 
-### Choose and inspect your card
+## Connect your card
+Plug in the reader and insert the card with the chip facing in. A USB token goes straight into the computer. No PIN is asked at this point.
 
-<GuideScreenshot src="/img/guide/windows/en/cards-current.png" alt="Open Settings and choose Cards and readers to inspect the selected holder, certificate and connected reader." steps={[{"text": "Open Settings and choose Cards and readers to inspect the selected holder, certificate and connected reader.", "x": 49, "y": 40}, {"text": "Use the card carousel to choose the intended holder before signing.", "x": 30, "y": 56}]} />
+1. Open **Sign**.
 
-### USB tokens in 0.2.28
+1. Check the name on the card. A green dot means it is ready to sign.
+2. Now choose your first document.
 
-Compatible native ePass2003 and SafeNet eToken IDPrime profiles, including compatible Fusion devices, can sign directly. Check the [profiles and limits](/devices/); a model name alone does not establish support. In **Sign**, choose **Card reader or USB token**, connect the token and select its exact signing certificate before continuing.
-
-If **Phone** is selected, switch to **Card reader or USB token** for a token connected to this computer. Keep the token connected until signing finishes.
+> **No reader?** Your phone can read the card instead. See [Sign with your phone](./phone.md).
+Next: [Sign a document](./signing.md).

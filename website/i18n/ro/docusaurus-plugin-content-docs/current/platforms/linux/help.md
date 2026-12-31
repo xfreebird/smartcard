@@ -1,21 +1,41 @@
 ---
 title: "Rezolvă o problemă — Linux"
 sidebar_label: "Rezolvă o problemă"
-description: "Rezolvă în siguranță problemele de cititor, PIN, document și conexiune."
+sidebar_position: 14
+description: "Răspunsuri rapide despre cititor, card, PIN și semnări nereușite."
 pagination_prev: "platforms/linux/approval"
-pagination_next: "platforms/linux/encrypt-password"
+pagination_next: null
 ---
 
 
+# Rezolvă o problemă
 
-# Rezolvă o problemă — Linux
+Răspunsuri rapide despre cititor, card, PIN și semnări nereușite.
 
-[Ghidurile platformei](../linux.md) · [Instalare și conectarea cititorului](./setup.md)
+## Card, cititor și token
+| Ce vezi | Ce faci |
+| --- | --- |
+| Cititorul nu apare | Scoate-l și conectează-l la alt port USB, fără hub. |
+| Cititorul tot lipsește | Verifică dacă serviciul `pcscd` este pornit. |
+| Cardul nu este citit | Scoate-l, așteaptă câteva secunde și pune-l la loc cu cipul înainte. |
+| Tokenul nu apare | Vezi [Semnează cu un token USB](./usb-tokens.md). |
+| Apare alt nume | Alege cardul potrivit înainte să introduci PIN-ul. |
 
-Rezolvă în siguranță problemele de cititor, PIN, document și conexiune.
+## PIN
+| Ce vezi | Ce faci |
+| --- | --- |
+| PIN greșit | Oprește-te și asigură-te că folosești PIN-ul de semnare. Trei încercări greșite blochează cartea de identitate. |
+| PIN-ul este blocat | Doar emitentul îl poate debloca. Vezi [Ai uitat PIN-ul](./pin.md). |
 
-## Rezolvă problemele în siguranță
+## Semnare
+| Ce vezi | Ce faci |
+| --- | --- |
+| Serviciul de marcă temporală nu răspunde | Verifică internetul și semnează din nou. Cardul tău nu are nimic. |
+| Un PDF nu poate fi semnat | Poate fi deteriorat sau protejat cu parolă. Cere altă copie. |
+| Unele documente nu au reușit | Celelalte sunt semnate. Adaugă din nou doar documentele nereușite. |
 
-Fără cititor: verifică PC/SC, CCID, cablul și adaptorul. Cititor gol: introdu cardul și așteaptă. Titular greșit: alege cardul înainte de PIN. PIN incorect/blocat: oprește-te și contactează furnizorul când este necesar; aplicația nu îl poate debloca. Fișier indisponibil: selectează fișierul curent. Original lipsă: restabilește originalul nemodificat lângă XML. Pentru suport folosește exemple fictive și nu trimite PIN, documente confidențiale sau datele complete ale actului.
+## Site-uri
+Vezi [Intră și semnează pe site-uri](./browser.md).
 
-<!-- file-protection-guides -->
+## Cere ajutor
+Scrie-ne din [pagina de asistență](/support/). Spune ce dispozitiv, cititor și versiune a aplicației ai și ce ai făcut. **Nu trimite niciodată PIN-ul sau documente private.**

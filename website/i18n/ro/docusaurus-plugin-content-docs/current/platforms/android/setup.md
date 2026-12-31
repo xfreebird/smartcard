@@ -1,41 +1,36 @@
 ---
-title: "Primii pași — Telefon Android"
-sidebar_label: "Primii pași"
-description: "Instalează aplicația și configurează NFC sau un cititor USB."
+title: "Pregătește-te să semnezi — Telefon Android"
+sidebar_label: "Pregătește-te să semnezi"
+sidebar_position: 1
+description: "Instalează eSemnBun, conectează cardul sau tokenul și verifică dacă este recunoscut."
 pagination_prev: "platforms/android"
-pagination_next: "platforms/android/saved-cards"
+pagination_next: "platforms/android/signing"
 ---
 
 import GuideScreenshot from '@site/src/components/GuideScreenshot';
 
-# Primii pași — Telefon Android
+# Pregătește-te să semnezi
 
-[Ghidurile platformei](../android.md)
+Instalează eSemnBun, conectează cardul sau tokenul și verifică dacă este recunoscut.
 
-Instalează aplicația și configurează NFC sau un cititor USB.
+<div className="guide-needs">
 
-## Folosește NFC sau un cititor USB
+**Ai nevoie de**
 
-Instalează [eSemnBun](/downloads/) și deschide **Semnează**. Poți alege metoda înainte să selectezi documentul.
+- Cartea de identitate electronică sau tokenul USB
+- PIN-ul de semnare
+- Nimic altceva, dacă telefonul are NFC
 
-În **Semnează**, alege **NFC** pentru un card fără contact. Alege mai întâi documentul. Verifică fișierele și confirmă PIN-ul, apoi ține cardul nemișcat lângă dispozitiv când ți se cere. O singură citire acoperă întregul lot. **Citește cardul** deschide fluxul opțional pentru fotografie și date.
+</div>
 
-<GuideScreenshot src="/img/guide/android-phone/ro/nfc-sign.png" alt="Semnare prin NFC" caption="Semnare prin NFC" steps={[{"text": "Alege un document pentru a începe semnarea.", "x": 48, "y": 84}]} />
+1. Instalează eSemnBun din **Google Play** sau descarcă fișierul APK din [Descărcări](/downloads/).
 
-### Semnează cu un cititor USB
+## Conectează cardul
+Cu NFC nu ai nimic de conectat: ții cardul lângă telefon doar când semnezi. Merge și un cititor sau un token USB, cu adaptor dacă e nevoie.
 
-Pentru USB, conectează cititorul prin [adaptorul](/devices) potrivit, alege **Cititor de carduri sau token USB** în **Semnează** și introdu cardul. Dacă sunt mai multe carduri conectate, selectează titularul dorit înainte de a continua.
+<GuideScreenshot src="/img/guide/android-phone/ro/connect.png" alt="Conectează cardul" steps={[{"text": "Deschide Semnează."}]} />
 
-<GuideScreenshot src="/img/guide/android-phone/ro/reader-sign.png" alt="Ecranul Semnează cu cititorul de carduri USB selectat" steps={[{"text": "Verifică titularul și apasă Vezi pentru a deschide datele salvate.", "x": 78, "y": 32}]} />
+1. Verifică numele de pe card. Punctul verde arată că poți semna.
+2. Alege primul document.
 
-### Tokenuri USB în 0.2.28
-
-Profilurile native ePass2003 și SafeNet eToken IDPrime compatibile, inclusiv dispozitivele Fusion compatibile, pot semna direct. Verifică [profilurile și limitele](/devices/); numele modelului nu confirmă suportul. În **Semnează**, alege **Cititor de carduri sau token USB**, conectează tokenul și selectează certificatul de semnare exact înainte de a continua.
-
-Tokenurile USB folosesc această opțiune USB, nu NFC. Pe iPhone sau Android, NFC rămâne disponibil pentru un eID compatibil; pe iPad folosește o conexiune USB compatibilă. Lasă tokenul conectat până la finalizarea semnării.
-
-## Consultă sau recitește cardul
-
-Alege un card în [**Setări → Carduri și dispozitive**](../android/saved-cards.md) pentru a verifica certificatul, a adăuga fotografia sau a gestiona PIN-ul salvat. Poți sări peste fotografie și să semnezi imediat.
-
-<GuideScreenshot src="/img/guide/android-phone/ro/card.png" alt="Certificat de semnare" caption="Certificat de semnare" steps={[{"text": "Verifică data expirării certificatului.", "x": 16, "y": 80}]} />
+Mai departe: [Semnează un document](./signing.md).

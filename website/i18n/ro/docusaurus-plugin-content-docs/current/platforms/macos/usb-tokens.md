@@ -1,0 +1,38 @@
+---
+title: "Semnează cu un token USB — Mac"
+sidebar_label: "Semnează cu un token USB"
+sidebar_position: 3
+description: "Folosește ePass2003 sau SafeNet eToken ca să semnezi documente și să intri pe site-uri."
+pagination_prev: "platforms/macos/signing"
+pagination_next: "platforms/macos/phone"
+---
+
+import GuideScreenshot from '@site/src/components/GuideScreenshot';
+
+# Semnează cu un token USB
+
+Folosește ePass2003 sau SafeNet eToken ca să semnezi documente și să intri pe site-uri.
+
+<div className="guide-needs">
+
+**Ai nevoie de**
+
+- Un token ePass2003 sau SafeNet eToken (IDPrime) cu certificat de semnare
+- PIN-ul tokenului
+
+</div>
+
+<GuideScreenshot src="/img/guide/macos/ro/sign-token.png" alt="Semnează cu un token USB" steps={[{"text": "Verifică numele de pe token. Dacă ai conectat mai multe, treci de la unul la altul cu săgeata sau glisând."}, {"x": 6.94, "y": 0.96, "w": 11.63, "h": 4.42, "text": "Adaugă documentul și apasă Semnează, la fel ca în cazul cardului."}]} />
+
+Cu tokenul poți:
+
+- [Să semnezi documente](./signing.md)
+- [Să intri cu MPass și să semnezi pe site-uri](./browser.md)
+- [Să salvezi sau să schimbi PIN-ul](./pin.md)
+
+## Tokenul nu apare
+1. Deschide setările pentru tokenuri USB și verifică dacă **Tokenuri USB** este activat.
+2. Scoate tokenul, așteaptă câteva secunde și conectează-l din nou.
+3. Verifică dacă modelul este în lista de [dispozitive acceptate](/devices/). Două tokenuri cu același nume pot funcționa diferit.
+
+<GuideScreenshot src="/img/guide/macos/ro/tokens.png" alt="Tokenul nu apare" steps={[{"x": 5.36, "y": 13.54, "w": 14.46, "h": 1.79, "text": "Activează tokenurile USB."}]} />

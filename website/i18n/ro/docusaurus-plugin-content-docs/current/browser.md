@@ -30,8 +30,7 @@ Pe telefoanele compatibile, schimbarea metodei sau a cardului NFC în Browser mo
 
 Pentru a previzualiza ștampila la cererile PDF compatibile, activează opțiunea pentru site-uri în **Setări → Ștampilă**. Alege paginile și mută ștampila de pe text. Se aplică motivul standard de semnare. Autentificarea pe site nu necesită o ștampilă PDF.
 
-## Salvarea PIN-urilor tokenurilor USB
+## Tokenuri USB
 
-În aplicațiile candidate de pe platformele acceptate, solicitarea de PIN din aplicație pentru cererile web ePass2003 native oferă salvare opțională când este disponibilă stocarea protejată, ca la semnarea PDF. Fiecare cerere web USB necesită în continuare consimțământ nou și acces protejat la PIN-ul salvat. Aplicația stochează un PIN nou introdus în browser doar după reușita operației corespunzătoare și verificarea semnăturii. Acceptanța dedicată pentru acest flux extins rămâne în așteptare.
+Tokenurile ePass2003 și SafeNet compatibile funcționează și pentru autentificarea prin MPass și pentru semnarea pe site-uri. Aprobi fiecare cerere, chiar dacă PIN-ul este salvat. Pentru SafeNet, în aplicațiile desktop verifică în setări, la **Tokenuri USB**, dacă autentificarea MPass cu SafeNet este activată.
 
-Calea desktop SafeNet MPass rămâne o integrare candidată, încă indisponibilă într-o versiune lansată. Când este disponibilă stocarea protejată, salvarea opțională folosește o înregistrare separată de PIN-urile și rolurile PDF native, doar după o operație reușită a cărei semnătură este verificată de eSemnBun. Fiecare autentificare necesită în continuare consimțământ nou și acces protejat. SAC compatibil rămâne o instalare separată, cu activare explicită. iOS și Android nu pot folosi această integrare desktop.

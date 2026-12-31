@@ -1,33 +1,39 @@
 ---
-title: "Check a signature — Linux"
-sidebar_label: "Check a signature"
-description: "Verify a PDF or XML and inspect its signer and certificate."
-pagination_prev: "platforms/linux/signing"
-pagination_next: "platforms/linux/results"
+title: "Check a signed document — Linux"
+sidebar_label: "Check a signed document"
+sidebar_position: 6
+description: "See who signed a document, when, and whether it was changed afterwards."
+pagination_prev: "platforms/linux/stamp"
+pagination_next: "platforms/linux/browser"
 ---
 
 import GuideScreenshot from '@site/src/components/GuideScreenshot';
 
-# Check a signature — Linux
+# Check a signed document
 
-[Platform overview](../linux.md) · [Installation and reader setup](./setup.md)
+See who signed a document, when, and whether it was changed afterwards.
 
-Verify a PDF or XML and inspect its signer and certificate.
+<div className="guide-needs">
 
-## Verify a PDF
+**You need**
 
-Verification needs neither a card nor a PIN. Open Verify and choose or drop a signed PDF/XML. Multiple selections are supported. Read every signature rather than relying on a filename or visual stamp. Checks run offline and do not establish current certificate revocation status.
+- The signed file. No card, PIN or internet connection
 
-<GuideScreenshot src="/img/guide/linux/en/verify.png" alt="Verify a PDF" steps={[{"text": "Open Verify and choose a signed file.", "x": 50, "y": 3}, {"text": "Read the overall result and number of signatures.", "x": 50, "y": 24}, {"text": "Inspect each author, integrity and trust check.", "x": 27, "y": 68}]} />
+</div>
 
-## Inspect certificate and technical details
+<GuideScreenshot src="/img/guide/linux/en/verify.png" alt="Check a signed document" steps={[{"text": "Open Verify."}, {"text": "Choose the signed document."}, {"text": "Read the result."}, {"text": "Open a signer to see the details."}]} />
 
-Scroll through the result, then expand Certificate details and Technical details. Integrity, cryptographic signature, certificate trust and timestamp are separate checks. Certificate issuer organization information is not the signer’s personal identifier.
+## What the result means
+| Result | What it means | What to do |
+| --- | --- | --- |
+| Valid | The signature is genuine and the document was not changed. | Check that the signer is the person you expected. |
+| Invalid | The document was changed after signing, or the signature is damaged. | Do not rely on it. Ask for the document again. |
+| Not confirmed | The signature may be fine, but the app cannot confirm the issuer or needs the original file. | Read the explanation shown and follow the next section for .xml files. |
+| No signature | The file has no electronic signature. A scanned signature or a picture of a stamp does not count. | Ask for the signed file. |
 
-<GuideScreenshot src="/img/guide/linux/en/certificate.png" alt="Inspect certificate and technical details" steps={[{"text": "Expand Certificate details to inspect the issuer and validity.", "x": 29, "y": 37}, {"text": "Read the fields for this signature. Select the heading again to collapse the details.", "x": 29, "y": 55}]} />
+1. An example of a document changed after it was signed.
 
-## Verify detached XML with its original
+## Check an .xml signature
+An .xml file holds only the signature. When the app asks for the original document, choose the exact file that was signed, unchanged.
 
-For detached XAdES, put the exact unchanged original beside the XML, using the name referenced by the signature, then select the XML again in Verify. This Linux version has no inline Choose originals picker: the original-file relationship is resolved from the XML’s folder. A missing original prevents a complete integrity conclusion.
-
-<GuideScreenshot src="/img/guide/linux/en/verify.png" alt="Verify detached XML with its original" steps={[{"text": "Keep the detached XML and original together, then choose the XML again in Verify.", "x": 50, "y": 3}]} />
+> The check works offline. It does not tell you whether the certificate was cancelled later.

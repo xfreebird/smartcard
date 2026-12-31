@@ -57,16 +57,25 @@ esemnbun card --reader "Reader A" --photo-out portrait.bin
 
 Выполните `esemnbun probe` для диагностики без изменений на карте. Распознавание не подтверждает поддержку подписи; используйте селектор поддерживаемого профиля.
 
-### USB-токены в 0.2.28
+### USB-токены
 
-Начиная с 0.2.28 встроенные `--epass2003` и `--safenet` не требуют экспериментального флага для чтения сертификатов и подписи. Укажите точное имя считывателя и полный отпечаток SHA-256 из `cert`. `--safenet` подходит только для поддерживаемых профилей IDPrime, включая совместимые варианты Fusion и 5110. SafeNet подписывает только с SHA-256; запросы с SHA-1 отклоняются.
+Выберите токен с помощью `--epass2003` или `--safenet`. Сначала выведите его сертификаты командой `cert`, затем подпишите, указав точное имя считывателя и показанный отпечаток SHA-256. `--safenet` подходит для моделей SafeNet eToken IDPrime. Смотрите [поддерживаемые устройства](/devices/).
 
-```sh
+```powershell
 esemnbun cert --epass2003 --reader "Token Reader"
-esemnbun sign Contract.pdf Signed.pdf --epass2003 --reader "Token Reader" \
+esemnbun sign Contract.pdf Signed.pdf --epass2003 --reader "Token Reader" `
   --signing-certificate "<64 hexadecimal digits from cert>"
 ```
 
-Для SafeNet IDPrime замените селектор на `--safenet` в обеих командах. Разрешён только один селектор токена. CLI запрашивает PIN токена скрытым вводом или принимает явный `--pin-stdin`; он игнорирует `MSIGN_PIN` для токенов и не использует сохранённые PIN настольного приложения. При ошибке или неопределённом результате остановитесь; автоматического повтора нет.
+Чтобы узнать число оставшихся попыток или сменить PIN токена, используйте те же параметры:
+
+```powershell
+esemnbun pin status --safenet --reader "Token Reader" `
+  --signing-certificate "<64 hexadecimal digits from cert>"
+esemnbun pin change --safenet --reader "Token Reader" `
+  --signing-certificate "<64 hexadecimal digits from cert>"
+```
+
+Для токена SafeNet IDPrime используйте `--safenet` и при выводе сертификатов, и при подписи. Разрешён только один селектор токена. CLI запрашивает PIN токена скрытым вводом или принимает явный `--pin-stdin`; он игнорирует `MSIGN_PIN` для токенов и не использует сохранённые PIN настольного приложения. При ошибке или неопределённом результате остановитесь; автоматического повтора нет.
 
 Необязательные пути SafeNet Java и ACS CryptoMate64 с установленными клиентами остаются экспериментальными: используйте `--safenet-client` или `--cryptomate-client` вместе с явным `--experimental-tokens` в каждой команде сертификата или подписи. Совместимое ПО должно быть уже установлено. Проверьте [профили и ограничения платформ](/devices/).

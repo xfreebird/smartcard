@@ -1,34 +1,40 @@
 ---
 title: "Fix a problem — Windows"
 sidebar_label: "Fix a problem"
-description: "Resolve reader, PIN, document and connection problems safely."
+sidebar_position: 14
+description: "Quick answers for the reader, the card, the PIN and failed signatures."
 pagination_prev: "platforms/windows/approval"
-pagination_next: "platforms/windows/encrypt-password"
+pagination_next: null
 ---
 
-import GuideScreenshot from '@site/src/components/GuideScreenshot';
 
-# Fix a problem — Windows
+# Fix a problem
 
-[Platform overview](../windows.md) · [Installation and reader setup](./setup.md)
+Quick answers for the reader, the card, the PIN and failed signatures.
 
-Resolve reader, PIN, document and connection problems safely.
-
-## Update or resolve a problem
-
-Microsoft Store installations update through the store. Standalone builds offer update checks that lead to the download page; install the replacement MSI from the release.
-
-| Symptom | Next step |
+## Card, reader and token
+| What you see | What to do |
 | --- | --- |
-| Reader missing | Check Device Manager for the smart-card reader; reconnect it and verify the Smart Card service. |
-| Certificate does not load | Reinsert the card and allow the read to finish. |
-| Wrong identity | Select the intended card before entering its PIN. |
-| Browser port occupied | Stop the competing recognized server, then reconnect. |
-| Saved PIN unavailable | Use manual PIN entry and review Windows authentication/settings. |
-| Document fails | Inspect its error, preserve the source, and correct the cause before retrying. |
+| The reader does not appear | Unplug it and plug it into another USB port, without a hub. |
+| The card is not read | Take it out, wait a few seconds and put it back with the chip facing in. |
+| The token does not appear | See [Sign with a USB token](./usb-tokens.md). |
+| Another name appears | Choose the right card before you enter the PIN. |
 
-Stop after an incorrect-PIN result and verify the PIN rather than guessing. Report app/Windows versions, MSI or Store edition, architecture, reader model, and reproduction steps. See [troubleshooting](/docs/troubleshooting).
+## PIN
+| What you see | What to do |
+| --- | --- |
+| Wrong PIN | Stop and make sure you use the signing PIN. Three wrong attempts block an identity card. |
+| The PIN is blocked | Only the issuer can unblock it. See [Forgot the PIN](./pin.md). |
 
-### Recover when no reader is detected
+## Signing
+| What you see | What to do |
+| --- | --- |
+| The time stamp service does not answer | Check the internet connection and sign again. Nothing is wrong with your card. |
+| A PDF cannot be signed | It may be damaged or protected with a password. Ask for another copy. |
+| Some documents failed | The others are signed. Add only the failed ones again. |
 
-<GuideScreenshot src="/img/guide/windows/en/none.png" alt="Recover when no reader is detected" steps={[{"x": 60.148, "y": 32, "text": "Read the connection guidance, reconnect the USB reader and insert the card."}, {"x": 88.561, "y": 13, "text": "Read the card again after correcting the connection. A PIN error requires a deliberate stop, not another guess."}]} />
+## Websites
+See [Log in and sign on websites](./browser.md).
+
+## Ask for help
+Write to us from the [support page](/support/). Say which device, reader and version of the app you have and what you did. **Never send your PIN or private documents.**

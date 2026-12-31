@@ -77,20 +77,13 @@ def main():
     jobs = []
     manifests = {form: json.loads(path.read_text()) for form, path in
                  [('iphone', args.phone_manifest), ('ipad', args.ipad_manifest)]}
-    native = all(m.get('native') for m in manifests.values())
-    if not native and any(m.get('native') for m in manifests.values()):
-        raise ValueError('Do not mix native and legacy manifests')
-    if native and not all((args.source_commit, args.configuration, args.runtime, args.capture_host)):
+    if not all(m.get('native') for m in manifests.values()):
+        raise ValueError('Expected native manifests')
+    if not all((args.source_commit, args.configuration, args.runtime, args.capture_host)):
         parser.error('Native captures need --source-commit, --configuration, --runtime and --capture-host')
-    crops = {} if native else runpy.run_path(str(Path(__file__).with_name('generate-apple-mobile-guides.py')))['IPAD_CROPS']
     for form, manifest in manifests.items():
-        if native:
-            directory = args.raw_ipad if form == 'ipad' else args.phone_manifest.parent
-            inputs = native_inputs(form, manifest, directory)
-        else:
-            directory = args.raw_ipad if form == 'ipad' else SITE / 'guide/iphone'
-            inputs = ((r, directory / r['locale'] / (r['name'] + '.png')) for r in manifest['records'])
-        for row, raw in inputs:
+        directory = args.raw_ipad if form == 'ipad' else args.phone_manifest.parent
+        for row, raw in native_inputs(form, manifest, directory):
             dest = SITE / ('landing/iphone' if row['locale'] == 'landing' else f"guide/{form}/{row['locale']}") / raw.name
             if not dest.resolve().is_relative_to(SITE.resolve()) or digest(raw) != row['sha256']:
                 raise ValueError(f'Unexpected capture: {raw}')
@@ -99,34 +92,24 @@ def main():
                     raise ValueError(f'Expected PNG: {raw}')
                 width, height = image.size
                 image.verify()
-            box = None
-            if form == 'ipad' and row['name'] in crops:
-                l, t, r, b = crops[row['name']]
-                box = [round(l * width), round(t * height), round(r * width), round(b * height)]
             jobs.append((raw, dest, dict(row, platform=form, device=manifest['device'], binarySha256=manifest['binarySha256'],
-                                         sourceDimensions=[width, height], cropPixels=box, path=str(dest.relative_to(ROOT)))))
+                                         sourceDimensions=[width, height], cropPixels=None, path=str(dest.relative_to(ROOT)))))
     records = []
     for raw, dest, record in jobs:
         dest.parent.mkdir(parents=True, exist_ok=True)
-        if box := record['cropPixels']:
-            with Image.open(raw) as image:
-                image.crop(box).save(dest, optimize=True)
-            record['dimensions'] = [box[2] - box[0], box[3] - box[1]]
-        else:
-            if raw.resolve() != dest.resolve():
-                shutil.copyfile(raw, dest)
-            record['dimensions'] = record['sourceDimensions']
+        if raw.resolve() != dest.resolve():
+            shutil.copyfile(raw, dest)
+        record['dimensions'] = record['sourceDimensions']
         record['assetSha256'] = digest(dest)
         records.append(record)
-    if native and args.metadata_output:
+    if args.metadata_output:
         staged_metadata(records, args.metadata_output, day)
     result = dict(date=day, sourceCommit=args.source_commit, sourceIncludesWorkingTree=args.working_tree,
                   configuration=args.configuration, runtime=args.runtime,
                   captureHost=args.capture_host, mock=True, theme='light',
                   isolation='MSIGN_QA_NO_HARDWARE + md.esemnbun.qa.* isolated preferences + MSIGN_SCREENSHOT_CAPTURE',
                   method=('Native simctl PNG after MSIGN_DEMO_READY, 09:41 status bar override. '
-                          'binarySha256 identifies the executable or Debug dylib with the compiled app code.'
-                          if native else 'Legacy guide captures with declared iPad crops.'),
+                          'binarySha256 identifies the executable or Debug dylib with the compiled app code.'),
                   limitations=['Fictional cards, documents and verification results. No hardware or live portal validation.',
                                'Portrait only. No landscape, split view or drag-and-drop validation.'],
                   records=[r for r in records if r['locale'] != 'landing'])

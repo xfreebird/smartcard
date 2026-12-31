@@ -1,39 +1,38 @@
 ---
-title: "Primii pași — Linux"
-sidebar_label: "Primii pași"
-description: "Instalează, conectează cititorul și alege cardul."
+title: "Pregătește-te să semnezi — Linux"
+sidebar_label: "Pregătește-te să semnezi"
+sidebar_position: 1
+description: "Instalează eSemnBun, conectează cardul sau tokenul și verifică dacă este recunoscut."
 pagination_prev: "platforms/linux"
-pagination_next: "platforms/linux/saved-cards"
+pagination_next: "platforms/linux/signing"
 ---
 
 import GuideScreenshot from '@site/src/components/GuideScreenshot';
 
-# Primii pași — Linux
+# Pregătește-te să semnezi
 
-[Ghidurile platformei](../linux.md)
+Instalează eSemnBun, conectează cardul sau tokenul și verifică dacă este recunoscut.
 
-Instalează, conectează cititorul și alege cardul.
+<div className="guide-needs">
 
-## Conectează cititorul
+**Ai nevoie de**
 
-Conectează cititorul direct sau prin adaptorul USB potrivit. Detectarea cititorului și citirea certificatului nu cer PIN. O eroare a serviciului PC/SC diferă de un cititor deconectat.
+- Cartea de identitate electronică sau tokenul USB
+- PIN-ul de semnare
+- Un cititor de carduri USB sau un telefon cu eSemnBun
 
-<GuideScreenshot src="/img/guide/linux/ro/connect.png" alt="Conectează cititorul" steps={[{"text": "Deschide Semnează.", "x": 41, "y": 4}, {"text": "Conectează cititorul USB și citește mesajul.", "x": 50, "y": 27}]} />
+</div>
 
-### Tokenuri USB în 0.2.28
+1. Deschide [Descărcări](/downloads/) și ia pachetul potrivit: **DEB** pentru Ubuntu și Debian, **RPM** pentru Fedora sau **Flatpak** pentru alte distribuții.
+2. Pachetele DEB și RPM instalează și serviciul pentru carduri. Pentru Flatpak, instalează `pcscd` și `ccid` din distribuția ta.
 
-Profilurile native ePass2003 și SafeNet eToken IDPrime compatibile, inclusiv dispozitivele Fusion compatibile, pot semna direct. Verifică [profilurile și limitele](/devices/); numele modelului nu confirmă suportul. În **Semnează**, alege **Cititor de carduri sau token USB**, conectează tokenul și selectează certificatul de semnare exact înainte de a continua.
+## Conectează cardul
+Conectează cititorul și introdu cardul cu cipul înainte. Tokenul USB se pune direct în calculator. În acest moment nu ți se cere PIN-ul.
 
-Dacă este ales **Telefon**, treci la **Cititor de carduri sau token USB** pentru un token conectat la acest calculator. Lasă tokenul conectat până la finalizarea semnării.
+<GuideScreenshot src="/img/guide/linux/ro/connect.png" alt="Conectează cardul" steps={[{"text": "Deschide Semnează."}]} />
 
-## Introdu cardul
+1. Verifică numele de pe card. Punctul verde arată că poți semna.
+2. Alege primul document.
 
-Introdu actul electronic și așteaptă citirea certificatului. Verifică titularul și expirarea înainte de semnare. Nu reconecta repetat în timpul unei operații.
-
-<GuideScreenshot src="/img/guide/linux/ro/empty.png" alt="Introdu cardul" steps={[{"text": "Introdu cardul și așteaptă titularul și expirarea.", "x": 50, "y": 27}]} />
-
-## Alege identitatea corectă
-
-Dacă ai conectat mai multe carduri, alege titularul corect din carusel. Verifică valabilitatea certificatului de semnare. Fotografia apare după ce o citești sau o deblochezi. Poți semna și fără fotografie.
-
-<GuideScreenshot src="/img/guide/linux/ro/cards-current.png" alt="Deschide Preferințe din meniul aplicației, apoi Carduri și cititoare." steps={[{"text": "Alege Cititor de carduri pentru a folosi cardul conectat.", "x": 50, "y": 18}, {"text": "Alege cardul dorit din carusel.", "x": 50, "y": 34}, {"text": "Derulează pentru a vedea certificatul și cititorul conectat.", "x": 47, "y": 74}]} />
+> **Nu ai cititor?** Telefonul poate citi cardul în locul lui. Vezi [Semnează cu telefonul](./phone.md).
+Mai departe: [Semnează un document](./signing.md).

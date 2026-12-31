@@ -17,14 +17,4 @@ import GuideAnchorRedirect from '@site/src/components/GuideAnchorRedirect';
 <GuideDirectory platform="ios" />
 <GuideAnchorRedirect platform="ios" />
 
-## Перед началом
-
-На совместимом устройстве выберите NFC или подключите USB-считыватель. Для подписания нужны ID-карта и PIN подписи. Сохранять фотографию необязательно. Проверять документы можно без карты.
-
-Для USB подключите считыватель через подходящий [адаптер](/devices). Устройствам с Lightning может понадобиться адаптер с питанием.
-
-## Другие руководства
-
-[iPad](./ipad.md) · [macOS](./macos.md) · [Windows](./windows.md) · [Linux](./linux.md) · [Android](./android.md) · [Планшет Android](./android-tablet.md)
-
-<!-- file-protection-guides -->
+Имена и документы на изображениях вымышленные.

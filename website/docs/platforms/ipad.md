@@ -17,14 +17,4 @@ Choose what you want to do. Each task has its own short illustrated guide.
 <GuideDirectory platform="ipad" />
 <GuideAnchorRedirect platform="ipad" />
 
-## Before you begin
-
-To sign, use your eID and its signing PIN. A saved photo is optional. Verification works without the card.
-
-Install [eSemnBun](/downloads/). Use a compatible USB reader on iPad. Lightning readers may need a powered [adapter](/devices). Signing over NFC is available on compatible iPhones.
-
-## Other guides
-
-[iPhone](./ios.md) · [macOS](./macos.md) · [Windows](./windows.md) · [Linux](./linux.md) · [Android](./android.md) · [Android tablet](./android-tablet.md)
-
-<!-- file-protection-guides -->
+The names and documents in the pictures are fictional.

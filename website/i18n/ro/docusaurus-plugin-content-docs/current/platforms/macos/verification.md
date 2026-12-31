@@ -1,35 +1,39 @@
 ---
-title: "Verifică o semnătură — Mac"
-sidebar_label: "Verifică o semnătură"
-description: "Verifică un PDF sau XML și inspectează semnatarul și certificatul."
-pagination_prev: "platforms/macos/signing"
-pagination_next: "platforms/macos/results"
+title: "Verifică un document semnat — Mac"
+sidebar_label: "Verifică un document semnat"
+sidebar_position: 6
+description: "Vezi cine a semnat documentul, când și dacă a fost modificat după aceea."
+pagination_prev: "platforms/macos/stamp"
+pagination_next: "platforms/macos/browser"
 ---
 
 import GuideScreenshot from '@site/src/components/GuideScreenshot';
 
-# Verifică o semnătură — Mac
+# Verifică un document semnat
 
-[Ghidurile platformei](../macos.md) · [Instalare și conectarea cititorului](./setup.md)
+Vezi cine a semnat documentul, când și dacă a fost modificat după aceea.
 
-Verifică un PDF sau XML și inspectează semnatarul și certificatul.
+<div className="guide-needs">
 
-## Verifică un PDF și fiecare semnătură
+**Ai nevoie de**
 
-Verificarea nu cere cititor sau PIN. Ea verifică fișierul selectat, nu ștampila vizuală sau numele lui. Verificările offline nu stabilesc starea curentă de revocare a certificatului.
+- Fișierul semnat. Nu ai nevoie de card, PIN sau internet
 
-<GuideScreenshot src="/img/guide/macos/ro/verify.png" alt="Consultă întâi rezultatul pentru document. Deschide fiecare semnatar pentru a-i examina semnătura." steps={[{"text": "Consultă întâi rezultatul pentru document. Deschide fiecare semnatar pentru a-i examina semnătura.", "x": 37, "y": 30}]} />
+</div>
 
-## Citește integritatea, încrederea și detaliile certificatului
+<GuideScreenshot src="/img/guide/macos/ro/verify.png" alt="Verifică un document semnat" steps={[{"x": 9.59, "y": 2.34, "w": 4.96, "h": 1.86, "text": "Deschide Verifică."}, {"x": 45.05, "y": 11.24, "w": 10.33, "h": 2.67, "text": "Alege documentul semnat."}, {"text": "Citește rezultatul."}, {"text": "Deschide un semnatar ca să vezi detaliile."}]} />
 
-Semnătura criptografică validă, documentul intact, lanțul de încredere și marca temporală sunt verificări distincte. Derulează pentru toate câmpurile certificatului și detaliile tehnice. Numărul de înregistrare al emitentului nu este identificatorul personal al semnatarului.
+## Ce înseamnă rezultatul
+| Rezultat | Ce înseamnă | Ce faci |
+| --- | --- | --- |
+| Validă | Semnătura este autentică, iar documentul nu a fost modificat. | Verifică dacă semnatarul este persoana așteptată. |
+| Nevalidă | Documentul a fost modificat după semnare sau semnătura este deteriorată. | Nu te baza pe el. Cere din nou documentul. |
+| Neconfirmată | Semnătura poate fi bună, dar aplicația nu poate confirma emitentul sau are nevoie de fișierul original. | Citește explicația afișată, iar pentru fișiere .xml vezi secțiunea următoare. |
+| Fără semnătură | Fișierul nu are semnătură electronică. O semnătură scanată sau imaginea unei ștampile nu contează. | Cere fișierul semnat. |
 
-<GuideScreenshot src="/img/guide/macos/ro/certificate.png" alt="Deschide Detaliile certificatului pentru a consulta certificatul public al semnatarului, emitentul și amprenta." steps={[{"text": "Deschide Detaliile certificatului pentru a consulta certificatul public al semnatarului, emitentul și amprenta.", "x": 40, "y": 70}]} />
+<GuideScreenshot src="/img/guide/macos/ro/verify-invalid.png" alt="Ce înseamnă rezultatul" steps={[{"text": "Exemplu de document modificat după semnare."}]} />
 
-<GuideScreenshot src="/img/guide/macos/ro/technical.png" alt="Deschide Detalii tehnice sub o semnătură pentru a citi raportul de verificare. Apasă din nou pe rând pentru a-l restrânge." steps={[{"text": "Deschide Detalii tehnice sub o semnătură pentru a citi raportul de verificare. Apasă din nou pe rând pentru a-l restrânge.", "x": 38, "y": 76}]} />
+## Verifică o semnătură .xml
+Fișierul .xml conține doar semnătura. Când aplicația cere documentul original, alege exact fișierul care a fost semnat, nemodificat.
 
-## Verifică XML-ul detașat cu originalul
-
-Adaugă XML-ul în Verifică. Dacă amprenta documentului nu poate fi verificată, folosește acțiunea Alege originalele din rezultat. Selectează originalul exact și nemodificat, nu XML-ul semnat. Citește din nou rezultatul integrității. XML-ul singur poate fi insuficient pentru destinatar.
-
-<GuideScreenshot src="/img/guide/macos/ro/verify-original.png" alt="Verifică XML-ul detașat cu originalul" steps={[{"x": 38, "y": 13, "text": "Adaugă semnătura XML detașată."}, {"x": 41, "y": 42, "text": "Citește rezultatul incomplet/original lipsă și furnizează originalul cerut."}]} />
+> Verificarea se face fără internet. Ea nu arată dacă certificatul a fost anulat ulterior.

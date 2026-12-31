@@ -12,13 +12,11 @@ import GuideAnchorRedirect from '@site/src/components/GuideAnchorRedirect';
 
 # Alternativă MoldSign pentru Mac — semnătură electronică pe macOS
 
-**eSemnBun este o alternativă independentă la MoldSign pentru Mac.** Semnează cu un cititor sau cu un [telefon asociat](./macos/signing.md). În [Cărți de identitate salvate](./macos/saved-cards.md) poți verifica certificatul sau adăuga fotografia. Aplicația desktop gestionează [cererile MCP](../integrations/mcp-agents.md). Pentru terminal instalează separat [CLI pentru Mac](./macos-cli.md). eSemnBun nu este afiliat cu STISC.
+**eSemnBun este o alternativă independentă la MoldSign pentru Mac.** Semnează cu un cititor sau cu un [telefon asociat](./macos/phone.md). În [Cărți de identitate salvate](./macos/saved-cards.md) poți verifica certificatul sau adăuga fotografia. Aplicația desktop gestionează [cererile MCP](../integrations/mcp-agents.md). Pentru terminal instalează separat [CLI pentru Mac](./macos-cli.md). eSemnBun nu este afiliat cu STISC.
 
 Alege ce vrei să faci. Fiecare activitate are un ghid ilustrat separat.
 
 <GuideDirectory platform="macos" />
 <GuideAnchorRedirect platform="macos" />
 
-## Înainte de a începe
-
-macOS 15+. Pentru semnare ai nevoie de cartea de identitate și de PIN-ul de semnare. Salvarea fotografiei este opțională. Poți verifica documente fără card.
+Numele și documentele din imagini sunt fictive.

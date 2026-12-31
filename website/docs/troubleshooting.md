@@ -12,7 +12,7 @@ If NFC stops, check whether a signed file already exists before trying again. Ke
 
 Reconnect the reader, check the adapter and reinsert the card. Try a direct connection rather than a hub. Confirm the operating system recognizes your reader. Desktop apps may offer a configurable insertion helper.
 
-Under **Diagnostics**, open the device report to check whether the reader or token responds. For native ePass2003 or compatible SafeNet IDPrime, check **Settings → Cards and devices → USB tokens**, the exact profile and selected signing certificate. Other profiles may be recognized without signing support. Native SafeNet refuses website requests requiring SHA-1, including the tested MPass flow; a successful PDF signature does not establish that website flow.
+If a token does not appear, check that **USB tokens** is on in the settings and that your model is on the list of [supported devices](/devices/). The device report under **Diagnostics** shows whether the reader or token responds. It does not ask for a PIN.
 
 ## The photo is missing
 

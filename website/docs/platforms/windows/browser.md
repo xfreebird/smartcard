@@ -1,31 +1,43 @@
 ---
-title: "Sign on websites — Windows"
-sidebar_label: "Sign on websites"
-description: "Connect a service, review requests and manage website sessions."
-pagination_prev: "platforms/windows/preferences"
-pagination_next: "platforms/windows/approval"
+title: "Log in and sign on websites — Windows"
+sidebar_label: "Log in and sign on websites"
+sidebar_position: 7
+description: "Use your card or token with MPass, MSign, EVO and other public services."
+pagination_prev: "platforms/windows/verification"
+pagination_next: "platforms/windows/pin"
 ---
 
-import GuideScreenshot from '@site/src/components/GuideScreenshot';
 
-# Sign on websites — Windows
+# Log in and sign on websites
 
-[Platform overview](../windows.md) · [Installation and reader setup](./setup.md)
+Use your card or token with MPass, MSign, EVO and other public services.
 
-Connect a service, review requests and manage website sessions.
+<div className="guide-needs">
 
-## Use the browser bridge
+**You need**
 
-Open **Browser** and choose a saved tile (including MPass) or enter a website address. Choose **In app** or **External browser**. When the service is stopped, choose **Start and open** to continue to the selected site. On an open page, **Bookmarks → Save this page** fills in its title and address. Confirm the icon and save. If it is already saved, choose **Edit this bookmark**. From an external browser, copy the address and add it in eSemnBun. **Manage bookmarks** opens the saved list. **Add bookmark** opens a blank form. Choose an existing entry to edit it; confirm removal to delete it. The address bar stays in the top toolbar on Browser home and on the open page. Press **Ctrl+L** to select the address and **Enter** to open it.
+- Your card or token, [ready](./setup.md)
+- Its PIN
 
-Enable **Browser connection** in Settings. Open a supported service in a browser on the same Windows computer. When a request arrives, check its site, files, and selected card before authorization.
+</div>
 
-If another MoldSign server owns the ports, finish active vendor operations and use the offered conflict-resolution action where available. Only one bridge can use ports 18480/18443 at a time. If the browser asks for local-network access, grant it for the intended service so it can contact the local bridge. See [browser services](/docs/browser).
+You can use the browser inside eSemnBun or your usual one, such as Edge, Chrome or Firefox.
 
-<GuideScreenshot src="/img/guide/windows/en/lower.png" alt="Browser connection" steps={[{"x": 25.138, "y": 18, "text": "Enable Browser connection only while using a supported website."}, {"text": "To add a website stamp, open Stamp in Settings and enable the option for website signing."}]} />
+1. Open **Browser**.
+2. Choose the service, or type its address.
 
-### USB token PIN saving
+1. On the website, choose the login or signature with an **electronic signature**.
+2. eSemnBun shows who is asking and what will be signed.
 
-In the candidate apps on supported platforms, the app’s PIN prompt for native ePass2003 browser requests offers optional saving whenever protected storage is available, just as PDF signing does. Each USB website request still needs fresh consent and protected retrieval of a saved PIN. The app stores a newly entered browser PIN only after the matching operation succeeds and its signature is verified. This expanded saving flow in the browser remains pending focused acceptance.
+1. Check the website.
+2. Check the document.
+3. Continue only if you started this. Then enter the PIN and return to the website.
 
-The desktop SafeNet MPass route remains a release-gated candidate. With protected storage available, optional PIN saving uses a separate entry from native PDF PINs and roles, only after a successful operation whose signature eSemnBun verifies. Every sign-in still requires fresh consent and protected retrieval. Compatible SAC remains a separate installation and explicit opt-in. iOS and Android cannot use this desktop integration.
+## Use your usual browser
+Keep eSemnBun running and check in the settings that the browser connection is on.
+
+| What happens | What to do |
+| --- | --- |
+| The website finds no card | Connect the card, then reload the page. If the browser asks to access your local network, allow it. |
+| Another program uses the connection | Close MoldSign, then try again. |
+| It still does not work | Open the website in the **Browser** page of eSemnBun. |

@@ -1,53 +1,37 @@
 ---
-title: "Manage saved cards — iPad"
-sidebar_label: "Manage saved cards"
-description: "Read and save a photo, manage your PIN or forget a card."
-pagination_prev: "platforms/ipad/setup"
-pagination_next: "platforms/ipad/signing"
+title: "Keep your cards in the app — iPad"
+sidebar_label: "Keep your cards in the app"
+sidebar_position: 9
+description: "Save your card with its photo, choose the default one and manage its PIN."
+pagination_prev: "platforms/ipad/pin"
+pagination_next: "platforms/ipad/documents"
 ---
 
 import GuideScreenshot from '@site/src/components/GuideScreenshot';
 
-# Manage saved cards — iPad
+# Keep your cards in the app
 
-[Platform overview](../ipad.md) · [Installation and reader setup](./setup.md)
+Save your card with its photo, choose the default one and manage its PIN.
 
-Read and save a photo, manage your PIN or forget a card.
+<div className="guide-needs">
 
-## Your card, photo and PIN
+**You need**
 
-Signing and reading your photo are separate actions. You can sign without scanning the back. Reading the photo and personal details never needs the signing PIN.
+- Your identity card
 
-Open **Settings → Cards and devices**. Successful signing registers the card even if you skip saving the PIN. To add a card without signing, tap **+**. To complete an existing entry, choose it and open **Photo and details**.
+</div>
 
-<GuideScreenshot src="/img/guide/ipad/en/saved-cards.png" alt="Saved cards" caption="Saved cards" steps={[{"text": "Choose a card to see what is saved on this device.", "x": 32, "y": 38}]} />
+A card is added to the list after you sign with it. You can also add it yourself, without a PIN.
 
-### Read and save
+<GuideScreenshot src="/img/guide/ipad/en/cards.png" alt="Keep your cards in the app" steps={[{"text": "Open a card to see its certificate, photo and saved PIN."}]} />
 
-Scan all three lines at the bottom of the back of the card. You can also select a photo or enter the three values shown on the front. Check the document number, birth date and **document expiry**. The signing certificate can expire on a different date.
+## Add the photo and details
+1. Open the card and choose to add its details.
+2. Scan the three lines at the bottom of the back of the card, or type the card number, the birth date and the expiry date.
+3. Put the card in the USB reader and leave it there until the photo appears.
+4. Check the preview and save. The copy is protected and stays on this device.
 
-**Card reader.** Connect the reader, insert the same card and choose **Read from reader**. Leave it in place until you see the result.
+The photo is optional. You can sign without it.
 
-Check the preview. Tap **Save card** to keep a protected copy on this device. **Close** leaves without saving. After saving, unlock the copy to view it without the physical card, copy a field or export the portrait to Files or Photos. An exported picture remains outside the app.
-
-<GuideScreenshot src="/img/guide/ipad/en/identity.png" alt="Photo and document details" caption="Photo and document details" steps={[{"text": "Check the document number, then scroll down to compare the expiry with your card.", "x": 61, "y": 66}]} />
-
-### Choose a card and manage the PIN
-
-If several cards are saved, open the one you want and choose **Set as default**. For a reader, always check which card is inserted before signing.
-
-With a signing certificate registered, open **PIN** to save your existing signing PIN. This does not change the PIN on the card. The card checks it when you sign.
-
-After an update, check the existing entries before adding a card again. If an older copy has no signing certificate, read the same card to link the two. A matching name alone cannot identify a card.
-
-Deleting the saved PIN leaves the card and photo in place. Deleting the saved copy removes the photo and personal details. Removing the entire card also clears its saved PIN and associated data on this device. Signed documents and exported photos stay where you saved them.
-
-### Saved USB token PINs
-
-When protected storage is available, saving a native token PIN is optional and off until you choose it. The saved credential belongs to the exact token, certificate and PIN role: **User PIN** and **Signature PIN** stay separate even if their values happen to match. Choose the correct role and certificate before approving. A dedicated signature PIN signs one document per operation. Manage or remove saved token PINs on the **USB tokens** settings page, including when the token is disconnected. Removing a saved PIN leaves the token PIN unchanged.
-
-Apple can save a PIN from a connected token’s details or after successful signing. A manually saved PIN is marked unverified until the token accepts it in a successful signature. Reuse requires device authentication.
-
-### Change the eID PIN
-
-For an eligible eID in a reader connected to this device, open the selected card’s **Card options → Change PIN**. This action is also available from its settings or details. Token PIN changes are not available in eSemnBun.
+## Remove a card
+Open the card and choose to remove it. This deletes its photo and saved PIN from this device. Your signed documents stay.

@@ -37,7 +37,7 @@ export default {
       taskCategory('ipad','iPad'),
       {type:'category',label:'Android',collapsed:true,items:[taskCategory('android','Android phone'),taskCategory('android-tablet','Android tablet')]},
       {...taskCategory('linux','Linux'),items:[...taskCategory('linux','Linux').items,taskCategory('linux-cli','Command line (CLI) — Linux')]},
-      {...taskCategory('windows','Windows'),items:[...taskCategory('windows','Windows').items,taskCategory('windows-cli','Command line (CLI) — Windows')]},
+      {...taskCategory('windows','Windows'),items:[...taskCategory('windows','Windows').items,taskCategory('windows7','Windows 7, 8 and 8.1'),taskCategory('windows-cli','Command line (CLI) — Windows')]},
     ]},
     {type:'category',label:'Concepts and shared guidance',collapsed:true,items:['moldsign','signing','browser','troubleshooting']},
   ],

@@ -11,9 +11,9 @@ Pe iPhone ori Android compatibil, selectează **NFC** și apropie cardul de ante
 
 Pe Mac, Windows sau Linux alege **Cititor de carduri sau token USB** pentru un card sau token conectat ori **Telefon** pentru un dispozitiv asociat. Verifică numele computerului și aprobă cererea pe telefon. PIN-ul de semnare rămâne pe telefon.
 
-### Tokenuri USB în 0.2.28
+### Tokenuri USB
 
-Pentru un profil nativ ePass2003 sau SafeNet eToken IDPrime compatibil, alege **Cititor de carduri sau token USB**, conectează tokenul și selectează certificatul exact. Variantele Fusion și 5110 IDPrime compatibile folosesc această cale. Verifică [profilurile și limitele dispozitivelor](/devices/). Gestionează suportul nativ în **Setări → Carduri și dispozitive → Tokenuri USB**; căile opționale cu client instalat rămân experimentale și se activează separat. Pe iPhone și Android, tokenurile USB folosesc opțiunea pentru cititor; NFC rămâne disponibil pentru un eID compatibil.
+Un ePass2003 sau un SafeNet eToken (IDPrime) compatibil funcționează ca un card: alege **Cititor de carduri sau token USB**, conectează tokenul și verifică numele afișat. Vezi [dispozitivele acceptate](/devices/). Două tokenuri cu același nume pot funcționa diferit.
 
 ## Pregătește documentele
 
@@ -31,11 +31,9 @@ Pentru o ștampilă vizibilă în PDF, alege imaginea și motivul în secțiunea
 
 Verifică lista și introdu PIN-ul ori deblochează PIN-ul salvat. Aprobarea se aplică doar documentelor afișate și cardului ales. Cheia privată rămâne pe card. La NFC ține cardul nemișcat până la finalul citirii. Cu un cititor lasă cardul introdus. Semnarea cu marcă temporală necesită internet.
 
-Salvarea PIN-ului unui token nativ este opțională, locală acestui dispozitiv, pentru tokenul, certificatul și rolul PIN exact. PIN-ul utilizatorului și cel de semnare rămân separate. Un PIN separat de semnare permite un document per operație. Când este disponibilă stocarea protejată, solicitările clienților instalați oferă salvarea opțională a PIN-ului. Acesta se stochează doar după succes verificat, separat de PIN-urile și rolurile tokenurilor native. Gestionează PIN-urile salvate în **Tokenuri USB**. Salvarea sau ștergerea unui PIN salvat nu schimbă PIN-ul tokenului; schimbarea PIN-ului tokenurilor nu este disponibilă în eSemnBun. SafeNet nativ acceptă SHA-256 și refuză cererile web SHA-1, inclusiv fluxul MPass testat.
+Poți salva pe dispozitiv PIN-ul unui token, la fel ca pentru un card. Aplicația îl păstrează numai după o semnare reușită. Salvarea sau ștergerea lui aici nu schimbă PIN-ul de pe token. Ca să-l schimbi pe acela, conectează tokenul și alege schimbarea PIN-ului din meniul **⋯**. Unele tokenuri SafeNet au un PIN separat pentru semnare: cu el semnezi câte un document pe rând și nu poate fi schimbat în eSemnBun.
 
-În aplicațiile candidate de pe platformele acceptate, solicitarea de PIN din aplicație pentru cererile web ePass2003 native oferă salvare opțională când este disponibilă stocarea protejată, ca la semnarea PDF. Fiecare cerere web USB necesită în continuare consimțământ nou și acces protejat la PIN-ul salvat. Aplicația stochează un PIN nou introdus în browser doar după reușita operației corespunzătoare și verificarea semnăturii. Acceptanța dedicată pentru acest flux extins rămâne în așteptare.
-
-Pentru dispozitive Fusion IDPrime MD 940 selectate, cu PIN utilizator, **integrarea desktop MPass candidată, încă indisponibilă într-o versiune lansată**, necesită **SafeNet Authentication Client compatibil instalat separat**, suport USB nativ activat și activarea explicită a MPass din **Tokenuri USB**. Când este disponibilă stocarea protejată, salvarea opțională folosește o înregistrare PIN separată doar după o operație reușită cu semnătură verificată. Fiecare autentificare necesită consimțământ nou și acces protejat. eSemnBun nu include, nu descarcă și nu instalează SAC; folosește [descărcările oficiale STISC](https://semnatura.md/productsdownloads), secțiunea SafeNet, pentru software compatibil aprobat de emitent. iOS și Android nu pot folosi această integrare desktop. Semnarea PDF nativă și ePass2003 nu necesită SAC. Acceptanța candidatului rămâne în așteptare.
+Tokenurile ePass2003 și SafeNet compatibile funcționează și pentru autentificarea prin MPass și pentru semnarea pe site-uri. Aprobi fiecare cerere, chiar dacă PIN-ul este salvat. Pentru SafeNet, în aplicațiile desktop verifică în setări, la **Tokenuri USB**, dacă autentificarea MPass cu SafeNet este activată.
 
 ## Găsește și distribuie fișierele semnate
 

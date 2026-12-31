@@ -12,13 +12,11 @@ import GuideAnchorRedirect from '@site/src/components/GuideAnchorRedirect';
 
 # Alternativă MoldSign pentru Windows — semnătură electronică
 
-**eSemnBun este o alternativă independentă la MoldSign pentru Windows.** Semnează cu un cititor sau cu un [telefon asociat](./windows/signing.md). În [Carduri salvate](./windows/saved-cards.md) poți verifica certificatul sau adăuga fotografia. Aplicația desktop gestionează [cererile MCP](../integrations/mcp-agents.md). Pentru terminal instalează separat [CLI pentru Windows](./windows-cli.md). eSemnBun nu este afiliat cu STISC.
+**eSemnBun este o alternativă independentă la MoldSign pentru Windows.** Semnează cu un cititor sau cu un [telefon asociat](./windows/phone.md). În [Carduri salvate](./windows/saved-cards.md) poți verifica certificatul sau adăuga fotografia. Aplicația desktop gestionează [cererile MCP](../integrations/mcp-agents.md). Pentru terminal instalează separat [CLI pentru Windows](./windows-cli.md). eSemnBun nu este afiliat cu STISC.
 
 Alege ce vrei să faci. Fiecare activitate are un ghid ilustrat separat.
 
 <GuideDirectory platform="windows" />
 <GuideAnchorRedirect platform="windows" />
 
-## Înainte de a începe
-
-Folosește Windows 10 versiunea 1809 sau mai recentă ori Windows 11. Pentru semnare ai nevoie de cartea de identitate și de PIN-ul de semnare. Salvarea fotografiei este opțională. Poți verifica documente fără card.
+Numele și documentele din imagini sunt fictive.

@@ -1,23 +1,12 @@
 ---
-title: "Understand verification results — iPad"
-sidebar_label: "Understand verification results"
-description: "Distinguish invalid signatures, unconfirmed trust and unsigned files."
-pagination_prev: "platforms/ipad/verification"
-pagination_next: "platforms/ipad/documents"
+title: "Check a signed document"
+unlisted: true
+pagination_prev: null
+pagination_next: null
 ---
 
-import GuideScreenshot from '@site/src/components/GuideScreenshot';
+import GuideMoved from '@site/src/components/GuideMoved';
 
-# Understand verification results — iPad
+<GuideMoved to="/docs/platforms/ipad/verification/" />
 
-[Platform overview](../ipad.md) · [Installation and reader setup](./setup.md)
-
-Distinguish invalid signatures, unconfirmed trust and unsigned files.
-
-## Understand an unexpected verification result
-
-Invalid means a signature or document-integrity check failed. Unconfirmed trust means the embedded chain is not confirmed; it is different from a proven altered document. Unsigned or unrecognized means no supported signature was found. Do not treat the filename or a green file icon as proof. An inaccessible saved file is unavailable, not necessarily unsigned.
-
-<GuideScreenshot src="/img/guide/ipad/en/invalid.png" alt="Read the failed checks; obtain the correct signed file or unchanged original from its sender." caption="Native iPad portrait capture; unused canvas or surrounding sheet space cropped for legibility." steps={[{"text": "Read the failed checks; obtain the correct signed file or unchanged original from its sender.", "x": 26, "y": 14}]} />
-<GuideScreenshot src="/img/guide/ipad/en/untrusted.png" alt="Read the trust warning separately from integrity and signature checks." caption="Native iPad portrait capture; unused canvas or surrounding sheet space cropped for legibility." steps={[{"text": "Read the trust warning separately from integrity and signature checks.", "x": 26, "y": 14}]} />
-<GuideScreenshot src="/img/guide/ipad/en/unsigned.png" alt="Confirm that you chose the signed output, then inspect whether any supported signature was found." caption="Native iPad portrait capture; unused canvas or surrounding sheet space cropped for legibility." steps={[{"text": "Confirm that you chose the signed output, then inspect whether any supported signature was found.", "x": 26, "y": 14}]} />
+[Check a signed document](./verification.md)

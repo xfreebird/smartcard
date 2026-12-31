@@ -1,36 +1,36 @@
 ---
-title: "Primii pași — Windows"
-sidebar_label: "Primii pași"
-description: "Instalează, conectează cititorul și alege cardul."
+title: "Pregătește-te să semnezi — Windows"
+sidebar_label: "Pregătește-te să semnezi"
+sidebar_position: 1
+description: "Instalează eSemnBun, conectează cardul sau tokenul și verifică dacă este recunoscut."
 pagination_prev: "platforms/windows"
-pagination_next: "platforms/windows/saved-cards"
+pagination_next: "platforms/windows/signing"
 ---
 
-import GuideScreenshot from '@site/src/components/GuideScreenshot';
 
-# Primii pași — Windows
+# Pregătește-te să semnezi
 
-[Ghidurile platformei](../windows.md)
+Instalează eSemnBun, conectează cardul sau tokenul și verifică dacă este recunoscut.
 
-Instalează, conectează cititorul și alege cardul.
+<div className="guide-needs">
 
-## Instalează ediția potrivită
+**Ai nevoie de**
 
-Pentru instalare independentă folosește **MSI** din [GitHub Releases](https://github.com/xfreebird/smartcard/releases/latest) sau instalează [eSemnBun din Microsoft Store](https://apps.microsoft.com/detail/9pdpr6rnt42s?hl=en-US&gl=MD). Alege arhitectura corespunzătoare calculatorului tău din fișierele versiunii. Un MSIX de dezvoltare nesemnat poate necesita un certificat de semnare și nu înlocuiește MSI-ul public.
+- Cartea de identitate electronică sau tokenul USB
+- PIN-ul de semnare
+- Un cititor de carduri USB sau un telefon cu eSemnBun
 
-1. Rulează MSI-ul și finalizează instalarea sau instalează din magazin.
-2. Deschide **eSemnBun** din Start. Fereastra principală apare la prima pornire.
-3. Conectează cititorul. miniLector folosește driverul CCID și serviciul Smart Card din Windows.
-4. Introdu cardul și așteaptă încărcarea certificatului. Verifică titularul și expirarea înainte de semnare.
+</div>
 
-Dacă ai conectat mai multe carduri, alege titularul corect din carusel. Verifică valabilitatea certificatului de semnare. Fotografia apare după ce o citești sau o deblochezi. Poți semna și fără fotografie.
+1. Instalează eSemnBun din **Microsoft Store** sau descarcă fișierul MSI din [Descărcări](/downloads/) și deschide-l. Ai nevoie de Windows 10 sau mai nou.
 
-### Alege și examinează cardul
+## Conectează cardul
+Conectează cititorul și introdu cardul cu cipul înainte. Tokenul USB se pune direct în calculator. În acest moment nu ți se cere PIN-ul.
 
-<GuideScreenshot src="/img/guide/windows/ro/cards-current.png" alt="Deschide Setări și alege Carduri și cititoare pentru a consulta titularul, certificatul și cititorul conectat." steps={[{"text": "Deschide Setări și alege Carduri și cititoare pentru a consulta titularul, certificatul și cititorul conectat.", "x": 49, "y": 40}, {"text": "Alege titularul dorit din carusel înainte de a semna.", "x": 30, "y": 56}]} />
+1. Deschide **Semnează**.
 
-### Tokenuri USB în 0.2.28
+1. Verifică numele de pe card. Punctul verde arată că poți semna.
+2. Alege primul document.
 
-Profilurile native ePass2003 și SafeNet eToken IDPrime compatibile, inclusiv dispozitivele Fusion compatibile, pot semna direct. Verifică [profilurile și limitele](/devices/); numele modelului nu confirmă suportul. În **Semnează**, alege **Cititor de carduri sau token USB**, conectează tokenul și selectează certificatul de semnare exact înainte de a continua.
-
-Dacă este ales **Telefon**, treci la **Cititor de carduri sau token USB** pentru un token conectat la acest calculator. Lasă tokenul conectat până la finalizarea semnării.
+> **Nu ai cititor?** Telefonul poate citi cardul în locul lui. Vezi [Semnează cu telefonul](./phone.md).
+Mai departe: [Semnează un document](./signing.md).

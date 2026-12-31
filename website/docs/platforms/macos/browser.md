@@ -1,46 +1,43 @@
 ---
-title: "Sign on websites — Mac"
-sidebar_label: "Sign on websites"
-description: "Connect a service, review requests and manage website sessions."
-pagination_prev: "platforms/macos/documents"
-pagination_next: "platforms/macos/preferences"
+title: "Log in and sign on websites — Mac"
+sidebar_label: "Log in and sign on websites"
+sidebar_position: 7
+description: "Use your card or token with MPass, MSign, EVO and other public services."
+pagination_prev: "platforms/macos/verification"
+pagination_next: "platforms/macos/pin"
 ---
 
 import GuideScreenshot from '@site/src/components/GuideScreenshot';
 
-# Sign on websites — Mac
+# Log in and sign on websites
 
-[Platform overview](../macos.md) · [Installation and reader setup](./setup.md)
+Use your card or token with MPass, MSign, EVO and other public services.
 
-Connect a service, review requests and manage website sessions.
+<div className="guide-needs">
 
-## Use a service and manage bookmarks
+**You need**
 
-Open **Browser** and choose a saved tile (including MPass) or enter a website address. Choose the in-app or external browser. In the sidebar, **Card** opens reader and card details. Built-in tiles use the service’s website icon. The address bar stays in the top toolbar on Browser home and on the open page. Press **⌘L** to select the address and **Enter** to open it.
+- Your card or token, [ready](./setup.md)
+- Its PIN
 
-On an open page, **Bookmarks → Save this page** fills in its title and address. Confirm the icon and save. If it is already saved, choose **Edit this bookmark**. From an external browser, copy the address and add it in eSemnBun. **Manage bookmarks** opens the saved list. **Add bookmark** opens a blank form. Choose an existing entry to edit it; confirm removal to delete it.
+</div>
 
-<GuideScreenshot src="/img/guide/macos/en/browser.png" alt="The macOS Browser start page with five website icons and a centered address field." steps={[{"x": 78, "y": 22, "text": "Choose where to open the site."}, {"x": 66, "y": 31, "text": "Open MPass using its website icon."}, {"x": 54, "y": 4, "text": "Press ⌘L to enter another address."}, {"x": 98, "y": 4, "text": "Open Bookmarks to add or manage a saved site."}]} />
+You can use the browser inside eSemnBun or your usual one, such as Chrome, Firefox or Edge.
 
-## Check every website signing request
+<GuideScreenshot src="/img/guide/macos/en/browser.png" alt="Log in and sign on websites" steps={[{"text": "Open Browser."}, {"x": 61.15, "y": 29.25, "w": 6.63, "h": 9.39, "text": "Choose the service, or type its address."}]} />
 
-Navigate to the service’s electronic-ID login/signing action. Read the requesting origin and whole document list in eSemnBun. Do not approve an unexpected request. Temporary site trust is optional and limited; it does not authorize an unknown future document list. After approval, complete the PIN step and return to the service for its outcome.
+1. On the website, choose the login or signature with an **electronic signature**.
+2. eSemnBun shows who is asking and what will be signed.
 
-<GuideScreenshot src="/img/guide/macos/en/consent.png" alt="Check every website signing request" steps={[{"x": 51, "y": 20, "text": "Confirm the exact requesting site."}, {"x": 49, "y": 54, "text": "Scroll through all documents and confirm the selected card and format."}, {"x": 81, "y": 92, "text": "Choose Sign only for the expected request, or Refuse to cancel it."}]} />
+<GuideScreenshot src="/img/guide/macos/en/browser-consent.png" alt="Log in and sign on websites" steps={[{"x": 33.73, "y": 8.62, "w": 24.19, "h": 5.92, "text": "Check the website."}, {"x": 14.71, "y": 30.36, "w": 17.42, "h": 4.06, "text": "Check the document."}, {"x": 76.09, "y": 84.94, "w": 16.78, "h": 6.57, "text": "Continue only if you started this. Then enter the PIN and return to the website."}]} />
 
-### USB token PIN saving
+## Use your usual browser
+Keep eSemnBun running and check in the settings that the browser connection is on.
 
-In the candidate apps on supported platforms, the app’s PIN prompt for native ePass2003 browser requests offers optional saving whenever protected storage is available, just as PDF signing does. Each USB website request still needs fresh consent and protected retrieval of a saved PIN. The app stores a newly entered browser PIN only after the matching operation succeeds and its signature is verified. This expanded saving flow in the browser remains pending focused acceptance.
+<GuideScreenshot src="/img/guide/macos/en/browser-settings.png" alt="Use your usual browser" steps={[]} />
 
-The desktop SafeNet MPass route remains a release-gated candidate. With protected storage available, optional PIN saving uses a separate entry from native PDF PINs and roles, only after a successful operation whose signature eSemnBun verifies. Every sign-in still requires fresh consent and protected retrieval. Compatible SAC remains a separate installation and explicit opt-in. iOS and Android cannot use this desktop integration.
-
-## Browser settings and cleanup
-
-1. Open **Settings → Browser connection** and enable responses when you need the local browser connection. Both the Mac App Store and standalone editions support the built-in Browser and compatible external browsers.
-2. To use an external browser, keep eSemnBun running on the same Mac, connect the USB reader, insert your card and wait for its identity to appear. Visit a supported site and grant the browser’s requested local-network permission for that intended workflow. Review the site and selected identity in eSemnBun before approving a request.
-3. If MoldSign occupies the ports, finish its operation and quit it. The standalone edition can offer a quit/reconnect action; in the Mac App Store edition, quit the conflicting app yourself, then retry the connection. For an unknown port owner, resolve the conflict before retrying. Never bypass a browser certificate warning.
-4. In **Browser → bookmarks menu → Clear browsing data**, select cache, cookies and/or history, then confirm. Removing cookies can sign you out. It does not remove saved documents or saved PINs.
-
-In **Settings → Stamp**, turn on **Show stamp when signing on websites** to choose the stamp position when a website requests a supported PDF signature. Website signing always uses the standard reason. The standalone edition additionally offers legacy desktop-client access; enable it only for the desktop software you intend to use. The Mac App Store edition does not accept browser requests containing arbitrary local file paths. See the [browser guide](/docs/browser) for service requirements.
-
-<GuideScreenshot src="/img/guide/macos/en/bridge-settings.png" alt="Browser connection" caption="Browser connection" steps={[{"text": "Enable the connection before opening a website in another browser.", "x": 82, "y": 30}]} />
+| What happens | What to do |
+| --- | --- |
+| The website finds no card | Connect the card, then reload the page. If the browser asks to access your local network, allow it. |
+| Another program uses the connection | Close MoldSign, then try again. |
+| It still does not work | Open the website in the **Browser** page of eSemnBun. |

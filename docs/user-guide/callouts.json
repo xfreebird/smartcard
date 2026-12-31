@@ -1,0 +1,555 @@
+{
+ "macos/en/browser": {
+  "MPass": [
+   61.15,
+   29.25,
+   6.63,
+   9.39
+  ]
+ },
+ "macos/en/browser-consent": {
+  "msign.gov.md": [
+   33.73,
+   8.62,
+   24.19,
+   5.92
+  ],
+  "contract.pdf": [
+   14.71,
+   30.36,
+   17.42,
+   4.06
+  ],
+  "#approve": [
+   76.09,
+   84.94,
+   16.78,
+   6.57
+  ]
+ },
+ "macos/en/cards": {},
+ "macos/en/connect": {
+  "{Sign|Sign documents}": [
+   9.59,
+   2.38,
+   3.05,
+   2.18
+  ]
+ },
+ "macos/en/documents": {
+  "{Documents|Files}": [
+   9.59,
+   2.57,
+   7.41,
+   1.78
+  ]
+ },
+ "macos/en/mcp-review": {
+  "#approve": [
+   2.19,
+   95.37,
+   6.16,
+   3.71
+  ]
+ },
+ "macos/en/phone-code": {
+  "#code": [
+   28.83,
+   47.03,
+   41.96,
+   16.69
+  ]
+ },
+ "macos/en/phone-scan": {},
+ "macos/en/pin": {
+  "contract.pdf": [
+   12.91,
+   24.23,
+   17.6,
+   3.8
+  ],
+  "#pin-sign": [
+   83.68,
+   89.61,
+   10.14,
+   5.31
+  ],
+  "{Remember PIN|Remember PIN (Windows Hello)}": [
+   10.23,
+   71.82,
+   20.45,
+   3.04
+  ]
+ },
+ "macos/en/pin-change": {
+  "{Current PIN}": [
+   6.3,
+   35.05,
+   13.91,
+   1.51
+  ],
+  "{New PIN}": [
+   6.5,
+   47.66,
+   9.83,
+   1.67
+  ],
+  "#pin-change-button": [
+   62.2,
+   93.86,
+   33.43,
+   4.27
+  ]
+ },
+ "macos/en/protect-password": {
+  "{Password}": [
+   58.62,
+   41.09,
+   10.46,
+   1.68
+  ],
+  "#protect-button": [
+   42.7,
+   92.94,
+   14.6,
+   3.81
+  ]
+ },
+ "macos/en/sign": {
+  "{Choose files…|Add another document|Add files}": [
+   64.51,
+   68.94,
+   7.75,
+   1.79
+  ],
+  "contract.pdf": [
+   33.28,
+   57.1,
+   7.0,
+   1.6
+  ],
+  "#sign-button": [
+   7.09,
+   1.38,
+   7.55,
+   4.18
+  ]
+ },
+ "macos/en/sign-empty": {
+  "{Choose files…|Choose a document|Add files}": [
+   55.65,
+   68.15,
+   7.75,
+   1.78
+  ]
+ },
+ "macos/en/sign-phone": {},
+ "macos/en/sign-signers": {},
+ "macos/en/sign-token": {
+  "#sign-button": [
+   6.95,
+   1.18,
+   7.84,
+   4.38
+  ]
+ },
+ "macos/en/stamp": {
+  "{Visible stamp|Show stamp|Visible stamp on PDF}": [
+   42.57,
+   4.65,
+   10.36,
+   2.81
+  ],
+  "{Selected page only|This page only|All pages|Page}": [
+   42.44,
+   22.47,
+   14.83,
+   2.76
+  ],
+  "{Apply|Save|Done}": [
+   89.97,
+   89.21,
+   4.65,
+   2.38
+  ]
+ },
+ "macos/en/success": {
+  "contract-semnat.pdf": [
+   34.14,
+   16.82,
+   12.24,
+   2.42
+  ]
+ },
+ "macos/en/tokens": {
+  "{USB tokens}": [
+   5.36,
+   13.69,
+   12.5,
+   1.64
+  ]
+ },
+ "macos/en/verify": {
+  "{Verify}": [
+   9.52,
+   2.31,
+   4.07,
+   2.17
+  ],
+  "{Choose files…|Choose a file|Choose file|Verify another file}": [
+   45.06,
+   11.27,
+   10.18,
+   2.8
+  ]
+ },
+ "macos/en/verify-invalid": {},
+ "macos/ro/browser": {
+  "MPass": [
+   61.15,
+   29.25,
+   6.63,
+   9.39
+  ]
+ },
+ "macos/ro/browser-consent": {
+  "msign.gov.md": [
+   33.73,
+   8.97,
+   24.16,
+   5.32
+  ],
+  "contract.pdf": [
+   14.47,
+   30.56,
+   17.63,
+   3.65
+  ],
+  "#approve": [
+   66.66,
+   84.23,
+   26.15,
+   7.28
+  ]
+ },
+ "macos/ro/cards": {},
+ "macos/ro/connect": {
+  "{Sign|Sign documents}": [
+   9.44,
+   2.32,
+   6.99,
+   1.9
+  ]
+ },
+ "macos/ro/documents": {
+  "{Documents|Files}": [
+   9.59,
+   2.57,
+   7.56,
+   1.78
+  ]
+ },
+ "macos/ro/mcp-review": {
+  "#approve": [
+   20.78,
+   53.37,
+   6.89,
+   3.31
+  ]
+ },
+ "macos/ro/phone-code": {
+  "#code": [
+   28.83,
+   47.03,
+   41.96,
+   17.02
+  ]
+ },
+ "macos/ro/phone-scan": {},
+ "macos/ro/pin": {
+  "contract.pdf": [
+   12.91,
+   24.23,
+   17.6,
+   3.8
+  ],
+  "#pin-sign": [
+   75.47,
+   89.34,
+   18.39,
+   5.53
+  ],
+  "{Remember PIN|Remember PIN (Windows Hello)}": [
+   10.23,
+   71.82,
+   24.09,
+   3.59
+  ]
+ },
+ "macos/ro/pin-change": {
+  "{Current PIN}": [
+   6.3,
+   35.05,
+   12.39,
+   1.51
+  ],
+  "{New PIN}": [
+   6.52,
+   47.72,
+   9.14,
+   1.54
+  ],
+  "#pin-change-button": [
+   52.63,
+   93.71,
+   43.0,
+   4.11
+  ]
+ },
+ "macos/ro/protect-password": {
+  "{Password}": [
+   61.67,
+   40.84,
+   7.21,
+   1.89
+  ],
+  "#protect-button": [
+   41.58,
+   92.69,
+   16.86,
+   3.94
+  ]
+ },
+ "macos/ro/sign": {
+  "{Choose files…|Add another document|Add files}": [
+   64.24,
+   69.1,
+   7.99,
+   1.79
+  ],
+  "contract.pdf": [
+   33.14,
+   57.01,
+   7.13,
+   2.01
+  ],
+  "#sign-button": [
+   6.94,
+   1.32,
+   11.49,
+   3.9
+  ]
+ },
+ "macos/ro/sign-empty": {
+  "{Choose files…|Choose a document|Add files}": [
+   55.52,
+   68.31,
+   7.85,
+   1.79
+  ]
+ },
+ "macos/ro/sign-phone": {},
+ "macos/ro/sign-signers": {},
+ "macos/ro/sign-token": {
+  "#sign-button": [
+   6.94,
+   0.96,
+   11.63,
+   4.42
+  ]
+ },
+ "macos/ro/stamp": {
+  "{Visible stamp|Show stamp|Visible stamp on PDF}": [
+   42.59,
+   4.75,
+   12.35,
+   2.76
+  ],
+  "{Selected page only|This page only|All pages|Page}": [
+   42.72,
+   22.29,
+   16.46,
+   2.86
+  ],
+  "{Apply|Save|Done}": [
+   89.77,
+   88.97,
+   5.06,
+   2.74
+  ]
+ },
+ "macos/ro/success": {
+  "contract-semnat.pdf": [
+   34.14,
+   16.82,
+   12.24,
+   2.22
+  ]
+ },
+ "macos/ro/tokens": {
+  "{USB tokens}": [
+   5.36,
+   13.54,
+   14.46,
+   1.79
+  ]
+ },
+ "macos/ro/verify": {
+  "{Verify}": [
+   9.59,
+   2.34,
+   4.96,
+   1.86
+  ],
+  "{Choose files…|Choose a file|Choose file|Verify another file}": [
+   45.05,
+   11.24,
+   10.33,
+   2.67
+  ]
+ },
+ "macos/ro/verify-invalid": {},
+ "macos/ru/browser": {
+  "MPass": [
+   60.83,
+   29.15,
+   6.96,
+   9.78
+  ]
+ },
+ "macos/ru/cards": {},
+ "macos/ru/connect": {
+  "{Sign|Sign documents}": [
+   9.57,
+   2.64,
+   7.44,
+   1.99
+  ]
+ },
+ "macos/ru/documents": {
+  "{Documents|Files}": [
+   9.57,
+   2.6,
+   8.03,
+   2.06
+  ]
+ },
+ "macos/ru/mcp-review": {
+  "#approve": [
+   2.37,
+   92.98,
+   10.13,
+   3.43
+  ]
+ },
+ "macos/ru/phone-code": {
+  "#code": [
+   28.83,
+   47.01,
+   41.96,
+   16.73
+  ]
+ },
+ "macos/ru/phone-scan": {},
+ "macos/ru/pin": {
+  "contract.pdf": [
+   12.91,
+   24.23,
+   17.6,
+   3.8
+  ],
+  "#pin-sign": [
+   74.32,
+   89.86,
+   19.51,
+   5.22
+  ],
+  "{Remember PIN|Remember PIN (Windows Hello)}": [
+   10,
+   71.82,
+   21.36,
+   3.04
+  ]
+ },
+ "macos/ru/sign": {
+  "{Choose files…|Add another document|Add files}": [
+   66.72,
+   68.91,
+   9.88,
+   1.78
+  ],
+  "contract.pdf": [
+   33.27,
+   57.1,
+   7.0,
+   1.59
+  ],
+  "#sign-button": [
+   7.07,
+   1.64,
+   11.94,
+   3.99
+  ]
+ },
+ "macos/ru/sign-empty": {
+  "{Choose files…|Choose a document|Add files}": [
+   54.36,
+   68.12,
+   10.17,
+   1.98
+  ]
+ },
+ "macos/ru/sign-phone": {},
+ "macos/ru/sign-signers": {},
+ "macos/ru/sign-token": {
+  "#sign-button": [
+   6.94,
+   1.15,
+   12.21,
+   4.44
+  ]
+ },
+ "macos/ru/stamp": {
+  "{Visible stamp|Show stamp|Visible stamp on PDF}": [
+   42.73,
+   4.75,
+   13.08,
+   2.56
+  ],
+  "{Selected page only|This page only|All pages|Page}": [
+   42.71,
+   22.24,
+   22.27,
+   2.94
+  ],
+  "{Apply|Save|Done}": [
+   87.21,
+   89.03,
+   9.16,
+   2.56
+  ]
+ },
+ "macos/ru/success": {
+  "contract-semnat.pdf": [
+   32.84,
+   47.91,
+   12.09,
+   1.78
+  ]
+ },
+ "macos/ru/verify": {
+  "{Verify}": [
+   9.59,
+   2.57,
+   7.41,
+   1.78
+  ],
+  "{Choose files…|Choose a file|Choose file|Verify another file}": [
+   43.9,
+   11.29,
+   12.5,
+   2.58
+  ]
+ },
+ "macos/ru/verify-invalid": {}
+}

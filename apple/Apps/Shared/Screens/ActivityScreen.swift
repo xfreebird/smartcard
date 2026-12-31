@@ -43,7 +43,7 @@ struct ActivityScreen: View {
                 Text(L10n.text(.saved_history)).tag(true)
             }.pickerStyle(.segmented).labelsHidden()
             #if os(macOS)
-            .frame(maxWidth: 260)
+            .frame(minWidth: 260).fixedSize() // the Russian names need more than 260
             #endif
             #if os(macOS)
             Spacer()

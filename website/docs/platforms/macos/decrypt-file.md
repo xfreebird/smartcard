@@ -1,35 +1,12 @@
 ---
-title: "Decrypt a received file — Mac"
-sidebar_label: "Decrypt a received file"
-description: "Decrypt a received file"
-pagination_prev: "platforms/macos/encrypt-password"
-pagination_next: "platforms/macos/remove-file"
+title: "Lock a file with a password"
+unlisted: true
+pagination_prev: null
+pagination_next: null
 ---
 
-import GuideScreenshot from '@site/src/components/GuideScreenshot';
+import GuideMoved from '@site/src/components/GuideMoved';
 
-# Decrypt a received file — Mac
+<GuideMoved to="/docs/platforms/macos/protect/" />
 
-[Platform overview](../macos.md) · [Installation and reader setup](./setup.md)
-
-Decrypt a received file
-
-## Decrypt a received file
-
-In **Documents**, select **Protect files** in the toolbar. In the form, choose **Encrypt** or **Decrypt**, then select a file you can read.
-
-For a password-encrypted file, obtain the password from the sender through a separate trusted channel. The file specifies the AES key size. For an RSA-encrypted file in the app, connect the card that holds the recipient’s matching encryption key, read the card and authorize decryption with its PIN.
-
-<GuideScreenshot src="/img/guide/macos/en/documents-protection-light.png" alt="In Documents, open Protect files using the shield in the toolbar." steps={[{"text": "Open Protect files in the Documents toolbar.", "x": 91, "y": 11}]} />
-
-<GuideScreenshot src="/img/guide/macos/en/protect-decrypt-light.png" alt="Select the encrypted file. When Password appears, enter the password the sender shared separately and choose Decrypt." steps={[{"text": "Select the encrypted file. When Password appears, enter the password the sender shared separately and choose Decrypt.", "x": 89, "y": 50}]} />
-
-<GuideScreenshot src="/img/guide/macos/en/protect-rsa-decrypt.png" alt="For an RSA file, connect the recipient’s card and reader and choose Read my card. Authorize with that card’s PIN." steps={[{"text": "For an RSA file, connect the recipient’s card and reader and choose Read my card. Authorize with that card’s PIN.", "x": 20.3, "y": 57}]} />
-
-<GuideScreenshot src="/img/guide/macos/en/protect-decrypt-complete-light.png" alt="The result is saved in Documents. Choose Save a copy to export it, or Done to return." steps={[{"text": "The result is saved in Documents. Choose Save a copy to export it, or Done to return.", "x": 50, "y": 66}]} />
-
-Open and check the saved output before relying on it. MoldSign-compatible encryption does not authenticate file contents: successful decryption alone does not prove integrity or the correct password.
-
-Choose **Encrypt** or **Decrypt**. The new output is saved automatically in **Documents → Signed documents**. Choose **Done** to return, or **Save a copy** to export it to Files or another location. The original is kept.
-
-The **Signed documents** list also includes encrypted and decrypted files. Use the filename and operation label to identify the result. Encryption alone does not sign a file. Decrypt it before opening or verifying its contents.
+[Lock a file with a password](./protect.md)

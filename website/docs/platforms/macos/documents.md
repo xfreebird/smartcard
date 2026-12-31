@@ -1,37 +1,34 @@
 ---
-title: "Find saved documents — Mac"
-sidebar_label: "Find saved documents"
-description: "Open signing details, share saved files and clear recent history."
-pagination_prev: "platforms/macos/results"
-pagination_next: "platforms/macos/browser"
+title: "Find and send signed documents — Mac"
+sidebar_label: "Find and send signed documents"
+sidebar_position: 10
+description: "Open, share or check again the documents you signed."
+pagination_prev: "platforms/macos/saved-cards"
+pagination_next: "platforms/macos/protect"
 ---
 
 import GuideScreenshot from '@site/src/components/GuideScreenshot';
 
-# Find saved documents — Mac
+# Find and send signed documents
 
-[Platform overview](../macos.md) · [Installation and reader setup](./setup.md)
+Open, share or check again the documents you signed.
 
-Open signing details, share saved files and clear recent history.
+<div className="guide-needs">
 
-## Find a saved signed document
+**You need**
 
-In **Documents → Signed documents**, you’ll find signed, encrypted and decrypted files. Click **Signatures** beside a signed file to see its signature details. Decrypt an encrypted file before checking its signatures. You can open or export the decrypted copy.
+- Nothing. Your card is not needed here
 
-Documents and operation History are separate collections. Entries refer to files; if a file has moved or disappeared, choose the file again from its new location for verification.
+</div>
 
-<GuideScreenshot src="/img/guide/macos/en/documents.png" alt="Select a filename to inspect its signatures. Use the adjacent actions to preview or share the file." steps={[{"text": "Select a filename to inspect its signatures. Use the adjacent actions to preview or share the file.", "x": 88, "y": 18}]} />
+<GuideScreenshot src="/img/guide/macos/en/documents.png" alt="Find and send signed documents" steps={[{"x": 9.59, "y": 2.57, "w": 7.41, "h": 1.78, "text": "Open Documents."}, {"text": "Choose a document to see its signatures, open it or send it."}]} />
 
-Under **Signed documents** in Sign or Documents, choose **Signatures** beside a signed file to inspect the signatures without leaving the list.
+<GuideScreenshot src="/img/guide/macos/en/details.png" alt="Find and send signed documents" steps={[]} />
 
-## Inspect and hand off a saved document
+- **PDF:** send only the signed PDF.
+- **.xml signature:** send it together with the original file.
 
-The details modal uses the same verification presentation as Verify. Inspecting a saved document does not replace the files in the Verify workspace. Preview is a file preview, not a separate security validation.
+Signed copies are saved next to the original. The Mac App Store edition keeps them in the app; choose a folder in **Settings** to also save copies there.
 
-<GuideScreenshot src="/img/guide/macos/en/details.png" alt="Expand a signer to see the checks. Use Preview or Share below the report." steps={[{"text": "Expand a signer to see the checks. Use Preview or Share below the report.", "x": 13, "y": 50}]} />
-
-## Clear operation history while keeping documents
-
-In **History**, click the trash button and confirm to clear only the operation list. Your files remain in **Signed documents**.
-
-<GuideScreenshot src="/img/guide/macos/en/history.png" alt="Find the filename, outcome and date in History. Switch to Signed documents to act on an output file." steps={[{"text": "Find the filename, outcome and date in History. Switch to Signed documents to act on an output file.", "x": 42, "y": 10}]} />
+## Clear the history
+Open **History** and clear the list. This removes only the list of operations. Your documents stay.

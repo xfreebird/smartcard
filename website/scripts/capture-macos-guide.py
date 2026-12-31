@@ -27,7 +27,7 @@ SCENARIOS = {
     "documents-protection-light": "documents-protection", "protect-rsa-decrypt": "protect-decrypt-certificate",
     "sign-signers": "ready-multiple", "signers": "ready-multiple",
 }
-TABS = {"cards-current": "card", "cards": "card", "browser": "browser",
+TABS = {"verify-empty": "verify", "cards-current": "card", "cards": "card", "browser": "browser",
         "documents": "activity", "history": "activity", "documents-protection-light": "activity"}
 SCENES = sorted(set(SCENARIOS) | set(TABS) | {
     "sign", "stamp", "stamp-settings", "menu-bar", "settings", "saved-cards", "onboarding", "export-folder",
@@ -58,18 +58,35 @@ def build(work):
     # Pictures show what a person sees: the issuer of the national card instead of the fixture's label.
     for source in (project / "Apps/Shared/Services/Demo").glob("*.swift"):
         source.write_text(source.read_text().replace("DEMO ONLY", "MDQSign"))
+    # Demo mode hides the reader/phone switch that people have in the toolbar. Bluetooth stays off.
+    model = project / "Apps/Shared/Model/AppModel.swift"
+    text = model.read_text()
+    for old, new in (("        return !demoMode\n        #else\n        return false", "        return true\n        #else\n        return false"),
+                     ("return signingSource == .phone && !demoMode", "return signingSource == .phone")):
+        assert text.count(old) == 1, old
+        text = text.replace(old, new)
+    model.write_text(text)
     change = project / "Apps/Shared/Screens/ChangePINView.swift"
     change.write_text(change.read_text().replace('repeated = preview == .typed ? "8765" : new', "repeated = new"))
     # The QR step of the connection sheet, with an address that pairs with nothing.
     computer = main.parent / "PhoneSigner/PhoneSignerComputer.swift"
     computer.write_text(computer.read_text().replace(
         'case "code"?: screenshotPairing', 'case "scan"?: screenshotPairing = Pairing(url: URL(string: "https://esemnbun.md/phone/#sample"), '
-        'stage: .waiting)\n        case "code"?: screenshotPairing', 1).replace('phone: "iPhone"', 'phone: "Telefon"'))
+        'stage: .waiting)\n        case "code"?: screenshotPairing', 1).replace('phone: "iPhone"', 'phone: "Telefon"')
+        .replace("func setWanted(_ wanted: Bool) { controller.setWanted(wanted) }", "func setWanted(_ wanted: Bool) {}"))
     # Exercise the native Hide Sidebar state without using the keyboard or
     # activating a window. The scene, toolbar and card views remain unchanged.
     menu = main.parent / "MenuBarPopover.swift"
     split = 'NavigationSplitView(columnVisibility: .constant(ProcessInfo.processInfo.environment["MSIGN_GUIDE_COLLAPSE"] == "1" ? .detailOnly : .all)) {'
-    menu.write_text(menu.read_text().replace("NavigationSplitView {", split, 1))
+    # A private bitmap misses the blue fill of the selected half of a toolbar switch: draw it.
+    switch = '''HStack(spacing: 0) { ForEach(AppModel.SigningSource.allCases, id: \\.self) { source in
+                        Text(source.title).foregroundStyle(model.signingSource == source ? .white : .primary)
+                            .padding(.horizontal, 14).padding(.vertical, 5)
+                            .background(Capsule().fill(model.signingSource == source ? Color.accentColor : .clear)) } }.fixedSize()'''
+    text = menu.read_text()
+    toolbar = "SigningSourcePicker().environment(model)"
+    assert text.count(toolbar) == 1
+    menu.write_text(text.replace(toolbar, switch).replace("NavigationSplitView {", split, 1))
     plist = main.parent / "Info.plist"
     info = plistlib.loads(plist.read_bytes())
     info.pop("ReaderWatcherPreferencesSuite", None)
@@ -103,12 +120,12 @@ def capture(binary, work, target, scene, language, theme, landing=False):
         environment["MSIGN_DEMO_SHARED_PINS"] = "1"
     if scene == "diagnostics":
         del environment["MSIGN_DEMO_CARDS"]
-    if landing or tab == "activity" or scene in {"browser", "cards", "empty-reader", "verify"}:
+    if landing or scene in {"cards", "empty-reader"}:
         environment["MSIGN_GUIDE_COLLAPSE"] = "1"
     if scene in ("certificate", "technical"):
         environment["MSIGN_CAPTURE_EXPAND"] = scene
     if scene in ("connect", "empty-reader", "sign", "stamp", "mcp-review", "progress",
-                 "reader-error", "file-error", "pin", "success", "sign-signers", "sign-token"):
+                 "reader-error", "file-error", "pin", "success", "sign-signers", "sign-token", "sign-phone"):
         filename = "Sample-contract.pdf" if landing else "contract-semnat.pdf" if scene == "success" else "contract.pdf"
         environment["MSIGN_DEMO_FILES"] = str(work / filename)
     command = [str(binary), "-mainSection", tab, "-appTheme", theme, "-appLanguage", language,

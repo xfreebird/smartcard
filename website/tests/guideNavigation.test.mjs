@@ -24,7 +24,7 @@ test('task directories preserve panels, device navigation and old localized book
     if(topic.id==='verification') assert.match(text,/esemnbun verify --json/);
    }
    const count=(text.match(/<GuideScreenshot /g)||[]).length;
-   if(platform.id==='windows'||platform.id==='windows-cli'){
+   if(platform.id==='windows-cli'){
     assert.ok(count>0,`Windows task must have numbered illustrations: ${locale}/${platform.id}/${topic.id}`);
     assert.doesNotMatch(text,/<PlatformScreenshots/);
    }
@@ -40,43 +40,27 @@ test('task directories preserve panels, device navigation and old localized book
    destinations.set(topic.id,new Set([...text.matchAll(/^#{1,6} (.+)$/gm)].map(([,heading])=>slugger.slug(heading))));
   }
   for(const target of Object.values(platform.anchors[locale])){
-   const [topic,anchor]=target.split('/#');assert.ok(destinations.get(topic)?.has(anchor),`${locale}/${platform.id}/${target}`);anchors++;
+   const [topic,anchor]=target.split(/\/#?/);assert.ok(anchor?destinations.get(topic)?.has(anchor):destinations.has(topic),`${locale}/${platform.id}/${target}`);anchors++;
   }
   for(const [bookmark,topic] of Object.entries(previous[platform.id]?.[locale]??{})){
-   assert.equal(platform.anchors[locale][bookmark]?.split('/#')[0],topic);
+   assert.equal(platform.anchors[locale][bookmark]?.split('/')[0],topic);
   }
  }
  assert.equal(pages,351);assert.equal(panels,861);assert.equal(anchors,675);
 });
 
-test('guides use the current localized card, stamp and settings labels', () => {
- const catalog = JSON.parse(readFileSync(new URL('../localization/catalog.json', site)));
- for (const app of nav.platforms.filter(platform => platform.kind === 'app')) {
-  const source = {macos:'apple', ios:'apple', ipad:'apple', 'android-tablet':'android'}[app.id] ?? app.id;
-  const labels = new Map(catalog.entries.filter(item => item.platform === source)
-   .map(item => [item.key, item.translations]));
-  for (const locale of ['en', 'ro', 'ru']) {
-   const check = (topic, key) => {
-    const name = labels.get(key)?.[locale];
-    const page = `${app.id}/${topic}`;
-    assert.ok(name && read(locale, page).includes(name), `${locale}/${page} needs ${key} (${name})`);
-   };
-   check('signing', source === 'windows' ? 'Stamp_SamePlace' : 'stamp_same_place');
-   check('preferences', source === 'windows' ? 'Diag_Log' : 'diag_log');
-   check('preferences', app.id === 'macos' ? 'settings_cards_tokens' : 'settings_card_reader');
-   if (app.id === 'macos') {
-    check('preferences', 'settings_connected');
-    check('preferences', 'settings_saved_ids');
-    check('saved-cards', 'settings_add_id');
-   }
-   check('preferences', source === 'windows' ? 'Token_NativeTitle' : 'token_native_title');
-   check('preferences', source === 'linux' ? 'linux_demo_mode' : 'demo_mode_title');
-   if (['macos', 'windows', 'linux'].includes(app.id)) {
-    check(app.id === 'macos' ? 'automation' : 'approval', 'automation_title');
-   } else {
-    check('saved-cards', source === 'android' ? 'eidui_make_default' : 'signing_make_default');
-    check('signing', 'computer_preview_share');
-   }
+test('addresses of earlier task pages forward to the current page', () => {
+ for (const locale of ['en', 'ro', 'ru']) for (const platform of ['macos', 'ios', 'ipad', 'android', 'android-tablet', 'linux', 'windows']) {
+  for (const [old, now] of [['encrypt-password', 'protect'], ['decrypt-file', 'protect'], ...(platform === 'windows' ? [] : [['results', 'verification']])]) {
+   const text = read(locale, `${platform}/${old}`);
+   assert.match(text, /^unlisted: true$/m);
+   assert.ok(text.includes(`to="/docs/platforms/${platform}/${now}/"`), `${locale}/${platform}/${old}`);
   }
  }
+});
+
+test('app guides speak about the task, not about releases', () => {
+ for (const platform of nav.platforms.filter(item => item.kind === 'app')) for (const locale of ['en', 'ro', 'ru'])
+  for (const topic of platform.topics)
+   assert.doesNotMatch(read(locale, `${platform.id}/${topic.id}`), /release-gated|candidate app|0\.2\.\d+|\{[^}]*\|/i);
 });

@@ -1,29 +1,32 @@
 ---
-title: "Găsește documentele salvate — Windows"
-sidebar_label: "Găsește documentele salvate"
-description: "Deschide detaliile semnării, distribuie fișierele și golește istoricul recent."
-pagination_prev: "platforms/windows/verification"
-pagination_next: "platforms/windows/preferences"
+title: "Găsește și trimite documentele semnate — Windows"
+sidebar_label: "Găsește și trimite documentele semnate"
+sidebar_position: 10
+description: "Deschide, trimite sau verifică din nou documentele pe care le-ai semnat."
+pagination_prev: "platforms/windows/saved-cards"
+pagination_next: "platforms/windows/protect"
 ---
 
 import GuideScreenshot from '@site/src/components/GuideScreenshot';
 
-# Găsește documentele salvate — Windows
+# Găsește și trimite documentele semnate
 
-[Ghidurile platformei](../windows.md) · [Instalare și conectarea cititorului](./setup.md)
+Deschide, trimite sau verifică din nou documentele pe care le-ai semnat.
 
-Deschide detaliile semnării, distribuie fișierele și golește istoricul recent.
+<div className="guide-needs">
 
-## Găsește și deschide documentele salvate
+**Ai nevoie de**
 
-În **Documente semnate** găsești și fișiere criptate sau decriptate. Selectează un fișier semnat pentru detaliile semnăturii. Un fișier criptat oferă decriptarea; conținutul criptat nu este trimis la verificarea semnăturii. Fișierele decriptate își păstrează tipul rezultatului și pot fi deschise sau exportate.
+- Nimic. Aici nu ai nevoie de card
 
-Selectează numele unui fișier pentru detaliile semnării. Butoanele de pe rând deschid fișierul sau afișează dosarul său. Meniul rândului oferă verificarea și protejarea fișierului. Istoricul afișează operațiile recente. Golirea istoricului păstrează fișierele salvate.
+</div>
 
-### Găsește documentele semnate
+<GuideScreenshot src="/img/guide/windows/ro/documents.png" alt="Găsește și trimite documentele semnate" steps={[{"text": "Deschide Documente."}, {"text": "Alege un document ca să-i vezi semnăturile, să-l deschizi sau să-l trimiți."}]} />
 
-<GuideScreenshot src="/img/guide/windows/ro/documents.png" alt="Găsește documentele semnate" steps={[{"text": "Selectează numele fișierului pentru a-i examina semnăturile.", "x": 38, "y": 23}, {"text": "Deschide fișierul direct din rândul său.", "x": 85, "y": 23}, {"text": "Folosește butonul cu dosar pentru a localiza fișierul salvat.", "x": 91, "y": 23}]} />
+<GuideScreenshot src="/img/guide/windows/ro/details.png" alt="Găsește și trimite documentele semnate" steps={[]} />
 
-### Examinează un document salvat
+- **PDF:** trimite doar PDF-ul semnat.
+- **Semnătură .xml:** trimite-o împreună cu fișierul original.
 
-<GuideScreenshot src="/img/guide/windows/ro/details.png" alt="Examinează un document salvat" steps={[{"text": "Citește rezultatul verificării și verifică semnatarul.", "x": 42, "y": 28}, {"text": "Alege Arată documentul pentru a localiza fișierul.", "x": 47, "y": 87}]} />
+## Golește istoricul
+Deschide **Istoric** și golește lista. Se șterge doar lista de operații. Documentele rămân.

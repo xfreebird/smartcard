@@ -1,32 +1,43 @@
 ---
 title: "Rezolvă o problemă — Mac"
 sidebar_label: "Rezolvă o problemă"
-description: "Rezolvă în siguranță problemele de cititor, PIN, document și conexiune."
+sidebar_position: 14
+description: "Răspunsuri rapide despre cititor, card, PIN și semnări nereușite."
 pagination_prev: "platforms/macos/automation"
-pagination_next: "platforms/macos/encrypt-password"
+pagination_next: null
 ---
 
+import GuideScreenshot from '@site/src/components/GuideScreenshot';
 
+# Rezolvă o problemă
 
-# Rezolvă o problemă — Mac
+Răspunsuri rapide despre cititor, card, PIN și semnări nereușite.
 
-[Ghidurile platformei](../macos.md) · [Instalare și conectarea cititorului](./setup.md)
-
-Rezolvă în siguranță problemele de cititor, PIN, document și conexiune.
-
-## Rezolvă problemele în siguranță
-
-| Ce vezi | Acțiunea următoare |
+## Card, cititor și token
+| Ce vezi | Ce faci |
 | --- | --- |
-| Niciun cititor | Reconectează cititorul/adaptorul compatibil; încearcă USB direct. |
-| Cititor detectat, fără card | Introdu/reintrodu cardul și așteaptă certificatul. |
-| Eroare de citire | Reintrodu cardul și citește eroarea înaintea altei operațiuni. |
-| Titular greșit | Selectează cardul corect înainte de PIN. |
-| PIN incorect / puține încercări | Oprește-te și confirmă PIN-ul; încercările repetate pot bloca cardul. |
-| Fișier mutat / indisponibil | Selectează noua locație; lipsa fișierului nu este semnătură nevalidă. |
-| Ediția Store nu scrie lângă sursă | Folosește destinația Export/Partajare. |
-| Niciun rezultat Spotlight | Verifică activarea, apartenența la aplicație, accesul și timpul de indexare. |
+| Cititorul nu apare | Scoate-l și conectează-l la alt port USB, fără hub. |
+| Cardul nu este citit | Scoate-l, așteaptă câteva secunde și pune-l la loc cu cipul înainte. |
+| Tokenul nu apare | Vezi [Semnează cu un token USB](./usb-tokens.md). |
+| Apare alt nume | Alege cardul potrivit înainte să introduci PIN-ul. |
 
-Pentru semnare cu cititorul și verificare din terminal, consultă [ghidul CLI macOS](../macos-cli.md).
+## PIN
+| Ce vezi | Ce faci |
+| --- | --- |
+| PIN greșit | Oprește-te și asigură-te că folosești PIN-ul de semnare. Trei încercări greșite blochează cartea de identitate. |
+| PIN-ul este blocat | Doar emitentul îl poate debloca. Vezi [Ai uitat PIN-ul](./pin.md). |
 
-<!-- file-protection-guides -->
+## Semnare
+| Ce vezi | Ce faci |
+| --- | --- |
+| Serviciul de marcă temporală nu răspunde | Verifică internetul și semnează din nou. Cardul tău nu are nimic. |
+| Un PDF nu poate fi semnat | Poate fi deteriorat sau protejat cu parolă. Cere altă copie. |
+| Unele documente nu au reușit | Celelalte sunt semnate. Adaugă din nou doar documentele nereușite. |
+
+<GuideScreenshot src="/img/guide/macos/ro/sign-failure.png" alt="Semnare" steps={[]} />
+
+## Site-uri
+Vezi [Intră și semnează pe site-uri](./browser.md).
+
+## Cere ajutor
+Scrie-ne din [pagina de asistență](/support/). Spune ce dispozitiv, cititor și versiune a aplicației ai și ce ai făcut. **Nu trimite niciodată PIN-ul sau documente private.**

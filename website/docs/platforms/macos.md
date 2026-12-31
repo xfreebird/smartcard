@@ -12,13 +12,11 @@ import GuideAnchorRedirect from '@site/src/components/GuideAnchorRedirect';
 
 # MoldSign alternative for Mac — electronic signatures on macOS
 
-**eSemnBun is an independent MoldSign alternative for Mac.** Sign using a card reader or a [paired phone](./macos/signing.md). [Saved ID cards](./macos/saved-cards.md) to check your certificate or add a photo. The desktop app handles [MCP requests](../integrations/mcp-agents.md). Install the separate [Mac CLI](./macos-cli.md) for terminal commands. eSemnBun is independent of STISC.
+**eSemnBun is an independent MoldSign alternative for Mac.** Sign using a card reader or a [paired phone](./macos/phone.md). [Saved ID cards](./macos/saved-cards.md) to check your certificate or add a photo. The desktop app handles [MCP requests](../integrations/mcp-agents.md). Install the separate [Mac CLI](./macos-cli.md) for terminal commands. eSemnBun is independent of STISC.
 
 Choose what you want to do. Each task has its own short illustrated guide.
 
 <GuideDirectory platform="macos" />
 <GuideAnchorRedirect platform="macos" />
 
-## Before you begin
-
-macOS 15+. To sign, use your eID and its signing PIN. A saved photo is optional. Verification works without the card.
+The names and documents in the pictures are fictional.

@@ -1,29 +1,32 @@
 ---
-title: "Find saved documents — Windows"
-sidebar_label: "Find saved documents"
-description: "Open signing details, share saved files and clear recent history."
-pagination_prev: "platforms/windows/verification"
-pagination_next: "platforms/windows/preferences"
+title: "Find and send signed documents — Windows"
+sidebar_label: "Find and send signed documents"
+sidebar_position: 10
+description: "Open, share or check again the documents you signed."
+pagination_prev: "platforms/windows/saved-cards"
+pagination_next: "platforms/windows/protect"
 ---
 
 import GuideScreenshot from '@site/src/components/GuideScreenshot';
 
-# Find saved documents — Windows
+# Find and send signed documents
 
-[Platform overview](../windows.md) · [Installation and reader setup](./setup.md)
+Open, share or check again the documents you signed.
 
-Open signing details, share saved files and clear recent history.
+<div className="guide-needs">
 
-## Find and open saved documents
+**You need**
 
-In **Signed documents**, you can also find encrypted and decrypted files. Select a signed file to view signature details. An encrypted file offers decryption; its ciphertext is not sent to signature verification. Decrypted files retain their output type and can be opened or exported.
+- Nothing. Your card is not needed here
 
-Choose a filename to inspect its signing details. The buttons beside it open the file and show its folder. The row menu offers verification and file protection. History lists recent operations. Clearing history keeps the saved files.
+</div>
 
-### Find signed documents
+<GuideScreenshot src="/img/guide/windows/en/documents.png" alt="Find and send signed documents" steps={[{"text": "Open Documents."}, {"text": "Choose a document to see its signatures, open it or send it."}]} />
 
-<GuideScreenshot src="/img/guide/windows/en/documents.png" alt="Find signed documents" steps={[{"text": "Select the filename to inspect its signing details.", "x": 38, "y": 23}, {"text": "Open the file directly from its row.", "x": 85, "y": 23}, {"text": "Use the folder button to show the saved file in its folder.", "x": 91, "y": 23}]} />
+<GuideScreenshot src="/img/guide/windows/en/details.png" alt="Find and send signed documents" steps={[]} />
 
-### Inspect a saved document
+- **PDF:** send only the signed PDF.
+- **.xml signature:** send it together with the original file.
 
-<GuideScreenshot src="/img/guide/windows/en/details.png" alt="Inspect a saved document" steps={[{"text": "Read the verification outcome and check the signer.", "x": 42, "y": 28}, {"text": "Choose Show document to locate the file.", "x": 47, "y": 87}]} />
+## Clear the history
+Open **History** and clear the list. This removes only the list of operations. Your documents stay.

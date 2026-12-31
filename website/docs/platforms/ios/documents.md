@@ -1,30 +1,32 @@
 ---
-title: "Find saved documents — iPhone"
-sidebar_label: "Find saved documents"
-description: "Open signing details, share saved files and clear recent history."
-pagination_prev: "platforms/ios/results"
-pagination_next: "platforms/ios/browser"
+title: "Find and send signed documents — iPhone"
+sidebar_label: "Find and send signed documents"
+sidebar_position: 10
+description: "Open, share or check again the documents you signed."
+pagination_prev: "platforms/ios/saved-cards"
+pagination_next: "platforms/ios/protect"
 ---
 
 import GuideScreenshot from '@site/src/components/GuideScreenshot';
 
-# Find saved documents — iPhone
+# Find and send signed documents
 
-[Platform overview](../ios.md) · [Get started](./setup.md)
+Open, share or check again the documents you signed.
 
-Open signing details, share saved files and clear recent history.
+<div className="guide-needs">
 
-## Find a saved document and open its signing details
+**You need**
 
-In **Documents → Signed documents**, you’ll find signed, encrypted and decrypted files. Select a signed file to view signature details. Decrypt an encrypted file before checking its signatures. You can open or export the decrypted copy.
+- Nothing. Your card is not needed here
 
-Open Documents and select a saved item. The signing-details modal uses the same verification presentation as Verify and does not replace the current Verify workspace. Preview opens the content; Share exports the chosen file. If a file has moved or is unreadable, choose it again from its real location.
+</div>
 
-<GuideScreenshot src="/img/guide/iphone/en/documents.png" alt="Select a filename to inspect its signatures. Use the adjacent actions to preview or share the file." steps={[{"text": "Select a filename to inspect its signatures. Use the adjacent actions to preview or share the file.", "x": 35, "y": 42}]} />
-<GuideScreenshot src="/img/guide/iphone/en/details.png" alt="Expand a signer to see the checks. Use Preview or Share below the report." steps={[{"text": "Expand a signer to see the checks. Use Preview or Share below the report.", "x": 27.9, "y": 39}]} />
+<GuideScreenshot src="/img/guide/iphone/en/documents.png" alt="Find and send signed documents" steps={[{"text": "Open Documents."}, {"text": "Choose a document to see its signatures, open it or send it."}]} />
 
-## Clear recent history while keeping saved documents
+<GuideScreenshot src="/img/guide/iphone/en/details.png" alt="Find and send signed documents" steps={[]} />
 
-In Documents, switch to History, choose Clear list and confirm. Clearing history removes only the operation list. Your files remain in **Signed documents**. To delete an exported file, manage it in Files or its storage provider.
+- **PDF:** send only the signed PDF.
+- **.xml signature:** send it together with the original file.
 
-<GuideScreenshot src="/img/guide/iphone/en/history.png" alt="Find the filename, outcome and date in History. Switch to Signed documents to act on an output file." steps={[{"text": "Find the filename, outcome and date in History. Switch to Signed documents to act on an output file.", "x": 73, "y": 43}]} />
+## Clear the history
+Open **History** and clear the list. This removes only the list of operations. Your documents stay.

@@ -1,30 +1,32 @@
 ---
-title: "Găsește documentele salvate — iPad"
-sidebar_label: "Găsește documentele salvate"
-description: "Deschide detaliile semnării, distribuie fișierele și golește istoricul recent."
-pagination_prev: "platforms/ipad/results"
-pagination_next: "platforms/ipad/browser"
+title: "Găsește și trimite documentele semnate — iPad"
+sidebar_label: "Găsește și trimite documentele semnate"
+sidebar_position: 10
+description: "Deschide, trimite sau verifică din nou documentele pe care le-ai semnat."
+pagination_prev: "platforms/ipad/saved-cards"
+pagination_next: "platforms/ipad/protect"
 ---
 
 import GuideScreenshot from '@site/src/components/GuideScreenshot';
 
-# Găsește documentele salvate — iPad
+# Găsește și trimite documentele semnate
 
-[Ghidurile platformei](../ipad.md) · [Instalare și conectarea cititorului](./setup.md)
+Deschide, trimite sau verifică din nou documentele pe care le-ai semnat.
 
-Deschide detaliile semnării, distribuie fișierele și golește istoricul recent.
+<div className="guide-needs">
 
-## Găsește un document și deschide detaliile semnării
+**Ai nevoie de**
 
-În **Documente → Documente semnate** găsești fișiere semnate, criptate și decriptate. Selectează un fișier semnat pentru detaliile semnăturii. Decriptează fișierul înainte de a verifica semnăturile. Poți deschide sau exporta copia decriptată.
+- Nimic. Aici nu ai nevoie de card
 
-Deschide Documente și selectează un element salvat. Fereastra detaliilor folosește aceeași prezentare ca Verifică și nu înlocuiește spațiul de verificare curent. Previzualizare deschide conținutul; Partajează exportă fișierul ales. Dacă fișierul a fost mutat sau nu poate fi citit, selectează-l din locația reală.
+</div>
 
-<GuideScreenshot src="/img/guide/ipad/ro/documents.png" alt="Selectează numele unui fișier pentru a-i examina semnăturile. Folosește acțiunile de lângă nume pentru a-l previzualiza sau partaja." steps={[{"text": "Selectează numele unui fișier pentru a-i examina semnăturile. Folosește acțiunile de lângă nume pentru a-l previzualiza sau partaja.", "x": 18, "y": 20}]} />
-<GuideScreenshot src="/img/guide/ipad/ro/details.png" alt="Deschide rândul unui semnatar pentru a vedea verificările. Sub raport poți alege Previzualizare sau Partajează." steps={[{"text": "Deschide rândul unui semnatar pentru a vedea verificările. Sub raport poți alege Previzualizare sau Partajează.", "x": 35, "y": 46}]} />
+<GuideScreenshot src="/img/guide/ipad/ro/documents.png" alt="Găsește și trimite documentele semnate" steps={[{"text": "Deschide Documente."}, {"text": "Alege un document ca să-i vezi semnăturile, să-l deschizi sau să-l trimiți."}]} />
 
-## Șterge istoricul păstrând documentele salvate
+<GuideScreenshot src="/img/guide/ipad/ro/details.png" alt="Găsește și trimite documentele semnate" steps={[]} />
 
-În Documente, treci la Istoric, alege Șterge lista și confirmă. Se șterge doar lista de operațiuni. Fișierele rămân în **Documente semnate**. Șterge un fișier exportat din Fișiere sau din furnizorul său de stocare.
+- **PDF:** trimite doar PDF-ul semnat.
+- **Semnătură .xml:** trimite-o împreună cu fișierul original.
 
-<GuideScreenshot src="/img/guide/ipad/ro/history.png" alt="În Istoric găsești numele fișierului, rezultatul și data. Deschide Documente semnate pentru a folosi fișierul rezultat." steps={[{"text": "În Istoric găsești numele fișierului, rezultatul și data. Deschide Documente semnate pentru a folosi fișierul rezultat.", "x": 17, "y": 22}]} />
+## Golește istoricul
+Deschide **Istoric** și golește lista. Se șterge doar lista de operații. Documentele rămân.

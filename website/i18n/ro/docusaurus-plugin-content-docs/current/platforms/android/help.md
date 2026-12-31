@@ -1,32 +1,44 @@
 ---
 title: "Rezolvă o problemă — Telefon Android"
 sidebar_label: "Rezolvă o problemă"
-description: "Rezolvă în siguranță problemele de cititor, PIN, document și conexiune."
+sidebar_position: 13
+description: "Răspunsuri rapide despre cititor, card, PIN și semnări nereușite."
 pagination_prev: "platforms/android/preferences"
-pagination_next: "platforms/android/encrypt-password"
+pagination_next: null
 ---
 
+import GuideScreenshot from '@site/src/components/GuideScreenshot';
 
+# Rezolvă o problemă
 
-# Rezolvă o problemă — Telefon Android
+Răspunsuri rapide despre cititor, card, PIN și semnări nereușite.
 
-[Ghidurile platformei](../android.md) · [Primii pași](./setup.md)
-
-Rezolvă în siguranță problemele de cititor, PIN, document și conexiune.
-
-## Rezolvarea problemelor
-
-| Problemă | Ce poți face |
+## Card, cititor și token
+| Ce vezi | Ce faci |
 | --- | --- |
-| Cititorul lipsește | Verifică suportul OTG/USB host, adaptorul și cablul; reconectează și permite accesul USB. |
-| Card gol sau ilizibil | Reintrodu cardul, așteaptă și folosește Recitește după pregătirea cititorului. |
-| PIN greșit sau avertizare de încercări | Oprește-te și verifică cardul și PIN-ul. Încercările repetate pot bloca cardul. |
-| Eroare de rețea sau marcă temporală | Verifică conexiunea și eroarea serviciului, apoi rezultatele finalizate înainte de reluare. |
-| Fișier mutat sau doar în cloud | Descarcă-l local și selectează-l din nou în Verifică. |
-| Probleme la autentificare/descărcare web | Verifică adresa și conexiunea. Descărcările autentificate pot necesita browser extern. |
+| Cititorul nu apare | Scoate-l și conectează-l la alt port USB, fără hub. |
+| Cardul nu este citit | Scoate-l, așteaptă câteva secunde și pune-l la loc cu cipul înainte. |
+| Cardul nu este citit prin NFC | Scoate husa telefonului, ține cardul lipit și mișcă-l încet până reacționează telefonul. Apoi ține-l nemișcat. |
+| Tokenul nu apare | Vezi [Semnează cu un token USB](./usb-tokens.md). |
+| Apare alt nume | Alege cardul potrivit înainte să introduci PIN-ul. |
 
-Pentru explicația rezultatelor, vezi [Semnare și verificare](/docs/signing). Pentru cititoare și adaptoare, vezi [Dispozitive](/devices).
+## PIN
+| Ce vezi | Ce faci |
+| --- | --- |
+| PIN greșit | Oprește-te și asigură-te că folosești PIN-ul de semnare. Trei încercări greșite blochează cartea de identitate. |
+| PIN-ul este blocat | Doar emitentul îl poate debloca. Vezi [Ai uitat PIN-ul](./pin.md). |
 
-<!-- file-protection-guides -->
+## Semnare
+| Ce vezi | Ce faci |
+| --- | --- |
+| Serviciul de marcă temporală nu răspunde | Verifică internetul și semnează din nou. Cardul tău nu are nimic. |
+| Un PDF nu poate fi semnat | Poate fi deteriorat sau protejat cu parolă. Cere altă copie. |
+| Unele documente nu au reușit | Celelalte sunt semnate. Adaugă din nou doar documentele nereușite. |
 
-Dacă sesiunea NFC se întrerupe, ține cardul lângă antenă până se închide fereastra de scanare. Verifică cardul și PIN-ul selectate înainte de a reîncerca după un PIN greșit. Poți alege un cititor USB compatibil în Semnează.
+<GuideScreenshot src="/img/guide/android-phone/ro/sign-failure.png" alt="Semnare" steps={[]} />
+
+## Site-uri
+Vezi [Intră și semnează pe site-uri](./browser.md).
+
+## Cere ajutor
+Scrie-ne din [pagina de asistență](/support/). Spune ce dispozitiv, cititor și versiune a aplicației ai și ce ai făcut. **Nu trimite niciodată PIN-ul sau documente private.**

@@ -28,8 +28,8 @@ for language in ('en', 'ro', 'ru'):
                 errors.append(f'Missing task page: {task}')
                 continue
             content = task.read_text()
-            if page in ('windows', 'windows-cli') and '<GuideScreenshot ' not in content:
-                errors.append(f'{task}: Windows task requires numbered visual instructions')
+            if page == 'windows-cli' and '<GuideScreenshot ' not in content:
+                errors.append(f'{task}: command-line task requires numbered visual instructions')
             if content.count('<GuideScreenshot ') != topic['panels'][language]:
                 errors.append(f'{language}/{page}/{topic["id"]}: changed illustration coverage')
             if len(re.findall(r'^## ', content, re.M)) > 8:
@@ -41,6 +41,8 @@ for language in ('en', 'ro', 'ru'):
         text = '\n'.join(texts)
         images = re.findall(r'<GuideScreenshot\b[^>]*?\bsrc=[\"\']([^\"\']+)', text, re.S)
         for panel in re.findall(r'<GuideScreenshot\b[\s\S]*?/>', text):
+            if 'steps={[]}' in panel:
+                continue
             if not re.search(r'\bx[\"\']?\s*:\s*\d', panel) or not re.search(r'\by[\"\']?\s*:\s*\d', panel):
                 errors.append(f'{language}/{page}: screenshot panel has no numbered target')
         minimum = 3 if page.endswith('-cli') else 6

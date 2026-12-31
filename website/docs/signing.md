@@ -13,9 +13,9 @@ On a compatible iPhone or Android device, choose **NFC** and hold the card near 
 
 On Mac, Windows or Linux, choose **Card reader or USB token** for a connected card or token or **Phone** to use a paired device. With Phone, check the computer name and approve on the phone. The signing PIN stays on the phone.
 
-### USB tokens in 0.2.28
+### USB tokens
 
-For a compatible native ePass2003 or SafeNet eToken IDPrime profile, choose **Card reader or USB token**, connect the token and select its exact certificate. Compatible Fusion and 5110 IDPrime variants use this path. Check the [device profiles and limits](/devices/). Manage native support in **Settings → Cards and devices → USB tokens**; optional installed-client paths remain experimental and require separate opt-ins. USB tokens use the reader choice on iPhone and Android; NFC remains available for a compatible eID.
+An ePass2003 or a compatible SafeNet eToken (IDPrime) works like a card: choose **Card reader or USB token**, connect the token and check the name shown. See [supported devices](/devices/). Two tokens with the same name can work differently.
 
 ## Prepare the signing workspace
 
@@ -44,11 +44,9 @@ Batch approval is scoped to the selected certificate and listed documents. The a
 
 Timestamped signatures contact public trust services. XAdES-C also obtains certificate-status references. A valid PIN cannot overcome an unavailable timestamp service or a malformed document.
 
-Native token PIN saving is optional and local to this device, scoped to the token, certificate and PIN role. User and signature PINs stay separate. A dedicated signature PIN signs one document per operation. Where protected storage is available, installed-client prompts offer optional PIN saving. The PIN is stored only after verified success, separately from native token PINs and roles. Manage saved token PINs under **USB tokens**. Saving or deleting a saved PIN does not change the token PIN; token PIN changes are not available in eSemnBun. Native SafeNet supports SHA-256 and refuses SHA-1 website requests, including the tested MPass flow.
+You can save the PIN of a token on your device, as you do for a card. The app keeps it only after a successful signature. Saving or deleting it here does not change the PIN on the token. To change that one, connect the token and choose the PIN change from its **⋯** menu. Some SafeNet tokens have a separate signature PIN: it signs one document at a time and cannot be changed in eSemnBun.
 
-In the candidate apps on supported platforms, the app’s PIN prompt for native ePass2003 browser requests offers optional saving whenever protected storage is available, just as PDF signing does. Each USB website request still needs fresh consent and protected retrieval of a saved PIN. The app stores a newly entered browser PIN only after the matching operation succeeds and its signature is verified. This expanded saving flow in the browser remains pending focused acceptance.
-
-For selected Fusion IDPrime MD 940 user-PIN devices, the **release-gated desktop MPass candidate** needs compatible **SafeNet Authentication Client installed separately**, native USB support enabled and an explicit MPass opt-in under **USB tokens**. With protected storage available, optional saving uses a separate PIN entry only after a successful operation with a verified signature. Every sign-in still needs fresh consent and protected retrieval. eSemnBun does not bundle, download or install SAC; use the [official STISC downloads](https://semnatura.md/productsdownloads), SafeNet section, for matching issuer-approved software. iOS and Android cannot use this desktop integration. Native PDF and ePass2003 signing do not need SAC. Candidate acceptance remains pending.
+ePass2003 and compatible SafeNet tokens also work for the MPass login and for signing on websites. You approve every request, even if the PIN is saved. For SafeNet, check that **MPass login with SafeNet** is on under **USB tokens** in the settings of the desktop apps.
 
 ## Find and share the signed files
 

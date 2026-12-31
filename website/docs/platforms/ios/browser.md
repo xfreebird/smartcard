@@ -1,31 +1,34 @@
 ---
-title: "Sign on websites — iPhone"
-sidebar_label: "Sign on websites"
-description: "Connect a service, review requests and manage website sessions."
-pagination_prev: "platforms/ios/documents"
-pagination_next: "platforms/ios/preferences"
+title: "Log in and sign on websites — iPhone"
+sidebar_label: "Log in and sign on websites"
+sidebar_position: 7
+description: "Use your card or token with MPass, MSign, EVO and other public services."
+pagination_prev: "platforms/ios/verification"
+pagination_next: "platforms/ios/pin"
 ---
 
 import GuideScreenshot from '@site/src/components/GuideScreenshot';
 
-# Sign on websites — iPhone
+# Log in and sign on websites
 
-[Platform overview](../ios.md) · [Get started](./setup.md)
+Use your card or token with MPass, MSign, EVO and other public services.
 
-Connect a service, review requests and manage website sessions.
+<div className="guide-needs">
 
-## Log in or sign on a website
+**You need**
 
-Open **Browser**. On iPhone, tap a site in **Favorites**, including MPass, or enter its address above the app tabs. The site opens in eSemnBun. Tap the site name to edit its full address. On an unfolded iPhone Duo, the address field is at the top. Choose **Alongside app** to open an external browser and keep eSemnBun visible for signing.
+- Your card or token, [ready](./setup.md)
+- Its PIN
 
-<GuideScreenshot src="/img/guide/iphone/en/browser.png" alt="Favorites, the address field and signing status on iPhone." steps={[{"x": 17, "y": 40, "text": "Tap MPass in Favorites to open the site."}, {"x": 50, "y": 87, "text": "Tap the address field to open another website."}, {"x": 66, "y": 10, "text": "Check the active signing method. Tap the indicator if it needs attention."}, {"x": 90, "y": 10, "text": "Open Bookmarks to add or edit a saved site."}]} />
+</div>
 
-Tap the indicator beside Bookmarks to change the signing method or card for both **Browser** and **Sign**. An exclamation mark means you need to select or read a card, or connect a reader and insert the card.
+Open the website inside eSemnBun, so that it can use your card.
 
-<GuideScreenshot src="/img/guide/iphone/en/browser-authentication.png" alt="Signing method in Browser" caption="Signing method in Browser" steps={[{"text": "Tap the NFC indicator to check or change your signing card.", "x": 74, "y": 10}]} />
+<GuideScreenshot src="/img/guide/iphone/en/browser.png" alt="Log in and sign on websites" steps={[{"text": "Open Browser."}, {"text": "Choose the service, or type its address."}]} />
 
-On an open page, **Bookmarks → Save this page** fills in its title and address. Confirm the icon and save. If it is already saved, choose **Edit this bookmark**. From an external browser, copy the address and add it in eSemnBun. **Manage bookmarks** opens the saved list. **Add bookmark** opens a blank form. Choose an existing entry to edit it; confirm removal to delete it.
+1. On the website, choose the login or signature with an **electronic signature**.
+2. eSemnBun shows who is asking and what will be signed.
 
-### USB token PIN saving
-
-In the candidate apps on supported platforms, the app’s PIN prompt for native ePass2003 browser requests offers optional saving whenever protected storage is available, just as PDF signing does. Each USB website request still needs fresh consent and protected retrieval of a saved PIN. The app stores a newly entered browser PIN only after the matching operation succeeds and its signature is verified. This expanded saving flow in the browser remains pending focused acceptance.
+1. Check the website.
+2. Check the document.
+3. Continue only if you started this. Then enter the PIN and return to the website.

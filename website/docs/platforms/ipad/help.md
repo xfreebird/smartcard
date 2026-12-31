@@ -1,23 +1,40 @@
 ---
 title: "Fix a problem — iPad"
 sidebar_label: "Fix a problem"
-description: "Resolve reader, PIN, document and connection problems safely."
+sidebar_position: 14
+description: "Quick answers for the reader, the card, the PIN and failed signatures."
 pagination_prev: "platforms/ipad/automation"
-pagination_next: "platforms/ipad/encrypt-password"
+pagination_next: null
 ---
 
-import GuideScreenshot from '@site/src/components/GuideScreenshot';
 
-# Fix a problem — iPad
+# Fix a problem
 
-[Platform overview](../ipad.md) · [Installation and reader setup](./setup.md)
+Quick answers for the reader, the card, the PIN and failed signatures.
 
-Resolve reader, PIN, document and connection problems safely.
+## Card, reader and token
+| What you see | What to do |
+| --- | --- |
+| The reader does not appear | Unplug it and plug it into another USB port, without a hub. |
+| The card is not read | Take it out, wait a few seconds and put it back with the chip facing in. |
+| The token does not appear | See [Sign with a USB token](./usb-tokens.md). |
+| Another name appears | Choose the right card before you enter the PIN. |
 
-## Get help without sharing secrets
+## PIN
+| What you see | What to do |
+| --- | --- |
+| Wrong PIN | Stop and make sure you use the signing PIN. Three wrong attempts block an identity card. |
+| The PIN is blocked | Only the issuer can unblock it. See [Forgot the PIN](./pin.md). |
 
-In **Sign**, tap **How it works** and scroll to **Card problems?** for troubleshooting steps.
+## Signing
+| What you see | What to do |
+| --- | --- |
+| The time stamp service does not answer | Check the internet connection and sign again. Nothing is wrong with your card. |
+| A PDF cannot be signed | It may be damaged or protected with a password. Ask for another copy. |
+| Some documents failed | The others are signed. Add only the failed ones again. |
 
-For no reader, check the cable, adapter and power. For an empty reader, reinsert the card and wait. For a repeated card error, stop the operation before reconnecting. For a locked PIN, contact the official card provider. When requesting [support](/support), include app/iOS versions, reader and adapter models and reproduction steps with a fictional sample. Never send your PIN, private identity details or confidential documents.
+## Websites
+See [Log in and sign on websites](./browser.md).
 
-<GuideScreenshot src="/img/guide/ipad/en/help.png" alt="How it works" caption="How it works" steps={[{"text": "Open help from the signing screen to check card problems.", "x": 31, "y": 70}]} />
+## Ask for help
+Write to us from the [support page](/support/). Say which device, reader and version of the app you have and what you did. **Never send your PIN or private documents.**

@@ -1,29 +1,34 @@
 ---
-title: "Semnează pe site-uri — iPad"
-sidebar_label: "Semnează pe site-uri"
-description: "Conectează un serviciu, verifică cererile și gestionează sesiunile web."
-pagination_prev: "platforms/ipad/documents"
-pagination_next: "platforms/ipad/preferences"
+title: "Intră și semnează pe site-uri — iPad"
+sidebar_label: "Intră și semnează pe site-uri"
+sidebar_position: 7
+description: "Folosește cardul sau tokenul cu MPass, MSign, EVO și alte servicii publice."
+pagination_prev: "platforms/ipad/verification"
+pagination_next: "platforms/ipad/pin"
 ---
 
 import GuideScreenshot from '@site/src/components/GuideScreenshot';
 
-# Semnează pe site-uri — iPad
+# Intră și semnează pe site-uri
 
-[Ghidurile platformei](../ipad.md) · [Instalare și conectarea cititorului](./setup.md)
+Folosește cardul sau tokenul cu MPass, MSign, EVO și alte servicii publice.
 
-Conectează un serviciu, verifică cererile și gestionează sesiunile web.
+<div className="guide-needs">
 
-## Autentifică-te sau semnează pe un site
+**Ai nevoie de**
 
-Deschide **Browser** și alege **În aplicație** sau **Alături de aplicație**. Apasă un site din **Favorite**, de exemplu MPass, sau introdu adresa în bara de sus. Apasă numele site-ului pentru a edita adresa completă. Metoda de semnare apare lângă Marcaje. Pentru semnare în browserul extern, lasă eSemnBun vizibilă alături.
+- Cardul sau tokenul, [pregătit](./setup.md)
+- PIN-ul lui
 
-Apasă indicatorul de lângă Marcaje pentru a verifica cititorul și a alege un card conectat. Alegerea se aplică și în **Semnează**.
+</div>
 
-<GuideScreenshot src="/img/guide/ipad/ro/browser.png" alt="Favoritele, câmpul de adresă și metoda de semnare pe iPad." steps={[{"x": 59, "y": 16, "text": "Apasă MPass în Favorite pentru a deschide site-ul."}, {"x": 34, "y": 4, "text": "Apasă câmpul de adresă pentru a deschide alt site."}, {"x": 88, "y": 4, "text": "Verifică metoda de semnare. Apasă indicatorul dacă metoda necesită atenție."}, {"x": 96, "y": 4, "text": "Deschide Marcaje pentru a adăuga sau edita un site salvat."}]} />
+Deschide site-ul în eSemnBun, ca să poată folosi cardul.
 
-Pe pagina deschisă, **Marcaje → Salvează această pagină** completează titlul și adresa. Verifică pictograma și salvează. Dacă pagina este deja salvată, alege **Editează acest marcaj**. Din browserul extern, copiază adresa și adaug-o în eSemnBun. **Gestionează marcajele** deschide lista. **Adaugă marcaj** deschide un formular gol. Alege o intrare existentă pentru a o edita. Confirmă ștergerea pentru a o elimina.
+<GuideScreenshot src="/img/guide/ipad/ro/browser.png" alt="Intră și semnează pe site-uri" steps={[{"text": "Deschide Browser."}, {"text": "Alege serviciul sau scrie adresa lui."}]} />
 
-### Salvarea PIN-urilor tokenurilor USB
+1. Pe site, alege autentificarea sau semnarea cu **semnătura electronică**.
+2. eSemnBun arată cine cere semnătura și ce urmează să fie semnat.
 
-În aplicațiile candidate de pe platformele acceptate, solicitarea de PIN din aplicație pentru cererile web ePass2003 native oferă salvare opțională când este disponibilă stocarea protejată, ca la semnarea PDF. Fiecare cerere web USB necesită în continuare consimțământ nou și acces protejat la PIN-ul salvat. Aplicația stochează un PIN nou introdus în browser doar după reușita operației corespunzătoare și verificarea semnăturii. Acceptanța dedicată pentru acest flux extins rămâne în așteptare.
+1. Verifică site-ul.
+2. Verifică documentul.
+3. Continuă doar dacă tu ai pornit acțiunea. Apoi introdu PIN-ul și revino pe site.

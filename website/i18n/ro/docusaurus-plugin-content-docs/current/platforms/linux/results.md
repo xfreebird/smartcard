@@ -1,33 +1,12 @@
 ---
-title: "Înțelege rezultatele verificării — Linux"
-sidebar_label: "Înțelege rezultatele verificării"
-description: "Deosebește semnăturile invalide, încrederea neconfirmată și fișierele nesemnate."
-pagination_prev: "platforms/linux/verification"
-pagination_next: "platforms/linux/documents"
+title: "Verifică un document semnat"
+unlisted: true
+pagination_prev: null
+pagination_next: null
 ---
 
-import GuideScreenshot from '@site/src/components/GuideScreenshot';
+import GuideMoved from '@site/src/components/GuideMoved';
 
-# Înțelege rezultatele verificării — Linux
+<GuideMoved to="/docs/platforms/linux/verification/" />
 
-[Ghidurile platformei](../linux.md) · [Instalare și conectarea cititorului](./setup.md)
-
-Deosebește semnăturile invalide, încrederea neconfirmată și fișierele nesemnate.
-
-## Recunoaște un document modificat
-
-Un rezultat invalid poate însemna că documentul nu mai corespunde conținutului semnat. Cere expeditorului copia intactă și verific-o. Redenumirea sau o ștampilă nouă nu repară semnătura.
-
-<GuideScreenshot src="/img/guide/linux/ro/invalid.png" alt="Recunoaște un document modificat" steps={[{"text": "Citește verdictul invalid.", "x": 49, "y": 22}, {"text": "Inspectează verificarea nereușită.", "x": 47, "y": 63}]} />
-
-## Deosebește încrederea neconfirmată
-
-Un lanț necunoscut/neconfirmat diferă de modificarea dovedită. Verifică separat integritatea și semnătura și aplică politica destinatarului pentru certificate.
-
-<GuideScreenshot src="/img/guide/linux/ro/untrusted.png" alt="Deosebește încrederea neconfirmată" steps={[{"text": "Citește verdictul neconfirmat.", "x": 48, "y": 22}, {"text": "Inspectează separat lanțul de încredere.", "x": 70, "y": 75}]} />
-
-## Recunoaște un fișier nesemnat
-
-Lipsa unei semnături recunoscute înseamnă că acest fișier nu are o semnătură verificabilă de aplicație. O imagine scanată sau o ștampilă nu o înlocuiește. Cere rezultatul electronic semnat.
-
-<GuideScreenshot src="/img/guide/linux/ro/unsigned.png" alt="Recunoaște un fișier nesemnat" steps={[{"text": "Citește lipsa semnăturii înainte de a trimite fișierul ca semnat.", "x": 49, "y": 22}]} />
+[Verifică un document semnat](./verification.md)

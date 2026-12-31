@@ -11,71 +11,6 @@ from PIL import Image
 from support import TempCase, completed, image_size, load, png, run
 
 
-class LinuxGuideTests(TempCase):
-    def test_numbered_panels_use_recorded_coordinates(self):
-        guide = load('scripts/documentation/generate-linux-guide.py')
-        guide.ROOT = self.tmp
-        guide.main()
-        english = (self.tmp / 'docs/user-guide/content/en/linux.md').read_text()
-        self.assertTrue(english.startswith('---\ntitle: "Linux — illustrated desktop guide"\nsidebar_position: 7\n---'))
-        first = re.search(r'<GuideScreenshot src="/img/guide/linux/en/connect.png" alt="Connect a reader" steps=\{(.+)\} />', english)
-        self.assertEqual([(step['x'], step['y']) for step in json.loads(first.group(1))], guide.COORDS[0])
-        self.assertIn('<GuideScreenshot src="/img/guide/linux/en/history-confirm.png"', english)
-        self.assertIn('start={3}', english)
-        self.assertEqual(english.count('<GuideScreenshot '), len(guide.NAMES) + 1)
-        for lang in ('ro', 'ru'):
-            self.assertIn(f'/img/guide/linux/{lang}/details.png', (self.tmp / f'docs/user-guide/content/{lang}/linux.md').read_text())
-
-
-class AppleMobileGuideTests(TempCase):
-    def setUp(self):
-        super().setUp()
-        self.guide = load('scripts/documentation/generate-apple-mobile-guides.py')
-        self.guide.ROOT = self.tmp
-
-    def test_ipad_markers_are_mapped_into_cropped_captures(self):
-        name, (left, top, right, bottom) = next(iter(self.guide.IPAD_CROPS.items()))
-        x, y = self.guide.IPAD_COORDS[name][0]
-        panel = self.guide.shot('ipad', 'en', name, 'signSteps' if name == 'sign' else 'cardsSteps')
-        steps = json.loads(re.search(r'steps=\{(.+)\} />', panel).group(1))
-        self.assertEqual((steps[0]['x'], steps[0]['y']),
-                         (round((x - 100 * left) / (right - left), 1), round((y - 100 * top) / (bottom - top), 1)))
-        self.assertIn('caption="Native iPad portrait capture', panel)
-        phone = self.guide.shot('iphone', 'ru', 'sign', 'signSteps')
-        self.assertIn('"x": 50, "y": 71', phone)
-        self.assertNotIn('caption=', phone)
-
-    def test_build_and_targeted_refresh_preserve_prose(self):
-        settings = list(self.guide.COORDS['settings'])
-        for form in ('iphone', 'ipad'):
-            for lang in ('en', 'ro', 'ru'):
-                self.guide.build(form, lang)
-        guide = self.tmp / 'docs/user-guide/content/en/ios.md'
-        text = guide.read_text()
-        self.assertIn('[iPhone](./ios.md) · [iPad](./ipad.md)', text)
-        self.assertIn('1. Open Shortcuts, add an action and search for eSemnBun.', text)
-        self.assertEqual(self.guide.COORDS['settings'], settings)
-        self.assertIn('"x": 86, "y": 65', text)  # discovery panel uses its own settings marker
-        edited = re.sub(r'<GuideScreenshot src="/img/guide/iphone/en/pin\.png"[^\n]* />', '<GuideScreenshot src="/img/guide/iphone/en/pin.png" old />',
-                        text).replace('# iPhone', '# iPhone (edited prose)')
-        guide.write_text(edited)
-        self.guide.refresh_screenshots(['pin'])
-        refreshed = guide.read_text()
-        self.assertIn('# iPhone (edited prose)', refreshed)
-        self.assertNotIn(' old />', refreshed)
-        with self.assertRaisesRegex(ValueError, 'Unknown screenshot names: nope'):
-            self.guide.refresh_screenshots(['nope'])
-        guide.write_text('no panels')
-        with self.assertRaisesRegex(ValueError, 'Expected one pin panel'):
-            self.guide.refresh_screenshots(['pin'])
-
-    def test_command_line_builds_all_guides_or_refreshes_selected_panels(self):
-        self.assertEqual(run('scripts/documentation/generate-apple-mobile-guides.py', root=self.tmp).code, 0)
-        self.assertEqual(len(list((self.tmp / 'docs/user-guide/content').glob('*/i*.md'))), 6)
-        result = run('scripts/documentation/generate-apple-mobile-guides.py', '--only-screenshots', 'sign,stamp', root=self.tmp)
-        self.assertEqual(result.code, 0)
-
-
 class CliGuideTests(TempCase):
     script = 'scripts/documentation/generate-cli-guides.py'
 
@@ -328,32 +263,9 @@ class LinuxCaptureTests(TempCase):
 
 
 class AppleGuideImageTests(TempCase):
-    def test_ipad_captures_are_cropped_and_hashed(self):
-        guide = load('scripts/documentation/generate-apple-mobile-guides.py')
-        name = next(iter(guide.IPAD_CROPS))
-        raw = self.tmp / 'raw'
-        ipad_raw = png(raw / 'en' / f'{name}.png', (200, 100))
-        phone = png(self.tmp / f'website/static/img/guide/iphone/en/{name}.png', (50, 100))
-        png(self.tmp / 'website/static/img/guide/ipad/en/placeholder.png')
-        (self.tmp / 'docs/user-guide').mkdir(parents=True)
-        hashed = lambda path: __import__('hashlib').sha256(path.read_bytes()).hexdigest()
-        manifests = {}
-        for form, path in (('iphone', phone), ('ipad', ipad_raw)):
-            manifests[form] = self.tmp / f'{form}.json'
-            manifests[form].write_text(json.dumps({'device': form, 'binarySha256': 'b',
-                                                   'records': [{'locale': 'en', 'name': name, 'sha256': hashed(path)}]}))
-        result = run('scripts/documentation/prepare-apple-mobile-guide-images.py', raw, manifests['iphone'], manifests['ipad'],
-                     root=self.tmp)
-        self.assertEqual(result.code, 0, result.stderr)
-        evidence = json.loads((self.tmp / 'docs/user-guide/apple-mobile-evidence.json').read_text())
-        left, top, right, bottom = guide.IPAD_CROPS[name]
-        ipad = next(item for item in evidence['records'] if item['platform'] == 'ipad')
-        self.assertEqual(ipad['cropPixels'], [round(left * 200), round(top * 100), round(right * 200), round(bottom * 100)])
-        self.assertEqual(image_size(self.tmp / f'website/static/img/guide/ipad/en/{name}.png'),
-                         (ipad['cropPixels'][2] - ipad['cropPixels'][0], ipad['cropPixels'][3] - ipad['cropPixels'][1]))
-        self.assertIn('Validated 2 native images', result.stdout)
-        manifests['ipad'].write_text(json.dumps({'device': 'ipad', 'binarySha256': 'b',
-                                                 'records': [{'locale': 'en', 'name': name, 'sha256': 'wrong'}]}))
-        with self.assertRaisesRegex(ValueError, "Unexpected capture"):
-            run('scripts/documentation/prepare-apple-mobile-guide-images.py', raw, manifests['iphone'], manifests['ipad'],
-                root=self.tmp)
+    def test_only_native_manifests_are_installed(self):
+        for form in ('iphone', 'ipad'):
+            (self.tmp / f'{form}.json').write_text(json.dumps({'device': form, 'records': []}))
+        with self.assertRaisesRegex(ValueError, 'Expected native manifests'):
+            run('scripts/documentation/prepare-apple-mobile-guide-images.py', self.tmp, self.tmp / 'iphone.json',
+                self.tmp / 'ipad.json', root=self.tmp)

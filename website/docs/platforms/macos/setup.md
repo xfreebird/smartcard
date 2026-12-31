@@ -1,43 +1,36 @@
 ---
-title: "Get started — Mac"
-sidebar_label: "Get started"
-description: "Install, connect a reader and choose your card."
+title: "Get ready to sign — Mac"
+sidebar_label: "Get ready to sign"
+sidebar_position: 1
+description: "Install eSemnBun, connect your card or token and check that it is recognised."
 pagination_prev: "platforms/macos"
-pagination_next: "platforms/macos/saved-cards"
+pagination_next: "platforms/macos/signing"
 ---
 
 import GuideScreenshot from '@site/src/components/GuideScreenshot';
 
-# Get started — Mac
+# Get ready to sign
 
-[Platform overview](../macos.md)
+Install eSemnBun, connect your card or token and check that it is recognised.
 
-Install, connect a reader and choose your card.
+<div className="guide-needs">
 
-## Install and connect your reader
+**You need**
 
-Install eSemnBun from the Mac App Store or open the [DMG](/downloads/), drag eSemnBun to Applications and open the installed copy. Both editions include MCP. For terminal commands, install the [separate CLI](../macos-cli.md).
+- Your electronic identity card or USB token
+- Its signing PIN
+- A USB card reader, or a phone with eSemnBun
 
-To sign, you need macOS 15 or later, a supported electronic ID and its signing PIN. For **Card reader or USB token**, connect a compatible USB reader to your Mac, using a USB-C adapter if needed. For **Phone**, pair a phone that can use your card over NFC or a compatible reader.
+</div>
 
-Both the Mac App Store and standalone editions detect compatible USB readers and inserted cards while eSemnBun is running. The Mac App Store edition also supports compatible websites in an external browser; using the built-in Browser is optional.
+1. Install eSemnBun from the **Mac App Store**, or download the DMG from [Downloads](/downloads/) and drag the app to **Applications**. Both work on Intel and Apple silicon with macOS 15 or later.
 
-<GuideScreenshot src="/img/guide/macos/en/connect.png" alt="Install and connect your reader" steps={[{"x": 5, "y": 12, "text": "Open Sign in the sidebar."}, {"x": 59, "y": 26, "text": "Connect the USB reader. This empty state changes when the reader is detected."}]} />
+## Connect your card
+Plug in the reader and insert the card with the chip facing in. A USB token goes straight into the computer. No PIN is asked at this point.
 
-### USB tokens in 0.2.28
+<GuideScreenshot src="/img/guide/macos/en/connect.png" alt="Connect your card" steps={[{"x": 9.59, "y": 2.38, "w": 3.05, "h": 2.18, "text": "Open Sign."}]} />
 
-Compatible native ePass2003 and SafeNet eToken IDPrime profiles, including compatible Fusion devices, can sign directly. Check the [profiles and limits](/devices/); a model name alone does not establish support. In **Sign**, choose **Card reader or USB token**, connect the token and select its exact signing certificate before continuing.
+<GuideScreenshot src="/img/guide/macos/en/sign-empty.png" alt="Connect your card" steps={[{"text": "Check the name on the card. A green dot means it is ready to sign."}, {"x": 55.65, "y": 68.15, "w": 7.75, "h": 1.78, "text": "Now choose your first document."}]} />
 
-If **Phone** is selected, switch to **Card reader or USB token** for a token connected to this computer. Keep the token connected until signing finishes.
-
-## Insert the card
-
-The certificate is read without a PIN. Wait for the holder and expiry before starting a signature. The private signing key stays on the card.
-
-<GuideScreenshot src="/img/guide/macos/en/empty-reader.png" alt="Insert the card" steps={[{"x": 59, "y": 26, "text": "Insert the card into the detected reader and leave it connected."}]} />
-
-## Choose the identity and inspect its certificate
-
-Check the name and certificate of the card selected for signing. The card shows a silhouette until you read or unlock its photo. Open **Settings → Cards & tokens → Connected devices** to inspect another card or token without changing the signer. To refresh the reader, use the control at the top right or the card’s context menu after the current operation finishes.
-
-<GuideScreenshot src="/img/guide/macos/en/cards-current.png" alt="Open Card in the sidebar to inspect the holder and signing certificate." steps={[{"text": "Open Card in the sidebar to inspect the holder and signing certificate.", "x": 10, "y": 31}, {"text": "Expand Signing certificate to check its expiry.", "x": 63, "y": 22}]} />
+> **No reader?** Your phone can read the card instead. See [Sign with your phone](./phone.md).
+Next: [Sign a document](./signing.md).

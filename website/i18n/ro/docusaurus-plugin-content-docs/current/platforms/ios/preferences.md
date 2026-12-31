@@ -1,39 +1,25 @@
 ---
-title: "Modifică setările — iPhone"
-sidebar_label: "Modifică setările"
-description: "Alege cum semnezi, personalizează ștampila și găsește opțiunile de diagnosticare."
-pagination_prev: "platforms/ios/browser"
+title: "Schimbă setările — iPhone"
+sidebar_label: "Schimbă setările"
+sidebar_position: 12
+description: "Limba, aspectul, ștampila, pornirea automată și modul demo."
+pagination_prev: "platforms/ios/protect"
 pagination_next: "platforms/ios/automation"
 ---
 
 import GuideScreenshot from '@site/src/components/GuideScreenshot';
 
-# Modifică setările — iPhone
+# Schimbă setările
 
-[Ghidurile platformei](../ios.md) · [Primii pași](./setup.md)
+Limba, aspectul, ștampila, pornirea automată și modul demo.
 
-Alege cum semnezi, personalizează ștampila și găsește opțiunile de diagnosticare.
+<GuideScreenshot src="/img/guide/iphone/ro/settings.png" alt="Schimbă setările" steps={[]} />
 
-## Schimbă limba, aspectul și confidențialitatea
+| Vrei să | Unde |
+| --- | --- |
+| Schimbi limba sau aspectul deschis ori întunecat | **Setări** |
+| Schimbi ștampila sau motivul | **Setări** → **Ștampilă** |
+| Gestionezi carduri, tokenuri și PIN-uri salvate | [Cardurile tale](./saved-cards.md), [Tokenuri USB](./usb-tokens.md) |
+| Încerci aplicația fără card | Activează **Mod demonstrativ** |
 
-Alege un card în [**Setări → Carduri și dispozitive**](../ios/saved-cards.md) pentru a verifica certificatul, a adăuga fotografia sau a gestiona PIN-ul salvat. Poți sări peste fotografie și să semnezi imediat.
-
-Lângă **Metodă implicită**, undele indică NFC, iar pictograma cardului indică cititorul. Apasă pe pictogramă ca să schimbi metoda. **Semnează** și **Browser** folosesc aceeași alegere. Schimbă cardul implicit în **Carduri salvate**.
-
-<GuideScreenshot src="/img/guide/iphone/ro/settings.png" alt="Setări de semnare" caption="Setări de semnare" steps={[{"text": "Găsești cardurile salvate în secțiunea Semnare.", "x": 17, "y": 35}]} />
-
-Schimbă limba și aspectul în Setări. În **Setări**, activează **Mod demonstrativ** și confirmă pentru a încerca aplicația cu carduri fictive și documente de exemplu. Rezultatele sunt simulări și nu reprezintă semnături valide. Dezactivează-l înainte de a semna cu propriul card.
-
-### Personalizează ștampila
-
-Deschide secțiunea **Ștampilă** din setări. Alege stema, opțiunea fără imagine sau o imagine personalizată. Selectează un fișier PNG, JPEG ori SVG simplu și verifică previzualizarea. Alege motivul semnării și dacă apare numele aplicației. Cererile de pe site-uri folosesc motivul standard.
-
-### Verifică cititorul
-
-În **Diagnosticare**, folosește raportul dispozitivului ca să verifici un cititor sau token fără PIN. Raportul identifică dispozitivele; semnarea necesită un profil acceptat și un certificat eligibil. Verifică raportul înainte de a-l trimite.
-
-Dacă problema apare doar uneori, activează **Jurnal de diagnosticare** în aceeași secțiune, reproduce problema o dată și oprește înregistrarea. Verifică jurnalul înainte să îl trimiți. Îl poți șterge tot aici.
-
-### Tokenuri USB în 0.2.28
-
-Deschide **Setări → Carduri și dispozitive → Tokenuri USB**. Opțiunea stabilă **Tokenuri USB** controlează profilurile native separat de clienții instalați opționali. Este activă la o instalare nouă și păstrează o dezactivare explicită anterioară după actualizare. ePass2003 și IDPrime native nu necesită opțiunea experimentală.
+> **Modul demo folosește carduri inventate.** Ce semnezi cu ele nu are nicio valoare. Dezactivează-l înainte să semnezi documente reale.

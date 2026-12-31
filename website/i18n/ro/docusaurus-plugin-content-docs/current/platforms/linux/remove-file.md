@@ -1,23 +1,12 @@
 ---
-title: "Elimină un fișier local — Linux"
-sidebar_label: "Elimină un fișier local"
-description: "Elimină un fișier local"
-pagination_prev: "platforms/linux/decrypt-file"
+title: "Protejează un fișier cu parolă"
+unlisted: true
+pagination_prev: null
 pagination_next: null
 ---
 
-import GuideScreenshot from '@site/src/components/GuideScreenshot';
+import GuideMoved from '@site/src/components/GuideMoved';
 
-# Elimină un fișier local — Linux
+<GuideMoved to="/docs/platforms/linux/protect/" />
 
-[Ghidurile platformei](../linux.md) · [Instalare și conectarea cititorului](./setup.md)
-
-Elimină un fișier local
-
-## Elimină un fișier local
-
-Deschide meniul principal din antetul ferestrei, apoi **Protejează fișiere → Criptează**, **Decriptează** sau **Elimină fișierul**. Alege un fișier accesibil; derulează formularul la nevoie.
-
-Doar pe desktop. Operațiunea elimină definitiv un fișier local obișnuit acceptat, după confirmare. Nu garantează ștergerea de pe SSD, din instantanee, copii de rezervă sau alte copii. Locațiile neacceptate și legăturile sunt refuzate. Furnizorii de documente mobili nu acceptă operațiunea.
-
-<GuideScreenshot src="/img/guide/linux/ro/protect-remove-light.png" alt="Elimină un fișier local" steps={[{"text": "Alege fișierul și citește numele acestuia și avertismentul de ștergere.", "x": 50, "y": 31}, {"text": "Confirmă ștergerea doar după ce ai verificat fișierul selectat.", "x": 36, "y": 80}, {"text": "Alege Elimină fișierul pentru a finaliza operația.", "x": 50, "y": 85}]} />
+[Protejează un fișier cu parolă](./protect.md)

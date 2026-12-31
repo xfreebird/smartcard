@@ -11,7 +11,7 @@ Dacă se întrerupe conexiunea NFC, verifică întâi dacă există deja un fiș
 
 Reconectează cititorul, verifică adaptorul și reintrodu cardul. Încearcă o conexiune directă, fără hub. Verifică dacă sistemul recunoaște cititorul. Pe desktop poate fi disponibil un utilitar configurabil pentru detectarea introducerii.
 
-În **Diagnosticare**, deschide raportul dispozitivului și verifică dacă cititorul sau tokenul răspunde. Pentru ePass2003 nativ sau SafeNet IDPrime compatibil, verifică **Setări → Carduri și dispozitive → Tokenuri USB**, profilul exact și certificatul de semnare selectat. Alte profiluri pot fi recunoscute fără suport pentru semnare. SafeNet nativ refuză cererile web care necesită SHA-1, inclusiv fluxul MPass testat; semnarea unui PDF nu confirmă acel flux web.
+Dacă tokenul nu apare, verifică în setări dacă **Tokenuri USB** este activat și dacă modelul este în lista de [dispozitive acceptate](/devices/). Raportul dispozitivului din **Diagnosticare** arată dacă cititorul sau tokenul răspunde. Nu cere PIN-ul.
 
 ## Fotografia lipsește
 

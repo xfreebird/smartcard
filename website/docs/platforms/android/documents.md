@@ -1,35 +1,34 @@
 ---
-title: "Find saved documents — Android phone"
-sidebar_label: "Find saved documents"
-description: "Open signing details, share saved files and clear recent history."
-pagination_prev: "platforms/android/results"
-pagination_next: "platforms/android/browser"
+title: "Find and send signed documents — Android phone"
+sidebar_label: "Find and send signed documents"
+sidebar_position: 10
+description: "Open, share or check again the documents you signed."
+pagination_prev: "platforms/android/saved-cards"
+pagination_next: "platforms/android/protect"
 ---
 
 import GuideScreenshot from '@site/src/components/GuideScreenshot';
 
-# Find saved documents — Android phone
+# Find and send signed documents
 
-[Platform overview](../android.md) · [Get started](./setup.md)
+Open, share or check again the documents you signed.
 
-Open signing details, share saved files and clear recent history.
+<div className="guide-needs">
 
-## Find signed documents
+**You need**
 
-In **Signed documents**, you can also find encrypted and decrypted files. Select a signed file to view signature details. An encrypted file offers decryption; its ciphertext is not sent to signature verification. Decrypted files retain their output type and can be opened or exported.
+- Nothing. Your card is not needed here
 
-Files contains a signed-output library and a separate activity history. A saved entry is a shortcut to a file, not a substitute for a backup.
+</div>
 
-<GuideScreenshot src="/img/guide/android-phone/en/documents.png" alt="Find signed documents" steps={[{"text": "Choose the signatures icon to inspect the signed file.", "x": 62, "y": 25}, {"text": "Choose Share directly on the file row, or open More actions for Open, Verify, Protect files and Save as.", "x": 84, "y": 25}]} />
+<GuideScreenshot src="/img/guide/android-phone/en/documents.png" alt="Find and send signed documents" steps={[{"text": "Open Documents."}, {"text": "Choose a document to see its signatures, open it or send it."}]} />
 
-## Read signing details without losing your list
+<GuideScreenshot src="/img/guide/android-phone/en/details.png" alt="Find and send signed documents" steps={[]} />
 
-The modal’s verdict is a fresh verification, not just a historical “signed” label. An unavailable file reports an access error; reselect a moved file in Verify.
+- **PDF:** send only the signed PDF.
+- **.xml signature:** send it together with the original file.
 
-<GuideScreenshot src="/img/guide/android-phone/en/details.png" alt="Read signing details without losing your list" steps={[{"text": "Read the verification result and expand Technical details to inspect the checks.", "x": 10.0, "y": 70}, {"text": "Use Open or Share below the result. Close returns to the document list.", "x": 18.2, "y": 80}]} />
+Signed files are also in the **Downloads/eSemnBun** folder of your device.
 
-## Clear history while keeping documents
-
-History lists document operations and website requests. Clearing it does not clear Signed documents or delete signed files on storage.
-
-<GuideScreenshot src="/img/guide/android-phone/en/history.png" alt="Clear history while keeping documents" steps={[{"text": "Choose History to see the full filename, outcome and date for each operation.", "x": 42.8, "y": 16}, {"text": "Clear the activity list to remove history entries while keeping saved documents.", "x": 85.7, "y": 16}]} />
+## Clear the history
+Open **History** and clear the list. This removes only the list of operations. Your documents stay.

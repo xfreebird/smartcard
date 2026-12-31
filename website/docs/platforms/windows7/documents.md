@@ -1,0 +1,30 @@
+---
+title: "Find and send signed documents — Windows 7, 8 and 8.1"
+sidebar_label: "Find and send signed documents"
+sidebar_position: 10
+description: "Open, share or check again the documents you signed."
+pagination_prev: "platforms/windows7/saved-cards"
+pagination_next: "platforms/windows7/protect"
+---
+
+
+# Find and send signed documents
+
+Open, share or check again the documents you signed.
+
+<div className="guide-needs">
+
+**You need**
+
+- Nothing. Your card is not needed here
+
+</div>
+
+1. Open **Documents**.
+2. Choose a document to see its signatures, open it or send it.
+
+- **PDF:** send only the signed PDF.
+- **.xml signature:** send it together with the original file.
+
+## Clear the history
+Open **History** and clear the list. This removes only the list of operations. Your documents stay.

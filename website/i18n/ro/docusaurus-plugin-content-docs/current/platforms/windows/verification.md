@@ -1,33 +1,39 @@
 ---
-title: "Verifică o semnătură — Windows"
-sidebar_label: "Verifică o semnătură"
-description: "Verifică un PDF sau XML și inspectează semnatarul și certificatul."
-pagination_prev: "platforms/windows/signing"
-pagination_next: "platforms/windows/documents"
+title: "Verifică un document semnat — Windows"
+sidebar_label: "Verifică un document semnat"
+sidebar_position: 6
+description: "Vezi cine a semnat documentul, când și dacă a fost modificat după aceea."
+pagination_prev: "platforms/windows/stamp"
+pagination_next: "platforms/windows/browser"
 ---
 
 import GuideScreenshot from '@site/src/components/GuideScreenshot';
 
-# Verifică o semnătură — Windows
+# Verifică un document semnat
 
-[Ghidurile platformei](../windows.md) · [Instalare și conectarea cititorului](./setup.md)
+Vezi cine a semnat documentul, când și dacă a fost modificat după aceea.
 
-Verifică un PDF sau XML și inspectează semnatarul și certificatul.
+<div className="guide-needs">
 
-## Verifică și consultă activitatea
+**Ai nevoie de**
 
-Deschide **Verify (Verifică)** și alege sau plasează un PDF/XML semnat. O semnătură XML detașată necesită și documentul original. Consultă semnatarul, integritatea, lanțul de certificate și verificările disponibile ale mărcii temporale. Un nume de fișier sau o stare verde a cardului nu demonstrează validitatea semnăturii documentului.
+- Fișierul semnat. Nu ai nevoie de card, PIN sau internet
 
-**Documente → Istoric** înregistrează operațiunile recente și oferă acțiuni pentru fișierele disponibile. Ștergerea istoricului nu elimină documentele semnate propriu-zise.
+</div>
 
-### Alege documentul de verificat
+<GuideScreenshot src="/img/guide/windows/ro/verify.png" alt="Verifică un document semnat" steps={[{"text": "Deschide Verifică."}, {"text": "Alege documentul semnat."}, {"text": "Citește rezultatul."}, {"text": "Deschide un semnatar ca să vezi detaliile."}]} />
 
-<GuideScreenshot src="/img/guide/windows/ro/verify.png" alt="Alege documentul de verificat" steps={[{"x": 5.351, "y": 16, "text": "Deschide Verifică. Verificarea nu necesită card sau PIN."}, {"x": 60.148, "y": 28, "text": "Alege sau trage PDF-ul ori XML-ul semnat. Pentru XML detașat, furnizează originalele nemodificate la solicitare."}]} />
+## Ce înseamnă rezultatul
+| Rezultat | Ce înseamnă | Ce faci |
+| --- | --- | --- |
+| Validă | Semnătura este autentică, iar documentul nu a fost modificat. | Verifică dacă semnatarul este persoana așteptată. |
+| Nevalidă | Documentul a fost modificat după semnare sau semnătura este deteriorată. | Nu te baza pe el. Cere din nou documentul. |
+| Neconfirmată | Semnătura poate fi bună, dar aplicația nu poate confirma emitentul sau are nevoie de fișierul original. | Citește explicația afișată, iar pentru fișiere .xml vezi secțiunea următoare. |
+| Fără semnătură | Fișierul nu are semnătură electronică. O semnătură scanată sau imaginea unei ștampile nu contează. | Cere fișierul semnat. |
 
-### Citește rezultatul verificării
+1. Exemplu de document modificat după semnare.
 
-<GuideScreenshot src="/img/guide/windows/ro/summary.png" alt="Citește rezultatul verificării" steps={[{"x": 36.808, "y": 40, "text": "Verifică rezultatul general, apoi autorul și momentul fiecărei semnături."}, {"x": 42.897, "y": 85, "text": "Citește separat integritatea, semnătura și încrederea. Derulează pentru limitele offline și detaliile certificatului."}]} />
+## Verifică o semnătură .xml
+Fișierul .xml conține doar semnătura. Când aplicația cere documentul original, alege exact fișierul care a fost semnat, nemodificat.
 
-### Examinează detaliile verificării
-
-<GuideScreenshot src="/img/guide/windows/ro/results.png" alt="Examinează detaliile verificării" steps={[{"text": "Extinde detaliile tehnice pentru a vedea formatul și identificatorul semnăturii.", "x": 44, "y": 48}, {"text": "Consultă câmpurile semnăturii. Selectează din nou titlul pentru a restrânge detaliile.", "x": 49, "y": 65}]} />
+> Verificarea se face fără internet. Ea nu arată dacă certificatul a fost anulat ulterior.

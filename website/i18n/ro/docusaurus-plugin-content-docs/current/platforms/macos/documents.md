@@ -1,37 +1,34 @@
 ---
-title: "Găsește documentele salvate — Mac"
-sidebar_label: "Găsește documentele salvate"
-description: "Deschide detaliile semnării, distribuie fișierele și golește istoricul recent."
-pagination_prev: "platforms/macos/results"
-pagination_next: "platforms/macos/browser"
+title: "Găsește și trimite documentele semnate — Mac"
+sidebar_label: "Găsește și trimite documentele semnate"
+sidebar_position: 10
+description: "Deschide, trimite sau verifică din nou documentele pe care le-ai semnat."
+pagination_prev: "platforms/macos/saved-cards"
+pagination_next: "platforms/macos/protect"
 ---
 
 import GuideScreenshot from '@site/src/components/GuideScreenshot';
 
-# Găsește documentele salvate — Mac
+# Găsește și trimite documentele semnate
 
-[Ghidurile platformei](../macos.md) · [Instalare și conectarea cititorului](./setup.md)
+Deschide, trimite sau verifică din nou documentele pe care le-ai semnat.
 
-Deschide detaliile semnării, distribuie fișierele și golește istoricul recent.
+<div className="guide-needs">
 
-## Găsește un document semnat salvat
+**Ai nevoie de**
 
-În **Documente → Documente semnate** găsești fișiere semnate, criptate și decriptate. Apasă **Semnături** lângă un fișier semnat pentru a vedea detaliile semnăturilor. Decriptează fișierul înainte de a verifica semnăturile. Poți deschide sau exporta copia decriptată.
+- Nimic. Aici nu ai nevoie de card
 
-Documentele și Istoricul operațiunilor sunt colecții separate. Intrările indică fișiere; dacă un fișier a fost mutat sau eliminat, selectează-l din nou din noua locație pentru verificare.
+</div>
 
-<GuideScreenshot src="/img/guide/macos/ro/documents.png" alt="Selectează numele unui fișier pentru a-i examina semnăturile. Folosește acțiunile de lângă nume pentru a-l previzualiza sau partaja." steps={[{"text": "Selectează numele unui fișier pentru a-i examina semnăturile. Folosește acțiunile de lângă nume pentru a-l previzualiza sau partaja.", "x": 86, "y": 18}]} />
+<GuideScreenshot src="/img/guide/macos/ro/documents.png" alt="Găsește și trimite documentele semnate" steps={[{"x": 9.59, "y": 2.57, "w": 7.56, "h": 1.78, "text": "Deschide Documente."}, {"text": "Alege un document ca să-i vezi semnăturile, să-l deschizi sau să-l trimiți."}]} />
 
-În **Documente semnate** din Semnează sau Documente, alege **Semnături** lângă fișier pentru a consulta semnăturile fără să ieși din listă.
+<GuideScreenshot src="/img/guide/macos/ro/details.png" alt="Găsește și trimite documentele semnate" steps={[]} />
 
-## Inspectează și transmite un document salvat
+- **PDF:** trimite doar PDF-ul semnat.
+- **Semnătură .xml:** trimite-o împreună cu fișierul original.
 
-Fereastra cu detalii folosește aceeași prezentare ca Verifică. Inspectarea unui document salvat nu înlocuiește fișierele din spațiul Verifică. Previzualizarea arată fișierul, fără a fi o validare de securitate separată.
+Copiile semnate se salvează lângă original. Ediția din Mac App Store le păstrează în aplicație; alege un dosar în **Setări** ca să se salveze copii și acolo.
 
-<GuideScreenshot src="/img/guide/macos/ro/details.png" alt="Deschide rândul unui semnatar pentru a vedea verificările. Sub raport poți alege Previzualizare sau Partajează." steps={[{"text": "Deschide rândul unui semnatar pentru a vedea verificările. Sub raport poți alege Previzualizare sau Partajează.", "x": 16, "y": 50}]} />
-
-## Curăță istoricul păstrând documentele
-
-În **Istoric**, apasă coșul și confirmă pentru a șterge doar lista de operațiuni. Fișierele rămân în **Documente semnate**.
-
-<GuideScreenshot src="/img/guide/macos/ro/history.png" alt="În Istoric găsești numele fișierului, rezultatul și data. Deschide Documente semnate pentru a folosi fișierul rezultat." steps={[{"text": "În Istoric găsești numele fișierului, rezultatul și data. Deschide Documente semnate pentru a folosi fișierul rezultat.", "x": 42, "y": 10}]} />
+## Golește istoricul
+Deschide **Istoric** și golește lista. Se șterge doar lista de operații. Documentele rămân.

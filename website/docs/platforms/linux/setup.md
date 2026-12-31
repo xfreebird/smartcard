@@ -1,39 +1,38 @@
 ---
-title: "Get started — Linux"
-sidebar_label: "Get started"
-description: "Install, connect a reader and choose your card."
+title: "Get ready to sign — Linux"
+sidebar_label: "Get ready to sign"
+sidebar_position: 1
+description: "Install eSemnBun, connect your card or token and check that it is recognised."
 pagination_prev: "platforms/linux"
-pagination_next: "platforms/linux/saved-cards"
+pagination_next: "platforms/linux/signing"
 ---
 
 import GuideScreenshot from '@site/src/components/GuideScreenshot';
 
-# Get started — Linux
+# Get ready to sign
 
-[Platform overview](../linux.md)
+Install eSemnBun, connect your card or token and check that it is recognised.
 
-Install, connect a reader and choose your card.
+<div className="guide-needs">
 
-## Connect a reader
+**You need**
 
-Connect the reader directly or through the appropriate USB adapter. No signing PIN is needed to discover the reader or read a certificate. A PC/SC service failure is different from an unplugged reader.
+- Your electronic identity card or USB token
+- Its signing PIN
+- A USB card reader, or a phone with eSemnBun
 
-<GuideScreenshot src="/img/guide/linux/en/connect.png" alt="Connect a reader" steps={[{"text": "Open Sign.", "x": 41, "y": 4}, {"text": "Attach a compatible USB reader; read the connection prompt.", "x": 50, "y": 27}]} />
+</div>
 
-### USB tokens in 0.2.28
+1. Open [Downloads](/downloads/) and take the package for your system: **DEB** for Ubuntu and Debian, **RPM** for Fedora, or **Flatpak** for other distributions.
+2. The DEB and RPM packages install the smart card service for you. With Flatpak, install `pcscd` and `ccid` from your distribution.
 
-Compatible native ePass2003 and SafeNet eToken IDPrime profiles, including compatible Fusion devices, can sign directly. Check the [profiles and limits](/devices/); a model name alone does not establish support. In **Sign**, choose **Card reader or USB token**, connect the token and select its exact signing certificate before continuing.
+## Connect your card
+Plug in the reader and insert the card with the chip facing in. A USB token goes straight into the computer. No PIN is asked at this point.
 
-If **Phone** is selected, switch to **Card reader or USB token** for a token connected to this computer. Keep the token connected until signing finishes.
+<GuideScreenshot src="/img/guide/linux/en/connect.png" alt="Connect your card" steps={[{"text": "Open Sign."}]} />
 
-## Insert the card
+1. Check the name on the card. A green dot means it is ready to sign.
+2. Now choose your first document.
 
-Insert your electronic ID and wait for the certificate read. Check the holder and expiry before adding a signing request. Do not keep reconnecting while an operation is already running.
-
-<GuideScreenshot src="/img/guide/linux/en/empty.png" alt="Insert the card" steps={[{"text": "Insert the card and wait for its holder and expiry.", "x": 50, "y": 27}]} />
-
-## Choose the intended identity
-
-With several cards connected, select the correct holder in the carousel. Check the signing certificate’s expiry. The card can show your portrait once you read or unlock it. You can sign while the placeholder is visible.
-
-<GuideScreenshot src="/img/guide/linux/en/cards-current.png" alt="Open Preferences from the application menu. Choose Cards and readers." steps={[{"text": "Choose Card reader to use a connected card.", "x": 50, "y": 18}, {"text": "Use the carousel to choose the intended card.", "x": 50, "y": 34}, {"text": "Scroll down to see the certificate and connected reader.", "x": 47, "y": 74}]} />
+> **No reader?** Your phone can read the card instead. See [Sign with your phone](./phone.md).
+Next: [Sign a document](./signing.md).

@@ -1,33 +1,39 @@
 ---
-title: "Verifică o semnătură — Linux"
-sidebar_label: "Verifică o semnătură"
-description: "Verifică un PDF sau XML și inspectează semnatarul și certificatul."
-pagination_prev: "platforms/linux/signing"
-pagination_next: "platforms/linux/results"
+title: "Verifică un document semnat — Linux"
+sidebar_label: "Verifică un document semnat"
+sidebar_position: 6
+description: "Vezi cine a semnat documentul, când și dacă a fost modificat după aceea."
+pagination_prev: "platforms/linux/stamp"
+pagination_next: "platforms/linux/browser"
 ---
 
 import GuideScreenshot from '@site/src/components/GuideScreenshot';
 
-# Verifică o semnătură — Linux
+# Verifică un document semnat
 
-[Ghidurile platformei](../linux.md) · [Instalare și conectarea cititorului](./setup.md)
+Vezi cine a semnat documentul, când și dacă a fost modificat după aceea.
 
-Verifică un PDF sau XML și inspectează semnatarul și certificatul.
+<div className="guide-needs">
 
-## Verifică un PDF
+**Ai nevoie de**
 
-Verificarea nu cere card sau PIN. Deschide Verifică și alege/trage PDF-ul sau XML-ul semnat. Sunt acceptate selecții multiple. Citește fiecare semnătură; numele și ștampila nu sunt dovezi. Verificarea offline nu stabilește revocarea curentă a certificatului.
+- Fișierul semnat. Nu ai nevoie de card, PIN sau internet
 
-<GuideScreenshot src="/img/guide/linux/ro/verify.png" alt="Verifică un PDF" steps={[{"text": "Deschide Verifică și alege fișierul semnat.", "x": 50, "y": 3}, {"text": "Citește verdictul și numărul semnăturilor.", "x": 50, "y": 24}, {"text": "Inspectează autorul, integritatea și încrederea.", "x": 27, "y": 68}]} />
+</div>
 
-## Inspectează certificatul și detaliile tehnice
+<GuideScreenshot src="/img/guide/linux/ro/verify.png" alt="Verifică un document semnat" steps={[{"text": "Deschide Verifică."}, {"text": "Alege documentul semnat."}, {"text": "Citește rezultatul."}, {"text": "Deschide un semnatar ca să vezi detaliile."}]} />
 
-Derulează rezultatul și extinde Detalii certificat și Detalii tehnice. Integritatea, semnătura criptografică, încrederea și marca temporală sunt verificări distincte. Datele organizației emitente nu sunt identificatorul personal al semnatarului.
+## Ce înseamnă rezultatul
+| Rezultat | Ce înseamnă | Ce faci |
+| --- | --- | --- |
+| Validă | Semnătura este autentică, iar documentul nu a fost modificat. | Verifică dacă semnatarul este persoana așteptată. |
+| Nevalidă | Documentul a fost modificat după semnare sau semnătura este deteriorată. | Nu te baza pe el. Cere din nou documentul. |
+| Neconfirmată | Semnătura poate fi bună, dar aplicația nu poate confirma emitentul sau are nevoie de fișierul original. | Citește explicația afișată, iar pentru fișiere .xml vezi secțiunea următoare. |
+| Fără semnătură | Fișierul nu are semnătură electronică. O semnătură scanată sau imaginea unei ștampile nu contează. | Cere fișierul semnat. |
 
-<GuideScreenshot src="/img/guide/linux/ro/certificate.png" alt="Inspectează certificatul și detaliile tehnice" steps={[{"text": "Deschide detaliile certificatului și verifică emitentul și valabilitatea.", "x": 29, "y": 37}, {"text": "Consultă câmpurile semnăturii. Selectează din nou titlul pentru a restrânge detaliile.", "x": 29, "y": 55}]} />
+1. Exemplu de document modificat după semnare.
 
-## Verifică XML detașat cu originalul
+## Verifică o semnătură .xml
+Fișierul .xml conține doar semnătura. Când aplicația cere documentul original, alege exact fișierul care a fost semnat, nemodificat.
 
-Pentru XAdES detașat, pune originalul exact și nemodificat lângă XML, cu numele referit de semnătură, apoi alege XML-ul din nou în Verifică. Această versiune Linux nu are selector integrat pentru originale: relația este rezolvată din dosarul XML-ului. Lipsa originalului împiedică o concluzie completă asupra integrității.
-
-<GuideScreenshot src="/img/guide/linux/ro/verify.png" alt="Verifică XML detașat cu originalul" steps={[{"text": "Păstrează XML-ul și originalul împreună, apoi verifică XML-ul din nou.", "x": 50, "y": 3}]} />
+> Verificarea se face fără internet. Ea nu arată dacă certificatul a fost anulat ulterior.

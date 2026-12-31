@@ -54,9 +54,9 @@ Omite `--photo-out` dacă nu vrei să exporți fotografia. Fișierul trebuie să
 
 Rulează `esemnbun probe` pentru un raport fără modificări pe card. Recunoașterea nu confirmă suportul pentru semnare; folosește selectorul profilului acceptat.
 
-### Tokenuri USB în 0.2.28
+### Tokenuri USB
 
-Din 0.2.28, citirea certificatelor și semnarea native cu `--epass2003` și `--safenet` nu necesită opțiunea experimentală. Folosește numele exact al cititorului și amprenta SHA-256 completă afișată de `cert`. Alege `--safenet` doar pentru profiluri IDPrime acceptate, inclusiv variante Fusion și 5110 compatibile. SafeNet semnează doar cu SHA-256; cererile care necesită SHA-1 sunt refuzate.
+Folosește `--epass2003` sau `--safenet` ca să alegi tokenul. Mai întâi afișează certificatele cu `cert`, apoi semnează cu numele exact al cititorului și amprenta SHA-256 afișată. `--safenet` este pentru modelele SafeNet eToken IDPrime. Vezi [dispozitivele acceptate](/devices/).
 
 ```sh
 esemnbun cert --epass2003 --reader "Token Reader"
@@ -64,6 +64,15 @@ esemnbun sign Contract.pdf Signed.pdf --epass2003 --reader "Token Reader" \
   --signing-certificate "<64 hexadecimal digits from cert>"
 ```
 
-Pentru SafeNet IDPrime, înlocuiește opțiunea cu `--safenet` în ambele comenzi. Este permis un singur selector de token. CLI cere PIN-ul tokenului prin solicitare ascunsă sau acceptă explicit `--pin-stdin`; ignoră `MSIGN_PIN` pentru tokenuri și nu folosește PIN-urile salvate în aplicația desktop. Oprește-te după o eroare sau un rezultat incert; nu există reîncercare automată.
+Ca să vezi câte încercări au rămas sau să schimbi PIN-ul tokenului, folosește aceleași opțiuni:
+
+```sh
+esemnbun pin status --safenet --reader "Token Reader" \
+  --signing-certificate "<64 hexadecimal digits from cert>"
+esemnbun pin change --safenet --reader "Token Reader" \
+  --signing-certificate "<64 hexadecimal digits from cert>"
+```
+
+Pentru un token SafeNet IDPrime, folosește `--safenet` și la afișarea certificatelor, și la semnare. Este permis un singur selector de token. CLI cere PIN-ul tokenului prin solicitare ascunsă sau acceptă explicit `--pin-stdin`; ignoră `MSIGN_PIN` pentru tokenuri și nu folosește PIN-urile salvate în aplicația desktop. Oprește-te după o eroare sau un rezultat incert; nu există reîncercare automată.
 
 Căile opționale SafeNet Java și ACS CryptoMate64 cu client instalat rămân experimentale: folosește `--safenet-client` sau `--cryptomate-client` împreună cu `--experimental-tokens` explicit la fiecare comandă de certificat ori semnare. Software-ul compatibil trebuie să fie deja instalat. Verifică [profilurile acceptate și limitele platformelor](/devices/).

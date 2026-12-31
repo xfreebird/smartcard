@@ -1,23 +1,12 @@
 ---
-title: "Înțelege rezultatele verificării — iPhone"
-sidebar_label: "Înțelege rezultatele verificării"
-description: "Deosebește semnăturile invalide, încrederea neconfirmată și fișierele nesemnate."
-pagination_prev: "platforms/ios/verification"
-pagination_next: "platforms/ios/documents"
+title: "Verifică un document semnat"
+unlisted: true
+pagination_prev: null
+pagination_next: null
 ---
 
-import GuideScreenshot from '@site/src/components/GuideScreenshot';
+import GuideMoved from '@site/src/components/GuideMoved';
 
-# Înțelege rezultatele verificării — iPhone
+<GuideMoved to="/docs/platforms/ios/verification/" />
 
-[Ghidurile platformei](../ios.md) · [Primii pași](./setup.md)
-
-Deosebește semnăturile invalide, încrederea neconfirmată și fișierele nesemnate.
-
-## Înțelege un rezultat neașteptat
-
-Invalid înseamnă că verificarea semnăturii sau integrității a eșuat. Încredere neconfirmată înseamnă că lanțul inclus nu este confirmat și diferă de modificarea dovedită. Nesemnat sau nerecunoscut înseamnă că nu a fost găsită o semnătură acceptată. Numele fișierului ori pictograma verde nu sunt dovezi. Un fișier inaccesibil este indisponibil, nu neapărat nesemnat.
-
-<GuideScreenshot src="/img/guide/iphone/ro/invalid.png" alt="Citește verificările eșuate și cere expeditorului fișierul semnat corect sau originalul nemodificat." steps={[{"text": "Citește verificările eșuate și cere expeditorului fișierul semnat corect sau originalul nemodificat.", "x": 43, "y": 26}]} />
-<GuideScreenshot src="/img/guide/iphone/ro/untrusted.png" alt="Citește avertismentul de încredere separat de integritate și semnătură." steps={[{"text": "Citește avertismentul de încredere separat de integritate și semnătură.", "x": 49, "y": 26}]} />
-<GuideScreenshot src="/img/guide/iphone/ro/unsigned.png" alt="Confirmă că ai ales rezultatul semnat și verifică dacă există o semnătură acceptată." steps={[{"text": "Confirmă că ai ales rezultatul semnat și verifică dacă există o semnătură acceptată.", "x": 47, "y": 26}]} />
+[Verifică un document semnat](./verification.md)

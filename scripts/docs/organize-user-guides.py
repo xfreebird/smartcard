@@ -10,6 +10,10 @@ ROOT = Path(__file__).resolve().parents[2]
 OVERVIEW_METADATA = json.loads((ROOT/'docs/user-guide/content/overview-metadata.json').read_text())
 LEGACY_ANCHORS = json.loads((ROOT/'docs/user-guide/content/legacy-anchors.json').read_text())
 LOCALES = ('en', 'ro', 'ru')
+import sys
+sys.path.insert(0,str(Path(__file__).resolve().parent))
+import app_guides
+
 def tr(en, ro, ru): return dict(zip(LOCALES, (en, ro, ru)))
 TOPICS = {
  'setup': (tr('Get started','Primii pași','Начало работы'), tr('Install, connect a reader and choose your card.','Instalează, conectează cititorul și alege cardul.','Установите приложение, подключите считыватель и выберите карту.')),
@@ -27,19 +31,7 @@ TOPICS = {
  'unattended': (tr('Use the CLI in scripts','Folosește CLI în scripturi','Используйте CLI в скриптах'), tr('Check the signer, supply private input and handle errors.','Verifică semnatarul, transmite datele private și tratează erorile.','Проверьте подписанта, передайте приватные данные и обработайте ошибки.')),
  'service': (tr('Run the browser service','Pornește serviciul pentru browser','Запустите службу браузера'), tr('Start and stop the local bridge or supported user service.','Pornește și oprește conexiunea locală sau serviciul utilizatorului.','Запускайте и останавливайте локальный мост или службу пользователя.')),
 }
-CONTACTLESS_PLATFORMS = ('ios', 'android', 'android-tablet')
-CONTACTLESS_SETUP = tr(
- 'Install the app and set up NFC or a USB card reader.',
- 'Instalează aplicația și configurează NFC sau un cititor USB.',
- 'Установите приложение и настройте NFC или USB-считыватель.',
-)
-MOBILE = {'setup':[0,1,15],'signing':[2,3,4,5,6],'verification':[7,8],'results':[9],'documents':[10,11],'browser':[12],'preferences':[13],'automation':[14],'help':[16],'_overview':[17]}
-ANDROID = {'setup':[0,22],'signing':[1,2,3,4,5,6,7],'verification':[8,12,13],'results':[9,10,11],'documents':[14,15,16],'browser':[17,18,19,20,21],'preferences':[23],'help':[24]}
 MAPS = {
- 'macos': {'setup':[0,1,2],'signing':[3,4,5,6,7,8],'verification':[9,10,11],'results':[12,13,14],'documents':[15,16,17],'browser':[18,19,24],'preferences':[20,25],'automation':[21,22,23],'help':[26]},
- 'ios': MOBILE, 'ipad': MOBILE, 'android': ANDROID, 'android-tablet': ANDROID,
- 'linux': {'setup':[0,1,2],'signing':[3,4,5,6,7,8,9],'verification':[10,11,15],'results':[12,13,14],'documents':[16,17,18],'browser':[25],'preferences':[19,20,21,22,23],'approval':[24],'help':[26]},
- 'windows': {'setup':[0],'signing':[1],'verification':[2],'documents':[6],'preferences':[3],'browser':[4],'approval':[7],'help':[5]},
  'macos-cli': {'setup':[0,1],'signing':[2],'verification':[3],'mcp':[4],'approval':[5],'unattended':[6],'service':[7]},
  'linux-cli': {'setup':[0,1],'signing':[2],'verification':[3],'mcp':[4],'unattended':[5],'service':[6]},
  'windows-cli': {'setup':[0,1],'signing':[2],'verification':[3],'mcp':[4],'unattended':[5]},
@@ -48,18 +40,10 @@ MAPS = {
 for _platform, _mapping in list(MAPS.items()):
  _mapping = {key: list(value) for key, value in _mapping.items()}
  _start = max(i for group in _mapping.values() for i in group) + 1
- _protection_topics = ('encrypt-password', 'encrypt-certificate', 'decrypt-file', 'share-certificate') if _platform.endswith('-cli') else ('encrypt-password', 'decrypt-file')
- for _offset, _topic in enumerate(_protection_topics + (() if _platform in ('ios','ipad','android','android-tablet') else ('remove-file',))):
+ _protection_topics = ('encrypt-password', 'encrypt-certificate', 'decrypt-file', 'share-certificate') 
+ for _offset, _topic in enumerate(_protection_topics + ('remove-file',)):
   _mapping[_topic] = [_start + _offset]
  MAPS[_platform] = _mapping
-# The phone-signer journey (spec/phone-signer.md) is the last section of each app guide and joins its signing
-# page: "Sign with the card on your phone" on the computers, "Sign on a computer" on the phones and tablets.
-# It is text only until device captures exist (PS-15), so it gets no task page of its own.
-for _platform in ('macos', 'windows', 'linux', 'ios', 'ipad', 'android', 'android-tablet'):
- MAPS[_platform]['signing'] = MAPS[_platform]['signing'] + [max(i for group in MAPS[_platform].values() for i in group) + 1]
- _mapping = MAPS[_platform]
- _cards = max(i for group in _mapping.values() for i in group) + 1
- MAPS[_platform] = {'setup':_mapping['setup'], 'saved-cards':[_cards], **_mapping}
 TOPICS['encrypt-password'] = (tr(*('Encrypt a file with a password', 'Criptează un fișier cu parolă', 'Зашифруйте файл паролем')), tr(*('Encrypt a file with a password', 'Criptează un fișier cu parolă', 'Зашифруйте файл паролем')))
 TOPICS['encrypt-certificate'] = (tr(*('Encrypt for a certificate holder', 'Criptează pentru titularul unui certificat', 'Зашифруйте для владельца сертификата')), tr(*('Encrypt for a certificate holder', 'Criptează pentru titularul unui certificat', 'Зашифруйте для владельца сертификата')))
 TOPICS['decrypt-file'] = (tr(*('Decrypt a received file', 'Decriptează un fișier primit', 'Расшифруйте полученный файл')), tr(*('Decrypt a received file', 'Decriptează un fișier primit', 'Расшифруйте полученный файл')))
@@ -72,10 +56,11 @@ NAMES = {
  'linux':tr('Linux','Linux','Linux'), 'windows':tr('Windows','Windows','Windows'),
  'macos-cli':tr('Mac · Command line (CLI)','Mac · Linie de comandă (CLI)','Mac · Командная строка (CLI)'),
  'linux-cli':tr('Linux · Command line (CLI)','Linux · Linie de comandă (CLI)','Linux · Командная строка (CLI)'),
+ 'windows7':tr('Windows 7, 8 and 8.1','Windows 7, 8 și 8.1','Windows 7, 8 и 8.1'),
  'windows-cli':tr('Windows · Command line (CLI)','Windows · Linie de comandă (CLI)','Windows · Командная строка (CLI)'),
 }
-ASSETS={'ios':'iphone','android':'android-phone',**{key:key for key in MAPS if key not in ('ios','android')}}
-GROUPS=[('macos',['macos','macos-cli'],tr('Mac','Mac','Mac')),('ios',['ios'],NAMES['ios']),('ipad',['ipad'],NAMES['ipad']),('android',['android','android-tablet'],tr('Android','Android','Android')),('linux',['linux','linux-cli'],NAMES['linux']),('windows',['windows','windows-cli'],tr('Windows','Windows','Windows'))]
+ASSETS={key:key for key in MAPS}
+GROUPS=[('macos',['macos','macos-cli'],tr('Mac','Mac','Mac')),('ios',['ios'],NAMES['ios']),('ipad',['ipad'],NAMES['ipad']),('android',['android','android-tablet'],tr('Android','Android','Android')),('linux',['linux','linux-cli'],NAMES['linux']),('windows',['windows','windows7','windows-cli'],tr('Windows','Windows','Windows'))]
 WORDS = {
  'overview':tr('Choose what you want to do. Each task has its own short illustrated guide.','Alege ce vrei să faci. Fiecare activitate are un ghid ilustrat separat.','Выберите задачу. Для каждой есть отдельное краткое иллюстрированное руководство.'),
  'before':tr('Before you begin','Înainte de a începe','Перед началом'),
@@ -116,15 +101,12 @@ def prepare_guides(check):
   for topic,indices in mapping.items():
    if topic.startswith('_'): continue
    labels,descriptions=TOPICS[topic]
-   if platform=='macos' and topic=='automation':
-    descriptions=tr('Use Shortcuts, Siri, Spotlight and Handoff or connect an MCP client.','Folosește Scurtături, Siri, Spotlight și Handoff sau conectează un client MCP.','Используйте «Команды», Siri, Spotlight и Handoff или подключите клиент MCP.')
    if platform.endswith('-cli') and topic=='mcp':
     labels=tr('Use MCP in the desktop app','Folosește MCP în aplicația desktop','Используйте MCP в настольном приложении')
    if platform.endswith('-cli') and topic=='signing':
     descriptions=tr('Sign a PDF with an optional visible stamp or create an XML signature.','Semnează un PDF cu sau fără ștampilă vizibilă ori creează o semnătură XML.','Подпишите PDF с видимым штампом или без него либо создайте подпись XML.')
    if platform.endswith('-cli') and topic=='verification':
     descriptions=tr('Check a PDF or XML signature offline and read the exit code.','Verifică offline o semnătură PDF sau XML și consultă codul de ieșire.','Проверьте подпись PDF или XML без подключения к сети и узнайте код завершения.')
-   if platform in CONTACTLESS_PLATFORMS and topic=='setup': descriptions=CONTACTLESS_SETUP
    entry['topics'].append({'id':topic,'labels':labels,'descriptions':descriptions,'headings':{},'panels':{}})
   platforms.append(entry)
   for lang in LOCALES:
@@ -144,7 +126,15 @@ def prepare_guides(check):
  # One invocation for all locales. The slugger still restarts for each page.
  return platforms,guides,iter(slug_groups(headings))
 
-def organize(check=False):
+FICTIONAL=tr('The names and documents in the pictures are fictional.','Numele și documentele din imagini sunt fictive.','Имена и документы на изображениях вымышленные.')
+def app_overview(platform,lang):
+ search=OVERVIEW_METADATA[platform][lang]
+ page=frontmatter({'title':search['title'],'description':search['description'],'sidebar_label':NAMES[platform][lang],'hide_table_of_contents':True,'pagination_prev':None,'pagination_next':f'platforms/{platform}/setup'})
+ page+="import GuideDirectory from '@site/src/components/GuideDirectory';\nimport GuideAnchorRedirect from '@site/src/components/GuideAnchorRedirect';\n\n"
+ page+=f'# {search["title"]}\n\n'+(search['intro']+'\n\n' if search.get('intro') else '')
+ return page+f'{WORDS["overview"][lang]}\n\n<GuideDirectory platform="{platform}" />\n<GuideAnchorRedirect platform="{platform}" />\n\n{FICTIONAL[lang]}\n'
+
+def organize(check=False,report=False):
  outputs={};audit=[]
  platforms,guides,slugs_by_page=prepare_guides(check)
  for entry in platforms:
@@ -167,7 +157,7 @@ def organize(check=False):
           'pagination_next':f'platforms/{platform}/{topic_ids[position+1]}' if position+1<len(topic_ids) else None}
     context=f'[{WORDS["all"][lang]}](../{platform}.md)'
     if topic!='setup':
-     setup_label=TOPICS['setup'][0] if platform in CONTACTLESS_PLATFORMS else WORDS['setup']
+     setup_label=WORDS['setup']
      context+=f' · [{setup_label[lang]}](./setup.md)'
     if topic=='approval':
      context+=f' · [{TOPICS["mcp"][0][lang]}](../../integrations/mcp-agents.md)'
@@ -188,6 +178,13 @@ def organize(check=False):
    for index in mapping.get('_overview',[]): overview+=f'\n## {titles[index]}\n\n{sections[index][1].strip()}\n'
    outputs[doc_root(lang)/'platforms'/f'{platform}.md']=overview
    audit.append({'platform':platform,'locale':lang,'topics':len(topic_ids),'panels':new_panels,'originalSections':len(sections),'redirects':len(aliases)})
+ app_outputs,app_entries,app_audit,problems=app_guides.build(NAMES,frontmatter,doc_root)
+ outputs.update(app_outputs);audit+=app_audit
+ for entry in app_entries:
+  for lang in LOCALES: outputs[doc_root(lang)/'platforms'/f'{entry["id"]}.md']=app_overview(entry['id'],lang)
+ order=[member for _,members,_ in GROUPS for member in members]
+ platforms=sorted(platforms+app_entries,key=lambda item:order.index(item['id']))
+ if report: print('\n'.join(dict.fromkeys(problems)))
  manifest={'platforms':platforms,'groups':[{'id':group,'platforms':members,'labels':labels} for group,members,labels in GROUPS]}
  outputs[ROOT/'website/src/data/guide-navigation.json']=json.dumps(manifest,ensure_ascii=False,indent=2)+'\n'
  outputs[ROOT/'docs/user-guide/navigation-coverage.json']=json.dumps({'overviews':len(audit),'taskPages':sum(item['topics'] for item in audit),'panels':sum(item['panels'] for item in audit),'coverage':audit},ensure_ascii=False,indent=2)+'\n'
@@ -201,4 +198,4 @@ def organize(check=False):
    path.write_text(outputs[path])
  print(json.dumps({'overviews':len(audit),'taskPages':sum(item['topics'] for item in audit),'panels':sum(item['panels'] for item in audit),'filesUpdated':len(drift)}))
 if __name__=='__main__':
- parser=argparse.ArgumentParser();parser.add_argument('--check',action='store_true');organize(parser.parse_args().check)
+ parser=argparse.ArgumentParser();parser.add_argument('--check',action='store_true');parser.add_argument('--report',action='store_true',help='list missing pictures, positions and button names');options=parser.parse_args();organize(options.check,options.report)

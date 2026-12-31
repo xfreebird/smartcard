@@ -1,34 +1,40 @@
 ---
 title: "Rezolvă o problemă — Windows"
 sidebar_label: "Rezolvă o problemă"
-description: "Rezolvă în siguranță problemele de cititor, PIN, document și conexiune."
+sidebar_position: 14
+description: "Răspunsuri rapide despre cititor, card, PIN și semnări nereușite."
 pagination_prev: "platforms/windows/approval"
-pagination_next: "platforms/windows/encrypt-password"
+pagination_next: null
 ---
 
-import GuideScreenshot from '@site/src/components/GuideScreenshot';
 
-# Rezolvă o problemă — Windows
+# Rezolvă o problemă
 
-[Ghidurile platformei](../windows.md) · [Instalare și conectarea cititorului](./setup.md)
+Răspunsuri rapide despre cititor, card, PIN și semnări nereușite.
 
-Rezolvă în siguranță problemele de cititor, PIN, document și conexiune.
-
-## Actualizează sau rezolvă o problemă
-
-Instalările Microsoft Store se actualizează prin magazin. Versiunile independente oferă verificări de actualizare care deschid pagina de descărcare; instalează MSI-ul nou al versiunii.
-
-| Simptom | Pasul următor |
+## Card, cititor și token
+| Ce vezi | Ce faci |
 | --- | --- |
-| Cititorul lipsește | Verifică cititorul de carduri inteligente în Device Manager; reconectează-l și verifică serviciul Smart Card. |
-| Certificatul nu se încarcă | Reintrodu cardul și lasă citirea să se încheie. |
-| Identitate greșită | Selectează cardul dorit înainte de a introduce PIN-ul lui. |
-| Portul browserului este ocupat | Oprește serverul concurent recunoscut, apoi reconectează. |
-| PIN-ul salvat nu este disponibil | Introdu PIN-ul manual și verifică autentificarea/configurările Windows. |
-| Documentul eșuează | Citește eroarea, păstrează sursa și corectează cauza înainte de a reîncerca. |
+| Cititorul nu apare | Scoate-l și conectează-l la alt port USB, fără hub. |
+| Cardul nu este citit | Scoate-l, așteaptă câteva secunde și pune-l la loc cu cipul înainte. |
+| Tokenul nu apare | Vezi [Semnează cu un token USB](./usb-tokens.md). |
+| Apare alt nume | Alege cardul potrivit înainte să introduci PIN-ul. |
 
-Oprește-te după un rezultat de PIN incorect și verifică PIN-ul, în loc să îl ghicești. Raportează versiunile aplicației și Windows, ediția MSI sau Store, arhitectura, modelul cititorului și pașii de reproducere. Consultă [depanarea](/docs/troubleshooting).
+## PIN
+| Ce vezi | Ce faci |
+| --- | --- |
+| PIN greșit | Oprește-te și asigură-te că folosești PIN-ul de semnare. Trei încercări greșite blochează cartea de identitate. |
+| PIN-ul este blocat | Doar emitentul îl poate debloca. Vezi [Ai uitat PIN-ul](./pin.md). |
 
-### Acționează când cititorul nu este detectat
+## Semnare
+| Ce vezi | Ce faci |
+| --- | --- |
+| Serviciul de marcă temporală nu răspunde | Verifică internetul și semnează din nou. Cardul tău nu are nimic. |
+| Un PDF nu poate fi semnat | Poate fi deteriorat sau protejat cu parolă. Cere altă copie. |
+| Unele documente nu au reușit | Celelalte sunt semnate. Adaugă din nou doar documentele nereușite. |
 
-<GuideScreenshot src="/img/guide/windows/ro/none.png" alt="Acționează când cititorul nu este detectat" steps={[{"x": 60.148, "y": 32, "text": "Citește îndrumările de conectare, reconectează cititorul USB și introdu cardul."}, {"x": 88.561, "y": 13, "text": "Recitește cardul după corectarea conexiunii. La o eroare PIN oprește-te; nu încerca să ghicești."}]} />
+## Site-uri
+Vezi [Intră și semnează pe site-uri](./browser.md).
+
+## Cere ajutor
+Scrie-ne din [pagina de asistență](/support/). Spune ce dispozitiv, cititor și versiune a aplicației ai și ce ai făcut. **Nu trimite niciodată PIN-ul sau documente private.**

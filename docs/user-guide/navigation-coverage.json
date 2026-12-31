@@ -1,177 +1,9 @@
 {
-  "overviews": 30,
-  "taskPages": 351,
-  "panels": 861,
+  "overviews": 33,
+  "taskPages": 429,
+  "panels": 408,
   "coverage": [
     {
-      "platform": "macos",
-      "locale": "en",
-      "topics": 13,
-      "panels": 43,
-      "originalSections": 32,
-      "redirects": 32
-    },
-    {
-      "platform": "macos",
-      "locale": "ro",
-      "topics": 13,
-      "panels": 43,
-      "originalSections": 32,
-      "redirects": 32
-    },
-    {
-      "platform": "macos",
-      "locale": "ru",
-      "topics": 13,
-      "panels": 43,
-      "originalSections": 32,
-      "redirects": 32
-    },
-    {
-      "platform": "ios",
-      "locale": "en",
-      "topics": 12,
-      "panels": 36,
-      "originalSections": 22,
-      "redirects": 22
-    },
-    {
-      "platform": "ios",
-      "locale": "ro",
-      "topics": 12,
-      "panels": 36,
-      "originalSections": 22,
-      "redirects": 22
-    },
-    {
-      "platform": "ios",
-      "locale": "ru",
-      "topics": 12,
-      "panels": 36,
-      "originalSections": 22,
-      "redirects": 22
-    },
-    {
-      "platform": "ipad",
-      "locale": "en",
-      "topics": 12,
-      "panels": 35,
-      "originalSections": 22,
-      "redirects": 21
-    },
-    {
-      "platform": "ipad",
-      "locale": "ro",
-      "topics": 12,
-      "panels": 35,
-      "originalSections": 22,
-      "redirects": 21
-    },
-    {
-      "platform": "ipad",
-      "locale": "ru",
-      "topics": 12,
-      "panels": 35,
-      "originalSections": 22,
-      "redirects": 21
-    },
-    {
-      "platform": "android",
-      "locale": "en",
-      "topics": 11,
-      "panels": 38,
-      "originalSections": 29,
-      "redirects": 30
-    },
-    {
-      "platform": "android",
-      "locale": "ro",
-      "topics": 11,
-      "panels": 38,
-      "originalSections": 29,
-      "redirects": 30
-    },
-    {
-      "platform": "android",
-      "locale": "ru",
-      "topics": 11,
-      "panels": 38,
-      "originalSections": 29,
-      "redirects": 30
-    },
-    {
-      "platform": "android-tablet",
-      "locale": "en",
-      "topics": 11,
-      "panels": 38,
-      "originalSections": 29,
-      "redirects": 30
-    },
-    {
-      "platform": "android-tablet",
-      "locale": "ro",
-      "topics": 11,
-      "panels": 38,
-      "originalSections": 29,
-      "redirects": 30
-    },
-    {
-      "platform": "android-tablet",
-      "locale": "ru",
-      "topics": 11,
-      "panels": 38,
-      "originalSections": 29,
-      "redirects": 30
-    },
-    {
-      "platform": "linux",
-      "locale": "en",
-      "topics": 13,
-      "panels": 35,
-      "originalSections": 32,
-      "redirects": 32
-    },
-    {
-      "platform": "linux",
-      "locale": "ro",
-      "topics": 13,
-      "panels": 35,
-      "originalSections": 32,
-      "redirects": 32
-    },
-    {
-      "platform": "linux",
-      "locale": "ru",
-      "topics": 13,
-      "panels": 35,
-      "originalSections": 32,
-      "redirects": 32
-    },
-    {
-      "platform": "windows",
-      "locale": "en",
-      "topics": 12,
-      "panels": 24,
-      "originalSections": 13,
-      "redirects": 13
-    },
-    {
-      "platform": "windows",
-      "locale": "ro",
-      "topics": 12,
-      "panels": 24,
-      "originalSections": 13,
-      "redirects": 13
-    },
-    {
-      "platform": "windows",
-      "locale": "ru",
-      "topics": 12,
-      "panels": 24,
-      "originalSections": 13,
-      "redirects": 13
-    },
-    {
       "platform": "macos-cli",
       "locale": "en",
       "topics": 12,
@@ -242,6 +74,174 @@
       "panels": 11,
       "originalSections": 11,
       "redirects": 13
+    },
+    {
+      "platform": "macos",
+      "locale": "en",
+      "topics": 14,
+      "panels": 30,
+      "redirects": 32
+    },
+    {
+      "platform": "macos",
+      "locale": "ro",
+      "topics": 14,
+      "panels": 30,
+      "redirects": 32
+    },
+    {
+      "platform": "macos",
+      "locale": "ru",
+      "topics": 14,
+      "panels": 21,
+      "redirects": 32
+    },
+    {
+      "platform": "ios",
+      "locale": "en",
+      "topics": 14,
+      "panels": 12,
+      "redirects": 22
+    },
+    {
+      "platform": "ios",
+      "locale": "ro",
+      "topics": 14,
+      "panels": 12,
+      "redirects": 22
+    },
+    {
+      "platform": "ios",
+      "locale": "ru",
+      "topics": 14,
+      "panels": 12,
+      "redirects": 22
+    },
+    {
+      "platform": "ipad",
+      "locale": "en",
+      "topics": 14,
+      "panels": 12,
+      "redirects": 21
+    },
+    {
+      "platform": "ipad",
+      "locale": "ro",
+      "topics": 14,
+      "panels": 12,
+      "redirects": 21
+    },
+    {
+      "platform": "ipad",
+      "locale": "ru",
+      "topics": 14,
+      "panels": 12,
+      "redirects": 21
+    },
+    {
+      "platform": "android",
+      "locale": "en",
+      "topics": 13,
+      "panels": 12,
+      "redirects": 30
+    },
+    {
+      "platform": "android",
+      "locale": "ro",
+      "topics": 13,
+      "panels": 12,
+      "redirects": 30
+    },
+    {
+      "platform": "android",
+      "locale": "ru",
+      "topics": 13,
+      "panels": 12,
+      "redirects": 30
+    },
+    {
+      "platform": "android-tablet",
+      "locale": "en",
+      "topics": 13,
+      "panels": 12,
+      "redirects": 30
+    },
+    {
+      "platform": "android-tablet",
+      "locale": "ro",
+      "topics": 13,
+      "panels": 12,
+      "redirects": 30
+    },
+    {
+      "platform": "android-tablet",
+      "locale": "ru",
+      "topics": 13,
+      "panels": 12,
+      "redirects": 30
+    },
+    {
+      "platform": "windows",
+      "locale": "en",
+      "topics": 14,
+      "panels": 10,
+      "redirects": 13
+    },
+    {
+      "platform": "windows",
+      "locale": "ro",
+      "topics": 14,
+      "panels": 10,
+      "redirects": 13
+    },
+    {
+      "platform": "windows",
+      "locale": "ru",
+      "topics": 14,
+      "panels": 10,
+      "redirects": 13
+    },
+    {
+      "platform": "windows7",
+      "locale": "en",
+      "topics": 14,
+      "panels": 0,
+      "redirects": 0
+    },
+    {
+      "platform": "windows7",
+      "locale": "ro",
+      "topics": 14,
+      "panels": 0,
+      "redirects": 0
+    },
+    {
+      "platform": "windows7",
+      "locale": "ru",
+      "topics": 14,
+      "panels": 0,
+      "redirects": 0
+    },
+    {
+      "platform": "linux",
+      "locale": "en",
+      "topics": 14,
+      "panels": 13,
+      "redirects": 32
+    },
+    {
+      "platform": "linux",
+      "locale": "ro",
+      "topics": 14,
+      "panels": 13,
+      "redirects": 32
+    },
+    {
+      "platform": "linux",
+      "locale": "ru",
+      "topics": 14,
+      "panels": 13,
+      "redirects": 32
     }
   ]
 }

@@ -1,41 +1,36 @@
 ---
-title: "Get started — Android tablet"
-sidebar_label: "Get started"
-description: "Install the app and set up NFC or a USB card reader."
+title: "Get ready to sign — Android tablet"
+sidebar_label: "Get ready to sign"
+sidebar_position: 1
+description: "Install eSemnBun, connect your card or token and check that it is recognised."
 pagination_prev: "platforms/android-tablet"
-pagination_next: "platforms/android-tablet/saved-cards"
+pagination_next: "platforms/android-tablet/signing"
 ---
 
 import GuideScreenshot from '@site/src/components/GuideScreenshot';
 
-# Get started — Android tablet
+# Get ready to sign
 
-[Platform overview](../android-tablet.md)
+Install eSemnBun, connect your card or token and check that it is recognised.
 
-Install the app and set up NFC or a USB card reader.
+<div className="guide-needs">
 
-## Use NFC or a USB reader
+**You need**
 
-Install [eSemnBun](/downloads/) and open **Sign**. You can choose how to sign before selecting a document.
+- Your electronic identity card or USB token
+- Its signing PIN
+- A USB card reader and, if needed, a USB-C adapter
 
-In **Sign**, choose **NFC** to sign with a contactless card. Choose the document first. Review the files and confirm the PIN, then hold the card still against the device when prompted. One scan covers the batch. **Read card** opens the optional photo and details workflow.
+</div>
 
-<GuideScreenshot src="/img/guide/android-tablet/en/nfc-sign.png" alt="Signing over NFC" caption="Signing over NFC" steps={[{"text": "Choose a document to start signing.", "x": 48, "y": 93}]} />
+1. Install eSemnBun from **Google Play**, or download the APK from [Downloads](/downloads/).
 
-### Sign with a USB card reader
+## Connect your card
+Connect the reader to the tablet and insert the card. A USB token goes straight into the tablet, with an adapter if needed.
 
-For USB, connect the reader with the appropriate [adapter](/devices), select **Card reader or USB token** in **Sign**, and insert the card. When several cards are connected, select the intended holder before continuing.
+<GuideScreenshot src="/img/guide/android-tablet/en/connect.png" alt="Connect your card" steps={[{"text": "Open Sign."}]} />
 
-<GuideScreenshot src="/img/guide/android-tablet/en/reader-sign.png" alt="The Sign screen with a USB card reader selected" steps={[{"text": "Check the cardholder and use View to open saved details.", "x": 65, "y": 29}]} />
+1. Check the name on the card. A green dot means it is ready to sign.
+2. Now choose your first document.
 
-### USB tokens in 0.2.28
-
-Compatible native ePass2003 and SafeNet eToken IDPrime profiles, including compatible Fusion devices, can sign directly. Check the [profiles and limits](/devices/); a model name alone does not establish support. In **Sign**, choose **Card reader or USB token**, connect the token and select its exact signing certificate before continuing.
-
-USB tokens use this USB choice, not NFC. On iPhone or Android, NFC remains available for a compatible eID; on iPad use a compatible USB connection. Keep the token connected until signing finishes.
-
-## Inspect or refresh the card
-
-Select a card in [**Settings → Cards and devices**](../android-tablet/saved-cards.md) to review its certificate, add a photo or manage the stored PIN. You can skip the photo and sign right away.
-
-<GuideScreenshot src="/img/guide/android-tablet/en/card.png" alt="Signing certificate" caption="Signing certificate" steps={[{"text": "Check the certificate expiry.", "x": 16, "y": 80}]} />
+Next: [Sign a document](./signing.md).

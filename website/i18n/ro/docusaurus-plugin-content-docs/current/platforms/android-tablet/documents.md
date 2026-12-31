@@ -1,35 +1,34 @@
 ---
-title: "Găsește documentele salvate — Tabletă Android"
-sidebar_label: "Găsește documentele salvate"
-description: "Deschide detaliile semnării, distribuie fișierele și golește istoricul recent."
-pagination_prev: "platforms/android-tablet/results"
-pagination_next: "platforms/android-tablet/browser"
+title: "Găsește și trimite documentele semnate — Tabletă Android"
+sidebar_label: "Găsește și trimite documentele semnate"
+sidebar_position: 10
+description: "Deschide, trimite sau verifică din nou documentele pe care le-ai semnat."
+pagination_prev: "platforms/android-tablet/saved-cards"
+pagination_next: "platforms/android-tablet/protect"
 ---
 
 import GuideScreenshot from '@site/src/components/GuideScreenshot';
 
-# Găsește documentele salvate — Tabletă Android
+# Găsește și trimite documentele semnate
 
-[Ghidurile platformei](../android-tablet.md) · [Primii pași](./setup.md)
+Deschide, trimite sau verifică din nou documentele pe care le-ai semnat.
 
-Deschide detaliile semnării, distribuie fișierele și golește istoricul recent.
+<div className="guide-needs">
 
-## Găsește documentele semnate
+**Ai nevoie de**
 
-În **Documente semnate** găsești și fișiere criptate sau decriptate. Selectează un fișier semnat pentru detaliile semnăturii. Un fișier criptat oferă decriptarea; conținutul criptat nu este trimis la verificarea semnăturii. Fișierele decriptate își păstrează tipul rezultatului și pot fi deschise sau exportate.
+- Nimic. Aici nu ai nevoie de card
 
-Documente conține biblioteca rezultatelor semnate și un istoric separat. Intrarea din bibliotecă este o referință la fișier, nu o copie de siguranță.
+</div>
 
-<GuideScreenshot src="/img/guide/android-tablet/ro/documents.png" alt="Găsește documentele semnate" steps={[{"text": "Apasă pictograma de semnături pentru a verifica documentul semnat.", "x": 64, "y": 21}, {"text": "Alege Distribuie direct pe rândul fișierului sau deschide Mai multe acțiuni pentru a deschide, verifica, cripta ori salva o copie.", "x": 71, "y": 21}]} />
+<GuideScreenshot src="/img/guide/android-tablet/ro/documents.png" alt="Găsește și trimite documentele semnate" steps={[{"text": "Deschide Documente."}, {"text": "Alege un document ca să-i vezi semnăturile, să-l deschizi sau să-l trimiți."}]} />
 
-## Consultă detaliile fără a pierde lista
+<GuideScreenshot src="/img/guide/android-tablet/ro/details.png" alt="Găsește și trimite documentele semnate" steps={[]} />
 
-Verdictul din fereastră este o verificare actuală, nu doar eticheta istorică „semnat”. Un fișier indisponibil afișează o eroare de acces; selectează din nou un fișier mutat în Verifică.
+- **PDF:** trimite doar PDF-ul semnat.
+- **Semnătură .xml:** trimite-o împreună cu fișierul original.
 
-<GuideScreenshot src="/img/guide/android-tablet/ro/details.png" alt="Consultă detaliile fără a pierde lista" steps={[{"text": "Citește rezultatul verificării și extinde Detalii tehnice pentru a vedea verificările.", "x": 29.1, "y": 65}, {"text": "Sub rezultat poți deschide sau distribui fișierul. Atinge Închide pentru a reveni la listă.", "x": 31.2, "y": 73}]} />
+Fișierele semnate sunt și în dosarul **Downloads/eSemnBun** al dispozitivului.
 
-## Curăță istoricul păstrând documentele
-
-Istoricul listează operațiile cu documente și cererile site-urilor. Curățarea lui nu golește Documente semnate și nu șterge fișierele de pe dispozitiv.
-
-<GuideScreenshot src="/img/guide/android-tablet/ro/history.png" alt="Curăță istoricul păstrând documentele" steps={[{"text": "Alege Istoric pentru a vedea numele fișierului, rezultatul și data fiecărei operații.", "x": 42.4, "y": 14}, {"text": "Șterge lista de activități pentru a curăța istoricul și a păstra documentele salvate.", "x": 69.3, "y": 14}]} />
+## Golește istoricul
+Deschide **Istoric** și golește lista. Se șterge doar lista de operații. Documentele rămân.

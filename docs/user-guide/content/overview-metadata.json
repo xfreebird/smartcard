@@ -3,51 +3,51 @@
     "en": {
       "title": "MoldSign alternative for Windows — electronic signatures",
       "description": "Use a Moldovan eID with eSemnBun for Windows. Sign PDFs with a reader or phone, verify signatures, manage saved cards and review MCP requests.",
-      "intro": "**eSemnBun is an independent MoldSign alternative for Windows.** Sign using a card reader or a [paired phone](./windows/signing.md). [Manage saved cards](./windows/saved-cards.md) to check your certificate or add a photo. The desktop app handles [MCP requests](../integrations/mcp-agents.md). Install the separate [Windows CLI](./windows-cli.md) for terminal commands. eSemnBun is independent of STISC."
+      "intro": "**eSemnBun is an independent MoldSign alternative for Windows.** Sign using a card reader or a [paired phone](./windows/phone.md). [Manage saved cards](./windows/saved-cards.md) to check your certificate or add a photo. The desktop app handles [MCP requests](../integrations/mcp-agents.md). Install the separate [Windows CLI](./windows-cli.md) for terminal commands. eSemnBun is independent of STISC."
     },
     "ro": {
       "title": "Alternativă MoldSign pentru Windows — semnătură electronică",
       "description": "Folosește cartea de identitate din Moldova cu eSemnBun pentru Windows. Semnează prin cititor sau telefon, verifică semnături și gestionează cardurile salvate și cererile MCP.",
-      "intro": "**eSemnBun este o alternativă independentă la MoldSign pentru Windows.** Semnează cu un cititor sau cu un [telefon asociat](./windows/signing.md). În [Carduri salvate](./windows/saved-cards.md) poți verifica certificatul sau adăuga fotografia. Aplicația desktop gestionează [cererile MCP](../integrations/mcp-agents.md). Pentru terminal instalează separat [CLI pentru Windows](./windows-cli.md). eSemnBun nu este afiliat cu STISC."
+      "intro": "**eSemnBun este o alternativă independentă la MoldSign pentru Windows.** Semnează cu un cititor sau cu un [telefon asociat](./windows/phone.md). În [Carduri salvate](./windows/saved-cards.md) poți verifica certificatul sau adăuga fotografia. Aplicația desktop gestionează [cererile MCP](../integrations/mcp-agents.md). Pentru terminal instalează separat [CLI pentru Windows](./windows-cli.md). eSemnBun nu este afiliat cu STISC."
     },
     "ru": {
       "title": "Альтернатива MoldSign для Windows — электронная подпись",
       "description": "eSemnBun для Windows и ID-карты Молдовы. Подписывайте PDF через считыватель или телефон, проверяйте подписи, управляйте картами и запросами MCP.",
-      "intro": "**eSemnBun — независимая альтернатива MoldSign для Windows.** Подписывайте через считыватель или [сопряжённый телефон](./windows/signing.md). В разделе [сохранённых карт](./windows/saved-cards.md) можно проверить сертификат или добавить фотографию. [Запросы MCP](../integrations/mcp-agents.md) принимает настольное приложение. Для терминала отдельно установите [CLI для Windows](./windows-cli.md). eSemnBun не связан со STISC."
+      "intro": "**eSemnBun — независимая альтернатива MoldSign для Windows.** Подписывайте через считыватель или [сопряжённый телефон](./windows/phone.md). В разделе [сохранённых карт](./windows/saved-cards.md) можно проверить сертификат или добавить фотографию. [Запросы MCP](../integrations/mcp-agents.md) принимает настольное приложение. Для терминала отдельно установите [CLI для Windows](./windows-cli.md). eSemnBun не связан со STISC."
     }
   },
   "macos": {
     "en": {
       "title": "MoldSign alternative for Mac — electronic signatures on macOS",
       "description": "Use a Moldovan eID with eSemnBun for Mac. Sign PDFs with a reader or phone, verify signatures, manage saved cards and review MCP requests.",
-      "intro": "**eSemnBun is an independent MoldSign alternative for Mac.** Sign using a card reader or a [paired phone](./macos/signing.md). [Saved ID cards](./macos/saved-cards.md) to check your certificate or add a photo. The desktop app handles [MCP requests](../integrations/mcp-agents.md). Install the separate [Mac CLI](./macos-cli.md) for terminal commands. eSemnBun is independent of STISC."
+      "intro": "**eSemnBun is an independent MoldSign alternative for Mac.** Sign using a card reader or a [paired phone](./macos/phone.md). [Saved ID cards](./macos/saved-cards.md) to check your certificate or add a photo. The desktop app handles [MCP requests](../integrations/mcp-agents.md). Install the separate [Mac CLI](./macos-cli.md) for terminal commands. eSemnBun is independent of STISC."
     },
     "ro": {
       "title": "Alternativă MoldSign pentru Mac — semnătură electronică pe macOS",
       "description": "Folosește cartea de identitate din Moldova cu eSemnBun pentru Mac. Semnează prin cititor sau telefon, verifică semnături și gestionează cardurile salvate și cererile MCP.",
-      "intro": "**eSemnBun este o alternativă independentă la MoldSign pentru Mac.** Semnează cu un cititor sau cu un [telefon asociat](./macos/signing.md). În [Cărți de identitate salvate](./macos/saved-cards.md) poți verifica certificatul sau adăuga fotografia. Aplicația desktop gestionează [cererile MCP](../integrations/mcp-agents.md). Pentru terminal instalează separat [CLI pentru Mac](./macos-cli.md). eSemnBun nu este afiliat cu STISC."
+      "intro": "**eSemnBun este o alternativă independentă la MoldSign pentru Mac.** Semnează cu un cititor sau cu un [telefon asociat](./macos/phone.md). În [Cărți de identitate salvate](./macos/saved-cards.md) poți verifica certificatul sau adăuga fotografia. Aplicația desktop gestionează [cererile MCP](../integrations/mcp-agents.md). Pentru terminal instalează separat [CLI pentru Mac](./macos-cli.md). eSemnBun nu este afiliat cu STISC."
     },
     "ru": {
       "title": "Альтернатива MoldSign для Mac — электронная подпись на macOS",
       "description": "eSemnBun для Mac и ID-карты Молдовы. Подписывайте PDF через считыватель или телефон, проверяйте подписи, управляйте картами и запросами MCP.",
-      "intro": "**eSemnBun — независимая альтернатива MoldSign для Mac.** Подписывайте через считыватель или [сопряжённый телефон](./macos/signing.md). В разделе [сохранённых удостоверений](./macos/saved-cards.md) можно проверить сертификат или добавить фотографию. [Запросы MCP](../integrations/mcp-agents.md) принимает настольное приложение. Для терминала отдельно установите [CLI для Mac](./macos-cli.md). eSemnBun не связан со STISC."
+      "intro": "**eSemnBun — независимая альтернатива MoldSign для Mac.** Подписывайте через считыватель или [сопряжённый телефон](./macos/phone.md). В разделе [сохранённых удостоверений](./macos/saved-cards.md) можно проверить сертификат или добавить фотографию. [Запросы MCP](../integrations/mcp-agents.md) принимает настольное приложение. Для терминала отдельно установите [CLI для Mac](./macos-cli.md). eSemnBun не связан со STISC."
     }
   },
   "linux": {
     "en": {
       "title": "MoldSign alternative for Linux — electronic signatures",
       "description": "Use a Moldovan eID with eSemnBun for Linux. Sign PDFs with a reader or phone, verify signatures, manage saved cards and review MCP requests.",
-      "intro": "**eSemnBun is an independent MoldSign alternative for Linux.** Sign using a card reader or a [paired phone](./linux/signing.md). [Manage saved cards](./linux/saved-cards.md) to check your certificate or add a photo. The desktop app handles [MCP requests](../integrations/mcp-agents.md). Install the separate [Linux CLI](./linux-cli.md) for terminal commands. eSemnBun is independent of STISC."
+      "intro": "**eSemnBun is an independent MoldSign alternative for Linux.** Sign using a card reader or a [paired phone](./linux/phone.md). [Manage saved cards](./linux/saved-cards.md) to check your certificate or add a photo. The desktop app handles [MCP requests](../integrations/mcp-agents.md). Install the separate [Linux CLI](./linux-cli.md) for terminal commands. eSemnBun is independent of STISC."
     },
     "ro": {
       "title": "Alternativă MoldSign pentru Linux — semnătură electronică",
       "description": "Folosește cartea de identitate din Moldova cu eSemnBun pentru Linux. Semnează prin cititor sau telefon, verifică semnături și gestionează cardurile salvate și cererile MCP.",
-      "intro": "**eSemnBun este o alternativă independentă la MoldSign pentru Linux.** Semnează cu un cititor sau cu un [telefon asociat](./linux/signing.md). În [Carduri salvate](./linux/saved-cards.md) poți verifica certificatul sau adăuga fotografia. Aplicația desktop gestionează [cererile MCP](../integrations/mcp-agents.md). Pentru terminal instalează separat [CLI pentru Linux](./linux-cli.md). eSemnBun nu este afiliat cu STISC."
+      "intro": "**eSemnBun este o alternativă independentă la MoldSign pentru Linux.** Semnează cu un cititor sau cu un [telefon asociat](./linux/phone.md). În [Carduri salvate](./linux/saved-cards.md) poți verifica certificatul sau adăuga fotografia. Aplicația desktop gestionează [cererile MCP](../integrations/mcp-agents.md). Pentru terminal instalează separat [CLI pentru Linux](./linux-cli.md). eSemnBun nu este afiliat cu STISC."
     },
     "ru": {
       "title": "Альтернатива MoldSign для Linux — электронная подпись",
       "description": "eSemnBun для Linux и ID-карты Молдовы. Подписывайте PDF через считыватель или телефон, проверяйте подписи, управляйте картами и запросами MCP.",
-      "intro": "**eSemnBun — независимая альтернатива MoldSign для Linux.** Подписывайте через считыватель или [сопряжённый телефон](./linux/signing.md). В разделе [сохранённых карт](./linux/saved-cards.md) можно проверить сертификат или добавить фотографию. [Запросы MCP](../integrations/mcp-agents.md) принимает настольное приложение. Для терминала отдельно установите [CLI для Linux](./linux-cli.md). eSemnBun не связан со STISC."
+      "intro": "**eSemnBun — независимая альтернатива MoldSign для Linux.** Подписывайте через считыватель или [сопряжённый телефон](./linux/phone.md). В разделе [сохранённых карт](./linux/saved-cards.md) можно проверить сертификат или добавить фотографию. [Запросы MCP](../integrations/mcp-agents.md) принимает настольное приложение. Для терминала отдельно установите [CLI для Linux](./linux-cli.md). eSemnBun не связан со STISC."
     }
   },
   "ios": {
@@ -146,6 +146,23 @@
     "ru": {
       "title": "eSemnBun на планшете Android",
       "description": "Подписывайте документы на планшете Android через NFC или USB. Сохраните фотографию с карты, настройте штамп, проверьте подписи и войдите на сайты."
+    }
+  },
+  "windows7": {
+    "en": {
+      "title": "eSemnBun for Windows 7, 8 and 8.1",
+      "description": "Sign documents on Windows 7, 8 and 8.1 with a Moldovan eID, a USB token or your phone. Verify signatures and sign on websites.",
+      "intro": "**A separate edition for older computers.** On Windows 10 and later, use the [Windows edition](./windows.md)."
+    },
+    "ro": {
+      "title": "eSemnBun pentru Windows 7, 8 și 8.1",
+      "description": "Semnează documente pe Windows 7, 8 și 8.1 cu cartea de identitate, un token USB sau telefonul. Verifică semnături și semnează pe site-uri.",
+      "intro": "**O ediție separată pentru calculatoare mai vechi.** Pe Windows 10 sau mai nou, folosește [ediția pentru Windows](./windows.md)."
+    },
+    "ru": {
+      "title": "eSemnBun для Windows 7, 8 и 8.1",
+      "description": "Подписывайте документы в Windows 7, 8 и 8.1 удостоверением личности, USB-токеном или телефоном. Проверяйте подписи и подписывайте на сайтах.",
+      "intro": "**Отдельная версия для старых компьютеров.** В Windows 10 и новее используйте [версию для Windows](./windows.md)."
     }
   }
 }

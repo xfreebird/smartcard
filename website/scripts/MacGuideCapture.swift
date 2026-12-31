@@ -27,6 +27,7 @@ enum MacGuideCapture {
         defaults.set(true, forKey: "didPresentMainWindow")
         defaults.set(true, forKey: "didCompleteOnboarding")
         app.appearance = NSAppearance(named: defaults.string(forKey: "appTheme") == "dark" ? .darkAqua : .aqua)
+        if scene == "sign-phone" { defaults.set("phone", forKey: "signingSource") }
         let model = AppModel()
         if scene == "diagnostics" {
             // The public report controls are hidden in demo mode. This static
@@ -54,6 +55,8 @@ enum MacGuideCapture {
             // Screen Recording permission and cannot include another app.
             guard let view = window.contentView?.superview,
                   let bitmap = view.bitmapImageRepForCachingDisplay(in: view.bounds) else { exit(5) }
+            // The sidebar has the focus: a blue selected row, and no focus ring on other controls.
+            if let list = sidebar(view) { window.makeFirstResponder(list) }
             view.layoutSubtreeIfNeeded()
             view.displayIfNeeded()
             view.effectiveAppearance.performAsCurrentDrawingAppearance {
@@ -95,6 +98,10 @@ enum MacGuideCapture {
             }
             return window
         }
+        if scene == "sign-phone", let certificate = model.cards.first?.certificate {
+            // A paired phone without Bluetooth, the keychain or a session.
+            model.phoneSigner.showForScreenTest(certificate, token: nil, connected: true)
+        }
         let holder = model.certificate?.holder ?? ""
         switch scene {
         case "onboarding": return host(OnboardingView(completion: {}).fixedSize(horizontal: false, vertical: true))
@@ -107,10 +114,6 @@ enum MacGuideCapture {
             return host(MacDemoDocumentSheet(account: model.certificate!.sha1Hex))
         case "phone":
             return host(PhoneSignerPanel(placement: .addCard).frame(width: 392).padding(24))
-        case "sign-phone":
-            // A paired phone without Bluetooth, the keychain or a session.
-            model.phoneSigner.showForScreenTest(model.certificate!, token: nil, connected: true)
-            return host(PhoneSignerPanel().frame(width: 392).padding(24))
         case "phone-scan", "phone-code":
             return host(PhonePairingSheet())
         case "pin-change", "pin-changed":
@@ -157,6 +160,12 @@ enum MacGuideCapture {
             let section = MainWindowView.Section(rawValue: AppPreferencesStore.defaults.string(forKey: "mainSection") ?? "sign")!
             return host(MainWindowView().frame(width: 1120, height: 770), title: section.title, main: true)
         }
+    }
+
+    private static func sidebar(_ view: NSView) -> NSTableView? {
+        // The leftmost list of the window; a page may have a list of its own.
+        let lists = view.subviews.compactMap(sidebar) + [view as? NSTableView].compactMap { $0 }
+        return lists.min { $0.convert(NSPoint.zero, to: nil).x < $1.convert(NSPoint.zero, to: nil).x }
     }
 
     private static func prepareBackground(_ view: NSView) {

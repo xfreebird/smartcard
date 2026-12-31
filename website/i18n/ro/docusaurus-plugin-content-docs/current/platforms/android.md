@@ -17,10 +17,4 @@ Alege ce vrei să faci. Fiecare activitate are un ghid ilustrat separat.
 <GuideDirectory platform="android" />
 <GuideAnchorRedirect platform="android" />
 
-## Înainte de a începe
-
-Alege NFC pe un dispozitiv compatibil sau conectează un cititor USB. Pentru semnare ai nevoie de cartea de identitate și de PIN-ul de semnare. Salvarea fotografiei este opțională. Poți verifica documente fără card.
-
-Cercurile numerotate indică comenzile din fiecare parcurs. Atinge o imagine pentru mărire.
-
-Bara de jos deschide Semnează, Verifică, Fișiere, Browser și Setări. În peisaj larg, aplicația poate afișa navigarea laterală și cardul lângă fișiere. Ferestrele înguste păstrează navigarea compactă. Vezi [ghidul tabletei](./android-tablet.md) pentru spațiul extins.
+Numele și documentele din imagini sunt fictive.

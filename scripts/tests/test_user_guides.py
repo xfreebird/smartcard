@@ -3,6 +3,7 @@ import io
 import json
 from pathlib import Path
 import shutil
+import sys
 import unicodedata
 import xml.etree.ElementTree as ET
 from unittest.mock import patch
@@ -37,6 +38,8 @@ class OrganizeGuidesTests(TempCase):
         self.organizer.ROOT = self.tmp
         self.organizer.MAPS = {'windows-cli': self.organizer.MAPS['windows-cli']}
         self.organizer.slug_groups = python_slugs
+        self.organizer.app_guides.PLATFORMS = {'windows7': self.organizer.app_guides.PLATFORMS['windows7']}
+        self.addCleanup(sys.modules.pop, 'app_guides', None)
         for metadata in ('legacy-anchors', 'overview-metadata'):
             copy_into(self.tmp, f'docs/user-guide/content/{metadata}.json')
         for lang in ('en', 'ro', 'ru'):
@@ -50,18 +53,20 @@ class OrganizeGuidesTests(TempCase):
 
     def test_task_pages_match_the_published_documentation(self):
         summary = self.organize()
-        self.assertEqual((summary['overviews'], summary['taskPages']), (3, 30))
+        self.assertEqual((summary['overviews'], summary['taskPages']), (6, 72))
         for lang in ('en', 'ro', 'ru'):
             docs = Path('website/docs' if lang == 'en' else f'website/i18n/{lang}/docusaurus-plugin-content-docs/current')
-            for page in sorted((REPO / docs / 'platforms/windows-cli').glob('*.md')):
-                with self.subTest(page=f'{lang}/{page.name}'):
-                    generated = self.tmp / docs / 'platforms/windows-cli' / page.name
+            for page in sorted([*(REPO / docs / 'platforms/windows-cli').glob('*.md'),
+                                *(REPO / docs / 'platforms/windows7').glob('*.md')]):
+                with self.subTest(page=f'{lang}/{page.parent.name}/{page.name}'):
+                    generated = self.tmp / docs / 'platforms' / page.parent.name / page.name
                     self.assertEqual(generated.read_text(), page.read_text())
         manifest = json.loads((self.tmp / 'website/src/data/guide-navigation.json').read_text())
-        topics = [topic['id'] for topic in manifest['platforms'][0]['topics']]
+        self.assertEqual([item['id'] for item in manifest['platforms']], ['windows7', 'windows-cli'])
+        topics = [topic['id'] for topic in manifest['platforms'][1]['topics']]
         self.assertEqual(topics[:5], ['setup', 'signing', 'verification', 'mcp', 'unattended'])
-        self.assertEqual(manifest['platforms'][0]['topics'][2]['labels']['en'], 'Check a signature')
-        self.assertTrue(all(target.split('/#')[0] in topics for target in manifest['platforms'][0]['anchors']['en'].values()))
+        self.assertEqual(manifest['platforms'][1]['topics'][2]['labels']['en'], 'Check a signature')
+        self.assertTrue(all(target.split('/#')[0] in topics for target in manifest['platforms'][1]['anchors']['en'].values()))
         self.assertEqual(self.organize(check=True)['filesUpdated'], 0)
 
     def test_check_reports_drift_and_missing_sources(self):
@@ -100,13 +105,40 @@ class OrganizeGuidesTests(TempCase):
         self.assertEqual(node.call_args.kwargs['cwd'], REPO / 'website')
 
 
+class AppGuidesTests(TempCase):
+    def setUp(self):
+        super().setUp()
+        self.guides = load('scripts/docs/app_guides.py')
+
+    def test_every_language_has_the_same_steps_and_real_button_names(self):
+        problems, labels = [], self.guides.Labels()
+        for platform in self.guides.PLATFORMS:
+            pictures = [[(topic, scene, [name for name, _ in steps]) for topic, scene, steps in self.guides.panels(
+                platform, lang, self.guides.read_topics(lang), labels, problems)] for lang in self.guides.LOCALES]
+            self.assertEqual(pictures[0], pictures[1], platform)
+            self.assertEqual(pictures[0], pictures[2], platform)
+        self.assertEqual(problems, [])
+
+    def test_lines_are_chosen_per_platform(self):
+        lines = ['a', ':::if desktop', 'b', ':::', ':::if ios android', 'c', ':::', 'd']
+        self.assertEqual(self.guides.select(lines, 'windows7'), ['a', 'b', 'd'])
+        self.assertEqual(self.guides.select(lines, 'ios'), ['a', 'c', 'd'])
+        self.assertEqual(self.guides.select(lines, 'ipad'), ['a', 'd'])
+
+    def test_button_names_come_from_the_app_and_unknown_ones_are_reported(self):
+        problems, labels = [], self.guides.Labels()
+        self.assertEqual(self.guides.buttons('**{Sign}**', 'macos', 'ro', labels, problems), '**Semnează**')
+        self.guides.buttons('{No such button}', 'macos', 'ro', labels, problems)
+        self.assertEqual(problems, ['macos/ro: no button named No such button'])
+
+
 class ValidateGuidesTests(TempCase):
     def test_published_guides_pass(self):
         result = run('scripts/docs/validate-user-guides.py')
         self.assertEqual(result.code, False, result.stdout[-2000:])
         report = json.loads(result.stdout)
         self.assertEqual(report['errors'], [])
-        self.assertEqual(report['guideCount'], 30)
+        self.assertEqual(report['guideCount'], 33)
 
     def test_structural_and_asset_errors_are_reported(self):
         navigation = {'platforms': [
@@ -134,7 +166,7 @@ class ValidateGuidesTests(TempCase):
         result = run('scripts/docs/validate-user-guides.py', root=self.tmp)
         self.assertEqual(result.code, True)
         errors = '\n'.join(json.loads(result.stdout)['errors'])
-        for message in ['en/windows-cli: overview must be a task directory', 'Windows task requires numbered visual',
+        for message in ['en/windows-cli: overview must be a task directory', 'command-line task requires numbered visual',
                         'en/windows-cli/setup: changed illustration coverage', 'task is too broad',
                         'pagination leaves device', 'Missing task page', 'screenshot panel has no numbered target',
                         'obsolete version statement', 'en/windows-cli: 2 illustrated panels; at least 3 required',
@@ -147,53 +179,6 @@ class ValidateGuidesTests(TempCase):
 def layout(*nodes, package=True):
     body = ''.join(f'<node text="{text}" content-desc="{desc}" bounds="{bounds}"/>' for text, desc, bounds in nodes)
     return (f'<hierarchy><node package="{"md.esemnbun.app" if package else "other"}">{body}</node></hierarchy>').encode()
-
-
-class WriteAndroidGuidesTests(TempCase):
-    def test_guides_place_markers_from_recorded_layouts(self):
-        for lang, folder in (('ro', 'values'), ('en', 'values-en'), ('ru', 'values-ru')):
-            copy_into(self.tmp, f'android/app/src/main/res/{folder}/strings.xml')
-            for slug in ('android', 'android-tablet'):
-                copy_into(self.tmp, f'docs/user-guide/content/{lang}/{slug}.md')
-        source = self.tmp / 'docs/user-guide/content/en/android.md'
-        original = source.read_text() + ('\n<GuideScreenshot src="/img/guide/android-phone/en/connect.png" '
-                                         'steps={[{"text": "Allow access."}]} />\n')
-        source.write_text(original)
-        strings = {n.get('name'): ''.join(n.itertext()) for n in
-                   ET.parse(self.tmp / 'android/app/src/main/res/values-en/strings.xml').getroot()}
-        xml = self.tmp / '.local/guide-layouts/android'
-        xml.mkdir(parents=True)
-        (xml / 'android-phone-en-connect.xml').write_bytes(layout((strings['action_allow'], '', '[100,200][300,400]')))
-        (xml / 'android-phone-en-sign.xml').write_bytes(layout(
-            ('', 'ION POPESCU 2 cards', '[0,0][10,10]'), ('', 'ION POPESCU', '[100,100][600,500]'),
-            (strings['guided_continue'], '', '[594,2000][990,2032]'),
-            ('', 'ION POPESCU', '[100,100][200,150]'), ('x', '', 'invalid')))
-        (xml / 'android-tablet-en-sign.xml').write_bytes(layout(
-            (strings['guided_continue'], '', '[1088,570][1280,607]')))
-        (xml / 'android-tablet-en-pin.xml').write_bytes(layout(('PIN field', '', '[160,110][480,330]')))
-        (xml / 'android-phone-en-sign-failure.xml').write_bytes(
-            layout((strings['error_network'].replace('%1$s', 'TSA'), '', '[50,50][60,60]')))
-        (xml / 'android-phone-en-about.xml').write_bytes(layout(('Version 0.2.6', '', '[10,2000][500,2100]')))
-        (xml / 'android-phone-en-results.xml').write_bytes(b'')
-        result = run('scripts/docs/write-android-guides.py', root=self.tmp)
-        self.assertEqual(result.code, 0, result.stderr)
-        self.assertEqual(source.read_text(), original)
-        drafts = self.tmp / '.local/guide-drafts/android'
-        phone = (drafts / 'en/android.md').read_text()
-        tablet = (drafts / 'en/android-tablet.md').read_text()
-        self.assertIn('"x": 7.3, "y": 12.5', phone)  # allow button: left edge minus 2 %, vertical centre
-        self.assertIn('"x": 13.3, "y": 9.2', phone)  # largest selected card face, offset beside it
-        self.assertIn('"x": 53.0, "y": 84.0', phone)  # recorded Continue button
-        self.assertIn('"x": 8.0, "y": 20.0', tablet)
-        self.assertIn('"x": 66.0, "y": 53.5', tablet)
-        self.assertIn('Android tablet', tablet)
-        self.assertIn('Android phone', phone)
-        self.assertIn('Open **Documents**', tablet)
-        self.assertIn('Open **Files**', phone)
-        self.assertIn('Settings → Cards and devices', phone)
-        self.assertIn('Use NFC or a USB reader', tablet)
-        self.assertEqual((drafts / 'ru/android.md').read_text(),
-                         (self.tmp / 'docs/user-guide/content/ru/android.md').read_text())
 
 
 class FakeAndroid:

@@ -46,6 +46,16 @@ function AnnotatedImage({image, alt, steps, start}) {
   </span>;
 }
 
+/** App pictures: a frame around the control, with its number on the corner. */
+function FramedImage({image, alt, steps, start}) {
+  return <span className="guide-framed">
+    <img src={image} alt={alt} loading="lazy" />
+    {steps.map((step, index) => step.w && <span key={index} className="guide-frame" aria-hidden="true"
+      style={{left: `${step.x}%`, top: `${step.y}%`, width: `${step.w}%`, height: `${step.h}%`}}>
+      <span className="guide-frame-number">{index + start}</span></span>)}
+  </span>;
+}
+
 /** Native screenshot plus accessible numbered instructions; coordinates are percentages. */
 export default function GuideScreenshot({src, alt, steps = [], caption, start = 1}) {
   const image = `${useBaseUrl(src)}?v=${screenshots.revision}`;
@@ -54,13 +64,14 @@ export default function GuideScreenshot({src, alt, steps = [], caption, start = 
   const {i18n} = useDocusaurusContext();
   const close = {en: 'Close image', ro: 'Închide imaginea', ru: 'Закрыть изображение'}[i18n.currentLocale] || 'Close image';
   const zoom = {en: ['Actual size', 'Fit to screen'], ro: ['Mărime originală', 'Încadrează pe ecran'], ru: ['Исходный размер', 'По размеру экрана']}[i18n.currentLocale] || ['Actual size', 'Fit to screen'];
-  const picture = () => <AnnotatedImage image={image} alt={alt} steps={steps} start={start} />;
+  const Picture = steps.some(step => step.x !== undefined && !step.w) ? AnnotatedImage : FramedImage;
+  const picture = () => <Picture image={image} alt={alt} steps={steps} start={start} />;
   return <figure className="guide-screenshot">
     <button type="button" className="guide-screenshot-image" onClick={() => {setActualSize(false); dialog.current?.showModal();}} aria-label={alt} aria-haspopup="dialog">
       {picture()}
     </button>
     <figcaption>{caption && <p>{caption}</p>}
-      <ol start={start}>{steps.map((step, index) => <li key={index}>{step.text}</li>)}</ol>
+      {steps.length > 0 && <ol start={start}>{steps.map((step, index) => <li key={index}>{step.text}</li>)}</ol>}
     </figcaption>
     <dialog ref={dialog} className={`guide-screenshot-dialog${actualSize ? ' guide-screenshot-actual-size' : ''}`} aria-label={alt} onClick={event => {if (event.target === event.currentTarget) event.currentTarget.close();}}>
       <div className="guide-screenshot-tools">

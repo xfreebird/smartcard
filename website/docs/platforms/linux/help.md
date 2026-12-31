@@ -1,21 +1,41 @@
 ---
 title: "Fix a problem — Linux"
 sidebar_label: "Fix a problem"
-description: "Resolve reader, PIN, document and connection problems safely."
+sidebar_position: 14
+description: "Quick answers for the reader, the card, the PIN and failed signatures."
 pagination_prev: "platforms/linux/approval"
-pagination_next: "platforms/linux/encrypt-password"
+pagination_next: null
 ---
 
 
+# Fix a problem
 
-# Fix a problem — Linux
+Quick answers for the reader, the card, the PIN and failed signatures.
 
-[Platform overview](../linux.md) · [Installation and reader setup](./setup.md)
+## Card, reader and token
+| What you see | What to do |
+| --- | --- |
+| The reader does not appear | Unplug it and plug it into another USB port, without a hub. |
+| The reader is still missing | Check that the `pcscd` service is running. |
+| The card is not read | Take it out, wait a few seconds and put it back with the chip facing in. |
+| The token does not appear | See [Sign with a USB token](./usb-tokens.md). |
+| Another name appears | Choose the right card before you enter the PIN. |
 
-Resolve reader, PIN, document and connection problems safely.
+## PIN
+| What you see | What to do |
+| --- | --- |
+| Wrong PIN | Stop and make sure you use the signing PIN. Three wrong attempts block an identity card. |
+| The PIN is blocked | Only the issuer can unblock it. See [Forgot the PIN](./pin.md). |
 
-## Recover safely
+## Signing
+| What you see | What to do |
+| --- | --- |
+| The time stamp service does not answer | Check the internet connection and sign again. Nothing is wrong with your card. |
+| A PDF cannot be signed | It may be damaged or protected with a password. Ask for another copy. |
+| Some documents failed | The others are signed. Add only the failed ones again. |
 
-No reader: check PC/SC, CCID, cable and adapter. Empty reader: insert/reinsert the card and wait. Wrong holder: select the right card before PIN entry. Incorrect or blocked PIN: stop and contact the card provider when necessary; eSemnBun cannot unblock it. Unavailable file: select the actual current file, not an old entry. Missing original: restore the unchanged detached original beside XML. For support use a fictional example and never send PINs, confidential documents or full identity-card data.
+## Websites
+See [Log in and sign on websites](./browser.md).
 
-<!-- file-protection-guides -->
+## Ask for help
+Write to us from the [support page](/support/). Say which device, reader and version of the app you have and what you did. **Never send your PIN or private documents.**

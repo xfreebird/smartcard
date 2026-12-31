@@ -1,23 +1,12 @@
 ---
-title: "Understand verification results — iPhone"
-sidebar_label: "Understand verification results"
-description: "Distinguish invalid signatures, unconfirmed trust and unsigned files."
-pagination_prev: "platforms/ios/verification"
-pagination_next: "platforms/ios/documents"
+title: "Check a signed document"
+unlisted: true
+pagination_prev: null
+pagination_next: null
 ---
 
-import GuideScreenshot from '@site/src/components/GuideScreenshot';
+import GuideMoved from '@site/src/components/GuideMoved';
 
-# Understand verification results — iPhone
+<GuideMoved to="/docs/platforms/ios/verification/" />
 
-[Platform overview](../ios.md) · [Get started](./setup.md)
-
-Distinguish invalid signatures, unconfirmed trust and unsigned files.
-
-## Understand an unexpected verification result
-
-Invalid means a signature or document-integrity check failed. Unconfirmed trust means the embedded chain is not confirmed; it is different from a proven altered document. Unsigned or unrecognized means no supported signature was found. Do not treat the filename or a green file icon as proof. An inaccessible saved file is unavailable, not necessarily unsigned.
-
-<GuideScreenshot src="/img/guide/iphone/en/invalid.png" alt="Read the failed checks; obtain the correct signed file or unchanged original from its sender." steps={[{"text": "Read the failed checks; obtain the correct signed file or unchanged original from its sender.", "x": 40, "y": 26}]} />
-<GuideScreenshot src="/img/guide/iphone/en/untrusted.png" alt="Read the trust warning separately from integrity and signature checks." steps={[{"text": "Read the trust warning separately from integrity and signature checks.", "x": 49, "y": 26}]} />
-<GuideScreenshot src="/img/guide/iphone/en/unsigned.png" alt="Confirm that you chose the signed output, then inspect whether any supported signature was found." steps={[{"text": "Confirm that you chose the signed output, then inspect whether any supported signature was found.", "x": 48, "y": 26}]} />
+[Check a signed document](./verification.md)

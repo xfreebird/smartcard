@@ -1,35 +1,39 @@
 ---
-title: "Check a signature — Mac"
-sidebar_label: "Check a signature"
-description: "Verify a PDF or XML and inspect its signer and certificate."
-pagination_prev: "platforms/macos/signing"
-pagination_next: "platforms/macos/results"
+title: "Check a signed document — Mac"
+sidebar_label: "Check a signed document"
+sidebar_position: 6
+description: "See who signed a document, when, and whether it was changed afterwards."
+pagination_prev: "platforms/macos/stamp"
+pagination_next: "platforms/macos/browser"
 ---
 
 import GuideScreenshot from '@site/src/components/GuideScreenshot';
 
-# Check a signature — Mac
+# Check a signed document
 
-[Platform overview](../macos.md) · [Installation and reader setup](./setup.md)
+See who signed a document, when, and whether it was changed afterwards.
 
-Verify a PDF or XML and inspect its signer and certificate.
+<div className="guide-needs">
 
-## Verify a PDF and every signature
+**You need**
 
-Verification does not require a reader or PIN. It checks the file you selected, not a visual stamp or a filename. Offline checks do not establish current certificate revocation status.
+- The signed file. No card, PIN or internet connection
 
-<GuideScreenshot src="/img/guide/macos/en/verify.png" alt="Read the document verdict first. Expand each signer to inspect that signature." steps={[{"text": "Read the document verdict first. Expand each signer to inspect that signature.", "x": 37, "y": 30}]} />
+</div>
 
-## Read integrity, trust and certificate details
+<GuideScreenshot src="/img/guide/macos/en/verify.png" alt="Check a signed document" steps={[{"x": 9.52, "y": 2.31, "w": 4.07, "h": 2.17, "text": "Open Verify."}, {"x": 45.06, "y": 11.27, "w": 10.18, "h": 2.8, "text": "Choose the signed document."}, {"text": "Read the result."}, {"text": "Open a signer to see the details."}]} />
 
-A valid cryptographic signature, intact document, trusted chain and timestamp are separate checks. Scroll for all certificate and technical fields. Do not interpret an issuer’s registration number as the signer’s personal identifier.
+## What the result means
+| Result | What it means | What to do |
+| --- | --- | --- |
+| Valid | The signature is genuine and the document was not changed. | Check that the signer is the person you expected. |
+| Invalid | The document was changed after signing, or the signature is damaged. | Do not rely on it. Ask for the document again. |
+| Not confirmed | The signature may be fine, but the app cannot confirm the issuer or needs the original file. | Read the explanation shown and follow the next section for .xml files. |
+| No signature | The file has no electronic signature. A scanned signature or a picture of a stamp does not count. | Ask for the signed file. |
 
-<GuideScreenshot src="/img/guide/macos/en/certificate.png" alt="Open Certificate details to inspect the signer’s public certificate, issuer and fingerprint." steps={[{"text": "Open Certificate details to inspect the signer’s public certificate, issuer and fingerprint.", "x": 39, "y": 70}]} />
+<GuideScreenshot src="/img/guide/macos/en/verify-invalid.png" alt="What the result means" steps={[{"text": "An example of a document changed after it was signed."}]} />
 
-<GuideScreenshot src="/img/guide/macos/en/technical.png" alt="Expand Technical details under a signature to read the verification report. Select the same row again to collapse it." steps={[{"text": "Expand Technical details under a signature to read the verification report. Select the same row again to collapse it.", "x": 39, "y": 76}]} />
+## Check an .xml signature
+An .xml file holds only the signature. When the app asks for the original document, choose the exact file that was signed, unchanged.
 
-## Verify detached XML with its original
-
-Add the XML in Verify. When the document digest cannot be checked, choose the original file(s) using the result’s Choose originals action. Supply the exact unchanged original, not the signed XML itself. Re-read the updated integrity result. An XML alone may be insufficient for a recipient.
-
-<GuideScreenshot src="/img/guide/macos/en/verify-original.png" alt="Verify detached XML with its original" steps={[{"x": 38, "y": 13, "text": "Add the detached XML signature."}, {"x": 40, "y": 42, "text": "Read the missing-original/incomplete result and provide the original requested by the result."}]} />
+> The check works offline. It does not tell you whether the certificate was cancelled later.

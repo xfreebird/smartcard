@@ -1,33 +1,39 @@
 ---
-title: "Check a signature — Windows"
-sidebar_label: "Check a signature"
-description: "Verify a PDF or XML and inspect its signer and certificate."
-pagination_prev: "platforms/windows/signing"
-pagination_next: "platforms/windows/documents"
+title: "Check a signed document — Windows"
+sidebar_label: "Check a signed document"
+sidebar_position: 6
+description: "See who signed a document, when, and whether it was changed afterwards."
+pagination_prev: "platforms/windows/stamp"
+pagination_next: "platforms/windows/browser"
 ---
 
 import GuideScreenshot from '@site/src/components/GuideScreenshot';
 
-# Check a signature — Windows
+# Check a signed document
 
-[Platform overview](../windows.md) · [Installation and reader setup](./setup.md)
+See who signed a document, when, and whether it was changed afterwards.
 
-Verify a PDF or XML and inspect its signer and certificate.
+<div className="guide-needs">
 
-## Verify and inspect activity
+**You need**
 
-Open **Verify** and choose or drop in a signed PDF/XML file. A detached XML signature also needs the original document. Inspect the signer, integrity, certificate chain, and available timestamp checks. A valid filename or green card status does not establish that a document signature is valid.
+- The signed file. No card, PIN or internet connection
 
-**Documents → History** records recent operations and provides actions for available files. Clearing history does not remove the signed documents themselves.
+</div>
 
-### Choose a document to verify
+<GuideScreenshot src="/img/guide/windows/en/verify.png" alt="Check a signed document" steps={[{"text": "Open Verify."}, {"text": "Choose the signed document."}, {"text": "Read the result."}, {"text": "Open a signer to see the details."}]} />
 
-<GuideScreenshot src="/img/guide/windows/en/verify.png" alt="Choose a document to verify" steps={[{"x": 5.351, "y": 16, "text": "Open Verify. Verification needs no card or PIN."}, {"x": 60.148, "y": 28, "text": "Choose or drop the signed PDF or XML. Supply unchanged originals for detached XML when requested."}]} />
+## What the result means
+| Result | What it means | What to do |
+| --- | --- | --- |
+| Valid | The signature is genuine and the document was not changed. | Check that the signer is the person you expected. |
+| Invalid | The document was changed after signing, or the signature is damaged. | Do not rely on it. Ask for the document again. |
+| Not confirmed | The signature may be fine, but the app cannot confirm the issuer or needs the original file. | Read the explanation shown and follow the next section for .xml files. |
+| No signature | The file has no electronic signature. A scanned signature or a picture of a stamp does not count. | Ask for the signed file. |
 
-### Read the verification outcome
+1. An example of a document changed after it was signed.
 
-<GuideScreenshot src="/img/guide/windows/en/summary.png" alt="Read the verification outcome" steps={[{"x": 36.808, "y": 40, "text": "Check the overall outcome, then inspect each signature’s author and signing time."}, {"x": 42.897, "y": 85, "text": "Read the integrity, signature and trust checks individually. Scroll down for offline limits and certificate details."}]} />
+## Check an .xml signature
+An .xml file holds only the signature. When the app asks for the original document, choose the exact file that was signed, unchanged.
 
-### Inspect verification details
-
-<GuideScreenshot src="/img/guide/windows/en/results.png" alt="Inspect verification details" steps={[{"text": "Expand Technical details to inspect the signature format and identifier.", "x": 44, "y": 48}, {"text": "Read the fields for this signature. Select the heading again to collapse the details.", "x": 49, "y": 65}]} />
+> The check works offline. It does not tell you whether the certificate was cancelled later.
