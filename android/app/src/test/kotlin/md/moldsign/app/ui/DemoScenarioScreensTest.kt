@@ -7,6 +7,7 @@ import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
+import kotlinx.coroutines.flow.first
 import androidx.compose.ui.test.onAllNodesWithContentDescription
 import androidx.compose.ui.test.onFirst
 import androidx.compose.ui.test.performClick
@@ -217,6 +218,18 @@ class DemoScenarioScreensTest : AppUiTest() {
             awaitText("contract-semnat.pdf")
             awaitText("cerere-semnat.pdf")
         }
+    }
+
+    @Test fun guidePinSceneOffersToRememberButNeverSaves() {
+        compose.mainClock.autoAdvance = false
+        for ((scenario, page) in listOf("pin-one" to "sign", "pin-browser" to "browser")) launch(scenario, page).use {
+            until("the PIN sheet") { app.container.consentBroker.pending.value != null && showsTag("pin.remember") }
+            app.container.consentBroker.pending.value!!.answer(md.moldsign.core.ConsentResult.Pin("135724".toCharArray()), true)
+            until("the answered request") { app.container.consentBroker.pending.value == null }
+            assertNull(app.container.pendingPinSave.value)
+            assertTrue(kotlinx.coroutines.runBlocking { app.container.pinVault.accounts.first() }.isEmpty())
+        }
+        md.moldsign.app.bridge.BridgeService.previewRunning(false)
     }
 
     @Test fun guideBrowserSceneShowsTheServiceWithoutStartingIt() {

@@ -41,7 +41,7 @@ SCENES = [
     scene('sign-token', 'epass-tokens', 'sign', ['guided_continue'], texts=('contract.pdf',)),
     scene('nfc-sign', 'noreader', 'sign', ['guided_contactless'], method='nfc', only='android-phone'),
     scene('stamp', 'one-document', 'sign', ['stamp_title'], stamp=True),
-    scene('pin', 'pin-one', 'sign', ['pin_title', 'action_sign'], texts=('contract.pdf',)),
+    scene('pin', 'pin-one', 'sign', ['pin_title', 'pin_remember', 'action_sign'], texts=('contract.pdf',)),
     scene('progress', 'one-document', 'sign', ['step_signing'], step='Signing', ready='capture-scroll-ready:sign', texts=('contract.pdf',)),
     scene('success', 'one-result', 'sign', ['results_documents'], texts=('contract-semnat.pdf',)),
     scene('sign-failure', 'one-failure', 'sign', ['guided_continue'], texts=('contract.pdf',)),
@@ -53,7 +53,7 @@ SCENES = [
     scene('details', 'saved-documents', 'activity', ['saved_details', 'verdict_valid'], dialog='document-details',
           ready='capture-ready:activity'),
     scene('browser', 'browser-on', 'browser', ['browser_bookmarks', 'browser_service']),
-    scene('browser-consent', 'pin-browser', 'browser', ['pin_title', 'action_sign'], texts=('contract.pdf',)),
+    scene('browser-consent', 'pin-browser', 'browser', ['pin_title', 'pin_remember', 'action_sign'], texts=('contract.pdf',)),
     scene('browser-settings', 'browser-on', 'browser', ['browser_authentication_method']),
     scene('cards', 'card-records', 'settings', ['eidui_card_saved_identities_title', 'eidui_default_badge'], dialog='saved-cards',
           texts=('POPESCU ION', 'RUSU ANA')),
@@ -69,7 +69,7 @@ SCENES = [
     scene('settings', 'one', 'settings', ['settings_card_reader']),
     scene('stamp-settings', 'one', 'settings', ['stamp_title', 'stamp_browser']),
     scene('phone-scan', 'card-records', 'settings', ['computer_scan_title', 'computer_scan_hint'], dialog='computer', method='nfc'),
-    scene('phone-code', 'card-records', 'settings', ['computer_pair_code_body'], dialog='computer', method='nfc', pairing='code'),
+    scene('phone-code', 'card-records', 'settings', ['computer_pair_code_body'], texts=('Laptop',), dialog='computer', method='nfc', pairing='code'),
 ]
 if os.environ.get('GUIDE_CAPTURE_STATES'):
     selected = set(os.environ['GUIDE_CAPTURE_STATES'].split(','))
@@ -178,7 +178,7 @@ def prepare(name):
                 break
             time.sleep(1)
         time.sleep(.8)
-        if name == 'pin':
+        if name != 'phone-code':
             # Made-up digits, shown as dots, so the Sign button is active. They are never submitted.
             sh('input', 'text', '135724')
             time.sleep(.5)
@@ -265,7 +265,7 @@ def check(item, xml):
     for wanted in [label(key) for key in item['keys']] + list(item['texts']):
         if wanted.split('%')[0].strip() not in everything:
             raise RuntimeError(f'Missing "{wanted}": {where}')
-    if item['name'] == 'pin' and not any(re.fullmatch('[•●]{6}', text) for text in shown):
+    if item['name'] in ('pin', 'browser-consent') and not any(re.fullmatch('[•●]{6}', text) for text in shown):
         raise RuntimeError('The typed digits are not shown as six dots: ' + where)
     if any(word in everything.lower() for word in FORBIDDEN):
         raise RuntimeError('Demo wording in guide capture: ' + where)

@@ -419,7 +419,7 @@ fun MoldSignRoot(vm: MainViewModel = viewModel(), demoPage: String? = null, demo
             var loadingSaved by remember { mutableStateOf(false) }
             PinSheet(
                 request = p.request.toPinPromptContent(stringResource(R.string.nfc_another_card)),
-                rememberAvailable = vm.pinVaultAvailable && p.rememberAvailable &&
+                rememberAvailable = (vm.pinVaultAvailable && p.rememberAvailable || md.moldsign.app.DemoMode.showsRememberPin) &&
                     (p.request.certificate == null || p.request.certificate.pinAccountId != null),
                 onConfirm = { pin, remember -> p.answer(ConsentResult.Pin(pin), remember) },
                 onDismiss = { p.answer(ConsentResult.Cancelled) },

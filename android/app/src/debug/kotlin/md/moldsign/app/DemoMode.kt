@@ -61,6 +61,10 @@ internal object DemoMode {
         private set
     private const val TAG = "MoldSignDemo"
     private var guideScene = false
+
+    /** The guides show the PIN sheet of a phone with a fingerprint set up. A demo request still never saves a PIN. */
+    val showsRememberPin: Boolean get() = guideScene
+
     private var guideFiles: File? = null
     private var fictionalReports: List<ValidationReport>? = null
 
@@ -347,7 +351,7 @@ internal object DemoMode {
         if (intent?.getStringExtra("capture_pairing") == "code") {
             // The step appears over the page it was started from, so the page opens first.
             Handler(Looper.getMainLooper()).postDelayed({
-                viewModel.phoneSigner.previewPairing(PhoneSignerPhone.Pairing.Code("MacBook Air", null))
+                viewModel.phoneSigner.previewPairing(PhoneSignerPhone.Pairing.Code("Laptop", null))
             }, 1_500)
         }
     }

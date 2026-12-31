@@ -9,6 +9,7 @@ import android.content.Intent
 internal object DemoMode {
     const val supportsResultPreview = false
     const val stampPreview = false
+    const val showsRememberPin = false
     @Suppress("UNUSED_PARAMETER")
     fun screenshotCapture(intent: Intent?): Boolean = false
     /** Fictional signatures and the scanner's still picture exist only in the debug source set. */
