@@ -114,6 +114,9 @@ namespace MoldSign.Legacy
                     {
                         if (started) return;
                         started = true;
+                        // High enough to show the whole queue; the guide pictures of the other systems have about this size.
+                        window.Width = 1200; window.Height = 880;
+                        window.Left = (SystemParameters.PrimaryScreenWidth - window.Width) / 2; window.Top = 40;
                         foreach (var scene in only ?? Scenes)
                         {
                             try { await TakeAsync(window, scene); }
@@ -353,6 +356,8 @@ namespace MoldSign.Legacy
                 using var store = new PhoneStore([new PhoneSignerPeer(new byte[65], "iPhone", DateTimeOffset.UtcNow, first, null)]);
                 PhoneSignerComputer computer = null!;
                 using var controller = new PhoneController(window, () => { }, _ => { }, (_, _) => computer = new PhoneSignerComputer(store, () => new SilentRadio(), "eSemnBun"));
+                Set(controller, "_adapter", LegacyPhoneAdapter.Bled112); // set up, as the panel requires; no port is ever opened
+                Set(controller, "_port", "COM3");
                 Set(window._sign, "<Phone>k__BackingField", controller);
                 window._sign.UsePhone(true);
                 window.SetDocument(Contract);
