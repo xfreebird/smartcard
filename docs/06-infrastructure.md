@@ -5,7 +5,7 @@
 ```
 mdtrustca (root, self-signed)                       ChainCerts.mdTrustCA
 └── MDQSign (issuing CA, CN=MDQSign)                ChainCerts.mdQSign
-    └── user signing certs (e.g. CN=Ghimbovschi Nicolae)
+    └── user signing certs (e.g. CN=POPESCU ION)
 ```
 
 Both CA certs are **public** — extracted from a signed CMS (certificates[0] in the

@@ -115,8 +115,8 @@ EF `0001` inside Generic ADF: `READ BINARY` in 128-byte chunks → **1799 bytes*
 X.509 outer SEQUENCE (TBS + sigAlg + signature). The first 1263 bytes are the TBS —
 feeding TBS-only into the CMS broke chain validation for a full session.
 
-Subject: `CN=Ghimbovschi Nicolae, serialNumber=2002037091774, ST=Republica Moldova,
-T=+37369448913, C=MD`; issuer: MDQSign (CN), mdtrustca root above it.
+Subject (example values): `CN=POPESCU ION, serialNumber=2000000000000, ST=Republica Moldova,
+T=+37360000000, C=MD`; issuer: MDQSign (CN), mdtrustca root above it.
 
 ## Status-word playbook
 
