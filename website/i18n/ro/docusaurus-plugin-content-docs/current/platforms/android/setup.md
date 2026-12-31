@@ -28,9 +28,8 @@ Instalează eSemnBun, conectează cardul sau tokenul și verifică dacă este re
 ## Conectează cardul
 Cu NFC nu ai nimic de conectat: ții cardul lângă telefon doar când semnezi. Merge și un cititor sau un token USB, cu adaptor dacă e nevoie.
 
-<GuideScreenshot src="/img/guide/android-phone/ro/connect.png" alt="Conectează cardul" steps={[{"text": "Deschide **Semnează**."}]} />
+<GuideScreenshot src="/img/guide/android-phone/ro/connect.png" alt="Conectează cardul" steps={[{"x": 1.5, "y": 91.5, "w": 15.0, "h": 7.0, "text": "Deschide **Semnează**."}]} />
 
-1. Verifică numele de pe card. Punctul verde arată că poți semna.
-2. Alege primul document.
+<GuideScreenshot src="/img/guide/android-phone/ro/sign-empty.png" alt="Conectează cardul" steps={[{"x": 11, "y": 13.5, "w": 78.5, "h": 22.0, "text": "Verifică numele de pe card. Punctul verde arată că poți semna."}, {"x": 5, "y": 83.5, "w": 89, "h": 7.0, "text": "Alege primul document."}]} />
 
 Mai departe: [Semnează un document](./signing.md).

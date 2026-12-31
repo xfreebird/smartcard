@@ -8,6 +8,7 @@ pagination_next: "platforms/android-tablet/browser"
 ---
 
 import GuideScreenshot from '@site/src/components/GuideScreenshot';
+import GuideAnimation from '@site/src/components/GuideAnimation';
 
 # Проверьте подписанный документ
 
@@ -21,10 +22,11 @@ import GuideScreenshot from '@site/src/components/GuideScreenshot';
 
 </div>
 
-1. Откройте **Проверить**.
-2. Выберите подписанный документ.
+<GuideAnimation src="/img/guide/android-tablet/ru/verify.gif" alt="Узнайте, кто и когда подписал документ и не изменили ли его потом." />
 
-<GuideScreenshot src="/img/guide/android-tablet/ru/verify.png" alt="Проверьте подписанный документ" steps={[{"text": "Прочитайте результат."}, {"text": "Откройте подписавшего, чтобы увидеть подробности."}]} />
+<GuideScreenshot src="/img/guide/android-tablet/ru/verify-empty.png" alt="Проверьте подписанный документ" steps={[{"x": 0.5, "y": 22.3, "w": 6.8, "h": 7.0, "text": "Откройте **Проверить**."}, {"x": 28.5, "y": 90.5, "w": 51.0, "h": 9.0, "text": "Выберите подписанный документ."}]} />
+
+<GuideScreenshot src="/img/guide/android-tablet/ru/verify.png" alt="Проверьте подписанный документ" steps={[{"x": 28.5, "y": 23, "w": 51.0, "h": 12, "text": "Прочитайте результат."}, {"x": 28.5, "y": 37.5, "w": 51.0, "h": 30.0, "text": "Откройте подписавшего, чтобы увидеть подробности."}]} />
 
 ## Что означает результат
 | Результат | Что это значит | Что делать |
@@ -34,7 +36,7 @@ import GuideScreenshot from '@site/src/components/GuideScreenshot';
 | Не подтверждена | Подпись может быть в порядке, но приложение не может подтвердить издателя или ему нужен исходный файл. | Прочитайте пояснение на экране, а для файлов .xml смотрите следующий раздел. |
 | Нет подписи | В файле нет электронной подписи. Скан подписи или картинка штампа не считаются. | Запросите подписанный файл. |
 
-<GuideScreenshot src="/img/guide/android-tablet/ru/verify-invalid.png" alt="Что означает результат" steps={[{"text": "Пример документа, изменённого после подписания."}]} />
+<GuideScreenshot src="/img/guide/android-tablet/ru/verify-invalid.png" alt="Что означает результат" steps={[{"x": 28.5, "y": 23, "w": 51.0, "h": 11, "text": "Пример документа, изменённого после подписания."}]} />
 
 ## Проверьте подпись .xml
 Файл .xml содержит только подпись. Когда приложение попросит исходный документ, выберите именно тот файл, который подписывали, без изменений.

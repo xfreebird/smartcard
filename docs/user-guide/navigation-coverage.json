@@ -1,7 +1,7 @@
 {
   "overviews": 33,
   "taskPages": 429,
-  "panels": 516,
+  "panels": 612,
   "coverage": [
     {
       "platform": "macos-cli",
@@ -142,42 +142,42 @@
       "platform": "android",
       "locale": "en",
       "topics": 13,
-      "panels": 12,
+      "panels": 28,
       "redirects": 30
     },
     {
       "platform": "android",
       "locale": "ro",
       "topics": 13,
-      "panels": 12,
+      "panels": 28,
       "redirects": 30
     },
     {
       "platform": "android",
       "locale": "ru",
       "topics": 13,
-      "panels": 12,
+      "panels": 28,
       "redirects": 30
     },
     {
       "platform": "android-tablet",
       "locale": "en",
       "topics": 13,
-      "panels": 12,
+      "panels": 28,
       "redirects": 30
     },
     {
       "platform": "android-tablet",
       "locale": "ro",
       "topics": 13,
-      "panels": 12,
+      "panels": 28,
       "redirects": 30
     },
     {
       "platform": "android-tablet",
       "locale": "ru",
       "topics": 13,
-      "panels": 12,
+      "panels": 28,
       "redirects": 30
     },
     {

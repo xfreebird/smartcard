@@ -21,7 +21,7 @@ Deschide, trimite sau verifică din nou documentele pe care le-ai semnat.
 
 </div>
 
-<GuideScreenshot src="/img/guide/android-tablet/ro/documents.png" alt="Găsește și trimite documentele semnate" steps={[{"text": "Deschide **Documente**."}, {"text": "Alege un document ca să-i vezi semnăturile, să-l deschizi sau să-l trimiți."}]} />
+<GuideScreenshot src="/img/guide/android-tablet/ro/documents.png" alt="Găsește și trimite documentele semnate" steps={[{"x": 0.5, "y": 29.8, "w": 6.8, "h": 7.0, "text": "Deschide **Documente**."}, {"x": 28.5, "y": 23.5, "w": 51.0, "h": 9.0, "text": "Alege un document ca să-i vezi semnăturile, să-l deschizi sau să-l trimiți."}]} />
 
 <GuideScreenshot src="/img/guide/android-tablet/ro/details.png" alt="Găsește și trimite documentele semnate" steps={[]} />
 

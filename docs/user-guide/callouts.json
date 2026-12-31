@@ -1,4 +1,1672 @@
 {
+ "android-phone/en/browser": {
+  "{Browser}": [
+   62.5,
+   91.5,
+   15.0,
+   7.0
+  ],
+  "MPass": [
+   3,
+   51,
+   47,
+   8.3
+  ]
+ },
+ "android-phone/en/browser-consent": {
+  "msign.gov.md": [
+   52.81,
+   46.21,
+   17.19,
+   1.63
+  ],
+  "contract.pdf": [
+   8.39,
+   47.82,
+   17.13,
+   1.6
+  ],
+  "#approve": [
+   3.81,
+   95.51,
+   11.42,
+   3.89
+  ]
+ },
+ "android-phone/en/cards": {
+  "#first-card": [
+   4,
+   14,
+   92,
+   8.5
+  ]
+ },
+ "android-phone/en/connect": {
+  "{Sign|Sign documents}": [
+   1.5,
+   91.5,
+   15.0,
+   7.0
+  ]
+ },
+ "android-phone/en/documents": {
+  "{Documents|Files}": [
+   42.5,
+   91.5,
+   15.0,
+   7.0
+  ],
+  "#first-document": [
+   6,
+   20.5,
+   88,
+   12.0
+  ]
+ },
+ "android-phone/en/phone-code": {
+  "#code": [
+   18,
+   54.5,
+   65,
+   7.0
+  ]
+ },
+ "android-phone/en/pin": {
+  "contract.pdf": [
+   10.3,
+   30.85,
+   25.53,
+   1.84
+  ],
+  "#pin-field": [
+   8,
+   51.5,
+   83,
+   7.5
+  ],
+  "#pin-sign": [
+   4.13,
+   95.8,
+   10.77,
+   3.45
+  ]
+ },
+ "android-phone/en/pin-change": {
+  "{Current PIN}": [
+   9.34,
+   42.4,
+   16.16,
+   1.39
+  ],
+  "{New PIN}": [
+   9.35,
+   51.3,
+   12.27,
+   1.18
+  ],
+  "#pin-change-button": [
+   61.08,
+   93.17,
+   28.48,
+   3.62
+  ]
+ },
+ "android-phone/en/protect-password": {
+  "{Choose file|Choose file…|Choose a file|Choose a file…}": [
+   8,
+   27,
+   83.5,
+   6.5
+  ],
+  "{Password}": [
+   8,
+   55,
+   83.5,
+   15.5
+  ],
+  "#protect-button": [
+   40.5,
+   88.76,
+   19.33,
+   4.31
+  ]
+ },
+ "android-phone/en/sign": {
+  "contract.pdf": [
+   16.12,
+   30.93,
+   19.7,
+   1.8
+  ],
+  "#card": [
+   12.5,
+   51,
+   74.0,
+   21.3
+  ],
+  "#sign-button": [
+   5,
+   83.5,
+   89,
+   7.0
+  ]
+ },
+ "android-phone/en/sign-empty": {
+  "#card": [
+   11,
+   13.5,
+   78.5,
+   22.0
+  ],
+  "{Choose files…|Choose a document|Add files}": [
+   5,
+   83.5,
+   89,
+   7.0
+  ],
+  "{Choose a document}": [
+   5,
+   83.5,
+   89,
+   7.0
+  ]
+ },
+ "android-phone/en/sign-signers": {
+  "#signers": [
+   8,
+   37.3,
+   84,
+   14.0
+  ]
+ },
+ "android-phone/en/sign-token": {
+  "#card": [
+   12.5,
+   51,
+   74.0,
+   21.3
+  ],
+  "#sign-button": [
+   5,
+   83.5,
+   89,
+   7.0
+  ]
+ },
+ "android-phone/en/stamp": {
+  "{Visible stamp|Show stamp|Visible stamp on PDF}": [
+   3.81,
+   7.72,
+   32.71,
+   2.19
+  ],
+  "#stamp": [
+   10,
+   51.5,
+   38,
+   8.0
+  ],
+  "{Selected page only|This page only|All pages|Page}": [
+   6.5,
+   75.5,
+   87.0,
+   5.0
+  ],
+  "{Apply|Save|Done}": [
+   83.87,
+   94.91,
+   9.35,
+   1.74
+  ]
+ },
+ "android-phone/en/success": {
+  "contract-semnat.pdf": [
+   16.45,
+   24.27,
+   38.06,
+   1.74
+  ],
+  "#share": [
+   83,
+   22,
+   9,
+   5.5
+  ]
+ },
+ "android-phone/en/tokens": {
+  "{USB tokens}": [
+   9.66,
+   20.15,
+   21.01,
+   1.7
+  ]
+ },
+ "android-phone/en/verify": {
+  "#verdict": [
+   5,
+   21,
+   88,
+   10
+  ],
+  "#signer": [
+   7,
+   34,
+   84,
+   27
+  ]
+ },
+ "android-phone/en/verify-empty": {
+  "{Verify}": [
+   22,
+   91.5,
+   15,
+   7.0
+  ],
+  "{Choose files…|Choose a document|Choose a file|Choose file|Add files}": [
+   5,
+   83.5,
+   89,
+   7.0
+  ]
+ },
+ "android-phone/en/verify-invalid": {
+  "#verdict": [
+   5,
+   21,
+   88,
+   10
+  ]
+ },
+ "android-phone/ro/browser": {
+  "{Browser}": [
+   62.5,
+   91.5,
+   15.0,
+   7.0
+  ],
+  "MPass": [
+   3,
+   51,
+   47,
+   8.3
+  ]
+ },
+ "android-phone/ro/browser-consent": {
+  "msign.gov.md": [
+   51.25,
+   46.21,
+   17.14,
+   1.47
+  ],
+  "contract.pdf": [
+   8.39,
+   47.82,
+   17.37,
+   1.6
+  ],
+  "#approve": [
+   67.03,
+   62.66,
+   20.13,
+   3.45
+  ]
+ },
+ "android-phone/ro/cards": {
+  "#first-card": [
+   4,
+   14,
+   92,
+   8.5
+  ]
+ },
+ "android-phone/ro/connect": {
+  "{Sign|Sign documents}": [
+   1.5,
+   91.5,
+   15.0,
+   7.0
+  ]
+ },
+ "android-phone/ro/documents": {
+  "{Documents|Files}": [
+   42.5,
+   91.5,
+   15.0,
+   7.0
+  ],
+  "#first-document": [
+   6,
+   20.5,
+   88,
+   12.0
+  ]
+ },
+ "android-phone/ro/phone-code": {
+  "#code": [
+   18,
+   54.5,
+   65,
+   7.0
+  ]
+ },
+ "android-phone/ro/pin": {
+  "contract.pdf": [
+   8.39,
+   47.96,
+   17.26,
+   1.46
+  ],
+  "#pin-field": [
+   8,
+   51.5,
+   83,
+   7.5
+  ],
+  "#pin-sign": [
+   67.01,
+   62.61,
+   20.49,
+   3.55
+  ]
+ },
+ "android-phone/ro/pin-change": {
+  "{Current PIN}": [
+   9.35,
+   42.58,
+   18.39,
+   1.17
+  ],
+  "{New PIN}": [
+   9.35,
+   51.29,
+   14.84,
+   1.18
+  ],
+  "#pin-change-button": [
+   49.79,
+   93.04,
+   40.1,
+   3.6
+  ]
+ },
+ "android-phone/ro/protect-password": {
+  "{Choose file|Choose file…|Choose a file|Choose a file…}": [
+   8,
+   27,
+   83.5,
+   6.5
+  ],
+  "{Password}": [
+   8,
+   55,
+   83.5,
+   15.5
+  ],
+  "#protect-button": [
+   39.25,
+   88.81,
+   21.5,
+   4.07
+  ]
+ },
+ "android-phone/ro/sign": {
+  "contract.pdf": [
+   16.42,
+   28.44,
+   19.47,
+   1.78
+  ],
+  "#card": [
+   12.5,
+   48.5,
+   74.0,
+   21.0
+  ],
+  "#sign-button": [
+   5,
+   83.5,
+   89,
+   7.0
+  ]
+ },
+ "android-phone/ro/sign-empty": {
+  "#card": [
+   11,
+   13.5,
+   78.5,
+   22.0
+  ],
+  "{Choose files…|Choose a document|Add files}": [
+   5,
+   83.5,
+   89,
+   7.0
+  ],
+  "{Choose a document}": [
+   5,
+   83.5,
+   89,
+   7.0
+  ]
+ },
+ "android-phone/ro/sign-signers": {
+  "#signers": [
+   8,
+   35.5,
+   84,
+   13.0
+  ]
+ },
+ "android-phone/ro/sign-token": {
+  "#card": [
+   13,
+   48.5,
+   74.5,
+   21.0
+  ],
+  "#sign-button": [
+   5,
+   83.5,
+   89,
+   7.0
+  ]
+ },
+ "android-phone/ro/stamp": {
+  "{Visible stamp|Show stamp|Visible stamp on PDF}": [
+   3.79,
+   7.39,
+   39.51,
+   2.76
+  ],
+  "#stamp": [
+   10,
+   51.5,
+   38,
+   8.0
+  ],
+  "{Selected page only|This page only|All pages|Page}": [
+   6.5,
+   75.5,
+   87.0,
+   5.0
+  ],
+  "{Apply|Save|Done}": [
+   82.83,
+   94.68,
+   10.8,
+   2.21
+  ]
+ },
+ "android-phone/ro/success": {
+  "contract-semnat.pdf": [
+   16.45,
+   24.27,
+   38.06,
+   1.74
+  ],
+  "#share": [
+   83,
+   22,
+   9,
+   5.5
+  ]
+ },
+ "android-phone/ro/tokens": {
+  "{USB tokens}": [
+   9.68,
+   20.2,
+   24.19,
+   1.6
+  ]
+ },
+ "android-phone/ro/verify": {
+  "#verdict": [
+   5,
+   21,
+   88,
+   10
+  ],
+  "#signer": [
+   7,
+   34,
+   84,
+   27
+  ]
+ },
+ "android-phone/ro/verify-empty": {
+  "{Verify}": [
+   22,
+   91.5,
+   15,
+   7.0
+  ],
+  "{Choose files…|Choose a document|Choose a file|Choose file|Add files}": [
+   5,
+   83.5,
+   89,
+   7.0
+  ]
+ },
+ "android-phone/ro/verify-invalid": {
+  "#verdict": [
+   5,
+   21,
+   88,
+   10
+  ]
+ },
+ "android-phone/ru/browser": {
+  "{Browser}": [
+   62.5,
+   91.5,
+   15.0,
+   7.0
+  ],
+  "MPass": [
+   3,
+   51,
+   47,
+   8.3
+  ]
+ },
+ "android-phone/ru/browser-consent": {
+  "msign.gov.md": [
+   47.9,
+   46.21,
+   18.23,
+   1.47
+  ],
+  "contract.pdf": [
+   8.39,
+   47.96,
+   17.89,
+   1.46
+  ],
+  "#approve": [
+   65.37,
+   62.82,
+   21.83,
+   3.68
+  ]
+ },
+ "android-phone/ru/cards": {
+  "#first-card": [
+   4,
+   14,
+   92,
+   8.5
+  ]
+ },
+ "android-phone/ru/connect": {
+  "{Sign|Sign documents}": [
+   1.5,
+   91.5,
+   15.0,
+   7.0
+  ]
+ },
+ "android-phone/ru/documents": {
+  "{Documents|Files}": [
+   42.5,
+   91.5,
+   15.0,
+   7.0
+  ],
+  "#first-document": [
+   6,
+   20.5,
+   88,
+   12.0
+  ]
+ },
+ "android-phone/ru/phone-code": {
+  "#code": [
+   18,
+   54.5,
+   65,
+   7.0
+  ]
+ },
+ "android-phone/ru/pin": {
+  "contract.pdf": [
+   16.77,
+   35.32,
+   19.03,
+   1.02
+  ],
+  "#pin-field": [
+   8,
+   51.5,
+   83,
+   7.5
+  ],
+  "#pin-sign": [
+   65.35,
+   62.92,
+   21.84,
+   3.57
+  ]
+ },
+ "android-phone/ru/pin-change": {
+  "{Current PIN}": [
+   9.35,
+   42.44,
+   19.35,
+   1.45
+  ],
+  "{New PIN}": [
+   9.33,
+   51.09,
+   15.87,
+   1.46
+  ],
+  "#pin-change-button": [
+   51.37,
+   93.02,
+   38.24,
+   3.81
+  ]
+ },
+ "android-phone/ru/protect-password": {
+  "{Choose file|Choose file…|Choose a file|Choose a file…}": [
+   8,
+   27,
+   83.5,
+   6.5
+  ],
+  "{Password}": [
+   8,
+   55,
+   83.5,
+   15.5
+  ],
+  "#protect-button": [
+   35.71,
+   88.83,
+   28.58,
+   3.89
+  ]
+ },
+ "android-phone/ru/sign": {
+  "contract.pdf": [
+   16.41,
+   35.46,
+   19.47,
+   1.72
+  ],
+  "#card": [
+   12.5,
+   55.5,
+   74.0,
+   21.5
+  ],
+  "#sign-button": [
+   5,
+   83.5,
+   89,
+   7.0
+  ]
+ },
+ "android-phone/ru/sign-empty": {
+  "#card": [
+   11,
+   13.5,
+   78.5,
+   22.0
+  ],
+  "{Choose files…|Choose a document|Add files}": [
+   5,
+   83.5,
+   89,
+   7.0
+  ],
+  "{Choose a document}": [
+   5,
+   83.5,
+   89,
+   7.0
+  ]
+ },
+ "android-phone/ru/sign-signers": {
+  "#signers": [
+   8,
+   42,
+   84,
+   14.5
+  ]
+ },
+ "android-phone/ru/sign-token": {
+  "#card": [
+   12.5,
+   55.5,
+   74.0,
+   21.5
+  ],
+  "#sign-button": [
+   5,
+   83.5,
+   89,
+   7.0
+  ]
+ },
+ "android-phone/ru/stamp": {
+  "{Visible stamp|Show stamp|Visible stamp on PDF}": [
+   3.8,
+   7.54,
+   42.71,
+   2.75
+  ],
+  "#stamp": [
+   10,
+   51.5,
+   38,
+   8.0
+  ],
+  "{Selected page only|This page only|All pages|Page}": [
+   6.5,
+   75.5,
+   87.0,
+   5.0
+  ],
+  "{Apply|Save|Done}": [
+   74.46,
+   95.16,
+   18.49,
+   1.65
+  ]
+ },
+ "android-phone/ru/success": {
+  "contract-semnat.pdf": [
+   16.1,
+   24.12,
+   38.45,
+   2.07
+  ],
+  "#share": [
+   83,
+   22,
+   9,
+   5.5
+  ]
+ },
+ "android-phone/ru/tokens": {
+  "{USB tokens}": [
+   9.68,
+   20.06,
+   23.55,
+   1.74
+  ]
+ },
+ "android-phone/ru/verify": {
+  "#verdict": [
+   5,
+   21,
+   88,
+   10
+  ],
+  "#signer": [
+   7,
+   34,
+   84,
+   27
+  ]
+ },
+ "android-phone/ru/verify-empty": {
+  "{Verify}": [
+   22,
+   91.5,
+   15,
+   7.0
+  ],
+  "{Choose files…|Choose a document|Choose a file|Choose file|Add files}": [
+   5,
+   83.5,
+   89,
+   7.0
+  ]
+ },
+ "android-phone/ru/verify-invalid": {
+  "#verdict": [
+   5,
+   21,
+   88,
+   10
+  ]
+ },
+ "android-tablet/en/browser": {
+  "{Browser}": [
+   0.5,
+   24.3,
+   6.8,
+   7.0
+  ],
+  "MPass": [
+   28,
+   50,
+   26,
+   9.5
+  ]
+ },
+ "android-tablet/en/browser-consent": {
+  "msign.gov.md": [
+   44.18,
+   45.11,
+   5.68,
+   2.1
+  ],
+  "contract.pdf": [
+   29,
+   47.7,
+   20,
+   3.5
+  ],
+  "#approve": [
+   63.55,
+   64.12,
+   6.91,
+   4.09
+  ]
+ },
+ "android-tablet/en/cards": {
+  "#first-card": [
+   31,
+   14.8,
+   45.5,
+   10.5
+  ]
+ },
+ "android-tablet/en/connect": {
+  "{Sign|Sign documents}": [
+   0.5,
+   14.8,
+   6.8,
+   7.0
+  ]
+ },
+ "android-tablet/en/documents": {
+  "{Documents|Files}": [
+   0.5,
+   29.8,
+   6.8,
+   7.0
+  ],
+  "#first-document": [
+   28.5,
+   23.5,
+   51.0,
+   9.0
+  ]
+ },
+ "android-tablet/en/phone-code": {
+  "#code": [
+   39,
+   52,
+   22,
+   8
+  ]
+ },
+ "android-tablet/en/pin": {
+  "contract.pdf": [
+   36.48,
+   30.89,
+   7.57,
+   2.4
+  ],
+  "#pin-field": [
+   29,
+   51.5,
+   42,
+   9.0
+  ],
+  "#pin-sign": [
+   63.99,
+   64.12,
+   6.62,
+   4.09
+  ]
+ },
+ "android-tablet/en/pin-change": {
+  "{Current PIN}": [
+   30.95,
+   30.62,
+   5.54,
+   2.01
+  ],
+  "{New PIN}": [
+   31.1,
+   40.69,
+   4.22,
+   1.64
+  ],
+  "#pin-change-button": [
+   58.09,
+   86.67,
+   11.58,
+   4.1
+  ]
+ },
+ "android-tablet/en/protect-password": {
+  "{Choose file|Choose file…|Choose a file|Choose a file…}": [
+   26,
+   29.5,
+   48,
+   7.5
+  ],
+  "{Password}": [
+   26,
+   61,
+   48,
+   18
+  ],
+  "#protect-button": [
+   44.48,
+   87.76,
+   10.6,
+   4.59
+  ]
+ },
+ "android-tablet/en/sign": {
+  "contract.pdf": [
+   36.33,
+   31.02,
+   7.74,
+   2.38
+  ],
+  "#card": [
+   38.5,
+   56.5,
+   31.0,
+   30.0
+  ],
+  "#sign-button": [
+   31,
+   90.5,
+   45.5,
+   9.0
+  ]
+ },
+ "android-tablet/en/sign-empty": {
+  "#card": [
+   38.5,
+   16.5,
+   31.0,
+   31.0
+  ],
+  "{Choose files…|Choose a document|Add files}": [
+   31,
+   90.5,
+   45.5,
+   9.0
+  ],
+  "{Choose a document}": [
+   31,
+   90.5,
+   45.5,
+   9.0
+  ]
+ },
+ "android-tablet/en/sign-signers": {
+  "#signers": [
+   32,
+   40.5,
+   43.5,
+   17.5
+  ]
+ },
+ "android-tablet/en/sign-token": {
+  "#card": [
+   38.5,
+   56.3,
+   31.0,
+   31.0
+  ],
+  "#sign-button": [
+   31,
+   90.5,
+   45.5,
+   9.0
+  ]
+ },
+ "android-tablet/en/stamp": {
+  "{Visible stamp|Show stamp|Visible stamp on PDF}": [
+   1.14,
+   7.86,
+   10.8,
+   2.82
+  ],
+  "#stamp": [
+   39.5,
+   49,
+   10.5,
+   7
+  ],
+  "{Selected page only|This page only|All pages|Page}": [
+   1.5,
+   72,
+   97.0,
+   6
+  ],
+  "{Apply|Save|Done}": [
+   93,
+   92.3,
+   6,
+   5.0
+  ]
+ },
+ "android-tablet/en/success": {
+  "contract-semnat.pdf": [
+   35.76,
+   28.6,
+   12.5,
+   2.33
+  ],
+  "#share": [
+   70.5,
+   26,
+   5.0,
+   7
+  ]
+ },
+ "android-tablet/en/tokens": {
+  "{USB tokens}": [
+   30.5,
+   21,
+   46.0,
+   9.5
+  ]
+ },
+ "android-tablet/en/verify": {
+  "#verdict": [
+   28.5,
+   23,
+   51.0,
+   12
+  ],
+  "#signer": [
+   28.5,
+   37.5,
+   51.0,
+   30.0
+  ]
+ },
+ "android-tablet/en/verify-empty": {
+  "{Verify}": [
+   0.5,
+   22.3,
+   6.8,
+   7.0
+  ],
+  "{Choose files…|Choose a document|Choose a file|Choose file|Add files}": [
+   28.5,
+   90.5,
+   51.0,
+   9.0
+  ]
+ },
+ "android-tablet/en/verify-invalid": {
+  "#verdict": [
+   28.5,
+   23,
+   51.0,
+   11
+  ]
+ },
+ "android-tablet/ro/browser": {
+  "{Browser}": [
+   0.5,
+   24.3,
+   6.8,
+   7.0
+  ],
+  "MPass": [
+   28,
+   50,
+   26,
+   9.5
+  ]
+ },
+ "android-tablet/ro/browser-consent": {
+  "msign.gov.md": [
+   43.56,
+   45.03,
+   5.57,
+   2.02
+  ],
+  "contract.pdf": [
+   29,
+   47.7,
+   20,
+   3.5
+  ],
+  "#approve": [
+   60.93,
+   63.85,
+   9.53,
+   4.15
+  ]
+ },
+ "android-tablet/ro/cards": {
+  "#first-card": [
+   31,
+   14.8,
+   45.5,
+   10.5
+  ]
+ },
+ "android-tablet/ro/connect": {
+  "{Sign|Sign documents}": [
+   0.5,
+   14.8,
+   6.8,
+   7.0
+  ]
+ },
+ "android-tablet/ro/documents": {
+  "{Documents|Files}": [
+   0.5,
+   29.8,
+   6.8,
+   7.0
+  ],
+  "#first-document": [
+   28.5,
+   23.5,
+   51.0,
+   9.0
+  ]
+ },
+ "android-tablet/ro/phone-code": {
+  "#code": [
+   39,
+   52,
+   22,
+   8
+  ]
+ },
+ "android-tablet/ro/pin": {
+  "contract.pdf": [
+   36.48,
+   30.88,
+   7.57,
+   2.43
+  ],
+  "#pin-field": [
+   29,
+   51.5,
+   42,
+   9.0
+  ],
+  "#pin-sign": [
+   61.08,
+   64.09,
+   9.38,
+   3.68
+  ]
+ },
+ "android-tablet/ro/pin-change": {
+  "{Current PIN}": [
+   30.81,
+   30.67,
+   6.1,
+   1.67
+  ],
+  "{New PIN}": [
+   31.1,
+   40.67,
+   4.94,
+   1.43
+  ],
+  "#pin-change-button": [
+   54.46,
+   86.67,
+   15.21,
+   3.87
+  ]
+ },
+ "android-tablet/ro/protect-password": {
+  "{Choose file|Choose file…|Choose a file|Choose a file…}": [
+   26,
+   29.5,
+   48,
+   7.5
+  ],
+  "{Password}": [
+   26,
+   61,
+   48,
+   18
+  ],
+  "#protect-button": [
+   44.08,
+   87.9,
+   11.41,
+   4.3
+  ]
+ },
+ "android-tablet/ro/sign": {
+  "contract.pdf": [
+   36.46,
+   30.89,
+   7.64,
+   2.55
+  ],
+  "#card": [
+   38.5,
+   56.5,
+   31.0,
+   30.0
+  ],
+  "#sign-button": [
+   31,
+   90.5,
+   45.5,
+   9.0
+  ]
+ },
+ "android-tablet/ro/sign-empty": {
+  "#card": [
+   38.5,
+   16.5,
+   31.0,
+   31.0
+  ],
+  "{Choose files…|Choose a document|Add files}": [
+   31,
+   90.5,
+   45.5,
+   9.0
+  ],
+  "{Choose a document}": [
+   31,
+   90.5,
+   45.5,
+   9.0
+  ]
+ },
+ "android-tablet/ro/sign-signers": {
+  "#signers": [
+   32,
+   40.5,
+   43.5,
+   17.5
+  ]
+ },
+ "android-tablet/ro/sign-token": {
+  "#card": [
+   38.5,
+   56.3,
+   31.0,
+   31.0
+  ],
+  "#sign-button": [
+   31,
+   90.5,
+   45.5,
+   9.0
+  ]
+ },
+ "android-tablet/ro/stamp": {
+  "{Visible stamp|Show stamp|Visible stamp on PDF}": [
+   1.14,
+   7.84,
+   12.98,
+   3.11
+  ],
+  "#stamp": [
+   39.5,
+   49,
+   10.5,
+   7
+  ],
+  "{Selected page only|This page only|All pages|Page}": [
+   1.5,
+   72,
+   97.0,
+   6
+  ],
+  "{Apply|Save|Done}": [
+   94.33,
+   94.19,
+   3.63,
+   2.09
+  ]
+ },
+ "android-tablet/ro/success": {
+  "contract-semnat.pdf": [
+   35.76,
+   28.6,
+   12.5,
+   2.33
+  ],
+  "#share": [
+   70.5,
+   26,
+   5.0,
+   7
+  ]
+ },
+ "android-tablet/ro/tokens": {
+  "{USB tokens}": [
+   30.5,
+   21,
+   46.0,
+   9.5
+  ]
+ },
+ "android-tablet/ro/verify": {
+  "#verdict": [
+   28.5,
+   23,
+   51.0,
+   12
+  ],
+  "#signer": [
+   28.5,
+   37.5,
+   51.0,
+   30.0
+  ]
+ },
+ "android-tablet/ro/verify-empty": {
+  "{Verify}": [
+   0.5,
+   22.3,
+   6.8,
+   7.0
+  ],
+  "{Choose files…|Choose a document|Choose a file|Choose file|Add files}": [
+   28.5,
+   90.5,
+   51.0,
+   9.0
+  ]
+ },
+ "android-tablet/ro/verify-invalid": {
+  "#verdict": [
+   28.5,
+   23,
+   51.0,
+   11
+  ]
+ },
+ "android-tablet/ru/browser": {
+  "{Browser}": [
+   0.5,
+   24.3,
+   6.8,
+   7.0
+  ],
+  "MPass": [
+   28,
+   50,
+   26,
+   9.5
+  ]
+ },
+ "android-tablet/ru/browser-consent": {
+  "msign.gov.md": [
+   42.28,
+   45.11,
+   5.83,
+   2.05
+  ],
+  "contract.pdf": [
+   29,
+   47.7,
+   20,
+   3.5
+  ],
+  "#approve": [
+   60.62,
+   64.19,
+   9.85,
+   4.11
+  ]
+ },
+ "android-tablet/ru/cards": {
+  "#first-card": [
+   31,
+   14.8,
+   45.5,
+   10.5
+  ]
+ },
+ "android-tablet/ru/connect": {
+  "{Sign|Sign documents}": [
+   0.5,
+   14.8,
+   6.8,
+   7.0
+  ]
+ },
+ "android-tablet/ru/documents": {
+  "{Documents|Files}": [
+   0.5,
+   29.8,
+   6.8,
+   7.0
+  ],
+  "#first-document": [
+   28.5,
+   23.5,
+   51.0,
+   9.0
+  ]
+ },
+ "android-tablet/ru/phone-code": {
+  "#code": [
+   39,
+   52,
+   22,
+   8
+  ]
+ },
+ "android-tablet/ru/pin": {
+  "contract.pdf": [
+   36.48,
+   30.93,
+   7.56,
+   2.33
+  ],
+  "#pin-field": [
+   29,
+   51.5,
+   42,
+   9.0
+  ],
+  "#pin-sign": [
+   60.62,
+   64.18,
+   9.85,
+   3.95
+  ]
+ },
+ "android-tablet/ru/pin-change": {
+  "{Current PIN}": [
+   30.81,
+   30,
+   6.4,
+   1.67
+  ],
+  "{New PIN}": [
+   30.66,
+   39.92,
+   5.69,
+   2.01
+  ],
+  "#pin-change-button": [
+   55.17,
+   87.64,
+   14.51,
+   4.11
+  ]
+ },
+ "android-tablet/ru/protect-password": {
+  "{Choose file|Choose file…|Choose a file|Choose a file…}": [
+   26,
+   29.5,
+   48,
+   7.5
+  ],
+  "{Password}": [
+   26,
+   61,
+   48,
+   18
+  ],
+  "#protect-button": [
+   43.22,
+   87.84,
+   13.41,
+   4.33
+  ]
+ },
+ "android-tablet/ru/sign": {
+  "contract.pdf": [
+   36.18,
+   30.8,
+   7.88,
+   2.61
+  ],
+  "#card": [
+   38.5,
+   56.5,
+   31.0,
+   30.0
+  ],
+  "#sign-button": [
+   31,
+   90.5,
+   45.5,
+   9.0
+  ]
+ },
+ "android-tablet/ru/sign-empty": {
+  "#card": [
+   38.5,
+   16.5,
+   31.0,
+   31.0
+  ],
+  "{Choose files…|Choose a document|Add files}": [
+   31,
+   90.5,
+   45.5,
+   9.0
+  ],
+  "{Choose a document}": [
+   31,
+   90.5,
+   45.5,
+   9.0
+  ]
+ },
+ "android-tablet/ru/sign-signers": {
+  "#signers": [
+   32,
+   40.5,
+   43.5,
+   17.5
+  ]
+ },
+ "android-tablet/ru/sign-token": {
+  "#card": [
+   38.5,
+   56.3,
+   31.0,
+   31.0
+  ],
+  "#sign-button": [
+   31,
+   90.5,
+   45.5,
+   9.0
+  ]
+ },
+ "android-tablet/ru/stamp": {
+  "{Visible stamp|Show stamp|Visible stamp on PDF}": [
+   1.14,
+   7.66,
+   14.0,
+   3.37
+  ],
+  "#stamp": [
+   39.5,
+   49,
+   10.5,
+   7
+  ],
+  "{Selected page only|This page only|All pages|Page}": [
+   1.5,
+   72,
+   97.0,
+   6
+  ],
+  "{Apply|Save|Done}": [
+   91.2,
+   92.3,
+   8.0,
+   5.0
+  ]
+ },
+ "android-tablet/ru/success": {
+  "contract-semnat.pdf": [
+   35.76,
+   28.6,
+   12.5,
+   2.33
+  ],
+  "#share": [
+   70.5,
+   26,
+   5.0,
+   7
+  ]
+ },
+ "android-tablet/ru/tokens": {
+  "{USB tokens}": [
+   30.5,
+   21,
+   46.0,
+   9.5
+  ]
+ },
+ "android-tablet/ru/verify": {
+  "#verdict": [
+   28.5,
+   23,
+   51.0,
+   12
+  ],
+  "#signer": [
+   28.5,
+   37.5,
+   51.0,
+   30.0
+  ]
+ },
+ "android-tablet/ru/verify-empty": {
+  "{Verify}": [
+   0.5,
+   22.3,
+   6.8,
+   7.0
+  ],
+  "{Choose files…|Choose a document|Choose a file|Choose file|Add files}": [
+   28.5,
+   90.5,
+   51.0,
+   9.0
+  ]
+ },
+ "android-tablet/ru/verify-invalid": {
+  "#verdict": [
+   28.5,
+   23,
+   51.0,
+   11
+  ]
+ },
  "ipad/en/browser": {
   "{Browser}": [
    53.5,

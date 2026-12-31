@@ -8,6 +8,7 @@ pagination_next: "platforms/android-tablet/saved-cards"
 ---
 
 import GuideScreenshot from '@site/src/components/GuideScreenshot';
+import GuideAnimation from '@site/src/components/GuideAnimation';
 
 # Salvează sau schimbă PIN-ul
 
@@ -22,6 +23,8 @@ Semnează fără să scrii PIN-ul de fiecare dată sau schimbă PIN-ul cardului 
 
 </div>
 
+<GuideAnimation src="/img/guide/android-tablet/ro/pin.gif" alt="Semnează fără să scrii PIN-ul de fiecare dată sau schimbă PIN-ul cardului ori al tokenului." />
+
 ## Salvează PIN-ul pe acest dispozitiv
 Când semnezi, activează **Ține minte PIN-ul** înainte să confirmi. Data viitoare confirmi cu amprenta, fața sau parola dispozitivului.
 
@@ -32,9 +35,9 @@ Salvarea PIN-ului aici nu îl schimbă pe card. Îl poți șterge oricând din [
 ## Schimbă PIN-ul
 Conectează cardul sau tokenul, deschide meniul **⋯** al acestuia și alege schimbarea PIN-ului.
 
-1. Scrie PIN-ul pe care îl folosești acum.
-2. Scrie PIN-ul nou, apoi repetă-l.
-3. Confirmă și lasă cardul sau tokenul conectat până la final.
+<GuideScreenshot src="/img/guide/android-tablet/ro/pin-change.png" alt="Schimbă PIN-ul" steps={[{"x": 30.81, "y": 30.67, "w": 6.1, "h": 1.67, "text": "Scrie PIN-ul pe care îl folosești acum."}, {"x": 31.1, "y": 40.67, "w": 4.94, "h": 1.43, "text": "Scrie PIN-ul nou, apoi repetă-l."}, {"x": 54.46, "y": 86.67, "w": 15.21, "h": 3.87, "text": "Confirmă și lasă cardul sau tokenul conectat până la final."}]} />
+
+<GuideScreenshot src="/img/guide/android-tablet/ro/pin-changed.png" alt="Schimbă PIN-ul" steps={[]} />
 
 | Dispozitiv | PIN-ul nou |
 | --- | --- |

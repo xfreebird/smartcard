@@ -8,6 +8,7 @@ pagination_next: "platforms/android-tablet/saved-cards"
 ---
 
 import GuideScreenshot from '@site/src/components/GuideScreenshot';
+import GuideAnimation from '@site/src/components/GuideAnimation';
 
 # Сохраните или смените PIN
 
@@ -22,6 +23,8 @@ import GuideScreenshot from '@site/src/components/GuideScreenshot';
 
 </div>
 
+<GuideAnimation src="/img/guide/android-tablet/ru/pin.gif" alt="Подписывайте, не вводя PIN каждый раз, или смените PIN карты или токена." />
+
 ## Сохраните PIN на этом устройстве
 При подписании включите **Запомнить PIN-код** перед подтверждением. В следующий раз подтвердите отпечатком, лицом или паролем устройства.
 
@@ -32,9 +35,9 @@ import GuideScreenshot from '@site/src/components/GuideScreenshot';
 ## Смените PIN
 Подключите карту или токен, откройте его меню **⋯** и выберите смену PIN.
 
-1. Введите PIN, который используете сейчас.
-2. Введите новый PIN и повторите его.
-3. Подтвердите и не отключайте карту или токен до конца.
+<GuideScreenshot src="/img/guide/android-tablet/ru/pin-change.png" alt="Смените PIN" steps={[{"x": 30.81, "y": 30, "w": 6.4, "h": 1.67, "text": "Введите PIN, который используете сейчас."}, {"x": 30.66, "y": 39.92, "w": 5.69, "h": 2.01, "text": "Введите новый PIN и повторите его."}, {"x": 55.17, "y": 87.64, "w": 14.51, "h": 4.11, "text": "Подтвердите и не отключайте карту или токен до конца."}]} />
+
+<GuideScreenshot src="/img/guide/android-tablet/ru/pin-changed.png" alt="Смените PIN" steps={[]} />
 
 | Устройство | Новый PIN |
 | --- | --- |

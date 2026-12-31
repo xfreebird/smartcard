@@ -7,6 +7,7 @@ pagination_prev: "platforms/android-tablet/usb-tokens"
 pagination_next: "platforms/android-tablet/stamp"
 ---
 
+import GuideScreenshot from '@site/src/components/GuideScreenshot';
 
 # Подпишите на компьютере с этим устройством
 
@@ -28,7 +29,7 @@ pagination_next: "platforms/android-tablet/stamp"
 1. На компьютере откройте eSemnBun, выберите **Подписать**, затем **Телефон** и **Подключить телефон…**. Появится QR-код.
 2. Здесь откройте **Настройки**, затем **Подпись на компьютере** и **Подключить компьютер**, и наведите камеру на код.
 
-1. Введите шесть цифр, показанных на компьютере.
+<GuideScreenshot src="/img/guide/android-tablet/ru/phone-code.png" alt="Подключите компьютер один раз" steps={[{"x": 39, "y": 52, "w": 22, "h": 8, "text": "Введите шесть цифр, показанных на компьютере."}]} />
 
 ## Подпишите
 1. Держите eSemnBun открытым на этом устройстве.

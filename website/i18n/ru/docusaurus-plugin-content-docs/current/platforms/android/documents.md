@@ -21,7 +21,7 @@ import GuideScreenshot from '@site/src/components/GuideScreenshot';
 
 </div>
 
-<GuideScreenshot src="/img/guide/android-phone/ru/documents.png" alt="Найдите и отправьте подписанные документы" steps={[{"text": "Откройте **Документы**."}, {"text": "Выберите документ, чтобы увидеть подписи, открыть его или отправить."}]} />
+<GuideScreenshot src="/img/guide/android-phone/ru/documents.png" alt="Найдите и отправьте подписанные документы" steps={[{"x": 42.5, "y": 91.5, "w": 15.0, "h": 7.0, "text": "Откройте **Документы**."}, {"x": 6, "y": 20.5, "w": 88, "h": 12.0, "text": "Выберите документ, чтобы увидеть подписи, открыть его или отправить."}]} />
 
 <GuideScreenshot src="/img/guide/android-phone/ru/details.png" alt="Найдите и отправьте подписанные документы" steps={[]} />
 

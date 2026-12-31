@@ -21,7 +21,7 @@ Open, share or check again the documents you signed.
 
 </div>
 
-<GuideScreenshot src="/img/guide/android-tablet/en/documents.png" alt="Find and send signed documents" steps={[{"text": "Open **Documents**."}, {"text": "Choose a document to see its signatures, open it or send it."}]} />
+<GuideScreenshot src="/img/guide/android-tablet/en/documents.png" alt="Find and send signed documents" steps={[{"x": 0.5, "y": 29.8, "w": 6.8, "h": 7.0, "text": "Open **Documents**."}, {"x": 28.5, "y": 23.5, "w": 51.0, "h": 9.0, "text": "Choose a document to see its signatures, open it or send it."}]} />
 
 <GuideScreenshot src="/img/guide/android-tablet/en/details.png" alt="Find and send signed documents" steps={[]} />
 

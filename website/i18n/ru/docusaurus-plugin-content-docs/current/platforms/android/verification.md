@@ -8,6 +8,7 @@ pagination_next: "platforms/android/browser"
 ---
 
 import GuideScreenshot from '@site/src/components/GuideScreenshot';
+import GuideAnimation from '@site/src/components/GuideAnimation';
 
 # Проверьте подписанный документ
 
@@ -21,10 +22,11 @@ import GuideScreenshot from '@site/src/components/GuideScreenshot';
 
 </div>
 
-1. Откройте **Проверить**.
-2. Выберите подписанный документ.
+<GuideAnimation src="/img/guide/android-phone/ru/verify.gif" alt="Узнайте, кто и когда подписал документ и не изменили ли его потом." />
 
-<GuideScreenshot src="/img/guide/android-phone/ru/verify.png" alt="Проверьте подписанный документ" steps={[{"text": "Прочитайте результат."}, {"text": "Откройте подписавшего, чтобы увидеть подробности."}]} />
+<GuideScreenshot src="/img/guide/android-phone/ru/verify-empty.png" alt="Проверьте подписанный документ" steps={[{"x": 22, "y": 91.5, "w": 15, "h": 7.0, "text": "Откройте **Проверить**."}, {"x": 5, "y": 83.5, "w": 89, "h": 7.0, "text": "Выберите подписанный документ."}]} />
+
+<GuideScreenshot src="/img/guide/android-phone/ru/verify.png" alt="Проверьте подписанный документ" steps={[{"x": 5, "y": 21, "w": 88, "h": 10, "text": "Прочитайте результат."}, {"x": 7, "y": 34, "w": 84, "h": 27, "text": "Откройте подписавшего, чтобы увидеть подробности."}]} />
 
 ## Что означает результат
 | Результат | Что это значит | Что делать |
@@ -34,7 +36,7 @@ import GuideScreenshot from '@site/src/components/GuideScreenshot';
 | Не подтверждена | Подпись может быть в порядке, но приложение не может подтвердить издателя или ему нужен исходный файл. | Прочитайте пояснение на экране, а для файлов .xml смотрите следующий раздел. |
 | Нет подписи | В файле нет электронной подписи. Скан подписи или картинка штампа не считаются. | Запросите подписанный файл. |
 
-<GuideScreenshot src="/img/guide/android-phone/ru/verify-invalid.png" alt="Что означает результат" steps={[{"text": "Пример документа, изменённого после подписания."}]} />
+<GuideScreenshot src="/img/guide/android-phone/ru/verify-invalid.png" alt="Что означает результат" steps={[{"x": 5, "y": 21, "w": 88, "h": 10, "text": "Пример документа, изменённого после подписания."}]} />
 
 ## Проверьте подпись .xml
 Файл .xml содержит только подпись. Когда приложение попросит исходный документ, выберите именно тот файл, который подписывали, без изменений.
