@@ -201,6 +201,33 @@ class DemoScenarioScreensTest : AppUiTest() {
         }
     }
 
+    /** The scenes `scripts/docs/capture-android-guide.py` takes pictures of. */
+    @Test fun guideScenesShowTheContractAndItsSigners() {
+        launch("signers", "sign").use {
+            awaitText("contract.pdf")
+            awaitText("RUSU ANA")
+            awaitText(string(R.string.file_signatures_existing))
+        }
+        launch("one-document", "sign").use {
+            awaitText("contract.pdf")
+            assertFalse(shows("RUSU ANA"))
+        }
+        launch("one-result", "sign").use { awaitText("contract-semnat.pdf") }
+        launch("saved-documents", "activity").use {
+            awaitText("contract-semnat.pdf")
+            awaitText("cerere-semnat.pdf")
+        }
+    }
+
+    @Test fun guideBrowserSceneShowsTheServiceWithoutStartingIt() {
+        launch("browser-on", "browser").use {
+            assertTrue(md.moldsign.app.bridge.BridgeService.running.value)
+            assertNull(org.robolectric.Shadows.shadowOf(app).peekNextStartedService())
+            drawAll()
+        }
+        md.moldsign.app.bridge.BridgeService.previewRunning(false)
+    }
+
     @Test fun activityHistoryStates() {
         launch("history-review", "activity").use { drawAll() }
         launch("activity-empty", "activity").use { drawAll() }

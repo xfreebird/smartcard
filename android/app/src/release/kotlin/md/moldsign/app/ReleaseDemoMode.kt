@@ -11,6 +11,10 @@ internal object DemoMode {
     const val stampPreview = false
     @Suppress("UNUSED_PARAMETER")
     fun screenshotCapture(intent: Intent?): Boolean = false
+    /** Fictional signatures and the scanner's still picture exist only in the debug source set. */
+    @Suppress("UNUSED_PARAMETER")
+    fun signatureReports(name: String): List<md.moldsign.core.ValidationReport>? = null
+    fun scannerStill(): android.graphics.Bitmap? = null
     @Suppress("UNUSED_PARAMETER")
     fun apply(container: AppContainer, intent: Intent?, viewModel: MainViewModel) = Unit
 }

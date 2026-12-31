@@ -60,7 +60,10 @@ private fun version(resolver: ContentResolver, document: PickedDocument): String
     }
 }.getOrNull()
 
-private fun inspect(resolver: ContentResolver, document: PickedDocument): List<ValidationReport>? = try {
+private fun inspect(resolver: ContentResolver, document: PickedDocument): List<ValidationReport>? =
+    md.moldsign.app.DemoMode.signatureReports(document.name) ?: read(resolver, document)
+
+private fun read(resolver: ContentResolver, document: PickedDocument): List<ValidationReport>? = try {
     resolver.openInputStream(document.uri)?.use { source ->
         val output = ByteArrayOutputStream()
         val buffer = ByteArray(8192)

@@ -37,6 +37,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.platform.LocalWindowInfo
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
@@ -111,15 +112,25 @@ internal fun PairingScanner(onText: (String) -> Boolean, onDismiss: () -> Unit) 
 
 @Composable
 private fun CameraPreview(onText: (String) -> Unit, onFailure: () -> Unit) {
+    val still = remember { md.moldsign.app.DemoMode.scannerStill() }
+    if (still != null) return ScannerFrame { modifier ->
+        androidx.compose.foundation.Image(still.asImageBitmap(), null, modifier,
+            contentScale = androidx.compose.ui.layout.ContentScale.Crop)
+    }
     val context = LocalContext.current
     val seen by rememberUpdatedState(onText)
     val failed by rememberUpdatedState(onFailure)
     val camera = remember { PairingCodeCamera(context, onText = { seen(it) }, onFailure = { failed() }) }
     DisposableEffect(camera) { onDispose { camera.close() } }
+    ScannerFrame { modifier -> AndroidView(factory = { TextureView(it).also(camera::attach) }, modifier = modifier) }
+}
+
+@Composable
+private fun ScannerFrame(content: @Composable (Modifier) -> Unit) {
     val window = LocalWindowInfo.current.containerSize
     val landscape = window.width > window.height
     // The sensor delivers 4:3 frames; on an upright phone they are shown turned, 3:4.
     Box(Modifier.fillMaxWidth().aspectRatio(if (landscape) 4f / 3f else 3f / 4f).clip(RoundedCornerShape(22.dp)).testTag("scanner.preview")) {
-        AndroidView(factory = { TextureView(it).also(camera::attach) }, modifier = Modifier.fillMaxSize())
+        content(Modifier.fillMaxSize())
     }
 }
