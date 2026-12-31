@@ -19,7 +19,10 @@ The Swift driver has read the certificate from one physical token of each kind o
 without a PIN and without a FEITIAN library. On 2026-12-28 a local macOS build signed a PDF with the `40 30 18`
 token. The app's validator and OpenSSL both accept the signature, which covers the whole file.
 The C# desktop driver also passed the later `40 08 18` hardware check. The Kotlin port uses the same
-synthetic vectors; physical Android acceptance remains open. The `40 30 18` Windows/Linux paths
+synthetic vectors. On 2026-12-31 the Android app signed a PDF with the physical `40 08 18` token (OpenSSL accepts
+the signature and rejects a changed copy) and the owner signed in on MPass with it. This token accepts CCID
+IccPowerOff and still reports its card as active, so the Android driver resets it before it treats the login as
+ended. A wrong PIN was refused with a status other than `63Cx`; the app then says that the outcome is unknown. The `40 30 18` Windows/Linux paths
 remain simulator-verified.
 
 ## Using a token

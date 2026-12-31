@@ -264,7 +264,7 @@ class CcidTransportTest {
         }
         reject(type = Ccid.RDR_TO_PC_DATA_BLOCK)
         reject(slot = 1)
-        reject(status = Ccid.ICC_PRESENT_ACTIVE)
+        reject(status = (Ccid.CMD_FAILED shl 6) or Ccid.ICC_PRESENT_ACTIVE)
         reject(status = (Ccid.CMD_FAILED shl 6) or Ccid.ICC_PRESENT_INACTIVE)
         reject(status = 3)
         reject(data = byteArrayOf(0))
@@ -275,6 +275,34 @@ class CcidTransportTest {
             reader.cardPresent = present
             session.close()
         }
+    }
+
+    /** The ePass2003 answers IccPowerOff with status 00 (active); a finished signature was thrown away for it. */
+    @Test fun aTokenThatStaysActiveAfterPowerOffIsResetInstead() {
+        fun session(reader: SimulatedCcidReader): Pair<CcidTransport, md.moldsign.core.ApduTransport> {
+            val t = transport(reader, extended)
+            val session = t.session()
+            session.requirePowerOffOnClose()
+            reader.commands.clear()
+            reader.powerOffReply = { seq -> Ccid.command(Ccid.RDR_TO_PC_SLOT_STATUS, 0, seq) }
+            return t to session
+        }
+        val reader = SimulatedCcidReader()
+        val (t, session) = session(reader)
+        session.close()
+        assertNull(t.atr)
+        assertEquals(listOf(Ccid.PC_TO_RDR_ICC_POWER_OFF, Ccid.PC_TO_RDR_ICC_POWER_ON, Ccid.PC_TO_RDR_ICC_POWER_OFF), reader.commands)
+
+        // No reset, or another card's answer: the login may still be open.
+        val refused = SimulatedCcidReader()
+        val (_, failing) = session(refused)
+        refused.failNext = Ccid.ERR_HW_ERROR
+        expect<CardError.CardNotResponding> { failing.close() }
+        val swapped = SimulatedCcidReader()
+        val (_, other) = session(swapped)
+        swapped.atr = SimulatedCcidReader.T0_ATR
+        expect<CardError.CardNotResponding> { other.close() }
+        assertEquals(listOf(Ccid.PC_TO_RDR_ICC_POWER_OFF, Ccid.PC_TO_RDR_ICC_POWER_ON), swapped.commands)
     }
 
     @Test fun tokenPowerOffTimeoutStillFailsAfterAnApduErrorClearedTheAtr() {

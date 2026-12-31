@@ -50,6 +50,9 @@ stays (from a line start) behind one `log.trimmed` line. Deleting the log in Set
 | `card.recovery` | `power-cycle` bool, or `error` when the second authentication failed; `card.recovered` |
 | `card.pin` | `result` = `accepted` / `wrong` (+`left`) / `blocked` |
 | `card.session.done`, `card.session.failed` | `ms`, `error` |
+| `token.sign.failed` (Android) | `stage` (`prepare`, `challenge`, `pin`, `key`, `signature`, `check`), `error` |
+| `token.pin.unknown` (Android) | `error`: how the token refused a PIN when the answer names no attempts |
+| `reader.power-off.unconfirmed` (Android) | `type`, `status`, `error`, `bytes` of the reader's answer |
 | `pdf.sign` | `bytes`, `xref` = `table`/`stream`, `rebuilt`, `before-header`, `stamp` |
 | `net.request` | `service` = `timestamp`/`ocsp`/`crl`/`other`, `bytes` or `error`, `ms` |
 | `bridge.request` | `method`, `route` (first two path parts joined by `.`), `body` (length) |

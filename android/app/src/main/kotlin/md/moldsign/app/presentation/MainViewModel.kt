@@ -1340,13 +1340,13 @@ documents.copy(source, target)
                 if (_signItems.value.none { it.error === e }) show(e)
                 if (signingMethod.value == SigningMethod.Reader) container.rereadCards()
             } catch (e: CardError) {
-                Log.w(TAG, "card operation failed: ${e.javaClass.simpleName}")
+                Log.w(TAG, "card operation failed: ${AppDiagnostics.code(e)}")
                 if (_signItems.value.none { it.error === e }) show(e)
             } catch (e: NotImplementedError) {
                 if (_signItems.value.none { it.error === e }) show(e)
             } catch (e: Exception) {
                 if (signingMethod.value == SigningMethod.NFC) Log.w(TAG, "NFC operation failed: ${e.javaClass.simpleName}")
-                else Log.w(TAG, "operation failed: ${e.javaClass.simpleName}")
+                else Log.w(TAG, "operation failed: ${AppDiagnostics.code(e)}")
                 if (_signItems.value.none { it.error === e }) show(e)
             } finally {
                 _working.value = false

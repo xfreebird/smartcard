@@ -36,6 +36,7 @@ import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
@@ -424,13 +425,14 @@ private fun ChipGraphic(modifier: Modifier = Modifier, outline: Color? = null) {
 private fun EmptyWalletCard(empty: EmptyWalletContent, onAllowUsb: (String?) -> Unit) {
     when (empty) {
         EmptyWalletContent.Connect -> ConnectReaderCard()
-        is EmptyWalletContent.Permission -> PlaceholderCard {
-            ChipGraphic(Modifier.size(width = 42.dp, height = 32.dp), outline = MaterialTheme.colorScheme.outline)
-            Spacer(Modifier.weight(1f))
+        // The button keeps its height: on a narrow phone, or with large text, the card grows instead of squeezing it away.
+        is EmptyWalletContent.Permission -> PlaceholderCard(grows = true) {
             Text(stringResource(R.string.usb_permission_title), style = MaterialTheme.typography.titleMedium)
             Text(empty.name, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
             Spacer(Modifier.height(Tokens.S2))
-            Button(onClick = { onAllowUsb(empty.id) }) { Text(stringResource(R.string.action_allow)) }
+            Button(onClick = { onAllowUsb(empty.id) }, modifier = Modifier.heightIn(min = 48.dp).testTag("wallet.allowUsb")) {
+                Text(stringResource(R.string.action_allow))
+            }
         }
         is EmptyWalletContent.Insert -> PlaceholderCard {
             ChipGraphic(Modifier.size(width = 42.dp, height = 32.dp), outline = MaterialTheme.colorScheme.outline)
@@ -470,13 +472,20 @@ internal fun UsbStatusFace(card: IdentityCardContent, modifier: Modifier = Modif
 
 /** A solid placeholder in the card's shape. */
 @Composable
-private fun PlaceholderCard(modifier: Modifier = Modifier, content: @Composable ColumnScope.() -> Unit) {
+private fun PlaceholderCard(modifier: Modifier = Modifier, grows: Boolean = false, content: @Composable ColumnScope.() -> Unit) {
+    BoxWithConstraints(modifier.fillMaxWidth()) {
+        val height = maxWidth / Tokens.IdCardRatio
+        PlaceholderFace(if (grows) Modifier.heightIn(min = height) else Modifier.height(height), content)
+    }
+}
+
+@Composable
+private fun PlaceholderFace(size: Modifier, content: @Composable ColumnScope.() -> Unit) {
     val outline = MaterialTheme.colorScheme.outline
     val fill = MaterialTheme.colorScheme.surfaceContainerLow
     Column(
-        modifier
+        size
             .fillMaxWidth()
-            .aspectRatio(Tokens.IdCardRatio)
             .drawWithCache {
                 val corner = CornerRadius(Tokens.RadiusCard.toPx())
                 val stroke = Stroke(width = 1.5.dp.toPx())
@@ -487,6 +496,7 @@ private fun PlaceholderCard(modifier: Modifier = Modifier, content: @Composable 
             }
             .semantics(mergeDescendants = true) {}
             .padding(Tokens.S4),
+        verticalArrangement = Arrangement.Center,
     ) { content() }
 }
 

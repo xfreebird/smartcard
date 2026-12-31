@@ -98,6 +98,7 @@ internal class EPass2003Card private constructor(
                       enabled: () -> Boolean): ByteArray {
         if (consumed) throw CardError.Protocol("ePass2003 session ended")
         consumed = true
+        var stage = "prepare"
         try {
             val selected = identities.singleOrNull { it.certificate.contentEquals(expectedCertificateDER) }
                 ?: throw CardError.CardChanged(Sha.sha1(expectedCertificateDER).toHex(), "")
@@ -111,21 +112,36 @@ internal class EPass2003Card private constructor(
             val block = signatureBlock(info)
             if (!acceptsPIN(pin)) throw CardError.Protocol("Unsupported ePass2003 PIN format")
             transport.requirePowerOffOnClose()
+            stage = "challenge"
             val challenge = channel.send(0x84, 0, 0, le = 8)
             if (!enabled()) throw UnsupportedTokenException(family)
+            stage = "pin"
             authenticate(EPass2003Crypto.answer(challenge, pin))
 
+            stage = "key"
             val handle = selected.privateHandle
             val mse = "8001848102".decodeHex() + bytesOf(handle ushr 8, handle)
             if (channel.send(0x22, 0x41, 0xB8, mse).isNotEmpty()) throw CardError.CardNotResponding()
+            stage = "signature"
             val signature = channel.send(0x2A, 0x80, 0x86, block, le = 0)
+            stage = "check"
             if (signature.size != 256 || !PhoneSignerDigestPolicy.verify(signature, info, selected.certificate)) {
                 throw CardError.Protocol("ePass2003 signature did not verify")
             }
             return signature
+        } catch (error: Exception) {
+            DiagnosticLog.shared.record("token.sign.failed", "stage" to DiagnosticValue.code(stage),
+                "error" to DiagnosticValue.code(DiagnosticLog.codeFor(error)))
+            throw error
         } finally {
             close()
         }
+    }
+
+    /** A real token refused a wrong PIN with an answer that is not 63Cx; the log keeps which one (TOK-08). */
+    private fun pinOutcomeUnknown(error: Exception): Nothing {
+        DiagnosticLog.shared.record("token.pin.unknown", error)
+        throw CardError.TokenPinOutcomeUnknown()
     }
 
     private fun authenticate(answer: ByteArray) {
@@ -135,10 +151,10 @@ internal class EPass2003Card private constructor(
             when (error.sw) {
                 0x6983 -> throw CardError.PinBlocked()
                 in 0x63C0..0x63CF -> throw CardError.WrongPin(error.sw and 15)
-                else -> throw CardError.TokenPinOutcomeUnknown()
+                else -> pinOutcomeUnknown(error)
             }
-        } catch (_: Exception) {
-            throw CardError.TokenPinOutcomeUnknown()
+        } catch (error: Exception) {
+            pinOutcomeUnknown(error)
         } finally {
             answer.fill(0)
         }
