@@ -8,7 +8,8 @@
     },
     "Swift core and app policy unit tests on the simulator": {
       "job": "ios-app",
-      "command": "bash apple/scripts/run-ios-unit-tests.sh"
+      "command": "bash apple/scripts/run-ios-unit-tests.sh",
+      "if": "matrix.family == 'iPhone'"
     },
     "Native macOS mock UI journeys": {
       "job": "apple-apps",
