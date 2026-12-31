@@ -9,7 +9,7 @@ const copy = {
   ru: {search:'Найдите задачу',hint:'Ищите PDF, PIN, браузер или Siri…',device:'Устройство',all:'Все устройства и интерфейсы',results:'Результаты',empty:'Задача не найдена. Попробуйте другое слово или устройство.',app:'Руководства приложения',cli:'Командная строка (CLI)',reference:'Справочник приложения'},
 };
 const fold = text => text.normalize('NFKD').replace(/[\u0300-\u036f]/g,'').toLowerCase().replace(/пин/g,'pin');
-const aliases = {signing:'PDF XML XAdES PAdES stamp ștampilă штамп',preferences:'PIN theme language limbă temă язык тема',automation:'Siri Spotlight Handoff Shortcuts Scurtături команды','saved-cards':'identity ID card PIN photo portrait default NFC fotografie date card implicit фото данные карта по умолчанию',mcp:'agent local desktop client HTTP',documents:'history istoric история files fișiere файлы',browser:'browser bookmark cookie site browser marcaje браузер закладки cookies'};
+const aliases = {signing:'PIN PDF XML XAdES PAdES stamp ștampilă штамп',preferences:'PIN theme language limbă temă язык тема',automation:'Siri Spotlight Handoff Shortcuts Scurtături команды','saved-cards':'identity ID card PIN photo portrait default NFC fotografie date card implicit фото данные карта по умолчанию',mcp:'agent local desktop client HTTP',documents:'history istoric история files fișiere файлы',browser:'browser bookmark cookie site browser marcaje браузер закладки cookies'};
 
 export default function GuideDirectory({platform}) {
   const {i18n} = useDocusaurusContext();
@@ -32,7 +32,7 @@ export default function GuideDirectory({platform}) {
         {navigation.platforms.map(item=><option key={item.id} value={item.id}>{item.labels[locale]}</option>)}
       </select></label>}
     </div>
-    {words.length > 0 && <p className="guide-directory-count" role="status">{labels.results}: {topics.length}</p>}
+    {(words.length > 0 || selected) && <p className="guide-directory-count" role="status">{labels.results}: {topics.length}</p>}
     {showDevices ? <div className="guide-directory-grid">{navigation.groups.map(group=><section key={group.id} className="guide-device-card">
       <h2>{group.labels[locale]}</h2>
       {group.platforms.map(id=>{

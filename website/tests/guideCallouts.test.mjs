@@ -20,9 +20,22 @@ const panels = roots.flatMap(root => markdown(path.join(site,root)).flatMap(file
   });
 }));
 
-test('all illustrated panels keep numbered labels outside app pixels at phone, desktop and actual size', () => {
-  assert.equal(panels.length, 861);
-  for (const panel of panels) {
+const framed = panel => panel.steps.some(step => Number.isFinite(step.w));
+
+test('framed steps stay inside the picture and mark an area a reader can see', () => {
+  const pictures = panels.filter(framed);
+  assert.ok(pictures.length > 0);
+  for (const {src, steps} of pictures) for (const step of steps) {
+    assert.ok([step.x, step.y, step.w, step.h].every(Number.isFinite), `${src}: every step needs a frame`);
+    assert.ok(step.w > 0 && step.h > 0, `${src}: empty frame`);
+    assert.ok(step.x >= 0 && step.y >= 0 && step.x + step.w <= 100.5 && step.y + step.h <= 100.5, `${src}: frame outside the picture`);
+  }
+});
+
+test('command-line panels keep numbered labels outside the picture at phone, desktop and actual size', () => {
+  const drawings = panels.filter(panel => !framed(panel));
+  assert.ok(drawings.length > 0);
+  for (const panel of drawings) {
     for (const available of [288,368,760,panel.width + 72]) {
       const positioned = panel.steps.filter(step => Number.isFinite(step.x) && Number.isFinite(step.y));
       const lanes = Math.max(positioned.filter(step => step.x <= 50).length, positioned.filter(step => step.x > 50).length);

@@ -53,9 +53,12 @@ test('a platform directory searches only that platform, in Russian or English fa
   const windows = navigation.platforms.find(item => item.id === 'windows-cli');
   const root = render(jsx(GuideDirectory, {platform: 'windows-cli'}));
   assert.equal(root.findAll('select').length, 0);
-  assert.equal(textOf(root.find(node => node.props.role === 'status')), `Результаты: ${windows.topics.length}`);
+  assert.equal(root.findAll(node => node.props.role === 'status').length, 0);
+  assert.equal(root.findAll(node => node.props.className === 'guide-task-card').length, windows.topics.length);
   root.fire(root.find('input'), 'onChange', {target: {value: 'ПИН'}});
   const cards = root.findAll(node => node.props.className === 'guide-task-card');
+  assert.ok(cards.length > 0 && cards.length < windows.topics.length);
+  assert.equal(textOf(root.find(node => node.props.role === 'status')), `Результаты: ${cards.length}`);
   assert.ok(cards.every(card => card.props.href.startsWith('/docs/platforms/windows-cli/') && card.children[0].type === 'h2'));
   resetSite({locale: 'de'});
   assert.equal(render(jsx(GuideDirectory, {platform: 'linux'})).find('input').props.placeholder, 'Search PDF, PIN, browser or Siri…');
