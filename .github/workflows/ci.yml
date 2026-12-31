@@ -148,7 +148,7 @@ jobs:
       - run: xcodebuild -project apple/eSemnBun.xcodeproj -scheme esemnbun-cli CODE_SIGN_IDENTITY=- build
 
   ios-app:
-    # Build, unit tests on a cold simulator and, when enabled, the UI journeys that need about an hour on slow hosts.
+    # Build, unit tests on a cold iPhone simulator and, when enabled, the UI journeys that need about an hour on slow hosts.
     timeout-minutes: 90
     strategy:
       # Run iPhone and iPad on separate runners and collect both results even if one fails.
@@ -156,11 +156,11 @@ jobs:
       max-parallel: 2
       matrix:
         family: [iPhone, iPad]
-    # IOS_UI_TESTS=false pauses just the iPhone and iPad UI journeys. Builds and unit tests stay required.
+    # IOS_UI_TESTS=false pauses just the iPhone and iPad UI journeys. Both builds and the iPhone unit tests stay required.
     # Wait for macOS before requesting both Xcode 27 runners.
     needs: [changes, apple-apps]
     if: ${{ !cancelled() && needs.changes.result == 'success' && needs.changes.outputs.ios == 'true' }}
-    name: iOS ${{ matrix.family }} build and unit tests${{ vars.APPLE_UI_TESTS == 'true' && vars.IOS_UI_TESTS != 'false' && ', mock UI' || ' (UI journeys paused)' }}
+    name: iOS ${{ matrix.family }} build${{ matrix.family == 'iPhone' && ' and unit tests' || '' }}${{ vars.APPLE_UI_TESTS == 'true' && vars.IOS_UI_TESTS != 'false' && ', mock UI' || ' (UI journeys paused)' }}
     runs-on: xcode-27
     env:
       DEVELOPER_DIR: /Applications/Xcode_27.1.app/Contents/Developer
@@ -175,8 +175,10 @@ jobs:
         run: |
           xcodebuild -project apple/eSemnBun.xcodeproj -scheme eSemnBun-iOS -configuration Debug -destination 'generic/platform=iOS Simulator' -derivedDataPath "$RUNNER_TEMP/ios-build" ARCHS="$(uname -m)" CODE_SIGNING_ALLOWED=NO build
       - name: Swift core and app policy unit tests on the simulator
-        # The hosted iPad runner can be far slower than the iPhone one: on 31 December 2026 its core tests alone took
-        # 16m38s (iPhone 6m43s) and passed, and 25 minutes ended the step during the app tests.
+        # iPhone only (owner, 31 December 2026). The same tests cover the same code on both simulators, and none of it
+        # depends on the device family. The iPad simulator was too slow for the hosted runner: 4 of 8 recent iPad jobs
+        # ended in a timeout or lost the simulator or the machine.
+        if: matrix.family == 'iPhone'
         timeout-minutes: 40
         run: bash apple/scripts/run-ios-unit-tests.sh "${{ matrix.family }}" "$RUNNER_TEMP/ios-unit"
       - name: Prepare the UI test harness and fixtures

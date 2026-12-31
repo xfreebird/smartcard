@@ -2790,7 +2790,7 @@ Merged into `feature/pdf-stamp-logs-fixes` at the owner's request; the two pull 
 ### 2026-12-24 — Parallel iPhone and iPad unit tests (PR #27)
 
 - Rebased the PIN change on `96b9a6eb`. Updated the mobile entry points and tests for the current card screens. The new reader-only Change PIN case brings the optional mobile UI batch to 60 cases per device.
-- After macOS finishes or is skipped, CI requests two Xcode 27 runners together. Each runs the Swift core and app policy unit tests on its own simulator and uploads its own results. A failure on one device leaves the other running. Both must pass.
+- After macOS finishes or is skipped, CI requests two Xcode 27 runners together. Each runs the Swift core and app policy unit tests on its own simulator and uploads its own results. A failure on one device leaves the other running. Both must pass. Since 31 December 2026 only the iPhone job runs these tests; the iPad job builds the app (docs/14).
 - The mobile UI pause and the real-card release gates PIN-09 and PIN-10 remain in place.
 
 ### 2026-12-24 — Certificate checks on PIN operations (PR #27)

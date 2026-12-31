@@ -349,9 +349,10 @@ class WorkflowContracts(unittest.TestCase):
         self.assertIn(gate, ios.split('steps:', 1)[0])
         self.assertEqual(ios.count('vars.IOS_UI_TESTS'), 3)
         self.assertIn('MSIGN_UI_RESOURCES_DIR=', ios)
-        # Unit tests run on both families even while the UI journeys are paused.
+        # Unit tests run on the iPhone even while the UI journeys are paused; the iPad job builds the app.
         unit = ios.split('- name: Swift core and app policy unit tests on the simulator\n', 1)[1].split('\n      - ', 1)[0]
-        self.assertNotIn('if:', unit)
+        self.assertEqual(re.findall(r'if: (.*)', unit), ["matrix.family == 'iPhone'"])
+        self.assertNotIn('if:', ios.split('- name: Build iOS and share extension', 1)[1].split('\n      - ', 1)[0])
         self.assertIn('run-ios-unit-tests.sh "${{ matrix.family }}"', unit)
         evidence = ios.split('- name: iOS UI evidence', 1)[1]
         self.assertIn('if: always()\n', evidence)
