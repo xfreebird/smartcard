@@ -8,7 +8,8 @@ namespace MoldSign.Legacy.Tests;
 
 public sealed class RadioTests
 {
-    private static readonly TimeSpan Timeout = TimeSpan.FromSeconds(5);
+    // Only bounds a wait for something that must happen. A busy CI machine can take over five seconds to schedule it.
+    private static readonly TimeSpan Timeout = TimeSpan.FromMinutes(1);
 
     private static Characteristic ToPhone => new()
     {

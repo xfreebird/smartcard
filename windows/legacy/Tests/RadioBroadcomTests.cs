@@ -212,7 +212,7 @@ public sealed class RadioBroadcomTests
         // service.Write blocks until ATT completion, so it gets a dedicated thread instead of a shared
         // thread-pool worker, and the test awaits the fake's signal rather than blocking its own worker.
         var writing = Task.Factory.StartNew(() => service.Write([42]), CancellationToken.None, TaskCreationOptions.LongRunning, TaskScheduler.Default);
-        await api.Writing.Task.WaitAsync(TimeSpan.FromMilliseconds(2000)); Assert.False(writing.IsCompleted);
+        await api.Writing.Task.WaitAsync(TimeSpan.FromMinutes(1)); Assert.False(writing.IsCompleted);
         stop.Cancel();
         await Assert.ThrowsAnyAsync<OperationCanceledException>(async () => await writing);
         api.Completed!(api.Held, 0, IntPtr.Zero); // Late completion retires its old buffer.

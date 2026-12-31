@@ -6,7 +6,8 @@ namespace MoldSign.Core.Tests;
 public sealed class BiometricsTests
 {
     private static byte[] Account() => Hex.Decode("01050000000000051500000001000000020000000300000004000000");
-    private static readonly TimeSpan Limit = TimeSpan.FromSeconds(5);
+    // Only bounds a wait for something that must happen. A busy CI machine can take over five seconds to schedule it.
+    private static readonly TimeSpan Limit = TimeSpan.FromMinutes(1);
 
     private sealed class Fake : IWinBioApi
     {

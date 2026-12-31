@@ -40,7 +40,7 @@ public sealed partial class ParityBridgeTests
         using var result = await Send(HttpMethod.Get, location);
         Assert.Equal(HttpStatusCode.BadRequest, result.StatusCode);
         Assert.Equal(1, begun);
-        if (reason == "switched") await ended.Task.WaitAsync(TimeSpan.FromSeconds(5));
+        if (reason == "switched") await ended.Task.WaitAsync(TimeSpan.FromMinutes(1));
         Assert.Equal(reason == "switched" ? 1 : 0, released);
         Assert.Equal(opened, _tokens.Count);
         Assert.Equal(0, _approvals + _tokens.Sum(t => t.PinAttempts) + _signer.SignCalls + _pki.TimestampRequests);
@@ -66,7 +66,7 @@ public sealed partial class ParityBridgeTests
         var location = await Submit(false, Pdf(_signer));
         using var result = await Send(HttpMethod.Get, location);
         Assert.Equal(mode == "approved" ? HttpStatusCode.OK : HttpStatusCode.BadRequest, result.StatusCode);
-        await ended.Task.WaitAsync(TimeSpan.FromSeconds(5));
+        await ended.Task.WaitAsync(TimeSpan.FromMinutes(1));
         Assert.Equal(["begin", "approve", $"end:{requests}"], events);
         Assert.Equal(requests, _signer.SignCalls);
     }
@@ -200,7 +200,7 @@ public sealed partial class ParityBridgeTests
             _host.ApprovePhoneCancellable = (_, _, _, _, token) =>
             {
                 shown.TrySetResult(token);
-                return token.WaitHandle.WaitOne(TimeSpan.FromSeconds(10));
+                return token.WaitHandle.WaitOne(TimeSpan.FromMinutes(1));
             };
             phone.OnMessage = (message, _) =>
             {
@@ -219,12 +219,12 @@ public sealed partial class ParityBridgeTests
             using var created = await Send(HttpMethod.Post, Endpoint(true, native ? "/sign/pdf" : "/sign/data"),
                 origin, body);
             Assert.Equal(HttpStatusCode.Created, created.StatusCode);
-            var token = await shown.Task.WaitAsync(TimeSpan.FromSeconds(5));
+            var token = await shown.Task.WaitAsync(TimeSpan.FromMinutes(1));
             Assert.True(token.CanBeCanceled);
             Assert.False(token.IsCancellationRequested);
             if (native) _host.RevokeNativeFolder();
             else _host.PhoneSource = null;
-            await released.Task.WaitAsync(TimeSpan.FromSeconds(5));
+            await released.Task.WaitAsync(TimeSpan.FromMinutes(1));
             Assert.True(token.IsCancellationRequested);
             Assert.Equal(0, legacyCalls + signRequests + _approvals + _signer.SignCalls + _pki.TimestampRequests);
             Assert.Single(Directory.GetFiles(files.DirectoryPath));
@@ -303,7 +303,7 @@ public sealed partial class ParityBridgeTests
                 certificateSha256 = Convert.ToHexString(SHA256.HashData(_signer.Certificate))
             }), Encoding.UTF8, "application/json");
             var location = await Submit(true, input);
-            await ended.Task.WaitAsync(TimeSpan.FromSeconds(10));
+            await ended.Task.WaitAsync(TimeSpan.FromMinutes(1));
             using var result = await Send(HttpMethod.Get, location);
             Assert.Equal(HttpStatusCode.OK, result.StatusCode);
             using var replay = await Send(HttpMethod.Get, location);

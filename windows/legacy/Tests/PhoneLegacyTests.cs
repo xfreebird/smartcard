@@ -137,7 +137,7 @@ public sealed class PhoneLegacyTests
             await phone.SendAsync(new PhoneSignerMessage.Identity(identity.Second!.Certificate, "Test phone"));
             var failure = await Assert.ThrowsAsync<PhoneSignerException>(() => work);
             Assert.Equal(PhoneSignerFailureCode.CardChanged, failure.Code);
-            var cancel = Assert.IsType<PhoneSignerMessage.Cancel>(await reader.ReadAsync().AsTask().WaitAsync(TimeSpan.FromSeconds(5)));
+            var cancel = Assert.IsType<PhoneSignerMessage.Cancel>(await reader.ReadAsync().AsTask().WaitAsync(TimeSpan.FromMinutes(1)));
             Assert.Equal(sent.Id, cancel.Id);
             Assert.False(signer.IsCurrent);
             Assert.False(signer.IsSameSession(LegacyPhoneSigner.Capture(signer.Session)));
