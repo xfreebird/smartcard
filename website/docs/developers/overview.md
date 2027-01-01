@@ -7,20 +7,20 @@ eSemnBun lets a person sign documents with a Moldovan electronic identity card. 
 
 This handbook explains the implementation for contributors and curious readers. Start with the architecture if you are new to smart cards. Command examples assume an authorized checkout and run from the repository root unless shown otherwise. The developer handbook is maintained in **English**; the product guides also have Romanian and Russian translations.
 
-## Read it like a book
+## Build it by hand
 
-New here? [Build it by hand](book/what-we-build.md) is a book in twelve short chapters. It starts with a card in a reader and ends with maintaining the released apps. It has animated protocols, diagrams, and small programs that you can run without a card.
+New here? Follow [twelve short steps](build-by-hand/what-we-build.md), from a card in a reader to maintaining the released apps. The pages have animated protocols, diagrams, and small programs that you can run without a card.
 
-[![The path through the twelve chapters: understand, sign, connect, keep it alive.](/img/developers/book-map.svg)](book/what-we-build.md)
+[![Twelve steps in four parts: understand, sign, connect, keep it alive.](/img/developers/build-steps.svg)](build-by-hand/what-we-build.md)
 
-The other pages are the reference: more detail, less story.
+The other pages are the reference, with more detail.
 
 ## Choose a path
 
 | I want to… | Read |
 | --- | --- |
-| Build the whole thing by hand, step by step | [The book](book/what-we-build.md) |
-| Find out what broke, or learn a changed protocol again | [12. Maintain it](book/maintain-it.md) |
+| Build the whole thing by hand, step by step | [Build it by hand](build-by-hand/what-we-build.md) |
+| Find out what broke, or learn a changed protocol again | [12. Maintain it](build-by-hand/maintain-it.md) |
 | Understand the components and data flow | [Layered architecture](architecture.md) |
 | Follow a signature from a click to card commands | [Card protocol and signing sequence](card-protocol.md) |
 | Understand USB reader framing and the mobile NFC sequences | [Reader protocol: CCID, T=1 and NFC](reader-protocol.md) |

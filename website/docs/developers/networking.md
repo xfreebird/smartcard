@@ -59,7 +59,7 @@ The body is an RFC 3161 request of 59 bytes:
 
 There is no name, no certificate, no file name and no random number (nonce) in it. A hash cannot be turned back into the signature or the document.
 
-The HTTP part is just as small. This is what the macOS, iOS and Linux apps send:
+The HTTP part is just as small. This is what the macOS, iOS and Linux apps send. Android sends the same `User-Agent` and its own connection headers:
 
 ```http
 POST /moldsign2/ HTTP/1.1
@@ -95,7 +95,7 @@ Android allows plain HTTP only for `tsp.pki.gov.md` and `pki.md`, in `network_se
 | | macOS, iOS | Linux | Android | Windows |
 | --- | --- | --- | --- | --- |
 | Client for trust services | `NWConnection` | POSIX sockets | `HttpURLConnection` | `HttpClient` |
-| `User-Agent` sent to them | `MoldSign` | `MoldSign` | The Android default, with the Android version and phone model | None |
+| `User-Agent` sent to them | `MoldSign` | `MoldSign` | `MoldSign`. Up to version 0.2.28: the Android default, with the Android version and phone model | None |
 | System proxy | Not used | Not used | Used | Not used |
 | Time limit | 30 s | 30 s | 30 s to connect, 30 s to read | 30 s |
 | Second attempt | No | No | One, after a second, for a lost connection or status 502, 503, 504 | No |
@@ -134,7 +134,7 @@ Websites such as MSign talk to a small server inside the app:
 
 `127.0.0.1` means "this device". Another computer on your network cannot connect to these ports.
 
-A website on the allowed list can ask for the **public certificates** of your cards before you enter a PIN. A certificate has your name and can have your personal number (IDNP). The signature goes back only after you approve. [Websites](book/websites.md) explains the exchange.
+A website on the allowed list can ask for the **public certificates** of your cards before you enter a PIN. A certificate has your name and can have your personal number (IDNP). The signature goes back only after you approve. [Websites](build-by-hand/websites.md) explains the exchange.
 
 Whether a website signature needs a timestamp depends on the format that the website asks for. The app requests it from the same timestamp server.
 
@@ -158,7 +158,7 @@ The computer and the phone talk over Bluetooth Low Energy, without the internet.
 | Document names, and the website if one asked | Progress, then the signature or an error code |
 | | A saved card preview, if you approve it |
 
-The PIN stays on the phone, and the document stays on the computer. The **computer** then asks for the timestamp. See [Tokens, NFC and phones](book/tokens-nfc-phones.md).
+The PIN stays on the phone, and the document stays on the computer. The **computer** then asks for the timestamp. See [Tokens, NFC and phones](build-by-hand/tokens-nfc-phones.md).
 
 ## AI agents
 

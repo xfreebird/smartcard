@@ -5,7 +5,7 @@ from pathlib import Path
 import sys
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
-from book_diagrams import book  # noqa: E402
+from guide_diagrams import draw_all  # noqa: E402
 from diagram_kit import OUTPUT, arrow, rect, svg, text  # noqa: E402
 
 
@@ -154,4 +154,4 @@ if __name__ == "__main__":
     architecture()
     sequence()
     pipeline()
-    book()
+    draw_all()

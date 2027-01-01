@@ -10,7 +10,7 @@ import ProtocolPlayer from '@site/src/components/ProtocolPlayer';
 
 **Goal:** the same document code works with every way to reach a private key.
 
-If chapter 2 went well, this is only new drivers and new transports. The document builder does not change at all.
+If step 2 went well, this is only new drivers and new transports. The document builder does not change at all.
 
 ## USB tokens
 

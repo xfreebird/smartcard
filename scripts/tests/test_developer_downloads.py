@@ -1,4 +1,4 @@
-"""The two small programs of the developer book do what the book says."""
+"""The two small programs of the developer pages do what the pages say."""
 import importlib.util
 import json
 import re
@@ -7,7 +7,7 @@ import unittest
 from support import REPO
 
 FOLDER = REPO / 'website/static/downloads/developers'
-BOOK = REPO / 'website/docs/developers/book'
+PAGES = REPO / 'website/docs/developers/build-by-hand'
 
 
 def program(name):
@@ -55,9 +55,9 @@ class SecureMessagingTests(unittest.TestCase):
         with self.assertRaises((ValueError, IndexError)):
             self.channel().unwrap(b'')
 
-    def test_the_example_is_printed_in_the_book_and_drawn_in_the_animation(self):
+    def test_the_example_is_printed_on_the_page_and_drawn_in_the_animation(self):
         line = self.module.example().hex(' ').upper()
-        self.assertIn(line, (BOOK / 'protected-session.md').read_text(encoding='utf-8'))
+        self.assertIn(line, (PAGES / 'protected-session.md').read_text(encoding='utf-8'))
         steps = json.loads((REPO / 'website/src/data/protocols.json').read_text(encoding='utf-8'))['secure-messaging']['steps']
         shown = next(step['code'] for step in steps if step.get('label') == 'Protected command')
         for part in shown.split(' … '):
@@ -78,16 +78,16 @@ class OpenSignatureTests(unittest.TestCase):
         self.assertEqual(signature, bytes.fromhex('3003020105'))
         self.assertEqual(covered, self.pdf().replace(b'<3003020105>', b''))
 
-    def test_it_refuses_what_the_book_warns_about(self):
+    def test_it_refuses_what_the_page_warns_about(self):
         for name, file in {'appended': self.pdf() + b'more', 'large gap': self.pdf(b'<30> /Hidden <30>'), 'late start': self.pdf(start=1),
                            'too long': self.pdf(more=1), 'unsigned': b'%PDF-1.7'}.items():
             with self.subTest(name), self.assertRaises(ValueError):
                 self.open(file)
 
 
-class BookTests(unittest.TestCase):
+class PageTests(unittest.TestCase):
     def test_links_to_programs_and_pictures_exist(self):
-        for page in BOOK.glob('*.md'):
+        for page in PAGES.glob('*.md'):
             text = page.read_text(encoding='utf-8')
             for path in re.findall(r'(?:https://esemnbun\.md)?/((?:downloads/developers|img/developers)/[\w.-]+)', text):
                 with self.subTest(page=page.name, path=path):

@@ -44,7 +44,7 @@ npm run serve
 | Export generator | `website/plugins/search-discovery.cjs` |
 | Download metadata | `website/src/data/release.json` |
 
-Each handbook page uses Markdown frontmatter with a title and description, a short explanation, concrete examples and source pointers. Relative `.md` links connect chapters. The dedicated developer sidebar keeps the learning path separate from end-user tasks. Docusaurus supports this with [multiple sidebars](https://docusaurus.io/docs/sidebar/multiple-sidebars).
+Each handbook page uses Markdown frontmatter with a title and description, a short explanation, concrete examples and source pointers. Relative `.md` links connect the pages. The dedicated developer sidebar keeps the learning path separate from end-user tasks. Docusaurus supports this with [multiple sidebars](https://docusaurus.io/docs/sidebar/multiple-sidebars).
 
 The pages under `website/docs/platforms/` are generated. Edit their sources and run `python3 scripts/docs/organize-user-guides.py`. The [authoring guide](https://github.com/xfreebird/smartcard/blob/main/docs/user-guide/README.md) explains the format.
 
@@ -69,7 +69,7 @@ Keep SVG titles/descriptions, meaningful Markdown alternative text, a full-size 
 
 Existing product references require real translations. The English developer handbook has a separate `englishDocuments` list. Its full text is exported in the English catalog, and every language's index links to the English developer entry. Localized HTML may show the English fallback; it is not advertised as a translated technical reference.
 
-Keep MCP examples consistent with `spec/mcp.md` and the desktop presets. Use fictional file names and never include a real token. Update the document list when adding a chapter. Avoid a second hand-maintained copy of the same protocol or release claims. The [agent page](agents.md) supplies a task/source/check map, not hidden instructions with authority over a user's task.
+Keep MCP examples consistent with `spec/mcp.md` and the desktop presets. Use fictional file names and never include a real token. Update the document list when adding a page. Avoid a second hand-maintained copy of the same protocol or release claims. The [agent page](agents.md) supplies a task/source/check map, not hidden instructions with authority over a user's task.
 
 ## Run the content verification batch
 

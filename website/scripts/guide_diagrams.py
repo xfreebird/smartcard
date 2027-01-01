@@ -1,4 +1,4 @@
-"""Diagrams of the developer book. Sequences come from src/data/protocols.json, which also drives the animations."""
+"""Diagrams of the developer pages. Sequences come from src/data/protocols.json, which also drives the animations."""
 
 import json
 from pathlib import Path
@@ -73,8 +73,8 @@ def sequence(name, data):
     svg(f"seq-{name}.svg", say(data["title"]), said, height, parts + body)
 
 
-def book_map():
-    parts = heading("The path through this book", "Every part ends with something that runs. Do not skip the tests to get to the card.")
+def build_steps():
+    parts = heading("Twelve steps to the whole system", "Every part ends with something that runs. Do not skip the tests to get to the card.")
     stages = [
         ("I  Understand", LILAC, [("1", "What we build", "the pieces and the rules"), ("2", "Talk to a card", "PC/SC, APDU, status words")]),
         ("II  Sign", SKY, [("3", "A protected session", "keys, counter, seal"), ("4", "Certificate, PIN, signature", "one attempt, one card"),
@@ -84,10 +84,10 @@ def book_map():
         ("IV  Keep it alive", SAND, [("10", "Prove it", "simulators and vectors"), ("11", "Ship it", "build, sign, release"), ("12", "Maintain it", "when the world changes")]),
     ]
     y = 104
-    for index, (name, fill, chapters) in enumerate(stages):
+    for index, (name, fill, steps) in enumerate(stages):
         parts += [rect(32, y, 936, 132, fill), text(52, y + 30, name, size=18, weight=700)]
-        width = (936 - 40 - 14 * (len(chapters) - 1)) / len(chapters)
-        for position, (number, title, detail) in enumerate(chapters):
+        width = (936 - 40 - 14 * (len(steps) - 1)) / len(steps)
+        for position, (number, title, detail) in enumerate(steps):
             x = 52 + position * (width + 14)
             names = wrap(title, width - 60, 16)
             parts += [rect(x, y + 46, width, 70, WHITE), f'<circle cx="{x + 24}" cy="{y + 81}" r="15" fill="{BLUE}"/>',
@@ -97,7 +97,7 @@ def book_map():
         if index < 3:
             parts.append(arrow(500, y + 133, 500, y + 157))
         y += 160
-    svg("book-map.svg", "The twelve chapters of the developer book",
+    svg("build-steps.svg", "Twelve steps to build eSemnBun by hand",
         "Four parts. Understand: what we build, talk to a card. Sign: a protected session, certificate, PIN and signature, a signed PDF, "
         "signed XML and checking. Connect: websites, tokens, NFC and phones, apps, scripts and agents. Keep it alive: prove it, ship it, maintain it.",
         y - 4, parts)
@@ -162,7 +162,7 @@ def apdu():
 
 
 def key_ladder():
-    parts = heading("From files on the card to session keys", "Chapter 3. All arrows are computed on your side; the card does the same on its side.")
+    parts = heading("From files on the card to session keys", "Step 3. All arrows are computed on your side; the card does the same on its side.")
     parts += [box(32, 104, 220, 78, "Seed", "file D004, 16 bytes", SKY), box(272, 104, 220, 78, "Serial number", "file D003, 16 of 18 bytes", SKY),
               box(512, 104, 220, 78, "Class key", "shared by all cards", SAND), box(752, 104, 216, 78, "Constant", "00000002 or 00000003", GREY)]
     for x in (142, 382, 622, 860):
@@ -182,7 +182,7 @@ def key_ladder():
 
 
 def secure_message():
-    parts = heading("A protected command, byte by byte", "The worked example of chapter 3: SELECT master file, first message, made-up keys.")
+    parts = heading("A protected command, byte by byte", "The worked example of step 3: SELECT master file, first message, made-up keys.")
 
     def row(y, items, *, left=32):
         x = left
@@ -422,8 +422,8 @@ def network_map():
         "A paired phone gets the hash and document names over encrypted Bluetooth. The app does not send the document, the PIN or usage statistics, and the private key stays on the card.", 668, parts)
 
 
-def book():
+def draw_all():
     for name, data in json.loads(PROTOCOLS.read_text(encoding="utf-8")).items():
         sequence(name, data)
-    for draw in (book_map, components, apdu, key_ladder, secure_message, pdf_layout, trees, driver_choice, outcomes, boundaries, evidence, maintenance, mcp_paths, network_map):
+    for draw in (build_steps, components, apdu, key_ladder, secure_message, pdf_layout, trees, driver_choice, outcomes, boundaries, evidence, maintenance, mcp_paths, network_map):
         draw()

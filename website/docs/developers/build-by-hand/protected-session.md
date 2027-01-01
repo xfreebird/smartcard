@@ -10,7 +10,7 @@ import ProtocolPlayer from '@site/src/components/ProtocolPlayer';
 
 **Goal:** both sides prove that they know a secret. After that, everything between your code and the chip is encrypted and sealed.
 
-This is the hardest chapter. When it works, the rest is mostly careful reading.
+This is the hardest step. When it works, the rest is mostly careful reading.
 
 ## Why the card insists
 

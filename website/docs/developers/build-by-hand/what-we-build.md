@@ -1,6 +1,6 @@
 ---
 title: "1. What we build"
-description: The whole system on one page, the rules that never change, what you need to start, and the path through the developer book.
+description: The whole system on one page, the rules that never change, what you need to start, and the order of the twelve steps.
 sidebar_label: 1. What we build
 ---
 
@@ -8,11 +8,11 @@ import ProtocolPlayer from '@site/src/components/ProtocolPlayer';
 
 # 1. What we build
 
-This book shows how one developer could build eSemnBun by hand, and how to keep it working for years. It starts with a card in a reader and ends with apps in five stores.
+These pages show how one developer could build eSemnBun by hand, and how to keep it working for years. They start with a card in a reader and end with apps in five stores.
 
 You do not need to know smart cards. You need one programming language, some patience with bytes, and the habit of testing before you touch a real card.
 
-![The twelve chapters in four parts: understand, sign, connect, keep it alive.](/img/developers/book-map.svg)
+![Twelve steps in four parts: understand, sign, connect, keep it alive.](/img/developers/build-steps.svg)
 
 ## The problem in one minute
 
@@ -39,7 +39,7 @@ Three things in this picture matter more than the rest:
 
 ## One signature from start to finish
 
-Press play, or step through at your own speed. You will build every step of this in the next chapters.
+Press play, or step through at your own speed. You will build all of this in the next steps.
 
 <ProtocolPlayer name="sign" />
 
@@ -59,21 +59,21 @@ Write these down before the first line of code. A mistake here costs a person a 
 
 | Thing | For |
 | --- | --- |
-| A computer with macOS, Linux or Windows | Everything until chapter 8 |
-| Python 3 with `cryptography` and `pyscard` | The small examples in this book |
-| A PC/SC card reader | Chapter 2 and later. The project's own tests used a bit4id miniLector EVO |
+| A computer with macOS, Linux or Windows | Everything until step 8 |
+| Python 3 with `cryptography` and `pyscard` | The small examples on these pages |
+| A PC/SC card reader | Step 2 and later. The project's own tests used a bit4id miniLector EVO |
 | Your own card | Reading only, until your simulator passes every test |
 | Swift, Kotlin or C# | The real thing. Pick one first and port later |
 
 :::warning Your card is not a test tool
-Reading the card without a PIN is harmless. Failed authentications and wrong PINs are not: the chip counts them. Write a simulated card first (chapter 10). Use the real one only for code that already passes.
+Reading the card without a PIN is harmless. Failed authentications and wrong PINs are not: the chip counts them. Write a simulated card first (step 10). Use the real one only for code that already passes.
 :::
 
-## What this book leaves out
+## What these pages leave out
 
-The handbook explains the methods with keys that we made up. It does not print the card vendor's class key, real serial numbers, or recordings of real sessions. Chapter 12 explains how such facts were found, and how you find them again when something changes.
+The pages explain the methods with keys that we made up. They do not print the card vendor's class key, real serial numbers, or recordings of real sessions. Step 12 explains how such facts were found, and how you find them again when something changes.
 
-## How to read the source next to the book
+## How to read the source next to these pages
 
 | Folder | What is inside |
 | --- | --- |
@@ -83,6 +83,6 @@ The handbook explains the methods with keys that we made up. It does not print t
 | `apple`, `android/app`, `windows/src`, `linux` | The apps around the cores |
 | `docs` | Notes with every detail, including mistakes |
 
-Each chapter ends with **In the repository**, a short list of the files that do the same thing for real.
+Each page ends with **In the repository**, a short list of the files that do the same thing for real.
 
 **Next:** [2. Talk to a card](talk-to-a-card.md)
