@@ -82,7 +82,7 @@ interface SigningService {
     fun ePassUserPINLimit(reader: String, expectedCertificate: ByteArray): TokenPinRetries =
         throw CardError.Format("ePass2003 PIN status is unavailable")
 
-    /** Evidence-gated availability of the native ePass2003 COS 40 08 18 user-PIN change. */
+    /** Evidence-gated availability of the native ePass2003 user-PIN change (COS 40 08 18 and 40 30 18). */
     fun ePassPINChangeCapability(): TokenPinChangeCapability {
         val accepted = TokenPinChangeAcceptance.acceptedPlatforms.contains(TokenPinChangeAcceptance.currentPlatform)
         if (TokenPinChangeAcceptance.ownerValidating && accepted) return TokenPinChangeCapability(emptyList(), true)

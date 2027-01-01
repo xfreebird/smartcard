@@ -348,7 +348,7 @@ AID's SW there), the SELECT EF 0001 SW is unchecked, and a response without tag 
   T=0 default**: header-only commands "work", S/R blocks get an empty reply and every T=1 I-block gets `bError 0xFB`.
   Character-level readers are still refused.
 - Insert card → automatic PIN-less certificate read → holder name: **done 2026-10-25** (mutual authentication and the
-  1799-byte certificate over T=1, "Card ready"). Not yet: PIN + signature (WTX, long responses), PPS to a faster Fi/Di
+  1799-byte certificate over T=1, "Card ready"). The owner confirmed on 2027-01-01 that the eID in a reader was tested on Android. Not yet: PPS to a faster Fi/Di
   (now 9600 bps, so a certificate read takes a few seconds).
 - Two readers on a USB-C hub: both cards in the wallet, the selected one signs; swap a card while the PIN sheet is
   open → `CardChanged`, no PIN sent; remove + re-insert within the 1 s poll is not detected (TODO(AND-02) interrupt endpoint).

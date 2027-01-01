@@ -591,6 +591,47 @@
       ]
     },
     {
+      "id": "epass-tdea-same-rules",
+      "base": "epass",
+      "patch": {
+        "target.profile": "epass2003-cos403018"
+      },
+      "expectedIssues": []
+    },
+    {
+      "id": "epass-tdea-does-not-inherit-idprime-padding",
+      "base": "epass",
+      "patch": {
+        "target.profile": "epass2003-cos403018",
+        "policy.storedLength": 16
+      },
+      "expectedIssues": [
+        "invalidPolicy"
+      ]
+    },
+    {
+      "id": "epass-tdea-must-copy-authoritative-maximum",
+      "base": "epass",
+      "patch": {
+        "target.profile": "epass2003-cos403018",
+        "evidence.maximumPreservation": "methodContract"
+      },
+      "expectedIssues": [
+        "maximumPreservationUnproven"
+      ]
+    },
+    {
+      "id": "epass-tdea-mode-not-applicable",
+      "base": "epass",
+      "patch": {
+        "target.profile": "epass2003-cos403018",
+        "mode": "unknown"
+      },
+      "expectedIssues": [
+        "modeScopeUnproven"
+      ]
+    },
+    {
       "id": "scope-evidence-required",
       "base": "epass",
       "patch": {

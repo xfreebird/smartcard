@@ -2,7 +2,7 @@
 import XCTest
 @testable import MoldSignKit
 
-/// Native ePass2003 COS 40 08 18 user-PIN change adapter (TOK-18). Synthetic card only:
+/// Native ePass2003 user-PIN change adapter, COS 40 08 18 and 40 30 18 (TOK-18, TOK-23). Synthetic card only:
 /// wrong PINs, loss and interruption are never performed on hardware (spec/token-pin-change.md).
 final class EPass2003PINChangeTests: XCTestCase {
     private let evidence = TokenPINChangeEvidence(
@@ -234,17 +234,64 @@ final class EPass2003PINChangeTests: XCTestCase {
         XCTAssertEqual(token.probeReads, 0, "The unproven probe is never sent in production")
         XCTAssertEqual(token.pinAttempts, 0)
         XCTAssertEqual(token.changeAttempts, 0)
+        // With no evidence passed, each model uses its own record. Neither passes the gate.
+        for cipher in [EPass2003Cipher.aes128, .tdea] {
+            let (token, card, cert) = try fixture(cipher: cipher)
+            XCTAssertThrowsError(try card.changeUserPIN(
+                current: currentPIN, new: newPIN, confirmation: newPIN, reader: token.readerName,
+                insertion: "fixture-insertion", expectedCertificate: cert, holderConsent: true)) {
+                XCTAssertEqual($0 as? TokenPINChangeStop,
+                               .preparation([.policyEvidenceMissing, .retryMetadataUnsafe, .retryBudgetUnsafe]))
+            }
+            XCTAssertEqual(token.probeReads + token.pinAttempts + token.changeAttempts, 0)
+        }
         let capability = SigningService().ePassPINChangeCapability()
         XCTAssertFalse(capability.isAvailable)
         XCTAssertEqual(capability.reason, TokenPINChangeIssue.policyEvidenceMissing.rawValue)
     }
 
-    func testTDEAProfileIsRefused() throws {
+    func testTDEAProfileSendsTheSameSingleChange() throws {
         let (token, card, cert) = try fixture(cipher: .tdea)
-        XCTAssertThrowsError(try change(card, token, cert: cert)) {
+        token.expectedChangePayload = expectedPayload
+        let outcome = try change(card, token, cert: cert)
+        XCTAssertEqual(outcome.result.kind, .changed)
+        XCTAssertEqual(outcome.affectedAccounts, [account(cert)])
+        XCTAssertEqual(token.changeCommands, [expectedPayload])
+        XCTAssertEqual([token.probeReads, token.pinAttempts, token.changeAttempts, token.mutations], [1, 1, 1, 1])
+        XCTAssertTrue(token.disconnected)
+    }
+
+    func testTDEAProfileStopsAndNeverRepeats() throws {
+        let (wrong, wrongCard, cert) = try fixture(cipher: .tdea)
+        wrong.wrongPINStatus = 0x6300
+        XCTAssertEqual(try change(wrongCard, wrong, cert: cert, current: "Wrong-99!").result.kind, .wrongCurrent)
+        XCTAssertEqual([wrong.pinAttempts, wrong.changeAttempts], [1, 0])
+        let (lost, lostCard, _) = try fixture(cipher: .tdea)
+        lost.loseChangeAfterMutation = true
+        XCTAssertEqual(try change(lostCard, lost, cert: cert).result.kind, .changeOutcomeUnknown)
+        XCTAssertEqual(lost.changeAttempts, 1)
+        // A model that answers the status question differently, or has no limit file, never gets the PIN.
+        let (refused, refusedCard, _) = try fixture(cipher: .tdea)
+        refused.probeReplySW = 0x6985
+        XCTAssertThrowsError(try change(refusedCard, refused, cert: cert)) {
+            XCTAssertEqual($0 as? TokenPINChangeStop, .statusUnknown)
+        }
+        let (missing, missingCard, _) = try fixture(cipher: .tdea) { $0.files[0x9F00] = nil }
+        XCTAssertThrowsError(try change(missingCard, missing, cert: cert))
+        XCTAssertEqual([refused.pinAttempts, refused.changeAttempts, missing.pinAttempts, missing.changeAttempts], [0, 0, 0, 0])
+    }
+
+    func testATokenSwappedForTheOtherModelStopsBeforeAnySecret() throws {
+        let (token, card, cert) = try fixture(cipher: .tdea)
+        XCTAssertThrowsError(try change(card, token, cert: cert) {
+            if $0 == .readingStatus { token.atr = EPass2003Channel.atr }
+        }) { XCTAssertEqual($0 as? TokenPINChangeStop, .cardChanged) }
+        XCTAssertEqual([token.pinAttempts, token.changeAttempts], [0, 0])
+        let (unknown, unknownCard, _) = try fixture()
+        unknown.atr = Data([0x3B, 0])
+        XCTAssertThrowsError(try change(unknownCard, unknown, cert: cert)) {
             XCTAssertEqual($0 as? TokenPINChangeStop, .unsupportedProfile)
         }
-        XCTAssertEqual(token.changeAttempts, 0)
     }
 
     func testMaximumIsReadFromTheCardAndEchoed() throws {

@@ -60,7 +60,7 @@ A recording of a real session contains names, certificates and material that oth
 | Every three months | Try the beta versions of the systems. Check that a build from an empty computer still works |
 | Every year | Renew the Apple membership, certificates and profiles. Raise the Android target version |
 | With an alarm, months before | End date of the `localhost.cts.md` certificate, of code signing certificates, and of the built-in chain certificates |
-| Before every release | The five rules of chapter 1. Has somebody added a retry? |
+| Before every release | The five rules of step 1. Has somebody added a retry? |
 
 ## Decide what not to support
 

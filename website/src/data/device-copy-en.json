@@ -100,13 +100,14 @@
     "evidence": {
       "title": "What we tried on real devices",
       "points": [
-        "eID in the bit4id miniLector POCKET EVO: signing was tried on Mac, Windows 11, Linux and iPhone.",
+        "eID in the bit4id miniLector POCKET EVO: signing was tried on Mac, Windows 7, Windows 11, Linux, iPhone and Android.",
         "eID over NFC: tried on an iPhone 11 Pro and an Android 14 phone. iPads have no NFC for cards.",
         "ePass2003 40 08 18: signed PDFs on Mac, Windows 7 and newer, Linux, iPhone and Android. MPass login was tried on Mac, Windows 7, iPhone and Android.",
         "ePass2003 40 30 18: signed a PDF and logged in to MPass on Mac. Elsewhere we used a simulated token.",
         "SafeNet Fusion IDPrime 940: signed PDFs on Mac, Windows 7 and newer, Linux, iPhone and Android. MPass login was confirmed on real devices on 30 December 2026.",
+        "Phone as the card reader of a computer: tried with Mac, Windows 7, Windows 11 and Linux.",
         "PIN change: confirmed with ePass2003 and SafeNet on 30 December 2026.",
-        "Not tried on real devices: IDPrime 930 and 930 Plus, eToken 5110, CryptoMate64. A phone as the reader was tried with Mac and Linux only.",
+        "Not tried on real devices: IDPrime 930 and 930 Plus, eToken 5110, CryptoMate64.",
         "Tokens change. A trial with one token does not prove that every token of that name works."
       ]
     },
@@ -282,6 +283,8 @@
     "safenet": "eSemnBun + SafeNet program",
     "acs": "eSemnBun + ACS program",
     "adapter": "eSemnBun + special Bluetooth adapter",
+    "phone": "Through your phone, over Bluetooth",
+    "phoneAdapter": "Through your phone + special Bluetooth adapter",
     "iphone": "iPhone: eSemnBun only. iPad: no",
     "yes": "Yes",
     "impossible": "Not possible",

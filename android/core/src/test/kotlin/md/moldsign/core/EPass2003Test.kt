@@ -32,8 +32,8 @@ class EPass2003Test {
     }
 
     @Test fun userPinLimitReportsOnlyThePublicMaximumAndConsumesTheSession() {
-        for (maximum in listOf(1, 7, 15)) for (other in listOf(0, 1, 255)) {
-            val token = SimulatedEPass2003().apply { files[0x9F00] = bytesOf(maximum, other) }
+        for (cipher in EPass2003Cipher.entries) for (maximum in listOf(1, 7, 15)) for (other in listOf(0, 1, 255)) {
+            val token = SimulatedEPass2003(cipher = cipher).apply { files[0x9F00] = bytesOf(maximum, other) }
             val card = EPass2003Card(local(token), issuer)
             val before = token.calls
             val status = card.readUserPINLimit(token.readerName, der)
@@ -56,9 +56,8 @@ class EPass2003Test {
     }
 
     @Test fun userPinLimitRejectsAnyMismatchedTargetBeforeReadingMetadata() {
-        for (mismatch in listOf("reader", "empty-reader", "remote", "certificate", "profile", "changed-atr", "disabled")) {
-            val token = SimulatedEPass2003(cipher = if (mismatch == "profile") EPass2003Cipher.TDEA else EPass2003Cipher.AES128)
-                .apply { files[0x9F00] = bytesOf(7, 1) }
+        for (mismatch in listOf("reader", "empty-reader", "remote", "certificate", "changed-atr", "disabled")) {
+            val token = SimulatedEPass2003().apply { files[0x9F00] = bytesOf(7, 1) }
             val transport: ApduTransport = if (mismatch == "remote") token else local(token)
             val card = EPass2003Card(transport, issuer)
             if (mismatch == "changed-atr") token.atr = token.atr.changed(12)
@@ -158,6 +157,7 @@ class EPass2003Test {
         assertTrue(login.all { it == '\u0000' })
         check("mse", "0C2241B8", "8001848102A020".decodeHex(), null, empty)
         check("pso", "0C2A8086", EPass2003Card.signatureBlock(info), 0, ByteArray(256) { it.toByte() })
+        check("pinChange", "8CE50401", bytesOf(0x77) + EPass2003Crypto.pinHash("12345678".toCharArray()), null, empty)
     }
 
     @Test fun tdeaReadsPublicMetadataSignsOnceAndDoesNotRetryFailures() {

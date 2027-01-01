@@ -91,6 +91,8 @@ class MdTrustServices(
             // the TSA answers 301 to a path without its trailing slash: callers pass the exact URL, never follow
             connection.instanceFollowRedirects = false
             connection.setRequestProperty("Accept", "*/*")
+            // Android's default names the phone model and the Android version, and this is plain HTTP.
+            connection.setRequestProperty("User-Agent", USER_AGENT)
             contentType?.let { connection.setRequestProperty("Content-Type", it) }
             if (body != null) {
                 connection.doOutput = true
@@ -108,6 +110,8 @@ class MdTrustServices(
     companion object {
         const val TSA_URL = "http://tsp.pki.gov.md/moldsign2/"
         const val OCSP_URL = "http://mdqsign.ocsp.pki.md"
+        /** What the Apple and Linux apps send. */
+        private const val USER_AGENT = "MoldSign"
         private const val MIN_OCSP_RESPONSE = 100
         private val TRANSIENT_STATUSES = setOf(502, 503, 504)
     }

@@ -5,17 +5,18 @@ an attached reader, the person in front of the app, one attempt, no retry.
 
 ## Where it is offered
 
-| | eID | ePass2003 COS `40 08 18` | IDPrime 940, user PIN |
+| | eID | ePass2003 COS `40 08 18` and `40 30 18` | IDPrime 940, user PIN |
 |---|---|---|---|
 | Apps and CLI, attached reader | yes | yes | yes |
 | New PIN | exactly 8 digits | 8 to 16 digits | 8 to 16 digits |
 | Current PIN | exactly 8 characters | 4 to 16 printable characters | 4 to 16 digits |
 
 It is deliberately **not** offered over NFC, through the phone connection, by the browser bridge, MCP, Shortcuts or the unattended service.
-Not offered either: the ePass2003 COS `40 30 18` model, the IDPrime signature PIN, the 930 profiles, installed clients, and unblocking with the PUK.
+Not offered either: the IDPrime signature PIN, the 930 profiles, installed clients, and unblocking with the PUK.
 
 **State of testing.** The eID change was accepted on a real card by the owner. The owner also confirmed real PIN changes on an
-ePass2003 and a SafeNet token on all platforms on 30 December 2026. The automated tests use simulators. The token changes are switched on by an owner override for validation (`TokenPINChangeAcceptance.ownerValidating`, the same name in Kotlin and C#).
+ePass2003 and a SafeNet token on all platforms on 30 December 2026. That ePass2003 was COS `40 08 18`; a change on COS `40 30 18` has run on simulated tokens only
+([details](../epass2003.md#pin-change-on-cos-40-30-18)). The automated tests use simulators. The token changes are switched on by an owner override for validation (`TokenPINChangeAcceptance.ownerValidating`, the same name in Kotlin and C#).
 What is still unknown about the issuer's PIN rules is listed in [token PIN change](../../spec/token-pin-change.md).
 
 ## eID: three PINs in order

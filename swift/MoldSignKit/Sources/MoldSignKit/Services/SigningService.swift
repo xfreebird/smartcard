@@ -837,7 +837,7 @@ public final class SigningService: @unchecked Sendable {
         try ePass2003UserPINLimit(reader: reader, expectedCertificate: expectedCertificate)
     }
 
-    /// Evidence-gated availability of the native ePass2003 COS 40 08 18 user-PIN change.
+    /// Evidence-gated availability of the native ePass2003 user-PIN change (COS 40 08 18 and 40 30 18).
     /// Unavailable until the issuer policy and the non-consuming status probe are
     /// evidenced and the owner has physically accepted the native change on this platform.
     public func ePassPINChangeCapability() -> TokenPINChangeCapability {

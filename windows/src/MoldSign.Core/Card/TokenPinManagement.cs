@@ -122,6 +122,18 @@ public static class TokenPinChangeEvidenceRegistry
         ModeIndependentMethod: null);
 
     /// <summary>
+    /// COS 40 30 18. OpenSC 0.27.1 sends the same change through its TDEA channel; there is no vendor
+    /// capture and no owner change on this model yet.
+    /// </summary>
+    public const string EPassTdeaReview = "docs/epass2003.md#pin-change-on-cos-40-30-18";
+
+    public static TokenPinChangeEvidence EPass2003TdeaUser { get; } = EPass2003User with
+    {
+        MethodId = EPassTdeaReview,
+        StatusId = EPassTdeaReview,
+    };
+
+    /// <summary>
     /// Conservative envelope: current keeps the signing rule (4–16 printable ASCII); new follows
     /// the application's 8–16 digit proposal. No fixed stored length.
     /// </summary>
@@ -191,7 +203,7 @@ public sealed record TokenPinChangeOutcome(TokenPinChangeResult Result, IReadOnl
 /// <summary>Progress steps of a native user-PIN change.</summary>
 public enum TokenPinChangeStep { CheckingCard, ReadingStatus, Changing, Done }
 
-public enum TokenPinChangeProfile { EPass400818, Md940, Unsupported }
+public enum TokenPinChangeProfile { EPass400818, EPass403018, Md940, Unsupported }
 public enum TokenPinChangeRole { User, Signature, Administrator, Unknown }
 public enum TokenPinChangeTransport { LocalReader, Nfc, Phone, Bridge, Mcp, Unattended, Shortcut }
 public enum TokenPinLinkMode { NotApplicable, Unlinked, Linked, Unknown }
@@ -297,7 +309,8 @@ public static class TokenPinChangeContract
         TokenPinRetries retries, TokenPinChangeEvidence evidence, TokenPinLinkMode mode, TokenPinAffectedScope scope)
     {
         var issues = new List<TokenPinChangeIssue>();
-        if (target.Profile is not (TokenPinChangeProfile.EPass400818 or TokenPinChangeProfile.Md940)) issues.Add(TokenPinChangeIssue.UnsupportedProfile);
+        var ePass = target.Profile is TokenPinChangeProfile.EPass400818 or TokenPinChangeProfile.EPass403018;
+        if (target.Profile is not (TokenPinChangeProfile.EPass400818 or TokenPinChangeProfile.EPass403018 or TokenPinChangeProfile.Md940)) issues.Add(TokenPinChangeIssue.UnsupportedProfile);
         if (target.Role != TokenPinChangeRole.User) issues.Add(TokenPinChangeIssue.RoleNotUser);
         if (target.Transport != TokenPinChangeTransport.LocalReader) issues.Add(TokenPinChangeIssue.TransportNotLocal);
         if (!Present(target.Reader) || !Present(target.Insertion) || !Digest(target.CertificateSha256) || !Present(target.KeyBinding)) issues.Add(TokenPinChangeIssue.IdentityUnbound);
@@ -305,7 +318,7 @@ public static class TokenPinChangeContract
             policy.CurrentMinimum >= 4 && policy.CurrentMaximum <= 16 &&
             policy.NewMinimum >= 4 && policy.NewMaximum <= 16 && (target.Profile != TokenPinChangeProfile.Md940 ||
             (policy.CurrentAlphabet == TokenPinAlphabet.Digits && policy.NewAlphabet == TokenPinAlphabet.Digits && policy.StoredLength == 16)) &&
-            (target.Profile != TokenPinChangeProfile.EPass400818 || policy.StoredLength == 0);
+            (!ePass || policy.StoredLength == 0);
         if (!profilePolicy) issues.Add(TokenPinChangeIssue.InvalidPolicy);
         if (!Present(evidence.PolicyId)) issues.Add(TokenPinChangeIssue.PolicyEvidenceMissing);
         if (!Present(evidence.MethodId)) issues.Add(TokenPinChangeIssue.MethodEvidenceMissing);
@@ -313,13 +326,13 @@ public static class TokenPinChangeContract
         if (!retries.HasExactRemaining || (retries.Value ?? 0) < 2 || retries.Low) issues.Add(TokenPinChangeIssue.RetryBudgetUnsafe);
         if (evidence.MaximumPreservation is not (TokenPinMaximumPreservation.MethodContract or TokenPinMaximumPreservation.AuthoritativeMaximum) ||
             (evidence.MaximumPreservation == TokenPinMaximumPreservation.AuthoritativeMaximum && retries.Maximum is null) ||
-            (target.Profile == TokenPinChangeProfile.EPass400818 && evidence.MaximumPreservation != TokenPinMaximumPreservation.AuthoritativeMaximum)) issues.Add(TokenPinChangeIssue.MaximumPreservationUnproven);
+            (ePass && evidence.MaximumPreservation != TokenPinMaximumPreservation.AuthoritativeMaximum)) issues.Add(TokenPinChangeIssue.MaximumPreservationUnproven);
         var independent = evidence.ModeIndependentMethod is { } method && method.MethodId == evidence.MethodId &&
             Present(method.MethodId) && Present(method.EvidenceId) && method.AffectsOnlyUser && method.PreservesModeAndPolicies;
         if ((target.Profile == TokenPinChangeProfile.Md940 && !(mode == TokenPinLinkMode.Unlinked ||
             (mode is TokenPinLinkMode.Linked or TokenPinLinkMode.Unknown && independent))) ||
-            (target.Profile == TokenPinChangeProfile.EPass400818 && mode != TokenPinLinkMode.NotApplicable)) issues.Add(TokenPinChangeIssue.ModeScopeUnproven);
-        var family = target.Profile == TokenPinChangeProfile.EPass400818 ? "epass2003" : "idprime";
+            (ePass && mode != TokenPinLinkMode.NotApplicable)) issues.Add(TokenPinChangeIssue.ModeScopeUnproven);
+        var family = ePass ? "epass2003" : "idprime";
         var exact = scope.Kind == TokenPinScopeKind.ExactDeviceRole && Present(target.DeviceBinding) &&
             scope.DeviceBinding == target.DeviceBinding && scope.AccountIds.All(a => Account(a, family, "user"));
         var broader = scope.Kind == TokenPinScopeKind.ConsentedBroader && scope.BroaderInvalidationConsented && scope.AccountIds.All(a => Account(a));

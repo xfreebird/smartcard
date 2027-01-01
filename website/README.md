@@ -3,12 +3,12 @@
 ## Developer handbook
 
 The public developer entry is `/docs/developers/overview/`, with a separate sidebar and navbar link.
-Its English chapters cover architecture, card/reader bytes, formats/bridge, native design systems,
+Its English pages cover architecture, card/reader bytes, formats/bridge, native design systems,
 builds, automated tests, release operations, website publishing, an agent reference and glossary.
 Edit `docs/developers/` directly. The English handbook falls back in other HTML locales; it is not a
 translated technical reference. Keep the English language notice in its overview and localized navigation.
 
-The book in `docs/developers/book/` tells how one developer builds and maintains the project by hand.
+The pages in `docs/developers/build-by-hand/` tell how one developer builds and maintains the project by hand.
 `src/data/protocols.json` is the only source of its animations (`<ProtocolPlayer name="…"/>`), of the static
 sequence diagrams and of the steps in the text catalog. `src/data/agent-clients.json` feeds the agent
 configurator and both agent ZIP files. After a change run
@@ -180,7 +180,7 @@ The `search-discovery` plugin generates these files at `/`, `/ro/` and `/ru/`.
 - `llms.txt` indexes the Markdown and HTML links.
 - `llms-full.txt` combines the selected public guides.
 - `discovery.json` lists the guides, the desktop app's local Streamable HTTP address, its tools and the approval policy. The website hosts no MCP service.
-- `markdown/<document-id>.md` exports each translated product reference and English developer chapter listed in `src/data/search-discovery.json`.
+- `markdown/<document-id>.md` exports each translated product reference and English developer page listed in `src/data/search-discovery.json`.
 
 These representations come from the same documentation sources and Docusaurus metadata. Generation fails if a selected product translation is missing; the separate English developer list is exported only in English. All language indexes link to the English developer entry. Markdown links resolve to public URLs; platform exports include their task links. HTML advertises the index and JSON catalog, and selected references advertise their Markdown alternative. Do not maintain a second set of product claims in these files. They are conveniences for tools that use them; Google does not use `llms.txt` as a ranking signal.
 

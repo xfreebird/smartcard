@@ -83,6 +83,19 @@ object TokenPinChangeEvidenceRegistry {
         maximumPreservation = TokenPinMaximumPreservation.AUTHORITATIVE_MAXIMUM,
         modeIndependentMethod = null)
 
+    /**
+     * COS 40 30 18. OpenSC 0.27.1 sends the same change through its TDEA channel; there is no vendor
+     * capture and no owner change on this model yet.
+     */
+    const val ePassTdeaReview = "docs/epass2003.md#pin-change-on-cos-40-30-18"
+    val ePass2003TdeaUser = TokenPinChangeEvidence(
+        policyID = "",
+        methodID = ePassTdeaReview,
+        statusID = ePassTdeaReview,
+        nonConsumingStatus = false,
+        maximumPreservation = TokenPinMaximumPreservation.AUTHORITATIVE_MAXIMUM,
+        modeIndependentMethod = null)
+
     /** Conservative envelope: current keeps the signing rule (4–16 printable ASCII); new is 8–16 digits. */
     val ePass2003UserPolicy = TokenPinPolicy(
         currentMinimum = 4, currentMaximum = 16, newMinimum = 8, newMaximum = 16,
@@ -115,7 +128,11 @@ sealed class TokenPinChangeStop(message: String) : Exception(message) {
 class TokenPinChangeOutcome(val result: TokenPinChangeResult, val affectedAccounts: Set<String>)
 
 enum class TokenPinChangeStep { CHECKING_CARD, READING_STATUS, CHANGING, DONE }
-enum class TokenPinChangeProfile(val id: String) { EPASS400818("epass2003-cos400818"), MD940("idprime-md940"), UNSUPPORTED("unsupported") }
+enum class TokenPinChangeProfile(val id: String) {
+    EPASS400818("epass2003-cos400818"), EPASS403018("epass2003-cos403018"), MD940("idprime-md940"), UNSUPPORTED("unsupported");
+
+    val isEPass2003 get() = this == EPASS400818 || this == EPASS403018
+}
 enum class TokenPinChangeRole(val id: String) { USER("user"), SIGNATURE("signature"), ADMINISTRATOR("administrator"), UNKNOWN("unknown") }
 enum class TokenPinChangeTransport(val id: String) { LOCAL_READER("localReader"), NFC("nfc"), PHONE("phone"), BRIDGE("bridge"), MCP("mcp"), UNATTENDED("unattended"), SHORTCUT("shortcut") }
 enum class TokenPinLinkMode(val id: String) { NOT_APPLICABLE("notApplicable"), UNLINKED("unlinked"), LINKED("linked"), UNKNOWN("unknown") }
@@ -207,7 +224,7 @@ object TokenPinChangeContract {
             policy.currentMinimum >= 4 && policy.currentMaximum <= 16 &&
             policy.newMinimum >= 4 && policy.newMaximum <= 16 && (target.profile != TokenPinChangeProfile.MD940 ||
             (policy.currentAlphabet == TokenPinAlphabet.DIGITS && policy.newAlphabet == TokenPinAlphabet.DIGITS && policy.storedLength == 16)) &&
-            (target.profile != TokenPinChangeProfile.EPASS400818 || policy.storedLength == 0)
+            (!target.profile.isEPass2003 || policy.storedLength == 0)
         if (!profilePolicy) issues += TokenPinChangeIssue.INVALID_POLICY
         if (evidence.policyID.isBlank()) issues += TokenPinChangeIssue.POLICY_EVIDENCE_MISSING
         if (evidence.methodID.isBlank()) issues += TokenPinChangeIssue.METHOD_EVIDENCE_MISSING
@@ -215,13 +232,13 @@ object TokenPinChangeContract {
         if (!retries.hasExactRemaining || (retries.value ?: 0) < 2 || retries.low) issues += TokenPinChangeIssue.RETRY_BUDGET_UNSAFE
         if (evidence.maximumPreservation == TokenPinMaximumPreservation.UNKNOWN ||
             (evidence.maximumPreservation == TokenPinMaximumPreservation.AUTHORITATIVE_MAXIMUM && retries.maximum == null) ||
-            (target.profile == TokenPinChangeProfile.EPASS400818 && evidence.maximumPreservation != TokenPinMaximumPreservation.AUTHORITATIVE_MAXIMUM)) issues += TokenPinChangeIssue.MAXIMUM_PRESERVATION_UNPROVEN
+            (target.profile.isEPass2003 && evidence.maximumPreservation != TokenPinMaximumPreservation.AUTHORITATIVE_MAXIMUM)) issues += TokenPinChangeIssue.MAXIMUM_PRESERVATION_UNPROVEN
         val independent = evidence.modeIndependentMethod?.let { it.methodID == evidence.methodID && it.methodID.isNotBlank() &&
             it.evidenceID.isNotBlank() && it.affectsOnlyUser && it.preservesModeAndPolicies } ?: false
         if ((target.profile == TokenPinChangeProfile.MD940 && (mode == TokenPinLinkMode.NOT_APPLICABLE ||
             (mode != TokenPinLinkMode.UNLINKED && !independent))) ||
-            (target.profile == TokenPinChangeProfile.EPASS400818 && mode != TokenPinLinkMode.NOT_APPLICABLE)) issues += TokenPinChangeIssue.MODE_SCOPE_UNPROVEN
-        val family = if (target.profile == TokenPinChangeProfile.EPASS400818) "epass2003" else "idprime"
+            (target.profile.isEPass2003 && mode != TokenPinLinkMode.NOT_APPLICABLE)) issues += TokenPinChangeIssue.MODE_SCOPE_UNPROVEN
+        val family = if (target.profile.isEPass2003) "epass2003" else "idprime"
         val exact = scope.kind == TokenPinScopeKind.EXACT_DEVICE_ROLE && target.deviceBinding.isNotBlank() &&
             scope.deviceBinding == target.deviceBinding && scope.accountIDs.all { account(it, family, "user") }
         val broader = scope.kind == TokenPinScopeKind.CONSENTED_BROADER && scope.broaderInvalidationConsented && scope.accountIDs.all { account(it) }

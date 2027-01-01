@@ -4,6 +4,7 @@ import com.sun.net.httpserver.HttpServer
 import org.junit.After
 import org.junit.Assert.assertArrayEquals
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertThrows
 import org.junit.Assert.fail
 import org.junit.Test
 import java.net.InetSocketAddress
@@ -12,8 +13,10 @@ import java.net.InetSocketAddress
 class MdTrustServicesTest {
     private val statuses = ArrayDeque<Pair<Int, ByteArray>>()
     private val requests = mutableListOf<Pair<String?, ByteArray>>()
+    private val userAgents = mutableListOf<List<String>?>()
     private val server = HttpServer.create(InetSocketAddress("127.0.0.1", 0), 0).apply {
         createContext("/") { exchange ->
+            userAgents += exchange.requestHeaders["User-Agent"]
             requests += exchange.requestHeaders.getFirst("Content-Type") to exchange.requestBody.readBytes()
             val (status, body) = statuses.removeFirstOrNull() ?: (500 to ByteArray(0))
             exchange.sendResponseHeaders(status, if (body.isEmpty()) -1 else body.size.toLong())
@@ -38,6 +41,21 @@ class MdTrustServicesTest {
         assertArrayEquals(response, answer)
         assertEquals("application/ocsp-request", requests.single().first)
         assertArrayEquals(Revocation.ocspRequest(TestCertificates.mdQSign, TestCertificates.mdTrustCa), requests.single().second)
+    }
+
+    /** Android's own value names the phone model and the Android version. */
+    @Test
+    fun everyRequestNamesOnlyTheProgram() {
+        statuses += 200 to response
+        statuses += 502 to ByteArray(0)
+        statuses += 200 to response
+        statuses += 400 to ByteArray(0)
+
+        trust.ocsp(TestCertificates.mdQSign, TestCertificates.mdTrustCa)
+        trust.fetchCrl(url)
+        assertThrows(CardError.Network::class.java) { trust.timestamp(ByteArray(32)) }
+
+        assertEquals(List(4) { listOf("MoldSign") }, userAgents)
     }
 
     @Test

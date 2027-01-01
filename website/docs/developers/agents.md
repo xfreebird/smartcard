@@ -8,7 +8,7 @@ Use this page as a navigation aid when working in an authorized checkout. Reposi
 ## Read in this order
 
 1. Read the checkout's `AGENTS.md` and applicable `.github` instructions; inspect the branch and working tree before editing.
-2. Read [the architecture](architecture.md) and the chapter relevant to the task. Inspect the current implementation; historical notes can lag.
+2. Read [the architecture](architecture.md) and the page for the task. Inspect the current implementation; historical notes can lag.
 3. Read the matching repo skill under `.agents/skills/` for environment, build/signing, UI validation, CI or release operations.
 4. Preserve unrelated work. Make the smallest coherent change across affected platforms and update `PLAN.md` with actual validation limits.
 
@@ -26,7 +26,7 @@ Use this page as a navigation aid when working in an authorized checkout. Reposi
 | Linux app | `linux/Sources/MoldSignGnome/{Application,Domain,Infrastructure,Presentation}` | `swift test` in `linux/`, native AT-SPI journeys |
 | Reader-only CLI | `spec/cli.md`, `swift/MoldSignKit/Sources/moldsign`, `windows/src/MoldSign.Cli` | `scripts/test-cli-json.py` and Windows CLI tests |
 | Agent configurations and the CLI skill | `website/src/data/agent-clients.json`, `distribution/agents` | `python3 -m unittest discover -s scripts/agents` |
-| Protocol animations and book diagrams | `website/src/data/protocols.json`, `website/scripts/book_diagrams.py` | `website/tests/protocolPlayer.test.mjs`, `scripts/tests/test_website_generators.py` |
+| Protocol animations and diagrams | `website/src/data/protocols.json`, `website/scripts/guide_diagrams.py` | `website/tests/protocolPlayer.test.mjs`, `scripts/tests/test_website_generators.py` |
 | Devices matrix | `website/src/data/device-matrix.json`, `device-copy-{en,ro,ru}.json` | `website/tests/devicesGuide.test.mjs` |
 | Desktop MCP | `spec/mcp.md`, `apple/Apps/macOS/Automation`, `linux/Sources/MoldSignGnome/Infrastructure/MCP`, `windows/src/MoldSign.Desktop/Mcp` | `apple/Tests/MacMCPTests`, Linux `MCP*Tests` and Windows `AppMcp*Tests` |
 | Native localization | `localization/catalog.json` and existing platform resources | `scripts/localize.py --check --require-complete` |

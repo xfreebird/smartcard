@@ -63,7 +63,7 @@
     "steps": [
       {"phase": "Prepare. Nothing secret has been sent"},
       {"from": 0, "to": 1, "label": "Choose the file and the card", "text": "The app remembers which certificate was on the screen."},
-      {"from": 1, "to": 2, "label": "Mutual authentication", "text": "Opens the protected session described in chapter 3."},
+      {"from": 1, "to": 2, "label": "Mutual authentication", "text": "Opens the protected session described in step 3."},
       {"from": 1, "to": 2, "label": "Read the certificate", "code": "file 0001, 128 bytes at a time", "text": "Always from the live card, never from memory."},
       {"from": 2, "to": 1, "label": "Certificate", "kind": "reply", "text": "It holds the public key and the holder's name."},
       {"from": 1, "to": 1, "label": "Same certificate as chosen?", "kind": "stop", "text": "If somebody changed the card, stop. The PIN of one card must never reach another."},

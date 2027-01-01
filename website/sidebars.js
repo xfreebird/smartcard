@@ -8,19 +8,19 @@ const taskCategory = (id,label) => {
 export default {
   developers: [
     'developers/overview',
-    {type:'category',label:'The book: build it by hand',collapsed:false,items:[
-      'developers/book/what-we-build',
-      'developers/book/talk-to-a-card',
-      'developers/book/protected-session',
-      'developers/book/certificate-pin-signature',
-      'developers/book/signed-pdf',
-      'developers/book/xml-and-checking',
-      'developers/book/websites',
-      'developers/book/tokens-nfc-phones',
-      'developers/book/apps-scripts-agents',
-      'developers/book/prove-it',
-      'developers/book/ship-it',
-      'developers/book/maintain-it',
+    {type:'category',label:'Build it by hand',collapsed:false,items:[
+      'developers/build-by-hand/what-we-build',
+      'developers/build-by-hand/talk-to-a-card',
+      'developers/build-by-hand/protected-session',
+      'developers/build-by-hand/certificate-pin-signature',
+      'developers/build-by-hand/signed-pdf',
+      'developers/build-by-hand/xml-and-checking',
+      'developers/build-by-hand/websites',
+      'developers/build-by-hand/tokens-nfc-phones',
+      'developers/build-by-hand/apps-scripts-agents',
+      'developers/build-by-hand/prove-it',
+      'developers/build-by-hand/ship-it',
+      'developers/build-by-hand/maintain-it',
     ]},
     {type:'category',label:'How it works',collapsed:false,items:[
       'developers/architecture',

@@ -59,10 +59,11 @@ public sealed class EPass2003TransportTests
         using var vectors = JsonDocument.Parse(File.ReadAllBytes(Path.Combine(VectorFile.RepoRoot, "spec", "vectors", "epass2003.json")));
         var digestInfo = Hex.Decode(vectors.RootElement.GetProperty("digestInfo").GetString()!);
         var pin = vectors.RootElement.GetProperty("syntheticPIN").GetString()!;
+        foreach (var cipher in new[] { EPass2003Cipher.Aes128, EPass2003Cipher.Tdea })
         foreach (byte maximum in new byte[] { 1, 7, 15 })
         foreach (byte other in new byte[] { 0, 1, 255 })
         {
-            using var token = new SimulatedEPass2003(identity) { IsLocalReader = true };
+            using var token = new SimulatedEPass2003(identity, cipher) { IsLocalReader = true };
             token.Objects.Files[0x9F00] = [maximum, other];
             var card = new EPass2003Card(token, true, identity.Chain[0], identity.Chain[1]);
             var status = card.ReadUserPinLimit(token.ReaderName, identity.Certificate);
@@ -91,15 +92,15 @@ public sealed class EPass2003TransportTests
     [InlineData("empty-reader")]
     [InlineData("remote")]
     [InlineData("certificate")]
-    [InlineData("profile")]
+    [InlineData("changed-atr")]
     [InlineData("disabled")]
     public void User_pin_limit_rejects_mismatched_target_before_reading(string mismatch)
     {
         using var identity = new SigningCoreTests.TestIdentity();
-        using var token = new SimulatedEPass2003(identity,
-            mismatch == "profile" ? EPass2003Cipher.Tdea : EPass2003Cipher.Aes128) { IsLocalReader = mismatch != "remote" };
+        using var token = new SimulatedEPass2003(identity) { IsLocalReader = mismatch != "remote" };
         token.Objects.Files[0x9F00] = [7, 1];
         var card = new EPass2003Card(token, true, identity.Chain[0], identity.Chain[1]);
+        if (mismatch == "changed-atr") token.Atr = [0x3B, 0];
         var calls = token.Calls;
         var reader = mismatch == "reader" ? "other" : mismatch == "empty-reader" ? "" : token.ReaderName;
         Assert.Throws<CardException>(() => card.ReadUserPinLimit(reader,

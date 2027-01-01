@@ -23,7 +23,7 @@ Show the person the name, the issuer and the date. Keep the **SHA-256 of the who
 ## The order of the dangerous part
 
 ```text
-authenticate            chapter 3
+authenticate            step 3
 read the certificate    from the chip, now
 compare                 same SHA-256 as the one the person chose?
 VERIFY                  PIN, one time

@@ -5,7 +5,7 @@ final class EPass2003Tests: XCTestCase {
     private struct Vectors: Decodable {
         struct Pair: Decodable { let command, reply: String }
         let host, initializeResponse, authenticate, syntheticPIN, digestInfo: String
-        let select, challenge, external, mse, pso: Pair
+        let select, challenge, external, mse, pso, pinChange: Pair
     }
 
     private func vectors(_ cipher: EPass2003Cipher = .aes128) throws -> Vectors {
@@ -56,6 +56,7 @@ final class EPass2003Tests: XCTestCase {
         try check(v.mse, "0C2241B8", Data(hex: "8001848102A020"), nil, Data())
         let block = try EPass2003Card.signatureBlock(Data(hex: v.digestInfo))
         try check(v.pso, "0C2A8086", block, 0, Data(UInt8.min...UInt8.max))
+        try check(v.pinChange, "8CE50401", Data([0x77]) + EPass2003Crypto.pinHash("12345678"), nil, Data())
     }
 
     func testProfileSelectsTheCipherAndRejectsOtherReplies() {
@@ -484,8 +485,8 @@ final class EPass2003Tests: XCTestCase {
 
     func testUserPINLimitNeverClaimsRemainingOrContinuesToSigning() throws {
         let cert = try pinLimitCertificate()
-        for other in [UInt8(0), 1, 255] {
-            let token = try SimulatedEPass2003(certificates: [cert]) { $0.files[0x9F00] = Data([7, other]) }
+        for (other, cipher) in [(UInt8(0), EPass2003Cipher.aes128), (1, .aes128), (255, .aes128), (1, .tdea)] {
+            let token = try SimulatedEPass2003(certificates: [cert], cipher: cipher) { $0.files[0x9F00] = Data([7, other]) }
             token.isLocalReader = true
             let card = try EPass2003Card(transport: token, eligible: { $0 == cert }, signingEnabled: { true })
             let status = try card.readUserPINLimit(reader: token.readerName, certificate: cert)
@@ -503,12 +504,13 @@ final class EPass2003Tests: XCTestCase {
 
     func testUserPINLimitRejectsMismatchedTargetBeforeReading() throws {
         let cert = try pinLimitCertificate()
-        for mismatch in ["reader", "remote", "certificate", "profile", "disabled"] {
-            let token = try SimulatedEPass2003(certificates: [cert], cipher: mismatch == "profile" ? .tdea : .aes128) {
+        for mismatch in ["reader", "remote", "certificate", "changed-atr", "disabled"] {
+            let token = try SimulatedEPass2003(certificates: [cert]) {
                 $0.files[0x9F00] = Data([7, 1])
             }
             token.isLocalReader = mismatch != "remote"
             let card = try EPass2003Card(transport: token, eligible: { _ in true }, signingEnabled: { mismatch != "disabled" })
+            if mismatch == "changed-atr" { token.atr = Data([0x3B, 0]) }
             let calls = token.calls
             XCTAssertThrowsError(try card.readUserPINLimit(reader: mismatch == "reader" ? "other" : token.readerName,
                 certificate: mismatch == "certificate" ? Data() : cert))

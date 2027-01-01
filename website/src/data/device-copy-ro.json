@@ -100,13 +100,14 @@
     "evidence": {
       "title": "Ce am încercat pe dispozitive reale",
       "points": [
-        "Buletin electronic în bit4id miniLector POCKET EVO: semnare încercată pe Mac, Windows 11, Linux și iPhone.",
+        "Buletin electronic în bit4id miniLector POCKET EVO: semnare încercată pe Mac, Windows 7, Windows 11, Linux, iPhone și Android.",
         "Buletin electronic prin NFC: încercat pe un iPhone 11 Pro și pe un telefon cu Android 14. iPad-urile nu au NFC pentru carduri.",
         "ePass2003 40 08 18: PDF-uri semnate pe Mac, Windows 7 și mai nou, Linux, iPhone și Android. Autentificarea MPass a fost încercată pe Mac, Windows 7, iPhone și Android.",
         "ePass2003 40 30 18: un PDF semnat și autentificare MPass pe Mac. În rest am folosit un token simulat.",
         "SafeNet Fusion IDPrime 940: PDF-uri semnate pe Mac, Windows 7 și mai nou, Linux, iPhone și Android. Autentificarea MPass a fost confirmată pe dispozitive reale la 30 decembrie 2026.",
+        "Telefonul drept cititor pentru calculator: încercat cu Mac, Windows 7, Windows 11 și Linux.",
         "Schimbarea PIN-ului: confirmată cu ePass2003 și SafeNet la 30 decembrie 2026.",
-        "Neîncercate pe dispozitive reale: IDPrime 930 și 930 Plus, eToken 5110, CryptoMate64. Telefonul folosit drept cititor a fost încercat doar cu Mac și Linux.",
+        "Neîncercate pe dispozitive reale: IDPrime 930 și 930 Plus, eToken 5110, CryptoMate64.",
         "Tokenurile se schimbă. O încercare cu un token nu dovedește că funcționează toate cele cu același nume."
       ]
     },
@@ -297,6 +298,8 @@
     "safenet": "eSemnBun + programul SafeNet",
     "acs": "eSemnBun + programul ACS",
     "adapter": "eSemnBun + adaptor Bluetooth special",
+    "phone": "Prin telefon, prin Bluetooth",
+    "phoneAdapter": "Prin telefon + adaptor Bluetooth special",
     "iphone": "iPhone: doar eSemnBun. iPad: nu",
     "yes": "Da",
     "impossible": "Nu este posibil",
