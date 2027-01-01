@@ -4,7 +4,7 @@ import PackageDescription
 // Hardware-free tests for the app's authorization/session policy. UI apps remain Xcode targets.
 let package = Package(
     name: "AppleAppPolicies",
-    platforms: [.macOS(.v15), .iOS(.v17)],
+    platforms: [.macOS(.v14), .iOS(.v17)],
     dependencies: [.package(path: "../swift/MoldSignKit")],
     targets: [
         .target(name: "MacMCPKit", dependencies: [.product(name: "MoldSignKit", package: "MoldSignKit")],

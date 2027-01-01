@@ -1,0 +1,24 @@
+#!/bin/bash
+# macOS 14 test VM (Tart, Apple Virtualization; QEMU cannot run macOS guests on Apple silicon).
+#   mac14 start [--headless] [shared folder]   window by default; the folder appears read-only in the guest as
+#                                              "/Volumes/My Shared Files/share"
+#   mac14 stop | ip | list | ssh [cmd] | snapshot <name> | restore <name>    (snapshots: VM stopped)
+set -euo pipefail
+export TART_HOME="$HOME/VMs/macos14/tart"
+T="$HOME/VMs/macos14/tart.app/Contents/MacOS/tart"; VM=macos14; KEY="$HOME/.ssh/id_ed25519"
+cmd="${1:-list}"; shift || true
+case "$cmd" in
+  start) args=()
+    [ "${1:-}" = --headless ] && { args+=(--no-graphics); shift; }
+    [ -n "${1:-}" ] && args+=(--dir "share:$1:ro")
+    nohup "$T" run "$VM" ${args[@]+"${args[@]}"} >"$HOME/VMs/macos14/run.log" 2>&1 &
+    "$T" ip --wait 120 "$VM" ;;
+  stop) "$T" stop "$VM" ;;
+  ip) "$T" ip "$VM" ;;
+  list) "$T" list ;;
+  ssh) exec ssh -i "$KEY" -o IdentitiesOnly=yes -o StrictHostKeyChecking=accept-new \
+         -o UserKnownHostsFile="$HOME/VMs/macos14/known_hosts" "admin@$("$T" ip "$VM")" "$@" ;;
+  snapshot) "$T" clone "$VM" "$VM-${1:?name}" ;;
+  restore) "$T" get "$VM-${1:?name}" >/dev/null && "$T" delete "$VM" && "$T" clone "$VM-$1" "$VM" ;;
+  *) sed -n 2,6p "$0"; exit 2 ;;
+esac

@@ -359,6 +359,7 @@ struct CardSelector: View {
                     ForEach(model.displayedCards) { card in
                         cardFace(card)
                             .frame(width: width)
+                            .cardPagingTarget(card.reader)
                             .id(card.reader)
                     }
                 }
@@ -366,8 +367,8 @@ struct CardSelector: View {
                 .padding(.vertical, 4)
             }
             .contentMargins(.horizontal, 0, for: .scrollContent)
-            .scrollIndicators(.hidden)
-            .modifier(CardPaging(interactionChanged: interactionChanged))
+            .scrollIndicators(.never)   // .hidden still shows a bar when a mouse is connected
+            .modifier(CardPaging(visible: $visibleReader, interactionChanged: interactionChanged))
             .scrollPosition(id: $visibleReader, anchor: .center)
             .scrollDisabled(model.currentStep != nil)
             .fixedSize(horizontal: false, vertical: size == .compact)

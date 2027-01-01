@@ -11,10 +11,20 @@ final class WindowPresentation {
     private weak var settingsWindow: NSWindow?
     private weak var aboutWindow: NSWindow?
     private var pending: Destination?
+    /// Before macOS 15 SwiftUI opens the main and About windows at every start, and `defaultLaunchBehavior` does not
+    /// exist. The ones still listed here are closed as they appear, unless something asked for them (MAC-28).
+    private var closesAtLaunch: Set<Destination> = []
 
     private init() {
         presentsMainWindowAtLaunch = !AppPreferencesStore.defaults.bool(forKey: "didPresentMainWindow")
         pending = presentsMainWindowAtLaunch ? .main : nil
+        if #unavailable(macOS 15) { closesAtLaunch = [.main, .about] }
+    }
+
+    /// Windows that appear from now on were opened by the user, also from the Window menu.
+    func finishLaunching() {
+        guard !closesAtLaunch.isEmpty else { return }
+        DispatchQueue.main.asyncAfter(deadline: .now() + 2) { [weak self] in self?.closesAtLaunch = [] }
     }
 
     var hasPendingRequest: Bool { pending != nil }
@@ -55,6 +65,10 @@ final class WindowPresentation {
 
     func register(_ window: NSWindow?, for destination: Destination) {
         guard let window else { return }
+        if closesAtLaunch.remove(destination) != nil, pending != destination {
+            window.close()
+            return
+        }
         #if DEBUG
         // A test run has preferences of its own, but AppKit writes window sizes to the app's real ones.
         if ProcessInfo.processInfo.environment["MSIGN_DEMO_PREFERENCES_SUITE"]?.hasPrefix("md.esemnbun.qa.") == true {

@@ -398,7 +398,11 @@ Moved to [`PLAN.md`](PLAN.md) (phases, IDs, decisions) and [`docs/09-architectur
 * The vendor suite ships the bridge identity only as `sslKeyStore2.jks` (real JKS, magic `FEEDFEED`), never a `.p12`;
   our apps bundle `localhost.p12` (D-03). On macOS, `SecPKCS12Import` without `kSecImportToMemoryOnly` stores the key in
   the login keychain bound to the importing build: the next build blocks every TLS handshake on a hidden keychain
-  prompt (both bridge ports stop answering). Keep the import in memory.
+  prompt (both bridge ports stop answering). Keep the import in memory. macOS 14 has no such option and refuses this file
+  altogether (-25264: it does not know the SHA-256 integrity check), so `PKCS12Identity` reads it there (MAC-28).
+* macOS 14 in SwiftUI: `Window` scenes open at every start, a trackpad scroll is not a `DragGesture`, and
+  `scrollPosition(id:)` keeps its old value after a scroll (MAC-28). Check window, scroll and bridge changes in the
+  macOS 14 VM (`mac14`, test-VM skill); the newer systems do not show these faults.
 * GNOME CI runs in `swift:6.2-noble` with **libadwaita 1.5**, older than the Fedora VM's: it ignores `adw_dialog_close` while a
   dialog is still opening (the dialog stays open), so a test that closes a dialog must let the opening animation finish first.
   `~/VMs/ubuntu-ci` on the main Mac (podman, the same image) reproduces the CI GNOME job.

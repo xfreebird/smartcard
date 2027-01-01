@@ -1,4 +1,7 @@
 import XCTest
+#if canImport(Network)
+import Network
+#endif
 @testable import MoldSignKit
 
 final class BridgeOriginPolicyTests: XCTestCase {
@@ -224,6 +227,52 @@ final class BridgeConsentTests: XCTestCase {
         defer { plain.stop() }
         try plain.start()
     }
+
+    #if canImport(Network) && !MOLDSIGN_PORTABLE
+    /// macOS 14 cannot import localhost.p12, so the core reads it itself (MAC-28). A TLS client must get the same
+    /// certificates as with the system's import, without the root.
+    func testOwnPKCS12ReaderServesTheBundledIdentity() throws {
+        guard let p12 = MoldSignServer.defaultTLSP12() else { throw XCTSkip("No localhost.p12 in this checkout") }
+        let identity = try XCTUnwrap(MoldSignServer.ownTLSIdentity(from: p12))
+        let options = NWProtocolTLS.Options()
+        sec_protocol_options_set_local_identity(options.securityProtocolOptions, identity)
+        let listener = try NWListener(using: NWParameters(tls: options), on: .any)
+        let queue = DispatchQueue(label: "own-pkcs12-test")
+        let listening = expectation(description: "listening"), connected = expectation(description: "TLS handshake")
+        listener.stateUpdateHandler = { if case .ready = $0 { listening.fulfill() } }
+        listener.newConnectionHandler = { $0.start(queue: queue) }
+        listener.start(queue: queue)
+        defer { listener.cancel() }
+        wait(for: [listening], timeout: 5)
+
+        var names: [String] = []
+        let client = NWProtocolTLS.Options()
+        sec_protocol_options_set_verify_block(client.securityProtocolOptions, { metadata, _, done in
+            sec_protocol_metadata_access_peer_certificate_chain(metadata) { certificate in
+                let value = sec_certificate_copy_ref(certificate).takeRetainedValue()
+                names.append(SecCertificateCopySubjectSummary(value) as String? ?? "")
+            }
+            done(true)
+        }, queue)
+        let connection = NWConnection(host: "127.0.0.1", port: try XCTUnwrap(listener.port), using: NWParameters(tls: client))
+        connection.stateUpdateHandler = { if case .ready = $0 { connected.fulfill() } }
+        connection.start(queue: queue)
+        defer { connection.cancel() }
+        wait(for: [connected], timeout: 10)
+        let received = queue.sync { names }
+        XCTAssertEqual(received.first, "localhost.cts.md")
+        XCTAssertGreaterThan(received.count, 1, "the intermediate certificates are sent too")
+    }
+
+    func testOwnPKCS12ReaderRefusesAWrongPasswordAndDamagedFiles() throws {
+        guard let p12 = MoldSignServer.defaultTLSP12() else { throw XCTSkip("No localhost.p12 in this checkout") }
+        XCTAssertNil(PKCS12Identity.read(p12, password: "wrong"))
+        XCTAssertNil(MoldSignServer.ownTLSIdentity(from: Data()))
+        for length in stride(from: 1, to: p12.count - 100, by: 97) {
+            XCTAssertNil(MoldSignServer.ownTLSIdentity(from: p12.prefix(length)), "\(length) bytes")
+        }
+    }
+    #endif
 
     func testDeniedRequestReportsResultAndNeverTouchesTheCard() throws {
         let server = MoldSignServer(tlsP12: nil, httpPort: 28490, httpsPort: 28491)
