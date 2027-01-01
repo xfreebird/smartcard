@@ -20,6 +20,7 @@ let package = Package(
             ],
             linkerSettings: [
                 .linkedFramework("PCSC", .when(platforms: [.macOS])),
+                .linkedFramework("Security", .when(platforms: [.macOS, .iOS])),
                 .linkedLibrary("pcsclite", .when(platforms: [.linux])),
                 .linkedLibrary("ssl", .when(platforms: [.linux])),
                 .linkedLibrary("crypto", .when(platforms: [.linux])),

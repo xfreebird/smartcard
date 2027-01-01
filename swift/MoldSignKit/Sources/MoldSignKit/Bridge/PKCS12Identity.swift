@@ -1,4 +1,5 @@
 #if canImport(Network) && !MOLDSIGN_PORTABLE
+import CPCSC
 import CommonCrypto
 import Foundation
 import Security
@@ -25,7 +26,7 @@ enum PKCS12Identity {
               let leaf = certificates.first(where: {
                   SecCertificateCopyKey($0).flatMap { SecKeyCopyExternalRepresentation($0, nil) } == publicKey
               }),
-              let identity = SecIdentityCreate(nil, leaf, key) else { return nil }
+              let identity = identity(leaf, key) else { return nil }
         var issuers: [SecCertificate] = [], current = leaf
         while issuers.count < certificates.count,
               let name = SecCertificateCopyNormalizedIssuerSequence(current) as Data?,
@@ -35,6 +36,13 @@ enum PKCS12Identity {
             current = issuer
         }
         return Contents(identity: identity, issuers: issuers)
+    }
+
+    private static func identity(_ certificate: SecCertificate, _ key: SecKey) -> SecIdentity? {
+        withExtendedLifetime((certificate, key)) {
+            c_identity_create(Unmanaged.passUnretained(certificate).toOpaque(), Unmanaged.passUnretained(key).toOpaque())
+                .map { Unmanaged<SecIdentity>.fromOpaque($0).takeRetainedValue() }
+        }
     }
 
     // MARK: - Structure (RFC 7292)
