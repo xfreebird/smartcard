@@ -88,7 +88,8 @@ APPLESCRIPT
     ) || fail 'declined' 10 ;;
   *)
     # Both programs read simple markup in their text.
-    message=${message//&/&amp;}; message=${message//</&lt;}; message=${message//>/&gt;}
+    # sed, because Bash 5.2 and older ones treat & in a ${…//…} replacement differently.
+    message=$(printf '%s' "$message" | sed 's/&/\&amp;/g; s/</\&lt;/g; s/>/\&gt;/g')
     if [ "$window" = zenity ]; then
       pin=$(zenity --forms --title=eSemnBun --text="$message" --add-password=PIN --ok-label=Sign --timeout=300 2>/dev/null)
     else

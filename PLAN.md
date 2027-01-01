@@ -3420,4 +3420,5 @@ Screens follow [spec/token-pin-change.md](spec/token-pin-change.md) "App screens
 ### 2027-01-01 — Networking page in the developer handbook
 
 - Owner's request: `website/docs/developers/networking.md` lists every connection, its trigger, the bytes sent, platform differences, and what never leaves, with one generated diagram (`network-map.svg`). Read from the code of all clients; the timestamp request was rebuilt with OpenSSL (59 bytes) and matches the byte table. No live traffic was captured.
+- Fixed in the CLI skill's `sign.sh`: with Bash 5.2 (current Linux) `<` and `>` in a certificate or file name were garbled in the PIN window. Signing itself was not affected. CI found it; the Mac's Bash 3.2 does not show it.
 - Seen while reading, not changed: Android sends its default `User-Agent` (Android version and phone model) to the trust services over plain HTTP, where the other apps send `MoldSign` or nothing. A missing revocation list stops XAdES-C on Android and Windows, and is left out silently by the Swift core.
