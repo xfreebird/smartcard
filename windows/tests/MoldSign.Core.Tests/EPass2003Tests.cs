@@ -55,6 +55,7 @@ public sealed partial class EPass2003Tests
         Check("mse", "0C2241B8", Hex.Decode("8001848102A020"), null, []);
         Check("pso", "0C2A8086", EPass2003Card.SignatureBlock(Bytes("digestInfo")), 0,
             Enumerable.Range(0, 256).Select(i => (byte)i).ToArray());
+        Check("pinChange", "8CE50401", [0x77, .. EPass2003Crypto.PinHash("12345678")], null, []);
     }
 
     [Fact]

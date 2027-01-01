@@ -13,7 +13,7 @@ never trigger a status check that submits an empty or guessed PIN, a new login,
 an update or a vault edit. Existing eID PIN change keeps its separate implementation
 and acceptance rules.
 
-The proposed scope is the physical user role of ePass2003 COS `40 08 18` and
+The proposed scope is the physical user role of ePass2003 COS `40 08 18` and `40 30 18`, and
 SafeNet IDPrime md940 on a local reader. NFC, phone, bridge, MCP, Shortcuts and
 unattended operation are excluded. Administrator reset, unblock, initialization,
 signature-role changes and changing linked-mode configuration are excluded.
@@ -160,6 +160,9 @@ PIN management, but do not yet close these native acceptance gates:
   shape exposes user maximum/current bytes and flags but documents none of
   these. The [issuer software change](../docs/reports/epass2003-desktop-hardware-2026-12-29.md#holder-change-and-post-change-acceptance)
   preserved the configured maximum and selected certificate on the tested token.
+- ePass COS `40 30 18` (`epass2003-cos403018`): the same commands inside the TDEA channel, from OpenSC's
+  single path for both ciphers. There is no vendor capture, no `9F00` read and no change on a physical token yet.
+  See [what is unknown](../docs/epass2003.md#pin-change-on-cos-40-30-18).
 - md940: local implementation sources describe a user-role old/new operation,
   and the [physical test](../docs/reports/safenet-desktop-hardware-2026-12-29.md#independent-post-change-checks-on-macos)
   established public role and remaining-attempt reporting with OpenSC 0.27.1.

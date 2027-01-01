@@ -59,8 +59,8 @@ class TokenPinChangeCardTest {
     // ------------------------------------------------------------------ ePass2003
 
     @Test fun ePassSendsOneAuthenticationAndOneChange() {
-        for ((maximum, payload) in mapOf(7 to ePayload, 10 to "AA" + ePayload.drop(2))) {
-            val token = ePass(maximum).apply { expectedChangePayload = payload }
+        for (cipher in EPass2003Cipher.entries) for ((maximum, payload) in mapOf(7 to ePayload, 10 to "AA" + ePayload.drop(2))) {
+            val token = ePass(maximum, cipher).apply { expectedChangePayload = payload }
             val steps = mutableListOf<TokenPinChangeStep>()
             val outcome = token.change { steps += it }
             assertEquals(TokenPinChangeStep.entries.toList(), steps)
@@ -123,7 +123,15 @@ class TokenPinChangeCardTest {
         }
         assertSame(TokenPinChangeStop.StatusUnknown, stop(ePass().apply { probeStatus = 0x6985 }) { change() })
         assertSame(TokenPinChangeStop.StatusUnknown, stop(ePass(maximum = 0)) { change() })
-        assertSame(TokenPinChangeStop.UnsupportedProfile, stop(ePass(cipher = EPass2003Cipher.TDEA)) { change() })
+        // A model that answers the status question differently, or has no limit file, never gets the PIN.
+        assertSame(TokenPinChangeStop.StatusUnknown, stop(ePass(cipher = EPass2003Cipher.TDEA).apply { probeStatus = 0x6985 }) { change() })
+        val unlimited = ePass(cipher = EPass2003Cipher.TDEA).apply { files.remove(0x9F00) }
+        assertThrows(CardError::class.java) { unlimited.change() }
+        assertEquals(0, unlimited.pinAttempts)
+        val swapped = ePass(cipher = EPass2003Cipher.TDEA)
+        assertSame(TokenPinChangeStop.CardChanged, stop(swapped) {
+            change { if (it == TokenPinChangeStep.READING_STATUS) swapped.atr = EPass2003Card.ATR }
+        })
         assertSame(TokenPinChangeStop.NotLocalReader, stop { change(local = false) })
         assertSame(TokenPinChangeStop.ConsentRequired, stop { change(consent = false) })
         assertSame(TokenPinChangeStop.CardChanged, stop { change(reader = "Another reader") })

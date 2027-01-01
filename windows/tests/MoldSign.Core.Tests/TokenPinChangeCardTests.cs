@@ -47,12 +47,14 @@ public sealed class TokenPinChangeCardTests
         [TokenPinChangeStep.CheckingCard, TokenPinChangeStep.ReadingStatus, TokenPinChangeStep.Changing, TokenPinChangeStep.Done];
 
     [Theory]
-    [InlineData(7, EPassPayload)]
-    [InlineData(10, "AA7C222FB2927D828AF22F592134E8932480637C0D00000008")]
-    public void EPass_sends_one_authentication_and_one_change(byte maximum, string payload)
+    [InlineData(7, EPassPayload, false)]
+    [InlineData(10, "AA7C222FB2927D828AF22F592134E8932480637C0D00000008", false)]
+    [InlineData(7, EPassPayload, true)]
+    [InlineData(10, "AA7C222FB2927D828AF22F592134E8932480637C0D00000008", true)]
+    public void EPass_sends_one_authentication_and_one_change(byte maximum, string payload, bool tdea)
     {
         using var identity = new TestIdentity();
-        using var token = EPass(identity, maximum);
+        using var token = EPass(identity, maximum, tdea ? EPass2003Cipher.Tdea : EPass2003Cipher.Aes128);
         token.ExpectedChangePayload = payload;
         var steps = new List<TokenPinChangeStep>();
         var outcome = Change(token, identity, progress: steps.Add);
@@ -137,7 +139,21 @@ public sealed class TokenPinChangeCardTests
         refused.ProbeStatus = 0x6985;
         Assert.Equal(TokenPinChangeStopKind.StatusUnknown, Stop(refused).Kind);
         Assert.Equal(TokenPinChangeStopKind.StatusUnknown, Stop(EPass(identity, maximum: 0)).Kind);
-        Assert.Equal(TokenPinChangeStopKind.UnsupportedProfile, Stop(EPass(identity, cipher: EPass2003Cipher.Tdea)).Kind);
+        // A model that answers the status question differently, or has no limit file, never gets the PIN.
+        var silent = EPass(identity, cipher: EPass2003Cipher.Tdea);
+        silent.ProbeStatus = 0x6985;
+        Assert.Equal(TokenPinChangeStopKind.StatusUnknown, Stop(silent).Kind);
+        using (var unlimited = EPass(identity, cipher: EPass2003Cipher.Tdea))
+        {
+            unlimited.Objects.Files.Remove(0x9F00);
+            Assert.ThrowsAny<Exception>(() => Change(unlimited, identity));
+            Assert.Equal(0, unlimited.PinAttempts);
+        }
+        var swapped = EPass(identity, cipher: EPass2003Cipher.Tdea);
+        Assert.Equal(TokenPinChangeStopKind.CardChanged, Stop(swapped, t => Change(t, identity, progress: step =>
+        {
+            if (step == TokenPinChangeStep.ReadingStatus) t.Atr = Hex.Decode("3B9F958131FE9F006646530540081871DF000000000053");
+        })).Kind);
         var remote = EPass(identity);
         remote.IsLocalReader = false;
         Assert.Equal(TokenPinChangeStopKind.NotLocalReader, Stop(remote).Kind);

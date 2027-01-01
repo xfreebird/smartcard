@@ -223,8 +223,8 @@ user-PIN batch behavior stays bound to the approved identity and ends on any tok
 
 DeviceProbe reports `token-signing supported` for the exact native profiles; this describes the
 available driver, not a tested login or eligible certificate. User-PIN changes for ePass2003
-COS `40 08 18` and IDPrime md940 are implemented in every core under the owner's validation override. The owner
-confirmed real changes on both: see [token PIN change](../spec/token-pin-change.md). The secondary **How to change the PIN** help under selected-device options and USB token settings
+(both COS versions) and IDPrime md940 are implemented in every core under the owner's validation override. The owner
+confirmed real changes on COS `40 08 18` and md940, not yet on COS `40 30 18`: see [token PIN change](../spec/token-pin-change.md). The secondary **How to change the PIN** help under selected-device options and USB token settings
 explains the issuer-managed procedure. It cannot access a PIN, launch a provider or authorize a change.
 After an external change, remove affected saved entries on each device through the existing confirmation
 flow. Never infer that two roles share a PIN or that the old value is safe to try. The eID change procedure

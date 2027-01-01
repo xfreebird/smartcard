@@ -88,6 +88,16 @@ enum TokenPINChangeEvidenceRegistry {
         nonConsumingStatus: false,
         maximumPreservation: .authoritativeMaximum,
         modeIndependentMethod: nil)
+    /// COS 40 30 18. OpenSC 0.27.1 sends the same change through its TDEA channel; there is no vendor
+    /// capture and no owner change on this model yet.
+    static let ePassTDEAReview = "docs/epass2003.md#pin-change-on-cos-40-30-18"
+    static let ePass2003TDEAUser = TokenPINChangeEvidence(
+        policyID: "",
+        methodID: ePassTDEAReview,
+        statusID: ePassTDEAReview,
+        nonConsumingStatus: false,
+        maximumPreservation: .authoritativeMaximum,
+        modeIndependentMethod: nil)
     /// Conservative envelope: current keeps the signing rule (4–16 printable ASCII);
     /// new follows the application's 8–16 digit proposal. No fixed stored length.
     static let ePass2003UserPolicy = TokenPINPolicy(
@@ -105,7 +115,10 @@ enum TokenPINChangeEvidenceRegistry {
     }
 }
 
-public enum TokenPINChangeProfile: String, Sendable { case ePass400818 = "epass2003-cos400818", md940 = "idprime-md940", unsupported }
+public enum TokenPINChangeProfile: String, Sendable {
+    case ePass400818 = "epass2003-cos400818", ePass403018 = "epass2003-cos403018", md940 = "idprime-md940", unsupported
+    var isEPass2003: Bool { self == .ePass400818 || self == .ePass403018 }
+}
 public enum TokenPINChangeRole: String, Sendable { case user, signature, administrator, unknown }
 public enum TokenPINChangeTransport: String, Sendable { case localReader, nfc, phone, bridge, mcp, unattended, shortcut }
 public enum TokenPINLinkMode: String, Sendable { case notApplicable, unlinked, linked, unknown }
@@ -269,21 +282,21 @@ public enum TokenPINChangeContract {
             policy.currentMinimum >= 4 && policy.currentMaximum <= 16 &&
             policy.newMinimum >= 4 && policy.newMaximum <= 16 && (target.profile != .md940 ||
             (policy.currentAlphabet == .digits && policy.newAlphabet == .digits && policy.storedLength == 16)) &&
-            (target.profile != .ePass400818 || policy.storedLength == 0)
+            (!target.profile.isEPass2003 || policy.storedLength == 0)
         if !profilePolicy { issues.append(.invalidPolicy) }
         if !present(evidence.policyID) { issues.append(.policyEvidenceMissing) }
         if !present(evidence.methodID) { issues.append(.methodEvidenceMissing) }
         if !evidence.nonConsumingStatus || !present(evidence.statusID) || !retries.hasExactRemaining { issues.append(.retryMetadataUnsafe) }
         if !retries.hasExactRemaining || (retries.value ?? 0) < 2 || retries.low { issues.append(.retryBudgetUnsafe) }
         if evidence.maximumPreservation == .unknown || (evidence.maximumPreservation == .authoritativeMaximum && retries.maximum == nil) ||
-            (target.profile == .ePass400818 && evidence.maximumPreservation != .authoritativeMaximum) { issues.append(.maximumPreservationUnproven) }
+            (target.profile.isEPass2003 && evidence.maximumPreservation != .authoritativeMaximum) { issues.append(.maximumPreservationUnproven) }
         let independent = evidence.modeIndependentMethod.map {
             $0.methodID == evidence.methodID && present($0.methodID) && present($0.evidenceID) &&
             $0.affectsOnlyUser && $0.preservesModeAndPolicies
         } ?? false
         if (target.profile == .md940 && (mode == .notApplicable || (mode != .unlinked && !independent))) ||
-            (target.profile == .ePass400818 && mode != .notApplicable) { issues.append(.modeScopeUnproven) }
-        let family = target.profile == .ePass400818 ? "epass2003" : "idprime"
+            (target.profile.isEPass2003 && mode != .notApplicable) { issues.append(.modeScopeUnproven) }
+        let family = target.profile.isEPass2003 ? "epass2003" : "idprime"
         let exact = scope.kind == .exactDeviceRole && present(target.deviceBinding) && scope.deviceBinding == target.deviceBinding &&
             scope.accountIDs.allSatisfy { account($0, family: family, role: "user") }
         let broader = scope.kind == .consentedBroader && scope.broaderInvalidationConsented && scope.accountIDs.allSatisfy { account($0) }

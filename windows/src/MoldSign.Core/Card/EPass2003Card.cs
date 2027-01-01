@@ -85,7 +85,7 @@ internal sealed partial class EPass2003Card : IUsbSigningToken
     }
 
     /// <summary>
-    /// Read the configured user-PIN ceiling from DF2003/EF9F00 on the exact local COS400818 profile.
+    /// Read the configured user-PIN ceiling from DF2003/EF9F00 on the two exact local profiles.
     /// Neither byte establishes remaining attempts. This consumes the selection without a PIN operation.
     /// </summary>
     internal TokenPinRetries ReadUserPinLimit(string reader, byte[] expectedCertificate, Action? ensureEnabled = null)
@@ -100,7 +100,7 @@ internal sealed partial class EPass2003Card : IUsbSigningToken
         {
             ensureEnabled?.Invoke();
             if (!_transport.IsLocalReader || string.IsNullOrEmpty(reader) ||
-                !string.Equals(reader, _transport.ReaderName, StringComparison.Ordinal) || !IsAes(_transport.Atr) ||
+                !string.Equals(reader, _transport.ReaderName, StringComparison.Ordinal) || !Matches(_transport.Atr) ||
                 !_trust.IsEligible(expected)) throw Changed();
         }
 
@@ -121,7 +121,7 @@ internal sealed partial class EPass2003Card : IUsbSigningToken
         finally { _transport.EndExclusive(unpower: true); }
     }
 
-    // MARK: - Holder PIN change (COS 40 08 18 user role, TOK-18)
+    // MARK: - Holder PIN change (COS 40 08 18 and 40 30 18 user role, TOK-18, TOK-23)
 
     /// <summary>
     /// One authenticated holder change, exactly as the Windows vendor capture and OpenSC 0.27.1
@@ -130,7 +130,9 @@ internal sealed partial class EPass2003Card : IUsbSigningToken
     /// maximum read from EF 9F00. A wrong current PIN refuses at authentication, before any change
     /// dispatch. There is no second attempt, no fallback and no probing with candidate values.
     /// Input validation, freshness and the retry-budget guard always apply; the evidence gate is
-    /// bypassed only under the owner override.
+    /// bypassed only under the owner override. COS 40 30 18 gets the same commands inside its TDEA
+    /// channel. That follows OpenSC, which has one path for both ciphers; no vendor change was
+    /// captured on that model.
     /// </summary>
     internal TokenPinChangeOutcome ChangeUserPIN(string current, string replacement, string confirmation,
         string reader, string insertion, byte[] expectedCertificate, bool holderConsent,
@@ -138,8 +140,8 @@ internal sealed partial class EPass2003Card : IUsbSigningToken
     {
         if (Interlocked.Exchange(ref _consumed, 1) != 0) throw Changed();
         ensureEnabled?.Invoke();
-        // The captured contract belongs to the AES profile only.
-        if (!IsAes(_transport.Atr)) throw new TokenPinChangeStop(TokenPinChangeStopKind.UnsupportedProfile);
+        var atr = (byte[])(_transport.Atr ?? []).Clone();
+        if (!Matches(atr)) throw new TokenPinChangeStop(TokenPinChangeStopKind.UnsupportedProfile);
         if (!_transport.IsLocalReader) throw new TokenPinChangeStop(TokenPinChangeStopKind.NotLocalReader);
         if (string.IsNullOrEmpty(reader) || !string.Equals(reader, _transport.ReaderName, StringComparison.Ordinal))
             throw new TokenPinChangeStop(TokenPinChangeStopKind.CardChanged);
@@ -149,7 +151,8 @@ internal sealed partial class EPass2003Card : IUsbSigningToken
         var policy = TokenPinChangeEvidenceRegistry.EPass2003UserPolicy;
         if (TokenPinChangeContract.Validate(current, replacement, confirmation, policy) is { } issue)
             throw TokenPinChangeStop.Input(issue);
-        evidence ??= TokenPinChangeEvidenceRegistry.EPass2003User;
+        var aes = IsAes(atr);
+        evidence ??= aes ? TokenPinChangeEvidenceRegistry.EPass2003User : TokenPinChangeEvidenceRegistry.EPass2003TdeaUser;
 
         _transport.BeginExclusive(required: true);
         try
@@ -173,17 +176,18 @@ internal sealed partial class EPass2003Card : IUsbSigningToken
 
             var accounts = _identities.Select(i => "token-v1:epass2003:user:" + Sha256Hex(i.Certificate))
                 .Distinct(StringComparer.Ordinal).OrderBy(a => a, StringComparer.Ordinal).ToArray();
-            var deviceBinding = "atr:" + Hex.Encode(_transport.Atr ?? []).ToLowerInvariant();
-            var target = new TokenPinChangeTarget(TokenPinChangeProfile.EPass400818, TokenPinChangeRole.User,
+            var deviceBinding = "atr:" + Hex.Encode(atr).ToLowerInvariant();
+            var target = new TokenPinChangeTarget(
+                aes ? TokenPinChangeProfile.EPass400818 : TokenPinChangeProfile.EPass403018, TokenPinChangeRole.User,
                 TokenPinChangeTransport.LocalReader, _transport.ReaderName, insertion, Sha256Hex(expectedCertificate),
                 $"epass2003-key-{selected.PrivateHandle}-user", deviceBinding);
             var scope = new TokenPinAffectedScope(TokenPinScopeKind.ExactDeviceRole, deviceBinding, accounts,
-                TokenPinChangeEvidenceRegistry.EPassCaptureReport);
+                aes ? TokenPinChangeEvidenceRegistry.EPassCaptureReport : TokenPinChangeEvidenceRegistry.EPassTdeaReview);
             var issues = TokenPinChangeContract.Assess(target, policy, retries, evidence, TokenPinLinkMode.NotApplicable, scope);
             if (issues.Count > 0 && !TokenPinChangeAcceptance.OwnerValidating) throw TokenPinChangeStop.Preparation(issues);
 
             // Consent may outlive the card: re-read identity before sending any secret.
-            if (!IsAes(_transport.Atr) || LoadObjects(channel).Count(selected.SameBinding) != 1)
+            if (!_transport.Atr.AsSpan().SequenceEqual(atr) || LoadObjects(channel).Count(selected.SameBinding) != 1)
                 throw new TokenPinChangeStop(TokenPinChangeStopKind.CardChanged);
             ensureEnabled?.Invoke();
             progress?.Invoke(TokenPinChangeStep.Changing);

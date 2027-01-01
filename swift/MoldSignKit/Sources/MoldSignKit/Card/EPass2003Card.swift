@@ -62,7 +62,7 @@ final class EPass2003Card {
         defer { transport.disconnect() }
         try checkSigningEnabled()
         guard transport.isLocalReader, !reader.isEmpty, reader == transport.readerName,
-              transport.atr == EPass2003Channel.atr,
+              EPass2003Channel.supports(atr: transport.atr),
               identities.filter({ $0.certificate == certificate }).count == 1,
               try X509Validity(certificate).isCurrent else { throw CardError.cardChanged }
         let file = try Self.readFile(channel, fid: 0x9F00, size: 2)
@@ -131,7 +131,7 @@ final class EPass2003Card {
     }
 }
 
-// MARK: - Holder PIN change (COS 40 08 18 user role, TOK-18)
+// MARK: - Holder PIN change (COS 40 08 18 and 40 30 18 user role, TOK-18, TOK-23)
 
 extension EPass2003Card {
     /// One authenticated holder change, exactly as the Windows vendor capture and OpenSC
@@ -140,16 +140,21 @@ extension EPass2003Card {
     /// `[(max<<4)|max] || SHA1(new)||uint32be(len)` with the maximum read from EF 9F00.
     /// A wrong current PIN refuses at authentication, before any change dispatch. There
     /// is no second attempt, no fallback and no probing with candidate values.
+    /// COS 40 30 18 gets the same commands inside its TDEA channel. That follows OpenSC, which has one
+    /// path for both ciphers; no vendor change was captured on that model.
     func changeUserPIN(current: String, new: String, confirmation: String,
                        reader: String, insertion: String, expectedCertificate: Data,
                        holderConsent: Bool,
-                       evidence: TokenPINChangeEvidence = TokenPINChangeEvidenceRegistry.ePass2003User,
+                       evidence proposed: TokenPINChangeEvidence? = nil,
                        progress: ((TokenPINChangeStep) throws -> Void)? = nil) throws -> TokenPINChangeOutcome {
         guard !consumed else { throw CardError.cardChanged }
         consumed = true
         defer { transport.disconnect() }
-        // The captured contract belongs to the AES profile only.
-        guard transport.atr == EPass2003Channel.atr else { throw TokenPINChangeStop.unsupportedProfile }
+        let atr = transport.atr
+        guard EPass2003Channel.supports(atr: atr) else { throw TokenPINChangeStop.unsupportedProfile }
+        let aes = atr == EPass2003Channel.atr
+        let evidence = proposed ?? (aes ? TokenPINChangeEvidenceRegistry.ePass2003User
+                                        : TokenPINChangeEvidenceRegistry.ePass2003TDEAUser)
         guard transport.isLocalReader else { throw TokenPINChangeStop.notLocalReader }
         guard !reader.isEmpty, reader == transport.readerName else { throw TokenPINChangeStop.cardChanged }
         guard holderConsent else { throw TokenPINChangeStop.consentRequired }
@@ -187,12 +192,14 @@ extension EPass2003Card {
         })
         let deviceBinding = "atr:" + (transport.atr ?? Data()).hexString.lowercased()
         let target = TokenPINChangeTarget(
-            profile: .ePass400818, role: .user, transport: .localReader,
+            profile: aes ? .ePass400818 : .ePass403018, role: .user, transport: .localReader,
             reader: transport.readerName, insertion: insertion,
             certificateSHA256: expectedCertificate.sha256().hexString.lowercased(),
             keyBinding: "epass2003-key-\(selected.privateHandle)-user", deviceBinding: deviceBinding)
         let scope = TokenPINAffectedScope(kind: .exactDeviceRole, deviceBinding: deviceBinding,
-                                          accountIDs: accounts, evidenceID: TokenPINChangeEvidenceRegistry.ePassCaptureReport)
+                                          accountIDs: accounts,
+                                          evidenceID: aes ? TokenPINChangeEvidenceRegistry.ePassCaptureReport
+                                                          : TokenPINChangeEvidenceRegistry.ePassTDEAReview)
         let issues = TokenPINChangeContract.assess(target: target, policy: policy, retries: retries,
                                                    evidence: evidence, mode: .notApplicable, scope: scope)
         if !issues.isEmpty && !TokenPINChangeAcceptance.ownerValidating {
@@ -200,7 +207,7 @@ extension EPass2003Card {
         }
         // Consent may outlive the card: re-read identity before sending any secret.
         try checkSigningEnabled()
-        guard transport.atr == EPass2003Channel.atr,
+        guard transport.atr == atr,
               try refreshIdentities().contains(where: { $0.certificate == expectedCertificate }) else {
             throw TokenPINChangeStop.cardChanged
         }

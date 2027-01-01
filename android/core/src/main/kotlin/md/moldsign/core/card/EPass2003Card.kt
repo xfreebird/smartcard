@@ -78,7 +78,7 @@ internal class EPass2003Card private constructor(
             checkEnabled()
             val selected = identities.singleOrNull { it.certificate.contentEquals(certificate) }
             if (transport !is LocalReaderTransport || reader.isEmpty() || reader != transport.readerName ||
-                !ATR.contentEquals(transport.answerToReset()) || selected == null)
+                !matches(transport.answerToReset()) || selected == null)
                 throw CardError.CardChanged(Sha.sha1(certificate).toHex(), "")
             try { selected.leaf.checkValidity() }
             catch (_: GeneralSecurityException) { throw CardError.CardChanged(Sha.sha1(certificate).toHex(), "") }
@@ -169,12 +169,14 @@ internal class EPass2003Card private constructor(
      * EF 9F00. A wrong current PIN refuses at authentication, before any change dispatch. There is no
      * second attempt, no fallback and no probing with candidate values. The evidence gate must pass
      * before anything is dispatched, unless the owner override opens it for hardware validation.
+     * COS 40 30 18 gets the same commands inside its TDEA channel. That follows OpenSC, which has one
+     * path for both ciphers; no vendor change was captured on that model.
      */
     @Synchronized
     internal fun changeUserPIN(
         current: String, new: String, confirmation: String, reader: String, insertion: String,
         expectedCertificate: ByteArray, holderConsent: Boolean,
-        evidence: TokenPinChangeEvidence = TokenPinChangeEvidenceRegistry.ePass2003User,
+        proposedEvidence: TokenPinChangeEvidence? = null,
         enabled: () -> Boolean = { true }, progress: (TokenPinChangeStep) -> Unit = {},
     ): TokenPinChangeOutcome {
         if (consumed) throw CardError.CardChanged(Sha.sha1(expectedCertificate).toHex(), "")
@@ -185,8 +187,11 @@ internal class EPass2003Card private constructor(
             if (Thread.currentThread().isInterrupted) throw CardError.Cancelled()
         }
         try {
-            // The captured contract belongs to the AES profile only.
-            if (!ATR.contentEquals(transport.answerToReset())) throw TokenPinChangeStop.UnsupportedProfile
+            val atr = transport.answerToReset()
+            if (atr == null || !matches(atr)) throw TokenPinChangeStop.UnsupportedProfile
+            val aes = ATR.contentEquals(atr)
+            val evidence = proposedEvidence ?: if (aes) TokenPinChangeEvidenceRegistry.ePass2003User
+                else TokenPinChangeEvidenceRegistry.ePass2003TdeaUser
             if (transport !is LocalReaderTransport) throw TokenPinChangeStop.NotLocalReader
             if (reader.isEmpty() || reader != transport.readerName) throw TokenPinChangeStop.CardChanged
             if (!holderConsent) throw TokenPinChangeStop.ConsentRequired
@@ -211,21 +216,22 @@ internal class EPass2003Card private constructor(
             if (retries.hasExactRemaining && ((retries.value ?: 0) < 2 || retries.low))
                 throw TokenPinChangeStop.RetryBudgetUnsafe(retries.value)
             val accounts = identities.map { "token-v1:epass2003:user:" + Sha.sha256(it.certificate).toHex().lowercase() }.toSet()
-            val deviceBinding = "atr:" + transport.answerToReset()!!.toHex().lowercase()
+            val deviceBinding = "atr:" + atr.toHex().lowercase()
             val target = TokenPinChangeTarget(
-                profile = TokenPinChangeProfile.EPASS400818, role = TokenPinChangeRole.USER,
+                profile = if (aes) TokenPinChangeProfile.EPASS400818 else TokenPinChangeProfile.EPASS403018, role = TokenPinChangeRole.USER,
                 transport = TokenPinChangeTransport.LOCAL_READER, reader = transport.readerName, insertion = insertion,
                 certificateSHA256 = Sha.sha256(expectedCertificate).toHex().lowercase(),
                 keyBinding = "epass2003-key-${selected.privateHandle}-user", deviceBinding = deviceBinding)
             val scope = TokenPinAffectedScope(
                 kind = TokenPinScopeKind.EXACT_DEVICE_ROLE, deviceBinding = deviceBinding, accountIDs = accounts,
-                evidenceID = TokenPinChangeEvidenceRegistry.ePassCaptureReport)
+                evidenceID = if (aes) TokenPinChangeEvidenceRegistry.ePassCaptureReport
+                    else TokenPinChangeEvidenceRegistry.ePassTdeaReview)
             val issues = TokenPinChangeContract.assess(target, policy, retries, evidence, TokenPinLinkMode.NOT_APPLICABLE, scope)
             if (issues.isNotEmpty() && !TokenPinChangeAcceptance.ownerValidating)
                 throw TokenPinChangeStop.Preparation(issues)
             // Consent may outlive the card: re-read identity before sending any secret.
             checkEnabled()
-            if (!ATR.contentEquals(transport.answerToReset()) ||
+            if (!atr.contentEquals(transport.answerToReset()) ||
                 refreshIdentities().none { it.certificate.contentEquals(expectedCertificate) })
                 throw TokenPinChangeStop.CardChanged
             progress(TokenPinChangeStep.CHANGING)

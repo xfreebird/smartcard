@@ -26,7 +26,7 @@ public sealed class TokenPinManagementTests
         private int? Int(string key) => Value(key).ValueKind == JsonValueKind.Number ? Value(key).GetInt32() : null;
         private bool Bool(string key) => Value(key).ValueKind == JsonValueKind.True;
         public TokenPinChangeTarget Target => new(String("target.profile") switch
-            { "epass2003-cos400818" => TokenPinChangeProfile.EPass400818, "idprime-md940" => TokenPinChangeProfile.Md940, _ => TokenPinChangeProfile.Unsupported },
+            { "epass2003-cos400818" => TokenPinChangeProfile.EPass400818, "epass2003-cos403018" => TokenPinChangeProfile.EPass403018, "idprime-md940" => TokenPinChangeProfile.Md940, _ => TokenPinChangeProfile.Unsupported },
             EnumValue<TokenPinChangeRole>(String("target.role")), EnumValue<TokenPinChangeTransport>(String("target.transport")),
             String("target.reader"), String("target.insertion"), String("target.certificateSHA256"), String("target.keyBinding"), String("target.deviceBinding"));
         public TokenPinPolicy Policy => new(Int("policy.currentMinimum")!.Value, Int("policy.currentMaximum")!.Value,

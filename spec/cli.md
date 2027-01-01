@@ -260,7 +260,7 @@ Never retry automatically after a wrong PIN.
 ### PIN change
 
 The CLI changes the PIN of the eID and the user PIN of two USB tokens: SafeNet IDPrime MD 940 and
-ePass2003 COS `40 08 18`. Other tokens and PIN roles are refused. The token contract is in
+ePass2003 (COS `40 08 18` and `40 30 18`). Other tokens and PIN roles are refused. The token contract is in
 [token-pin-change.md](token-pin-change.md). For tokens:
 
 ```text

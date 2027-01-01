@@ -909,6 +909,7 @@ USB-token setting is on by default and preserves an explicit saved off choice. T
 - [~] TOK-20 (P1) Expanded Product Design audit of role-specific PIN entry, save consent/status, protected reuse, cancellation/deletion and settings discovery. Use fictional native fixtures; physical protected-store and token-change acceptance are separate evidence.
 - [x] TOK-21 (P1) Move **Token options** onto each USB token face as an accessible **…** menu. Implemented for macOS/iOS, Android, GNOME, WinUI and legacy WPF. Change PIN now opens the real form (TOK-18); the disabled row is **New PIN with PUK — Not implemented** (PIN-11). [Follow-up](#usb-menu-linux-followup-20261229).
 - [~] TOK-22 (P1) Readable USB-token settings and illustrated saved-token/device records across native apps. Use theme-aware primary descriptions, existing product artwork, distinct holder/provider/PIN-role/fingerprint fields, neutral saved status and separate device options. [Current follow-up](#usb-token-list-polish-20261229).
+- [~] TOK-23 (P1) Holder PIN change for ePass2003 COS `40 30 18` (two-key TDEA). Implemented in Swift, Kotlin and both C# builds with the `40 08 18` commands inside the TDEA channel; simulators and independent wire vectors only. Open: read `9F00` on a physical token (`pin status --epass2003`, no PIN), then one owner change with a dedicated test token ([what is unknown](docs/epass2003.md#pin-change-on-cos-40-30-18)).
 
 ### Cross-cutting security (P0: must ship before any public build)
 
@@ -3422,3 +3423,9 @@ Screens follow [spec/token-pin-change.md](spec/token-pin-change.md) "App screens
 - Owner's request: `website/docs/developers/networking.md` lists every connection, its trigger, the bytes sent, platform differences, and what never leaves, with one generated diagram (`network-map.svg`). Read from the code of all clients; the timestamp request was rebuilt with OpenSSL (59 bytes) and matches the byte table. No live traffic was captured.
 - Fixed in the CLI skill's `sign.sh`: with Bash 5.2 (current Linux) `<` and `>` in a certificate or file name were garbled in the PIN window. Signing itself was not affected. CI found it; the Mac's Bash 3.2 does not show it.
 - Seen while reading, not changed: Android sends its default `User-Agent` (Android version and phone model) to the trust services over plain HTTP, where the other apps send `MoldSign` or nothing. A missing revocation list stops XAdES-C on Android and Windows, and is left out silently by the Swift core.
+
+### 2027-01-01 — PIN change on ePass2003 COS 40 30 18, Android User-Agent, wording
+
+- Owner's request. TOK-23: the second ePass2003 model gets the same PIN change in every core, app and CLI. No token was connected and no vendor change was captured on this model; OpenSC 0.27.1 was read as the reference. A missing or odd `9F00` and a refused status question stop before the PIN is sent. The owner's check on a real token is open.
+- Android sends `User-Agent: MoldSign` to the timestamp, OCSP and CRL services, like the Apple and Linux apps, instead of the phone model and Android version. Closes the first of the two differences listed in the networking entry above; the missing revocation list in XAdES-C is still open.
+- The developer pages no longer call themselves a book: **Build it by hand**, twelve steps, moved from `developers/book/` to `developers/build-by-hand/`. The old addresses were public for a few hours and do not forward.

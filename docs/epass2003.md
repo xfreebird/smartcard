@@ -85,8 +85,9 @@ continues to show its connection or insertion guidance. Desktop token insertion 
 reader-monitor and startup preferences. Android can offer the app through the OS USB-device choice
 where supported. On iOS, open the app and choose **Card reader or USB token**.
 
-The token's options menu offers its own PIN change for COS `40 08 18` in a local reader, under the owner's
-validation override and confirmed by the owner on real tokens: see [token PIN change](../spec/token-pin-change.md).
+The token's options menu offers its own PIN change in a local reader, under the owner's
+validation override: see [token PIN change](../spec/token-pin-change.md). The owner confirmed it on real COS `40 08 18`
+tokens. On COS `40 30 18` it has run on simulated tokens only.
 **How to change the PIN** explains the holder procedure through the issuer-approved manager. After a change made
 elsewhere, clear any affected saved entries on every device before reusing the token.
 
@@ -158,7 +159,7 @@ Static inspection of the supplied FEITIAN packages gave three additional checks.
 
 ## User PIN metadata
 
-The local, one-use driver operation for COS `40 08 18` rechecks the AES profile,
+The local, one-use driver operation rechecks the exact profile,
 the reader and the exact current signing certificate before reading the two-byte
 file `2003/9F00`. The [OpenSC MSCP implementation under review](https://github.com/manoelnetoufc/OpenSC/blob/4f199f22a7199b39a0f9ac8eb3424752ba924bbb/src/libopensc/card-epass2003.c#L3369-L3389)
 uses its first byte as the configured retry limit. On the tested device that byte
@@ -189,6 +190,27 @@ recorded the macOS `libcastle` framing blocker. Every core and CLI now implement
 holder change (`pin status/change --epass2003`), with simulator tests. It is on under
 the owner's validation override of 2026-12-30. The issuer policy, the non-consuming
 remaining probe and per-platform acceptance are still open, so use a dedicated test token.
+
+### PIN change on COS `40 30 18`
+
+Every core sends this model the same change as `40 08 18`, inside its TDEA channel. **No change has been made on a
+physical `40 30 18` token, and no vendor change was captured on one.** The support rests on these points:
+
+- PDF signing on a physical `40 30 18` token uses the same PIN login: role 1, reference `0x81`, the same answer to the challenge.
+- OpenSC 0.27.1 has one path for both ciphers in `card-epass2003.c` (`external_key_auth`, `get_external_key_maxtries`,
+  `update_secret_key`). The cipher changes only the channel around the commands.
+- The layout under `2003` is the same. `9F00` was read on a `40 08 18` token only.
+
+Still unknown, and what the driver does about it:
+
+| Question | If the token disagrees |
+|---|---|
+| Is `2003/9F00` there, with a maximum of 1 to 15? | Stop. No PIN was sent. |
+| Does it accept the status question, a login command without data? OpenSC seals it over one block for this model; our cores add a padding block, which the `40 08 18` token accepts. | Stop. No PIN was sent. |
+| Does it accept the `80 E5 04 01` write? | The result is reported as unknown, and nothing is repeated. |
+
+First check on a real token: `esemnbun pin status --epass2003` with the reader and certificate. It reads `9F00` and needs no PIN.
+Then the owner makes one change with a dedicated test token.
 
 ## Check a token without a PIN
 

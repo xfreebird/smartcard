@@ -50,7 +50,7 @@ public sealed partial class SigningService
         }, nativeTokenLocalOnly: true));
     }
 
-    /// <summary>Evidence-gated availability of the native ePass2003 COS 40 08 18 user-PIN change.</summary>
+    /// <summary>Evidence-gated availability of the native ePass2003 user-PIN change (COS 40 08 18 and 40 30 18).</summary>
     public TokenPinChangeCapability EPassPinChangeCapability()
     {
         var accepted = TokenPinChangeAcceptance.PlatformAccepted;
