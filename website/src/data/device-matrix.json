@@ -4,7 +4,7 @@
  "rows": [
   {
    "id": "eid-reader",
-   "needs": ["none", "none~", "none", "none", "none", "none~"],
+   "needs": ["none", "none", "none", "none", "none", "none"],
    "does": ["yes", "yes", "yes", "yes"]
   },
   {

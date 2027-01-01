@@ -100,7 +100,7 @@
     "evidence": {
       "title": "Что мы проверили на реальных устройствах",
       "points": [
-        "eID в bit4id miniLector POCKET EVO: подпись проверена на Mac, в Windows 11, Linux и на iPhone.",
+        "eID в bit4id miniLector POCKET EVO: подпись проверена на Mac, в Windows 7, Windows 11, Linux, на iPhone и Android.",
         "eID по NFC: проверено на iPhone 11 Pro и телефоне с Android 14. В iPad нет NFC для карт.",
         "ePass2003 40 08 18: PDF подписаны на Mac, в Windows 7 и новее, Linux, на iPhone и Android. Вход в MPass проверен на Mac, в Windows 7, на iPhone и Android.",
         "ePass2003 40 30 18: PDF подписан и вход в MPass выполнен на Mac. В остальных системах использовался имитированный токен.",

@@ -100,7 +100,7 @@
     "evidence": {
       "title": "What we tried on real devices",
       "points": [
-        "eID in the bit4id miniLector POCKET EVO: signing was tried on Mac, Windows 11, Linux and iPhone.",
+        "eID in the bit4id miniLector POCKET EVO: signing was tried on Mac, Windows 7, Windows 11, Linux, iPhone and Android.",
         "eID over NFC: tried on an iPhone 11 Pro and an Android 14 phone. iPads have no NFC for cards.",
         "ePass2003 40 08 18: signed PDFs on Mac, Windows 7 and newer, Linux, iPhone and Android. MPass login was tried on Mac, Windows 7, iPhone and Android.",
         "ePass2003 40 30 18: signed a PDF and logged in to MPass on Mac. Elsewhere we used a simulated token.",
