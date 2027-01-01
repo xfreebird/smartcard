@@ -142,7 +142,9 @@ enum PKCS12Identity {
                                    CCPseudoRandomAlgorithm(kCCPRFHmacAlgSHA256), UInt32(iterations),
                                    &key, key.count) == kCCSuccess else { throw Unsupported() }
         var plain = [UInt8](repeating: 0, count: ciphertext.count + kCCBlockSizeAES128), written = 0
-        guard CCCrypt(CCOperation(kCCDecrypt), CCAlgorithm(kCCAlgorithmAES), CCOptions(kCCOptionPKCS7Padding),
+        // The PKCS#12 file prescribes AES-CBC. Only the app's own file is decrypted, and `read` takes the key only if it
+        // belongs to the certificate.
+        guard CCCrypt(CCOperation(kCCDecrypt), CCAlgorithm(kCCAlgorithmAES), CCOptions(kCCOptionPKCS7Padding), // NOSONAR S5542: file format
                       key, key.count, [UInt8](iv), [UInt8](ciphertext), ciphertext.count,
                       &plain, plain.count, &written) == kCCSuccess else { throw Unsupported() }
         return Data(plain.prefix(written))
