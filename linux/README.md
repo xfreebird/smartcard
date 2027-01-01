@@ -105,6 +105,12 @@ The built-ins are MSign, EVO, eVMS, MPay and MPass, with artwork bundled from
 all entries keeps the list empty across restarts. The interactive demo has an independent in-memory collection
 and leaves external sites unopened.
 
+### Romanian CEI and HUB MAI
+
+With a CEI in a USB reader, select **Browser → In app → HUB MAI**. Choose **Sign in to HUB with CEI** on the login page. If several readers hold a CEI, choose one. Check the name and host, then enter the CEI authentication PIN. This action never uses a saved signing PIN. A refused PIN ends the attempt.
+
+The Linux client validates the server with the system OpenSSL trust store and the login certificate with the bundled MAI chain. Only a direct HTTPS redirect to the main HUB host can return to the initiating view. The reader, TLS exchange and dialog have simulated coverage. A signed-in session with a real CEI still needs verification.
+
 ### Demo mode
 
 Preferences offers an interactive demo in a separate window (`esemnbun-gnome --demo`). The window is clearly

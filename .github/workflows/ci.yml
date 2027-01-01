@@ -345,8 +345,11 @@ jobs:
         run: scripts/gradle-ci.sh --no-daemon -Pkotlin.compiler.execution.strategy=in-process :core:test :transport-usb:testDebugUnitTest :app:testDebugUnitTest :app:assembleDebug :app:assembleDebugAndroidTest
       - name: Require simulated Android CEI coverage
         run: |
+          python3 scripts/ci/check_cei_tests.py android-tls android/core/build/test-results/test/TEST-md.moldsign.core.RomanianHubTlsTest.xml
+          python3 scripts/ci/check_cei_tests.py android-phone android/core/build/test-results/test/TEST-md.moldsign.core.phonesigner.PhoneSignerPhoneSessionTest.xml
           python3 scripts/ci/check_cei_tests.py android-core android/core/build/test-results/test/TEST-md.moldsign.core.RomanianCEITest.xml
           python3 scripts/ci/check_cei_tests.py android-ui android/app/build/test-results/testDebugUnitTest/TEST-md.moldsign.app.ui.IdentityScanTest.xml
+          python3 scripts/ci/check_cei_tests.py android-wallet android/app/build/test-results/testDebugUnitTest/TEST-md.moldsign.app.ui.RomanianCardUiTest.xml
       - name: Validate optimized unsigned Release (no signing or publishing)
         run: |
           scripts/gradle-ci.sh --no-daemon -Pkotlin.compiler.execution.strategy=in-process :app:assembleRelease :app:bundleRelease :app:lintRelease

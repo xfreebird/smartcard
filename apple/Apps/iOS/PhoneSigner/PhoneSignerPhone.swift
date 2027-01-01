@@ -28,6 +28,37 @@ final class PhoneSignerPhone {
     private(set) var advertisingFailed = false
     var pairing: Pairing?
     @ObservationIgnored private var deferredPairing: Pairing?
+    struct HubRequest: Identifiable {
+        let id = UUID()
+        let computer: String
+    }
+    private(set) var hubRequest: HubRequest?
+    @ObservationIgnored private let hubDecision = DecisionChannel<URL?>()
+
+    func answerHub(_ id: UUID, destination: URL?) {
+        if hubRequest?.id == id { hubDecision.resolve(destination) }
+    }
+
+    private func loginToHub(_ computer: PhoneSignerPeer, link: BluetoothRecordLink) async throws -> URL {
+        let app = UIApplication.shared
+        guard foreground, app.applicationState == .active, app.isProtectedDataAvailable, pairing == nil,
+              !sharingPreview, hubRequest == nil, let peer = computers.first(where: { $0.key == computer.key }),
+              live[ObjectIdentifier(link)]?.key == peer.key, link.isOpen,
+              let scene = app.connectedScenes.compactMap({ $0 as? UIWindowScene }).first(where: { $0.activationState == .foregroundActive }),
+              let root = scene.keyWindow?.rootViewController, root.presentedViewController == nil else { throw PhoneSignerFailure(.busy) }
+        let request = HubRequest(computer: peer.name)
+        let timer = Task { [weak self] in
+            do { try await Task.sleep(for: .seconds(300)) } catch { return }
+            self?.answerHub(request.id, destination: nil)
+        }
+        defer { timer.cancel() }
+        let destination = await hubDecision.request(fallback: nil, present: { self.hubRequest = request },
+                                                    dismiss: { [weak self] in self?.hubRequest = nil })
+        guard let destination, foreground, app.isProtectedDataAvailable, link.isOpen, live[ObjectIdentifier(link)]?.key == peer.key,
+              computers.contains(where: { $0.key == peer.key }) else { throw PhoneSignerFailure(.cancelled) }
+        return destination
+    }
+
     private(set) var previewRequest: MobileIdentityShare?
     private(set) var unlockingPreview = false
     var sharingPreview: Bool { previewOperation != nil || previewRequest != nil }
@@ -140,6 +171,7 @@ final class PhoneSignerPhone {
     }
 
     func forget(_ computer: PhoneSignerPeer) {
+        hubDecision.resolve(nil)
         cancelPreview()
         computers.removeAll { $0.key == computer.key }
         if computers.isEmpty { store.reset() } else { store.save(computers) }
@@ -151,7 +183,7 @@ final class PhoneSignerPhone {
     /// iOS suspends the app in the background: the phone signs only while it is on screen.
     func setForeground(_ active: Bool) {
         foreground = active
-        if !active { cancelPreview() }
+        if !active { hubDecision.resolve(nil); cancelPreview() }
         refresh()
     }
 
@@ -189,7 +221,7 @@ final class PhoneSignerPhone {
         try Task.checkCancellation()
         let app = UIApplication.shared
         guard foreground, app.applicationState == .active, app.isProtectedDataAvailable,
-              !sharingPreview, pairing == nil, canSharePreview(),
+              !sharingPreview, hubRequest == nil, pairing == nil, canSharePreview(),
               let scene = app.connectedScenes.compactMap({ $0 as? UIWindowScene })
                   .first(where: { $0.activationState == .foregroundActive }),
               let root = scene.keyWindow?.rootViewController, root.presentedViewController == nil else {
@@ -308,6 +340,10 @@ final class PhoneSignerPhone {
                     continuation.onTermination = { _ in Task { @MainActor in self?.announcers[token] = nil } }
                 }
             },
+            hubLogin: { [weak self] computer in
+                guard let self else { throw PhoneSignerFailure(.busy) }
+                return try await self.loginToHub(computer, link: link)
+            },
             sharePreview: { [weak self] der, computer in
                 guard let self else { throw PhoneSignerFailure(.busy) }
                 return try await self.sharePreview(der, from: computer, on: link)
@@ -374,7 +410,7 @@ final class PhoneSignerPhone {
 
     private func handle(_ request: PhoneSignerSignRequest, from computer: PhoneSignerPeer,
                         progress: @escaping @Sendable (PhoneSignerStage) -> Void) async throws -> Data {
-        guard let sign else { throw PhoneSignerFailure(.busy) }
+        guard hubRequest == nil, let sign else { throw PhoneSignerFailure(.busy) }
         return try await sign(request, computer, progress)
     }
 

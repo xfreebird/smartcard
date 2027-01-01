@@ -14,6 +14,13 @@ internal fun recognizeCAN(lines: List<String>): String? {
         .flatMap { digits.findAll(it).map { match -> match.value } }.distinct().take(2).toList().singleOrNull()
 }
 
+/** For a first scan, prefer a checked TD1 over stray digits. Reject dates and fragments of longer values. */
+internal fun registrationCAN(lines: List<String>): String? {
+    if (lines.size > 128) return null
+    val values = lines.map { it.trim().removePrefix("CAN ") }.filter { it.matches(Regex("[0-9]{6}")) }
+    return values.distinct().singleOrNull()
+}
+
 /** Never persist, log or blindly submit these values. OCR always leads to the editable review. */
 internal class IdentityScan(
     val number: String,

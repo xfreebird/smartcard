@@ -24,10 +24,16 @@ int esb_cei_p384_certificate(const uint8_t *certificate, size_t certificate_leng
 int esb_cei_verify_lds_ec(const uint8_t *certificate, size_t certificate_length, const uint8_t *digest,
                           size_t digest_length, const uint8_t *signature, size_t signature_length);
 
+#ifdef __linux__
+int esb_hub_client_trusted(const uint8_t *leaf, size_t leaf_size, const uint8_t *issuer, size_t issuer_size,
+                           const uint8_t *root, size_t root_size);
+#endif
+
 /* The request, host and TLS policy are fixed. A test may supply an already connected socket.
    Ownership transfers to this function. Pass -1 to connect to HUB. */
 typedef int (*esb_hub_trust)(void *context, const uint8_t *der, size_t length, int last);
 typedef size_t (*esb_hub_sign)(void *context, const uint8_t *digest, size_t length, uint8_t *signature);
 size_t esb_hub_login(const uint8_t *leaf, size_t leaf_size, const uint8_t *issuer, size_t issuer_size,
-                     void *context, esb_hub_trust trust, esb_hub_sign sign, uint8_t *headers, size_t capacity, int fd);
+                     void *context, esb_hub_trust trust, esb_hub_sign sign, uint8_t *headers, size_t capacity, int fd,
+                     const uint8_t *test_ca, size_t test_ca_size);
 #endif

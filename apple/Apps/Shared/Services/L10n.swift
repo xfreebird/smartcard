@@ -1093,6 +1093,7 @@ enum L10n {
         case identity_expiry_hint
         case identity_camera
         case identity_capture
+        case identity_scan_either
         case identity_position
         case identity_camera_denied
         case identity_camera_failed
@@ -1238,7 +1239,10 @@ enum L10n {
         case ro_access_number_needed
         case ro_access_number_wrong
         case ro_access_number_where
+        case hub_computer_approval
         case hub_cei_login
+        case hub_identify
+        case hub_nfc_hint
         case hub_reader_hint
         case hub_pin
         case hub_pin_hint

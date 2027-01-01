@@ -7,6 +7,7 @@ using Microsoft.UI.Xaml.Media.Imaging;
 using Microsoft.Web.WebView2.Core;
 using MoldSign.App.Services;
 using MoldSign.Desktop;
+using MoldSign.Core;
 using Windows.System;
 
 namespace MoldSign.App.Views;
@@ -36,6 +37,7 @@ public sealed partial class BrowserPage : Page
             if (Services.IsDemo) return;
             Services.Settings.BrowserOpenExternal = External.IsSelected;
             Services.Settings.Save();
+            DrawTiles();
         };
         Address.PlaceholderText = T("browser_enter_address");
         Label(Go, "browser_go");
@@ -58,6 +60,14 @@ public sealed partial class BrowserPage : Page
         }
         ServiceOff.Title = T("browser_service_off_title");
         StartService.Content = T("browser_start");
+        HubLogin.Content = T("hub_cei_login");
+        Loaded += (_, _) => { AppState.Current.WalletChanged += WalletForHub; Services.Phone.Changed += HubPhoneChanged; DrawTiles(); };
+        Unloaded += (_, _) =>
+        {
+            AppState.Current.WalletChanged -= WalletForHub;
+            Services.Phone.Changed -= HubPhoneChanged;
+            CancelHub();
+        };
         Loaded += (_, _) => { AppState.Current.PropertyChanged += OnStateChanged; ShowService(); };
         Unloaded += (_, _) => AppState.Current.PropertyChanged -= OnStateChanged;
         try
@@ -78,7 +88,7 @@ public sealed partial class BrowserPage : Page
     /// <summary>Asked to run and still not serving: the reason (a busy port, a missing identity) in place of the general line.</summary>
     private void ShowService()
     {
-        ServiceOff.IsOpen = !Services.IsDemo && !Services.Bridge.HasTls;
+        ServiceOff.IsOpen = !Services.IsDemo && !Services.Bridge.HasTls && !(_loadedHub != null && HasHub);
         var reason = Services.Settings.BridgeEnabled ? AppState.Current.BridgeStatus : "";
         ServiceOff.Message = string.IsNullOrEmpty(reason) ? T("browser_service_off_body") : reason;
     }
@@ -93,6 +103,9 @@ public sealed partial class BrowserPage : Page
 
     private void CloseWeb()
     {
+        CancelHub();
+        _loadedHub = null;
+        HubLogin.Visibility = Visibility.Collapsed;
         var web = _web;
         _web = null;
         WebHost.Children.Clear();
@@ -132,9 +145,12 @@ public sealed partial class BrowserPage : Page
         Tiles.ColumnDefinitions.Clear();
         Tiles.RowDefinitions.Clear();
         for (int column = 0; column < _columns; column++) Tiles.ColumnDefinitions.Add(new ColumnDefinition());
-        for (int index = 0; index < _bookmarks.Items.Count; index++)
+        var items = _bookmarks.Items.ToList();
+        if (!External.IsSelected && HasHub && !items.Any(item => item.Url == RomanianHub.LoginPage))
+            items.Add(new BrowserBookmark("hub-mai", "HUB MAI", RomanianHub.LoginPage, "person"));
+        for (int index = 0; index < items.Count; index++)
         {
-            var mark = _bookmarks.Items[index];
+            var mark = items[index];
             if (index % _columns == 0) Tiles.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
             var lines = new StackPanel();
             lines.Children.Add(new TextBlock { Text = mark.Title, TextTrimming = TextTrimming.CharacterEllipsis });
@@ -151,7 +167,7 @@ public sealed partial class BrowserPage : Page
             Grid.SetColumn(tile, index % _columns);
             Tiles.Children.Add(tile);
         }
-        Empty.Visibility = _bookmarks.Items.Count == 0 ? Visibility.Visible : Visibility.Collapsed;
+        Empty.Visibility = items.Count == 0 ? Visibility.Visible : Visibility.Collapsed;
     }
 
     private static StackPanel Row() => new() { Orientation = Orientation.Horizontal, Spacing = 9, VerticalAlignment = VerticalAlignment.Center };
@@ -199,7 +215,7 @@ public sealed partial class BrowserPage : Page
         Notice.IsOpen = false;
         try
         {
-            if (!Services.Bridge.HasTls)
+            if (!Services.Bridge.HasTls && !(HasHub && RomanianHub.OffersLogin(uri.AbsoluteUri) && !external))
             {
                 var prompt = Dialog("browser_start_service");
                 prompt.PrimaryButtonText = T("browser_start_and_open");
@@ -229,18 +245,30 @@ public sealed partial class BrowserPage : Page
                 var core = web.CoreWebView2;
                 core.Settings.AreHostObjectsAllowed = false;
                 core.Settings.IsWebMessageEnabled = false;
-                core.NavigationStarting += (_, args) => args.Cancel = BrowserBookmarks.ParseAddress(args.Uri) is null;
+                core.NavigationStarting += (_, args) =>
+                {
+                    CancelHub();
+                    _loadedHub = null;
+                    HubLogin.Visibility = Visibility.Collapsed;
+                    args.Cancel = BrowserBookmarks.ParseAddress(args.Uri) is null;
+                };
                 core.NewWindowRequested += (_, args) =>
                 {
                     args.Handled = true;
                     if (args.IsUserInitiated && BrowserBookmarks.ParseAddress(args.Uri) is { } target) core.Navigate(target.AbsoluteUri);
                 };
                 core.DocumentTitleChanged += (_, _) => AutomationProperties.SetHelpText(Address, core.DocumentTitle);
-                core.SourceChanged += (_, _) => UpdateLocation();
+                core.SourceChanged += (_, _) =>
+                {
+                    if (_loadedHub != core.Source) { CancelHub(); _loadedHub = null; HubLogin.Visibility = Visibility.Collapsed; }
+                    UpdateLocation();
+                };
                 core.HistoryChanged += (_, _) => UpdateHistory();
                 core.NavigationCompleted += (_, args) =>
                 {
                     UpdateHistory();
+                    _loadedHub = args.IsSuccess && RomanianHub.OffersLogin(core.Source) ? core.Source : null;
+                    RefreshHub();
                     if (!args.IsSuccess && args.WebErrorStatus != CoreWebView2WebErrorStatus.OperationCanceled) ShowError(T("browser_load_error"));
                 };
             }

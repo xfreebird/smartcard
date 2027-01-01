@@ -7,8 +7,13 @@ from xml.etree import ElementTree
 
 REQUIRED = {
     "core": {
+        "testHUBUsesPairedNameAndReturnsOnlyAnOfficialRedirectWithoutASigningCard",
+        "testHUBRenegotiationSignsOnceAfterGETAndRejectsUntrustedServer",
         "testContactSignatureAndPDFRoundTripWithoutMDServicesOrTrustClaim",
         "testHUBUsesOnlyAuthenticationKeyAndConsumesOneAttempt",
+        "testHUBNFCRefusesSwappedIdentityBeforePIN",
+        "testHUBHandoffRequiresOriginalActiveTabAndDiscardsCookies",
+        "testMalformedSuccessDoesNotRepeatSigningOrPIN",
         "testNFCSignatureUsesPACEAndBindsCertificateBeforeProtectedPIN",
         "testWrongCertificateStopsBeforePINAndConsumesOperation",
         "testDisplayedSignatureRequiresOneBoundedJPEG",
@@ -27,8 +32,15 @@ REQUIRED = {
         "testOneNFCPresentationSignsSeveralDocumentsOverOneChannel",
         "testAnNFCCardIsIdentifiedWithoutAnyoneChoosingACountry",
     },
-    "apple": {"testRomanianCANPreservesLeadingZerosAndRejectsAmbiguity"},
+    "apple": {
+        "testRomanianCANPreservesLeadingZerosAndRejectsAmbiguity",
+        "testNewCardCameraPrefersCheckedRowsAndNeverSwitchesAChosenCard",
+        "testProfileIsBoundToRegisteredCardAndRemovedWithIt",
+    },
     "gnome": {
+        "testHUBLoginRequiresAnInsertedCEIAndAnApprovedAuthenticationPIN",
+        "testHUBDropsPendingLoginOnReloadOrCardRemoval",
+        "testHUBWrongPINStopsAndShowsRemainingAttempts",
         "testARomanianCardInAReaderIsRecognisedWithoutASetting",
         "testTheCardInTheReaderDecidesWhatTheQueueOffersWithoutASetting",
         "testRomanianCEISettingsAndSigningPIN",
@@ -39,7 +51,11 @@ REQUIRED = {
         "testARomanianCardThatRefusesItsPicturesThroughTheReaderGetsTheSentenceAboutThePhoneAndNoPIN",
         "testAKeptHandwrittenSignatureIsPlacedOnAPDFAndSignedByTheCard",
     },
+    "android-tls": {"hubRequestsTheAuthenticationSignatureOnlyAfterGet"},
+    "android-phone": {"hubLoginUsesOnlyThePairedNameAndAnOfficialDestination"},
     "android-core": {
+        "hubUsesAuthenticationIdentityOnceOverUsbAndNfc",
+        "hubRejectsForeignRedirectsAndUntrustedCard",
         "imagesAndTheHandwrittenSignatureOverBothTransports",
         "alteredImagesAndAWrongAccessNumberNeverReachAPin",
         "aCardInAReaderIsRecognisedWithoutASettingOrAPin",
@@ -55,11 +71,15 @@ REQUIRED = {
         "oneNfcPresentationSignsSeveralDocumentsOverOneChannel",
         "anNfcCardIsIdentifiedWithoutAnyoneChoosingACountry",
     },
-    "android-ui": {"romanianCANPreservesZerosAndRejectsAmbiguousCandidates"},
+    "android-ui": {"romanianCANPreservesZerosAndRejectsAmbiguousCandidates", "newCardAcceptsOnlyStandaloneAccessNumbers"},
+    "android-wallet": {"registerRomanianCardFromTheEmptyWalletWithoutSigningOrSavingImages"},
     "windows": {
+        "HubAuthenticationBindsTheCardAndUsesOnlyOnePinAttempt",
+        "HubHandoffAcceptsOnlyOneOfficialRedirect",
         "Contact_signs_and_verifies_without_Moldovan_services",
         "Card_swap_after_approval_stops_before_VERIFY",
         "Wrong_PIN_is_never_retried",
+        "Card_that_takes_no_form_got_the_PIN_once_and_signed_nothing",
         "Chip_images_are_verified_and_bound_before_signing",
         "Protected_chip_read_rejects_invalid_MAC_and_changed_certificate",
         "Card_is_recognised_without_a_setting_or_a_PIN",
@@ -77,12 +97,18 @@ REQUIRED = {
         "Answer_that_waits_in_the_card_is_asked_for_and_is_not_a_refusal",
     },
 }
-REQUIRED["macos-core"] = REQUIRED["core"] | {"testHUBRenegotiationSignsOnceAfterGETAndRejectsUntrustedServer"}
+REQUIRED["macos-core"] = REQUIRED["core"]
 
 
 def missing_cases(suite, report):
     if suite.startswith("android-"):
-        name = "md.moldsign.core.RomanianCEITest" if suite == "android-core" else "md.moldsign.app.ui.IdentityScanTest"
+        name = {
+            "android-tls": "md.moldsign.core.RomanianHubTlsTest",
+            "android-phone": "md.moldsign.core.phonesigner.PhoneSignerPhoneSessionTest",
+            "android-core": "md.moldsign.core.RomanianCEITest",
+            "android-ui": "md.moldsign.app.ui.IdentityScanTest",
+            "android-wallet": "md.moldsign.app.ui.RomanianCardUiTest",
+        }[suite]
         passed = {
             result.get("name", "") for result in ElementTree.fromstring(report).iter("testcase")
             if result.get("classname") == name and not any(result.find(tag) is not None for tag in ("failure", "error", "skipped"))

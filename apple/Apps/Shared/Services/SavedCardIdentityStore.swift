@@ -48,6 +48,8 @@ struct SavedCardIdentityStore {
     private let defaults: UserDefaults
     private let legacyKey = "savedPINCardCertificates"
     private let key = "registeredCardCertificates.v2"
+    enum Profile: String { case moldova = "md.cosmox", romania = "ro.cei.2025" }
+    private let profileKey = "registeredCardProfiles.v1"
     private let nfcDefaultKey = "defaultNFCCard.v1"
     // Keep the previous iOS browser choice across upgrades. Sign and Browser now share it.
     private let methodKey = "browserAuthenticationNFC"
@@ -90,15 +92,29 @@ struct SavedCardIdentityStore {
         return valid
     }
 
+    /// The profile is recorded only after a card operation. Legacy registrations have no tag.
+    func profile(for certificate: Data) -> Profile? {
+        guard isRegistered(certificate),
+              let raw = records(for: profileKey)?[Self.account(for: certificate)] as? String else { return nil }
+        return Profile(rawValue: raw)
+    }
+
     /// Publish a registration only after the exact certificate is readable.
-    @discardableResult func remember(_ certificate: Data) -> Bool {
+    @discardableResult func remember(_ certificate: Data, profile: Profile? = nil) -> Bool {
         guard !certificate.isEmpty, var next = records(for: key) else { return false }
         let account = Self.account(for: certificate)
         // A verified reread can repair a broken value at this same key. Never
         // overwrite another correctly keyed identity.
-        if let old = next[account] as? Data, Self.account(for: old) == account { return old == certificate }
-        next[account] = certificate
-        defaults.set(next, forKey: key)
+        if let old = next[account] as? Data, Self.account(for: old) == account {
+            guard old == certificate else { return false }
+        } else {
+            next[account] = certificate
+            defaults.set(next, forKey: key)
+        }
+        if let profile, var profiles = records(for: profileKey), profiles[account] as? String != profile.rawValue {
+            profiles[account] = profile.rawValue
+            defaults.set(profiles, forKey: profileKey)
+        }
         return isRegistered(certificate)
     }
 
@@ -130,7 +146,7 @@ struct SavedCardIdentityStore {
     }
 
     @discardableResult func remove(account: String) -> Bool {
-        for namespace in [legacyKey, key] {
+        for namespace in [profileKey, legacyKey, key] {
             guard var next = records(for: namespace), next.removeValue(forKey: account) != nil else { continue }
             defaults.set(next, forKey: namespace)
         }

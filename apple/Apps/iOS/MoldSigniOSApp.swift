@@ -163,6 +163,13 @@ struct RootTabView: View {
             .presentationDetents([.medium, .large])
             .interactiveDismissDisabled()
         }
+        .sheet(item: Binding(get: { model.computerSigner.hubRequest }, set: { _ in })) { request in
+            HUBLoginSheet(computer: request.computer) { destination in
+                model.computerSigner.answerHub(request.id, destination: destination)
+            }
+            .onDisappear { model.computerSigner.answerHub(request.id, destination: nil) }
+            .appPreferences()
+        }
         .sheet(item: Binding(get: { model.computerSigner.previewRequest }, set: { _ in })) { request in
             ComputerPreviewRequestView(request: request, signer: model.computerSigner)
                 .presentationDetents([.fraction(request.accounts.count > 1 ? 0.86 : 0.68), .large])

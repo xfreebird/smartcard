@@ -59,6 +59,11 @@ public final class RomanianCEICard {
         return RomanianCEICard(transport: channel, access: .nfc)
     }
 
+    /// Close only the protected channel. The caller still owns the NFC presentation.
+    func endContactlessAccess() {
+        if access == .nfc { transport.disconnect() }
+    }
+
     /// Public discovery never sends VERIFY. For NFC it occurs only inside the authenticated PACE tunnel.
     public func readSigningCertificate() throws -> Data {
         try readCertificate(.signing)
@@ -85,7 +90,7 @@ public final class RomanianCEICard {
     }
 
     /// Selects the key and asks for the signature, one known form after another, the same in a reader and
-    /// in the NFC channel. A form the card refuses costs nothing: the next one is asked. The first 96 bytes
+    /// in the NFC channel. Only explicit unsupported commands allow fallback. The 96 bytes
     /// the card returns are the answer and must be this certificate's signature. `again` sends the PIN the
     /// card has just accepted once more, where a form needs it between choosing the key and signing.
     private func sign(_ digest: Data, certificate: Data, with commands: [CEISigningCommand],
@@ -93,11 +98,19 @@ public final class RomanianCEICard {
         var refusal: UInt16 = 0x6A88
         for command in commands {
             try Task.checkCancellation()
-            let (_, selected) = try CEIAPDU.exchange(command.selection, on: transport)
-            guard selected == 0x9000 else { refusal = selected; continue }
+            let (reply, selected) = try CEIAPDU.exchange(command.selection, on: transport)
+            guard selected == 0x9000 else {
+                guard reply.isEmpty, [0x6A80, 0x6A86, 0x6A88, 0x6D00].contains(selected) else {
+                    throw CardError.apduError(selected)
+                }
+                refusal = selected
+                continue
+            }
             if command.asksPINAgain { try again() }
             let (raw, status) = try CEIAPDU.exchange(command.header + Data([48]) + digest + Data([0]), on: transport)
-            guard status == 0x9000, raw.count == 96 else { refusal = status == 0x9000 ? 0x6F00 : status; continue }
+            if status == 0x6D00 && raw.isEmpty { refusal = status; continue }
+            guard status == 0x9000 else { throw CardError.apduError(status) }
+            guard raw.count == 96 else { throw RomanianCEIError.invalidResponse }
             let encoded = try CEISignature.der(fromRaw: raw)
             guard CEISignature.verify(signatureDER: encoded, digest: digest, certificate: certificate) else {
                 throw RomanianCEIError.invalidResponse
@@ -129,10 +142,10 @@ public final class RomanianCEICard {
         guard status == 0x9000 else { throw CardError.apduError(status) }
     }
 
-    /// Only the dedicated HUB TLS client supplies the transcript digest. The contact profile
-    /// uses the authentication key and the card PIN, never the document signing key or PIN.
+    /// Only the dedicated HUB TLS client supplies the transcript digest. Both transports use
+    /// the authentication key and the card PIN, never the document signing key or PIN.
     func authenticateHUB(digest: Data, expectedCertificate: Data, pin: String) throws -> Data {
-        guard access == .contact, digest.count == 48 else { throw RomanianCEIError.invalidInput }
+        guard digest.count == 48 else { throw RomanianCEIError.invalidInput }
         try verifyPIN(.authentication, expectedCertificate: expectedCertificate, pin: pin)
         return try sign(digest, certificate: expectedCertificate, with: CEISigningCommand.authentication) {}
     }
@@ -186,7 +199,7 @@ public final class RomanianCEISession: CardTransport {
         guard RomanianCEIProfile.acceptsCAN(can) else { throw RomanianCEIError.invalidInput }
         let parameters = try PACE.readParameters(on: transport)
         try CEIAPDU.select(RomanianCEIProfile.nationalAID, on: transport, p2: 0)
-        channel = try PACE.establish(on: transport, parameters: parameters, can: can)
+        channel = try PACE.establish(on: transport, parameters: parameters, can: can, reportCANRejection: true)
         base = transport
         try CEIAPDU.select(RomanianCEIProfile.genericAID, on: channel)
         certificate = try RomanianCEICard(transport: channel, access: .nfc).readSigningCertificate()

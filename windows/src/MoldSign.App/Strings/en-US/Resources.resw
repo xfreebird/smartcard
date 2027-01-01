@@ -945,4 +945,13 @@ eSemnBun</value></data>
   <data name="ro_can" xml:space="preserve"><value>CAN (6 digits)</value></data>
   <data name="ro_can_hint" xml:space="preserve"><value>On the front of your CEI, at the bottom right below the expiry date.</value></data>
   <data name="ro_images_nfc_only" xml:space="preserve"><value>This card did not give its photo and handwritten signature through the reader. Read them with eSemnBun on a phone, over NFC.</value></data>
+  <data name="hub_cei_login" xml:space="preserve"><value>Sign in to HUB with CEI</value></data>
+  <data name="hub_identify" xml:space="preserve"><value>Read certificate</value></data>
+  <data name="hub_nfc_hint" xml:space="preserve"><value>Hold your card to the phone to check your identity. After entering your authentication PIN, hold the same card to the phone again.</value></data>
+  <data name="hub_reader_hint" xml:space="preserve"><value>Insert your CEI into the USB reader connected to your device.</value></data>
+  <data name="hub_pin" xml:space="preserve"><value>Authentication PIN (4–12 digits)</value></data>
+  <data name="hub_pin_hint" xml:space="preserve"><value>HUB will receive your authentication certificate. Use your CEI authentication PIN, not the signing PIN.</value></data>
+  <data name="hub_certificate_failed" xml:space="preserve"><value>Could not verify the authentication certificate. Check the CAN for NFC or the card in the USB reader.</value></data>
+  <data name="hub_failed" xml:space="preserve"><value>HUB sign-in did not finish. Check your card connection and internet access.</value></data>
+  <data name="hub_pin_blocked" xml:space="preserve"><value>Your authentication PIN is blocked. Contact a Romanian population registry office to reactivate it.</value></data>
 </root>

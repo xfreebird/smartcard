@@ -55,6 +55,38 @@ class RomanianCEITest {
 
     // ------------------------------------------------------------------ the card says which card it is
 
+    @Test fun hubUsesAuthenticationIdentityOnceOverUsbAndNfc() {
+        for (nfc in listOf(false, true)) for (status in listOf(0x9000, 0x63C2, 0)) {
+            val card = TestCeiCard(contactless = nfc).apply {
+                authentication = true
+                files[0xCE81] = certificate
+                pin = "0246"
+                pinStatus = status
+            }
+            RomanianHub.withCard(if (nfc) card else card.local(), if (nfc) TestCeiCard.ACCESS_NUMBER else null) { applet ->
+                val approved = applet.readHubCertificate()
+                assertArrayEquals(certificate, approved)
+                val result = runCatching { applet.authenticateHub(ByteArray(48), if (status == 0) byteArrayOf() else approved, card.pin.toCharArray()) {} }
+                when (status) {
+                    0x9000 -> assertTrue(result.getOrThrow().isNotEmpty())
+                    0x63C2 -> assertTrue(result.exceptionOrNull() is CardError.WrongPin)
+                    else -> assertTrue(result.exceptionOrNull() is CardError.CardChanged)
+                }
+                assertTrue(runCatching { applet.authenticateHub(ByteArray(48), approved, card.pin.toCharArray()) {} }.isFailure)
+            }
+            assertEquals(if (status == 0) 0 else 1, card.attempts)
+            assertEquals(if (status == 0x9000) 1 else 0, card.signatures)
+        }
+    }
+
+    @Test fun hubRejectsForeignRedirectsAndUntrustedCard() {
+        assertTrue(runCatching { RomanianHub.validateClient(certificate) }.isFailure)
+        fun parse(url: String) = RomanianHub.redirect("HTTP/1.1 302 Found\r\nLocation: $url\r\nSet-Cookie: test=123\r\n\r\n".encodeToByteArray())
+        assertEquals(RomanianHub.LOGIN, parse(RomanianHub.LOGIN))
+        listOf("https://hub.mai.gov.ro.evil/", "http://hub.mai.gov.ro/", "https://hub.mai.gov.ro@another.example/",
+            RomanianHub.LOGIN + "\r\nLocation: " + RomanianHub.LOGIN).forEach { assertTrue(runCatching { parse(it) }.isFailure) }
+    }
+
     @Test fun aCardInAReaderIsRecognisedWithoutASettingOrAPin() {
         val card = TestCeiCard()
         val found = service(Tsa()) { card.local() }.certificates("test").single()
@@ -305,21 +337,18 @@ class RomanianCEITest {
             assertEquals(listOf(verifyCommand("123456")) + TestCeiCard.FORMS, sent(none))
             assertEquals(1, none.attempts)
             assertEquals(0, none.signatures)
-            // The key is chosen and the card signs nothing with it (an answer that is not 96 bytes): the next form.
-            var asked = 0
-            val short = TestCeiCard(contactless).apply {
-                accepted = setOf(0, 1)
-                signer = { if (asked++ == 0) ByteArray(95) else TestCeiCard.sign(it) }
+            // A successful status can mean the card signed even if the response is incomplete.
+            for (size in listOf(0, 95, 97)) {
+                val short = TestCeiCard(contactless).apply {
+                    accepted = setOf(0, 1, 2, 3)
+                    signer = { ByteArray(size) }
+                }
+                assertThrows(CardError.Protocol::class.java) {
+                    operation(short).signSha384(ByteArray(48), certificate, "123456".toCharArray())
+                }
+                assertEquals(listOf("00200005", "002241A4", "00880000"), sent(short).map { it.take(8) })
+                assertEquals(1, short.attempts)
             }
-            val digest = ByteArray(48) { 9 }
-            assertTrue(CeiSignature.verify(operation(short).signSha384(digest, certificate, "123456".toCharArray()), digest, certificate))
-            assertEquals(listOf("00200005", "002241A4", "00880000", "002241B6", "00200005", "002A9E9A"), sent(short).map { it.take(8) })
-            // The same with the last form: what is reported is that the card answered without a signature.
-            val empty = TestCeiCard(contactless).apply { accepted = setOf(3); signer = { ByteArray(0) } }
-            assertEquals(0x6F00, assertThrows(CardError.UnexpectedStatus::class.java) {
-                operation(empty).signSha384(ByteArray(48), certificate, "123456".toCharArray())
-            }.sw)
-            assertEquals(2, empty.attempts)
         }
     }
 
@@ -357,20 +386,6 @@ class RomanianCEITest {
             assertEquals(1, sent(card).count { it.startsWith("0022") })
             assertEquals(1, card.attempts)
         }
-        // Over NFC a card that leaves the channel when the next form is tried has ended the operation: the
-        // channel's counters no longer match the card's, so no further form is sent.
-        lateinit var left: TestCeiCard
-        var transmitted = 0
-        left = TestCeiCard(contactless = true).apply {
-            accepted = setOf(0, 1, 2, 3)
-            signer = { left.bareStatus = 0x6A80; transmitted = left.transmits; ByteArray(95) }
-        }
-        assertEquals(0x6A80, assertThrows(CardError.UnexpectedStatus::class.java) {
-            operation(left).signSha384(ByteArray(48), certificate, "123456".toCharArray())
-        }.sw)
-        assertEquals(listOf("00200005", "002241A4", "00880000"), sent(left).map { it.take(8) })
-        assertEquals("One more command, answered outside the channel, and nothing after it", transmitted + 1, left.transmits)
-        assertEquals(1, left.attempts)
     }
 
     @Test fun anotherProgramsTimestampOnARomanianSignatureIsStillRead() {
@@ -495,6 +510,14 @@ class RomanianCEITest {
         assertFalse(card.commands.any { it.u8(1) == 0x20 })
         card = TestCeiCard(contactless = true)
         assertThrows(RomanianCeiError.AccessNumberRejected::class.java) { ContactlessEid.identify(card, "111111") }
+        // A valid channel followed by an unavailable certificate is not evidence of a wrong number.
+        card = TestCeiCard(contactless = true).apply {
+            refusal = { ins, data -> if (ins == 0xA4 && data.contentEquals("CE8E".decodeHex())) 0x6A82 else null }
+        }
+        assertEquals(0x6A82, assertThrows(CardError.UnexpectedStatus::class.java) {
+            ContactlessEid.identify(card, "012345", expectingRomanian = true)
+        }.sw)
+        assertEquals(0, card.attempts)
         // Something that is not six digits is never sent to a card.
         card = TestCeiCard(contactless = true)
         assertThrows(CardError.Protocol::class.java) { ContactlessEid.identify(card, "12345", expectingRomanian = true) }

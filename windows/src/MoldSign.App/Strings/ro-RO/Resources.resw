@@ -945,4 +945,13 @@ eSemnBun</value></data>
   <data name="ro_can" xml:space="preserve"><value>CAN (6 cifre)</value></data>
   <data name="ro_can_hint" xml:space="preserve"><value>Pe fața CEI, în dreapta jos, sub data expirării.</value></data>
   <data name="ro_images_nfc_only" xml:space="preserve"><value>Cartea nu a oferit fotografia și semnătura olografă prin cititor. Citește-le cu eSemnBun pe telefon, prin NFC.</value></data>
+  <data name="hub_cei_login" xml:space="preserve"><value>Autentifică-te în HUB cu CEI</value></data>
+  <data name="hub_identify" xml:space="preserve"><value>Citește certificatul</value></data>
+  <data name="hub_nfc_hint" xml:space="preserve"><value>Apropie cartea pentru a verifica identitatea. După ce introduci PIN-ul de autentificare, apropie din nou aceeași carte.</value></data>
+  <data name="hub_reader_hint" xml:space="preserve"><value>Introdu CEI în cititorul USB conectat la dispozitiv.</value></data>
+  <data name="hub_pin" xml:space="preserve"><value>PIN de autentificare (4–12 cifre)</value></data>
+  <data name="hub_pin_hint" xml:space="preserve"><value>HUB va primi certificatul de autentificare. Folosește PIN-ul de autentificare al CEI, nu pe cel de semnare.</value></data>
+  <data name="hub_certificate_failed" xml:space="preserve"><value>Nu am putut verifica certificatul de autentificare al CEI. Verifică numărul CAN pentru NFC sau introducerea cărții în cititor.</value></data>
+  <data name="hub_failed" xml:space="preserve"><value>Autentificarea în HUB nu s-a încheiat. Verifică legătura cu cartea și conexiunea la internet.</value></data>
+  <data name="hub_pin_blocked" xml:space="preserve"><value>PIN-ul de autentificare este blocat. Contactează serviciul de evidență a persoanelor pentru reactivare.</value></data>
 </root>

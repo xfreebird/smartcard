@@ -296,6 +296,39 @@ class RomanianCardUiTest : AppUiTest() {
         clickTag("pin.confirm")
     }
 
+    @Test fun registerRomanianCardFromTheEmptyWalletWithoutSigningOrSavingImages() {
+        val tagOnPhone = FakeTag("card", FakeIsoDep { card.transmit(it) })
+        radio.cardOnEnable = tagOnPhone
+        installContainer(AppContainer(app, signingFactory = { FakeSigningService() }, readerFactory = { _, _ -> FakeReaderGateway() },
+            nfcFactory = { NfcSigningController(radio, it, scanTimeoutMs = 20_000) }, trustServices = { tsa },
+            accessNumberStore = { CardAccessNumbers(File(it.noBackupFilesDir, "test-access-numbers"), seal) }))
+        compose.mainClock.autoAdvance = false
+        launch(capture = false).use { scenario ->
+            val model = vm(scenario)
+            scenario.onActivity { model.selectSigningMethod(MainViewModel.SigningMethod.NFC) }
+            settle()
+            awaitTag("sign.readCard")
+            clickTag("sign.readCard")
+            awaitTag("identity.can")
+            clickTag("identity.can")
+            awaitTag("pin.accessNumber")
+            tag("pin.accessNumber").performTextReplacement(TestCeiCard.ACCESS_NUMBER)
+            settle()
+            assertTrue(card.commands.isEmpty())
+            clickTag("card.readRomanian")
+            until("first read without signing", { state(model) }) {
+                model.ceiImages.value?.handwriting != null && model.signCards.value.selected.certificate?.isRomanianCEI == true
+            }
+            val saved = model.knownCards.value.single()
+            assertTrue(saved.der.contentEquals(cei.der))
+            assertEquals(TestCeiCard.ACCESS_NUMBER, model.keptAccessNumber(saved))
+            assertTrue(model.savedDetailIds.value.isEmpty() && model.savedInkIds.value.isEmpty())
+            assertEquals(0, card.attempts)
+            assertEquals(0, card.signatures)
+            assertTrue(model.unlockedDetails.value.containsKey(saved.sha1Hex))
+        }
+    }
+
     @Test fun aCardNobodyAnnouncedSignsInTheOrdinaryFlowAndIsAskedLessTheNextTime() {
         // The card lies on the phone: every scan finds it.
         val nfcTag = FakeTag("card", FakeIsoDep { card.transmit(it) })

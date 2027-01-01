@@ -94,8 +94,21 @@ internal suspend fun scanIdentityPhoto(context: Context, uri: Uri): IdentityScan
 /** Only one frame is in flight. Release its proxy after ML Kit has finished using the image. */
 @androidx.annotation.OptIn(ExperimentalGetImage::class)
 @Composable
-internal fun IdentityCamera(onScan: (IdentityScan) -> Unit, onFailure: () -> Unit) {
-    CardCamera(Text::identityScan, R.string.eidui_position, onScan, onFailure)
+internal fun IdentityCamera(onScan: (IdentityScan) -> Unit, onFailure: () -> Unit, onCAN: ((String) -> Unit)? = null) {
+    if (onCAN == null) {
+        CardCamera(Text::identityScan, R.string.eidui_position, onScan, onFailure)
+        return
+    }
+    val previous = remember { androidx.compose.runtime.mutableStateOf<String?>(null) }
+    CardCamera(recognize = { text ->
+        val fields = text.identityScan()
+        val code = registrationCAN(text.textBlocks.flatMap { block -> block.lines.map { it.text } })
+        val confirmed = code?.takeIf { it == previous.value }
+        previous.value = code
+        if (fields != null || confirmed != null) fields to confirmed else null
+    }, hint = R.string.identity_scan_either, onScan = { (fields, number) ->
+        if (fields != null) onScan(fields) else if (number != null) onCAN(number)
+    }, onFailure = onFailure)
 }
 
 @androidx.annotation.OptIn(ExperimentalGetImage::class)

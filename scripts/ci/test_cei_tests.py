@@ -12,8 +12,11 @@ class CEIReportTests(unittest.TestCase):
                 self.assertEqual(missing_cases(suite, report.replace("passed", "skipped")), REQUIRED[suite])
 
     def test_android_requires_actual_junit_passes(self):
-        for suite, name in (("android-core", "md.moldsign.core.RomanianCEITest"),
-                            ("android-ui", "md.moldsign.app.ui.IdentityScanTest")):
+        for suite, name in (("android-phone", "md.moldsign.core.phonesigner.PhoneSignerPhoneSessionTest"),
+                            ("android-tls", "md.moldsign.core.RomanianHubTlsTest"),
+                            ("android-core", "md.moldsign.core.RomanianCEITest"),
+                            ("android-ui", "md.moldsign.app.ui.IdentityScanTest"),
+                            ("android-wallet", "md.moldsign.app.ui.RomanianCardUiTest")):
             cases = "".join(f'<testcase classname="{name}" name="{case}"/>' for case in REQUIRED[suite])
             report = f"<testsuite>{cases}</testsuite>"
             self.assertFalse(missing_cases(suite, report))

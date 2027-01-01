@@ -1,6 +1,11 @@
 #include "HUBTestPeer.h"
+#ifdef __linux__
+#include <openssl/ssl.h>
+#include <openssl/x509v3.h>
+#else
 #include <OpenSSL/ssl.h>
 #include <OpenSSL/x509v3.h>
+#endif
 #include <poll.h>
 #include <fcntl.h>
 #include <sys/socket.h>

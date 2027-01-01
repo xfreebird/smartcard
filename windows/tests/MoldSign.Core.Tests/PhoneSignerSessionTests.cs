@@ -27,6 +27,32 @@ public class PhoneSignerSessionTests
     }
 
     [Fact]
+    public async Task Hub_requires_capability_and_ignores_a_cancelled_requests_reply()
+    {
+        var rig = await ConnectAsync();
+        await Assert.ThrowsAsync<PhoneSignerException>(() => rig.Session.RequestHubLoginAsync(default));
+        var changed = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        rig.Session.Observe(_ => changed.TrySetResult(), () => { });
+        await rig.Phone.SendAsync(new PhoneSignerMessage.Identity(null, "Phone", SupportsHUB: true));
+        await changed.Task.WaitAsync(TimeSpan.FromSeconds(5));
+        using var cancel = new CancellationTokenSource();
+        var first = new TaskCompletionSource<string>(TaskCreationOptions.RunContinuationsAsynchronously);
+        rig.Phone.OnMessage = async (message, phone) =>
+        {
+            if (message is not PhoneSignerMessage.HubLogin login || first.TrySetResult(login.Id)) return;
+            await phone.SendAsync(new PhoneSignerMessage.HubRedirect(await first.Task, "https://hub.mai.gov.ro/old"));
+            await phone.SendAsync(new PhoneSignerMessage.HubRedirect(login.Id, "https://hub.mai.gov.ro/return"));
+        };
+        var pending = rig.Session.RequestHubLoginAsync(cancel.Token);
+        await first.Task.WaitAsync(TimeSpan.FromSeconds(5));
+        cancel.Cancel();
+        await Assert.ThrowsAnyAsync<OperationCanceledException>(() => pending);
+        var result = await rig.Session.RequestHubLoginAsync(default).WaitAsync(TimeSpan.FromSeconds(5));
+        Assert.Equal("https://hub.mai.gov.ro/return", result.AbsoluteUri);
+        rig.Session.Close();
+    }
+
+    [Fact]
     public async Task A_paired_phone_signs_and_the_signature_is_checked()
     {
         var rig = await ConnectAsync();

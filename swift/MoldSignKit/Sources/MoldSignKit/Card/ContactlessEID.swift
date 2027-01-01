@@ -51,16 +51,7 @@ public enum ContactlessEID {
 
     private static func romanian(_ transport: CardTransport, can: String) throws -> Card {
         guard RomanianCEIProfile.acceptsCAN(can) else { throw RomanianCEIError.invalidInput }
-        do {
-            let session = try RomanianCEISession(transport: transport, can: can)
-            return Card(certificate: .init(der: session.certificate, country: .romania), transport: session, session: session)
-        } catch let error as CardError {
-            switch error {
-            case .apduError, .macVerificationFailed: throw Failure.accessNumberRejected
-            default: throw error
-            }
-        } catch RomanianCEIError.cryptographyFailed {
-            throw Failure.accessNumberRejected
-        }
+        let session = try RomanianCEISession(transport: transport, can: can)
+        return Card(certificate: .init(der: session.certificate, country: .romania), transport: session, session: session)
     }
 }

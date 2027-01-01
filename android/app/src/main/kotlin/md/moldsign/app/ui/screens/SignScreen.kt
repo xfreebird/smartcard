@@ -132,6 +132,7 @@ fun SignScreen(vm: MainViewModel, padding: PaddingValues, onOpenCard: () -> Unit
     // A Romanian identity card carries its holder's handwritten signature: one more picture a stamp can show.
     val romanianCard = holder?.takeIf { it.isRomanianCEI && !vm.demoMode }
     val shownImages by vm.ceiImages.collectAsStateWithLifecycle()
+    val savedInk by vm.savedInkIds.collectAsStateWithLifecycle()
     var handwritingFor by remember { mutableStateOf<md.moldsign.app.application.SignItem?>(null) }
     handwritingFor?.let { item ->
         val images = shownImages?.takeIf { romanianCard != null && it.handwriting != null && it.certificate.der.contentEquals(romanianCard.der) }
@@ -143,6 +144,12 @@ fun SignScreen(vm: MainViewModel, padding: PaddingValues, onOpenCard: () -> Unit
             }
             handwritingFor = null
             if (placement != null) { editingBatchStamp = false; editingStamp = item.copy(stamp = placement) }
+        } else if (romanianCard.sha1Hex in savedInk) LaunchedEffect(romanianCard.sha1Hex, item) {
+            val activity = context.hostActivity() as? androidx.fragment.app.FragmentActivity
+            try {
+                if (activity == null || !vm.unlockInk(activity, romanianCard)) handwritingFor = null
+            } catch (error: kotlinx.coroutines.CancellationException) { throw error }
+            catch (_: Exception) { handwritingFor = null }
         } else IdentityDetailsSheet(vm, romanianCard.sha1Hex) { handwritingFor = null }
     }
     editingStamp?.let { item -> PdfStampEditor(item, holder = holder?.commonName.orEmpty(), onDismiss = { editingStamp = null },

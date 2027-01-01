@@ -62,7 +62,7 @@ enum PACE {
     }
 
     /// The caller has selected the national application. One attempt; no BAC or other profile fallback.
-    static func establish(on transport: CardTransport, parameters: PACEParameters, can: String) throws -> PACESecureTransport {
+    static func establish(on transport: CardTransport, parameters: PACEParameters, can: String, reportCANRejection: Bool = false) throws -> PACESecureTransport {
         guard RomanianCEIProfile.acceptsCAN(can) else { throw RomanianCEIError.invalidInput }
         let agreement = try PACEAgreement(parameterID: parameters.parameterID)
         let setup = DER.tlv(0x80, parameters.protocolOID) + DER.tlv(0x83, Data([2])) + DER.tlv(0x84, Data([parameters.parameterID]))
@@ -102,7 +102,13 @@ enum PACE {
         encryptionKey = try parameters.derive(secret, counter: 1)
         macKey = try parameters.derive(secret, counter: 2)
         let terminalToken = try parameters.token(publicPoint: cardPoint, key: macKey)
-        let cardToken = try generalAuthenticate(0x85, terminalToken, expecting: 0x86, final: true)
+        let cardToken: Data
+        do {
+            cardToken = try generalAuthenticate(0x85, terminalToken, expecting: 0x86, final: true)
+        } catch CardError.apduError(0x6300) where reportCANRejection {
+            // Only an explicit rejection of the final CAN proof invalidates a saved number.
+            throw ContactlessEID.Failure.accessNumberRejected
+        }
         let expected = try parameters.token(publicPoint: publicPoint, key: macKey)
         guard CEIPrimitives.equal(cardToken, expected) else { throw CardError.macVerificationFailed }
         return PACESecureTransport(base: transport, encryptionKey: encryptionKey, macKey: macKey)

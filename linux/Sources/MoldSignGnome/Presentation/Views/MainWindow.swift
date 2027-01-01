@@ -109,8 +109,10 @@ final class MainWindow {
         adw_header_bar_pack_end(header.opaque, browserPage.menuButton)
         let bookmarkMenu = browserPage.menuButton
         setVisible(bookmarkMenu, false)
-        onSignal(stack, "notify::visible-child-name") { _ in
-            setVisible(bookmarkMenu, adw_view_stack_get_visible_child_name(documentStack).map { String(cString: $0) } == "browser")
+        onSignal(stack, "notify::visible-child-name") { [weak browserPage] _ in
+            let active = adw_view_stack_get_visible_child_name(documentStack).map { String(cString: $0) } == "browser"
+            setVisible(bookmarkMenu, active)
+            if !active { browserPage?.cancelHUB() }
         }
         // Where the card is: in a reader, or on a paired phone (PS-12). A window-level choice, so it sits in the
         // header bar; it concerns signing only, so it shows on the Sign page.
@@ -195,6 +197,7 @@ final class MainWindow {
         controller.observe { [weak self] in
             guard let self else { return }
             self.renderBanner()
+            self.browserPage.setHUBReaders(self.controller.hubReaders, phone: self.controller.phone.liveSession)
             self.browserPage.readerStatus.update(self.controller.statusLight)
             self.browserPage.setBridgeNameBlocked(self.controller.bridgeState == .running && self.controller.bridgeNameBlocked)
             self.browserPage.setBridge(self.controller.isDemo ? .hidden

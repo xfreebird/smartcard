@@ -133,7 +133,9 @@ public enum PhoneSignerMessage: Equatable, Sendable {
     case hello(name: String, version: Int)
     /// Phone → computer: the public certificate this phone signs with, or nil when none is chosen. `token`
     /// names the USB token that holds it; nil is an identity card, or a phone too old to say.
-    case identity(certificate: Data?, name: String, supportsPreview: Bool = false, token: TokenFamily? = nil)
+    case identity(certificate: Data?, name: String, supportsPreview: Bool = false, token: TokenFamily? = nil, supportsHUB: Bool = false)
+    case hubLogin(id: String)
+    case hubRedirect(id: String, destination: String)
     /// A separate, owner-approved card preview. Neither signing nor pairing requests one.
     case previewRequest(id: String, certificateSHA256: String)
     case previewChunk(id: String, certificateSHA256: String, offset: Int, total: Int, bytes: Data)
@@ -207,6 +209,8 @@ extension PhoneSignerMessage {
         var name: String?
         var certificate: String?
         var supportsPreview: Bool?
+        var supportsHUB: Bool?
+        var destination: String?
         var token: String?
         var offset: Int?
         var total: Int?
@@ -232,11 +236,17 @@ extension PhoneSignerMessage {
         switch self {
         case .hello(let name, let version):
             wire = Wire(type: "hello"); wire.name = PhoneSigner.deviceName(name); wire.version = version
-        case .identity(let certificate, let name, let supportsPreview, let token):
+        case .identity(let certificate, let name, let supportsPreview, let token, let hub):
             wire = Wire(type: "identity"); wire.certificate = certificate?.base64EncodedString()
             wire.token = certificate == nil ? nil : token?.rawValue
             wire.name = PhoneSigner.deviceName(name)
             wire.supportsPreview = supportsPreview ? true : nil
+            wire.supportsHUB = hub ? true : nil
+        case .hubLogin(let id):
+            wire = Wire(type: "hubLogin"); wire.id = id
+        case .hubRedirect(let id, let destination):
+            guard RomanianHUB.phoneDestination(destination) != nil else { throw CodingFailure.malformed }
+            wire = Wire(type: "hubRedirect"); wire.id = id; wire.destination = destination
         case .previewRequest(let id, let hash):
             wire = Wire(type: "previewRequest", id: id, certificateSHA256: hash)
         case .previewChunk(let id, let hash, let offset, let total, let bytes):
@@ -293,7 +303,16 @@ extension PhoneSignerMessage {
             let certificate = try wire.certificate.map { try bytes($0) }
             // A family this version does not know reads like none: the certificate still signs.
             self = .identity(certificate: certificate, name: try text(wire.name), supportsPreview: wire.supportsPreview == true,
-                             token: certificate == nil ? nil : wire.token.flatMap(TokenFamily.init(rawValue:)))
+                             token: certificate == nil ? nil : wire.token.flatMap(TokenFamily.init(rawValue:)), supportsHUB: wire.supportsHUB == true)
+        case "hubLogin", "hubRedirect":
+            let id = try text(wire.id)
+            guard UUID(uuidString: id) != nil else { throw CodingFailure.malformed }
+            if wire.type == "hubLogin" {
+                self = .hubLogin(id: id)
+            } else {
+                guard let destination = wire.destination, RomanianHUB.phoneDestination(destination) != nil else { throw CodingFailure.malformed }
+                self = .hubRedirect(id: id, destination: destination)
+            }
         case "previewRequest", "previewChunk":
             let id = try text(wire.id)
             guard id.utf8.count <= 64, let hash = wire.certificateSHA256, hash.utf8.count == 64,

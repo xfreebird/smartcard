@@ -27611,6 +27611,15 @@
     },
     {
       "platform": "apple",
+      "key": "identity_scan_either",
+      "translations": {
+        "ro": "Încadrează liniile de pe spatele cărții moldovenești sau codul CAN de pe fața cărții românești.",
+        "en": "Frame the lines on the back of a Moldovan ID or the CAN on the front of a Romanian ID.",
+        "ru": "Поместите в рамку строки на обороте молдавского удостоверения или код CAN на лицевой стороне румынского."
+      }
+    },
+    {
+      "platform": "apple",
       "key": "identity_position",
       "translations": {
         "ro": "Încadrează cele trei rânduri în chenarul galben. Camera se închide automat când le recunoaște.",
@@ -28282,6 +28291,15 @@
         "ro": "Domiciliul",
         "en": "Address",
         "ru": "Адрес"
+      }
+    },
+    {
+      "platform": "android",
+      "key": "identity_scan_either",
+      "translations": {
+        "ro": "Încadrează liniile de pe spatele cărții moldovenești sau codul CAN de pe fața cărții românești.",
+        "en": "Frame the lines on the back of a Moldovan ID or the CAN on the front of a Romanian ID.",
+        "ru": "Поместите в рамку строки на обороте молдавского удостоверения или код CAN на лицевой стороне румынского."
       }
     },
     {
@@ -35324,6 +35342,51 @@
     },
     {
       "platform": "android",
+      "key": "ro_save_ink",
+      "translations": {
+        "ro": "Salvează în Imagini personalizate",
+        "en": "Save to Custom images",
+        "ru": "Сохранить в «Свои изображения»"
+      }
+    },
+    {
+      "platform": "android",
+      "key": "ro_custom",
+      "translations": {
+        "ro": "Imagini personalizate",
+        "en": "Custom images",
+        "ru": "Свои изображения"
+      }
+    },
+    {
+      "platform": "android",
+      "key": "ro_ink_saved",
+      "translations": {
+        "ro": "Semnătură salvată",
+        "en": "Signature saved",
+        "ru": "Подпись сохранена"
+      }
+    },
+    {
+      "platform": "android",
+      "key": "ro_delete_ink",
+      "translations": {
+        "ro": "Șterge semnătura salvată",
+        "en": "Delete saved signature",
+        "ru": "Удалить сохранённую подпись"
+      }
+    },
+    {
+      "platform": "android",
+      "key": "ro_remove_ink_hint",
+      "translations": {
+        "ro": "Fotografia și datele salvate rămân pe dispozitiv.",
+        "en": "Your saved photo and details will stay on this device.",
+        "ru": "Сохранённые фото и данные останутся на устройстве."
+      }
+    },
+    {
+      "platform": "android",
       "key": "ro_save_photo",
       "translations": {
         "ro": "Salvează fotografia și datele",
@@ -36053,11 +36116,38 @@
     },
     {
       "platform": "apple",
+      "key": "hub_computer_approval",
+      "translations": {
+        "ro": "Dacă aprobi, te vei autentifica în HUB MAI pe acest calculator. PIN-ul rămâne pe telefon.",
+        "en": "Approving signs you in to HUB MAI on this computer. Your PIN stays on your phone.",
+        "ru": "Если вы подтвердите вход, HUB MAI откроется на этом компьютере. PIN-код останется на телефоне."
+      }
+    },
+    {
+      "platform": "apple",
       "key": "hub_cei_login",
       "translations": {
         "ro": "Autentifică-te în HUB cu CEI",
         "en": "Sign in to HUB with CEI",
         "ru": "Войти в HUB с CEI"
+      }
+    },
+    {
+      "platform": "apple",
+      "key": "hub_identify",
+      "translations": {
+        "ro": "Citește certificatul",
+        "en": "Read certificate",
+        "ru": "Считать сертификат"
+      }
+    },
+    {
+      "platform": "apple",
+      "key": "hub_nfc_hint",
+      "translations": {
+        "ro": "Apropie cartea pentru a verifica identitatea. După ce introduci PIN-ul de autentificare, apropie din nou aceeași carte.",
+        "en": "Hold your card to the phone to check your identity. After entering your authentication PIN, hold the same card to the phone again.",
+        "ru": "Приложите карту к телефону для проверки личности. После ввода PIN-кода аутентификации приложите ту же карту ещё раз."
       }
     },
     {
@@ -36091,22 +36181,247 @@
       "platform": "apple",
       "key": "hub_certificate_failed",
       "translations": {
-        "ro": "Nu am putut verifica certificatul de autentificare. Verifică dacă ai introdus CEI în cititor.",
-        "en": "Could not verify the authentication certificate. Check that your CEI is in the reader.",
-        "ru": "Не удалось проверить сертификат аутентификации. Убедитесь, что CEI вставлена в картридер."
+        "ro": "Nu am putut verifica certificatul de autentificare al CEI. Verifică numărul CAN pentru NFC sau introducerea cărții în cititor.",
+        "en": "Could not verify the authentication certificate. Check the CAN for NFC or the card in the USB reader.",
+        "ru": "Не удалось проверить сертификат аутентификации. Для NFC проверьте код CAN, для USB — карту в считывателе."
       }
     },
     {
       "platform": "apple",
       "key": "hub_failed",
       "translations": {
-        "ro": "Autentificarea în HUB nu s-a încheiat. Verifică cititorul și conexiunea la internet.",
-        "en": "HUB sign-in did not finish. Check the reader and your internet connection.",
-        "ru": "Вход в HUB не завершён. Проверьте картридер и подключение к интернету."
+        "ro": "Autentificarea în HUB nu s-a încheiat. Verifică legătura cu cartea și conexiunea la internet.",
+        "en": "HUB sign-in did not finish. Check your card connection and internet access.",
+        "ru": "Вход в HUB не завершён. Проверьте связь с картой и доступ к интернету."
       }
     },
     {
       "platform": "apple",
+      "key": "hub_pin_blocked",
+      "translations": {
+        "ro": "PIN-ul de autentificare este blocat. Contactează serviciul de evidență a persoanelor pentru reactivare.",
+        "en": "Your authentication PIN is blocked. Contact a Romanian population registry office to reactivate it.",
+        "ru": "PIN аутентификации заблокирован. Обратитесь в службу регистрации населения Румынии для разблокировки."
+      }
+    },
+    {
+      "platform": "linux",
+      "key": "hub_cei_login",
+      "translations": {
+        "ro": "Autentifică-te în HUB cu CEI",
+        "en": "Sign in to HUB with CEI",
+        "ru": "Войти в HUB с CEI"
+      }
+    },
+    {
+      "platform": "linux",
+      "key": "hub_pin",
+      "translations": {
+        "ro": "PIN de autentificare (4–12 cifre)",
+        "en": "Authentication PIN (4–12 digits)",
+        "ru": "PIN аутентификации (4–12 цифр)"
+      }
+    },
+    {
+      "platform": "linux",
+      "key": "hub_pin_hint",
+      "translations": {
+        "ro": "HUB va primi certificatul de autentificare. Folosește PIN-ul de autentificare al CEI, nu pe cel de semnare.",
+        "en": "HUB will receive your authentication certificate. Use your CEI authentication PIN, not the signing PIN.",
+        "ru": "HUB получит ваш сертификат аутентификации. Введите PIN аутентификации карты CEI, а не PIN подписи."
+      }
+    },
+    {
+      "platform": "linux",
+      "key": "hub_certificate_failed",
+      "translations": {
+        "ro": "Nu am putut verifica certificatul de autentificare al CEI. Verifică introducerea cărții în cititor.",
+        "en": "Could not verify the authentication certificate. Check the card in the USB reader.",
+        "ru": "Не удалось проверить сертификат аутентификации. Проверьте карту в USB-считывателе."
+      }
+    },
+    {
+      "platform": "linux",
+      "key": "hub_failed",
+      "translations": {
+        "ro": "Autentificarea în HUB nu s-a încheiat. Verifică legătura cu cartea și conexiunea la internet.",
+        "en": "HUB sign-in did not finish. Check your card connection and internet access.",
+        "ru": "Вход в HUB не завершён. Проверьте связь с картой и доступ к интернету."
+      }
+    },
+    {
+      "platform": "linux",
+      "key": "hub_pin_blocked",
+      "translations": {
+        "ro": "PIN-ul de autentificare este blocat. Contactează serviciul de evidență a persoanelor pentru reactivare.",
+        "en": "Your authentication PIN is blocked. Contact a Romanian population registry office to reactivate it.",
+        "ru": "PIN аутентификации заблокирован. Обратитесь в службу регистрации населения Румынии для разблокировки."
+      }
+    },
+    {
+      "platform": "windows",
+      "key": "hub_cei_login",
+      "translations": {
+        "ro": "Autentifică-te în HUB cu CEI",
+        "en": "Sign in to HUB with CEI",
+        "ru": "Войти в HUB с CEI"
+      }
+    },
+    {
+      "platform": "windows",
+      "key": "hub_identify",
+      "translations": {
+        "ro": "Citește certificatul",
+        "en": "Read certificate",
+        "ru": "Считать сертификат"
+      }
+    },
+    {
+      "platform": "windows",
+      "key": "hub_nfc_hint",
+      "translations": {
+        "ro": "Apropie cartea pentru a verifica identitatea. După ce introduci PIN-ul de autentificare, apropie din nou aceeași carte.",
+        "en": "Hold your card to the phone to check your identity. After entering your authentication PIN, hold the same card to the phone again.",
+        "ru": "Приложите карту к телефону для проверки личности. После ввода PIN-кода аутентификации приложите ту же карту ещё раз."
+      }
+    },
+    {
+      "platform": "windows",
+      "key": "hub_reader_hint",
+      "translations": {
+        "ro": "Introdu CEI în cititorul USB conectat la dispozitiv.",
+        "en": "Insert your CEI into the USB reader connected to your device.",
+        "ru": "Вставьте CEI в USB-картридер, подключённый к устройству."
+      }
+    },
+    {
+      "platform": "windows",
+      "key": "hub_pin",
+      "translations": {
+        "ro": "PIN de autentificare (4–12 cifre)",
+        "en": "Authentication PIN (4–12 digits)",
+        "ru": "PIN аутентификации (4–12 цифр)"
+      }
+    },
+    {
+      "platform": "windows",
+      "key": "hub_pin_hint",
+      "translations": {
+        "ro": "HUB va primi certificatul de autentificare. Folosește PIN-ul de autentificare al CEI, nu pe cel de semnare.",
+        "en": "HUB will receive your authentication certificate. Use your CEI authentication PIN, not the signing PIN.",
+        "ru": "HUB получит ваш сертификат аутентификации. Введите PIN аутентификации карты CEI, а не PIN подписи."
+      }
+    },
+    {
+      "platform": "windows",
+      "key": "hub_certificate_failed",
+      "translations": {
+        "ro": "Nu am putut verifica certificatul de autentificare al CEI. Verifică numărul CAN pentru NFC sau introducerea cărții în cititor.",
+        "en": "Could not verify the authentication certificate. Check the CAN for NFC or the card in the USB reader.",
+        "ru": "Не удалось проверить сертификат аутентификации. Для NFC проверьте код CAN, для USB — карту в считывателе."
+      }
+    },
+    {
+      "platform": "windows",
+      "key": "hub_failed",
+      "translations": {
+        "ro": "Autentificarea în HUB nu s-a încheiat. Verifică legătura cu cartea și conexiunea la internet.",
+        "en": "HUB sign-in did not finish. Check your card connection and internet access.",
+        "ru": "Вход в HUB не завершён. Проверьте связь с картой и доступ к интернету."
+      }
+    },
+    {
+      "platform": "windows",
+      "key": "hub_pin_blocked",
+      "translations": {
+        "ro": "PIN-ul de autentificare este blocat. Contactează serviciul de evidență a persoanelor pentru reactivare.",
+        "en": "Your authentication PIN is blocked. Contact a Romanian population registry office to reactivate it.",
+        "ru": "PIN аутентификации заблокирован. Обратитесь в службу регистрации населения Румынии для разблокировки."
+      }
+    },
+    {
+      "platform": "android",
+      "key": "hub_computer_approval",
+      "translations": {
+        "ro": "Dacă aprobi, te vei autentifica în HUB MAI pe acest calculator. PIN-ul rămâne pe telefon.",
+        "en": "Approving signs you in to HUB MAI on this computer. Your PIN stays on your phone.",
+        "ru": "Если вы подтвердите вход, HUB MAI откроется на этом компьютере. PIN-код останется на телефоне."
+      }
+    },
+    {
+      "platform": "android",
+      "key": "hub_cei_login",
+      "translations": {
+        "ro": "Autentifică-te în HUB cu CEI",
+        "en": "Sign in to HUB with CEI",
+        "ru": "Войти в HUB с CEI"
+      }
+    },
+    {
+      "platform": "android",
+      "key": "hub_identify",
+      "translations": {
+        "ro": "Citește certificatul",
+        "en": "Read certificate",
+        "ru": "Считать сертификат"
+      }
+    },
+    {
+      "platform": "android",
+      "key": "hub_nfc_hint",
+      "translations": {
+        "ro": "Apropie cartea pentru a verifica identitatea. După ce introduci PIN-ul de autentificare, apropie din nou aceeași carte.",
+        "en": "Hold your card to the phone to check your identity. After entering your authentication PIN, hold the same card to the phone again.",
+        "ru": "Приложите карту к телефону для проверки личности. После ввода PIN-кода аутентификации приложите ту же карту ещё раз."
+      }
+    },
+    {
+      "platform": "android",
+      "key": "hub_reader_hint",
+      "translations": {
+        "ro": "Introdu CEI în cititorul USB conectat la dispozitiv.",
+        "en": "Insert your CEI into the USB reader connected to your device.",
+        "ru": "Вставьте CEI в USB-картридер, подключённый к устройству."
+      }
+    },
+    {
+      "platform": "android",
+      "key": "hub_pin",
+      "translations": {
+        "ro": "PIN de autentificare (4–12 cifre)",
+        "en": "Authentication PIN (4–12 digits)",
+        "ru": "PIN аутентификации (4–12 цифр)"
+      }
+    },
+    {
+      "platform": "android",
+      "key": "hub_pin_hint",
+      "translations": {
+        "ro": "HUB va primi certificatul de autentificare. Folosește PIN-ul de autentificare al CEI, nu pe cel de semnare.",
+        "en": "HUB will receive your authentication certificate. Use your CEI authentication PIN, not the signing PIN.",
+        "ru": "HUB получит ваш сертификат аутентификации. Введите PIN аутентификации карты CEI, а не PIN подписи."
+      }
+    },
+    {
+      "platform": "android",
+      "key": "hub_certificate_failed",
+      "translations": {
+        "ro": "Nu am putut verifica certificatul de autentificare al CEI. Verifică numărul CAN pentru NFC sau introducerea cărții în cititor.",
+        "en": "Could not verify the authentication certificate. Check the CAN for NFC or the card in the USB reader.",
+        "ru": "Не удалось проверить сертификат аутентификации. Для NFC проверьте код CAN, для USB — карту в считывателе."
+      }
+    },
+    {
+      "platform": "android",
+      "key": "hub_failed",
+      "translations": {
+        "ro": "Autentificarea în HUB nu s-a încheiat. Verifică legătura cu cartea și conexiunea la internet.",
+        "en": "HUB sign-in did not finish. Check your card connection and internet access.",
+        "ru": "Вход в HUB не завершён. Проверьте связь с картой и доступ к интернету."
+      }
+    },
+    {
+      "platform": "android",
       "key": "hub_pin_blocked",
       "translations": {
         "ro": "PIN-ul de autentificare este blocat. Contactează serviciul de evidență a persoanelor pentru reactivare.",

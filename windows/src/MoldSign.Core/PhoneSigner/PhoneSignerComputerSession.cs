@@ -72,6 +72,10 @@ public sealed class PhoneSignerComputerSession
     private bool _previewSupported;
     private Pending? _pending;
     private PendingPreview? _preview;
+    private sealed record HubRequest(string Id, TaskCompletionSource<Uri> Result);
+    private HubRequest? _hub;
+    private bool _supportsHub;
+    public bool SupportsHub { get { lock (_lock) return !_closed && _supportsHub; } }
     private bool _closed;
     private Action<byte[]?>? _identityChanged;
     private Action? _ended;
@@ -116,6 +120,7 @@ public sealed class PhoneSignerComputerSession
         _name = identity.Name;
         _announced = identity.Certificate;
         _token = identity.Token;
+        _supportsHub = identity.SupportsHUB;
         _previewSupported = identity.SupportsPreview && identity.Token is null;   // a token has no document
         _timeouts = timeouts;
         _outbox = new PhoneSignerOutbox(link, channel);
@@ -251,7 +256,7 @@ public sealed class PhoneSignerComputerSession
         lock (_lock)
         {
             if (_closed) throw new PhoneSignerException(PhoneSignerFailureCode.ConnectionLost);
-            if (_pending is not null || _preview is not null) throw new PhoneSignerException(PhoneSignerFailureCode.Busy);
+            if (_pending is not null || _preview is not null || _hub is not null) throw new PhoneSignerException(PhoneSignerFailureCode.Busy);
 #if LEGACY
             if (!_announced.AsSpan().SequenceEqual(certificateDer))
                 throw new PhoneSignerException(PhoneSignerFailureCode.CardChanged);
@@ -308,7 +313,7 @@ public sealed class PhoneSignerComputerSession
             PhoneSignerFailureCode? refusal =
                 _closed ? PhoneSignerFailureCode.ConnectionLost
                 : !_previewSupported ? PhoneSignerFailureCode.Unsupported
-                : _pending is not null || _preview is not null ? PhoneSignerFailureCode.Busy
+                : _pending is not null || _preview is not null || _hub is not null ? PhoneSignerFailureCode.Busy
                 : _announced is null ? PhoneSignerFailureCode.NoCard
                 : !_announced.AsSpan().SequenceEqual(certificateDer) ? PhoneSignerFailureCode.CardChanged
                 : null;
@@ -342,6 +347,37 @@ public sealed class PhoneSignerComputerSession
         if (withdraw) _outbox.Send(new PhoneSignerMessage.Cancel(current.Id));
         current.Completion.TrySetException(error);
     }
+
+#if !LEGACY
+    public async Task<Uri> RequestHubLoginAsync(CancellationToken cancellation)
+    {
+        cancellation.ThrowIfCancellationRequested();
+        var request = new HubRequest(Guid.NewGuid().ToString("D"), new(TaskCreationOptions.RunContinuationsAsynchronously));
+        lock (_lock)
+        {
+            if (_closed) throw new PhoneSignerException(PhoneSignerFailureCode.ConnectionLost);
+            if (!_supportsHub) throw new PhoneSignerException(PhoneSignerFailureCode.Unsupported);
+            if (_pending != null || _preview != null || _hub != null) throw new PhoneSignerException(PhoneSignerFailureCode.Busy);
+            _hub = request;
+            _outbox.Send(new PhoneSignerMessage.HubLogin(request.Id));
+        }
+        try
+        {
+            return await request.Result.Task.WaitAsync(TimeSpan.FromMinutes(5), cancellation).ConfigureAwait(false);
+        }
+        finally
+        {
+            lock (_lock)
+            {
+                if (_hub == request)
+                {
+                    _hub = null;
+                    _outbox.Send(new PhoneSignerMessage.Cancel(request.Id));
+                }
+            }
+        }
+    }
+#endif
 
     private void Receive(PhoneSignerMessage.PreviewChunk chunk)
     {
@@ -440,10 +476,22 @@ public sealed class PhoneSignerComputerSession
                             _name = identity.Name;
                             _announced = identity.Certificate;
                             _token = identity.Token;
+                            _supportsHub = identity.SupportsHUB;
+                            if (!_supportsHub) _hub?.Result.TrySetException(new PhoneSignerException(PhoneSignerFailureCode.Unsupported));
                             _previewSupported = identity.SupportsPreview && identity.Token is null;
                             changed = _identityChanged;
                         }
                         changed?.Invoke(identity.Certificate);
+                        break;
+                    case PhoneSignerMessage.HubRedirect redirect:
+                        lock (_lock)
+                        {
+                            if (_hub?.Id == redirect.Id)
+                            {
+                                _hub.Result.TrySetResult(new Uri(redirect.Destination));
+                                _hub = null;
+                            }
+                        }
                         break;
                     case PhoneSignerMessage.PreviewChunk chunk:
                         Receive(chunk);
@@ -460,7 +508,15 @@ public sealed class PhoneSignerComputerSession
                     case PhoneSignerMessage.Failure failure:
                         var reported = new PhoneSignerException(failure.Code, failure.AttemptsLeft);
                         if (Take(failure.Id) is { } refused) refused.Completion.TrySetException(reported.ToCardError());
-                        else lock (_lock) if (_preview?.Id == failure.Id) EndPreview(reported);
+                        else lock (_lock)
+                        {
+                            if (_preview?.Id == failure.Id) EndPreview(reported);
+                            if (_hub?.Id == failure.Id)
+                            {
+                                _hub.Result.TrySetException(reported);
+                                _hub = null;
+                            }
+                        }
                         break;
                 }
             }
@@ -480,6 +536,8 @@ public sealed class PhoneSignerComputerSession
         {
             if (_closed) return;
             _closed = true;
+            _hub?.Result.TrySetException(new PhoneSignerException(PhoneSignerFailureCode.ConnectionLost));
+            _hub = null;
             EndPreview(new PhoneSignerException(PhoneSignerFailureCode.ConnectionLost));
             waiting = _pending;
             _pending = null;

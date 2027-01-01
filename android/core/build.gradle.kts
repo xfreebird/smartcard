@@ -32,8 +32,10 @@ dependencies {
     // StateFlow for SigningService.readerState / progress (pure JVM, no Android).
     api(libs.kotlinx.coroutines.core)
     implementation("org.bouncycastle:bcprov-jdk18on:1.86")
+    implementation("org.bouncycastle:bctls-jdk18on:1.86")
 
     testImplementation(libs.junit)
+    testImplementation("org.bouncycastle:bcpkix-jdk18on:1.86")
     // The simulated card checks the commands it receives with JUnit assertions.
     testFixturesImplementation(libs.junit)
     // The synthetic Romanian identity card (TestCeiCard) runs PACE on a brainpool curve the JDK no longer has.

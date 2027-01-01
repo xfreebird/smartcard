@@ -27,7 +27,7 @@ class IdentityVault(context: Context) {
     private val key = AuthenticatedKey(context, ALIAS, allowDeviceLock = true)
     fun isAvailable() = key.isAvailable()
     private val store = context.applicationContext.identityStore
-    val accounts = store.data.map { prefs -> prefs.asMap().keys.map { it.name }.toSet() }
+    private val keys = store.data.map { prefs -> prefs.asMap().keys.map { it.name }.toSet() }
         .catch { error ->
             // A damaged or unavailable optional photo store must never block signing.
             if (error is IOException) emit(emptySet()) else throw error
@@ -39,7 +39,7 @@ class IdentityVault(context: Context) {
     }
 
     /**
-     * What a Romanian identity card showed (its data and photo, and the handwritten signature), under the same
+     * What a Romanian identity card showed (its data and photo), under the same
      * account and key as a Moldovan card's details. The record is bound to the exact certificate.
      */
     suspend fun saveCei(activity: FragmentActivity, card: CertificateSummary, value: ByteArray): Boolean {
@@ -49,6 +49,31 @@ class IdentityVault(context: Context) {
             cipher.iv + cipher.doFinal(value)
         }
     }
+
+    // Distinct records and AAD prevent a signature from becoming a photo or being used by another card.
+    private val inkPrefix = "cei.ink."
+    val accounts = keys.map { ids -> ids.filterNot { it.startsWith(inkPrefix) }.toSet() }
+    val inkAccounts = keys.map { ids -> ids.mapNotNull { if (it.startsWith(inkPrefix)) it.removePrefix(inkPrefix) else null }.toSet() }
+
+    private fun inkBinding(card: CertificateSummary) = "moldsign.cei.ink.v1:".toByteArray() + requireNotNull(card.der)
+
+    suspend fun saveInk(activity: FragmentActivity, card: CertificateSummary, value: ByteArray): Boolean {
+        require(card.isRomanianCEI && value.isNotEmpty())
+        return seal(activity, card, inkPrefix + card.sha1Hex) { cipher ->
+            cipher.updateAAD(inkBinding(card))
+            cipher.iv + cipher.doFinal(value)
+        }
+    }
+
+    suspend fun loadInk(activity: FragmentActivity, card: CertificateSummary): ByteArray? {
+        require(card.isRomanianCEI)
+        return open(activity, card, inkPrefix + card.sha1Hex) { cipher, blob ->
+            cipher.updateAAD(inkBinding(card))
+            cipher.doFinal(blob, IV_BYTES, blob.size - IV_BYTES)
+        }
+    }
+
+    suspend fun deleteInk(id: String) = delete(inkPrefix + id)
 
     private fun ceiBinding(card: CertificateSummary) = "moldsign.cei.v1:".toByteArray() + requireNotNull(card.der)
 

@@ -922,6 +922,12 @@ enum L10n {
         case ro_handwriting_from_card
         case ro_using_saved_pin
         case ro_automation_approval
+        case hub_cei_login
+        case hub_pin
+        case hub_pin_hint
+        case hub_certificate_failed
+        case hub_failed
+        case hub_pin_blocked
     }
     static var language: String?
     static func text(_ key: Key) -> String {
@@ -5525,6 +5531,36 @@ enum L10n {
     "ro": "Un client local de automatizare solicită o semnătură PDF, fără marcă temporală. Verifică PDF-ul înainte de aprobare.\n\nDocument: %@\nIdentitate: %@\nSHA-256 document: %@\nSHA-256 certificat: %@\n\nCopia semnată se va salva lângă original.",
     "en": "A local automation client requests a PDF signature, without a timestamp. Review the PDF before approving.\n\nDocument: %@\nIdentity: %@\nDocument SHA-256: %@\nCertificate SHA-256: %@\n\nThe signed copy will be saved beside the original.",
     "ru": "Локальный клиент автоматизации запрашивает подпись PDF без метки времени. Проверьте PDF перед одобрением.\n\nДокумент: %@\nЛичность: %@\nSHA-256 документа: %@\nSHA-256 сертификата: %@\n\nПодписанная копия сохранится рядом с оригиналом."
+  },
+  "hub_cei_login": {
+    "ro": "Autentifică-te în HUB cu CEI",
+    "en": "Sign in to HUB with CEI",
+    "ru": "Войти в HUB с CEI"
+  },
+  "hub_pin": {
+    "ro": "PIN de autentificare (4–12 cifre)",
+    "en": "Authentication PIN (4–12 digits)",
+    "ru": "PIN аутентификации (4–12 цифр)"
+  },
+  "hub_pin_hint": {
+    "ro": "HUB va primi certificatul de autentificare. Folosește PIN-ul de autentificare al CEI, nu pe cel de semnare.",
+    "en": "HUB will receive your authentication certificate. Use your CEI authentication PIN, not the signing PIN.",
+    "ru": "HUB получит ваш сертификат аутентификации. Введите PIN аутентификации карты CEI, а не PIN подписи."
+  },
+  "hub_certificate_failed": {
+    "ro": "Nu am putut verifica certificatul de autentificare al CEI. Verifică introducerea cărții în cititor.",
+    "en": "Could not verify the authentication certificate. Check the card in the USB reader.",
+    "ru": "Не удалось проверить сертификат аутентификации. Проверьте карту в USB-считывателе."
+  },
+  "hub_failed": {
+    "ro": "Autentificarea în HUB nu s-a încheiat. Verifică legătura cu cartea și conexiunea la internet.",
+    "en": "HUB sign-in did not finish. Check your card connection and internet access.",
+    "ru": "Вход в HUB не завершён. Проверьте связь с картой и доступ к интернету."
+  },
+  "hub_pin_blocked": {
+    "ro": "PIN-ul de autentificare este blocat. Contactează serviciul de evidență a persoanelor pentru reactivare.",
+    "en": "Your authentication PIN is blocked. Contact a Romanian population registry office to reactivate it.",
+    "ru": "PIN аутентификации заблокирован. Обратитесь в службу регистрации населения Румынии для разблокировки."
   }
 }
 """#.utf8)

@@ -5,7 +5,7 @@ description: Audit, optimize and validate eSemnBun GitHub Actions, job routing, 
 
 # CI and publishing automation
 
-For CEI, keep `scripts/ci/check_cei_tests.py` aligned with passing XCTest selectors on macOS and Linux and the Windows TRX names. The macOS core additionally requires the local HUB renegotiation test. Linux needs the OpenSSL executable for the public test key. Check missing and skipped cases with `scripts/ci/test_cei_tests.py`. A change to the report checker selects Swift, macOS, Linux and Windows.
+For CEI, keep `scripts/ci/check_cei_tests.py` aligned with passing XCTest selectors on macOS and Linux and the Windows TRX names. The macOS and Linux core suites require the local HUB renegotiation test. GNOME also requires approval and stale login cancellation on a page reload or card removal. Linux needs the OpenSSL executable for the public test key. Check missing and skipped cases with `scripts/ci/test_cei_tests.py`. A change to the report checker selects Swift, macOS, Android, Linux and Windows. Android checks separate JUnit reports for the card, camera input and wallet flow.
 
 Read [the workflow decision guide](../../../docs/14-github-actions.md) before changing a trigger, permission, secret, concurrency group or store operation. Inspect current workflow/scripts and live run/store state; historical release reports are evidence for their recorded source only.
 

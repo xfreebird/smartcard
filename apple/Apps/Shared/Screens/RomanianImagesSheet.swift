@@ -8,6 +8,9 @@ struct RomanianImagesSheet: View {
     @Environment(\.scenePhase) private var phase
     let item: SignItem?
     var automaticUnlock = false
+    var registration = false
+    var scannedNumber: String? = nil
+    private var registering: Bool { registration && model.romanianCard == nil }
     /// Starts as the number this device keeps for the card, when it keeps one.
     @State private var can = ""
     @State private var reading = false
@@ -59,11 +62,17 @@ struct RomanianImagesSheet: View {
                                 } else if images.document != nil { Text(L10n.text(.ro_no_handwriting)) }
                             }
                             Text(L10n.text(.ro_private)).font(.footnote).foregroundStyle(.secondary)
+                            if model.canReadRomanianImages && (images.document == nil || images.handwriting == nil) {
+                                Button(L10n.text(.ro_read_images)) {
+                                    model.lockRomanianImages()
+                                    can = model.accessNumbers.number(for: images.certificate.der) ?? ""
+                                }
+                            }
                             Button(L10n.text(.ro_lock)) { model.lockRomanianImages(); dismiss() }
                         } else if reading || unlocking {
                             ProgressView(L10n.text(.ui_reading_the_card))
                         } else {
-                            ForEach(model.romanianCards.filter { model.romanianCard == nil || $0.der == model.romanianCard?.der }, id: \.sha256Hex) { card in
+                            if let card = model.romanianCard, model.hasRomanianCopy(.details, card.der) || model.hasRomanianCopy(.signature, card.der) {
                                 Section(card.holder) {
                                     if model.hasRomanianCopy(.signature, card.der) {
                                         Label(L10n.text(.ro_custom), systemImage: "signature")
@@ -78,18 +87,18 @@ struct RomanianImagesSheet: View {
                                 }
                             }
                             if !contactlessOnly {
-                            Text(L10n.text(.ro_images_hint)).foregroundStyle(.secondary)
-                            #if os(iOS)
-                            RomanianCANEntry(can: $can)
-                            #else
-                            Section {
-                                TextField(L10n.text(.ro_can), text: $can)
-                                Text(L10n.text(.ro_can_hint)).foregroundStyle(.secondary)
-                            }
-                            #endif
-                            Button(L10n.text(.ro_read_images)) { reading = true; failed = false }
-                                .disabled(!RomanianCEIProfile.acceptsCAN(can) || !model.canReadRomanianImages)
-                                .accessibilityIdentifier("roImages.read")
+                                Text(L10n.text(.ro_images_hint)).foregroundStyle(.secondary)
+                                #if os(iOS)
+                                RomanianCANEntry(can: $can, scannedNumber: registering ? scannedNumber : nil)
+                                #else
+                                Section {
+                                    TextField(L10n.text(.ro_can), text: $can)
+                                    Text(L10n.text(.ro_can_hint)).foregroundStyle(.secondary)
+                                }
+                                #endif
+                                Button(L10n.text(.ro_read_images)) { reading = true; failed = false }
+                                    .disabled(!RomanianCEIProfile.acceptsCAN(can) || !(registering ? model.canRegisterCEI : model.canReadRomanianImages))
+                                    .accessibilityIdentifier("roImages.read")
                             } else {
                                 // The number was not refused: the card does not answer for these in a reader.
                                 Label(L10n.text(.ro_images_nfc_only), systemImage: "wave.3.right")
@@ -125,7 +134,7 @@ struct RomanianImagesSheet: View {
             let input = can
             can = ""
             do {
-                let result = try await model.readRomanianImages(can: input)
+                let result = try await model.readRomanianImages(can: input, registration: registering)
                 guard !Task.isCancelled else { return }
                 model.revealRomanianImages(result)
             } catch RomanianCEIError.contactlessOnly {
@@ -160,6 +169,7 @@ struct RomanianImagesSheet: View {
         if model.hasRomanianCopy(part, images.certificate.der) {
             Label(L10n.text(part == .signature ? .ro_ink_saved : .ro_photo_saved), systemImage: "checkmark.circle")
                 .foregroundStyle(.secondary)
+            deleteAction(part, images.certificate.der)
         } else {
             Button {
                 do { try model.saveRomanianCopy(part); failed = false }

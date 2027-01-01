@@ -47,11 +47,12 @@ class PhoneSignerPhoneHost(
     val identityChanges: Flow<Unit> = emptyFlow(),
     /** The owner explicitly approved sharing the saved IDP v1 preview for this certificate and paired peer. */
     val sharePreview: (suspend (ByteArray, PhoneSignerPeer) -> ByteArray)? = null,
+    val hubLogin: (suspend (PhoneSignerPeer) -> String)? = null,
 ) {
     /** A token has no identity document to preview. */
     internal suspend fun identity(certificate: ByteArray?): PhoneSignerMessage.Identity {
         val token = certificate?.let { tokenFamily(it) }
-        return PhoneSignerMessage.Identity(certificate, phoneName, sharePreview != null && token == null, token)
+        return PhoneSignerMessage.Identity(certificate, phoneName, sharePreview != null && token == null, token, hubLogin != null)
     }
 }
 
@@ -229,6 +230,16 @@ object PhoneSignerPhoneSession {
                                     outbox.send(host.identity(next))
                                 }
                             }
+                        }
+                    }
+                    is PhoneSignerMessage.HubLogin -> {
+                        if (!proven) throw malformedHandshake()
+                        active.start(message.id) {
+                            val login = host.hubLogin ?: throw PhoneSignerFailure(PhoneSignerFailureCode.Unsupported)
+                            val url = withTimeout(300_000L) { login(opened.computer) }
+                            if (url.length > 8192 || !md.moldsign.core.RomanianHub.destination(url))
+                                throw PhoneSignerFailure(PhoneSignerFailureCode.InvalidRequest)
+                            PhoneSignerMessage.HubRedirect(message.id, url)
                         }
                     }
                     is PhoneSignerMessage.PreviewRequest -> {

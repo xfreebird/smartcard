@@ -20,7 +20,7 @@ struct BrowserScreen: View {
     }
     @State private var displayedAuthentication: Authentication?
     @State private var showingAuthentication = false
-    @State private var showingHUBLogin = false
+    @State private var hubAttempt: RomanianHUB.Attempt?
     private var offersHUBLogin: Bool {
         model.knowsRomanianCard && !model.demoMode && !browser.loading && RomanianHUB.offersLogin(at: browser.url)
     }
@@ -69,7 +69,7 @@ struct BrowserScreen: View {
             }
             .onChange(of: locale.identifier) { _, _ in browser.synchronizeLanguage() }
             .onChange(of: scenePhase) { _, phase in
-                if phase == .background { showingHUBLogin = false }
+                if phase == .background { hubAttempt = nil }
                 if phase == .active { PortalBrowserProxy.shared.refresh() }
                 if phase == .background { PortalBrowserProxy.shared.suspend() }
             }
@@ -91,14 +91,17 @@ struct BrowserScreen: View {
             .onChange(of: browser.hubLoginRequested) { _, requested in
                 guard requested else { return }
                 browser.hubLoginRequested = false
-                if offersHUBLogin && model.canChangeCardCountry { showingHUBLogin = true }
+                if offersHUBLogin && model.canChangeCardCountry { hubAttempt = .init(page: browser.url) }
             }
             .onChange(of: browser.url) { _, _ in
-                if !offersHUBLogin { showingHUBLogin = false }
+                hubAttempt = nil
+            }
+            .onChange(of: browser.loading) { _, loading in
+                if loading { hubAttempt = nil }
             }
             .onChange(of: model.browserElectronicSignatureAvailable) { _, _ in synchronizeLoginAvailability() }
             .onDisappear {
-                showingHUBLogin = false
+                hubAttempt = nil
                 browser.synchronizeElectronicSignature(available: false, refresh: false)
                 model.browserNFC.visible = false
                 model.browserNFC.cancel()
@@ -120,7 +123,7 @@ struct BrowserScreen: View {
                 PortalWebView(browser: browser).id(browser.id)
                     .safeAreaInset(edge: .top) {
                         if offersHUBLogin {
-                            Button { showingHUBLogin = true } label: {
+                            Button { hubAttempt = .init(page: browser.url) } label: {
                                 Label(L10n.text(.hub_cei_login), systemImage: "person.text.rectangle")
                                     .frame(maxWidth: .infinity, minHeight: 44)
                             }
@@ -153,12 +156,17 @@ struct BrowserScreen: View {
                 if !supportsAlongside { navigationActions }
             }
         }
-        .sheet(isPresented: $showingHUBLogin) {
+        .sheet(item: $hubAttempt) { attempt in
             HUBLoginSheet { destination in
-                guard offersHUBLogin, model.browserNFC.visible, scenePhase == .active else { return }
-                showingHUBLogin = false
+                guard attempt.matches(hubAttempt, page: browser.url), offersHUBLogin, model.browserNFC.visible, scenePhase == .active else { return }
+                hubAttempt = nil
                 openInApp(destination)
-            }.appPreferences()
+            }
+            .task {
+                try? await Task.sleep(until: attempt.expiry, clock: .continuous)
+                if !Task.isCancelled && hubAttempt?.id == attempt.id { hubAttempt = nil }
+            }
+            .appPreferences()
         }
         .sheet(isPresented: $showingAuthentication, onDismiss: {
             if scanAfterDismissal {

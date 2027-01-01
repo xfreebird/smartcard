@@ -57,6 +57,19 @@ enum IdentityDocumentScan {
     }
 
     /// A live preview gets another frame shortly. Never start the slower accurate fallback here.
+    /// A valid TD1 takes priority. Only a new card can fall back to a reviewed CAN.
+    static func cardInput(_ rows: [[String]], allowCAN: Bool) -> (fields: Fields?, can: String?) {
+        if let result = try? fields(from: rows, fast: true) { return (result, nil) }
+        return (nil, allowCAN ? can(from: rows) : nil)
+    }
+
+    static func scanCardFrame(_ image: CGImage, allowCAN: Bool) async throws -> (fields: Fields?, can: String?) {
+        try Task.checkCancellation()
+        guard (1...maxSide).contains(image.width), (1...maxSide).contains(image.height),
+              image.bytesPerRow <= 128 * 1024 * 1024 / image.height else { throw Failure.unreadablePhoto }
+        return cardInput(try await candidates(image, level: .fast), allowCAN: allowCAN)
+    }
+
     static func scanLiveFrame(_ image: CGImage) async throws -> Fields {
         try Task.checkCancellation()
         guard (1...maxSide).contains(image.width), (1...maxSide).contains(image.height),

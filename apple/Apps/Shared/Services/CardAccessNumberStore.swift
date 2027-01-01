@@ -49,9 +49,11 @@ final class CardAccessNumberStore {
         if SecItemAdd(item as CFDictionary, nil) != errSecSuccess { memory[account] = number }
     }
 
-    func forget(_ certificate: Data) {
+    @discardableResult func forget(_ certificate: Data) -> Bool {
         let account = SavedCardIdentityStore.account(for: certificate)
         memory[account] = nil
-        if persistent { SecItemDelete(query(account) as CFDictionary) }
+        guard persistent else { return true }
+        let status = SecItemDelete(query(account) as CFDictionary)
+        return status == errSecSuccess || status == errSecItemNotFound
     }
 }

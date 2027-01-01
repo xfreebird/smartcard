@@ -58,18 +58,21 @@ import md.moldsign.core.RomanianImages
  * called with what was read when the person only looks.
  */
 @Composable
-internal fun ColumnScope.ReadRomanianCard(vm: MainViewModel, card: CertificateSummary, onDismiss: () -> Unit, onDone: () -> Unit) {
+internal fun ColumnScope.ReadRomanianCard(vm: MainViewModel, card: CertificateSummary?, onDismiss: () -> Unit, initialCAN: String = "", onDone: () -> Unit) {
     val context = LocalContext.current
     val activity = context.hostActivity() as? FragmentActivity
     val status by vm.status.collectAsStateWithLifecycle()
     val working by vm.working.collectAsStateWithLifecycle()
     val shown by vm.ceiImages.collectAsStateWithLifecycle()
     val saved by vm.savedDetailIds.collectAsStateWithLifecycle()
-    val images = shown?.takeIf { it.certificate.der.contentEquals(card.der) }
+    val savedInk by vm.savedInkIds.collectAsStateWithLifecycle()
+    var registered by remember { mutableStateOf<CertificateSummary?>(null) }
+    val current = card ?: registered
+    val images = shown?.takeIf { current != null && it.certificate.der.contentEquals(current.der) }
     val method by vm.signingMethod.collectAsStateWithLifecycle()
-    var number by remember(card.sha1Hex) { mutableStateOf("") }
+    var number by remember(card?.sha1Hex) { mutableStateOf(initialCAN) }
     // The number this device keeps for the card, read off the main thread; what the person typed meanwhile stays.
-    LaunchedEffect(card.sha1Hex) {
+    LaunchedEffect(card?.sha1Hex) {
         val kept = withContext(Dispatchers.IO) { vm.keptAccessNumber(card) }
         if (kept != null && number.isEmpty()) number = kept
     }
@@ -77,7 +80,7 @@ internal fun ColumnScope.ReadRomanianCard(vm: MainViewModel, card: CertificateSu
     var busy by remember { mutableStateOf(false) }
     var error by remember { mutableIntStateOf(0) }
     // This card, in this reader, did not give its photo and signature. Held to the phone it is asked again.
-    var readerRefused by remember(card.sha1Hex, method) { mutableStateOf(false) }
+    var readerRefused by remember(card?.sha1Hex, method) { mutableStateOf(false) }
     val scope = rememberCoroutineScope()
     val idle = !busy && !working && !status.busy && !vm.demoMode
     if (scanning) {
@@ -109,7 +112,7 @@ internal fun ColumnScope.ReadRomanianCard(vm: MainViewModel, card: CertificateSu
     }
     Column(Modifier.weight(1f).fillMaxWidth().verticalScroll(rememberScrollState()).padding(bottom = 16.dp),
         horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(14.dp)) {
-        Text(card.commonName, style = MaterialTheme.typography.titleMedium, textAlign = TextAlign.Center)
+        Text(current?.commonName ?: stringResource(R.string.ro_card_name), style = MaterialTheme.typography.titleMedium, textAlign = TextAlign.Center)
         if (images == null && readerRefused) {
             Text(stringResource(R.string.ro_images_nfc_only), style = MaterialTheme.typography.bodyMedium,
                 color = MaterialTheme.colorScheme.onSurfaceVariant, textAlign = TextAlign.Center,
@@ -123,20 +126,31 @@ internal fun ColumnScope.ReadRomanianCard(vm: MainViewModel, card: CertificateSu
             AccessNumberField(number, { number = it }, onScan = { scanning = true }, enabled = idle, imeAction = ImeAction.Done)
             if (busy) CircularProgressIndicator()
             if (error != 0) Text(stringResource(error), color = MaterialTheme.colorScheme.error, textAlign = TextAlign.Center)
-            Button(onClick = { run(R.string.ro_images_failed) { vm.readRomanianImages(number, card) } },
+            Button(onClick = { run(R.string.ro_images_failed) {
+                vm.readRomanianImages(number, current, registration = current == null).also { success ->
+                    if (success) { registered = vm.ceiImages.value?.certificate; number = "" }
+                }
+            } },
                 enabled = idle && RomanianCEI.accepts(number),
                 modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp).testTag("card.readRomanian")) {
                 Text(stringResource(R.string.ro_read_images))
             }
         } else {
             RomanianImagesPreview(images)
+            if (images.handwriting != null && vm.identityVaultAvailable) {
+                if (images.certificate.sha1Hex in savedInk) Text(stringResource(R.string.ro_ink_saved))
+                else OutlinedButton(onClick = { run(R.string.ro_saved_error) { activity != null && vm.saveInk(activity, images.certificate) } },
+                    enabled = idle, modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp).testTag("card.saveInk")) {
+                    Text(stringResource(R.string.ro_save_ink))
+                }
+            }
             if (busy) CircularProgressIndicator()
             if (error != 0) Text(stringResource(error), color = MaterialTheme.colorScheme.error, textAlign = TextAlign.Center)
             Text(stringResource(R.string.ro_private), style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant, textAlign = TextAlign.Center)
-            if (card.sha1Hex in saved) Text(stringResource(R.string.ro_photo_saved), color = MaterialTheme.colorScheme.onSurfaceVariant)
+            if (images.certificate.sha1Hex in saved) Text(stringResource(R.string.ro_photo_saved), color = MaterialTheme.colorScheme.onSurfaceVariant)
             else if (images.document != null && vm.identityVaultAvailable) Button(
-                onClick = { run(R.string.ro_saved_error) { activity != null && vm.saveCei(activity).also { if (it) onDone() } } },
+                onClick = { run(R.string.ro_saved_error) { activity != null && vm.saveCei(activity) } },
                 enabled = idle, modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp).testTag("card.saveRomanian")) {
                 Text(stringResource(R.string.ro_save_photo))
             }

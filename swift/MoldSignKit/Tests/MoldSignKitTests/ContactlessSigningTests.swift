@@ -1,6 +1,7 @@
-#if canImport(Security)
 import XCTest
 @testable import MoldSignKit
+
+#if canImport(Security)
 
 /// The production core over a simulated NFC pipe: plaintext identification, response chaining,
 /// a fresh secure channel, certificate binding and one PIN verification. No physical card or PKI call.
@@ -133,6 +134,8 @@ final class ContactlessSigningTests: XCTestCase {
     }
 }
 
+#endif
+
 // Shared with bridge tests: NFC identifies the public certificate before secure messaging.
 final class ContactlessSimulator: CardTransport {
     let readerName = "Synthetic NFC"
@@ -180,4 +183,3 @@ final class ContactlessSimulator: CardTransport {
         return Data(response.prefix(256)) + Data([0x61, remaining >= 256 ? 0 : UInt8(remaining)])
     }
 }
-#endif

@@ -197,7 +197,8 @@ public sealed class SavedCardsTests : IDisposable
 
         // The same list, the same account name for its PIN: the SHA-1 of the signing certificate.
         _pins.Save("000000", summary.Sha1); // synthetic
-        Assert.True(cards.Remember(certificate));
+        Assert.True(cards.RememberCard(summary));
+        Assert.Equal("ro.cei.2025", File.ReadAllText(Path.Combine(_folder, summary.Sha1 + ".profile")));
         var listed = Assert.Single(cards.List());
         Assert.Equal((summary.Sha1, true, false), (listed.Id, listed.HasPin, listed.HasDetails));
         Assert.True(Assert.Single(cards.RegisteredCertificates()).IsRomanianCEI);

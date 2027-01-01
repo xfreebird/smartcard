@@ -5,6 +5,7 @@ import MoldSignKit
 /// The code is returned to the signing sheet only after the user confirms it.
 struct RomanianCANEntry: View {
     @Binding var can: String
+    var scannedNumber: String? = nil
     @State private var draft = ""
     @State private var crop: CGImage?
     @State private var scanning = false
@@ -49,6 +50,12 @@ struct RomanianCANEntry: View {
             Text(L10n.text(reviewing && can.isEmpty ? .ro_can_review : .ro_can))
         } footer: {
             if can.isEmpty { Text(L10n.text(.ro_can_hint)) }
+        }
+        .onAppear {
+            if let scannedNumber, draft.isEmpty && can.isEmpty && !reviewing {
+                draft = scannedNumber
+                reviewing = true
+            }
         }
         .fullScreenCover(isPresented: $scanning) {
             RomanianCANCamera { code, image in

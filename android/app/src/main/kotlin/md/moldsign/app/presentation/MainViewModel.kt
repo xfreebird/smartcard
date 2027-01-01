@@ -222,12 +222,34 @@ class MainViewModel @JvmOverloads constructor(
      * [md.moldsign.core.RomanianCeiError.ContactlessOnly], which says nothing against the number. Nothing is
      * tried again by itself.
      */
-    suspend fun readRomanianImages(can: String, card: CertificateSummary? = null): Boolean {
+    suspend fun <T> hubOperation(readerId: String?, action: (md.moldsign.core.ApduTransport, () -> Unit) -> T): T {
+        check(!container.isDemo && !container.busy.value && !working.value)
+        return container.whileBusy {
+            withContext(Dispatchers.IO) {
+                val job = coroutineContext[kotlinx.coroutines.Job]!!
+                val checkActive = { if (!job.isActive) throw kotlinx.coroutines.CancellationException() }
+                if (readerId == null) container.nfc.openSensitive().use { session ->
+                    try { action(session, checkActive) }
+                    catch (error: Throwable) { session.failure(error); throw error }
+                } else {
+                    check(container.wallet.value.cards.any { it.readerId == readerId && it.isReady && it.certificate?.isRomanianCEI == true })
+                    md.moldsign.core.CardSigningService.withReaderSession(container.readerMonitor.transportProvider, readerId) {
+                        action(it, checkActive)
+                    }
+                }
+            }
+        }
+    }
+
+    suspend fun readRomanianImages(can: String, card: CertificateSummary? = null, registration: Boolean = false): Boolean {
         check(!container.isDemo && !container.busy.value && !working.value && md.moldsign.core.RomanianCEI.accepts(can))
         val generation = ceiGeneration
         val nfc = signingMethod.value == SigningMethod.NFC
         val chosen = currentSigningCards().selected
-        val expected = (card ?: chosen.certificate)?.takeIf { it.isRomanianCEI } ?: throw md.moldsign.core.RomanianCeiError.Unavailable()
+        val expected = if (registration) {
+            check(nfc && card == null && chosen.certificate == null)
+            null
+        } else (card ?: chosen.certificate)?.takeIf { it.isRomanianCEI } ?: throw md.moldsign.core.RomanianCeiError.Unavailable()
         val images = container.whileBusy {
             withContext(Dispatchers.IO) {
                 if (nfc) container.nfc.openSensitive().use { session ->
@@ -235,6 +257,7 @@ class MainViewModel @JvmOverloads constructor(
                     catch (error: Throwable) { session.failure(error); throw error }
                 } else {
                     // The reader that holds exactly this card, whichever card is shown on Sign.
+                    requireNotNull(expected)
                     val reader = container.wallet.value.cards.firstOrNull { it.isReady && it.certificate?.der.contentEquals(expected.der) == true }
                         ?: throw CardError.NoCard()
                     md.moldsign.core.CardSigningService.withReaderSession(container.readerMonitor.transportProvider, reader.readerId) {
@@ -244,8 +267,13 @@ class MainViewModel @JvmOverloads constructor(
             }
         }
         // The number opened this card: it is kept with the saved card, as after a signature.
-        if (nfc) container.accessNumbers.accepted(can, images.certificate)
         if (generation != ceiGeneration) return false
+        if (registration) {
+            if (signingMethod.value != SigningMethod.NFC || currentSigningCards().selected.certificate != null ||
+                !directory.save(images.certificate)) return false
+            signChoice.value = SigningCard(saved = images.certificate)
+        }
+        if (nfc) container.accessNumbers.accepted(can, images.certificate)
         revealCei(images)
         if (nfc) ceiAccessNumber = can
         return true
@@ -259,8 +287,7 @@ class MainViewModel @JvmOverloads constructor(
         val previous = knownCards.value.firstOrNull { it.sha1Hex == card.sha1Hex }
         if (previous != null && !previous.der.contentEquals(card.der)) return@withLock false
         val details = images.savedDetails()
-        val signature = images.handwriting ?: ByteArray(0)
-        val record = java.nio.ByteBuffer.allocate(4 + details.size + signature.size).putInt(details.size).put(details).put(signature).array()
+        val record = java.nio.ByteBuffer.allocate(4 + details.size).putInt(details.size).put(details).array()
         try {
             if (!container.identityVault.saveCei(activity, card, record)) return@withLock false
         } finally { record.fill(0); details.fill(0) }
@@ -273,6 +300,39 @@ class MainViewModel @JvmOverloads constructor(
         false
     }
 
+    suspend fun saveInk(activity: FragmentActivity, card: CertificateSummary): Boolean = identityChanges.withLock {
+        if (container.isDemo) return@withLock false
+        val ink = handwritingOf(card)?.handwriting ?: return@withLock false
+        val generation = ceiGeneration
+        if (!container.identityVault.saveInk(activity, card, ink)) return@withLock false
+        if (generation == ceiGeneration && directory.save(card)) return@withLock true
+        container.identityVault.deleteInk(card.sha1Hex)
+        false
+    }
+
+    suspend fun unlockInk(activity: FragmentActivity, card: CertificateSummary): Boolean = identityChanges.withLock {
+        if (container.isDemo || !card.isRomanianCEI || knownCards.value.none { card.der.contentEquals(it.der) })
+            return@withLock false
+        val generation = ceiGeneration
+        val ink = container.identityVault.loadInk(activity, card) ?: return@withLock false
+        if (generation != ceiGeneration) { ink.fill(0); return@withLock false }
+        val details = ceiImages.value?.takeIf { it.document != null && card.der.contentEquals(it.certificate.der) }?.savedDetails()
+        try {
+            revealCei(md.moldsign.core.RomanianImages.restore(card, details, ink))
+        } finally { details?.fill(0) }
+        true
+    }
+
+    fun forgetInk(id: String) {
+        if (container.isDemo || container.busy.value) return
+        runJob(busyLight = false) {
+            identityChanges.withLock {
+                if (ceiImages.value?.certificate?.sha1Hex == id) lockCei()
+                container.identityVault.deleteInk(id)
+            }
+        }
+    }
+
     private suspend fun unlockCei(activity: FragmentActivity, card: CertificateSummary): Boolean {
         val generation = ceiGeneration
         val record = container.identityVault.loadCei(activity, card) ?: return false
@@ -281,6 +341,7 @@ class MainViewModel @JvmOverloads constructor(
             val size = buffer.int
             require(size in 1..buffer.remaining())
             val details = ByteArray(size).also(buffer::get)
+            // Previous builds appended the signature to this record. New ones store only the photo here.
             val signature = ByteArray(buffer.remaining()).also(buffer::get).takeIf { it.isNotEmpty() }
             if (generation != ceiGeneration) return false
             revealCei(md.moldsign.core.RomanianImages.restore(card, details, signature))
@@ -317,6 +378,8 @@ class MainViewModel @JvmOverloads constructor(
     }
 
     val defaultCardId: StateFlow<String?> = if (container.isDemo) MutableStateFlow(null) else directory.defaultCardId
+    val savedInkIds = (if (container.isDemo) kotlinx.coroutines.flow.flowOf(emptySet()) else container.identityVault.inkAccounts)
+        .stateIn(viewModelScope, SharingStarted.Eagerly, emptySet())
     val savedDetailIds = (if (container.isDemo) kotlinx.coroutines.flow.flowOf(emptySet()) else container.identityVault.accounts)
         .stateIn(viewModelScope, SharingStarted.Eagerly, emptySet())
     private val unlockSession = CardUnlockSession(app) {
@@ -747,6 +810,7 @@ class MainViewModel @JvmOverloads constructor(
     private suspend fun forgetIdentity(id: String) = identityChanges.withLock {
         deletePin(id)
         deleteDetails(id)
+        container.identityVault.deleteInk(id)
         if (container.wallet.value.selectedCard?.certificate?.sha1Hex == id) explicitReader = null
         if (signedCertificate.value?.sha1Hex == id) signedCertificate.value = null
         if (signChoice.value?.certificate?.sha1Hex == id) signChoice.value = null

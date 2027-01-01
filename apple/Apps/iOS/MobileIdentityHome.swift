@@ -202,7 +202,9 @@ struct MobileIdentityHome: View {
                 } else if let card = cards.first(where: { $0.sha1Hex == id }) {
                     let content = IdentityCardContent(certificate: card)
                     IDCardFace(card: content, disclosureWidth: id == selected ? (details?.width ?? 0) : 0,
-                               savedStatus: L10n.text(.home_card_saved))
+                               savedStatus: L10n.text(.home_card_saved),
+                               illustration: id == selected && phase == .active && protected &&
+                                   model.romanianImages?.certificate.der == card.der ? model.romanianThumbnail : nil)
                         .accessibilityElement(children: .ignore)
                         .accessibilityLabel(content.accessibilityLabel + ", " + L10n.text(.home_card_saved))
                         .overlay { if id == selected { details?.onCard } }

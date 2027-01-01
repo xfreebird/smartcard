@@ -183,7 +183,8 @@ struct DocumentRow: View {
                     Button { readingImages = true } label: {
                         Label(L10n.text(.ro_use_handwriting), systemImage: "pencil.and.scribble")
                     }
-                    .disabled(!model.canReadRomanianImages && model.romanianImages == nil)
+                    .disabled(!model.canReadRomanianImages && model.romanianImages == nil &&
+                              model.romanianCard.map { !model.hasRomanianCopy(.signature, $0.der) } != false)
                     .accessibilityIdentifier("sign.handwriting")
                 }
             }

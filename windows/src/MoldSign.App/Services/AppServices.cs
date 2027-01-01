@@ -156,7 +156,7 @@ public sealed partial class AppServices : IAsyncDisposable
             SetBusy(false);
             var host = Uri.TryCreate(outcome.Origin, UriKind.Absolute, out var uri) ? uri.Host : "localhost";
             if (outcome is { Error: null, Remote: false } && !IsDemo && !outcome.Card.Certificate.IsUsbToken)
-                Cards.Remember(outcome.Card.Certificate.Der);
+                Cards.RememberCard(outcome.Card.Certificate);
             if (outcome.Error is { } shown and not CardException { Kind: CardErrorKind.Cancelled }) Diagnostics.ShownError(shown);
             // A PIN mistyped on the phone says nothing about a PIN saved on this computer.
             var action = outcome.Error is null ? Loc.Get("Activity_Signed")
@@ -463,7 +463,7 @@ public sealed partial class AppServices : IAsyncDisposable
                 // Sample cards start with the same photo visible as an unlocked saved card.
                 if (IsDemo) await OpenDemoDetailsAsync(certificate);
                 // A PIN saved by a version that kept no certificate: from now on Settings names its card.
-                if (!IsDemo && !certificate.IsUsbToken && Pins.Contains(certificate.Sha1)) Cards.Remember(certificate.Der);
+                if (!IsDemo && !certificate.IsUsbToken && Pins.Contains(certificate.Sha1)) Cards.RememberCard(certificate);
             }
             if (result.Busy) State.SetBusy(true);
         }
@@ -665,7 +665,7 @@ public sealed partial class AppServices : IAsyncDisposable
                 if (result.Error is { } failure) System.Runtime.ExceptionServices.ExceptionDispatchInfo.Capture(failure).Throw();
             });
             if (!certificate.IsUsbToken) Consent.LastRemainingAttempts = null;
-            if (!IsDemo && outputs.Count > 0 && !certificate.IsUsbToken) Cards.Remember(certificate.Der);
+            if (!IsDemo && outputs.Count > 0 && !certificate.IsUsbToken) Cards.RememberCard(certificate);
             return Outcome(failures.Count == 0, failures.Count == 0 ? Loc.Format(OutcomeMessages.BatchSignedKey(IsDemo), outputs.Count) : "", failed: false);
         }
         catch (CardException e) when (e.Kind == CardErrorKind.Cancelled)

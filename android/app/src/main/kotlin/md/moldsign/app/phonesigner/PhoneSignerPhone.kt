@@ -62,6 +62,11 @@ class PhoneSignerPhone internal constructor(
     private val _connected = MutableStateFlow<PhoneSignerPeer?>(null)
     private val _availability = MutableStateFlow(PhoneSignerAvailability.Unknown)
     private val _pairing = MutableStateFlow<Pairing?>(null)
+    class Hub(val computer: String) {
+        internal val decision = CompletableDeferred<String>()
+    }
+    private val _hub = MutableStateFlow<Hub?>(null)
+    val hub = _hub.asStateFlow()
     private val _preview = MutableStateFlow<Preview?>(null)
     private val approval = Mutex()
 
@@ -131,6 +136,7 @@ class PhoneSignerPhone internal constructor(
     /** `esemnbun://pair?…` from a scanned code. True when the link was a pairing link, valid or not. */
     fun receive(url: String): Boolean {
         if (!PhoneSignerPairingOffer.isPairingLink(url)) return false
+        _hub.value?.decision?.cancel()
         _preview.value?.let(::cancelPreview)
         endPairing()
         _pairing.value = PhoneSignerPairingOffer.parse(url)?.let { Pairing.Confirm(it) } ?: Pairing.Failed
@@ -189,6 +195,7 @@ class PhoneSignerPhone internal constructor(
 
     fun forget(computer: PhoneSignerPeer) {
         synchronized(lock) {
+            _hub.value?.decision?.cancel()
             _preview.value?.let(::cancelPreview)
             val remaining = _computers.value.filterNot { it.key.contentEquals(computer.key) }
             _computers.value = remaining
@@ -203,6 +210,7 @@ class PhoneSignerPhone internal constructor(
     fun setForeground(active: Boolean) {
         synchronized(lock) {
             foreground = active
+            if (!active) _hub.value?.decision?.cancel()
             if (!active) _preview.value?.let(::cancelPreview)
         }
         refresh()
@@ -256,6 +264,20 @@ class PhoneSignerPhone internal constructor(
                 }
             },
             identityChanges = cardChanges,
+            hubLogin = { computer ->
+                withApproval {
+                    val request = synchronized(lock) {
+                        Hub(paired(computer, link, id).name).also { _hub.value = it }
+                    }
+                    try {
+                        val url = request.decision.await()
+                        synchronized(lock) { paired(computer, link, id) }
+                        url
+                    } finally {
+                        _hub.compareAndSet(request, null)
+                    }
+                }
+            },
             sharePreview = { der, computer ->
                 withApproval { sharePreview(der, computer, link, id) }
             })
@@ -273,20 +295,21 @@ class PhoneSignerPhone internal constructor(
     }
 
     /** Multiple paired computers may be connected. Never stack approval prompts from different links. */
-    private suspend fun withApproval(action: suspend () -> ByteArray): ByteArray {
+    private suspend fun <T> withApproval(action: suspend () -> T): T {
         if (!approval.tryLock()) throw PhoneSignerFailure(PhoneSignerFailureCode.Busy)
         return try { action() } finally { approval.unlock() }
     }
 
-    private suspend fun sharePreview(der: ByteArray, computer: PhoneSignerPeer, link: PhoneSignerRecordLink, id: Any): ByteArray {
-        fun paired(): PhoneSignerPeer {
-            if (!foreground || !link.isOpen || !live[id]?.key.contentEquals(computer.key)) {
-                throw PhoneSignerFailure(PhoneSignerFailureCode.ConnectionLost)
-            }
-            if (_pairing.value != null) throw PhoneSignerFailure(PhoneSignerFailureCode.Busy)
-            return _computers.value.firstOrNull { it.key.contentEquals(computer.key) }
-                ?: throw PhoneSignerFailure(PhoneSignerFailureCode.ConnectionLost)
+    private fun paired(computer: PhoneSignerPeer, link: PhoneSignerRecordLink, id: Any): PhoneSignerPeer {
+        if (!foreground || !link.isOpen || !live[id]?.key.contentEquals(computer.key)) {
+            throw PhoneSignerFailure(PhoneSignerFailureCode.ConnectionLost)
         }
+        if (_pairing.value != null) throw PhoneSignerFailure(PhoneSignerFailureCode.Busy)
+        return _computers.value.firstOrNull { it.key.contentEquals(computer.key) }
+            ?: throw PhoneSignerFailure(PhoneSignerFailureCode.ConnectionLost)
+    }
+
+    private suspend fun sharePreview(der: ByteArray, computer: PhoneSignerPeer, link: PhoneSignerRecordLink, id: Any): ByteArray {
         suspend fun checkSaved() {
             if (!certificate().contentEquals(der)) throw PhoneSignerFailure(PhoneSignerFailureCode.CardChanged)
             val available = previewAvailable ?: throw PhoneSignerFailure(PhoneSignerFailureCode.Busy)
@@ -294,11 +317,11 @@ class PhoneSignerPhone internal constructor(
         }
         checkSaved()
         val request = synchronized(lock) {
-            Preview(paired().name, der.copyOf()).also { _preview.value = it }
+            Preview(paired(computer, link, id).name, der.copyOf()).also { _preview.value = it }
         }
         try {
             val document = request.decision.await()
-            synchronized(lock) { paired() }
+            synchronized(lock) { paired(computer, link, id) }
             checkSaved()
             if (!document.matchesSigningCertificate(CertificateSummary.parse(der))) {
                 throw PhoneSignerFailure(PhoneSignerFailureCode.CardChanged)

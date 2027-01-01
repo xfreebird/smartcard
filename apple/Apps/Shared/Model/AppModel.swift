@@ -1,5 +1,6 @@
 import SwiftUI
 import Security
+import LocalAuthentication
 import MoldSignKit
 #if os(macOS)
 import AppKit
@@ -287,7 +288,9 @@ final class AppModel {
         let id = certificate.sha1Hex
         if let existing = knownCertificates[id], existing.der != certificate.der { return false }
         if !demoMode && !fixtureMode {
-            guard Self.validCardCertificate(certificate.der), savedCardIdentities.remember(certificate.der) else { return false }
+            let profile: SavedCardIdentityStore.Profile? = restoring ? nil : (certificate.country == .romania ? .romania : .moldova)
+            guard Self.validCardCertificate(certificate.der),
+                  savedCardIdentities.remember(certificate.der, profile: profile) else { return false }
         }
         if knownCertificates[id] == nil {
             knownCertificates[id] = certificate
@@ -327,12 +330,19 @@ final class AppModel {
         for der in savedCardIdentities.registeredCertificates(linkedDocuments: links, hasLegacyItem: hasLegacyItem) {
             guard knownCertificates[SavedCardIdentityStore.account(for: der)] == nil,
                   Self.validCardCertificate(der) else { continue }
-            rememberCard(SigningService.CertificateSummary(eid: der), restoring: true)
+            if let profile = savedCardIdentities.profile(for: der) {
+                let country: CardCountry = profile == .romania ? .romania : .moldova
+                guard (country == .romania) == RomanianCEIProfile.issued(der) else { continue }
+                rememberCard(.init(der: der, country: country), restoring: true)
+            } else {
+                rememberCard(.init(eid: der), restoring: true)
+            }
         }
         // A card whose portrait or signature is kept here is a saved card like any other.
         for der in Set(ceiCopies.values) where knownCertificates[SavedCardIdentityStore.account(for: der)] == nil
             && Self.validCardCertificate(der) {
-            rememberCard(SigningService.CertificateSummary(eid: der), restoring: true)
+            guard RomanianCEIProfile.issued(der), savedCardIdentities.profile(for: der) != .moldova else { continue }
+            rememberCard(.init(der: der, country: .romania), restoring: true)
         }
         #if os(iOS)
         restoreNFCDefault()
@@ -2593,10 +2603,12 @@ final class AppModel {
 
     func unlockRomanianCopy(_ der: Data) async throws {
         let generation = ceiGeneration
+        let context = LAContext()
+        defer { context.invalidate() }
         var parts: [RomanianCEIImages.Part: Data] = [:]
         for part in RomanianCEIImages.Part.allCases where hasRomanianCopy(part, der) {
-            guard let value = try await PinVault.romanianPreview.load(certID: ceiAccount(part, der),
-                                                                     reason: L10n.text(.ro_unlock)),
+            guard let value = try await PinVault.romanianPreview.loadRomanianPreview(
+                certID: ceiAccount(part, der), reason: L10n.text(.ro_unlock), context: context, authenticated: !parts.isEmpty),
                   let data = Data(base64Encoded: value), generation == ceiGeneration else {
                 throw RomanianCEIError.unavailable
             }
@@ -2616,26 +2628,68 @@ final class AppModel {
         return !waitingForHomeCard && selectedCard?.certificate?.country == .romania
     }
 
-    func readRomanianImages(can: String) async throws -> RomanianCEIImages {
-        guard canReadRomanianImages, RomanianCEIProfile.acceptsCAN(can) else { throw RomanianCEIError.unavailable }
+    #if os(iOS)
+    /// HUB owns the foreground hardware gate for a single presentation, including cancellation.
+    func presentHUBCard<Result: Sendable>(
+        _ operation: @escaping @Sendable (CardTransport) throws -> Result
+    ) async throws -> Result {
+        guard hubLoginInProgress, nfcAvailable, !demoMode, !fixtureMode, hardwareGate.begin() else {
+            throw RomanianCEIError.unavailable
+        }
+        defer { hardwareGate.end() }
+        let session = NFCSigningSession(purpose: "identity", sensitive: true)
+        do {
+            let transport = try await session.open(message: L10n.text(.identity_nfc_hold))
+            let worker = Task.detached { try operation(transport) }
+            let result = try await withTaskCancellationHandler { try await worker.value } onCancel: {
+                worker.cancel()
+                Task { @MainActor in session.finish(error: CancellationError()) }
+            }
+            await session.close()
+            try Task.checkCancellation()
+            return result
+        } catch {
+            await session.close(error: error)
+            throw error
+        }
+    }
+    #endif
+
+    var canRegisterCEI: Bool {
+        #if os(iOS)
+        signingMethod == .nfc && nfcAvailable && documentNFCCertificate == nil &&
+            canChangeCardCountry && !demoMode && !fixtureMode
+        #else
+        false
+        #endif
+    }
+
+    func readRomanianImages(can: String, registration: Bool = false) async throws -> RomanianCEIImages {
+        guard registration ? canRegisterCEI : canReadRomanianImages, RomanianCEIProfile.acceptsCAN(can) else { throw RomanianCEIError.unavailable }
         readingCEIImages = true
         defer { readingCEIImages = false }
         #if os(iOS)
         if signingMethod == .nfc {
             guard hardwareGate.begin() else { throw RomanianCEIError.unavailable }
             defer { hardwareGate.end() }
+            let expected = romanianCard?.der
             let session = NFCSigningSession(purpose: "identity", sensitive: true)
             do {
                 let transport = try await session.open(message: L10n.text(.identity_nfc_hold))
-                let worker = Task.detached { try RomanianCEIImages.read(on: transport, access: .nfc, can: can) }
+                let worker = Task.detached {
+                    try RomanianCEIImages.read(on: transport, access: .nfc, can: can, expectedCertificate: expected)
+                }
                 let images = try await withTaskCancellationHandler { try await worker.value } onCancel: {
                     worker.cancel()
                     Task { @MainActor in session.finish(error: CancellationError()) }
                 }
                 await session.close()
                 try Task.checkCancellation()
+                guard romanianCard?.der == expected else { throw RomanianCEIError.identityMismatch }
                 // The number opened this card: keep it with the card, as after a signature.
-                if rememberCard(images.certificate) { accessNumbers.save(can, for: images.certificate.der) }
+                guard rememberCard(images.certificate) else { throw RomanianCEIError.unavailable }
+                accessNumbers.save(can, for: images.certificate.der)
+                if registration { documentNFCChoice = .selected(images.certificate) }
                 return images
             } catch {
                 await session.close(error: error)
@@ -3586,6 +3640,19 @@ final class AppModel {
             } else if MobileIdentityVault.validAccount(certID) { return false }
         }
         #endif
+        if !demoMode {
+            // Remove protected parts before the registration. A leftover copy would register it on launch.
+            let certificates = Set(ceiCopies.values.filter { SavedCardIdentityStore.account(for: $0) == certID })
+            for der in certificates {
+                for part in RomanianCEIImages.Part.allCases where hasRomanianCopy(part, der) {
+                    do { try deleteRomanianCopy(part, der: der) }
+                    catch { return false }
+                }
+            }
+            if romanianImages?.certificate.sha1Hex == certID { lockRomanianImages() }
+            if let card = knownCertificates[certID], card.country == .romania,
+               !accessNumbers.forget(card.der) { return false }
+        }
         guard forgetPIN(certID: certID) else { return false }
         if !demoMode, !savedCardIdentities.remove(account: certID) { return false }
         if lastPINCertificateID == certID { lastPINCertificateID = nil; lastAttemptsLeft = nil }

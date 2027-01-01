@@ -730,6 +730,29 @@ final class AppController {
         }
     }
 
+    /// Website authentication uses the inserted CEI and a separate PIN, never a saved signing PIN.
+    var hubReaders: [HUBReader] {
+        guard !isDemo, !stopped else { return [] }
+        return cards.compactMap { slot in
+            guard !slot.isUSBToken, slot.problem == nil, let cert = slot.certificate, cert.country == .romania else { return nil }
+            let service = service
+            return HUBReader(key: slot.key, name: slot.reader, begin: { [weak self] in
+                guard let self, !self.isSigning, !self.bridgeSigning, !self.identityCards.busy, !self.stopped,
+                      self.cards.contains(where: { $0.key == slot.key && $0.certificate?.der == cert.der }) else { return false }
+                self.isSigning = true
+                self.changed()
+                return true
+            }, end: { [weak self] in
+                self?.isSigning = false
+                self?.changed()
+            }, identify: {
+                try service.readHUBIdentity(reader: slot.reader)
+            }, authenticate: { der, pin in
+                try service.loginToHUB(reader: slot.reader, expectedCertificate: der, pin: pin)
+            })
+        }
+    }
+
     /// A read of a Romanian card's photo and handwritten signature can be tried now: the card is in a reader.
     func canReadRomanianImages(_ account: String? = nil) -> Bool { romanianImagesSlot(account) != nil }
 
@@ -2653,4 +2676,14 @@ final class AppController {
 var documentsDir: String {
     if let dir = g_get_user_special_dir(G_USER_DIRECTORY_DOCUMENTS) { return String(cString: dir) }
     return String(cString: g_get_home_dir()) + "/Documents"
+}
+
+/// Only the two card operations run off the GTK thread. The controller owns access to the reader.
+struct HUBReader {
+    let key: String
+    let name: String
+    let begin: () -> Bool
+    let end: () -> Void
+    let identify: () throws -> SigningService.CertificateSummary
+    let authenticate: (Data, String) throws -> URL
 }

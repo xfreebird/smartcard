@@ -186,6 +186,30 @@ continue signing unchanged. Pairing, reconnection, browser and agent requests ne
    link ends the request and discards partial bytes. Never retry automatically. Keep preview data
    out of the pairing record, diagnostics and logs.
 
+### 4.2 Optional HUB MAI login
+
+An iPhone or Android phone can advertise `"supportsHUB":true` in an encrypted `identity`, even with
+no signing certificate selected. Absence means unavailable. The computer checks this capability on
+the live paired session. Windows 7 does not offer this action.
+
+| Direction | Message | Fields |
+|---|---|---|
+| Computer to phone | `hubLogin` | `id` (fresh UUID) |
+| Phone to computer | `hubRedirect` | the same `id`, `destination` (up to 8192 printable ASCII bytes) |
+
+The request carries no URL, digest or card command. Both peers allow only the direct HTTPS return
+to `hub.mai.gov.ro` on its standard port. Treat that URL as a session secret. Never log it or
+send it to an external browser. No response cookies are transferred.
+
+On the proven link the phone displays the stored computer name and explains which computer will
+be signed in. The holder chooses NFC or a reader, reviews the authentication identity and enters
+the CEI authentication PIN on the phone. The phone establishes its own fixed TLS connection
+([country profiles](country-profiles.md)). Signing, preview and login share a single request slot.
+Cancellation and failure use the existing messages. Disconnect, dismissal, navigation or five
+minutes without completion ends the attempt. Ignore a response for any other request. Only the
+initiating in-app tab may navigate. A live authenticated return and its portability between devices
+still require verification.
+
 ## 5. Rules
 
 ### Phone

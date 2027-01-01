@@ -70,6 +70,14 @@ internal fun ColumnScope.ReadIdentity(vm: MainViewModel, expectedId: String?, on
     var step by remember { mutableStateOf(Entry.Choose) }
     var error by remember { mutableIntStateOf(0) }
     var fields by remember { mutableStateOf(IdentityScan("", "", "")) }
+    val signingCards by vm.signCards.collectAsStateWithLifecycle()
+    val newCard = expectedId == null && nfc && vm.signingMethod.value == SigningMethod.NFC &&
+        signingCards.selected.certificate == null
+    var candidate by remember { mutableStateOf<String?>(null) }
+    candidate?.let { code ->
+        ReadRomanianCard(vm, null, onDismiss, initialCAN = code) { onDismiss() }
+        return
+    }
     var partial by remember { mutableStateOf<IdentityDocument?>(null) }
     var preview by remember { mutableStateOf<CardPreview?>(null) }
     var saving by remember { mutableStateOf(false) }
@@ -211,7 +219,7 @@ internal fun ColumnScope.ReadIdentity(vm: MainViewModel, expectedId: String?, on
         Column(Modifier.fillMaxWidth().verticalScroll(rememberScrollState()).padding(vertical = 8.dp),
             verticalArrangement = Arrangement.spacedBy(14.dp), horizontalAlignment = Alignment.CenterHorizontally) {
             if (step == Entry.Camera) {
-                IdentityCamera(onScan = ::scanned, onFailure = {
+                IdentityCamera(onScan = ::scanned, onCAN = if (newCard) ({ code -> candidate = code }) else null, onFailure = {
                     error = R.string.eidui_camera_failed
                     step = Entry.Choose
                 })
@@ -231,7 +239,7 @@ internal fun ColumnScope.ReadIdentity(vm: MainViewModel, expectedId: String?, on
                 Text(stringResource(if (nfc) R.string.eidui_read_hint else R.string.eidui_usb_hint),
                     textAlign = TextAlign.Center, color = MaterialTheme.colorScheme.onSurfaceVariant)
                 CardGuide(front = false)
-                Text(stringResource(R.string.eidui_entry_intro), textAlign = TextAlign.Center,
+                Text(stringResource(if (newCard) R.string.identity_scan_either else R.string.eidui_entry_intro), textAlign = TextAlign.Center,
                     style = MaterialTheme.typography.bodyMedium)
                 if (error != 0) Text(stringResource(error), color = MaterialTheme.colorScheme.error)
                 Button(
@@ -247,6 +255,10 @@ internal fun ColumnScope.ReadIdentity(vm: MainViewModel, expectedId: String?, on
                     picker.launch(PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly))
                 }, modifier = Modifier.fillMaxWidth().heightIn(min = 52.dp).testTag("identity.choose")) {
                     ActionText(Icons.Outlined.PhotoLibrary, R.string.eidui_choose)
+                }
+                if (newCard) OutlinedButton(onClick = { candidate = "" },
+                    modifier = Modifier.fillMaxWidth().heightIn(min = 52.dp).testTag("identity.can")) {
+                    ActionText(Icons.Outlined.Edit, R.string.ro_access_number)
                 }
                 OutlinedButton(onClick = { error = 0; step = Entry.Manual },
                     modifier = Modifier.fillMaxWidth().heightIn(min = 52.dp).testTag("identity.manual")) {

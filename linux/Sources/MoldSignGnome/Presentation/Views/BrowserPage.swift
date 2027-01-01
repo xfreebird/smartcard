@@ -1,5 +1,6 @@
 import CAdwaita
 import Foundation
+import MoldSignKit
 
 /// The Browser page: a launcher of saved addresses, and the app's own browser where WebKitGTK is present
 /// (LNX-17). The person chooses where a launcher address opens: in the app, or in the default browser (GTK's
@@ -31,6 +32,11 @@ final class BrowserPage {
     private let embedding: BrowserEmbedding?
     private var engine: BrowserEngine?
     private var nameBlocked = false
+    private var hubPhone: PhoneSignerComputerSession?
+    private var hasHUB: Bool { !hubReaders.isEmpty || hubPhone?.supportsHUB == true }
+    private var hubReaders: [HUBReader] = []
+    private var hubDialog: HUBLoginDialog?
+    private let hubLogin = gtk_button_new_with_label(L10n.text(.hub_cei_login))!
     /// Above the bookmarks, and above an open page.
     private let notices: [BridgeNotice]
 
@@ -80,6 +86,9 @@ final class BrowserPage {
         let content = vbox(spacing: 12, [heading, notices[0].root, hint, controls, message,
                                          label(L10n.text(.browser_bookmarks), classes: ["title-3"]), tiles, empty])
         margins(content, 18)
+        setVisible(hubLogin, false)
+        gtk_widget_set_halign(hubLogin, GTK_ALIGN_CENTER)
+        margins(hubLogin, 6)
 
         // An open page: where it is, and the page
         gtk_entry_set_input_purpose(location.cast(), GTK_INPUT_PURPOSE_URL)
@@ -93,7 +102,7 @@ final class BrowserPage {
         setVisible(pageMessage, false)
         margins(pageMessage, 8)
         margins(notices[1].root, 8)
-        for child in [bar, progress, notices[1].root, pageMessage] { append(pageBox, child) }
+        for child in [bar, progress, notices[1].root, pageMessage, hubLogin] { append(pageBox, child) }
 
         gtk_stack_add_named(stack.opaque, scrolledPage(content), "launcher")
         gtk_stack_add_named(stack.opaque, pageBox, "page")
@@ -116,13 +125,18 @@ final class BrowserPage {
                 let external = gtk_toggle_button_get_active(outside.cast()) != 0
                 guard external != embedding.isExternal() else { return }
                 embedding.setExternal(external)
-                if let self { setVisible(self.hint, external) }
+                if let self {
+                    setVisible(self.hint, external)
+                    self.refreshTiles()
+                }
             }
         }
         engineActions = ({ [weak self] in self?.engine?.goBack() }, { [weak self] in self?.engine?.goForward() }, { [weak self] in
             guard let engine = self?.engine else { return }
             if engine.state.loading { engine.stop() } else { engine.reload() }
         })
+        onSignal(hubLogin, "clicked") { [weak self] in self?.beginHUB() }
+        onSignal(root, "unmap") { [weak self] in self?.cancelHUB() }
         onSignal(home, "clicked") { [weak self] in self?.showLauncher() }
         onSignal(open, "clicked") { [weak self] in self?.openTypedAddress() }
         onSignal(address, "activate") { [weak self] in self?.openTypedAddress() }
@@ -194,7 +208,49 @@ final class BrowserPage {
         return (state.title ?? "", address)
     }
 
+    func setHUBReaders(_ readers: [HUBReader], phone: PhoneSignerComputerSession? = nil) {
+        let eligible = phone?.supportsHUB == true ? phone : nil
+        if hubPhone !== eligible { cancelHUB() }
+        if readers.map({ $0.key }) != hubReaders.map({ $0.key }) { cancelHUB() }
+        let changed = hubReaders.isEmpty != readers.isEmpty || hubPhone !== eligible
+        hubPhone = eligible
+        hubReaders = readers
+        if changed { refreshTiles() }
+        refreshHUB()
+    }
+
+    private var hubPage: URL? {
+        guard showsPage, hasHUB, let state = engine?.state, !state.loading,
+              let address = state.address, let url = URL(string: address), RomanianHUB.offersLogin(at: url) else { return nil }
+        return url
+    }
+
+    private func refreshHUB() {
+        let page = hubPage
+        if let dialog = hubDialog, !dialog.attempt.matches(dialog.attempt, page: page) { cancelHUB() }
+        setVisible(hubLogin, page != nil)
+    }
+
+    func cancelHUB() {
+        let previous = hubDialog
+        hubDialog = nil
+        previous?.cancel()
+    }
+
+    private func beginHUB() {
+        guard hubDialog == nil, let window = parent(), let attempt = RomanianHUB.Attempt(page: hubPage) else { return }
+        let login = HUBLoginDialog(attempt: attempt) { [weak self] destination in
+            guard let self, self.hubDialog?.attempt.id == attempt.id else { return }
+            self.hubDialog = nil
+            guard let destination, attempt.matches(attempt, page: self.hubPage) else { return }
+            self.show(destination)
+        }
+        hubDialog = login
+        login.present(readers: hubReaders, phone: hubPhone, parent: window.widget)
+    }
+
     private func show(_ url: URL) {
+        cancelHUB()
         guard let engine = ensureEngine() else { return }
         gtk_editable_set_text(location.opaque, url.absoluteString)
         gtk_stack_set_visible_child_name(stack.opaque, "page")
@@ -216,12 +272,14 @@ final class BrowserPage {
     }
 
     private func showLauncher() {
+        cancelHUB()
         showMessage(nil)
         gtk_editable_set_text(address.opaque, "")
         gtk_stack_set_visible_child_name(stack.opaque, "launcher")
     }
 
     private func renderPage() {
+        refreshHUB()
         guard let state = engine?.state else { return }
         setSensitive(back, state.canGoBack)
         setSensitive(forward, state.canGoForward)
@@ -316,7 +374,12 @@ final class BrowserPage {
 
     private func refreshTiles() {
         while let child = gtk_widget_get_first_child(tiles) { gtk_flow_box_remove(tiles.opaque, child) }
-        for item in bookmarks.items {
+        var items = bookmarks.items
+        if hasHUB, embedding?.isExternal() == false,
+           !items.contains(where: { $0.url == RomanianHUB.loginPage }) {
+            items.append(BrowserBookmark(id: "hub-mai", title: RomanianHUB.title, url: RomanianHUB.loginPage, icon: "person"))
+        }
+        for item in items {
             let tile = gtk_button_new()!
             let title = label(item.title, classes: ["heading"])
             let host = label(item.url.host ?? item.url.absoluteString, classes: ["caption", "dim-label"])
@@ -334,7 +397,7 @@ final class BrowserPage {
             onSignal(tile, "clicked") { [weak self] in self?.open(item.url.absoluteString) }
             gtk_flow_box_insert(tiles.opaque, tile, -1)
         }
-        setVisible(empty, bookmarks.items.isEmpty)
+        setVisible(empty, items.isEmpty)
     }
 
     private func dialog(title: L10n.Key, body: Widget, height: Int32) -> UnsafeMutablePointer<AdwDialog> {

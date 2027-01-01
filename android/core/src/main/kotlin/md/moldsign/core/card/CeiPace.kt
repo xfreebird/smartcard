@@ -6,7 +6,7 @@ import java.math.BigInteger
 import java.security.MessageDigest
 import java.security.SecureRandom
 
-/** The card's side of the key agreement did not hold: for a card access number, the number was wrong. */
+/** The card's side of the key agreement did not hold. This alone cannot identify a bad CAN. */
 internal class CeiCryptographyFailed : IllegalArgumentException("The Romanian identity-card secure channel failed")
 
 /** The status word the card refused with. Null for everything else: a lost connection, an answer that is not valid. */
@@ -206,7 +206,12 @@ internal class CeiPace private constructor(
             val session = CeiPace(transport, key(secret, 1), key(secret, 2))
             secret.fill(0)
             try {
-                val proof = exchange(0x85, token(peer, session.mac))
+                val proof = try {
+                    exchange(0x85, token(peer, session.mac))
+                } catch (error: CardError) {
+                    if (national && error.refusal == 0x6300) throw RomanianCeiError.AccessNumberRejected()
+                    throw error
+                }
                 if (!MessageDigest.isEqual(proof, token(terminal, session.mac))) throw CeiCryptographyFailed()
                 return session
             } catch (error: Exception) {

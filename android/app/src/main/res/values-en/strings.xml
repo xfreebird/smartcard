@@ -747,6 +747,7 @@ eSemnBun</string>
   <string name="eidui_sex">Sex</string>
   <string name="eidui_place">Place of birth</string>
   <string name="eidui_address">Address</string>
+  <string name="identity_scan_either">Frame the lines on the back of a Moldovan ID or the CAN on the front of a Romanian ID.</string>
   <string name="eidui_position">Hold the three lines inside the yellow guide. The camera closes automatically when they’re recognized.</string>
   <string name="eidui_camera_failed">The camera is unavailable. Choose a photo or enter the details manually.</string>
   <string name="eidui_preview_open">Unlock details</string>
@@ -891,6 +892,11 @@ eSemnBun</string>
   <string name="ro_images_hint">Enter the card access number printed on the front of the identity card to read the photo and the handwritten signature. No PIN is asked for.</string>
   <string name="ro_images_nfc_only">This card did not give its photo and handwritten signature through the reader. Read them with eSemnBun on a phone, over NFC.</string>
   <string name="ro_handwriting">Handwritten signature</string>
+  <string name="ro_save_ink">Save to Custom images</string>
+  <string name="ro_custom">Custom images</string>
+  <string name="ro_ink_saved">Signature saved</string>
+  <string name="ro_delete_ink">Delete saved signature</string>
+  <string name="ro_remove_ink_hint">Your saved photo and details will stay on this device.</string>
   <string name="ro_save_photo">Save photo and details</string>
   <string name="ro_photo_saved">Details saved on this device</string>
   <string name="ro_private">The copy stays on this device. Signing still needs the card and its PIN.</string>
@@ -915,4 +921,14 @@ eSemnBun</string>
   <string name="ro_access_number_wrong">The card access number (CAN) does not match the card.</string>
   <string name="ro_check_card">Check the card and the connection. The operation is not repeated automatically.</string>
   <string name="ro_card_name">Romanian identity card</string>
+  <string name="hub_computer_approval">Approving signs you in to HUB MAI on this computer. Your PIN stays on your phone.</string>
+  <string name="hub_cei_login">Sign in to HUB with CEI</string>
+  <string name="hub_identify">Read certificate</string>
+  <string name="hub_nfc_hint">Hold your card to the phone to check your identity. After entering your authentication PIN, hold the same card to the phone again.</string>
+  <string name="hub_reader_hint">Insert your CEI into the USB reader connected to your device.</string>
+  <string name="hub_pin">Authentication PIN (4–12 digits)</string>
+  <string name="hub_pin_hint">HUB will receive your authentication certificate. Use your CEI authentication PIN, not the signing PIN.</string>
+  <string name="hub_certificate_failed">Could not verify the authentication certificate. Check the CAN for NFC or the card in the USB reader.</string>
+  <string name="hub_failed">HUB sign-in did not finish. Check your card connection and internet access.</string>
+  <string name="hub_pin_blocked">Your authentication PIN is blocked. Contact a Romanian population registry office to reactivate it.</string>
 </resources>

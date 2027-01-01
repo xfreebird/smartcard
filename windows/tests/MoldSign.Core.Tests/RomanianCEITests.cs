@@ -533,17 +533,15 @@ public sealed class RomanianCEITests : IDisposable
         Assert.Equal(0, reader.Count(0x2A) + reader.Count(0x88) + reader.Signatures);
         Assert.Equal(1, reader.Unpowered);
 
-        // An answer that is not 9000 with 96 bytes is a refusal like any other: the next form is asked, and the
-        // last thing the card said is what is reported.
-        reader = new Reader(_certificate, _key) { Answer = _ => new byte[95] };
-        failure = Assert.Throws<CardException>(() => CardSignature(reader, new byte[48]));
-        Assert.Equal((ushort)0x6A80, failure.StatusWord);
-        Assert.Equal(Selections, reader.Sent.Where(command => command.StartsWith("0022", StringComparison.Ordinal)));
-        Assert.Equal(1, reader.Count(0x88));
-        reader = new Reader(_certificate, _key) { Accepted = [Selections[3]], Answer = _ => new byte[95] };
-        failure = Assert.Throws<CardException>(() => CardSignature(reader, new byte[48]));
-        Assert.Equal(CardErrorKind.UnexpectedStatus, failure.Kind);
-        Assert.Equal((ushort)0x6F00, failure.StatusWord);
+        foreach (var size in new[] { 0, 95, 97 })
+        {
+            reader = new Reader(_certificate, _key) { Accepted = [Selections[0], Selections[1]], Answer = _ => new byte[size] };
+            failure = Assert.Throws<CardException>(() => CardSignature(reader, new byte[48]));
+            Assert.Equal(CardErrorKind.UnexpectedResponse, failure.Kind);
+            Assert.Equal(1, reader.Count(0x22));
+            Assert.Equal(1, reader.Count(0x88));
+            Assert.Equal(1, reader.Attempts);
+        }
     }
 
     /// <summary>The key was chosen and the card then refuses the signature command itself: that form is over, the next is asked.</summary>
@@ -1289,8 +1287,43 @@ public sealed class RomanianCEITests : IDisposable
     /// signature key is chosen with template B6 or the power is taken away. It takes the first form of the signing
     /// command unless a test says otherwise. Anything it does not know throws.
     /// </summary>
+    [Fact]
+    public void HubAuthenticationBindsTheCardAndUsesOnlyOnePinAttempt()
+    {
+        var approved = CertificateSummary.FromDer(_certificate);
+        foreach (var status in new ushort[] { 0x9000, 0x63C2 })
+        {
+            var reader = new Reader(_certificate, _key) { Authentication = true, Pin = "0246", Status = status,
+                Accepted = ["002241A4098004FF200800840181"] };
+            var card = new RomanianCEICard(reader);
+            if (status == 0x9000) Assert.NotEmpty(card.AuthenticateHub(new byte[48], approved, reader.Pin, default));
+            else Assert.Equal(CardErrorKind.WrongPin, Assert.Throws<CardException>(() =>
+                card.AuthenticateHub(new byte[48], approved, reader.Pin, default)).Kind);
+            Assert.Throws<CardException>(() => card.AuthenticateHub(new byte[48], approved, reader.Pin, default));
+            Assert.Equal(1, reader.Attempts);
+            Assert.Equal(status == 0x9000 ? 1 : 0, reader.Signatures);
+        }
+        var swapped = new Reader(Certificate("Changed"), _key) { Authentication = true };
+        Assert.Throws<CardException>(() => new RomanianCEICard(swapped).AuthenticateHub(new byte[48], approved, "0246", default));
+        Assert.Equal(0, swapped.Attempts);
+        Assert.ThrowsAny<CryptographicException>(() => RomanianHub.ValidateClient(_certificate));
+    }
+
+    [Fact]
+    public void HubHandoffAcceptsOnlyOneOfficialRedirect()
+    {
+        const string valid = "https://hub.mai.gov.ro/session";
+        static Uri Parse(string url) => RomanianHub.Redirect(Encoding.ASCII.GetBytes(
+            $"HTTP/1.1 302 Found\r\nLocation: {url}\r\nSet-Cookie: ignored=test\r\n\r\n"));
+        Assert.Equal(valid, Parse(valid).AbsoluteUri);
+        foreach (var url in new[] { "https://hub.mai.gov.ro.example.org/", "http://hub.mai.gov.ro/",
+                 "https://hub.mai.gov.ro@other.org/", valid + "\r\nLocation: " + valid })
+            Assert.Throws<InvalidDataException>(() => Parse(url));
+    }
+
     private sealed class Reader(byte[] certificate, ECDsa key) : ICardTransport
     {
+        public bool Authentication { get; init; }
         public string ReaderName => "Synthetic CEI";
         public bool IsLocalReader => true;
         /// <summary>The fifteen historical bytes of a CEI, in a frame like a contact reader's.</summary>
@@ -1347,7 +1380,7 @@ public sealed class RomanianCEITests : IDisposable
             {
                 case 0xA4:
                     if (apdu[2] != 2) break;
-                    Assert.Equal("00A4020C02CE8E", Convert.ToHexString(apdu));
+                    Assert.Equal(Authentication ? "00A4020C02CE81" : "00A4020C02CE8E", Convert.ToHexString(apdu));
                     return [(byte)(CertificateStatus >> 8), (byte)CertificateStatus];
                 case 0xB0:
                     var offset = (apdu[2] << 8) | apdu[3];
@@ -1356,14 +1389,14 @@ public sealed class RomanianCEITests : IDisposable
                     Attempts++;
                     // No other program's command may come between these: the card is held for them.
                     Assert.Equal(1, Exclusive);
-                    Assert.Equal("002000050C" + Convert.ToHexString(Encoding.ASCII.GetBytes(Pin)).PadRight(24, 'F'), Convert.ToHexString(apdu));
+                    Assert.Equal((Authentication ? "002000030C" : "002000050C") + Convert.ToHexString(Encoding.ASCII.GetBytes(Pin)).PadRight(24, 'F'), Convert.ToHexString(apdu));
                     var status = ++_pins > 1 ? LaterStatus ?? Status : Status;
                     _verified = status == 0x9000;
                     return [(byte)(status >> 8), (byte)status];
                 case 0x22:
                     Assert.Equal(1, Exclusive);
                     // The signing PIN opens the signing key only.
-                    Assert.Equal(0x8E, apdu[^1]);
+                    Assert.Equal(Authentication ? 0x81 : 0x8E, apdu[^1]);
                     if (!Accepted.Contains(Convert.ToHexString(apdu))) { _chosen = null; return [0x6A, 0x80]; }
                     _chosen = apdu[3];
                     // The signature key asks for the PIN again, for every signature.

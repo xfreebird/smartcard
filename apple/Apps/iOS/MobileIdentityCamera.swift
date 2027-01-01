@@ -7,6 +7,7 @@ import MoldSignKit
 /// One explicit, video-only session. The camera never writes a file or initiates a chip read.
 struct MobileIdentityCamera: View {
     let expectedHolderID: String?
+    var onCAN: ((String) -> Void)? = nil
     let close: (IdentityDocumentScan.Fields?) -> Void
     @Environment(\.scenePhase) private var phase
     @Environment(\.openURL) private var openURL
@@ -22,7 +23,7 @@ struct MobileIdentityCamera: View {
             ScrollView {
                 VStack(spacing: 20) {
                     if let captureID, phase == .active, !closed {
-                        CardPreview(expectedHolderID: expectedHolderID, update: { event in
+                        CardPreview(expectedHolderID: expectedHolderID, allowCAN: onCAN != nil, update: { event in
                             // A result queued before the pause belongs to the old stream.
                             guard self.captureID == captureID else { return }
                             receive(event)
@@ -40,7 +41,7 @@ struct MobileIdentityCamera: View {
                             }
                             .clipShape(RoundedRectangle(cornerRadius: 16))
                             .accessibilityHidden(true)
-                        Text(L10n.text(.identity_position))
+                        Text(L10n.text(onCAN == nil ? .identity_position : .identity_scan_either))
                             .font(.headline).fixedSize(horizontal: false, vertical: true)
                     } else if message == nil {
                         ProgressView()
@@ -106,7 +107,10 @@ struct MobileIdentityCamera: View {
         guard !closed, phase == .active else { return }
         switch event {
         case .matched(let fields): finish(fields)
-        case .can: return
+        case .can(let code, _):
+            guard let onCAN else { return }
+            closed = true
+            onCAN(code)
         case .mismatch: message = .mobile_entry_mismatch
         case .unavailable:
             captureID = nil
@@ -124,6 +128,7 @@ struct MobileIdentityCamera: View {
 struct CardPreview: UIViewRepresentable {
     let expectedHolderID: String?
     var scanCAN = false
+    var allowCAN = false
     var torch = false
     let update: @MainActor @Sendable (CardStream.Event) -> Void
 
@@ -134,7 +139,7 @@ struct CardPreview: UIViewRepresentable {
     }
 
     func makeCoordinator() -> CardStream {
-        CardStream(expectedHolderID: expectedHolderID, scanCAN: scanCAN) { @MainActor @Sendable event in update(event) }
+        CardStream(expectedHolderID: expectedHolderID, scanCAN: scanCAN, allowCAN: allowCAN) { @MainActor @Sendable event in update(event) }
     }
 
     func makeUIView(context: Context) -> Preview {
@@ -191,6 +196,7 @@ final class CardStream: NSObject, AVCaptureVideoDataOutputSampleBufferDelegate, 
     private let context = CIContext(options: [.cacheIntermediates: false])
     private let expectedHolderID: String?
     private let scanCAN: Bool
+    private let allowCAN: Bool
     private var previousCAN: String?
     private var device: AVCaptureDevice?
     private let update: @MainActor @Sendable (Event) -> Void
@@ -200,9 +206,10 @@ final class CardStream: NSObject, AVCaptureVideoDataOutputSampleBufferDelegate, 
     private var earliest = ContinuousClock.now
     private var scan: Task<Void, Never>?
 
-    init(expectedHolderID: String?, scanCAN: Bool, update: @escaping @MainActor @Sendable (Event) -> Void) {
+    init(expectedHolderID: String?, scanCAN: Bool, allowCAN: Bool = false, update: @escaping @MainActor @Sendable (Event) -> Void) {
         self.expectedHolderID = expectedHolderID
         self.scanCAN = scanCAN
+        self.allowCAN = allowCAN && expectedHolderID == nil
         self.update = update
     }
 
@@ -303,11 +310,17 @@ final class CardStream: NSObject, AVCaptureVideoDataOutputSampleBufferDelegate, 
             return
         }
         scan = Task.detached(priority: .userInitiated) { [weak self] in
-            let result = try? await IdentityDocumentScan.scanLiveFrame(crop)
+            let result = try? await IdentityDocumentScan.scanCardFrame(crop, allowCAN: self?.allowCAN == true)
             self?.queue.async { [weak self] in
                 guard let self else { return }
                 self.scan = nil
-                guard !self.stopped, self.generation == version, let result, let id = result.holderID else { return }
+                guard !self.stopped, self.generation == version else { return }
+                if let code = result?.can, code == self.previousCAN {
+                    self.finish(.can(code, crop))
+                    return
+                }
+                self.previousCAN = result?.can
+                guard let result = result?.fields, let id = result.holderID else { return }
                 if let expected = self.expectedHolderID, expected != id {
                     DispatchQueue.main.async { [update = self.update] in update(.mismatch) }
                 } else {

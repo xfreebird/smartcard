@@ -43,7 +43,7 @@ internal static class RomanianCEIProfile
     /// <summary>
     /// The signing PIN: six digits when the card is handed over, and as many as twelve characters, letters and
     /// signs included, once its holder changed it. Printable ASCII only: it goes to the card as those bytes.
-    /// The card's other PIN (authentication, four to twelve digits) has no use on Windows and is never asked.
+    /// The authentication PIN is separate and only used for HUB.
     /// </summary>
     internal static bool AcceptsSigningPin(string? pin) =>
         pin is { Length: >= 6 and <= 12 } && pin.All(character => character is >= ' ' and <= '~');
@@ -68,6 +68,13 @@ internal sealed record CeiSigningForm(byte[] Selection, byte[] Header, bool Asks
         return new([0, 0x22, 0x41, template, (byte)bytes.Length, .. bytes],
             signature ? [0, 0x2A, 0x9E, 0x9A] : [0, 0x88, 0, 0], asksPinAgain);
     }
+
+    internal static IReadOnlyList<CeiSigningForm> Authentication { get; } =
+    [
+        Of(0xA4, "8004FF200800840181", false), Of(0xA4, "840181", false),
+        Of(0xA4, "840181800104", false), Of(0xA4, "950140840181", false),
+        Of(0xA4, "800104840181", false), Of(0xB6, "8004FF150800840181", true),
+    ];
 
     internal static IReadOnlyList<CeiSigningForm> Signing { get; } =
     [
@@ -152,11 +159,11 @@ internal sealed class RomanianCEICard(ICardTransport transport)
         finally { transport.EndExclusive(); }
     }
 
-    internal CertificateSummary ReadCertificate()
+    internal CertificateSummary ReadCertificate(bool authentication = false)
     {
         Exchange(Select(National));
         Exchange(Select(Generic));
-        Exchange(s_selectCertificate);
+        Exchange(authentication ? [0, 0xA4, 2, 0x0C, 2, 0xCE, 0x81] : s_selectCertificate);
         using var bytes = new MemoryStream();
         void Read(int count)
         {
@@ -210,7 +217,22 @@ internal sealed class RomanianCEICard(ICardTransport transport)
         {
             approved.EnsureSameCard(ReadCertificate());
             SendPin(pin);
-            return Sign(digest, approved, () => SendPin(pin));
+            return Sign(digest, approved, CeiSigningForm.Signing, () => SendPin(pin));
+        }
+        finally { transport.EndExclusive(unpower: true); }
+    }
+
+    internal byte[] AuthenticateHub(byte[] digest, CertificateSummary approved, string pin, CancellationToken cancellation)
+    {
+        if (_used || digest.Length != 48 || !approved.IsRomanianCEI || !RomanianHub.AcceptsPin(pin)) throw Invalid();
+        _used = true;
+        transport.BeginExclusive(required: true);
+        try
+        {
+            approved.EnsureSameCard(ReadCertificate(authentication: true));
+            cancellation.ThrowIfCancellationRequested();
+            SendPin(pin, 3);
+            return Sign(digest, approved, CeiSigningForm.Authentication, () => throw Invalid());
         }
         finally { transport.EndExclusive(unpower: true); }
     }
@@ -219,9 +241,9 @@ internal sealed class RomanianCEICard(ICardTransport transport)
     /// VERIFY of the signing PIN: its characters as ASCII, filled to twelve bytes with FF. Anything but success
     /// is an error that ends the operation: a PIN the card did not accept is never sent a second time.
     /// </summary>
-    private void SendPin(string pin)
+    private void SendPin(string pin, byte reference = 5)
     {
-        byte[] verify = [0, 0x20, 0, 5, 12, .. new byte[12]];
+        byte[] verify = [0, 0x20, 0, reference, 12, .. new byte[12]];
         verify.AsSpan(5).Fill(0xFF);
         for (var i = 0; i < pin.Length; i++) verify[5 + i] = (byte)pin[i];
         try { Exchange(verify); }
@@ -234,17 +256,25 @@ internal sealed class RomanianCEICard(ICardTransport transport)
     /// certificate's signature. <paramref name="again"/> sends the PIN the card has just accepted once more,
     /// where a form needs it between choosing the key and signing.
     /// </summary>
-    private byte[] Sign(byte[] digest, CertificateSummary approved, Action again)
+    private byte[] Sign(byte[] digest, CertificateSummary approved, IReadOnlyList<CeiSigningForm> forms, Action again)
     {
         // What the card said last when it refused; "not found" when it was asked nothing.
         ushort refusal = 0x6A88;
-        foreach (var form in CeiSigningForm.Signing)
+        foreach (var form in forms)
         {
-            if (Answer(form.Selection, Limit) is not (_, var selected)) throw Invalid();
-            if (selected != 0x9000) { refusal = selected; continue; }
+            if (Answer(form.Selection, Limit) is not (var reply, var selected)) throw Invalid();
+            if (selected != 0x9000)
+            {
+                if (reply.Length != 0 || selected is not (0x6A80 or 0x6A86 or 0x6A88 or 0x6D00))
+                    throw new CardException(CardErrorKind.UnexpectedStatus, "CEI key selection failed.", selected);
+                refusal = selected;
+                continue;
+            }
             if (form.AsksPinAgain) again();
             if (Answer([.. form.Header, 48, .. digest, 0], Limit) is not (var raw, var status)) throw Invalid();
-            if (status != 0x9000 || raw.Length != 96) { refusal = status == 0x9000 ? (ushort)0x6F00 : status; continue; }
+            if (status == 0x6D00 && raw.Length == 0) { refusal = status; continue; }
+            if (status != 0x9000) throw new CardException(CardErrorKind.UnexpectedStatus, "CEI signing failed.", status);
+            if (raw.Length != 96) throw Invalid();
             using var certificate = X509CertificateLoader.LoadCertificate(approved.Der);
             using var key = certificate.GetECDsaPublicKey();
             // A signature of another key is never a reason to ask the card again.

@@ -12,6 +12,19 @@ final class SavedCardIdentityStoreTests: XCTestCase {
     }
     override func tearDown() { defaults.removePersistentDomain(forName: suite) }
 
+    func testProfileIsBoundToRegisteredCardAndRemovedWithIt() {
+        let store = SavedCardIdentityStore(defaults: defaults)
+        let der = Data([1, 2, 3])
+        XCTAssertTrue(store.remember(der))
+        XCTAssertNil(store.profile(for: der))
+        XCTAssertTrue(store.remember(der, profile: .romania))
+        XCTAssertEqual(SavedCardIdentityStore(defaults: defaults).profile(for: der), .romania)
+        XCTAssertNil(store.profile(for: Data([2, 3, 4])))
+        XCTAssertTrue(store.remove(account: SavedCardIdentityStore.account(for: der)))
+        XCTAssertTrue(store.remember(der))
+        XCTAssertNil(store.profile(for: der))
+    }
+
     func testSigningMethodRestoresBrowserPreferenceAndIgnoresDemoAndUnavailableFallback() {
         let store = SavedCardIdentityStore(defaults: defaults)
         XCTAssertTrue(store.prefersNFC(available: true, demo: false))

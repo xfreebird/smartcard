@@ -149,7 +149,8 @@ internal fun SavedCardsScreen(vm: MainViewModel, onBack: () -> Unit) {
 @Composable
 internal fun IdentityDetailsSheet(vm: MainViewModel, cardId: String?, onDismiss: () -> Unit) {
     val saved by vm.savedDetailIds.collectAsStateWithLifecycle()
-    CardDialog(vm, cardId, startReading = cardId !in saved, onDismiss = onDismiss)
+    val ink by vm.savedInkIds.collectAsStateWithLifecycle()
+    CardDialog(vm, cardId, startReading = cardId !in saved && cardId !in ink, onDismiss = onDismiss)
 }
 
 private val secureDialog = DialogProperties(
@@ -204,6 +205,7 @@ private fun CardDialog(vm: MainViewModel, initialId: String?, startReading: Bool
 internal enum class Removal(val label: Int, val hint: Int) {
     Card(R.string.eidui_remove, R.string.eidui_remove_hint),
     Photo(R.string.eidui_preview_delete, R.string.eidui_delete),
+    Ink(R.string.ro_delete_ink, R.string.ro_remove_ink_hint),
     Pin(R.string.eidui_pin_remove, R.string.eidui_pin_remove_hint),
 }
 
@@ -212,6 +214,9 @@ private fun ColumnScope.ManageCard(vm: MainViewModel, card: CertificateSummary, 
     val id = card.sha1Hex
     val pins by vm.savedPinIds.collectAsStateWithLifecycle()
     val photos by vm.savedDetailIds.collectAsStateWithLifecycle()
+    val inks by vm.savedInkIds.collectAsStateWithLifecycle()
+    val images by vm.ceiImages.collectAsStateWithLifecycle()
+    val ink = images?.takeIf { card.isRomanianCEI && it.handwriting != null && it.certificate.der.contentEquals(card.der) }
     val unlocked by vm.unlockedDetails.collectAsStateWithLifecycle()
     val primary by vm.defaultCardId.collectAsStateWithLifecycle()
     val status by vm.status.collectAsStateWithLifecycle()
@@ -226,12 +231,13 @@ private fun ColumnScope.ManageCard(vm: MainViewModel, card: CertificateSummary, 
     val enabled = !busy && !status.busy && !vm.demoMode
     val scope = rememberCoroutineScope()
 
-    fun authenticate(pin: CharArray? = null, replacing: Boolean = false, approval: (String) -> Boolean = { false }) {
+    fun authenticate(pin: CharArray? = null, replacing: Boolean = false, inkOnly: Boolean = false, approval: (String) -> Boolean = { false }) {
         error = 0
         busy = true
         scope.launch {
             try {
-                val ok = activity != null && if (pin == null) vm.unlockDetails(activity, id)
+                val ok = activity != null && if (inkOnly) vm.unlockInk(activity, card)
+                    else if (pin == null) vm.unlockDetails(activity, id)
                     else vm.setCardPin(activity, id, pin, approval, replacing)
                 if (!ok) error = if (pin == null) R.string.eidui_preview_failed else R.string.eidui_failed_save
             } catch (e: CancellationException) {
@@ -269,23 +275,45 @@ private fun ColumnScope.ManageCard(vm: MainViewModel, card: CertificateSummary, 
         CardPinChangeAction(vm, card, enabled, "saved_card_change_pin")
         if (document != null) {
             IdentityPreview(document, saved = true)
-            // A Romanian identity card also carries its holder's handwritten signature.
-            val images by vm.ceiImages.collectAsStateWithLifecycle()
-            images?.takeIf { card.isRomanianCEI && it.certificate.der.contentEquals(card.der) }?.let {
-                RomanianImagesPreview(it, showDocument = false)
-            }
         } else if (id !in photos) {
             Text(stringResource(R.string.eidui_signed_card_hint), color = MaterialTheme.colorScheme.onSurfaceVariant,
                 style = MaterialTheme.typography.bodyMedium, textAlign = TextAlign.Center)
         }
         Surface(color = MaterialTheme.colorScheme.surfaceContainerLow, shape = RoundedCornerShape(20.dp)) {
             Column {
+                if (card.isRomanianCEI) {
+                    if (ink != null) {
+                        Column(Modifier.fillMaxWidth().padding(16.dp), horizontalAlignment = Alignment.CenterHorizontally) {
+                            RomanianImagesPreview(ink, showDocument = false)
+                        }
+                    }
+                    if (id !in inks || ink == null) {
+                        CardAction(Icons.Outlined.Edit, R.string.ro_handwriting,
+                            if (id in inks) R.string.eidui_preview_open else R.string.ro_save_ink, enabled) {
+                            if (id in inks) authenticate(inkOnly = true)
+                            else {
+                                if (ink == null) vm.lockCei()
+                                onRead()
+                            }
+                        }
+                        HorizontalDivider(Modifier.padding(horizontal = 16.dp))
+                    }
+                    if (id in inks) {
+                        CardAction(Icons.Outlined.Delete, R.string.ro_custom, R.string.ro_delete_ink, enabled, removing = true) {
+                            confirm = Removal.Ink
+                        }
+                        HorizontalDivider(Modifier.padding(horizontal = 16.dp))
+                    }
+                }
                 // What a Romanian card showed is in memory until it is saved: the same row leads to saving it.
                 if (document == null || card.isRomanianCEI && id !in photos) {
                     val saved = id in photos
                     CardAction(Icons.Outlined.Portrait, R.string.eidui_photo,
                         if (saved) R.string.eidui_preview_open else R.string.eidui_signed_card_add, enabled) {
-                        if (saved) authenticate() else onRead()
+                        if (saved) authenticate() else {
+                            if (card.isRomanianCEI && document == null) vm.lockCei()
+                            onRead()
+                        }
                     }
                     HorizontalDivider(Modifier.padding(horizontal = 16.dp))
                 }
@@ -342,7 +370,7 @@ private fun ColumnScope.ManageCard(vm: MainViewModel, card: CertificateSummary, 
         LaunchedEffect(id in pins) { if (replacing && id !in pins) pinPrompt = null }
         SavePinDialog(replacing, onDismiss = { pinPrompt = null }, romanian = card.isRomanianCEI) { pin ->
             pinPrompt = null
-            authenticate(pin, replacing, approval)
+            authenticate(pin, replacing, approval = approval)
         }
     }
     confirm?.let { action ->
@@ -350,6 +378,7 @@ private fun ColumnScope.ManageCard(vm: MainViewModel, card: CertificateSummary, 
             when (action) {
                 Removal.Card -> { vm.forgetCard(id); onDismiss() }
                 Removal.Photo -> vm.forgetDetails(id)
+                Removal.Ink -> vm.forgetInk(id)
                 Removal.Pin -> vm.forgetPin(id)
             }
         }

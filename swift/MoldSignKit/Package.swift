@@ -10,16 +10,14 @@ let ceiDependencies: [Package.Dependency] = [
 let ceiCryptoDependencies: [Target.Dependency] = [
     .product(name: "OpenSSL", package: "openssl-package", condition: .when(platforms: [.macOS, .iOS]))
 ]
+#else
+let ceiDependencies: [Package.Dependency] = []
+let ceiCryptoDependencies: [Target.Dependency] = []
+#endif
 let hubTestTargets: [Target] = [
     .target(name: "HUBTestPeer", dependencies: ceiCryptoDependencies, path: "Tests/HUBTestPeer")
 ]
 let hubTestDependencies: [Target.Dependency] = ["HUBTestPeer"]
-#else
-let ceiDependencies: [Package.Dependency] = []
-let ceiCryptoDependencies: [Target.Dependency] = []
-let hubTestTargets: [Target] = []
-let hubTestDependencies: [Target.Dependency] = []
-#endif
 
 let package = Package(
     name: "MoldSign",
@@ -33,7 +31,7 @@ let package = Package(
         .target(name: "CEICrypto", dependencies: ceiCryptoDependencies,
                 path: "Sources/CEICrypto",
                 cSettings: [.define("ESB_CEI_APPLE_FRAMEWORK", .when(platforms: [.macOS, .iOS]))],
-                linkerSettings: [.linkedLibrary("crypto", .when(platforms: [.linux]))]),
+                linkerSettings: [.linkedLibrary("crypto", .when(platforms: [.linux])), .linkedLibrary("ssl", .when(platforms: [.linux]))]),
         // C shims: PC/SC (macOS PCSC.framework, Linux pcsc-lite) + AES-256/CMAC (CommonCrypto on Apple,
         // OpenSSL libcrypto on Linux) + OpenSSL digests/RSA/TLS helpers for Linux (LNX-01…05)
         .target(

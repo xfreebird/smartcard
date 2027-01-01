@@ -13,6 +13,14 @@ class IdentityScanTest {
         assertNull(scan("012345", "678901"))
         assertNull(scan("A012345", "123456789", "01234O"))
     }
+    @Test fun newCardAcceptsOnlyStandaloneAccessNumbers() {
+        fun scan(vararg lines: String) = md.moldsign.app.ui.screens.registrationCAN(lines.toList())
+        assertEquals("012345", scan("CAN 012345"))
+        assertEquals("012345", scan("012345", "012345"))
+        assertNull(scan("31.12.25", "0123456", "AB 123456", "12345O"))
+        assertNull(scan("123456", "012345"))
+    }
+
     private val birth = "000229"
     private val expiry = "350517"
 

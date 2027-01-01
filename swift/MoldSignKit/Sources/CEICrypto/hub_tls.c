@@ -1,15 +1,23 @@
 #include "cei_crypto.h"
-#if defined(ESB_CEI_APPLE_FRAMEWORK)
-#include <TargetConditionals.h>
+#if defined(ESB_CEI_APPLE_FRAMEWORK) || defined(__linux__) || defined(_WIN32)
+#ifdef _WIN32
+#include <winsock2.h>
 #endif
-#if defined(ESB_CEI_APPLE_FRAMEWORK)
+#if defined(__linux__) || defined(_WIN32)
+#include <openssl/ssl.h>
+#include <openssl/ec.h>
+#include <openssl/x509v3.h>
+#else
 #include <OpenSSL/ssl.h>
 #include <OpenSSL/ec.h>
 #include <OpenSSL/x509v3.h>
+#endif
+#ifndef _WIN32
 #include <netdb.h>
 #include <poll.h>
 #include <fcntl.h>
 #include <unistd.h>
+#endif
 #include <time.h>
 #include <string.h>
 
@@ -26,13 +34,49 @@ typedef struct {
     int verified, requested, signed_once;
 } hub_session;
 
-// Use Apple system trust for the web server. The CEI CA is for client identities only.
+#ifdef __linux__
+// The card chain has one dedicated root. Never add it to the web trust store.
+static X509 *parse_der(const uint8_t *data, size_t length) {
+    if (!data || !length || length > 16384) return NULL;
+    const uint8_t *cursor = data;
+    X509 *cert = d2i_X509(NULL, &cursor, (long)length);
+    if (cursor != data + length) { X509_free(cert); return NULL; }
+    return cert;
+}
+
+int esb_hub_client_trusted(const uint8_t *leaf, size_t leaf_size, const uint8_t *issuer, size_t issuer_size,
+                           const uint8_t *root, size_t root_size) {
+    X509 *client = parse_der(leaf, leaf_size), *sub = parse_der(issuer, issuer_size), *ca = parse_der(root, root_size);
+    X509_STORE *store = X509_STORE_new();
+    X509_STORE_CTX *ctx = X509_STORE_CTX_new();
+    STACK_OF(X509) *chain = sk_X509_new_null();
+    int ok = client && sub && ca && store && ctx && chain &&
+             X509_check_ca(client) == 0 && (X509_get_extended_key_usage(client) & XKU_SSL_CLIENT) &&
+             X509_get_ext_by_NID(client, NID_ext_key_usage, -1) >= 0 &&
+             (X509_get_key_usage(client) & KU_DIGITAL_SIGNATURE) &&
+             X509_STORE_add_cert(store, ca) && sk_X509_push(chain, sub) &&
+             X509_STORE_CTX_init(ctx, store, client, chain) &&
+             X509_STORE_CTX_set_purpose(ctx, X509_PURPOSE_SSL_CLIENT) && X509_verify_cert(ctx) == 1;
+    X509_STORE_CTX_free(ctx);
+    sk_X509_free(chain);
+    X509_STORE_free(store);
+    X509_free(client);
+    X509_free(sub);
+    X509_free(ca);
+    return ok;
+}
+#endif
+
+// Verify the server independently both on initial connection and on renegotiation.
 static int verify_server(X509_STORE_CTX *store, void *arg) {
     hub_session *session = arg;
     session->verified = 0;
     X509 *server = X509_STORE_CTX_get0_cert(store);
     STACK_OF(X509) *chain = X509_STORE_CTX_get0_untrusted(store);
     if (!server || X509_check_host(server, host, 0, 0, NULL) != 1 || sk_X509_num(chain) > 10) return 0;
+#ifdef __linux__
+    session->verified = X509_verify_cert(store) == 1;
+#else
     for (int i = -1; i < sk_X509_num(chain); ++i) {
         X509 *cert = i < 0 ? server : sk_X509_value(chain, i);
         if (i >= 0 && X509_cmp(cert, server) == 0) continue;
@@ -43,6 +87,7 @@ static int verify_server(X509_STORE_CTX *store, void *arg) {
         if (!ok) return 0;
     }
     session->verified = session->trust(session->context, NULL, 0, 1);
+#endif
     return session->verified;
 }
 
@@ -104,6 +149,15 @@ static EVP_PKEY *card_key(hub_session *session, EC_KEY_METHOD *method) {
 }
 #pragma clang diagnostic pop
 
+#ifdef _WIN32
+// .NET owns the connected socket and bounds the blocking I/O. Never retry a timeout.
+static int connect_hub(time_t deadline) { (void)deadline; return -1; }
+static int wait_tls(SSL *ssl, int result, time_t deadline) {
+    (void)ssl; (void)result; (void)deadline;
+    return 0;
+}
+static void close(int fd) { (void)fd; }
+#else
 static int wait_fd(int fd, short events, time_t deadline) {
     struct pollfd item = {fd, events, 0};
     time_t remaining = deadline - time(NULL);
@@ -120,8 +174,14 @@ static int connect_hub(time_t deadline) {
         fd = socket(a->ai_family, a->ai_socktype, a->ai_protocol);
         if (fd < 0) continue;
         int option = 1;
-        if (setsockopt(fd, SOL_SOCKET, SO_NOSIGPIPE, &option, sizeof(option)) == 0 &&
-            fcntl(fd, F_SETFL, O_NONBLOCK) == 0 &&
+#ifdef SO_NOSIGPIPE
+        if (setsockopt(fd, SOL_SOCKET, SO_NOSIGPIPE, &option, sizeof(option)) != 0) {
+            close(fd);
+            fd = -1;
+            continue;
+        }
+#endif
+        if (fcntl(fd, F_SETFL, O_NONBLOCK) == 0 &&
             (connect(fd, a->ai_addr, a->ai_addrlen) == 0 ||
              (wait_fd(fd, POLLOUT, deadline) && getsockopt(fd, SOL_SOCKET, SO_ERROR, &option,
              &(socklen_t){sizeof(option)}) == 0 && option == 0))) break;
@@ -138,9 +198,12 @@ static int wait_tls(SSL *ssl, int result, time_t deadline) {
     return wait_fd(SSL_get_fd(ssl), error == SSL_ERROR_WANT_READ ? POLLIN : POLLOUT, deadline);
 }
 
+#endif
+
 size_t esb_hub_login(const uint8_t *leaf, size_t leaf_size, const uint8_t *issuer, size_t issuer_size,
-                     void *context, esb_hub_trust trust, esb_hub_sign sign, uint8_t *headers, size_t capacity, int fd) {
-    if (!leaf || !issuer || !trust || !sign || !headers || leaf_size > 4096 || issuer_size > 4096 ||
+                     void *context, esb_hub_trust trust, esb_hub_sign sign, uint8_t *headers, size_t capacity, int fd,
+                     const uint8_t *test_ca, size_t test_ca_size) {
+    if (!leaf || !issuer || !trust || (fd < 0 && test_ca_size != 0) || !sign || !headers || leaf_size > 4096 || issuer_size > 4096 ||
         capacity > 32768 || !esb_cei_p384_certificate(leaf, leaf_size)) {
         if (fd >= 0) close(fd);
         return 0;
@@ -161,6 +224,16 @@ size_t esb_hub_login(const uint8_t *leaf, size_t leaf_size, const uint8_t *issue
         !(X509_get_extended_key_usage(session.leaf) & XKU_SSL_CLIENT) ||
         !(X509_get_key_usage(session.leaf) & KU_DIGITAL_SIGNATURE) ||
         X509_check_ca(session.leaf) != 0) goto cleanup;
+#ifdef __linux__
+    if (fd >= 0) {
+        X509 *anchor = parse_der(test_ca, test_ca_size);
+        int loaded = anchor && X509_STORE_add_cert(SSL_CTX_get_cert_store(ctx), anchor);
+        X509_free(anchor);
+        if (!loaded) goto cleanup;
+    } else if (!SSL_CTX_set_default_verify_paths(ctx)) goto cleanup;
+#else
+    (void)test_ca;
+#endif
     SSL_CTX_set_verify(ctx, SSL_VERIFY_PEER, NULL);
     SSL_CTX_set_cert_verify_callback(ctx, verify_server, &session);
     SSL_CTX_set_client_cert_cb(ctx, choose_identity);

@@ -25,6 +25,8 @@ public sealed record SavedCard(string Id, byte[]? CertificateDer, bool HasPin, b
 /// <param name="unprotect">Opens it; the caller asks the person to confirm first.</param>
 public sealed class SavedCards(string folder, IPinVault pins, Func<byte[], byte[]> protect, Func<byte[], byte[]> unprotect)
 {
+    private const string ProfileExtension = ".profile";
+    private static byte[] Profile(CertificateSummary card) => card.IsRomanianCEI ? "ro.cei.2025"u8.ToArray() : "md.cosmox"u8.ToArray();
     private const string CertificateExtension = ".cer";
     private const string DetailsExtension = ".details";
     /// <summary>
@@ -84,7 +86,13 @@ public sealed class SavedCards(string folder, IPinVault pins, Func<byte[], byte[
         foreach (var id in Files(CertificateExtension).Order(StringComparer.OrdinalIgnoreCase))
         {
             if (Certificate(id) is not { } der) continue;
-            try { result.Add(CertificateSummary.FromDer(der)); }
+            try
+            {
+                var card = CertificateSummary.FromDer(der);
+                if (Exists(id, ProfileExtension) &&
+                    (Read(id, ProfileExtension, 32) is not { } tag || !tag.AsSpan().SequenceEqual(Profile(card)))) continue;
+                result.Add(card);
+            }
             catch (Exception error) when (error is CryptographicException or CardException or FormatException) { }
         }
         return result;
@@ -92,6 +100,14 @@ public sealed class SavedCards(string folder, IPinVault pins, Func<byte[], byte[
 
     /// <summary>Keeps the public certificate of a card that signed, or whose PIN or details were saved.</summary>
     public bool Remember(byte[] certificateDer) => RememberedId(certificateDer) is not null;
+
+    public bool RememberCard(CertificateSummary card)
+    {
+        if (card.IsUsbToken || RememberedId(card.Der) is not { } id) return false;
+        var tag = Profile(card);
+        return Read(id, ProfileExtension, 32) is { } old && old.AsSpan().SequenceEqual(tag)
+            || Write(id, ProfileExtension, tag);
+    }
 
     private string? RememberedId(byte[] certificateDer)
     {
@@ -198,7 +214,7 @@ public sealed class SavedCards(string folder, IPinVault pins, Func<byte[], byte[
         // Try both stores even if the first one is unavailable. Keep the certificate for a retry.
         var pinRemoved = DeletePin(id);
         var detailsRemoved = DeleteDetails(id) & DeleteInk(id);
-        return pinRemoved && detailsRemoved && Remove(id, CertificateExtension);
+        return pinRemoved && detailsRemoved && Remove(id, ProfileExtension) && Remove(id, CertificateExtension);
     }
 
     private static bool IsSealing(Exception error) =>

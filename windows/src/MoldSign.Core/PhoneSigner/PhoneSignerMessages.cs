@@ -248,15 +248,34 @@ public abstract record PhoneSignerMessage
     /// <param name="Name">The phone's name.</param>
     /// <param name="SupportsPreview">The phone can be asked for the saved preview of its card (§4.1).</param>
     /// <param name="Token">The USB token that holds the certificate; null: an identity card, or a phone too old to say.</param>
-    public sealed record Identity(byte[]? Certificate, string Name, bool SupportsPreview = false, TokenFamily? Token = null) : PhoneSignerMessage
+    /// <param name="SupportsHUB">The phone can authenticate locally for HUB MAI.</param>
+    public sealed record Identity(byte[]? Certificate, string Name, bool SupportsPreview = false, TokenFamily? Token = null, bool SupportsHUB = false) : PhoneSignerMessage
     {
         private protected override void WriteFields(Utf8JsonWriter json)
         {
             if (Certificate is not null) json.WriteString("certificate", Convert.ToBase64String(Certificate));
             WriteText(json, "name", PhoneSignerContract.DeviceName(Name));
+            if (SupportsHUB) json.WriteBoolean("supportsHUB", true);
             if (SupportsPreview) json.WriteBoolean("supportsPreview", true);
             if (Certificate is not null && Token is { } token) json.WriteString("token", token.Id());
             json.WriteString("type", "identity");
+        }
+    }
+    public sealed record HubLogin(string Id) : PhoneSignerMessage
+    {
+        private protected override void WriteFields(Utf8JsonWriter json)
+        {
+            WriteText(json, "id", Id);
+            json.WriteString("type", "hubLogin");
+        }
+    }
+    public sealed record HubRedirect(string Id, string Destination) : PhoneSignerMessage
+    {
+        private protected override void WriteFields(Utf8JsonWriter json)
+        {
+            json.WriteString("destination", Destination);
+            WriteText(json, "id", Id);
+            json.WriteString("type", "hubRedirect");
         }
     }
     /// <summary>
@@ -485,7 +504,17 @@ public abstract record PhoneSignerMessage
             case "identity":
                 var announced = OptionalBytes("certificate");
                 // A family this version does not know reads like none: the certificate still signs.
-                return new Identity(announced, Text("name"), supportsPreview, announced is null ? null : TokenFamilies.FromId(OptionalString("token")));
+                return new Identity(announced, Text("name"), supportsPreview, announced is null ? null : TokenFamilies.FromId(OptionalString("token")),
+                    wire.TryGetProperty("supportsHUB", out var hub) && hub.ValueKind == JsonValueKind.True);
+#if !LEGACY
+            case "hubLogin" or "hubRedirect":
+                var requestId = Text("id");
+                if (!Guid.TryParseExact(requestId, "D", out _)) throw new FormatException();
+                if (OptionalString("type") == "hubLogin") return new HubLogin(requestId);
+                if (OptionalString("destination") is not { Length: <= 8192 } destination ||
+                    !RomanianHub.IsDestination(destination)) throw new FormatException();
+                return new HubRedirect(requestId, destination);
+#endif
             case "previewRequest" or "previewChunk":
                 var id = Text("id");
                 if (Encoding.UTF8.GetByteCount(id) > 64 || OptionalString("certificateSHA256") is not { Length: 64 } card

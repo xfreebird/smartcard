@@ -1,6 +1,7 @@
-#if canImport(Security)
 import XCTest
 @testable import MoldSignKit
+
+#if canImport(Security)
 
 /// PAdES-T end to end without the internet: the simulated card signs with a test key and a loopback
 /// responder answers RFC 3161 requests with the public MDQTSA fixture token.
@@ -641,6 +642,8 @@ final class OfflinePAdESTests: XCTestCase {
     }
 }
 
+#endif
+
 /// An RFC 3161 responder on 127.0.0.1 that answers with the public MDQTSA fixture token (`tstoken.der`), and
 /// the PDF signer pointed at it until `stop()`.
 ///
@@ -675,4 +678,3 @@ final class LoopbackTimestampAuthority {
         server.stop()
     }
 }
-#endif

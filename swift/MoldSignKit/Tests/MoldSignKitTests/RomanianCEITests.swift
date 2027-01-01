@@ -4,7 +4,7 @@ import XCTest
 import Security
 import CryptoKit
 #endif
-#if os(macOS)
+#if os(macOS) || os(Linux)
 import HUBTestPeer
 #endif
 
@@ -27,6 +27,20 @@ final class RomanianCEITests: XCTestCase {
                        "https://hub.mai.gov.ro:8443/", "https://hub.mai.gov.ro/\r\nLocation: https://evil.test/"] {
             XCTAssertThrowsError(try RomanianHUB.redirect(response(target)))
         }
+    }
+
+    func testHUBHandoffRequiresOriginalActiveTabAndDiscardsCookies() throws {
+        let start = ContinuousClock.now
+        let login = RomanianHUB.loginPage
+        let request = try XCTUnwrap(RomanianHUB.Attempt(page: login, now: start))
+        XCTAssertTrue(request.matches(request, page: login, now: start))
+        XCTAssertFalse(request.matches(nil, page: login))
+        XCTAssertFalse(request.matches(.init(page: login), page: login))
+        XCTAssertFalse(request.matches(request, page: URL(string: "https://hub.mai.gov.ro/site/about-cei")))
+        XCTAssertFalse(request.matches(request, page: login, now: start.advanced(by: .seconds(300))))
+        XCTAssertNil(RomanianHUB.Attempt(page: URL(string: "https://example.com/site/login")))
+        let headers = Data("HTTP/1.1 303 See Other\r\nSet-Cookie: fixture=abc; Secure; HttpOnly\r\nLocation: https://hub.mai.gov.ro/fixture\r\n\r\n".utf8)
+        XCTAssertEqual(try RomanianHUB.redirect(headers).absoluteString, "https://hub.mai.gov.ro/fixture")
     }
 
     func testHUBRejectsSwappedCardAndSigningPINBeforeVerify() throws {
@@ -219,27 +233,48 @@ final class RomanianCEITests: XCTestCase {
     }
 
     #if canImport(Security) || os(Linux)
-    #if os(macOS)
+    #if os(macOS) || os(Linux)
     func testHUBRenegotiationSignsOnceAfterGETAndRejectsUntrustedServer() throws {
         let identity = try ROSigningFixture()
-        for trusted in [true, false] {
+        for (trusted, nfc) in [(true, false), (false, false), (true, true), (false, true)] {
             var leaf = [UInt8](repeating: 0, count: 4096), ca = leaf
             var leafSize = leaf.count, caSize = ca.count
             let peer = try XCTUnwrap(identity.certificate.withUnsafeBytes { bytes in
                 hub_peer_create(bytes.bindMemory(to: UInt8.self).baseAddress, bytes.count, &leaf, &leafSize, &ca, &caSize)
             })
             let issuer = Data(ca.prefix(caSize))
+            #if os(Linux)
+            let anchor = trusted ? issuer : identity.certificate
+            let client = Data(leaf.prefix(leafSize))
+            XCTAssertNoThrow(try RomanianHUB.validateClient(client, issuer: issuer, root: issuer))
+            XCTAssertThrowsError(try RomanianHUB.validateClient(client, issuer: issuer, root: identity.certificate))
+            XCTAssertThrowsError(try RomanianHUB.validateClient(client))
+            #else
             let anchor = try XCTUnwrap(SecCertificateCreateWithData(nil, (trusted ? issuer : identity.certificate) as CFData))
+            #endif
             let transport = ROContactFixture(certificate: Data(leaf.prefix(leafSize)))
             transport.sign = identity.sign
             transport.authentication = true
-            let card = try RomanianCEICard.open(transport: transport, access: .contact)
+            let card: RomanianCEICard
+            if nfc {
+                let channel = try PACETestPeer()
+                channel.application = transport.transmit
+                card = try RomanianCEICard.open(transport: channel, access: .nfc, can: "246810")
+            } else {
+                card = try RomanianCEICard.open(transport: transport, access: .contact)
+            }
+            defer { card.endContactlessAccess() }
             var sockets = [Int32](repeating: -1, count: 2)
+            #if os(Linux)
+            _ = POSIXSocket.ignoreSIGPIPE
+            guard socketpair(AF_UNIX, Int32(SOCK_STREAM.rawValue), 0, &sockets) == 0 else { return XCTFail("socketpair") }
+            #else
             guard socketpair(AF_UNIX, SOCK_STREAM, 0, &sockets) == 0 else { return XCTFail("socketpair") }
             for fd in sockets {
                 var one: Int32 = 1
                 XCTAssertEqual(setsockopt(fd, SOL_SOCKET, SO_NOSIGPIPE, &one, socklen_t(MemoryLayout<Int32>.size)), 0)
             }
+            #endif
             XCTAssertEqual(fcntl(sockets[0], F_SETFL, O_NONBLOCK), 0)
             let finished = expectation(description: "TLS peer finished")
             let server = sockets[1]
@@ -262,6 +297,19 @@ final class RomanianCEITests: XCTestCase {
         }
     }
     #endif
+
+    func testHUBNFCRefusesSwappedIdentityBeforePIN() throws {
+        let applet = try ROContactFixture(certificate: Fixtures.data("ro-cei-test.der"))
+        applet.authentication = true
+        let peer = try PACETestPeer()
+        peer.application = applet.transmit
+        let card = try RomanianCEICard.open(transport: peer, access: .nfc, can: "246810")
+        defer { card.endContactlessAccess() }
+        XCTAssertThrowsError(try card.authenticateHUB(digest: Data(count: 48), expectedCertificate: Data(), pin: "2468")) {
+            XCTAssertEqual($0 as? RomanianCEIError, .identityMismatch)
+        }
+        XCTAssertFalse(applet.commands.contains { [0x20, 0x22, 0x88, 0x2A].contains($0[1]) })
+    }
 
     func testHUBUsesOnlyAuthenticationKeyAndConsumesOneAttempt() throws {
         let identity = try ROSigningFixture()
@@ -450,6 +498,20 @@ final class RomanianCEITests: XCTestCase {
         XCTAssertFalse(transport.commands.contains { [0x2A, 0x88].contains($0[1]) })
     }
 
+    func testMalformedSuccessDoesNotRepeatSigningOrPIN() throws {
+        let identity = try ROSigningFixture()
+        for size in [0, 95, 97] {
+            let transport = ROContactFixture(certificate: identity.certificate)
+            transport.accepted = Set(CEISigningCommand.signing.map(\.selection))
+            transport.sign = { _ in Data(count: size) }
+            let card = try RomanianCEICard.open(transport: transport, access: .contact)
+            XCTAssertThrowsError(try card.signSHA384(Data(count: 48), expectedCertificate: identity.certificate, pin: "246810")) {
+                XCTAssertEqual($0 as? RomanianCEIError, .invalidResponse)
+            }
+            XCTAssertEqual(transport.commands.map { $0[1] }.filter { [0x20, 0x22, 0x88, 0x2A].contains($0) }, [0x20, 0x22, 0x88])
+        }
+    }
+
     func testAPINRefusedOnTheSecondAskOrAForeignSignatureStopsAtOnce() throws {
         let identity = try ROSigningFixture()
         // The key is chosen and the card then refuses the PIN it accepted a moment ago: nothing more is sent.
@@ -597,6 +659,13 @@ final class RomanianCEITests: XCTestCase {
         (peer, applet) = try romanian()
         XCTAssertThrowsError(try ContactlessEID.identify(using: peer, can: "111111", expecting: .romania)) {
             XCTAssertEqual($0 as? ContactlessEID.Failure, .accessNumberRejected)
+        }
+        XCTAssertFalse(applet.commands.contains { $0[1] == 0x20 })
+        // The CAN opened the channel. A later certificate refusal does not invalidate it.
+        (peer, applet) = try romanian()
+        applet.refuseFile = true
+        XCTAssertThrowsError(try ContactlessEID.identify(using: peer, can: "246810", expecting: .romania)) {
+            guard case CardError.apduError(0x6982) = $0 else { return XCTFail("Expected certificate refusal, got \($0)") }
         }
         XCTAssertFalse(applet.commands.contains { $0[1] == 0x20 })
         // The Moldovan card answers its own question and is never asked for an access number.

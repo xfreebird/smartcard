@@ -20,6 +20,15 @@ final class IdentityDocumentScanTests: XCTestCase {
     private let upper = "IDMDAT0000000030000000000000<<"
     private let middle = "9912315F3501014MDA<<<<<<<<<<<4"
 
+    func testNewCardCameraPrefersCheckedRowsAndNeverSwitchesAChosenCard() {
+        let md = IdentityDocumentScan.cardInput([[upper], [middle], ["CAN 012345"]], allowCAN: true)
+        XCTAssertNotNil(md.fields)
+        XCTAssertNil(md.can)
+        XCTAssertEqual(IdentityDocumentScan.cardInput([["012345"]], allowCAN: true).can, "012345")
+        XCTAssertNil(IdentityDocumentScan.cardInput([["012345"]], allowCAN: false).can)
+        XCTAssertNil(IdentityDocumentScan.cardInput([["012345"], ["123456"]], allowCAN: true).can)
+    }
+
     func testReadsOnlyTheCheckedMoldovanRows() throws {
         let fields = try IdentityDocumentScan.fields(from: [
             ["Other text"], [upper, upper.lowercased()], ["9912315F 3501014MDA<<<<<<<<<<<4", middle]

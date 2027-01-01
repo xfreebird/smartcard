@@ -682,7 +682,6 @@ public final class SigningService: @unchecked Sendable {
         }
     }
 
-    #if os(iOS) || os(macOS)
     public func readHUBIdentity(reader: String) throws -> CertificateSummary {
         return try withRomanianCard(reader: reader) { card in
             let der = try card.readCertificate(.authentication)
@@ -702,7 +701,6 @@ public final class SigningService: @unchecked Sendable {
             return try RomanianHUB.login(card: card, certificate: expectedCertificate, pin: pin)
         }
     }
-    #endif
 
     /// Enumerate all eligible identities in one reader session without logging in.
     public func readCertificates(reader: String? = nil) throws -> [CertificateSummary] {

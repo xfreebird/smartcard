@@ -288,6 +288,14 @@ internal class CeiSigningCommand private constructor(template: Int, data: String
 
     companion object {
         /** [asksPinAgain]: the signing PIN once more after the key is chosen, as a signature key may ask it for every signature. */
+        val authentication = listOf(
+            CeiSigningCommand(0xA4, "8004FF200800840181", false, false),
+            CeiSigningCommand(0xA4, "840181", false, false),
+            CeiSigningCommand(0xA4, "840181800104", false, false),
+            CeiSigningCommand(0xA4, "950140840181", false, false),
+            CeiSigningCommand(0xA4, "800104840181", false, false),
+            CeiSigningCommand(0xB6, "8004FF150800840181", true, false),
+        )
         val signing = listOf(
             CeiSigningCommand(0xA4, "8004FF20080084018E", signature = false, asksPinAgain = false),
             CeiSigningCommand(0xB6, "8004FF15080084018E", signature = true, asksPinAgain = true),
@@ -302,7 +310,21 @@ internal class CeiSigningCommand private constructor(template: Int, data: String
  * PIN. The same commands go to a card in a reader and into the NFC channel. No other profile is tried when the
  * card refuses.
  */
-internal class RomanianCeiCard private constructor(private val files: CeiFiles) {
+internal class RomanianCeiCard(private val files: CeiFiles) {
+    fun readHubCertificate(): ByteArray {
+        check(!consumed)
+        return files.file(0xCE81, 0x30).also { require(RomanianCEI.issued(it)) }
+    }
+
+    fun authenticateHub(digest: ByteArray, approved: ByteArray, pin: CharArray, checkActive: () -> Unit): ByteArray {
+        require(digest.size == 48 && RomanianHub.acceptsPin(pin))
+        val live = try { readHubCertificate() } finally { consumed = true }
+        if (!live.contentEquals(approved)) throw CardError.CardChanged(Sha.sha1(approved).toHex(), Sha.sha1(live).toHex())
+        checkActive()
+        sendPin(pin, authentication = true)
+        return sign(digest, approved, CeiSigningCommand.authentication) { error("Authentication cannot retry a PIN") }
+    }
+
     private var consumed = false
 
     /** Reads files only. Over NFC the read happens inside the channel the card access number opened. */
@@ -331,18 +353,25 @@ internal class RomanianCeiCard private constructor(private val files: CeiFiles) 
 
     /**
      * Chooses the key and asks for the signature, one known form after another, the same in a reader and in the
-     * NFC channel. A form the card refuses costs nothing: the next one is asked. The first 96 bytes the card
+     * NFC channel. Only explicit unsupported commands allow fallback. The 96 bytes the card
      * returns are the answer and must be this certificate's signature. [again] sends the PIN the card has just
      * accepted once more, where a form needs it between choosing the key and signing.
      */
-    private fun sign(digest: ByteArray, certificate: ByteArray, again: () -> Unit): ByteArray {
+    private fun sign(digest: ByteArray, certificate: ByteArray, forms: List<CeiSigningCommand> = CeiSigningCommand.signing, again: () -> Unit): ByteArray {
         var refusal = 0x6A88
-        for (command in CeiSigningCommand.signing) {
-            val chosen = files.exchange(command.selection).second
-            if (chosen != 0x9000) { refusal = chosen; continue }
+        for (command in forms) {
+            val (reply, chosen) = files.exchange(command.selection)
+            if (chosen != 0x9000) {
+                if (reply.isNotEmpty() || chosen !in listOf(0x6A80, 0x6A86, 0x6A88, 0x6D00))
+                    throw CardError.UnexpectedStatus(chosen, "CEI")
+                refusal = chosen
+                continue
+            }
             if (command.asksPinAgain) again()
             val (raw, status) = files.exchange(command.header + bytesOf(48) + digest + bytesOf(0))
-            if (status != 0x9000 || raw.size != 96) { refusal = if (status == 0x9000) 0x6F00 else status; continue }
+            if (status == 0x6D00 && raw.isEmpty()) { refusal = status; continue }
+            if (status != 0x9000) throw CardError.UnexpectedStatus(status, "CEI")
+            if (raw.size != 96) throw CardError.Protocol("Invalid CEI signature length")
             val signature = CeiSignature.der(raw)
             if (!CeiSignature.verify(signature, digest, certificate))
                 throw CardError.Protocol("The Romanian identity card returned an invalid signature")
@@ -357,9 +386,10 @@ internal class RomanianCeiCard private constructor(private val files: CeiFiles) 
      * VERIFY: the PIN as ASCII, filled to twelve bytes with FF. Anything but success is an error: a PIN the card
      * did not accept is never sent a second time.
      */
-    private fun sendPin(pin: CharArray) {
-        if (!RomanianCEI.acceptsPin(pin)) throw CardError.Protocol("Invalid Romanian identity-card input")
-        val verify = bytesOf(0, 0x20, 0, 5, 12) + ByteArray(12) { if (it < pin.size) pin[it].code.toByte() else -1 }
+    private fun sendPin(pin: CharArray, authentication: Boolean = false) {
+        if (!(if (authentication) RomanianHub.acceptsPin(pin) else RomanianCEI.acceptsPin(pin)))
+            throw CardError.Protocol("Invalid Romanian identity-card input")
+        val verify = bytesOf(0, 0x20, 0, if (authentication) 3 else 5, 12) + ByteArray(12) { if (it < pin.size) pin[it].code.toByte() else -1 }
         val status = try { files.exchange(verify).second } finally { verify.fill(0) }
         if (status == 0x6983 || status == 0x63C0) throw CardError.PinBlocked()
         if (status and 0xFFF0 == 0x63C0) throw CardError.WrongPin(status and 15)
@@ -488,14 +518,7 @@ object ContactlessEid {
 
     private fun romanian(transport: ApduTransport, can: String): Card {
         if (!RomanianCEI.accepts(can)) throw CardError.Protocol("Invalid card access number")
-        val session = try {
-            RomanianCeiSession.open(transport, can)
-        } catch (error: CardError) {
-            if (isStatus(error) || error is CardError.SmOutOfSync) throw RomanianCeiError.AccessNumberRejected()
-            throw error
-        } catch (error: CeiCryptographyFailed) {
-            throw RomanianCeiError.AccessNumberRejected()
-        }
+        val session = RomanianCeiSession.open(transport, can)
         return Card(CertificateSummary.eid(session.certificate), session, session)
     }
 }

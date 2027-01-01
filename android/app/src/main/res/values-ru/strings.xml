@@ -753,6 +753,7 @@ eSemnBun</string>
   <string name="eidui_sex">Пол</string>
   <string name="eidui_place">Место рождения</string>
   <string name="eidui_address">Адрес</string>
+  <string name="identity_scan_either">Поместите в рамку строки на обороте молдавского удостоверения или код CAN на лицевой стороне румынского.</string>
   <string name="eidui_position">Совместите три строки с жёлтой рамкой. Камера закроется автоматически, когда распознает их.</string>
   <string name="eidui_camera_failed">Камера недоступна. Выберите фото или введите данные вручную.</string>
   <string name="eidui_preview_open">Открыть данные</string>
@@ -897,6 +898,11 @@ eSemnBun</string>
   <string name="ro_images_hint">Введите номер доступа с лицевой стороны удостоверения, чтобы считать фото и рукописную подпись. PIN-код не запрашивается.</string>
   <string name="ro_images_nfc_only">Карта не выдала фотографию и собственноручную подпись через считыватель. Считайте их в eSemnBun на телефоне, через NFC.</string>
   <string name="ro_handwriting">Рукописная подпись</string>
+  <string name="ro_save_ink">Сохранить в «Свои изображения»</string>
+  <string name="ro_custom">Свои изображения</string>
+  <string name="ro_ink_saved">Подпись сохранена</string>
+  <string name="ro_delete_ink">Удалить сохранённую подпись</string>
+  <string name="ro_remove_ink_hint">Сохранённые фото и данные останутся на устройстве.</string>
   <string name="ro_save_photo">Сохранить фото и данные</string>
   <string name="ro_photo_saved">Данные сохранены на устройстве</string>
   <string name="ro_private">Копия хранится на этом устройстве. Для подписания по-прежнему нужны карта и её PIN-код.</string>
@@ -921,4 +927,14 @@ eSemnBun</string>
   <string name="ro_access_number_wrong">Номер доступа (CAN) не соответствует карте.</string>
   <string name="ro_check_card">Проверьте карту и подключение. Операция не повторяется автоматически.</string>
   <string name="ro_card_name">Румынское удостоверение личности</string>
+  <string name="hub_computer_approval">Если вы подтвердите вход, HUB MAI откроется на этом компьютере. PIN-код останется на телефоне.</string>
+  <string name="hub_cei_login">Войти в HUB с CEI</string>
+  <string name="hub_identify">Считать сертификат</string>
+  <string name="hub_nfc_hint">Приложите карту к телефону для проверки личности. После ввода PIN-кода аутентификации приложите ту же карту ещё раз.</string>
+  <string name="hub_reader_hint">Вставьте CEI в USB-картридер, подключённый к устройству.</string>
+  <string name="hub_pin">PIN аутентификации (4–12 цифр)</string>
+  <string name="hub_pin_hint">HUB получит ваш сертификат аутентификации. Введите PIN аутентификации карты CEI, а не PIN подписи.</string>
+  <string name="hub_certificate_failed">Не удалось проверить сертификат аутентификации. Для NFC проверьте код CAN, для USB — карту в считывателе.</string>
+  <string name="hub_failed">Вход в HUB не завершён. Проверьте связь с картой и доступ к интернету.</string>
+  <string name="hub_pin_blocked">PIN аутентификации заблокирован. Обратитесь в службу регистрации населения Румынии для разблокировки.</string>
 </resources>

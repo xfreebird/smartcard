@@ -44,6 +44,7 @@ class TestCeiCard(val contactless: Boolean = false) : ApduTransport {
     /** The answer to a PIN sent after the first one. Null: the same answer. */
     var laterPinStatus: Int? = null
     /** The signing PIN this card holds: six to twelve characters. */
+    var authentication = false
     var pin = PIN
     /** Which of the [FORMS] of choosing the signing key this card takes, by position. The others get `6A80`. */
     var accepted = setOf(0)
@@ -172,7 +173,7 @@ class TestCeiCard(val contactless: Boolean = false) : ApduTransport {
             0x20 -> {
                 if (guarded) return none to 0x6982
                 attempts++
-                assertEquals(5, apdu.at(3))
+                assertEquals(if (authentication) 3 else 5, apdu.at(3))
                 // Twelve bytes: the PIN as ASCII, the rest FF.
                 assertEquals(12, data.size)
                 val status = if (attempts > 1) laterPinStatus ?: pinStatus else pinStatus
@@ -183,8 +184,8 @@ class TestCeiCard(val contactless: Boolean = false) : ApduTransport {
             // The access number's own key choice (PACE) comes before the channel; the signing key's inside it.
             0x22 -> if (apdu.at(2) != 0xC1) {
                 if (guarded) return none to 0x6982
-                assertEquals("The signing PIN opens the signing key only", 0x8E, data.last().toInt() and 255)
-                val form = FORMS.indexOf((b(0, 0x22, apdu.at(2), apdu.at(3)) + data).toHex().uppercase())
+                assertEquals(if (authentication) 0x81 else 0x8E, data.last().toInt() and 255)
+                val form = (if (authentication) listOf("002241A48004FF200800840181") else FORMS).indexOf((b(0, 0x22, apdu.at(2), apdu.at(3)) + data).toHex().uppercase())
                 if (form !in accepted) { chosen = null; return none to 0x6A80 }
                 chosen = apdu.at(3)
                 // A signature key wants the PIN for every signature: choosing it forgets the one that was verified.

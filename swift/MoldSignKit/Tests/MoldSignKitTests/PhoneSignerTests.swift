@@ -260,6 +260,39 @@ final class PhoneSignerTests: XCTestCase {
                                digestInfo: digestInfo)
     }
 
+    func testHUBUsesPairedNameAndReturnsOnlyAnOfficialRedirectWithoutASigningCard() async throws {
+        let devices = Devices()
+        let approvals = Counter()
+        let logins = Counter()
+        var host = devices.host(approvals: approvals)
+        host.certificate = { nil }
+        host.hubLogin = { computer in
+            XCTAssertEqual(computer.name, devices.computerPeer.name)
+            logins.increment()
+            if logins.value == 1 { return URL(string: "https://invalid.example/")! }
+            return URL(string: "https://hub.mai.gov.ro/return")!
+        }
+        let (computerLink, phoneLink) = LoopbackLink.pair()
+        let serving = Task { [host] in
+            try await PhoneSignerPhoneSession.serve(link: phoneLink, identity: devices.phoneKey,
+                                                    computers: [devices.computerPeer], host: host)
+        }
+        let session = try await PhoneSignerComputerSession.open(link: computerLink, identity: devices.computerKey,
+                                                                phone: devices.phonePeer, computerName: "Other")
+        defer { session.close(); serving.cancel() }
+        XCTAssertTrue(session.supportsHUB)
+        XCTAssertNil(session.certificate)
+        do {
+            _ = try await session.requestHUBLogin()
+            XCTFail("Accepted a foreign URL")
+        } catch let error as PhoneSignerFailure {
+            XCTAssertEqual(error.code, .invalidRequest)
+        }
+        let url = try await session.requestHUBLogin()
+        XCTAssertEqual(url.absoluteString, "https://hub.mai.gov.ro/return")
+        XCTAssertEqual(approvals.value, 0)
+    }
+
     func testComputerSignsADocumentWithTheCardOnThePhone() async throws {
         let devices = Devices()
         let approvals = Counter()
@@ -421,7 +454,7 @@ final class PhoneSignerTests: XCTestCase {
         try await computerLink.send(handshake.offer)
         let channel = try handshake.finish(answer: try await computerLink.receive())
         try await computerLink.send(channel.seal(.hello(name: "Test Mac", version: PhoneSigner.protocolVersion)))
-        guard case .identity(let announced, _, _, _) = try channel.open(try await computerLink.receive()) else {
+        guard case .identity(let announced, _, _, _, _) = try channel.open(try await computerLink.receive()) else {
             return XCTFail("Expected the phone's identity")
         }
         XCTAssertEqual(announced, devices.identity.certDER)

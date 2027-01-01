@@ -1,6 +1,7 @@
 package md.moldsign.core.phonesigner
 
 import md.moldsign.core.CardError
+import md.moldsign.core.RomanianHub
 import md.moldsign.core.MiniJson
 import md.moldsign.core.Sha
 import md.moldsign.core.TokenFamily
@@ -211,11 +212,13 @@ sealed class PhoneSignerMessage {
      * USB token that holds it; null is an identity card, or a phone too old to say.
      */
     class Identity(val certificate: ByteArray?, val name: String, val supportsPreview: Boolean = false,
-                   token: TokenFamily? = null) : PhoneSignerMessage() {
+                   token: TokenFamily? = null, val supportsHUB: Boolean = false) : PhoneSignerMessage() {
         val token: TokenFamily? = token.takeIf { certificate != null }
     }
 
     /** Separate from signing, with its own explicit approval for the selected certificate. */
+    class HubLogin(val id: String) : PhoneSignerMessage()
+    class HubRedirect(val id: String, val destination: String) : PhoneSignerMessage()
     class PreviewRequest(val id: String, val certificateSHA256: String) : PhoneSignerMessage()
     class PreviewChunk(val id: String, val certificateSHA256: String, val offset: Int, val total: Int,
                        val chunk: ByteArray) : PhoneSignerMessage()
@@ -250,7 +253,13 @@ sealed class PhoneSignerMessage {
                 text("type", "identity"); text("name", PhoneSigner.deviceName(name))
                 certificate?.let { bytes("certificate", it) }
                 if (supportsPreview) fields["supportsPreview"] = "true"
+                if (supportsHUB) fields["supportsHUB"] = "true"
                 token?.let { text("token", it.id) }
+            }
+            is HubLogin -> { text("type", "hubLogin"); text("id", id) }
+            is HubRedirect -> {
+                require(destination.length <= 8192 && RomanianHub.destination(destination))
+                text("type", "hubRedirect"); text("id", id); text("destination", destination)
             }
             is PreviewRequest -> {
                 text("type", "previewRequest"); text("id", id); text("certificateSHA256", certificateSHA256)
@@ -338,7 +347,17 @@ sealed class PhoneSignerMessage {
                 "hello" -> Hello(text("name"), numbers["version"] ?: throw malformed())
                 "identity" -> Identity(texts["certificate"]?.let { bytes("certificate") }, text("name"), supportsPreview,
                     // A family this version does not know reads like none: the certificate still signs.
-                    TokenFamily.entries.firstOrNull { it.id == texts["token"] })
+                    TokenFamily.entries.firstOrNull { it.id == texts["token"] }, wire["supportsHUB"] == true)
+                "hubLogin", "hubRedirect" -> {
+                    val id = text("id")
+                    if (runCatching { java.util.UUID.fromString(id).toString() }.getOrNull() != id.lowercase()) throw malformed()
+                    if (texts["type"] == "hubLogin") HubLogin(id)
+                    else {
+                        val url = wire["destination"] as? String ?: throw malformed()
+                        if (url.length > 8192 || !RomanianHub.destination(url)) throw malformed()
+                        HubRedirect(id, url)
+                    }
+                }
                 "previewRequest", "previewChunk" -> {
                     val id = text("id")
                     val hash = text("certificateSHA256")
