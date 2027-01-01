@@ -39,7 +39,7 @@ struct MoldSignMacApp: App {
         }
         .windowToolbarStyle(.unified)
         .commands { BrowserAddressCommands() }
-        .defaultLaunchBehavior(WindowPresentation.shared.presentsMainWindowAtLaunch ? .presented : .suppressed)
+        .presentedAtLaunch(WindowPresentation.shared.presentsMainWindowAtLaunch)
         // URLs and files reach AppDelegate, which applies the presentation policy. SwiftUI's own scene
         // routing would otherwise close and re-present an open window for every external event.
         .handlesExternalEvents(matching: [])
@@ -54,7 +54,7 @@ struct MoldSignMacApp: App {
             AboutContent().frame(width: 420, height: 340).appPreferences()
                 .background(WindowReader { WindowPresentation.shared.register($0, for: .about) })
         }
-        .defaultLaunchBehavior(.suppressed)
+        .presentedAtLaunch(false)
         .handlesExternalEvents(matching: [])
         .windowResizability(.contentSize)
         .commands {
@@ -69,6 +69,14 @@ struct MoldSignMacApp: App {
             CommandGroup(after: .appInfo) { UpdateMenuCommand() }
             #endif
         }
+    }
+}
+
+private extension Scene {
+    /// Before macOS 15 SwiftUI opens the window in any case and `WindowPresentation` closes it.
+    func presentedAtLaunch(_ presented: Bool) -> some Scene {
+        if #available(macOS 15, *) { return defaultLaunchBehavior(presented ? .presented : .suppressed) }
+        return self
     }
 }
 
@@ -112,6 +120,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, ObservableObject {
         AppUpdateChecker.shared.start()
         #endif
         observeWindows()
+        WindowPresentation.shared.finishLaunching()
         if ShortcutNavigation.shared.request != nil || ProcessInfo.processInfo.arguments.contains("--show-main-window")
             || settingShowsMainWindowAtLaunch {
             Task { @MainActor in

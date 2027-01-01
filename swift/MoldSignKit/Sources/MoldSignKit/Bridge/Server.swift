@@ -215,6 +215,24 @@ public final class MoldSignServer {
 
     #if canImport(Network) && !MOLDSIGN_PORTABLE
     private static func tlsIdentity(from data: Data) -> sec_identity_t? {
+        #if os(macOS)
+        // Before macOS 15 the system can only import into a keychain, and macOS 14 refuses this file (MAC-28).
+        guard #available(macOS 15, *) else { return ownTLSIdentity(from: data) }
+        #endif
+        return systemTLSIdentity(from: data) ?? ownTLSIdentity(from: data)
+    }
+
+    /// The identity read by this program (`PKCS12Identity`), for systems whose importer does not know the file's form.
+    static func ownTLSIdentity(from data: Data) -> sec_identity_t? {
+        guard let contents = PKCS12Identity.read(data, password: p12Password) else { return nil }
+        let issuers = contents.issuers.filter {
+            SecCertificateCopyNormalizedIssuerSequence($0) as Data? != SecCertificateCopyNormalizedSubjectSequence($0) as Data?
+        }
+        return issuers.isEmpty ? sec_identity_create(contents.identity)
+            : sec_identity_create_with_certificates(contents.identity, issuers as CFArray)
+    }
+
+    private static func systemTLSIdentity(from data: Data) -> sec_identity_t? {
         var items: CFArray?
         var options: [CFString: Any] = [kSecImportExportPassphrase: Self.p12Password]
         // Otherwise macOS stores the key in the login keychain with an ACL for the importing binary: any other build

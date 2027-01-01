@@ -109,4 +109,9 @@ int32_t c_file_local_volume(int32_t fd);
 int32_t c_file_legacy_decrypt(int32_t algorithm, const uint8_t *password, size_t plen,
     const uint8_t *salt, size_t slen, uint32_t iterations, const uint8_t *input, size_t ilen, uint8_t *output, size_t *olen);
 
+#if defined(__APPLE__) && !defined(MOLDSIGN_OPENSSL)
+// A SecIdentityRef (owned by the caller) for a SecCertificateRef and its SecKeyRef, in memory; NULL on failure.
+void *c_identity_create(void *certificate, void *private_key);
+#endif
+
 #endif // CPCSC_H

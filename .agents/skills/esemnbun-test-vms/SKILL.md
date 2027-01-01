@@ -37,6 +37,25 @@ Both accounts use the **Air's login password** (ask the user; it is never stored
 Guest ssh trusts the Air's and the main Mac's `id_ed25519` keys. Networking is QEMU user-mode (NAT, outbound
 internet, only the forwarded ports above are reachable, all bound to 127.0.0.1).
 
+## macOS 14 (Tart)
+
+QEMU cannot run macOS guests on Apple silicon, so this VM uses Tart (Apple Virtualization, `~/VMs/macos14/tart.app`,
+image `ghcr.io/cirruslabs/macos-sonoma-vanilla`, macOS 14.8.7, SIP on). Control script: `mac14` (copy: `scripts/mac14`).
+
+```bash
+mac14 start [--headless] [folder]   # prints the address; the folder is read-only at "/Volumes/My Shared Files/share"
+mac14 ssh 'sw_vers'                 # account admin, the image's public default password; reachable from the Air only
+mac14 snapshot clean                # VM stopped; mac14 restore clean
+mac14 stop
+```
+
+- Account and password are the image's published defaults: keep real cards' PINs and accounts out of this VM.
+- `screencapture` over SSH shows the desktop without windows. Capture the Tart window on the Air instead.
+- Synthetic events from SSH are dropped by macOS; a test program must post them into its own queue (`NSApp.postEvent`).
+- Start the app with `open` (`--env NAME=value` for the demo modes): when its binary is run directly, macOS starts a second
+  copy and two status icons appear.
+- Card reader in the guest: not set up. Virtualization passes USB devices since macOS 27; unverified with Tart.
+
 ## Everyday use (Terminal on the Air)
 
 ```bash

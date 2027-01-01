@@ -83,6 +83,7 @@ struct HomeCardPager<Content: View>: View {
                                                  anchor: phase.value < 0 ? .trailing : .leading)
                                     .opacity(phase.isIdentity ? 1 : 0.6)
                             }
+                            .cardPagingTarget(id)
                             .id(id)
                     }
                 }
@@ -91,8 +92,8 @@ struct HomeCardPager<Content: View>: View {
                 .padding(.bottom, 12)
             }
             .contentMargins(.horizontal, margin, for: .scrollContent)
-            .scrollIndicators(.hidden)
-            .modifier(CardPaging(interactionChanged: interactionChanged))
+            .scrollIndicators(.never)   // .hidden still shows a bar when a mouse is connected
+            .modifier(CardPaging(visible: $visibleID, interactionChanged: interactionChanged))
             .scrollPosition(id: $visibleID, anchor: .center)
             .scrollDisabled(!enabled)
             .accessibilityIdentifier("home.card.pager")
