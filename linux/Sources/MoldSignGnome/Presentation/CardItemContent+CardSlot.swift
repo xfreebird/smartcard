@@ -36,6 +36,7 @@ extension CardItemContent {
             showsReader: true, reservesDisclosure: false, chosen: selected && expanded, token: token,
             tokenHolder: card.isUSBToken ? cert.map { Self.tokenIdentity(holder: $0.holder, organization: $0.organizationName) } : nil,
             tokenCertificateCount: card.isUSBToken ? card.availableCertificates.count : 0)
+        face.isRomanian = cert?.country == .romania
         self.selected = selected
         self.expanded = expanded
         disclosureLabel = localized(.linux_choose_card_count, String(count))

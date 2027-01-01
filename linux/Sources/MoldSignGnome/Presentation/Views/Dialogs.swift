@@ -63,6 +63,7 @@ private func presentSigningPrompt(_ dialog: UnsafeMutablePointer<AdwDialog>, par
 func presentPINDialog(parent: Widget, request: PinRequest, completion: @escaping (PinEntry?) -> Void) {
     let token: (family: TokenFamily, role: L10n.Key, format: L10n.Key, description: L10n.Key)?
     switch request.tokenPIN {
+    case .romanianSigning: token = nil
     case .ePass2003: token = (.ePass2003, .token_pin_role_user, .token_pin_format_characters_4_16, .token_epass_pin_description)
     case .safeNetUser: token = (.idPrime, .token_pin_role_user, .token_pin_format_digits_4_16, .token_safenet_pin_description)
     case .safeNetSignature: token = (.idPrime, .token_pin_role_signature, .token_pin_format_digits_4_16, .token_safenet_signature_pin_description)
@@ -100,7 +101,8 @@ func presentPINDialog(parent: Widget, request: PinRequest, completion: @escaping
                                           fingerprintLabel(fingerprint)]))
     }
     let field = vbox(spacing: 6)
-    let role = token?.role ?? .ui_qscd_pin
+    let role = request.tokenPIN == .romanianSigning ? L10n.Key.ro_signing_pin : token?.role ?? .ui_qscd_pin
+    let formatKey = request.tokenPIN == .romanianSigning ? L10n.Key.ro_pin_hint : token?.format ?? .ui_48_digits
     let roleLabel = label(L10n.text(role), classes: ["heading"], wrap: true)
     gtk_widget_set_name(roleLabel, "pin-role-label")
     append(field, roleLabel)
@@ -113,10 +115,10 @@ func presentPINDialog(parent: Widget, request: PinRequest, completion: @escaping
     gtk_widget_set_halign(entry, GTK_ALIGN_FILL)
     setProperty(entry, "activates-default", bool: true)   // Enter = "Semnează" (when enabled)
     setProperty(entry, "show-peek-icon", bool: true)
-    setProperty(entry, "placeholder-text", string: L10n.text(token?.format ?? .ui_48_digits))
-    setAccessibleLabel(entry, L10n.text(role) + ". " + L10n.text(token?.format ?? .ui_48_digits))
+    setProperty(entry, "placeholder-text", string: L10n.text(request.tokenPIN == .romanianSigning ? .ro_digits : formatKey))
+    setAccessibleLabel(entry, L10n.text(role) + ". " + L10n.text(formatKey))
     append(field, entry)
-    let format = label(L10n.text(token?.format ?? .ui_48_digits), classes: ["dim-label", "caption"])
+    let format = label(L10n.text(formatKey), classes: ["dim-label", "caption"], wrap: true)
     gtk_widget_set_name(format, "pin-format")
     append(field, format)
     append(content, field)
@@ -463,6 +465,13 @@ func presentPreferences(parent: Widget, controller: AppController) {
     adw_preferences_page_add(page.cast(), signingGroup.cast())
 
     let cardsGroup = preferencesGroup(title: L10n.text(.settings_card_reader))
+    let romanian = adw_switch_row_new()!
+    adw_preferences_row_set_title(romanian.cast(), L10n.text(.ro_feature_enabled))
+    groupAdd(cardsGroup, romanian)
+    let country = comboRow(title: L10n.text(.card_country),
+                           labels: [L10n.text(.card_country_md), L10n.text(.card_country_ro)],
+                           selected: controller.settings.usesRomanianCEI ? 1 : 0)
+    groupAdd(cardsGroup, country)
     let cards = preferencesAction(title: L10n.text(.ui_card), icon: "auth-smartcard-symbolic") {
         presentCardSettings(parent: parent, controller: controller)
     }
@@ -588,6 +597,16 @@ func presentPreferences(parent: Widget, controller: AppController) {
     var updating = false
     let token = controller.observe {
         updating = true
+        adw_switch_row_set_active(romanian.opaque, controller.settings.romanianIDEnabled ? 1 : 0)
+        adw_combo_row_set_selected(country.cast(), controller.settings.usesRomanianCEI ? 1 : 0)
+        setVisible(country, controller.settings.romanianIDEnabled)
+        setSensitive(romanian, controller.canChangeCountry)
+        setSensitive(country, controller.canChangeCountry)
+        setVisible(signingGroup, controller.offersPhone)
+        setVisible(source, controller.offersPhone)
+        setSensitive(bridgeRow, !controller.settings.usesRomanianCEI)
+        setSensitive(retry, !controller.settings.usesRomanianCEI)
+        adw_action_row_set_subtitle(romanian.cast(), controller.settings.usesRomanianCEI ? L10n.text(.ro_pdf_only) : "")
         adw_combo_row_set_selected(source.cast(), controller.usesPhone ? 1 : 0)
         setSensitive(source, !controller.isSigning && !controller.bridgeSigning)
         adw_action_row_set_subtitle(cards.cast(), escapeMarkup(controller.status.title))
@@ -607,9 +626,18 @@ func presentPreferences(parent: Widget, controller: AppController) {
         adw_switch_row_set_active(launchWindow.opaque, shown ? 1 : 0)
         adw_action_row_set_subtitle(launchWindow.cast(), L10n.text(launchWindowDetail(shown: shown, obstacle: obstacle)))
         gtk_widget_set_sensitive(launchWindow, obstacle == .cannotReopen ? 0 : 1)
+        setVisible(stampSettings.group, !controller.settings.usesRomanianCEI)
         stampSettings.refresh()
         diagnostics.refresh()
         updating = false
+    }
+    onSignal(romanian, "notify::active") { _ in
+        guard !updating else { return }
+        controller.setCardCountry(enabled: adw_switch_row_get_active(romanian.opaque) != 0, country: "MD")
+    }
+    onSignal(country, "notify::selected") { _ in
+        guard !updating, controller.settings.romanianIDEnabled else { return }
+        controller.setCardCountry(enabled: true, country: adw_combo_row_get_selected(country.cast()) == 1 ? "RO" : "MD")
     }
     onSignal(source, "notify::selected") { _ in
         guard !updating else { return }

@@ -1188,6 +1188,42 @@ enum L10n {
         case browser_service_off_title
         case browser_service_off_body
         case browser_start
+        case card_country
+        case card_country_choose
+        case card_country_md
+        case card_country_ro
+        case format_pdf_baseline
+        case ro_signing_title
+        case ro_cei_experimental
+        case ro_pdf_hint
+        case ro_signing_scope
+        case ro_can
+        case ro_can_hint
+        case ro_can_scan
+        case ro_can_manual
+        case ro_can_review
+        case ro_can_compare
+        case ro_can_again
+        case ro_can_next
+        case ro_can_frame
+        case ro_can_torch
+        case ro_can_edit
+        case ro_signing_pin
+        case ro_pin_hint
+        case ro_hold_card
+        case ro_usb_hint
+        case ro_operation_failed
+        case ro_pace_unsupported
+        case ro_check_card
+        case ro_other_features_pending
+        case ro_feature_enabled
+        case hub_cei_login
+        case hub_reader_hint
+        case hub_pin
+        case hub_pin_hint
+        case hub_certificate_failed
+        case hub_failed
+        case hub_pin_blocked
     }
     #if DEBUG
     private final class BundleMarker {}

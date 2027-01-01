@@ -165,12 +165,14 @@ public sealed partial class SigningService : IDocumentSigner, IDocumentVerifier
     /// <summary>PIN-less certificate read (full mutual auth, so it takes the card lock too).</summary>
     /// <param name="reader">Reader to read; null = the connect callback's default.</param>
     /// <param name="expectedCertificateSha256">Required if several eligible certificates are present.</param>
+    public bool RomanianCEIEnabled { get; set; }
+
     public CertificateSummary Certificate(string? reader = null, string? expectedCertificateSha256 = null) =>
-        WithCard(reader, card => ReadCertificate(card, null, expectedCertificateSha256));
+        WithCard(reader, card => ReadCertificate(card, null, expectedCertificateSha256), allowRomanian: true);
 
     /// <summary>All eligible identities on one reader, discovered in a single PIN-free session.</summary>
     public IReadOnlyList<CertificateSummary> Certificates(string? reader = null) =>
-        WithCard(reader, ReadCertificates);
+        WithCard(reader, ReadCertificates, allowRomanian: true);
 
     /// <summary>
     /// Tries left on the card's PIN and unblocking code. No PIN is sent and no try is spent.
@@ -367,9 +369,25 @@ public sealed partial class SigningService : IDocumentSigner, IDocumentVerifier
     {
         var (input, format, stamp) = job;
         ArgumentNullException.ThrowIfNull(input);
-        if (!SignatureFormats.Allowed(input).Contains(format))
+        if (!SignatureFormats.Allowed(input, RomanianCEIEnabled).Contains(format))
             throw new ArgumentException($"{SignatureFormats.Label(format)} cannot sign {Path.GetFileName(input)}", nameof(format));
         var output = SignatureFormats.OutputPath(input, format);
+        if (format == SignatureFormat.PadesB)
+        {
+            if (stamp is not null || expectedCertificateSha256 is null)
+                throw new CardException(CardErrorKind.Format, "Select a CEI certificate and a PDF without a visible stamp.");
+            var pdf = ReadBoundedDocument(input);
+            return WithCard(reader, card =>
+            {
+                var summary = ReadCertificate(card, expectedCertificateSha1, expectedCertificateSha256);
+                var signed = _pades.SignRomanian(pdf, summary.Der, digest =>
+                    SignWithConsent(card, summary, digest, consent, requester, [Path.GetFileName(input)], "PAdES-B"), reason);
+                Report(SigningStep.Writing);
+                WriteNew(output, signed);
+                Report(SigningStep.Done);
+                return new SignResult([output], summary, "PAdES-B");
+            }, allowRomanian: true, requireRomanian: true);
+        }
         return SignatureFormats.ToXades(format) is { } xades
             ? SignXades([input], xades, packaging, output, consent, requester, reader, expectedCertificateSha1,
                 expectedCertificateSha256: expectedCertificateSha256)
@@ -526,7 +544,8 @@ public sealed partial class SigningService : IDocumentSigner, IDocumentVerifier
 
     // MARK: - Internals
 
-    private sealed record LocalCard(CosmoXCard? Eid, IUsbSigningToken? Token, TokenInsertion? Insertion = null);
+    private sealed record LocalCard(CosmoXCard? Eid, IUsbSigningToken? Token, TokenInsertion? Insertion = null,
+                                    RomanianCEICard? Romanian = null);
 
     private LocalCard OpenCard(ICardTransport transport, byte[]? atr, bool eidOnly, Action releaseReader,
                                bool localReaderOnly = false, string? selectedReader = null)
@@ -580,7 +599,8 @@ public sealed partial class SigningService : IDocumentSigner, IDocumentVerifier
     }
 
     private T WithCard<T>(string? reader, Func<LocalCard, T> operation, bool eidOnly = false,
-                           bool localReaderOnly = false, bool nativeTokenLocalOnly = false)
+                           bool localReaderOnly = false, bool nativeTokenLocalOnly = false, bool allowRomanian = false,
+                           bool requireRomanian = false)
     {
         lock (s_cardLock)
         {
@@ -624,7 +644,18 @@ public sealed partial class SigningService : IDocumentSigner, IDocumentVerifier
                     // PC/SC also accepts substrings. A wallet selection must never drift to a similar reader name.
                     if (reader is not null && TokenRecognizer.Family(atr) is not null && !string.Equals(reader, connected, StringComparison.Ordinal))
                         throw new CardException(CardErrorKind.CardChanged, "The selected token reader changed.");
-                    var card = OpenCard(transport, atr, eidOnly || localReaderOnly, ReleaseReader, localReaderOnly, reader);
+                    LocalCard card;
+                    if (RomanianCEIEnabled)
+                    {
+                        if (!allowRomanian || !transport.IsLocalReader || TokenRecognizer.Family(atr) is not null ||
+                            (reader is not null && !string.Equals(reader, connected, StringComparison.Ordinal)))
+                            throw new CardException(CardErrorKind.UnsupportedToken, "This operation requires a local Romanian CEI.");
+                        card = new LocalCard(null, null, Romanian: new RomanianCEICard(transport));
+                    }
+                    else if (requireRomanian)
+                        throw new CardException(CardErrorKind.CardChanged, "The selected card country changed.");
+                    else
+                        card = OpenCard(transport, atr, eidOnly || localReaderOnly, ReleaseReader, localReaderOnly, reader);
                     using var credential = card.Token as IDisposable;
                     var result = operation(card);
                     PublishReaderState(idle);
@@ -670,6 +701,7 @@ public sealed partial class SigningService : IDocumentSigner, IDocumentVerifier
     private IReadOnlyList<CertificateSummary> ReadCertificates(LocalCard card)
     {
         Report(SigningStep.ReadingCertificate);
+        if (card.Romanian is { } cei) return [cei.ReadCertificate()];
         if (card.Token is not { } token) return [CertificateSummary.FromDer(card.Eid!.ReadCertificate())];
         return token.Certificates.Select(der => CertificateSummary.FromDer(der) with
         {
@@ -706,7 +738,7 @@ public sealed partial class SigningService : IDocumentSigner, IDocumentVerifier
             UsbTokenTrust.ValidateDigestInfo(digestInfo, sha256Only: (summary.IsIDPrime || summary.UsesInstalledClient) && !mpassExempt);
         }
         // Keep the DER used for signing separate from the copy given to the consent code.
-        var presented = card.Token is null ? summary : summary with { Der = (byte[])summary.Der.Clone() };
+        var presented = card.Token is null && card.Romanian is null ? summary : summary with { Der = (byte[])summary.Der.Clone() };
         var answer = consent(new ConsentRequest
         {
             Requester = requester,
@@ -719,11 +751,16 @@ public sealed partial class SigningService : IDocumentSigner, IDocumentVerifier
         if (answer.IsCancelled)
             throw new CardException(CardErrorKind.Cancelled, "Signing cancelled by the user");
 
-        if (card.Token is not null) summary.EnsureSameCard(presented);
+        if (card.Token is not null || card.Romanian is not null) summary.EnsureSameCard(presented);
 
         // Never auto-retry a PIN (protects the retry counter): a WrongPin bubbles up to the caller,
         // which deletes the stored PIN and shows the remaining attempts.
         Report(SigningStep.VerifyingPin);
+        if (card.Romanian is { } cei)
+        {
+            if (!RomanianCEIEnabled || !answer.MayUsePin) throw new CardException(CardErrorKind.Cancelled, "Approval ended.");
+            return cei.Sign(digestInfo, summary, answer.Pin!);
+        }
         if (card.Token is { } token)
         {
             var pinMayHaveBeenSent = false;

@@ -7,6 +7,15 @@ import XCTest
 @testable import IdentityScan
 
 final class IdentityDocumentScanTests: XCTestCase {
+    func testRomanianCANPreservesLeadingZerosAndRejectsAmbiguity() {
+        XCTAssertEqual(IdentityDocumentScan.can(from: [["CAN 012345"]]), "012345")
+        XCTAssertEqual(IdentityDocumentScan.can(from: [["CAN"], ["012345"]]), "012345")
+        XCTAssertNil(IdentityDocumentScan.can(from: [["012345", "012346"]]))
+        XCTAssertNil(IdentityDocumentScan.can(from: [["012345"], ["123456"]]))
+        for text in ["O12345", "12345", "0123456", "0123456789012", "12.03.25", "０１２３４５"] {
+            XCTAssertNil(IdentityDocumentScan.can(from: [[text]]))
+        }
+    }
     // Synthetic data throughout. The checks are fixed independently of the scanner.
     private let upper = "IDMDAT0000000030000000000000<<"
     private let middle = "9912315F3501014MDA<<<<<<<<<<<4"

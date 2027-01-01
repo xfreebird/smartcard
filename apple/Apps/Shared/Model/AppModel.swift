@@ -29,6 +29,79 @@ private extension ReaderMonitor.Snapshot {
 /// UI state lives here on the main actor; card work runs detached through `SigningService` (one card op at a time).
 @MainActor @Observable
 final class AppModel {
+    private(set) var romanianIDEnabled = AppPreferencesStore.defaults.bool(forKey: "romanianIDEnabled")
+    private(set) var cardCountry: CardCountry? = {
+        guard AppPreferencesStore.defaults.bool(forKey: "romanianIDEnabled") else { return .moldova }
+        guard let saved = AppPreferencesStore.defaults.object(forKey: "cardCountry") else { return .moldova }
+        guard let value = saved as? String else { return nil }
+        return CardCountry(rawValue: value)
+    }()
+    var romanianRequest: RomanianSigningRequest?
+    @ObservationIgnored private let romanianDecision = DecisionChannel<RomanianSigningCredentials?>()
+    @ObservationIgnored private var romanianSigningTask: Task<Void, Never>?
+    var hubLoginInProgress = false
+    var canChangeCardCountry: Bool { canChangeSigningMethod && readingCount == 0 && !hardwareGate.isBusy }
+
+    func setRomanianIDEnabled(_ enabled: Bool) {
+        guard canChangeCardCountry, enabled != romanianIDEnabled else { return }
+        if !enabled { selectCardCountry(.moldova) }
+        // Enabling exposes the selector without reviving a hidden RO selection from an older build.
+        AppPreferencesStore.defaults.set(cardCountry?.rawValue ?? CardCountry.moldova.rawValue, forKey: "cardCountry")
+        AppPreferencesStore.defaults.set(enabled, forKey: "romanianIDEnabled")
+        romanianIDEnabled = enabled
+    }
+
+    func selectCardCountry(_ country: CardCountry) {
+        guard canChangeCardCountry, country != cardCountry,
+              country == .moldova || romanianIDEnabled else { return }
+        cardCountry = country
+        AppPreferencesStore.defaults.set(country.rawValue, forKey: "cardCountry")
+        service.selectedEIDCountry = country
+        certificateReads.removeAll()
+        authorization.resetTrust()
+        homeReaderChoice = nil
+        #if os(iOS)
+        documentNFCChoice = .automatic; nfcChoice = .another
+        defaultNFCAccount = nil; explicitReader = nil
+        #else
+        clearIdentityDocument()
+        if country == .romania { selectSigningSource(.reader) }
+        #endif
+        lastAttemptsLeft = nil; lastPINCertificateID = nil; tokenPINAttempts.removeAll()
+        lastError = nil; cards = []; selectedReaderName = nil
+        normalizeCountryFormats()
+        stopBridge()
+        #if os(iOS)
+        if country == .romania { setComputerSigningActive(false) }
+        else { restoreNFCDefault(); nfcChoice = .automatic }
+        #endif
+        if country == .moldova && bridgeEnabled { startBridge() }
+        if let snapshot = latestReaderSnapshot { apply(snapshot) }
+    }
+
+    private func normalizeCountryFormats() {
+        for index in signItems.indices {
+            if cardCountry == .romania, signItems[index].format == .padesT { signItems[index].format = .padesB }
+            if cardCountry == .moldova, signItems[index].format == .padesB { signItems[index].format = .padesT }
+        }
+    }
+
+    func answerRomanianSigning(_ credentials: RomanianSigningCredentials?, for prompt: RomanianSigningRequest) {
+        guard romanianRequest?.id == prompt.id else { return }
+        #if DEBUG
+        if fixtureMode && !romanianDecision.isPending { romanianRequest = nil; return }
+        #endif
+        if let credentials {
+            guard let request = romanianRequest, request.accepts(credentials) else { return }
+        }
+        romanianDecision.resolve(credentials)
+    }
+    func cancelRomanianSigning() {
+        romanianDecision.resolve(nil)
+        romanianSigningTask?.cancel()
+        romanianRequest = nil
+    }
+
     // Readers / cards (several eID cards can be connected)
     var status: ReaderStatus = .noReader
     var cards: [CardSlot] = [] {
@@ -234,7 +307,7 @@ final class AppModel {
     }
 
     var knownSigningCertificates: [SigningService.CertificateSummary] {
-        knownCertificates.values.sorted { ($0.holder, $0.sha1Hex) < ($1.holder, $1.sha1Hex) }
+        knownCertificates.values.filter { $0.country == cardCountry }.sorted { ($0.holder, $0.sha1Hex) < ($1.holder, $1.sha1Hex) }
     }
 
     /// Join the existing, purpose-specific Keychain indexes without reading any protected values.
@@ -257,7 +330,7 @@ final class AppModel {
     @discardableResult private func rememberCard(_ certificate: SigningService.CertificateSummary,
                                                 restoring: Bool = false) -> Bool {
         // Only eIDs belong in the persistent identity and NFC picker. A token stays reader-bound.
-        guard !certificate.isUSBToken else { return false }
+        guard !certificate.isUSBToken, certificate.country == .moldova else { return false }
         let id = certificate.sha1Hex
         if let existing = knownCertificates[id], existing.der != certificate.der { return false }
         if !demoMode && !fixtureMode {
@@ -365,6 +438,7 @@ final class AppModel {
     /// Explicit choices are shared by Sign, Saved cards and Browser. Never register
     /// a card, unlock a copy or switch the user's chosen transport here.
     @discardableResult func setDefaultSigningCard(_ certificate: SigningService.CertificateSummary) -> Bool {
+        guard cardCountry == .moldova, certificate.country == .moldova else { return false }
         guard !certificate.isUSBToken, canChangeSigningMethod, !batchRunner.isRunning, !stampDecision.isPending,
               let known = knownCertificates[certificate.sha1Hex], known.der == certificate.der else { return false }
         if !demoMode {
@@ -468,7 +542,7 @@ final class AppModel {
 
     /// This is local enrollment for the displayed card. Never send a PIN to the chip here.
     func canSaveMobilePIN(for certificate: SigningService.CertificateSummary) -> Bool {
-        guard !demoMode && !fixtureMode && !identityOffline && canChangeSigningMethod &&
+        guard cardCountry == .moldova, !demoMode && !fixtureMode && !identityOffline && canChangeSigningMethod &&
               !batchRunner.isRunning && pinRequest == nil && !stampDecision.isPending,
               let account = certificate.savedPINCredentialID, !hasStoredPIN(certID: account) else { return false }
         if certificate.isUSBToken {
@@ -487,7 +561,7 @@ final class AppModel {
 
     private(set) var readingCardDetails = false
     var canReadCardDetails: Bool {
-        !demoMode && !fixtureMode && !readingCardDetails && canChangeSigningMethod &&
+        cardCountry == .moldova && !demoMode && !fixtureMode && !readingCardDetails && canChangeSigningMethod &&
         readingCount == 0 && pinRequest == nil && !hardwareGate.isBusy
     }
     var identityOffline: Bool {
@@ -633,7 +707,7 @@ final class AppModel {
     }
 
     func identifyBrowserCard() async {
-        guard canChangeSigningMethod, signingMethod == .nfc, nfcAvailable, browserNFC.visible, !demoMode,
+        guard cardCountry == .moldova, canChangeSigningMethod, signingMethod == .nfc, nfcAvailable, browserNFC.visible, !demoMode,
               !identityOffline, hardwareGate.begin() else { return }
         defer { hardwareGate.end() }
         guard let card = await browserNFC.identify(), !Task.isCancelled, browserNFC.visible, !demoMode,
@@ -667,14 +741,14 @@ final class AppModel {
             computerBatch = nil
             computerDecision.resolve(false)
         }
-        computerSigner.setForeground(active && !demoMode)
+        computerSigner.setForeground(active && !demoMode && cardCountry == .moldova)
     }
 
     /// USB tokens always require fresh approval and a PIN for a paired request.
     /// Only eIDs may reuse batch approval. The computer receives the signature only.
     private func signForComputer(_ request: PhoneSignerSignRequest, computer: PhoneSignerPeer,
                                  progress: @escaping @Sendable (PhoneSignerStage) -> Void) async throws -> Data {
-        guard !demoMode, canChangeSigningMethod, !batchRunner.isRunning, pinRequest == nil else {
+        guard cardCountry == .moldova, !demoMode, canChangeSigningMethod, !batchRunner.isRunning, pinRequest == nil else {
             throw PhoneSignerFailure(.busy)
         }
         guard let certificate = signingCertificate, !certificate.isSafeNetClient, !certificate.isCryptoMateClient else {
@@ -785,7 +859,7 @@ final class AppModel {
     let phoneSigner = PhoneSignerComputer()
     private(set) var signingSource: SigningSource = .reader
     func selectSigningSource(_ source: SigningSource) {
-        guard canChangeSigningMethod, signingSource != source else { return }
+        guard canChangeSigningMethod, signingSource != source, source == .reader || cardCountry == .moldova else { return }
         authorization.resetTrust()
         signingSource = source
         discardStaleIdentityDocument()
@@ -1266,7 +1340,7 @@ final class AppModel {
     /// Demo mode shows fictional cards in readers only, so there is nothing to choose.
     var offersSigningSource: Bool {
         #if os(macOS)
-        return !demoMode
+        return !demoMode && cardCountry == .moldova
         #else
         return false
         #endif
@@ -1274,12 +1348,13 @@ final class AppModel {
     /// The card is on a paired phone. Demo mode never touches Bluetooth or another device.
     private var usesPhone: Bool {
         #if os(macOS)
-        return signingSource == .phone && !demoMode
+        return signingSource == .phone && !demoMode && cardCountry == .moldova
         #else
         return false
         #endif
     }
     var canChangeSigningMethod: Bool {
+        if romanianRequest != nil || romanianSigningTask != nil || hubLoginInProgress { return false }
         #if os(iOS)
         if readingCardDetails || browserNFC.busy || computerSignRequest != nil || computerSigner.sharingPreview { return false }
         #elseif os(macOS)
@@ -1305,6 +1380,15 @@ final class AppModel {
     }
     var canSignDocuments: Bool {
         guard canChangeSigningMethod, !signItems.isEmpty else { return false }
+        guard let cardCountry else { return false }
+        if cardCountry == .romania {
+            guard !demoMode, readingCount == 0, signItems.count == 1, signItems[0].format == .padesB,
+                  signItems[0].url.pathExtension.lowercased() == "pdf" else { return false }
+            #if os(iOS)
+            if signingMethod == .nfc { return nfcAvailable }
+            #endif
+            return certificate?.country == .romania && status.canSign
+        }
         #if os(iOS)
         if signingMethod == .nfc { return nfcAvailable }
         #else
@@ -1584,7 +1668,7 @@ final class AppModel {
 
     var canChangeDemoMode: Bool {
         #if os(iOS)
-        if browserNFC.busy || computerSigner.sharingPreview { return false }
+        if hubLoginInProgress || browserNFC.busy || computerSigner.sharingPreview { return false }
         #else
         if phoneSigner.preview.busy || phoneSigner.pairing != nil { return false }
         #endif
@@ -1843,6 +1927,7 @@ final class AppModel {
     }
 
     func start() {
+        service.selectedEIDCountry = cardCountry
         guard !started else { return }
         started = true
         MSLog.sink = nil   // SEC-04: no SM traces or session keys in app logs
@@ -1876,7 +1961,10 @@ final class AppModel {
         observeIdentitySession()
         phoneSigner.setWanted(usesPhone)
         #else
-        computerSigner.certificate = { [weak self] in self?.signingCertificate?.der }
+        computerSigner.certificate = { [weak self] in
+            guard let self, self.cardCountry == .moldova else { return nil }
+            return self.signingCertificate?.der
+        }
         computerSigner.tokenFamily = { [weak self] der in
             guard let current = self?.signingCertificate, current.der == der else { return nil }
             return current.isEPass2003 ? .ePass2003 : current.isIDPrime ? .idPrime : nil
@@ -1906,6 +1994,21 @@ final class AppModel {
             #if DEBUG
             if let demo = ProcessInfo.processInfo.environment["MSIGN_DEMO_CARDS"] {
                 loadDemoCards(min(max(Int(demo == "none" ? "0" : demo) ?? 0, 0), 8))
+                let env = ProcessInfo.processInfo.environment
+                if env["MSIGN_QA_NO_HARDWARE"] == "1",
+                   env["MSIGN_DEMO_PREFERENCES_SUITE"]?.hasPrefix("md.esemnbun.qa.") == true,
+                   env["MSIGN_QA_CEI"] == "1" {
+                    #if os(iOS)
+                    let contactless = env["MSIGN_CAPTURE_METHOD"] != "reader"
+                    #else
+                    let contactless = false
+                    #endif
+                    romanianRequest = RomanianSigningRequest(contactless: contactless, name: "contract.pdf",
+                                                             holder: contactless ? nil : "Popescu Ana")
+                    #if os(macOS)
+                    presentAuthUI?()
+                    #endif
+                }
                 runDemoCardTransitionsIfRequested()
                 return
             }
@@ -2005,6 +2108,7 @@ final class AppModel {
     // MARK: - Reader state
 
     private var pendingReaderSnapshot: ReaderMonitor.Snapshot?
+    private var latestReaderSnapshot: ReaderMonitor.Snapshot?
     @ObservationIgnored private var browserTokenSlot: CardSlot?
     // The decision retains only one opt-in PIN while its matching signature is in flight.
     // The ID is generated by the host and never taken from the web request.
@@ -2050,6 +2154,7 @@ final class AppModel {
 
     @ObservationIgnored private var approvedBrowserToken: (id: UUID, scope: TokenPINScope, certificate: SigningService.CertificateSummary, authority: PINSaveAuthority, usesIDPrimeMPassProvider: Bool)?
     private func apply(_ snapshot: ReaderMonitor.Snapshot) {
+        latestReaderSnapshot = snapshot
         #if os(iOS)
         if computerSignRequest != nil, let token = selectedCard, token.isToken, !snapshot.containsInsertion(token) {
             computerDecision.resolve(false)
@@ -2166,9 +2271,16 @@ final class AppModel {
         let tokensEnabled = experimentalTokens
         let nativeEnabled = nativeTokensEnabled
         let result: Result<[SigningService.CertificateSummary], Error>
-        do { result = .success(try await certificateReader.readCertificates(reader: reader)) }
+        let country = cardCountry
+        do {
+            guard let country else { throw RomanianCEIError.unavailable }
+            if country == .romania {
+                let service = service
+                result = .success(try await Task.detached { [try service.readRomanianCertificate(reader: reader)] }.value)
+            } else { result = .success(try await certificateReader.readCertificates(reader: reader)) }
+        }
         catch { result = .failure(error) }
-        guard certificateReads[reader] == readID, tokensEnabled == experimentalTokens, nativeEnabled == nativeTokensEnabled,
+        guard country == cardCountry, certificateReads[reader] == readID, tokensEnabled == experimentalTokens, nativeEnabled == nativeTokensEnabled,
               let index = cards.firstIndex(of: card) else { return }
         defer { recomputeStatus() }
         do {
@@ -2180,6 +2292,7 @@ final class AppModel {
                 throw CardError.cardChanged
             }
             try cards[index].setCertificates(certificates)
+            if country == .romania { return }
             followHomeReaderChoice()
             guard let summary = cards[index].certificate, !summary.isUSBToken else { return }
             // Rediscovery keeps the physical reader usable without restoring a forgotten NFC identity.
@@ -2429,6 +2542,91 @@ final class AppModel {
 
     // MARK: - Signing
 
+    private func signRomanianDocument(only itemID: UUID?) async {
+        guard cardCountry == .romania, !Task.isCancelled, !signing, !demoMode,
+              !batchRunner.isRunning, signItems.count == 1, let item = signItems.first, item.format == .padesB,
+              itemID == nil || item.id == itemID else { return }
+        #if os(iOS)
+        let contactless = signingMethod == .nfc
+        #else
+        let contactless = false
+        #endif
+        let selected = selectedCard
+        let expected = contactless ? nil : selected?.certificate?.der
+        let reader = selected?.reader ?? ""
+        guard contactless || expected != nil else { return }
+        signing = true; signingCards = cards; lastError = nil; currentStep = .connecting
+        defer {
+            currentStep = nil; romanianRequest = nil; signing = false; signingCards = nil
+            if let snapshot = pendingReaderSnapshot { pendingReaderSnapshot = nil; apply(snapshot) }
+            recomputeStatus()
+        }
+        do {
+            // Freeze the exact input bytes before collecting credentials. Keep private documents off logs.
+            let inputTask = Task.detached { try RomanianDocumentOperation.readInput(item.url) }
+            let pdf = try await withTaskCancellationHandler { try await inputTask.value } onCancel: { inputTask.cancel() }
+            currentStep = nil
+            let prompt = RomanianSigningRequest(contactless: contactless, name: item.url.lastPathComponent,
+                                                 holder: contactless ? nil : selected?.certificate?.holder)
+            guard let credentials = await romanianDecision.request(fallback: nil, present: {
+                romanianRequest = prompt
+                #if os(macOS)
+                presentAuthUI?()
+                #endif
+            }, dismiss: { [weak self] in self?.romanianRequest = nil }) else { return }
+            try Task.checkCancellation()
+            guard hardwareGate.begin() else { throw RomanianCEIError.unavailable }
+            defer { hardwareGate.end() }
+            currentStep = .connecting
+            let output: URL
+            #if os(iOS)
+            if contactless {
+                output = try await signRomanianNFC(pdf, item: item, credentials: credentials)
+            } else {
+                output = try await signRomanianContact(pdf, item: item, expected: expected, reader: reader, pin: credentials.pin)
+            }
+            #else
+            output = try await signRomanianContact(pdf, item: item, expected: expected, reader: reader, pin: credentials.pin)
+            #endif
+            lastSigned.append(output); remove(item)
+            log(ActivityItem(title: output.lastPathComponent, subtitle: L10n.text(.format_pdf_baseline),
+                             ok: true, fileURL: output, signedOutput: true))
+        } catch is CancellationError {
+            return
+        } catch {
+            lastError = Self.describe(error)
+        }
+    }
+    #if os(iOS)
+    private func signRomanianNFC(_ pdf: Data, item: SignItem, credentials: RomanianSigningCredentials) async throws -> URL {
+        let session = NFCSigningSession(purpose: "sign")
+        do {
+            let transport = try await session.open(message: L10n.text(.ro_hold_card))
+            let worker = Task.detached {
+                try RomanianDocumentOperation.sign(pdf, item: item, credentials: credentials,
+                                                    transport: transport)
+            }
+            let output = try await withTaskCancellationHandler { try await worker.value } onCancel: {
+                worker.cancel()
+                Task { @MainActor in session.finish(error: CancellationError()) }
+            }
+            await session.close()
+            return output
+        } catch { await session.close(error: error); throw error }
+    }
+    #endif
+
+    private func signRomanianContact(_ pdf: Data, item: SignItem, expected: Data?, reader: String, pin: String) async throws -> URL {
+        guard let expected else { throw RomanianCEIError.identityMismatch }
+        let service = service
+        let worker = Task.detached {
+            let signed = try service.signRomanianPDF(pdf, reader: reader, expectedCertificate: expected,
+                                                     pin: pin, appearance: item.stamp)
+            return try RomanianDocumentOperation.write(signed, item: item)
+        }
+        return try await withTaskCancellationHandler { try await worker.value } onCancel: { worker.cancel() }
+    }
+
     func addDemoInputs() {
         guard demoMode else { return }
         do { addFiles(try demoFiles.inputs()) }
@@ -2444,6 +2642,7 @@ final class AppModel {
     func addFiles(_ urls: [URL]) {
         guard !demoMode || demoFiles.acceptsInputs(urls) else { rejectDemoInput(); return }
         signItems += DocumentImportPolicy.newFiles(urls, excluding: signItems.map(\.url)).map(SignItem.init)
+        normalizeCountryFormats()
     }
 
     func remove(_ item: SignItem) {
@@ -2453,6 +2652,14 @@ final class AppModel {
     /// Freeze the files and card before authorization. Dedicated signature and client PINs cover one file.
     /// Completed files leave the queue and card or credential failures stop the batch.
     func signAll(only itemID: UUID? = nil) async {
+        if cardCountry == .romania {
+            guard canSignDocuments, romanianSigningTask == nil else { return }
+            let operation = Task { await signRomanianDocument(only: itemID) }
+            romanianSigningTask = operation
+            defer { romanianSigningTask = nil }
+            await withTaskCancellationHandler { await operation.value } onCancel: { operation.cancel() }
+            return
+        }
         if demoMode { await signDemoBatch(only: itemID); return }
         guard canSignDocuments, !batchRunner.isRunning else { return }
         let items = signItems.filter { itemID == nil || $0.id == itemID }
@@ -2932,6 +3139,7 @@ final class AppModel {
     /// A saved NFC identity or a phone may have the same certificate as a card in a reader.
     /// Require the local reader to be selected and ready, even if a previous card is still displayed.
     var pinChangeCard: CardSlot? {
+        guard cardCountry == .moldova else { return nil }
         guard let card = readyReaderCard, card.certificate?.isUSBToken == false else { return nil }
         return card
     }
@@ -3466,6 +3674,7 @@ final class AppModel {
     // MARK: - Bridge (MAC-07, IOS-06)
 
     func startBridge() {
+        guard cardCountry == .moldova else { return }
         guard AppDistribution.browserBridge, !demoMode || simulatorBridgeCertificates != nil else { return }
         guard server == nil else { return }
         #if os(macOS) && APP_STORE
@@ -3700,7 +3909,7 @@ final class AppModel {
     }
 
     var browserElectronicSignatureAvailable: Bool {
-        guard !demoMode, bridgeState == .running else { return false }
+        guard cardCountry == .moldova, !demoMode, bridgeState == .running else { return false }
         if signingMethod == .nfc {
             return MobilePortalLoginPolicy.available(device: .eid, nativeTokensEnabled: nativeTokensEnabled,
                 ready: nfcAvailable && nfcCertificate?.isCurrentlyValid == true)
@@ -3941,6 +4150,10 @@ final class AppModel {
     // MARK: - Errors (docs/09 §3.3)
 
     static func describe(_ error: Error) -> PresentedError {
+        if let error = error as? RomanianCEIError {
+            return PresentedError(messageText: .localized(error == .unsupportedPACE ? .ro_pace_unsupported : .ro_operation_failed),
+                                  recoveryText: .localized(.ro_check_card))
+        }
         DiagnosticLog.shared.record("ui.error", error: error)
         switch error {
         #if os(iOS)

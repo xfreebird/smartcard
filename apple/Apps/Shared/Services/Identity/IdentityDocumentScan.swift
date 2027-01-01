@@ -114,6 +114,32 @@ enum IdentityDocumentScan {
     }
 
     private static func recognizeRows(_ image: CGImage, level: VNRequestTextRecognitionLevel) async throws -> Fields {
+        try fields(from: await candidates(image, level: level), fast: level == .fast)
+    }
+
+    static func scanCAN(_ image: CGImage) async throws -> String? {
+        guard (1...maxSide).contains(image.width), (1...maxSide).contains(image.height),
+              image.bytesPerRow <= 128 * 1024 * 1024 / image.height else { throw Failure.unreadablePhoto }
+        return can(from: try await candidates(image, level: .fast))
+    }
+
+    // Only accept a complete standalone code. Never extract six digits from a longer
+    // identifier or guess a digit from a letter. Conflicting candidates require a new frame.
+    static func can(from rows: [[String]]) -> String? {
+        var match: String?
+        for row in rows {
+            for candidate in row {
+                let text = candidate.trimmingCharacters(in: .whitespaces)
+                let value = text.hasPrefix("CAN ") ? String(text.dropFirst(4)) : text
+                guard RomanianCEIProfile.acceptsCAN(value) else { continue }
+                if let match, match != value { return nil }
+                match = value
+            }
+        }
+        return match
+    }
+
+    private static func candidates(_ image: CGImage, level: VNRequestTextRecognitionLevel) async throws -> [[String]] {
         let request = VNRecognizeTextRequest()
         // Use the revision tested with the Moldovan TD1 layout while Vision still offers it.
         if VNRecognizeTextRequest.supportedRevisions.contains(2) { request.revision = 2 }
@@ -126,7 +152,7 @@ enum IdentityDocumentScan {
             try VNImageRequestHandler(cgImage: image, orientation: .up, options: [:]).perform([request])
             try Task.checkCancellation()
             guard let rows = request.results, rows.count <= maxRows else { throw Failure.unreadableRows }
-            return try fields(from: rows.map { $0.topCandidates(4).map(\.string) }, fast: level == .fast)
+            return rows.map { $0.topCandidates(4).map(\.string) }
         } onCancel: {
             // The cancellation handler can run inline on the thread dismissing the sheet.
             cancellation.schedule()

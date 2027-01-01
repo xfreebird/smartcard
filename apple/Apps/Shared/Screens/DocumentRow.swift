@@ -72,7 +72,7 @@ struct DocumentRow: View {
     private var compactRow: some View {
         VStack(alignment: .leading, spacing: 2) {
             HStack(spacing: 8) {
-                Image(systemName: item.format == .padesT ? "doc.richtext" : "doc.text")
+                Image(systemName: item.format.xades == nil ? "doc.richtext" : "doc.text")
                     .font(.body).foregroundStyle(.secondary).frame(width: 20)
                 Text(item.url.lastPathComponent)
                     .font(.subheadline.weight(.medium))
@@ -95,7 +95,7 @@ struct DocumentRow: View {
 
     private var standardRow: some View {
         HStack(spacing: Theme.Space.m) {
-            Image(systemName: item.format == .padesT ? "doc.richtext" : "doc.text")
+            Image(systemName: item.format.xades == nil ? "doc.richtext" : "doc.text")
                 .font(.title3)
                 .foregroundStyle(.secondary)
                 .frame(width: 24)
@@ -137,10 +137,10 @@ struct DocumentRow: View {
         }
     }
     @ViewBuilder private var tags: some View {
-        Label(item.format.label, systemImage: item.format == .padesT ? "doc.richtext" : "doc.badge.gearshape")
+        Label(item.format.label, systemImage: item.format.xades == nil ? "doc.richtext" : "doc.badge.gearshape")
             .accessibilityIdentifier("sign.selectedFormat." + item.format.rawValue)
             .font(.caption2).foregroundStyle(Color.blue).padding(.horizontal, 6).padding(.vertical, 3).background(Color.blue.opacity(0.1), in: Capsule())
-        if item.format == .padesT {
+        if item.format.xades == nil {
             Label(stampSummary, systemImage: "signature")
                 .font(.caption2).foregroundStyle(item.stamp == nil ? Color.secondary : Color.green).padding(.horizontal, 6).padding(.vertical, 3).background((item.stamp == nil ? Color.secondary : Color.green).opacity(0.1), in: Capsule())
         }
@@ -155,7 +155,7 @@ struct DocumentRow: View {
             }
             #endif
             Section(L10n.text(.file_signing_type)) {
-                ForEach(SignFormat.choices(for: item.url)) { choice in
+                ForEach(SignFormat.choices(for: item.url, country: model.cardCountry ?? .moldova)) { choice in
                     #if os(macOS)
                     // A menu toggle draws the system check mark; a label's icon is not shown in Mac menus.
                     Toggle(choice.label, isOn: Binding(get: { choice == item.format },
@@ -169,7 +169,7 @@ struct DocumentRow: View {
                     #endif
                 }
             }
-            if item.format == .padesT {
+            if item.format.xades == nil {
                 Button { editingStamp = true } label: {
                     Label(L10n.text(item.stamp == nil ? .stamp_add : .stamp_edit), systemImage: "signature")
                 }.accessibilityIdentifier("sign.editStamp")
@@ -211,7 +211,7 @@ struct DocumentRow: View {
                         }, onBatch: { value in
                             guard model.currentStep == nil else { return }
                             model.signItems.stampEveryPDF(value, placedOn: item.id)
-                        })
+                        }, country: model.cardCountry ?? .moldova)
                     }
     }
 

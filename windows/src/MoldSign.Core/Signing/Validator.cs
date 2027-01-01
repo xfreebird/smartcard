@@ -310,6 +310,15 @@ public static class Validator
                     var valid = rsa is not null &&
                         signatureAlgorithmMatches &&
                         rsa.VerifyData(SigningAsn.Retag(info[3].Encoded, 0x31), info[5].Value, hashName, RSASignaturePadding.Pkcs1);
+#if !LEGACY
+                    if (signatureAlgorithm == "1.2.840.10045.4.3.3" && hashName == HashAlgorithmName.SHA384)
+                    {
+                        using var key = certificate.GetECDsaPublicKey();
+                        valid = key?.ExportParameters(false).Curve.Oid.Value == "1.3.132.0.34" &&
+                            key.VerifyData(SigningAsn.Retag(info[3].Encoded, 0x31), info[5].Value,
+                                HashAlgorithmName.SHA384, DSASignatureFormat.Rfc3279DerSequence);
+                    }
+#endif
                     string? timestampTime = null;
                     bool? timestampValid = null;
                     if (info.Count > 6 && info[6].Tag == 0xa1)

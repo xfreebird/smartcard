@@ -252,15 +252,15 @@ struct SignScreen: View {
                 Divider()
                 Section(L10n.text(.batch_options)) {
                     Button(L10n.text(.batch_automatic)) {
-                        for i in model.signItems.indices { model.signItems[i].format = .automatic(for: model.signItems[i].url) }
+                        for i in model.signItems.indices { model.signItems[i].format = .automatic(for: model.signItems[i].url, country: model.cardCountry ?? .moldova) }
                     }
-                    ForEach(SignFormat.allCases.filter { format in model.signItems.allSatisfy { SignFormat.choices(for: $0.url).contains(format) } }) { format in
+                    ForEach(SignFormat.allCases.filter { format in model.signItems.allSatisfy { SignFormat.choices(for: $0.url, country: model.cardCountry ?? .moldova).contains(format) } }) { format in
                         Button(format.label) {
                             for i in model.signItems.indices { model.signItems[i].format = format }
                         }.accessibilityIdentifier("sign.format." + format.rawValue)
                     }
                 }
-                if let source = model.signItems.first(where: { $0.format == .padesT }) {
+                if let source = model.signItems.first(where: { $0.format.xades == nil }) {
                     Button { batchStamp = source } label: { Label(L10n.text(.batch_stamp), systemImage: "signature") }
                 }
                 Divider()
@@ -326,7 +326,8 @@ struct SignScreen: View {
             #endif
             #if os(macOS)
             if !model.signItems.isEmpty {
-                Text(L10n.text(.ui_pades_signs_inside_the_pdf_xades_creates_a_separate_xml_file_sha_256_algorithm))
+                Text(L10n.text(model.cardCountry == .romania ? .ro_pdf_hint :
+                    .ui_pades_signs_inside_the_pdf_xades_creates_a_separate_xml_file_sha_256_algorithm))
                     .font(.caption).foregroundStyle(.secondary)
             }
             #endif

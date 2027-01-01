@@ -62,6 +62,7 @@ class SelectionTests(unittest.TestCase):
         self.assertEqual(chosen('scripts/ci/robolectric-cache.sh'), {'android'})
         self.assertEqual(chosen('scripts/package-macos-preview.sh'), {'macos'})
         self.assertEqual(chosen('scripts/ci/apt-install.sh'), {'linux'})
+        self.assertEqual(chosen('scripts/ci/check_cei_tests.py'), {'swift', 'macos', 'linux', 'windows'})
         for path in ('scripts/ci/test-apple-ui.sh', 'scripts/ci/check-xctest-result.py'):
             self.assertEqual(chosen(path), {'macos', 'ios'}, path)
 

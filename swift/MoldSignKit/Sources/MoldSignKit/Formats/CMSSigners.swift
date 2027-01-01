@@ -112,17 +112,23 @@ struct CMSSigners {
         let identifier = try signer.take()
         let sid = signer.data.subdata(in: identifier.range)
         var digest = try signer.enter(0x30)
-        guard try digest.value(0x06) == PAdESSigner.oidSha256 else { throw CMSCursor.Failure.invalid }
+        let digestOID = try digest.value(0x06)
+        let ec = digestOID == RomanianCMS.sha384OID
+        guard ec || digestOID == PAdESSigner.oidSha256 else { throw CMSCursor.Failure.invalid }
         let attributes = try signer.value(0xa0)
         let values = try SignedAttributes(attributes)
         let certificate = try resolve(sid, expectedHash: values.certificateHash)
-        try signer.take(0x30) // signature algorithm
+        let signatureAlgorithm = try signer.take(0x30)
+        if ec {
+            guard signer.data.subdata(in: signatureAlgorithm.range) == DER.seq(DER.tlv(6, RomanianCMS.ecdsaSHA384OID)),
+                  values.messageDigest.count == 48 else { throw CMSCursor.Failure.invalid }
+        } else if values.messageDigest.count != 32 { throw CMSCursor.Failure.invalid }
         let signature = try signer.value(0x04)
         let extra = signer.tag == 0xa1 ? try signer.value(0xa1) : Data()
         try signer.finish()
         return Validator.CMSParts(messageDigest: values.messageDigest, signingTime: values.time,
                                   attrsContent: attributes, signature: signature, cert: certificate,
-                                  hasTimestamp: Self.hasTimestampAttribute(extra))
+                                  hasTimestamp: Self.hasTimestampAttribute(extra), ecdsaSHA384: ec)
     }
 
     /// Detect only the attribute type. Its unsigned value cannot establish a time.
@@ -161,7 +167,7 @@ struct CMSSigners {
                 case PAdESSigner.oidMessageDigest:
                     guard messageDigest.isEmpty else { throw CMSCursor.Failure.invalid }
                     messageDigest = try values.value(0x04)
-                    guard messageDigest.count == 32 else { throw CMSCursor.Failure.invalid }
+                    guard [32, 48].contains(messageDigest.count) else { throw CMSCursor.Failure.invalid }
                 case PAdESSigner.oidSigningTime:
                     let field = try values.take()
                     guard field.tag == 0x17 || field.tag == 0x18, time == nil else { throw CMSCursor.Failure.invalid }

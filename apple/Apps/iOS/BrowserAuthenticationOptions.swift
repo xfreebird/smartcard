@@ -9,6 +9,9 @@ struct BrowserAuthenticationOptions: View {
     var body: some View {
         NavigationStack {
             Form {
+                if model.cardCountry != .moldova {
+                    Section { Text(L10n.text(.ro_other_features_pending)).foregroundStyle(.secondary) }
+                }
                 Section {
                     Label(L10n.text(model.bridgeState == .running ? .ui_browser_connection_on : .ui_browser_connection_off),
                           systemImage: model.bridgeState == .running ? "checkmark.circle" : "exclamationmark.circle")
@@ -77,7 +80,7 @@ struct BrowserAuthenticationOptions: View {
                     } footer: { Text(model.status.subtitle) }
                 }
             }
-            .disabled(!model.canChangeSigningMethod)
+            .disabled(!model.canChangeSigningMethod || model.cardCountry != .moldova)
             .navigationTitle(L10n.text(.browser_authentication_method))
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {

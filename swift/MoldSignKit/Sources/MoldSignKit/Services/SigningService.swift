@@ -13,6 +13,7 @@ public final class SigningService: @unchecked Sendable {
 
     public struct CertificateSummary: Equatable, Sendable {
         public let der: Data
+        public let country: CardCountry
         public let isEPass2003: Bool
         public let isIDPrime: Bool
         public let isSafeNetClient: Bool
@@ -24,7 +25,7 @@ public final class SigningService: @unchecked Sendable {
         /// A protected credential belongs to the complete certificate, native driver and PIN role.
         /// Existing eID accounts remain shared by reader and NFC. Installed clients use separate app-managed accounts.
         public var savedPINCredentialID: String? {
-            guard !isSafeNetClient, !isCryptoMateClient,
+            guard country == .moldova, !isSafeNetClient, !isCryptoMateClient,
                   !(isEPass2003 && isIDPrime), !usesSignaturePIN || isIDPrime else { return nil }
             if !isUSBToken { return sha1Hex.isEmpty ? nil : sha1Hex }
             guard !der.isEmpty else { return nil }
@@ -107,7 +108,9 @@ public final class SigningService: @unchecked Sendable {
         }
 
         public init(der: Data, isEPass2003: Bool = false, isIDPrime: Bool = false,
-                    isSafeNetClient: Bool = false, isCryptoMateClient: Bool = false, usesSignaturePIN: Bool = false) {
+                    isSafeNetClient: Bool = false, isCryptoMateClient: Bool = false, usesSignaturePIN: Bool = false,
+                    country: CardCountry = .moldova) {
+            self.country = country
             self.isEPass2003 = isEPass2003
             self.isIDPrime = isIDPrime
             self.isSafeNetClient = isSafeNetClient
@@ -141,7 +144,9 @@ public final class SigningService: @unchecked Sendable {
                     serialDecimal: String, sha1Hex: String, notAfter: Date?,
                     surname: String? = nil, givenNames: String? = nil, organization: String? = nil, isEPass2003: Bool = false,
                     isIDPrime: Bool = false, isSafeNetClient: Bool = false,
-                    isCryptoMateClient: Bool = false, usesSignaturePIN: Bool = false) {
+                    isCryptoMateClient: Bool = false, usesSignaturePIN: Bool = false,
+                    country: CardCountry = .moldova) {
+            self.country = country
             self.isEPass2003 = isEPass2003
             self.isIDPrime = isIDPrime
             self.isSafeNetClient = isSafeNetClient
@@ -222,6 +227,12 @@ public final class SigningService: @unchecked Sendable {
     }
     private var clientEnabled = false
     private var cryptoMateEnabled = false
+    private var eidCountry: CardCountry? = .moldova
+    /// A UI country choice never changes the MD driver's constants. Unavailable profiles fail before APDUs.
+    public var selectedEIDCountry: CardCountry? {
+        get { optionsLock.withLock { eidCountry } }
+        set { optionsLock.withLock { eidCountry = newValue } }
+    }
 
     /// Stable native USB support defaults on for API and CLI callers. Apps apply their saved choice.
     public var nativeTokensEnabled: Bool {
@@ -372,6 +383,7 @@ public final class SigningService: @unchecked Sendable {
                 if let family = TokenRecognizer.family(atr: atr) {
                     throw UnsupportedTokenError(family: family)
                 }
+                guard selectedEIDCountry == .moldova else { throw RomanianCEIError.unavailable }
                 let card = CosmoXCard(transport: transport)
                 if requireLocalReader { try card.requireLocalReader(named: reader) }
                 progress?(.authenticating)
@@ -575,6 +587,7 @@ public final class SigningService: @unchecked Sendable {
 
     private func withIdentityConnection<T>(reader: String, connect: (String?) throws -> CardTransport,
                                            read: (CardTransport) throws -> T) throws -> T {
+        guard selectedEIDCountry == .moldova else { throw RomanianCEIError.unavailable }
         typealias Failure = TravelDocumentReader.Failure
         cardLock.lock()
         defer { cardLock.unlock() }
@@ -630,6 +643,56 @@ public final class SigningService: @unchecked Sendable {
         let summaries = try readCertificates(reader: reader)
         guard summaries.count == 1 else { throw CardError.cardChanged }
         return summaries[0]
+    }
+
+    /// RO contact sessions bypass the MD authentication route and all installed token clients.
+    private func withRomanianCard<T>(reader: String, _ body: (RomanianCEICard) throws -> T) throws -> T {
+        try cardLock.withLock {
+            guard selectedEIDCountry == .romania else { throw RomanianCEIError.unavailable }
+            guard !reader.isEmpty else { throw CardError.noReader }
+            let transport = try transportFactory(reader)
+            defer { transport.disconnect() }
+            guard transport.readerName == reader, transport.isLocalReader,
+                  transport.atr.flatMap(TokenRecognizer.family(atr:)) == nil else { throw CardError.cardChanged }
+            return try body(RomanianCEICard.open(transport: transport, access: .contact))
+        }
+    }
+
+    public func readRomanianCertificate(reader: String) throws -> CertificateSummary {
+        return try withRomanianCard(reader: reader) { .init(der: try $0.readSigningCertificate(), country: .romania) }
+    }
+
+    #if os(iOS) || os(macOS)
+    public func readHUBIdentity(reader: String) throws -> CertificateSummary {
+        return try withRomanianCard(reader: reader) { card in
+            let der = try card.readCertificate(.authentication)
+            try RomanianHUB.validateClient(der)
+            return CertificateSummary(der: der, country: .romania)
+        }
+    }
+
+    public func loginToHUB(reader: String, expectedCertificate: Data, pin: String) throws -> URL {
+        guard RomanianCEIProfile.PINRole.authentication.accepts(pin) else {
+            throw RomanianCEIError.unavailable
+        }
+        return try withRomanianCard(reader: reader) { card in
+            guard try card.readCertificate(.authentication) == expectedCertificate else {
+                throw RomanianCEIError.identityMismatch
+            }
+            return try RomanianHUB.login(card: card, certificate: expectedCertificate, pin: pin)
+        }
+    }
+    #endif
+
+    public func signRomanianPDF(_ pdf: Data, reader: String, expectedCertificate: Data, pin: String,
+                                 appearance: PDFStampPlacement? = nil, reason: PDFSignatureReason = .standard) throws -> Data {
+        return try withRomanianCard(reader: reader) { card in
+            let certificate = try card.readSigningCertificate()
+            guard certificate == expectedCertificate else { throw RomanianCEIError.identityMismatch }
+            return try PAdESSigner().signRomanianPDF(pdf, certificate: certificate, appearance: appearance, reason: reason) { digest in
+                try card.signSHA384(digest, expectedCertificate: certificate, pin: pin)
+            }
+        }
     }
 
     /// Enumerate all eligible identities in one reader session without logging in.

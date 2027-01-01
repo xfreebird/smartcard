@@ -92,7 +92,7 @@ internal sealed class BrowserConnectionController(BridgeHost bridge, AppSettings
         catch (IOException error) when (error.InnerException is Microsoft.AspNetCore.Connections.AddressInUseException)
         { _portBusy = true; status = Loc.Format("Bridge_PortBusy", $"{BridgeProtocol.HttpPort}/{BridgeProtocol.HttpsPort}"); }
         catch (Exception error) { AppLog.Error(error); status = Loc.Format("Bridge_Error", error.Message); }
-        preferences.BridgeEnabled = enabled;
+        if (!preferences.UsesRomanianCEI) preferences.BridgeEnabled = enabled;
         preferences.Save();
         publish(enabled, status);
     }

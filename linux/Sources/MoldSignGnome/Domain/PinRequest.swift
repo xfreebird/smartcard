@@ -6,9 +6,10 @@ struct PinRequest {
     /// The PIN belongs to the approved certificate's key, even when the same
     /// SafeNet token also holds keys protected by a different PIN.
     enum TokenPIN {
-        case ePass2003, safeNetUser, safeNetSignature, safeNetClient, cryptoMateClient, safeNetMPass
+        case ePass2003, safeNetUser, safeNetSignature, safeNetClient, cryptoMateClient, safeNetMPass, romanianSigning
 
         init?(_ certificate: SigningService.CertificateSummary) {
+            if certificate.country == .romania { self = .romanianSigning; return }
             switch certificate.tokenFamily {
             case .ePass2003: self = .ePass2003
             case .idPrime: self = certificate.usesSignaturePIN ? .safeNetSignature : .safeNetUser
@@ -19,11 +20,12 @@ struct PinRequest {
         }
 
         var supportsSavedPIN: Bool {
-            true
+            self != .romanianSigning
         }
 
         func enabled(in settings: AppSettings) -> Bool {
             switch self {
+            case .romanianSigning: return settings.usesRomanianCEI
             case .safeNetClient: return settings.experimentalTokensEnabled && settings.safeNetClientEnabled
             case .cryptoMateClient: return settings.experimentalTokensEnabled && settings.cryptoMateClientEnabled
             case .safeNetMPass: return settings.nativeTokensEnabled && settings.safeNetMPassEnabled
@@ -53,6 +55,7 @@ struct PinRequest {
 
     func accepts(_ pin: String) -> Bool {
         switch tokenPIN {
+        case .romanianSigning: return RomanianCEIProfile.PINRole.signing.accepts(pin)
         case .ePass2003: return ExperimentalTokens.acceptsPIN(pin)
         case .safeNetUser, .safeNetSignature, .safeNetMPass: return ExperimentalTokens.acceptsSafeNetPIN(pin)
         case .safeNetClient: return ExperimentalTokens.acceptsSafeNetClientPIN(pin)

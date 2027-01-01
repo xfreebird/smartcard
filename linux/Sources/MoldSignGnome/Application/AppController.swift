@@ -212,6 +212,7 @@ final class AppController {
             self.cardsChanged()
         }
         applyTokenSettings()
+        service.selectedEIDCountry = !demoSession && settings.usesRomanianCEI ? .romania : .moldova
     }
     private let bridge: any BridgeHosting
     private let authorization = BridgeAuthorizationCoordinator()
@@ -376,7 +377,8 @@ final class AppController {
     private var manualInsertions: Set<String>?
 
     var signingWallet: SigningWallet {
-        SigningWallet(readers: cards, active: selectedCard, directory: identityCards.index, preview: preview?.account)
+        SigningWallet(readers: cards, active: selectedCard,
+                      directory: settings.usesRomanianCEI ? SavedCardIndex() : identityCards.index, preview: preview?.account)
     }
 
     func selectSigningPage(_ page: SigningWallet.Page) {
@@ -639,7 +641,11 @@ final class AppController {
             return FileManager.default.fileExists(atPath: url.path, isDirectory: &isDirectory) && !isDirectory.boolValue
         }
         guard !fresh.isEmpty else { return }
-        signItems += fresh.map { SignItem(url: $0) }
+        signItems += fresh.map { url in
+            var item = SignItem(url: url)
+            if settings.usesRomanianCEI { item.format = .padesB }
+            return item
+        }
         lastSigned = []
         lastError = nil
         changed()
@@ -663,6 +669,7 @@ final class AppController {
 
     func setFormat(_ format: SignFormat, for id: UUID) {
         guard let index = signItems.firstIndex(where: { $0.id == id }) else { return }
+        guard SignFormat.choices(for: signItems[index].url, romanian: settings.usesRomanianCEI).contains(format) else { return }
         signItems[index].format = format
         changed()
     }
@@ -689,11 +696,16 @@ final class AppController {
 
     /// A dedicated signature PIN or a SafeNet client login authorizes one signature.
     var needsSingleDocument: Bool {
-        !usesPhone && preview == nil && certificate?.requiresSingleDocument == true && signItems.count > 1
+        !usesPhone && preview == nil && (settings.usesRomanianCEI || certificate?.requiresSingleDocument == true) && signItems.count > 1
     }
 
     var canSign: Bool {
         guard !signItems.isEmpty, !needsSingleDocument, !isSigning, !bridgeSigning, !identityCards.busy else { return false }
+        if settings.usesRomanianCEI {
+            return certificate?.country == .romania && status.canSign && signItems.allSatisfy {
+                $0.format == .padesB && $0.url.pathExtension.lowercased() == "pdf"
+            }
+        }
         return usesPhone ? phonePanel.canSign : preview == nil && status.canSign
     }
 
@@ -774,7 +786,7 @@ final class AppController {
                             self.setStoredPIN(true, certID: credentialID)
                             self.identityCards.rememberToken(cert)
                         }
-                        if case .success = result, !cert.isUSBToken { self.identityCards.register(cert.sha1Hex) }
+                        if case .success = result, cert.country == .moldova, !cert.isUSBToken { self.identityCards.register(cert.sha1Hex) }
                         self.itemFinished(item, result, describe: Self.describe)
                     }
                 })
@@ -827,12 +839,12 @@ final class AppController {
             case CardError.wrongPIN(let remaining):
                 if !cert.isUSBToken {
                     lastAttemptsLeft = remaining
-                    setStoredPIN(false, certID: certID)
+                    if cert.country == .moldova { setStoredPIN(false, certID: certID) }
                 } else if let account = cert.linuxPINCredentialID {
                     tokenAttemptsLeft[account] = remaining
                 }
             case CardError.pinBlocked:
-                if !cert.isUSBToken { setStoredPIN(false, certID: certID) }
+                if !cert.isUSBToken && cert.country == .moldova { setStoredPIN(false, certID: certID) }
             case CardError.apduError(0x6985):
                 // card stuck: a re-insert gives it a new generation and a fresh read
                 if let index = cards.firstIndex(where: { $0.certificate?.sha1Hex == certID }) {
@@ -887,7 +899,7 @@ final class AppController {
         #if MOLDSIGN_DEMO
         if phonePreview != nil { return true }
         #endif
-        return !isDemo
+        return !isDemo && !settings.usesRomanianCEI
     }
 
     /// Footer of the Sign page: the reader's light, or the phone's while it holds the card.
@@ -901,7 +913,7 @@ final class AppController {
 
     /// "Card reader" or "Phone" on the Sign page; remembered for the next start.
     func setSigningSource(phone usePhone: Bool, remember: Bool = true) {
-        guard !isDemo, !isSigning, usePhone != usesPhone else { return }
+        guard !isDemo, !isSigning, usePhone != usesPhone, !usePhone || !settings.usesRomanianCEI else { return }
         authorization.cancel()
         usesPhone = usePhone
         if remember { preferences.update { $0.signWithPhone = usePhone } }
@@ -1161,7 +1173,7 @@ final class AppController {
     }
 
     var pinChangeTarget: PINChangeTarget? {
-        guard !stopped, !usesPhone, let card = selectedCard, !card.reader.isEmpty,
+        guard !stopped, !usesPhone, !settings.usesRomanianCEI, let card = selectedCard, !card.reader.isEmpty,
               let cert = card.certificate, !cert.der.isEmpty else { return nil }
         if card.isUSBToken { return tokenPINChangeTarget(card, cert) }
         return PINChangeTarget(insertion: card.key, certificateDER: cert.der)
@@ -1940,6 +1952,36 @@ final class AppController {
         preferences.update { $0.browserStampsEnabled = on }; changed()
     }
 
+    var canChangeCountry: Bool {
+        !isDemo && !isSigning && !bridgeSigning && !identityCards.busy && !stopped
+    }
+
+    func setCardCountry(enabled: Bool, country: String) {
+        guard canChangeCountry, country == "MD" || country == "RO" else { return }
+        let previous = settings.usesRomanianCEI
+        preferences.update {
+            $0.romanianIDEnabled = enabled
+            $0.cardCountry = enabled ? country : "MD"
+        }
+        guard previous != settings.usesRomanianCEI else { return changed() }
+        let romanian = settings.usesRomanianCEI
+        stopBridge()
+        service.selectedEIDCountry = romanian ? .romania : .moldova
+        preview = nil
+        lastReaderAccount = nil
+        manualInsertions = nil
+        lastAttemptsLeft = nil
+        lastError = nil
+        setSigningSource(phone: !romanian && settings.signWithPhone, remember: false)
+        for index in signItems.indices {
+            signItems[index].format = romanian ? .padesB : .automatic(for: signItems[index].url)
+            signItems[index].stamp = nil
+        }
+        readers.rereadCards()
+        if !romanian && settings.bridgeEnabled { startBridge() }
+        changed()
+    }
+
     private func applyTokenSettings() {
         service.nativeTokensEnabled = settings.nativeTokensEnabled
         service.experimentalTokens = settings.experimentalTokensEnabled
@@ -2149,7 +2191,7 @@ final class AppController {
     }
 
     private func startBridge() {
-        guard !isDemo else { return }
+        guard !isDemo, !settings.usesRomanianCEI else { return }
         bridge.allowsLegacyDesktopClient = settings.legacyDesktopClientEnabled
         bridge.onStateChange = { [weak self] in self?.bridgeStateChanged() }
         if !watchesNetwork {
@@ -2270,7 +2312,7 @@ final class AppController {
 
     /// `certID`: the card the page picked (nil → the selected card, the one the bridge signed with).
     private func forgetRejectedPIN(remaining: Int?, certID: String?) {
-        if let certID = certID ?? certificate?.sha1Hex {
+        if !settings.usesRomanianCEI, let certID = certID ?? certificate?.sha1Hex {
             vault.delete(certID: certID)
             setStoredPIN(false, certID: certID)
         }

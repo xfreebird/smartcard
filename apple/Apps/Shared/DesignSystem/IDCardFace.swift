@@ -88,7 +88,7 @@ struct IDCardFace: View {
             let w = geo.size.width, h = geo.size.height
             ZStack(alignment: .topLeading) {
                 paper
-                heading("REPUBLICA MOLDOVA", "REPUBLIC OF MOLDOVA", color: Self.navy, w: w)
+                countryHeading(w: w)
                     .frame(width: w * 0.32, alignment: .leading)
                     .offset(x: w * 0.045, y: h * 0.055)
                 heading("CARTE DE IDENTITATE", "IDENTITY CARD", color: Self.burgundy, w: w)
@@ -113,7 +113,7 @@ struct IDCardFace: View {
         let h = w / Self.ratio
         return VStack(alignment: .leading, spacing: 0) {
             HStack(spacing: w * 0.10) {
-                heading("REPUBLICA MOLDOVA", "REPUBLIC OF MOLDOVA", color: Self.navy, w: w)
+                countryHeading(w: w)
                     .frame(width: w * 0.32, alignment: .leading)
                 heading("CARTE DE IDENTITATE", "IDENTITY CARD", color: Self.burgundy, w: w)
                     .frame(width: w * 0.36, alignment: .leading)
@@ -157,6 +157,11 @@ struct IDCardFace: View {
     }
 
     // MARK: Text
+
+    private func countryHeading(w: CGFloat) -> some View {
+        heading(card.isRomanian ? "ROMÂNIA" : "REPUBLICA MOLDOVA",
+                card.isRomanian ? "ROMANIA" : "REPUBLIC OF MOLDOVA", color: Self.navy, w: w)
+    }
 
     private func heading(_ first: String, _ second: String, color: Color, w: CGFloat) -> some View {
         VStack(alignment: .leading, spacing: w * 0.004) {

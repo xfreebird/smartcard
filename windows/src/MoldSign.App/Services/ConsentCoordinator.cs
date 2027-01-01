@@ -76,7 +76,7 @@ public sealed class ConsentCoordinator(DispatcherQueue ui, IPinVault pins, AppSe
         var native = TokenPinIdentity.FromCertificate(request.Certificate, request.UsesMpassSac);
         if (nativeApproval is { IsCurrent: false }) return ConsentResult.Cancelled;
         var account = native?.Account ?? request.Certificate.Sha1;
-        var canRemember = !request.Certificate.IsUsbToken || native is not null;
+        var canRemember = !request.Certificate.IsRomanianCEI && (!request.Certificate.IsUsbToken || native is not null);
         if (canRemember && settings.RememberPin && (native is null || tokenPins.CanLoad(request.Certificate, request.UsesMpassSac)) && pins.Contains(account))
         {
             // Windows Hello is owned by the main window, so bring it forward (above the browser) for the prompt.

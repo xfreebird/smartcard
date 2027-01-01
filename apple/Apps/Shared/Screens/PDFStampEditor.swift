@@ -13,6 +13,7 @@ struct PDFStampEditor: View {
     private let source: Source
     let initial: PDFStampPlacement?
     let holder: String
+    let country: CardCountry
     var onCancel: (() -> Void)? = nil
     var requester: String? = nil
     var onBatch: ((PDFStampPlacement?) -> Void)? = nil
@@ -35,10 +36,12 @@ struct PDFStampEditor: View {
     @State private var showsLook = false
 
     init(url: URL, initial: PDFStampPlacement?, holder: String, save: @escaping (PDFStampPlacement?) -> Void,
-         onCancel: (() -> Void)? = nil, requester: String? = nil, onBatch: ((PDFStampPlacement?) -> Void)? = nil) {
+         onCancel: (() -> Void)? = nil, requester: String? = nil, onBatch: ((PDFStampPlacement?) -> Void)? = nil,
+         country: CardCountry = .moldova) {
         source = .file(url, save: save)
         self.initial = initial
         self.holder = holder
+        self.country = country
         self.onCancel = onCancel
         self.requester = requester
         self.onBatch = onBatch
@@ -54,6 +57,7 @@ struct PDFStampEditor: View {
         source = .review(reviewData, filename: filename, changed: onReviewChange)
         self.initial = initial
         self.holder = holder
+        self.country = .moldova
         _enabled = State(initialValue: stampEnabled)
         _editing = State(initialValue: StampEditing(initial))
     }
@@ -138,7 +142,7 @@ struct PDFStampEditor: View {
         var value: PDFStampPlacement?
         if enabled {
             let stamp = editing.saved(listed: listsPages ? chosenPages : nil)
-            StampPreferences.remember(stamp)
+            if country == .moldova { StampPreferences.remember(stamp) }
             value = stamp
         }
         save(value)
@@ -314,6 +318,11 @@ struct PDFStampEditor: View {
                 placement = fresh
             }
             placement.language = editorLanguage
+            placement.country = country
+            if country == .romania {
+                if placement.emblem == .coatOfArms { placement.emblem = .none }
+                placement.reason = (placement.reason ?? .standard).forCountry(.romania, language: editorLanguage)
+            }
             visiblePage = placement.page
             enabled = true
             let scoped = url.startAccessingSecurityScopedResource()
@@ -508,7 +517,8 @@ struct PDFStampEditor: View {
                     Text(moveHint)
                 }
                 Section {
-                    SignatureReasonPicker(reason: Binding(get: { placement.reason ?? .standard }, set: { placement.reason = $0 }))
+                    SignatureReasonPicker(reason: Binding(get: { (placement.reason ?? .standard).forCountry(country, language: editorLanguage) },
+                                                          set: { placement.reason = $0.forCountry(country, language: editorLanguage) }))
                     // Only local, in-memory choices. No file picker, saved-image edits or preference writes.
                     Picker(L10n.text(.stamp_picture), selection: Binding(get: {
                         switch placement.emblem {
@@ -521,7 +531,7 @@ struct PDFStampEditor: View {
                         else if value == 1 { placement.emblem = .none }
                         else if let initial { placement.emblem = initial.emblem }
                     })) {
-                        Text(L10n.text(.stamp_picture_arms)).tag(0)
+                        if country == .moldova { Text(L10n.text(.stamp_picture_arms)).tag(0) }
                         Text(L10n.text(.stamp_picture_none)).tag(1)
                         if let initial, initial.emblem != .coatOfArms && initial.emblem != .none {
                             Text(L10n.text(.stamp_picture_file)).tag(2)
@@ -656,14 +666,14 @@ struct PDFStampEditor: View {
         GeometryReader { geometry in
             let scale = geometry.size.width / 240
             let vertical = geometry.size.height / 96
-            let lines = placement.language.lines(holder: holder, date: Date())
+            let lines = placement.language.lines(holder: holder, date: Date(), country: placement.country)
             ZStack(alignment: .topLeading) {
                 Rectangle().stroke(.gray.opacity(0.65), lineWidth: 0.5 * scale)
                     .frame(width: 174 * scale, height: 21 * vertical)
                     .offset(x: 0.5 * scale, y: 65 * vertical)
-                ForEach(0..<6, id: \.self) { index in
+                ForEach(lines.indices, id: \.self) { index in
                     Text(verbatim: lines[index])
-                        .font(.custom("TimesNewRomanPSMT", size: (index == 5 ? 7 : 13) * scale))
+                        .font(.custom("TimesNewRomanPSMT", size: (index == lines.count - 1 ? 7 : 13) * scale))
                         .foregroundStyle(.black).lineLimit(1).minimumScaleFactor(0.01)
                         .frame(width: (index == 4 ? 164 : 228) * scale, alignment: .leading)
                         .offset(x: (index == 4 ? 5 : 0) * scale, y: [2, 17, 32, 47, 68, 87][index] * vertical)

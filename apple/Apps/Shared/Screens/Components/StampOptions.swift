@@ -331,7 +331,7 @@ enum StampPreview {
         case .svg(let data): picture = "svg\(data.count)-\(data.hashValue)"
         }
         return [placement.reason?.storedValue ?? "", picture, placement.showsAppName ? "1" : "0",
-                placement.language.rawValue, holder].joined(separator: "|")
+                placement.language.rawValue, placement.country.rawValue, holder].joined(separator: "|")
     }
 
     /// A bitmap may cross threads; the image view is made from it on the main one.

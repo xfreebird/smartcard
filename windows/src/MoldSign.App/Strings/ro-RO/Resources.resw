@@ -931,4 +931,12 @@ eSemnBun</value></data>
   <data name="results_documents" xml:space="preserve"><value>Vezi în Documente</value></data>
   <data name="phone_windows7_note" xml:space="preserve"><value>Pe Windows 7, adaptoarele Bluetooth obișnuite nu pot conecta telefonul. Este nevoie de un BLED112 sau de un adaptor cu cip Broadcom și programul Broadcom pentru Bluetooth LE. Opțiune experimentală: cititorul de carduri și tokenul USB sunt mai simple.</value></data>
   <data name="phone_windows8_note" xml:space="preserve"><value>Pe Windows 8 și 8.1, asociază mai întâi telefonul în setările Bluetooth din Windows. Adaptorul trebuie să accepte Bluetooth Low Energy (4.0 sau mai nou). Dacă telefonul nu apare, folosește un cititor de carduri sau un token USB.</value></data>
+  <data name="ro_feature_enabled" xml:space="preserve"><value>Suport CEI România (experimental)</value></data>
+  <data name="card_country" xml:space="preserve"><value>Țara cărții de identitate</value></data>
+  <data name="card_country_md" xml:space="preserve"><value>Republica Moldova (MD)</value></data>
+  <data name="card_country_ro" xml:space="preserve"><value>România (RO)</value></data>
+  <data name="ro_signing_pin" xml:space="preserve"><value>PIN de semnare (6 cifre)</value></data>
+  <data name="ro_pin_hint" xml:space="preserve"><value>Folosește PIN-ul de semnare de 6 cifre, diferit de PIN-ul de autentificare de 4 cifre. PIN-ul nu se salvează în această versiune.</value></data>
+  <data name="ro_pdf_only" xml:space="preserve"><value>Semnează PDF-uri cu CEI prin cititor USB, fără marcă temporală.</value></data>
+  <data name="ro_pdf_baseline" xml:space="preserve"><value>PDF fără marcă temporală</value></data>
 </root>

@@ -31,6 +31,16 @@ public sealed class PadesSigner
     /// </summary>
     public byte[] Sign(byte[] pdf, byte[] certificateDer, Func<byte[], byte[]> signDigestInfo,
                        PdfStampPlacement? placement = null, PdfSignatureReason? reason = null)
+        => SignPdf(pdf, certificateDer, signDigestInfo, placement, reason, false);
+
+#if !LEGACY
+    internal byte[] SignRomanian(byte[] pdf, byte[] certificateDer, Func<byte[], byte[]> signDigest,
+                                 PdfSignatureReason? reason = null)
+        => SignPdf(pdf, certificateDer, signDigest, null, reason, true);
+#endif
+
+    private byte[] SignPdf(byte[] pdf, byte[] certificateDer, Func<byte[], byte[]> signDigestInfo,
+                           PdfStampPlacement? placement, PdfSignatureReason? reason, bool romanian)
     {
         ArgumentNullException.ThrowIfNull(pdf);
         DocumentRegex.CheckLength(pdf.Length);
@@ -48,7 +58,7 @@ public sealed class PadesSigner
         int hexStart;
         try
         {
-            (result, hexStart) = Prepare(pdf, placement, reason ?? PdfSignatureReason.Standard, holder, signingDate);
+            (result, hexStart) = Prepare(pdf, placement, reason ?? PdfSignatureReason.Standard, holder, signingDate, romanian);
         }
         // The readers check what they index; a file that still gets past a check is refused, never half-signed.
         catch (Exception error) when (error is IndexOutOfRangeException or ArgumentOutOfRangeException or OverflowException)
@@ -64,10 +74,12 @@ public sealed class PadesSigner
         hash.TransformFinalBlock([], 0, 0);
         var cms = BuildCms(hash.Hash!, certificateDer, signDigestInfo, signingDate);
 #else
-        using var hash = IncrementalHash.CreateHash(HashAlgorithmName.SHA256);
+        using var hash = IncrementalHash.CreateHash(romanian ? HashAlgorithmName.SHA384 : HashAlgorithmName.SHA256);
         hash.AppendData(result.AsSpan(0, hexStart - 1));
         hash.AppendData(result.AsSpan(hexEnd + 1));
-        var cms = BuildCms(hash.GetHashAndReset(), certificateDer, signDigestInfo, signingDate);
+        var digest = hash.GetHashAndReset();
+        var cms = romanian ? BuildRomanianCms(digest, certificateDer, signDigestInfo, signingDate)
+                           : BuildCms(digest, certificateDer, signDigestInfo, signingDate);
 #endif
         var hex = Convert.ToHexString(cms).ToLowerInvariant();
         if (hex.Length > Reserve) throw Format("CMS too large for placeholder");
@@ -77,7 +89,7 @@ public sealed class PadesSigner
 
     /// <summary>The file with its update appended and /ByteRange filled in; <c>HexStart</c> is the first hex digit of /Contents.</summary>
     private static (byte[] Signed, int HexStart) Prepare(byte[] pdf, PdfStampPlacement? placement, PdfSignatureReason reason,
-                                                        string holder, DateTimeOffset signingDate)
+                                                        string holder, DateTimeOffset signingDate, bool romanian)
     {
         var invariant = CultureInfo.InvariantCulture;
         var document = new PdfStructure(pdf);
@@ -95,13 +107,14 @@ public sealed class PadesSigner
         var update = new PdfIncrement(document);
         long sigNum = update.Allocate(), acroNum = update.Allocate(), fieldNum = update.Allocate();
         var language = placement?.Language ?? PdfStampText.CurrentLanguage;
-        var reasonText = (placement?.Reason ?? reason).Text(language);
+        var reasonText = romanian && reason == PdfSignatureReason.Standard ? "eSemnBun" : (placement?.Reason ?? reason).Text(language);
 
         // --- signature dictionary (ByteRange + Contents use fixed-width placeholders) ---
         // The text the portal accepted, byte for byte; only /Reason can differ, and the standard one does not.
         var date = signingDate.UtcDateTime.ToString("'D:'yyyyMMddHHmmss'Z'", invariant);
         var sigDict = $"<< /Type/Sig /Filter/Adobe.PPKLite /SubFilter/ETSI.CAdES.detached {RangePlaceholder} " +
-            $"{ContentsMarker}{new string('0', Reserve)}> /M({date}) /Reason{PdfValue.TextString(reasonText).Serialized} /Location(Moldova) " +
+            $"{ContentsMarker}{new string('0', Reserve)}> /M({date}) /Reason{PdfValue.TextString(reasonText).Serialized} " +
+            (romanian ? "" : "/Location(Moldova) ") +
             "/ContactInfo() /Prop_Build<</App<</Name/>>>> >>";
 
         // --- form: a new one, or the existing one with our field appended (counter-signature) ---
@@ -249,12 +262,7 @@ public sealed class PadesSigner
     internal byte[] BuildCms(byte[] contentDigest, byte[] certificateDer, Func<byte[], byte[]> signer, DateTimeOffset? signingDate = null)
     {
         var (issuer, serial) = SigningAsn.IssuerSerial(certificateDer);
-        var attrs = SigningAsn.Set(
-            SigningAsn.Attribute("1.2.840.113549.1.9.3", SigningAsn.Oid(SigningAsn.DataOid)),
-            SigningAsn.Attribute("1.2.840.113549.1.9.5", SigningAsn.Encode(w => w.WriteUtcTime(signingDate ?? DateTimeOffset.UtcNow))),
-            SigningAsn.Attribute("1.2.840.113549.1.9.4", SigningAsn.Octet(contentDigest)),
-            SigningAsn.Attribute("1.2.840.113549.1.9.16.2.47",
-                SigningAsn.Sequence(SigningAsn.Sequence(SigningAsn.Sequence(SigningAsn.Octet(SHA256.HashData(certificateDer)))))));
+        var attrs = SignedAttributes(contentDigest, certificateDer, signingDate);
         var signature = signer(DigestInfo.Sha256(attrs));
         using var certificate = SigningAsn.Certificate(certificateDer);
         using var rsa = certificate.GetRSAPublicKey();
@@ -273,6 +281,37 @@ public sealed class PadesSigner
                 SigningAsn.Set(SigningAsn.Algorithm(SigningAsn.Sha256Oid)), SigningAsn.Sequence(SigningAsn.Oid(SigningAsn.DataOid)),
                 certificates, SigningAsn.Set(info))));
     }
+
+    private static byte[] SignedAttributes(byte[] contentDigest, byte[] certificateDer, DateTimeOffset? signingDate) =>
+        SigningAsn.Set(
+            SigningAsn.Attribute("1.2.840.113549.1.9.3", SigningAsn.Oid(SigningAsn.DataOid)),
+            SigningAsn.Attribute("1.2.840.113549.1.9.5", SigningAsn.Encode(w => w.WriteUtcTime(signingDate ?? DateTimeOffset.UtcNow))),
+            SigningAsn.Attribute("1.2.840.113549.1.9.4", SigningAsn.Octet(contentDigest)),
+            SigningAsn.Attribute("1.2.840.113549.1.9.16.2.47",
+                SigningAsn.Sequence(SigningAsn.Sequence(SigningAsn.Sequence(SigningAsn.Octet(SHA256.HashData(certificateDer)))))));
+#if !LEGACY
+    private static byte[] BuildRomanianCms(byte[] contentDigest, byte[] certificateDer,
+                                          Func<byte[], byte[]> signer, DateTimeOffset signingDate)
+    {
+        var (issuer, serial) = SigningAsn.IssuerSerial(certificateDer);
+        var attrs = SignedAttributes(contentDigest, certificateDer, signingDate);
+        var digest = SHA384.HashData(attrs);
+        var signature = signer(digest);
+        using var certificate = SigningAsn.Certificate(certificateDer);
+        using var key = certificate.GetECDsaPublicKey();
+        if (key?.ExportParameters(false).Curve.Oid.Value != "1.3.132.0.34" ||
+            !key.VerifyHash(digest, signature, DSASignatureFormat.Rfc3279DerSequence))
+            throw Format("The card signature does not match the signing certificate");
+        var algorithm = SigningAsn.Sequence(SigningAsn.Oid("2.16.840.1.101.3.4.2.2"));
+        var info = SigningAsn.Sequence(SigningAsn.Integer(1), SigningAsn.Sequence(issuer, serial),
+            algorithm, SigningAsn.Retag(attrs, 0xa0),
+            SigningAsn.Sequence(SigningAsn.Oid("1.2.840.10045.4.3.3")), SigningAsn.Octet(signature));
+        return SigningAsn.Sequence(SigningAsn.Oid(SigningAsn.SignedDataOid),
+            SigningAsn.Context(0, SigningAsn.Sequence(SigningAsn.Integer(1),
+                SigningAsn.Set(algorithm), SigningAsn.Sequence(SigningAsn.Oid(SigningAsn.DataOid)),
+                SigningAsn.Context(0, certificateDer), SigningAsn.Set(info))));
+    }
+#endif
 
     private static CardException Format(string message) => new(CardErrorKind.Format, message);
 }

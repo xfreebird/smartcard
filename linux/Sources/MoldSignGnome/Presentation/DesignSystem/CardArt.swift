@@ -113,6 +113,7 @@ enum CardArt {
         var documentExpiry: String?
         var reservesDetails = false
         var carousel = false
+        var isRomanian = false
         var token: USBToken?
         var tokenHolder: String?
         var tokenCertificateCount = 0
@@ -187,20 +188,20 @@ enum CardArt {
         cairo_set_line_width(cr, 1)
         cairo_stroke(cr)
 
-        drawHeader(cr, W: W, H: H, font: font)
+        drawHeader(cr, W: W, H: H, romanian: face.isRomanian, font: font)
         drawPortrait(cr, W: W, H: H)
         drawFields(cr, W: W, H: H, face: face, font: font)
         drawStatus(cr, W: W, H: H, face: face, font: font)
     }
 
-    /// "REPUBLICA MOLDOVA / REPUBLIC OF MOLDOVA" · neutral shield · "CARTE DE IDENTITATE / IDENTITY CARD" · chip.
-    private static func drawHeader(_ cr: OpaquePointer, W: Double, H: Double, font: OpaquePointer?) {
+    /// Country and document headings, neutral shield and chip.
+    private static func drawHeader(_ cr: OpaquePointer, W: Double, H: Double, romanian: Bool, font: OpaquePointer?) {
         let chipW = 0.10 * W, chipH = 0.075 * W
         let chipX = W * 0.85
         drawChip(cr, x: chipX, y: (H - chipH) / 2, width: chipW, height: chipH)
 
         // fit both headings and the shield between the left margin and the chip (system fonts differ in width)
-        let left = (big: "REPUBLICA MOLDOVA", small: "REPUBLIC OF MOLDOVA")
+        let left = romanian ? (big: "ROMÂNIA", small: "ROMANIA") : (big: "REPUBLICA MOLDOVA", small: "REPUBLIC OF MOLDOVA")
         let right = (big: "CARTE DE IDENTITATE", small: "IDENTITY CARD")
         var big = 0.036 * W, small = 0.026 * W
         let spacing = 0.06   // letter spacing of the first line, in em

@@ -131,7 +131,7 @@ public sealed partial class SettingsPage : Page
         BrowserAdvanced.Header = Loc.Get("SignAdvanced/Header");
         AboutCategoryLabel.Text = Loc.Get("about_app_title");
         // WinUI's built-in state text follows the OS resources, which may differ from the app language.
-        foreach (var toggle in new[] { DemoModeToggle, StartAtLoginToggle, ShowWindowAtLaunchToggle, ToastsToggle,
+        foreach (var toggle in new[] { RomanianIdToggle, DemoModeToggle, StartAtLoginToggle, ShowWindowAtLaunchToggle, ToastsToggle,
             OpenOnInsertionToggle, OpenOnReaderInsertionToggle, RememberPinToggle,
             BridgeToggle, LegacyClientToggle, NativeTokensToggle, SafeNetClientToggle, MpassSacToggle,
             CryptoMateClientToggle, DiagnosticLogToggle })
@@ -142,6 +142,12 @@ public sealed partial class SettingsPage : Page
         ShowCategory(null);
         Microsoft.UI.Xaml.Automation.AutomationProperties.SetName(SettingsBack, Loc.Get("SettingsPageTitle/Text"));
         var settings = App.Current.Services.Settings;
+        RomanianIdToggle.Header = Loc.Get("ro_feature_enabled");
+        CardCountryPicker.Header = Loc.Get("card_country");
+        ((ComboBoxItem)CardCountryPicker.Items[0]).Content = Loc.Get("card_country_md");
+        ((ComboBoxItem)CardCountryPicker.Items[1]).Content = Loc.Get("card_country_ro");
+        RomanianScope.Text = Loc.Get("ro_pdf_only");
+        RefreshCardCountry();
         DemoModeToggle.Header = Loc.Get("demo_mode_title");
         DemoModeToggle.IsOn = App.Current.Services.IsDemo;
         DemoModeToggle.IsEnabled = DemoMode.PreviewScenario is null;
@@ -257,6 +263,38 @@ public sealed partial class SettingsPage : Page
         MpassSacToggle.IsEnabled = enabled;
         MpassSacToggle.IsOn = settings.NativeSafeNetMpass;
         CryptoMateClientToggle.IsOn = enabled && settings.CryptoMateClientEnabled;
+    }
+
+    private bool _changingCountry;
+
+    private void RefreshCardCountry()
+    {
+        var services = App.Current.Services;
+        var settings = services.Settings;
+        RomanianIdToggle.IsEnabled = CardCountryPicker.IsEnabled = !services.IsDemo && !services.IsOperationActive;
+        RomanianIdToggle.IsOn = settings.RomanianIdEnabled;
+        CardCountryPicker.Visibility = settings.RomanianIdEnabled ? Visibility.Visible : Visibility.Collapsed;
+        CardCountryPicker.SelectedIndex = settings.UsesRomanianCEI ? 1 : 0;
+        RomanianScope.Visibility = settings.UsesRomanianCEI ? Visibility.Visible : Visibility.Collapsed;
+        BridgeToggle.IsEnabled = !settings.UsesRomanianCEI;
+        CardDetailsButton.IsEnabled = !settings.UsesRomanianCEI;
+        PhoneSettingsButton.IsEnabled = !settings.UsesRomanianCEI;
+    }
+
+    private async void OnCardCountryChanged(object sender, RoutedEventArgs e)
+    {
+        if (_loadingPreferences || _changingCountry) return;
+        _changingCountry = true;
+        RomanianIdToggle.IsEnabled = CardCountryPicker.IsEnabled = false;
+        try
+        {
+            await App.Current.Services.SetCardCountryAsync(RomanianIdToggle.IsOn, CardCountryPicker.SelectedIndex == 1 ? "RO" : "MD");
+        }
+        finally
+        {
+            RefreshCardCountry();
+            _changingCountry = false;
+        }
     }
 
     private void OnNativeTokensToggled(object sender, RoutedEventArgs e)

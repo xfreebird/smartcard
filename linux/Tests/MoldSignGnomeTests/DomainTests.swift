@@ -4,6 +4,23 @@ import MoldSignKit
 @testable import MoldSignGnome
 
 final class DomainTests: GnomeTestCase {
+    func testRomanianCEISettingsAndSigningPIN() throws {
+        let decoder = JSONDecoder()
+        let legacy = try decoder.decode(AppSettings.self, from: Data("{}".utf8))
+        XCTAssertFalse(legacy.usesRomanianCEI)
+        let disabled = try decoder.decode(AppSettings.self, from: Data(#"{"cardCountry":"RO"}"#.utf8))
+        XCTAssertEqual(disabled.cardCountry, "MD")
+        let settings = try decoder.decode(AppSettings.self, from: Data(#"{"romanianIDEnabled":true,"cardCountry":"RO"}"#.utf8))
+        XCTAssertTrue(settings.usesRomanianCEI)
+        XCTAssertEqual(try decoder.decode(AppSettings.self, from: JSONEncoder().encode(settings)), settings)
+        let request = PinRequest(holder: "Example", purpose: "contract.pdf", attemptsLeft: nil,
+                                 canRemember: false, vaultProblem: nil, tokenPIN: .romanianSigning)
+        XCTAssertTrue(request.accepts("012345"))
+        XCTAssertFalse(request.accepts("1234"))
+        XCTAssertFalse(request.accepts("1234567"))
+        XCTAssertFalse(request.accepts("12345A"))
+        XCTAssertFalse(PinRequest.TokenPIN.romanianSigning.supportsSavedPIN)
+    }
     override func setUp() { L10n.language = "en" }
     override func tearDown() { L10n.language = nil }
 

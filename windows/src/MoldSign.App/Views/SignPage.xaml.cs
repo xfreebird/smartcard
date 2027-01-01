@@ -154,7 +154,8 @@ public sealed partial class SignPage : Page
     private void RefreshReaderCards()
     {
         var connected = State.WalletItems.Select(item => item.Card).OfType<WalletCard>().ToArray();
-        var saved = Services.IsDemo ? DemoMode.SavedFaces : Services.Cards.RegisteredCertificates();
+        IEnumerable<CertificateSummary> saved = Services.Signing.RomanianCEIEnabled
+            ? [] : Services.IsDemo ? DemoMode.SavedFaces : Services.Cards.RegisteredCertificates();
         var choice = _carousel.Choice;
         // Respect a deliberate switch elsewhere (e.g. the tray) while the old card is still inserted.
         if (_carousel.Selected?.Connected is { } old && old.Reader == _lastSelectedReader &&
@@ -206,7 +207,7 @@ public sealed partial class SignPage : Page
             return menu;
         }
         // A token has its own menu, on its face.
-        if (certificate is null || certificate.IsUsbToken) return null;
+        if (certificate is null || certificate.IsUsbToken || certificate.IsRomanianCEI) return null;
         bool Current() => !UsePhone && !ShowingSaved && !State.IsBusy && ReferenceEquals(selected, State.SelectedCard) &&
             State.Certificate is { } live && live.Der.AsSpan().SequenceEqual(certificate.Der) &&
             live.UsesSignaturePin == certificate.UsesSignaturePin;
@@ -334,7 +335,7 @@ public sealed partial class SignPage : Page
         var showReader = ReaderPanel.Visibility == Visibility.Collapsed;
         ReaderPanel.Visibility = phone || !Choosing ? Visibility.Collapsed : Visibility.Visible;
         PhoneCard.Visibility = phone && Choosing ? Visibility.Visible : Visibility.Collapsed;
-        SourceBar.Visibility = Services.IsDemo || !Choosing ? Visibility.Collapsed : Visibility.Visible;
+        SourceBar.Visibility = Services.IsDemo || !Choosing || Services.Signing.RomanianCEIEnabled ? Visibility.Collapsed : Visibility.Visible;
         ReaderStatus.Visibility = phone || ShowingSaved ? Visibility.Collapsed : Visibility.Visible;
         PhoneStatus.Visibility = phone && !State.IsBusy ? Visibility.Visible : Visibility.Collapsed;
         SourceBar.IsEnabled = !State.IsBusy;
@@ -562,7 +563,11 @@ public sealed partial class SignPage : Page
     private void UpdateSignButton()
     {
         var signer = UsePhone ? (PhoneState.CanSign ? PhoneState.Certificate?.Der : null) : ShowingSaved ? null : State.Certificate?.Der;
-        foreach (var row in Files) row.Signer = signer;
+        foreach (var row in Files)
+        {
+            row.SetCountry(Services.Signing.RomanianCEIEnabled);
+            row.Signer = signer;
+        }
         if (UsePhone && State.IsBusy && _phonePreview is null)
         {
             SignButton.IsEnabled = true;
@@ -570,7 +575,8 @@ public sealed partial class SignPage : Page
             SignButton.Content = Loc.Get("Action_Cancel");
             return;
         }
-        var enabled = Files.Count > 0 && CanSignNow;
+        var enabled = Files.Count > 0 && CanSignNow &&
+            (!Services.Signing.RomanianCEIEnabled || Files.All(row => SignatureFormats.IsPdf(row.Path)));
         SignButton.IsEnabled = enabled;
         SignButton.Style = WindowHelpers.ButtonStyle(accent: enabled);
         SignButton.Content = Files.Count switch

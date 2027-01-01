@@ -931,4 +931,12 @@ eSemnBun</value></data>
   <data name="results_documents" xml:space="preserve"><value>View in Documents</value></data>
   <data name="phone_windows7_note" xml:space="preserve"><value>On Windows 7, ordinary Bluetooth adapters cannot connect the phone. You need a BLED112, or an adapter with a Broadcom chip and Broadcom’s Bluetooth LE software. This option is experimental: a card reader or USB token is simpler.</value></data>
   <data name="phone_windows8_note" xml:space="preserve"><value>On Windows 8 and 8.1, first pair the phone in the Windows Bluetooth settings. The adapter must support Bluetooth Low Energy (4.0 or later). If the phone does not appear, use a card reader or USB token.</value></data>
+  <data name="ro_feature_enabled" xml:space="preserve"><value>Romanian eID support (experimental)</value></data>
+  <data name="card_country" xml:space="preserve"><value>Card country</value></data>
+  <data name="card_country_md" xml:space="preserve"><value>Moldova (MD)</value></data>
+  <data name="card_country_ro" xml:space="preserve"><value>Romania (RO)</value></data>
+  <data name="ro_signing_pin" xml:space="preserve"><value>Signing PIN (6 digits)</value></data>
+  <data name="ro_pin_hint" xml:space="preserve"><value>Use the six-digit signing PIN, which differs from the four-digit authentication PIN. This version does not save the PIN.</value></data>
+  <data name="ro_pdf_only" xml:space="preserve"><value>Sign PDFs with a CEI and USB reader, without a timestamp.</value></data>
+  <data name="ro_pdf_baseline" xml:space="preserve"><value>PDF without timestamp</value></data>
 </root>

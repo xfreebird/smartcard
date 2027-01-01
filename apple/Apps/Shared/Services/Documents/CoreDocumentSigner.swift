@@ -7,6 +7,7 @@ struct CoreDocumentSigner: DocumentSigning {
     func sign(_ item: SignItem, pin: String, reader: String, expectedCertificate: SigningService.CertificateSummary?,
               progress: @escaping @Sendable (SigningService.Step) -> Void) async throws -> URL {
         guard let expectedCertificate else { throw CardError.cardChanged }
+        guard item.format != .padesB else { throw RomanianCEIError.unavailable }
         let scoped = item.url.startAccessingSecurityScopedResource()
         defer { if scoped { item.url.stopAccessingSecurityScopedResource() } }
         try Task.checkCancellation()
@@ -35,7 +36,7 @@ struct CoreDocumentSigner: DocumentSigning {
     }
 
     static func outputURL(for input: URL, format: SignFormat) -> URL {
-        let ext = format == .padesT ? "pdf" : "xml"
+        let ext = format.xades == nil ? "pdf" : "xml"
         #if os(macOS) && !APP_STORE
         return SigningService.outputURL(for: input, pathExtension: ext)
         #else

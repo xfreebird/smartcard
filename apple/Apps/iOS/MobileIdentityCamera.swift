@@ -2,6 +2,7 @@
 @preconcurrency import AVFoundation
 import CoreImage
 import SwiftUI
+import MoldSignKit
 
 /// One explicit, video-only session. The camera never writes a file or initiates a chip read.
 struct MobileIdentityCamera: View {
@@ -105,6 +106,7 @@ struct MobileIdentityCamera: View {
         guard !closed, phase == .active else { return }
         switch event {
         case .matched(let fields): finish(fields)
+        case .can: return
         case .mismatch: message = .mobile_entry_mismatch
         case .unavailable:
             captureID = nil
@@ -119,8 +121,10 @@ struct MobileIdentityCamera: View {
     }
 }
 
-private struct CardPreview: UIViewRepresentable {
+struct CardPreview: UIViewRepresentable {
     let expectedHolderID: String?
+    var scanCAN = false
+    var torch = false
     let update: @MainActor @Sendable (CardStream.Event) -> Void
 
     final class Preview: UIView {
@@ -130,7 +134,7 @@ private struct CardPreview: UIViewRepresentable {
     }
 
     func makeCoordinator() -> CardStream {
-        CardStream(expectedHolderID: expectedHolderID) { @MainActor @Sendable event in update(event) }
+        CardStream(expectedHolderID: expectedHolderID, scanCAN: scanCAN) { @MainActor @Sendable event in update(event) }
     }
 
     func makeUIView(context: Context) -> Preview {
@@ -164,7 +168,9 @@ private struct CardPreview: UIViewRepresentable {
         return view
     }
 
-    func updateUIView(_ view: Preview, context: Context) {}
+    func updateUIView(_ view: Preview, context: Context) {
+        if scanCAN { context.coordinator.setTorch(torch) }
+    }
 
     static func dismantleUIView(_ view: Preview, coordinator: CardStream) {
         view.observation?.invalidate()
@@ -176,14 +182,17 @@ private struct CardPreview: UIViewRepresentable {
 
 /// All session changes and mutable recognition state live on the delegate queue.
 /// Vision receives at most one bounded crop, with late frames discarded at the source.
-private final class CardStream: NSObject, AVCaptureVideoDataOutputSampleBufferDelegate, @unchecked Sendable {
-    enum Event: Sendable { case matched(IdentityDocumentScan.Fields), mismatch, unavailable }
+final class CardStream: NSObject, AVCaptureVideoDataOutputSampleBufferDelegate, @unchecked Sendable {
+    enum Event: Sendable { case matched(IdentityDocumentScan.Fields), can(String, CGImage), mismatch, unavailable }
     static let ratio: CGFloat = 1.586
     let session = AVCaptureSession()
     private let queue = DispatchQueue(label: "md.esemnbun.identity.camera", qos: .userInitiated)
     private let output = AVCaptureVideoDataOutput()
     private let context = CIContext(options: [.cacheIntermediates: false])
     private let expectedHolderID: String?
+    private let scanCAN: Bool
+    private var previousCAN: String?
+    private var device: AVCaptureDevice?
     private let update: @MainActor @Sendable (Event) -> Void
     private var stopped = false
     private var angle: CGFloat?
@@ -191,14 +200,16 @@ private final class CardStream: NSObject, AVCaptureVideoDataOutputSampleBufferDe
     private var earliest = ContinuousClock.now
     private var scan: Task<Void, Never>?
 
-    init(expectedHolderID: String?, update: @escaping @MainActor @Sendable (Event) -> Void) {
+    init(expectedHolderID: String?, scanCAN: Bool, update: @escaping @MainActor @Sendable (Event) -> Void) {
         self.expectedHolderID = expectedHolderID
+        self.scanCAN = scanCAN
         self.update = update
     }
 
     func start(_ device: AVCaptureDevice, ready: @escaping @MainActor @Sendable () -> Void) {
         queue.async { [self] in
             guard !stopped else { return }
+            self.device = device
             guard let input = try? AVCaptureDeviceInput(device: device),
                   session.canAddInput(input) else { finish(.unavailable); return }
             session.beginConfiguration()
@@ -225,6 +236,7 @@ private final class CardStream: NSObject, AVCaptureVideoDataOutputSampleBufferDe
             guard let connection = output.connection(with: .video), connection.isVideoRotationAngleSupported(angle)
             else { finish(.unavailable); return }
             generation += 1
+            previousCAN = nil
             scan?.cancel()
             connection.videoRotationAngle = angle
             self.angle = angle
@@ -233,6 +245,17 @@ private final class CardStream: NSObject, AVCaptureVideoDataOutputSampleBufferDe
 
     func unavailable() {
         queue.async { [self] in finish(.unavailable) }
+    }
+
+    func setTorch(_ enabled: Bool) {
+        queue.async { [self] in
+            guard !stopped, let device, device.isTorchAvailable else { return }
+            let mode: AVCaptureDevice.TorchMode = enabled ? .on : .off
+            guard device.torchMode != mode, device.isTorchModeSupported(mode),
+                  (try? device.lockForConfiguration()) != nil else { return }
+            defer { device.unlockForConfiguration() }
+            device.torchMode = mode
+        }
     }
 
     func stop() {
@@ -260,10 +283,25 @@ private final class CardStream: NSObject, AVCaptureVideoDataOutputSampleBufferDe
         let bounds = image.extent
         let width = min(bounds.width, bounds.height * Self.ratio)
         let height = width / Self.ratio
-        let rows = CGRect(x: bounds.midX - width / 2, y: bounds.midY - height / 2,
-                          width: width, height: height / 2).integral.intersection(bounds)
+        let rows = CGRect(x: bounds.midX - width * (scanCAN ? 0.4 : 0.5),
+                          y: bounds.midY - height * (scanCAN ? 0.14 : 0.5),
+                          width: width * (scanCAN ? 0.8 : 1),
+                          height: height * (scanCAN ? 0.28 : 0.5)).integral.intersection(bounds)
         guard let crop = context.createCGImage(image, from: rows) else { return }
         let version = generation
+        if scanCAN {
+            scan = Task.detached(priority: .userInitiated) { [weak self] in
+                let code = try? await IdentityDocumentScan.scanCAN(crop)
+                self?.queue.async { [weak self] in
+                    guard let self else { return }
+                    self.scan = nil
+                    guard !self.stopped, self.generation == version else { return }
+                    if let code, code == self.previousCAN { self.finish(.can(code, crop)) }
+                    self.previousCAN = code
+                }
+            }
+            return
+        }
         scan = Task.detached(priority: .userInitiated) { [weak self] in
             let result = try? await IdentityDocumentScan.scanLiveFrame(crop)
             self?.queue.async { [weak self] in

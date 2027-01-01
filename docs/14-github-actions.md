@@ -57,6 +57,13 @@ The generic Release workflow does not build or collect the legacy kit. No CI job
 
 ### Selected native validation
 
+The existing Swift, Apple, Linux and Windows jobs require passing simulated Romanian CEI cases. The
+Swift jobs cover contact and NFC PDF signing, card binding and the HUB authentication key. macOS
+also verifies the TLS renegotiation against an isolated test peer. Apple checks CAN recognition,
+GNOME checks country switching and PIN rules, and Windows checks contact signing, card replacement
+and PIN rejection. `scripts/ci/check_cei_tests.py` checks XCTest output or Windows TRX for each
+required case. Missing or skipped cases fail the job. The Linux fixture uses the OpenSSL executable.
+
 Android CI checks three identity flows with fictional data. The `identity-portrait` suite
 validates portrait conversion, `identity-scan` verifies OCR and both dates, and
 `identity-rotation` keeps manual entry and the detail sheet open after a rotation.

@@ -59,10 +59,13 @@ private struct GeneralSettings: View {
                     Text(L10n.text(.ui_dark)).tag("dark")
                 }
             }
+            Section(L10n.text(.settings_card_reader)) { CardCountrySettings() }
             Section(L10n.text(.ui_documents)) {
                 DocumentDiscoverySettings()
-                LabeledContent(L10n.text(.ui_pdf_format), value: L10n.text(.format_pdf_time))
-                LabeledContent(L10n.text(.ui_other_files), value: L10n.text(.ui_xades_t_detached))
+                LabeledContent(L10n.text(.ui_pdf_format), value: L10n.text(model.cardCountry == .romania ? .format_pdf_baseline : .format_pdf_time))
+                if model.cardCountry == .moldova {
+                    LabeledContent(L10n.text(.ui_other_files), value: L10n.text(.ui_xades_t_detached))
+                }
                 LabeledContent(L10n.text(.ui_saving), value: L10n.text(AppDistribution.writesBesideInput
                     ? .ui_beside_the_original_semnat_without_overwriting : .store_output_location))
                 #if APP_STORE

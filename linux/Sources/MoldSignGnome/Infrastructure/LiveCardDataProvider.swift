@@ -16,7 +16,8 @@ final class LiveCardDataProvider: CardDataProviding {
         queue.async { [service, vault] in
             let result: CardReadResult
             do {
-                let certificates = try service.readCertificates(reader: reader)
+                let certificates = try service.selectedEIDCountry == .romania
+                    ? [service.readRomanianCertificate(reader: reader)] : service.readCertificates(reader: reader)
                 let stored = Set(certificates.flatMap(\.linuxPINCredentialIDs).filter { vault.hasPIN(certID: $0) })
                 result = CardReadResult(certificates: certificates, storedPINCredentialIDs: stored)
             } catch {

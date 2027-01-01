@@ -98,7 +98,7 @@ internal static class CardWalletContentMapper
             AccessibilityLabel = item.AccessibleName(index, Math.Max(1, count), expiry),
             PlaceholderGlyph = item.PlaceholderGlyph, PlaceholderTitle = item.PlaceholderTitle,
             PlaceholderMessage = item.PlaceholderMessage,
-            Labels = Labels(expiry),
+            Labels = Labels(expiry, certificate?.IsRomanianCEI == true),
         };
     }
 
@@ -130,7 +130,8 @@ internal static class CardWalletContentMapper
         };
     }
 
-    private static IdentityCardLabels Labels(CardExpiry? expiry) => new(Loc.Get("Card_CountryPrimary"), Loc.Get("Card_CountrySecondary"),
+    private static IdentityCardLabels Labels(CardExpiry? expiry, bool romanian = false) => new(
+        romanian ? "ROMÂNIA" : Loc.Get("Card_CountryPrimary"), romanian ? "ROMANIA" : Loc.Get("Card_CountrySecondary"),
         Loc.Get("Card_TypePrimary"), Loc.Get("Card_TypeSecondary"), Loc.Get("Card_LabelSurname"),
         Loc.Get("Card_LabelGivenNames"), Loc.Get(expiry?.LabelKey ?? "identity_certificate"), Loc.Get("Card_LabelIssuer"));
 }

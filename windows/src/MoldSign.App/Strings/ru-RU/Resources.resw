@@ -931,4 +931,12 @@ eSemnBun</value></data>
   <data name="results_documents" xml:space="preserve"><value>Открыть в «Документах»</value></data>
   <data name="phone_windows7_note" xml:space="preserve"><value>В Windows 7 обычные адаптеры Bluetooth не могут подключить телефон. Нужен BLED112 или адаптер с чипом Broadcom и программой Broadcom для Bluetooth LE. Это экспериментальная возможность: считыватель карт или USB-токен проще.</value></data>
   <data name="phone_windows8_note" xml:space="preserve"><value>В Windows 8 и 8.1 сначала выполните сопряжение телефона в настройках Bluetooth Windows. Адаптер должен поддерживать Bluetooth Low Energy (4.0 или новее). Если телефон не появляется, используйте считыватель карт или USB-токен.</value></data>
+  <data name="ro_feature_enabled" xml:space="preserve"><value>Поддержка румынского eID (экспериментально)</value></data>
+  <data name="card_country" xml:space="preserve"><value>Страна удостоверения личности</value></data>
+  <data name="card_country_md" xml:space="preserve"><value>Молдова (MD)</value></data>
+  <data name="card_country_ro" xml:space="preserve"><value>Румыния (RO)</value></data>
+  <data name="ro_signing_pin" xml:space="preserve"><value>PIN подписи (6 цифр)</value></data>
+  <data name="ro_pin_hint" xml:space="preserve"><value>Используйте шестизначный PIN подписи, а не четырёхзначный PIN аутентификации. В этой версии PIN не сохраняется.</value></data>
+  <data name="ro_pdf_only" xml:space="preserve"><value>Подписывайте PDF с помощью CEI и USB-картридера без метки времени.</value></data>
+  <data name="ro_pdf_baseline" xml:space="preserve"><value>PDF без метки времени</value></data>
 </root>

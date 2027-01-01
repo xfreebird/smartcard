@@ -39,6 +39,7 @@ final class AuthPanelController: NSObject, NSWindowDelegate {
     }
 
     func windowShouldClose(_ sender: NSWindow) -> Bool {
+        if model?.romanianRequest != nil { model?.cancelRomanianSigning(); hide(); return false }
         if model?.bridgeStampRequest != nil { model?.answerBridgeStamp(.cancel); hide(); return false }
         if let consent = model?.consentRequest { model?.answerConsent(consent, approved: false); hide(); return false }
         if let prompt = model?.pinRequest { model?.cancelPIN(for: prompt); hide(); return false }
@@ -71,7 +72,12 @@ private struct AuthPanelContent: View {
 
     var body: some View {
         Group {
-            if let stamp = model.bridgeStampRequest {
+            if let request = model.romanianRequest {
+                RomanianSigningSheet(request: request) { credentials in
+                    model.answerRomanianSigning(credentials, for: request)
+                    onFinish()
+                }
+            } else if let stamp = model.bridgeStampRequest {
                 PDFStampEditor(url: stamp.url, initial: StampPreferences.requestStamp, holder: stamp.holder,
                     save: { model.answerBridgeStamp(.proceed($0)); onFinish() },
                     onCancel: { model.answerBridgeStamp(.cancel); onFinish() }, requester: stamp.origin)

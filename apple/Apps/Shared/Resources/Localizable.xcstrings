@@ -26070,6 +26070,798 @@
           }
         }
       }
+    },
+    "card_country": {
+      "localizations": {
+        "ro": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Țara cărții de identitate"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Card country"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Страна удостоверения личности"
+          }
+        }
+      }
+    },
+    "card_country_choose": {
+      "localizations": {
+        "ro": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Alege țara cărții de identitate în Configurări."
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Choose the card country in Settings."
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Выберите страну удостоверения в настройках."
+          }
+        }
+      }
+    },
+    "card_country_md": {
+      "localizations": {
+        "ro": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Republica Moldova (MD)"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Moldova (MD)"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Молдова (MD)"
+          }
+        }
+      }
+    },
+    "card_country_ro": {
+      "localizations": {
+        "ro": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "România (RO)"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Romania (RO)"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Румыния (RO)"
+          }
+        }
+      }
+    },
+    "format_pdf_baseline": {
+      "localizations": {
+        "ro": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Semnătură PDF fără marcă temporală"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "PDF signature without timestamp"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Подпись PDF без метки времени"
+          }
+        }
+      }
+    },
+    "ro_signing_title": {
+      "localizations": {
+        "ro": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Semnează cu CEI"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Sign with Romanian CEI"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Подписать румынским CEI"
+          }
+        }
+      }
+    },
+    "ro_cei_experimental": {
+      "localizations": {
+        "ro": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "CEI România · Experimental"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Romanian CEI · Experimental"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Румынский CEI · Экспериментально"
+          }
+        }
+      }
+    },
+    "ro_pdf_hint": {
+      "localizations": {
+        "ro": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Semnează câte un PDF cu CEI prin cititor USB, fără marcă temporală."
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Sign one PDF at a time with a CEI and USB reader, without a timestamp."
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Подписывайте по одному PDF с помощью CEI и USB-картридера без метки времени."
+          }
+        }
+      }
+    },
+    "ro_signing_scope": {
+      "localizations": {
+        "ro": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Semnează un singur PDF, prin NFC sau cititor USB. Fără marcă temporală. Încrederea în certificat nu este încă configurată. Compatibilitatea cu un CEI real trebuie confirmată."
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Sign one PDF using NFC or a USB reader. No timestamp. Certificate trust is not configured yet. Compatibility with a physical CEI still needs confirmation."
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Подписание одного PDF через NFC или USB-картридер. Без метки времени. Доверие к сертификату пока не настроено. Совместимость с настоящим CEI требует подтверждения."
+          }
+        }
+      }
+    },
+    "ro_can": {
+      "localizations": {
+        "ro": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "CAN (6 cifre)"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "CAN (6 digits)"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "CAN (6 цифр)"
+          }
+        }
+      }
+    },
+    "ro_can_hint": {
+      "localizations": {
+        "ro": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Pe fața CEI, în dreapta jos, sub data expirării."
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "On the front of your CEI, at the bottom right below the expiry date."
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "На лицевой стороне CEI, справа внизу под датой окончания срока действия."
+          }
+        }
+      }
+    },
+    "ro_can_scan": {
+      "localizations": {
+        "ro": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Scanează codul CAN"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Scan CAN"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Сканировать CAN"
+          }
+        }
+      }
+    },
+    "ro_can_manual": {
+      "localizations": {
+        "ro": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Introdu manual"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Enter manually"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ввести вручную"
+          }
+        }
+      }
+    },
+    "ro_can_review": {
+      "localizations": {
+        "ro": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Verifică codul CAN"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Check the CAN"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Проверьте CAN"
+          }
+        }
+      }
+    },
+    "ro_can_compare": {
+      "localizations": {
+        "ro": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Compară cifrele cu cele de pe carte."
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Compare the digits with your card."
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Сверьте цифры с картой."
+          }
+        }
+      }
+    },
+    "ro_can_again": {
+      "localizations": {
+        "ro": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Scanează din nou"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Scan again"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Сканировать снова"
+          }
+        }
+      }
+    },
+    "ro_can_next": {
+      "localizations": {
+        "ro": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Continuă"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Continue"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Продолжить"
+          }
+        }
+      }
+    },
+    "ro_can_frame": {
+      "localizations": {
+        "ro": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Încadrează cele 6 cifre din dreapta jos, pe fața CEI."
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Frame the six digits at the bottom right of the front of your CEI."
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Наведите камеру на 6 цифр справа внизу на лицевой стороне CEI."
+          }
+        }
+      }
+    },
+    "ro_can_torch": {
+      "localizations": {
+        "ro": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Lanternă"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Flashlight"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Фонарик"
+          }
+        }
+      }
+    },
+    "ro_can_edit": {
+      "localizations": {
+        "ro": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Editează"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Edit"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Изменить"
+          }
+        }
+      }
+    },
+    "ro_signing_pin": {
+      "localizations": {
+        "ro": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "PIN de semnare (6 cifre)"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Signing PIN (6 digits)"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "PIN подписи (6 цифр)"
+          }
+        }
+      }
+    },
+    "ro_pin_hint": {
+      "localizations": {
+        "ro": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Folosește PIN-ul de semnare de 6 cifre, diferit de PIN-ul de autentificare de 4 cifre. PIN-ul nu se salvează în această versiune."
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Use the six-digit signing PIN, which differs from the four-digit authentication PIN. This version does not save the PIN."
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Используйте шестизначный PIN подписи, а не четырёхзначный PIN аутентификации. В этой версии PIN не сохраняется."
+          }
+        }
+      }
+    },
+    "ro_hold_card": {
+      "localizations": {
+        "ro": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ține CEI lângă telefon până la confirmare."
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Hold the CEI against the phone until confirmation."
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Держите CEI у телефона до подтверждения."
+          }
+        }
+      }
+    },
+    "ro_usb_hint": {
+      "localizations": {
+        "ro": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Conectează un cititor USB compatibil și introdu CEI. Pentru citirea prin contact nu este necesar CAN-ul."
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Connect a compatible USB reader and insert the CEI. Contact access does not require the CAN."
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Подключите совместимый USB-картридер и вставьте CEI. Для контактного чтения CAN не требуется."
+          }
+        }
+      }
+    },
+    "ro_operation_failed": {
+      "localizations": {
+        "ro": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Operația cu CEI nu a fost finalizată."
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "The Romanian CEI operation did not complete."
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Операция с румынским CEI не завершена."
+          }
+        }
+      }
+    },
+    "ro_pace_unsupported": {
+      "localizations": {
+        "ro": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Metoda de acces NFC a acestui CEI nu este acceptată."
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "This CEI NFC access mechanism is not supported."
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Механизм NFC-доступа этого CEI не поддерживается."
+          }
+        }
+      }
+    },
+    "ro_check_card": {
+      "localizations": {
+        "ro": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Verifică țara selectată, cartea și conexiunea. Operația nu se repetă automat."
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Check the selected country, card and connection. The operation is not retried automatically."
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Проверьте выбранную страну, карту и соединение. Автоматического повтора нет."
+          }
+        }
+      }
+    },
+    "ro_other_features_pending": {
+      "localizations": {
+        "ro": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Pentru autentificarea în HUB MAI, folosește un cititor USB. Pentru semnare, alege un PDF local în Semnează."
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Use a USB reader to sign in to HUB MAI. To sign a document, choose a local PDF in Sign."
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Для входа в HUB MAI используйте USB-картридер. Для подписи выберите локальный PDF в разделе «Подписать»."
+          }
+        }
+      }
+    },
+    "ro_feature_enabled": {
+      "localizations": {
+        "ro": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Suport CEI România (experimental)"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Romanian eID support (experimental)"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Поддержка румынского eID (экспериментально)"
+          }
+        }
+      }
+    },
+    "hub_cei_login": {
+      "localizations": {
+        "ro": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Autentifică-te în HUB cu CEI"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Sign in to HUB with CEI"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Войти в HUB с CEI"
+          }
+        }
+      }
+    },
+    "hub_reader_hint": {
+      "localizations": {
+        "ro": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Introdu CEI în cititorul USB conectat la dispozitiv."
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Insert your CEI into the USB reader connected to your device."
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Вставьте CEI в USB-картридер, подключённый к устройству."
+          }
+        }
+      }
+    },
+    "hub_pin": {
+      "localizations": {
+        "ro": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "PIN de autentificare (4 cifre)"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Authentication PIN (4 digits)"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "PIN аутентификации (4 цифры)"
+          }
+        }
+      }
+    },
+    "hub_pin_hint": {
+      "localizations": {
+        "ro": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "HUB va primi certificatul de autentificare. Folosește PIN-ul de 4 cifre al CEI."
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "HUB will receive your authentication certificate. Use your four-digit CEI PIN."
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "HUB получит ваш сертификат аутентификации. Введите четырёхзначный PIN карты CEI."
+          }
+        }
+      }
+    },
+    "hub_certificate_failed": {
+      "localizations": {
+        "ro": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Nu am putut verifica certificatul de autentificare. Verifică dacă ai introdus CEI în cititor."
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Could not verify the authentication certificate. Check that your CEI is in the reader."
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Не удалось проверить сертификат аутентификации. Убедитесь, что CEI вставлена в картридер."
+          }
+        }
+      }
+    },
+    "hub_failed": {
+      "localizations": {
+        "ro": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Autentificarea în HUB nu s-a încheiat. Verifică cititorul și conexiunea la internet."
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "HUB sign-in did not finish. Check the reader and your internet connection."
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Вход в HUB не завершён. Проверьте картридер и подключение к интернету."
+          }
+        }
+      }
+    },
+    "hub_pin_blocked": {
+      "localizations": {
+        "ro": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "PIN-ul de autentificare este blocat. Contactează serviciul de evidență a persoanelor pentru reactivare."
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Your authentication PIN is blocked. Contact a Romanian population registry office to reactivate it."
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "PIN аутентификации заблокирован. Обратитесь в службу регистрации населения Румынии для разблокировки."
+          }
+        }
+      }
     }
   },
   "version": "1.0"

@@ -12,7 +12,7 @@ public enum PDFStampLanguage: String, Sendable, CaseIterable {
 
     /// The stamp's lines, top to bottom. The last one names the app and is left out when `showsAppName` is false.
     public func lines(holder: String, date: Date, reason: String = PDFSignatureReason.standardText,
-                      showsAppName: Bool = true) -> [String] {
+                      showsAppName: Bool = true, country: CardCountry = .moldova) -> [String] {
         let formatter = DateFormatter()
         formatter.locale = Locale(identifier: "en_US_POSIX")
         // Named, because a formatter on Linux otherwise takes ICU's guess of the zone: for a computer set to
@@ -29,7 +29,8 @@ public enum PDFStampLanguage: String, Sendable, CaseIterable {
         case .ru:
             lines = ["Подписано электронной подписью: \(holder)", "Дата: \(timestamp)", "Причина: \(reason)", "Место: Молдова", "ЕВРОПЕЙСКАЯ МОЛДОВА", "Подписано с eSemnBun"]
         }
-        return showsAppName ? lines : Array(lines.dropLast())
+        let selected = country == .romania ? Array(lines.prefix(3)) + [lines[5]] : lines
+        return showsAppName ? selected : Array(selected.dropLast())
     }
 }
 
@@ -44,6 +45,15 @@ public enum PDFSignatureReason: Sendable, Equatable {
     public static let standardText = "MoldSign Signature"
     public static let presets: [PDFSignatureReason] = [.standard, .approved, .endorsed]
     public static let maximumLength = 80
+
+    public func forCountry(_ country: CardCountry, language: PDFStampLanguage) -> PDFSignatureReason {
+        guard country == .romania, self == .standard else { return self }
+        switch language {
+        case .ro: return .custom("Semnătură electronică")
+        case .en: return .custom("Electronic signature")
+        case .ru: return .custom("Электронная подпись")
+        }
+    }
 
     /// The text in the stamp's language. An empty custom reason is the standard one.
     public func text(_ language: PDFStampLanguage) -> String {
@@ -168,6 +178,7 @@ public struct PDFStampRect: Sendable, Equatable {
 /// The copies stand where the field's stamp stands (`x`, `y`, `width`, `height`), except on the pages that
 /// `pagePlaces` gives a place of their own.
 public struct PDFStampPlacement: Sendable, Equatable {
+    public var country: CardCountry = .moldova
     public var language: PDFStampLanguage
     public var documentSHA256: String?
     public var page: Int
@@ -440,7 +451,8 @@ enum StampPDF {
         let metrics = String(decoding: try resource("metrics", "txt"), as: UTF8.self).split(separator: "\n").reduce(into: [UInt32: (Int, Int)]()) { m, row in
             let v = row.split(separator: " ").compactMap { Int($0) }; if v.count == 3 { m[UInt32(v[0])] = (v[1], v[2]) }
         }
-        let lines = placement.language.lines(holder: holder, date: date, reason: reason, showsAppName: placement.showsAppName)
+        let lines = placement.language.lines(holder: holder, date: date, reason: reason,
+                                             showsAppName: placement.showsAppName, country: placement.country)
         // Widths in thousandths of a unit at size 1: the room each line has.
         let room = placement.emblem == .none ? (line: 228000.0, boxed: 164000.0, box: 174.0) : (line: 168000.0, boxed: 158000.0, box: 168.0)
         var used: [Int: (UInt32, Int)] = [:]; var content = "q 0.65 G 0.5 w 0.5 10 \(num(room.box)) 21 re S 0 g\n"

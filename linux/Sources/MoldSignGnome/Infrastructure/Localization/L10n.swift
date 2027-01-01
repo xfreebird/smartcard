@@ -892,6 +892,15 @@ enum L10n {
         case results_hint
         case results_documents
         case card_actions
+        case ro_feature_enabled
+        case card_country
+        case card_country_md
+        case card_country_ro
+        case ro_signing_pin
+        case ro_pin_hint
+        case ro_pdf_only
+        case ro_pdf_baseline
+        case ro_digits
     }
     static var language: String?
     static func text(_ key: Key) -> String {
@@ -5345,6 +5354,51 @@ enum L10n {
     "ro": "Opțiuni pentru card",
     "en": "Card options",
     "ru": "Параметры карты"
+  },
+  "ro_feature_enabled": {
+    "ro": "Suport CEI România (experimental)",
+    "en": "Romanian eID support (experimental)",
+    "ru": "Поддержка румынского eID (экспериментально)"
+  },
+  "card_country": {
+    "ro": "Țara cărții de identitate",
+    "en": "Card country",
+    "ru": "Страна удостоверения личности"
+  },
+  "card_country_md": {
+    "ro": "Republica Moldova (MD)",
+    "en": "Moldova (MD)",
+    "ru": "Молдова (MD)"
+  },
+  "card_country_ro": {
+    "ro": "România (RO)",
+    "en": "Romania (RO)",
+    "ru": "Румыния (RO)"
+  },
+  "ro_signing_pin": {
+    "ro": "PIN de semnare (6 cifre)",
+    "en": "Signing PIN (6 digits)",
+    "ru": "PIN подписи (6 цифр)"
+  },
+  "ro_pin_hint": {
+    "ro": "Folosește PIN-ul de semnare de 6 cifre, diferit de PIN-ul de autentificare de 4 cifre. PIN-ul nu se salvează în această versiune.",
+    "en": "Use the six-digit signing PIN, which differs from the four-digit authentication PIN. This version does not save the PIN.",
+    "ru": "Используйте шестизначный PIN подписи, а не четырёхзначный PIN аутентификации. В этой версии PIN не сохраняется."
+  },
+  "ro_pdf_only": {
+    "ro": "Semnează câte un PDF cu CEI prin cititor USB, fără marcă temporală.",
+    "en": "Sign one PDF at a time with a CEI and USB reader, without a timestamp.",
+    "ru": "Подписывайте по одному PDF с помощью CEI и USB-картридера без метки времени."
+  },
+  "ro_pdf_baseline": {
+    "ro": "PDF fără marcă temporală",
+    "en": "PDF without timestamp",
+    "ru": "PDF без метки времени"
+  },
+  "ro_digits": {
+    "ro": "6 cifre",
+    "en": "6 digits",
+    "ru": "6 цифр"
   }
 }
 """#.utf8)

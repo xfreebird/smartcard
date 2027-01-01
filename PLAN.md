@@ -912,6 +912,29 @@ USB-token setting is on by default and preserves an explicit saved off choice. T
 - [~] TOK-22 (P1) Readable USB-token settings and illustrated saved-token/device records across native apps. Use theme-aware primary descriptions, existing product artwork, distinct holder/provider/PIN-role/fingerprint fields, neutral saved status and separate device options. [Current follow-up](#usb-token-list-polish-20261229).
 - [~] TOK-23 (P1) Holder PIN change for ePass2003 COS `40 30 18` (two-key TDEA). Implemented in Swift, Kotlin and both C# builds with the `40 08 18` commands inside the TDEA channel; simulators and independent wire vectors only. Open: read `9F00` on a physical token (`pin status --epass2003`, no PIN), then one owner change with a dedicated test token ([what is unknown](docs/epass2003.md#pin-change-on-cos-40-30-18)).
 
+### Phase RO: Romanian CEI on Apple, Windows and Linux
+
+The owner requested Apple first, followed by Windows, Linux and CI. The experimental MD/RO selector is available on all four apps. USB signing and iPhone NFC use the 2025 CEI profile. Apple also has an experimental USB HUB MAI action. Paired iPhone access remains planned. The owner has no Romanian CEI yet. See the [implementation and evidence](docs/18-romanian-cei.md), [Apple parity matrix](docs/20-romanian-cei-apple.md) and [country-profile contract](spec/country-profiles.md).
+
+- [x] RO-01 Inspect the listed mobile, PACE and contact-reader projects at pinned revisions, compare against current code and record original integration requirements without copying or linking their implementations. Distinguish source evidence from hardware proof and the default advanced certificate from qualified provisioning.
+- [~] RO-02 iPhone country/profile foundation: implement `MD`/`RO` in existing preferences and `MobileSettingsView`, independently of language and NFC/reader method. Missing preference preserves MD. Capture the profile per operation, reject unsupported/mismatched cards before PIN and invalidate transient selections/authorizations on an idle switch. Country UI, discovery routing, operation guards and invalid-value handling are implemented. An off-by-default Romanian eID feature toggle reveals the selector; disabling restores MD. Native acceptance is pending.
+- [~] RO-03 Swift algorithm support (shared with TOK-04): typed RSA/EC signature requests, P-384/SHA-384 CMS, raw/DER conversion and EC verification; original synthetic fixtures and independent integrity/tamper checks. Preserve MD PDF/counter-signing/ByteRange behavior. The RO CMS/PDF/EC path and mixed-signature tests passed with synthetic identities. The Windows port covers contact signing and verification.
+- [~] RO-04 Swift RO trust and format policy (shared with TOK-05): verify official signing-chain provenance/digests, separate CSCA from signing trust, remove inherited MD chain/TSA/revocation assumptions from RO, provide explicit baseline versus timestamped PDF behavior and neutral RO defaults. The working tree has explicit baseline output and neutral defaults; no RO PDF anchors or timestamps are configured. The HUB client trust policy is separate. Do not label baseline output PAdES-T or infer qualified status.
+- [~] RO-05 Original RO contact driver and simulator over `TKSmartCardTransport`: bound public certificate discovery, signing/authentication role separation, exact pre-PIN binding, six-digit signing PIN and one evidenced MSE/signature path. Resolve the two references' differing command paths on hardware before production support.
+- [~] RO-06 Original standards-based CAN/PACE session for iPhone: bounded CardAccess/parameter parsing, supported primitive backend, authenticated SM, national-applet transition and original vectors. Keep PACE curve selection separate from the certificate's P-384 key. Verify discovery entitlement/runtime rules; no automatic BAC or MD fallback.
+- [~] RO-07 iPhone signing orchestration for **both NFC and USB**: shared RO document pipeline, role-specific PIN policy, CAN only for contactless, both method choices visible with a reader attached, one NFC connection/PACE channel per batch and terminal cancellation/lost-response handling. The first implementation permits one PDF with a manual signing PIN and optional NFC CAN scanning and cancels on backgrounding; batches remain disabled. The simulator reads before VERIFY; real-card access still needs proof and must stop if unavailable.
+- [ ] RO-08 iPhone saved cards and credentials: one identity across accepted NFC/reader paths, profile/role-separated RO vault accounts, unchanged legacy MD identifiers, save only after success, Face ID reuse/deletion checks and no automatic MD-to-RO record conversion. Defer RO PIN change/unblock/decryption.
+- [ ] RO-09 Owner acceptance with a Romanian CEI: independent PDF/CMS and tamper verification through NFC and USB on named iPhone/iOS/reader/adapter combinations, MD regression, mixed-signature validation, batch/session behavior and shared saved-PIN use. Use simulators for wrong-PIN/swap/lost-response cases. No deliberate incorrect real PIN and no retries after an uncertain result. Blocked on card availability.
+- [ ] RO-10 Subsequent iPhone workflows: XML/XAdES, eDATA/eMRTD identity reading and saved-card linkage; Share/Open With/Shortcuts only through the accepted local pipeline. Each gets separate interoperability/holder-binding checks. General browser/system authentication and remote signing remain outside the first milestone.
+- [~] RO-11 Experimental Apple HUB MAI login in RO mode. The USB prototype uses the CEI authentication certificate and a single four-digit PIN attempt. The macOS local TLS peer verified one signature and rejected an untrusted server before VERIFY. Follow the [iPhone action matrix](docs/19-hub-mai-iphone-plan.md) for iPhone runtime and WebKit testing, USB verification, NFC command evidence and separate live acceptance for both methods.
+
+- [~] RO-12 macOS parity. Shared settings, USB signing and HUB entry implemented. Finder, saved identities and hardware acceptance remain open. Move shared profile selection into both apps, add the experimental switch to Mac Settings → General, route USB through PC/SC and the RO driver, and adapt Finder, saved cards and the in-app HUB browser. Check Mac USB separately from iPhone USB.
+- [~] RO-13 CEI input. Add an optional on-device CAN scan and editable review for NFC, using the existing camera and Vision pipeline. Offer manual entry. Keep USB camera-free and the four-digit authentication and six-digit signing PINs separate. The scan/review flow and manual entry are implemented. Fictional OCR results and the initial simulator screen passed. Camera and accessibility checks remain open.
+- [ ] RO-14 Paired iPhone on macOS. Negotiate RO identity and ECDSA/SHA-384 support before approval. Keep the CAN and PIN on the phone. Confirm compatibility with existing MD peers and independently verify the resulting Mac document.
+- [~] RO-15 Windows WinUI. Add experimental country settings, a separate contact driver, certificate-bound PAdES-B signing and P-384 verification. Simulate swaps and PIN rejection. Check the physical reader and native approval flow separately.
+- [~] RO-16 GNOME. Route USB through the Swift RO profile, isolate saved MD identities and restrict signing to one PDF per approval. Check native Linux builds, simulated signing and switching with queued input. Reader acceptance remains open.
+- [x] RO-17 CI. Require passing simulated contact, NFC, HUB key, CAN, GNOME country and Windows card failure cases in the existing platform jobs. Test missing and skipped evidence and job routing locally.
+
 ### Cross-cutting security (P0: must ship before any public build)
 
 - [x] SEC-01 Bridge origin enforcement: vendor allow-list; `moldSign: DesktopSuiteClient` only without `Origin`; denied → 403 without CORS (verified live)
@@ -949,6 +972,8 @@ USB-token setting is on by default and preserves an explicit saved off choice. T
 | D-21 | With browser controls restored in 0.2.21, AppGallery keeps browser data across launches. Users can clear it in the app. Earlier external-only builds cleared old WebView data on startup. | Revised with D-20 on 2026-12-24 |
 | D-22 | USB tokens use native drivers over PC/SC, CryptoTokenKit and Android USB CCID. Native profiles default on in graphical apps with a Settings switch; CLI selection remains explicit. The original Java eToken 5110 and ACS CryptoMate64 can each use a compatible installed desktop client with separate off-by-default opt-ins. | Owner decisions on 2026-11-27, 2026-12-25 and 2026-12-26. Preserve explicit saved off choices. No bundled vendor libraries, automatic client fallback or client access during an eID session. |
 | D-23 | The apps change the card's PIN only as the vendor suite does: all three PIN objects to one new PIN of eight digits, from a current PIN of eight characters, with the card in a reader of that device. Not over NFC, not for a card on a paired phone, and never from the browser bridge, the MCP server, the phone-signer link or Shortcuts | A change is several commands that must all reach the card: a lost NFC or Bluetooth link half-way leaves the PINs different. Eight characters are the only length for which the padded and unpadded forms the vendor driver uses are the same bytes. A web page or an agent has no business changing a PIN |
+| D-24 | Romanian CEI starts on macOS and iOS with USB, iPhone NFC and paired iPhone access on Mac; Settings selects MD/RO independently of language. Use original protocol/session implementations informed by the listed references. | Owner scope on 2026-12-28. Country, generation, PIN role, signature algorithm and trust policy must be explicit; a shared IDEMIA AID is insufficient. Windows and GNOME follow with USB. Android and general remote integrations are deferred. |
+
 
 ### Open (recommendation first)
 
@@ -981,6 +1006,7 @@ USB-token setting is on by default and preserves an explicit saved off choice. T
 | R-14 | A link lost after the phone used the card leaves the outcome unknown to the computer | Never repeated automatically (spec §5); the phone records the signature in its activity; the owner decides |
 | R-15 | Store review of the new Bluetooth use (iOS usage text, Mac App Store sandbox entitlement; Android "Nearby devices" and, for the in-app scanner, the camera permission) | Texts in three languages; nothing scans or advertises until the owner chooses the phone or pairs; on Android each permission is asked after an in-app explanation and the hardware is declared optional; PS-14 review notes |
 | R-16 | A wrong PIN role or token profile can cost a retry. Hardware variants and installed client metadata are unconfirmed. | Keep signing opt-in. Check exact identities, use synthetic tests and stop after one login attempt. Require hardware acceptance before claiming support. |
+| R-17 | Romanian CEI source references differ on signing commands and read the NFC signing certificate after VERIFY; the owner has no RO card yet. | RO-05/06/09: keep an explicit unverified profile, preserve pre-PIN binding and select one evidenced command path per interface. No production support claim until iPhone NFC and USB acceptance. |
 
 ---
 
@@ -3403,6 +3429,39 @@ Screens follow [spec/token-pin-change.md](spec/token-pin-change.md) "App screens
 - Submitted to the App Store (iOS and macOS, replacing the waiting macOS 0.2.27), Google Play production, Huawei (after the owner cancelled the 0.2.27 review) and the Microsoft Store. Evidence, checksums and limits: [release report](docs/reports/release-0.2.28-2026-12-31.md).
 - The published Windows 7 installers (x64 and x86) passed install, upgrade from 0.2.27, repair, downgrade refusal and removal on the Windows 7 SP1 x64 test VM. Card and token use with the final signed files on a physical computer stays unverified.
 
+### 2026-12-28 — Romanian CEI research: iPhone NFC and USB
+
+- Reviewed the supplied mobile/contact/PACE projects and compared their contracts with the current Swift core and iPhone flows. Pinned source revisions, licensing boundaries and protocol differences are recorded in [Romanian CEI integration](docs/18-romanian-cei.md). No third-party implementation was copied or added as a dependency.
+- Owner narrowed the first phase to iPhone with both NFC and USB contact readers. Added RO-01…RO-10 and D-24; other platforms and remote integrations are deferred. Defined the [MD/RO country-profile contract](spec/country-profiles.md), separate from language and method, with role-separated credentials and unchanged MD identities.
+- Identified ECDSA P-384/SHA-384, explicit RO trust/format policy and NFC CAN/PACE as shared prerequisites. The reference contact/NFC signing commands differ, and pre-PIN NFC signing-certificate access remains unproved. The owner has no Romanian CEI yet; acceptance stays blocked on hardware.
+- Research/specification only: no application code, builds, automated tests, card operations or installations. Static document checks are part of the handoff.
+
+### 2026-12-28 — Begin original Romanian CEI implementation on iPhone
+
+- Added the MD/RO setting, independent method selection, country-scoped discovery, stale-result rejection and guards preventing RO from entering MD authentication, PIN management, saved-PIN, identity-read, browser or computer-signing paths. Saved MD records are preserved.
+- Implemented the original RO contact driver, CAN/PACE ECDH Generic Mapping and authenticated secure messaging. OpenSSL supplies primitive EC/AES/hash operations through a narrow C shim; Apple pins OpenSSL-Package 3.6.5000 and bundles its license/notices. No cited card SDK was copied or linked.
+- Added baseline P-384/SHA-384 CMS/PDF signing and verification, explicit format labels, neutral RO stamp output/preview and mixed MD/RO validation. The iPhone freezes one PDF's bytes, binds the certificate before VERIFY, signs once over USB or one NFC connection and writes a new file. RO credentials stay manual; CA trust, timestamps, batches, saved PINs, XML and remote integrations are pending.
+- Added 18 original test cases covering primitives, PACE/SM peers, contact and protected NFC PDF signing, PIN/certificate rejection, signature encodings, tamper/append rejection, mixed signatures and country routing. The synthetic certificate uses public test scalar 1; no private-key file is retained.
+- Swift syntax-only parsing, C syntax/warnings, Apple translation export consistency and diff formatting checks pass. Builds, dependency resolution/linking, test execution, native UI review and real-card acceptance have not run under the standing owner-run verification rule. Commands and exact limits: [implementation handoff](docs/18-romanian-cei.md#working-tree-implementation).
+
+### 2026-12-28 — Gate Romanian eID behind a Settings toggle
+
+- Added the persisted, off-by-default Romanian eID support switch in iPhone Settings. It reveals the country selector only when enabled; enabling retains MD and disabling uses the existing country transition to return to MD before hiding the selector. A stale stored RO selection cannot activate the hidden feature on launch or re-enable it later.
+- Guarded the model against selecting RO while the feature is off and disabled both controls during active operations. Preserved saved cards and PINs; added RO/EN/RU text and updated the country contract.
+- Static syntax, localization consistency and diff formatting are checked in the handoff. Builds, tests and native UI review remain owner-run and have not been executed.
+
+### 2026-12-28 — iPhone HUB MAI login
+
+- Rebased the working changes onto origin/main at 317b5634 after checking local and remote branches for develop. Kept the pre-rebase stash. Reconciled upstream token, browser and saved-PIN changes with the experimental RO profile.
+- The official CEI login endpoint requested a client certificate during TLS 1.2 renegotiation. Added a native approval and dedicated USB authentication path using the contact profile documented by LinuxSign, rocei_cli and ROCEIConnector. Pinned the official MAI client CA resources separately from PDF validation. See [HUB evidence and acceptance](docs/18-romanian-cei.md#hub-mai-login).
+- Added synthetic cases for wrong role, certificate substitution, one attempt and restricted redirects. Static checks only. iOS linking, synthetic test execution, real card authentication and the return to an authenticated browser session remain pending.
+- Defined the [iPhone HUB MAI action matrix](docs/19-hub-mai-iphone-plan.md). The first milestone is a protected test page in WebKit after a simulated card signs the TLS exchange. Public responses on both hosts set separate host-scoped session cookies. Live acceptance will determine the required handoff.
+
+### 2026-12-28 — Apple CEI parity and OCR design
+
+- Expanded the first phase to Mac and iPhone. Added RO-12…RO-14 and the [Apple parity matrix](docs/20-romanian-cei-apple.md). The Mac currently defaults to MD. The existing iPhone prototype takes manual credentials.
+- Designed Romanian-language CAN capture, review and manual entry around the existing Apple camera and Vision components. USB skips the scan. A paired iPhone handles its own credentials. Visual selection precedes implementation.
+
 ### 2027-01-01 — User guides rewritten by task, with new pictures
 
 - The owner saw the result on 1 January 2027 and approved putting it on `main` and publishing the website.
@@ -3441,3 +3500,16 @@ Screens follow [spec/token-pin-change.md](spec/token-pin-change.md) "App screens
 - `SettledCardTests` runs the macOS 14 card row on every macOS version: after a scroll the card in the middle is the chosen one.
 - Owner's request: the Mac UI journeys are paused in CI too, because they take too long (`APPLE_UI_TESTS=false`; the iPhone and iPad ones were paused already). Every app variant still builds, and the unit, screen and integration tests still run. Set `APPLE_UI_TESTS=true` to resume them.
 - macOS 13 and iOS 16 were measured and left out: about 270 and 260 places in some 50 files, mostly `@Observable`.
+
+### 2027-01-01 — Romanian CEI across Apple, WinUI and GNOME
+
+- Added the shared Apple country selector, Mac USB signing and HUB approval. The iPhone NFC prompt offers camera or manual CAN entry, editable review and a separate signing PIN. Both Debug builds passed. Checked the initial prompts on the iPhone simulator and Mac with fictional data.
+- macOS passed 22 CEI/PACE tests and 21 identity-scan tests. The local HUB TLS peer verified the simulated card's authentication signature after the GET. An untrusted server caused zero PIN attempts. WebKit, camera and physical-card acceptance remain open.
+- Windows passed 30 focused portable tests. The WinUI Debug build passed in the Windows VM with the private localhost TLS resource omitted from the test copy. The contact driver rechecks the approved certificate before VERIFY and supports baseline P-384 PDF signing.
+- GNOME uses the shared contact driver and one PDF per approval. Ubuntu 24.04 ARM64 with Swift 6.2.4 passed 20 CEI/PACE tests and three GNOME tests. The Fedora VM stalled before SSH and did not respond to an ACPI shutdown. Ubuntu provided native Linux coverage.
+- Added required-case checks to CI. Local report checks, 174 CI tool tests, localization checks and diff checks passed. Hosted execution and physical acceptance are pending.
+
+### 2027-01-01 — Romanian CEI screen review
+
+- Captured 17 Romanian-language Debug screens with fictional card data on an iPhone simulator, macOS, Windows 11 WinUI and Ubuntu GNOME. The local gallery covers Settings, the PDF queue, signing prompts, CAN review and Apple HUB MAI. PIN fields stayed empty. The preview builds used isolated fixture state.
+- Corrected the displayed issuing country on Apple, Windows and GNOME, the Mac HUB layout and the USB instructions. The Mac PDF hint now describes CEI signing. GNOME shows the full country selection and hides stamp settings during RO use. Rebuilt and inspected the affected screens.

@@ -45,14 +45,27 @@ public sealed class FileRow(string path) : INotifyPropertyChanged
     public Visibility OfflineHelpVisibility => Error == AppState.ErrorText(CardErrorKind.Network) ? Visibility.Visible : Visibility.Collapsed;
     public string OfflineHelpLabel => Loc.Get("offline_help_action");
     public string RetryLabel => Loc.Get("File_Retry");
-    private readonly List<SignatureFormat> _formats = [.. SignatureFormats.Allowed(path)];
+    private List<SignatureFormat> _formats = [.. SignatureFormats.Allowed(path)];
+    private bool _romanian;
+
+    internal void SetCountry(bool romanian)
+    {
+        if (_romanian == romanian) return;
+        _romanian = romanian;
+        _formats = [.. SignatureFormats.Allowed(Path, romanian)];
+        Format = romanian ? SignatureFormat.PadesB : SignatureFormats.Default(Path);
+        Stamp = null;
+        PropertyChanged?.Invoke(this, new(nameof(FormatLabels)));
+        PropertyChanged?.Invoke(this, new(nameof(FormatIndex)));
+        PropertyChanged?.Invoke(this, new(nameof(StampVisibility)));
+    }
 
     private PdfStampPlacement? _stamp;
     public PdfStampPlacement? Stamp { get => _stamp; set { _stamp = value; PropertyChanged?.Invoke(this, new(nameof(StampLabel))); PropertyChanged?.Invoke(this, new(nameof(OptionsSummary))); PropertyChanged?.Invoke(this, new(nameof(TypeLabel))); PropertyChanged?.Invoke(this, new(nameof(StampSummary))); } }
     public Visibility StampVisibility => Format == SignatureFormat.PadesT ? Visibility.Visible : Visibility.Collapsed;
     public string StampLabel => Loc.Get(Stamp is null ? "Stamp_Add" : "Stamp_Edit");
     private static string HumanLabel(SignatureFormat format) => Loc.Get(format switch {
-        SignatureFormat.PadesT => "format_pdf", SignatureFormat.XadesBes => "format_xml",
+        SignatureFormat.PadesB => "ro_pdf_baseline", SignatureFormat.PadesT => "format_pdf", SignatureFormat.XadesBes => "format_xml",
         SignatureFormat.XadesT => "format_xml_time", _ => "format_xml_data"
     });
     public string TypeLabel => HumanLabel(Format);

@@ -227,7 +227,7 @@ final class SignPage {
         renderFiles()
         renderSteps()
 
-        let error = c.needsSingleDocument ? (message: L10n.text(.token_safenet_signature_pin_single), recovery: "") : c.lastError
+        let error = c.needsSingleDocument ? (message: singleDocumentHint, recovery: "") : c.lastError
         setVisible(errorGroup, error != nil && !c.isSigning && (c.needsSingleDocument || !c.signItems.contains { $0.error != nil }))
         if let error {
             adw_preferences_row_set_title(errorRow.cast(), escapeMarkup(error.message))
@@ -260,13 +260,17 @@ final class SignPage {
         gtk_widget_set_tooltip_text(signButton, c.canSign ? "Ctrl+Enter" : signHint)
     }
 
+    private var singleDocumentHint: String {
+        L10n.text(controller.settings.usesRomanianCEI ? .ro_pdf_only : .token_safenet_signature_pin_single)
+    }
+
     /// Why "Semnează" is disabled (tooltip).
     private var signHint: String {
         let c = controller
         if c.isChangingPIN { return L10n.text(.ui_changing_pin) }
         if c.isSigning { return L10n.text(.ui_signing) }
         if c.signItems.isEmpty { return L10n.text(.ui_add_documents_first) }
-        if c.needsSingleDocument { return L10n.text(.token_safenet_signature_pin_single) }
+        if c.needsSingleDocument { return singleDocumentHint }
         return c.signStatusLight.text
     }
 
@@ -287,7 +291,7 @@ final class SignPage {
         filesKey = key
         clearList(filesList)
         for item in c.signItems {
-            let choices = SignFormat.choices(for: item.url)
+            let choices = SignFormat.choices(for: item.url, romanian: c.settings.usesRomanianCEI)
             let menu = gtk_menu_button_new()!
             gtk_menu_button_set_icon_name(menu.opaque, "view-more-symbolic")
             setAccessibleLabel(menu, L10n.text(.file_options))

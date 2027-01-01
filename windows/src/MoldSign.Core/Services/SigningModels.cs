@@ -59,6 +59,7 @@ public sealed record CertificateSummary
 
     /// <summary>Source of this live identity. Never infer the PIN policy from the certificate's issuer.</summary>
     public bool IsEPass2003 { get; init; }
+    public bool IsRomanianCEI { get; init; }
     public bool IsIDPrime { get; init; }
     public bool IsSafeNetClient { get; init; }
     public bool IsCryptoMateClient { get; init; }
@@ -75,7 +76,8 @@ public sealed record CertificateSummary
     /// <summary>Ensure a selected identity still refers to the same certificate and PIN policy.</summary>
     public void EnsureSameCard(CertificateSummary actual)
     {
-        if (IsEPass2003 != actual.IsEPass2003 || IsIDPrime != actual.IsIDPrime || IsSafeNetClient != actual.IsSafeNetClient ||
+        if (IsRomanianCEI != actual.IsRomanianCEI || IsEPass2003 != actual.IsEPass2003 ||
+            IsIDPrime != actual.IsIDPrime || IsSafeNetClient != actual.IsSafeNetClient ||
             IsCryptoMateClient != actual.IsCryptoMateClient ||
             UsesSignaturePin != actual.UsesSignaturePin || !CryptographicOperations.FixedTimeEquals(Der, actual.Der))
             throw new CardException(CardErrorKind.CardChanged, "The selected signing card changed.");
@@ -192,6 +194,7 @@ public enum SignatureFormat
     XadesBes,
     XadesT,
     XadesC,
+    PadesB,
 }
 
 /// <summary>Per-document format rules shared by the UI (format picker) and <see cref="SigningService.Sign"/>.</summary>
@@ -207,12 +210,16 @@ public static class SignatureFormats
     /// <summary>PDF: PAdES-T, XAdES-BES, XAdES-T, XAdES-C. Anything else: the three XAdES levels.</summary>
     public static IReadOnlyList<SignatureFormat> Allowed(string path) => IsPdf(path) ? s_pdf : s_other;
 
+    public static IReadOnlyList<SignatureFormat> Allowed(string path, bool romanian) =>
+        romanian ? IsPdf(path) ? [SignatureFormat.PadesB] : [] : Allowed(path);
+
     /// <summary>PDF → PAdES-T (what msign.gov.md expects), everything else → XAdES-T.</summary>
     public static SignatureFormat Default(string path) => IsPdf(path) ? SignatureFormat.PadesT : SignatureFormat.XadesT;
 
     public static string Label(SignatureFormat format) => format switch
     {
         SignatureFormat.PadesT => "PAdES-T",
+        SignatureFormat.PadesB => "PAdES-B",
         SignatureFormat.XadesBes => "XAdES-BES",
         SignatureFormat.XadesT => "XAdES-T",
         _ => "XAdES-C",
@@ -229,7 +236,7 @@ public static class SignatureFormats
 
     /// <summary>D-06 next to the input, never overwriting: PAdES → <c>&lt;name&gt;-semnat.pdf</c>, XAdES → <c>&lt;name&gt;-semnat.xml</c>.</summary>
     public static string OutputPath(string input, SignatureFormat format) =>
-        SigningService.DefaultOutputPath(input, format == SignatureFormat.PadesT ? null : ".xml");
+        SigningService.DefaultOutputPath(input, format is SignatureFormat.PadesT or SignatureFormat.PadesB ? null : ".xml");
 }
 
 /// <summary>A card and the reader it sits in (several eID cards can be connected at once, docs/09 §3.1b).</summary>

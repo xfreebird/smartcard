@@ -138,6 +138,33 @@ sign(digestInfo)  SM MSE SET 41A4 800102840181 → INTERNAL AUTHENTICATE → 512
 The golden bytes are in `spec/vectors/card-crypto.json`. Every port's unit tests load that file
 (relative path from the repo root) and must pass all cases.
 
+### 3.2a Romanian CEI (Phase RO, experimental working tree)
+
+`CardCountry` selects an explicit eID profile, independently of language and access method.
+The Swift apps use the separate `RomanianCEICard` driver. macOS and GNOME use PC/SC. iPhone USB retains
+`TKSmartCardTransport`; NFC uses the existing Core NFC transport behind `PACE` and
+`PACESecureTransport`. The latter owns one authenticated channel/SSC and returns plaintext data
+plus status to the RO card driver. `CEICrypto` delegates EC point operations, AES/CMAC and hashes
+to OpenSSL; APDU/state-machine code is original Swift. Apple pins the binary primitive provider;
+Linux uses its existing OpenSSL 3 dependency.
+
+RO signing requires exact certificate binding before one six-digit signing-PIN VERIFY.
+The Apple flow freezes one PDF, collects CAN only for NFC and writes a baseline
+ECDSA P-384/SHA-384 signature. It has no default TSA, no MD chain, no RO trust-anchor claim,
+no saved RO PIN and no remote signing or PIN-management path. Existing MD vault identities remain
+unchanged. The PDF update machinery is shared; CMS/credential policy is separate. Validation
+handles RSA/SHA-256 and EC/SHA-384 per signer, independently of the selected country.
+
+The Apple in-app browser has a separate experimental HUB MAI action for RO. `RomanianHUB` validates the
+USB authentication identity against MAI authorities, then uses a dedicated TLS client with Apple
+server trust. A single card operation signs the TLS transcript after the four-digit PIN approval.
+Only a direct HTTPS redirect to the main HUB can return to WebKit. See [HUB MAI login](18-romanian-cei.md#hub-mai-login).
+
+Windows WinUI has an independent C# contact driver and baseline PDF signing. GNOME routes the selected
+reader through the Swift service. The [implementation and evidence](18-romanian-cei.md),
+[country-profile contract](../spec/country-profiles.md) and RO-01…RO-17 in PLAN.md track the
+experimental paths and physical acceptance. See the [Apple parity plan](20-romanian-cei-apple.md).
+
 ### 3.2b PIN change (identical flow in every port; PLAN phase PIN)
 
 The card holds four secrets of eight bytes: `03` the main PIN under the MF (the one `verifyPIN` uses, "the PIN" in

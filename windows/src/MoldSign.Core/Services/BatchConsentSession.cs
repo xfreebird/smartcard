@@ -63,7 +63,7 @@ public sealed class BatchConsentSession : IDisposable
             }
             try
             {
-                if (request.Certificate.UsesSignaturePin || request.Certificate.UsesInstalledClient)
+                if (request.Certificate.IsRomanianCEI || request.Certificate.UsesSignaturePin || request.Certificate.UsesInstalledClient)
                 {
                     // This PIN authorizes only this document. Never retain it.
                     var decision = _authorize!(request);

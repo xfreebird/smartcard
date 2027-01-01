@@ -33,6 +33,23 @@ final class AppControllerTests: GnomeTestCase {
 
     // MARK: - Readers and cards
 
+    func testRomanianCEIProfileIsOptionalAndSwitchesQueuedPDFsWithoutUsingMD() throws {
+        let h = make()
+        let c = h.controller
+        c.addFiles([try pdf().path])
+        XCTAssertEqual(c.service.selectedEIDCountry, .moldova)
+        c.setCardCountry(enabled: true, country: "RO")
+        XCTAssertEqual(c.service.selectedEIDCountry, .romania)
+        XCTAssertEqual(c.signItems.first?.format, .padesB)
+        XCTAssertFalse(c.canSign, "The fixture is a Moldovan identity")
+        XCTAssertNil(c.pinChangeTarget)
+        XCTAssertFalse(c.offersPhone)
+        c.setCardCountry(enabled: false, country: "RO")
+        XCTAssertEqual(c.service.selectedEIDCountry, .moldova)
+        XCTAssertEqual(c.settings.cardCountry, "MD")
+        XCTAssertEqual(c.signItems.first?.format, .padesT)
+    }
+
     func testStartMonitorsReadersAndReportsKeyringProblem() {
         let h = make(cards: 2, vaultProblem: "Keyring locked")
         XCTAssertEqual(h.monitor.started, 1)
