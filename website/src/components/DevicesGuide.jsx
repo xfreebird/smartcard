@@ -91,7 +91,7 @@ function Matrix({id, title, headings, rows, legend, wide}) {
 }
 
 // "none~" means: nothing extra is needed, but nobody has tried it on a real device yet.
-const tones = {none: 'good', iphone: 'good', yes: 'good', no: 'absent', impossible: 'absent'};
+const tones = {none: 'good', iphone: 'good', phone: 'good', yes: 'good', no: 'absent', impossible: 'absent'};
 function Support({value, copy}) {
  const state = value.replace('~', '');
  const tone = tones[state] || 'extra';

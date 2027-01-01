@@ -298,6 +298,8 @@
     "safenet": "eSemnBun + programul SafeNet",
     "acs": "eSemnBun + programul ACS",
     "adapter": "eSemnBun + adaptor Bluetooth special",
+    "phone": "Prin telefon, prin Bluetooth",
+    "phoneAdapter": "Prin telefon + adaptor Bluetooth special",
     "iphone": "iPhone: doar eSemnBun. iPad: nu",
     "yes": "Da",
     "impossible": "Nu este posibil",

@@ -283,6 +283,8 @@
     "safenet": "eSemnBun + SafeNet program",
     "acs": "eSemnBun + ACS program",
     "adapter": "eSemnBun + special Bluetooth adapter",
+    "phone": "Through your phone, over Bluetooth",
+    "phoneAdapter": "Through your phone + special Bluetooth adapter",
     "iphone": "iPhone: eSemnBun only. iPad: no",
     "yes": "Yes",
     "impossible": "Not possible",

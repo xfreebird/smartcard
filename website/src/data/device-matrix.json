@@ -9,7 +9,7 @@
   },
   {
    "id": "eid-nfc",
-   "needs": ["impossible", "impossible", "impossible", "impossible", "iphone", "none"],
+   "needs": ["phone", "phoneAdapter", "phone", "phone", "iphone", "none"],
    "does": ["yes", "yes", "no", "yes"]
   },
   {

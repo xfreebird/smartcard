@@ -379,13 +379,15 @@ test('the matrix keeps the facts of release 0.2.28', () => {
  const row = id => support.rows.find(item => item.id === id);
  const at = (id, system) => row(id).needs[support.systems.indexOf(system)];
  for (const item of support.rows) {
-  for (const value of item.needs) assert.match(value, /^(none|driver|safenet|acs|adapter|iphone|impossible)~?$/, item.id);
+  for (const value of item.needs) assert.match(value, /^(none|driver|safenet|acs|adapter|phone|phoneAdapter|iphone|impossible)~?$/, item.id);
   for (const value of item.does) assert.match(value, /^(yes|no)~?$/, item.id);
  }
  // SafeNet needs a driver on Windows 7 to 8.1 only; installed clients exist on computers only.
  assert.deepEqual(row('idprime-940').needs, ['none', 'driver', 'none', 'none', 'none', 'none']);
  for (const [id, program] of [['java', 'safenet~'], ['cryptomate', 'acs~']]) assert.deepEqual(row(id).needs, [program, program, program, program, 'impossible', 'impossible']);
  assert.equal(at('phone', 'windows7'), 'adapter');
+ // A computer reaches a card held to the phone through the phone connection.
+ assert.deepEqual(row('eid-nfc').needs, ['phone', 'phoneAdapter', 'phone', 'phone', 'iphone', 'none']);
  const can = id => Object.fromEntries(support.functions.map((name, index) => [name, row(id).does[index]]));
  assert.deepEqual(support.rows.filter(item => can(item.id).changePin === 'yes').map(item => item.id), ['eid-reader', 'epass-new', 'idprime-940']);
  assert.deepEqual(support.rows.filter(item => can(item.id).mpass === 'no').map(item => item.id), ['idprime-930', 'java', 'cryptomate']);

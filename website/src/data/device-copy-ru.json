@@ -298,6 +298,8 @@
     "safenet": "eSemnBun + программа SafeNet",
     "acs": "eSemnBun + программа ACS",
     "adapter": "eSemnBun + особый Bluetooth-адаптер",
+    "phone": "Через телефон, по Bluetooth",
+    "phoneAdapter": "Через телефон + особый Bluetooth-адаптер",
     "iphone": "iPhone: только eSemnBun. iPad: нет",
     "yes": "Да",
     "impossible": "Невозможно",

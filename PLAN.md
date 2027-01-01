@@ -3431,3 +3431,4 @@ Screens follow [spec/token-pin-change.md](spec/token-pin-change.md) "App screens
 - The developer pages no longer call themselves a book: **Build it by hand**, twelve steps, moved from `developers/book/` to `developers/build-by-hand/`. The old addresses were public for a few hours and do not forward.
 - The owner confirmed that the Moldovan eID in a card reader was tested on Android and on Windows 7. The devices page no longer marks either as untried (EN/RO/RU).
 - The owner confirmed that a phone as the card reader of a computer was tested on all desktop platforms, Windows 7 included. The devices page says so (EN/RO/RU).
+- Devices page: an ID card held to the phone also works for a computer, through the phone connection over Bluetooth. The table said "not possible" for Windows, Mac and Linux.
