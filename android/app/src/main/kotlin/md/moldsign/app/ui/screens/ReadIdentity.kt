@@ -65,13 +65,14 @@ internal fun ColumnScope.ReadIdentity(vm: MainViewModel, expectedId: String?, on
     val phase by vm.detailNfcPhase.collectAsStateWithLifecycle()
     val connected = status.wallet.selectedCard
     // The choice here never changes the user's preferred signing method.
-    var method by remember { mutableStateOf(vm.signingMethod.value) }
+    val preferredMethod by vm.signingMethod.collectAsStateWithLifecycle()
+    var method by remember { mutableStateOf(preferredMethod) }
     val nfc = method == SigningMethod.NFC
     var step by remember { mutableStateOf(Entry.Choose) }
     var error by remember { mutableIntStateOf(0) }
     var fields by remember { mutableStateOf(IdentityScan("", "", "")) }
     val signingCards by vm.signCards.collectAsStateWithLifecycle()
-    val newCard = expectedId == null && nfc && vm.signingMethod.value == SigningMethod.NFC &&
+    val newCard = expectedId == null && nfc && preferredMethod == SigningMethod.NFC &&
         signingCards.selected.certificate == null
     var candidate by remember { mutableStateOf<String?>(null) }
     candidate?.let { code ->

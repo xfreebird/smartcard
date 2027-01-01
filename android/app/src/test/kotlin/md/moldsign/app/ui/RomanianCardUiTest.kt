@@ -10,6 +10,7 @@ import androidx.compose.ui.test.assertTextEquals
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onFirst
 import androidx.compose.ui.test.onLast
+import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performTextReplacement
@@ -30,6 +31,7 @@ import md.moldsign.app.testing.ShadowPdfRenderer
 import md.moldsign.app.ui.components.PinPromptContent
 import md.moldsign.app.ui.components.PinSheet
 import md.moldsign.app.ui.features.DocumentRow
+import md.moldsign.app.ui.screens.HubLoginDialog
 import md.moldsign.app.ui.theme.MoldSignTheme
 import md.moldsign.core.CertificateSummary
 import md.moldsign.core.SignFormat
@@ -294,6 +296,38 @@ class RomanianCardUiTest : AppUiTest() {
     private fun confirmPin() {
         until("an enabled PIN confirmation") { runCatching { tag("pin.confirm").assertIsEnabled() }.isSuccess }
         clickTag("pin.confirm")
+    }
+
+    @Test fun pairedHubNamesTheComputerAndWaitsForACardBeforeAskingForAPin() {
+        installContainer(AppContainer(app, signingFactory = { FakeSigningService() }, readerFactory = { _, _ -> FakeReaderGateway() },
+            nfcFactory = { NfcSigningController(radio, it, scanTimeoutMs = 20_000) }, trustServices = { tsa }))
+        val activity = Robolectric.buildActivity(ComponentActivity::class.java).setup()
+        val model = androidx.lifecycle.ViewModelProvider(activity.get())[MainViewModel::class.java]
+        model.selectSigningMethod(MainViewModel.SigningMethod.NFC)
+        var dismissed = false
+        activity.get().setContent {
+            MoldSignTheme {
+                HubLoginDialog(model, computer = "Birou", onDismiss = { dismissed = true }) {
+                    error("No login was approved")
+                }
+            }
+        }
+        try {
+            compose.waitForIdle()
+            assertTrue(shows("Birou"))
+            assertTrue(shows(string(R.string.hub_computer_approval)))
+            assertTrue(shows(md.moldsign.core.RomanianHub.HOST))
+            assertFalse(shows(string(R.string.hub_pin)))
+            val identify = compose.onNodeWithText(string(R.string.hub_identify))
+            identify.assertIsNotEnabled()
+            tag("pin.accessNumber").performTextReplacement("012345")
+            compose.waitForIdle()
+            identify.assertIsEnabled()
+            compose.onNodeWithText(string(R.string.action_cancel)).performClick()
+            compose.waitForIdle()
+            assertTrue(dismissed)
+            assertTrue(card.commands.isEmpty())
+        } finally { activity.pause().stop().destroy() }
     }
 
     @Test fun registerRomanianCardFromTheEmptyWalletWithoutSigningOrSavingImages() {

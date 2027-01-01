@@ -72,7 +72,10 @@ REQUIRED = {
         "anNfcCardIsIdentifiedWithoutAnyoneChoosingACountry",
     },
     "android-ui": {"romanianCANPreservesZerosAndRejectsAmbiguousCandidates", "newCardAcceptsOnlyStandaloneAccessNumbers"},
-    "android-wallet": {"registerRomanianCardFromTheEmptyWalletWithoutSigningOrSavingImages"},
+    "android-wallet": {
+        "registerRomanianCardFromTheEmptyWalletWithoutSigningOrSavingImages",
+        "pairedHubNamesTheComputerAndWaitsForACardBeforeAskingForAPin",
+    },
     "windows": {
         "HubAuthenticationBindsTheCardAndUsesOnlyOnePinAttempt",
         "HubHandoffAcceptsOnlyOneOfficialRedirect",
