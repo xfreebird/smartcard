@@ -14,7 +14,7 @@
   },
   {
    "id": "phone",
-   "needs": ["none~", "adapter~", "none", "none", "impossible", "impossible"],
+   "needs": ["none", "adapter", "none", "none", "impossible", "impossible"],
    "does": ["yes", "yes", "no", "yes"]
   },
   {
