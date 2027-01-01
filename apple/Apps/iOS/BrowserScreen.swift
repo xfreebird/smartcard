@@ -22,7 +22,7 @@ struct BrowserScreen: View {
     @State private var showingAuthentication = false
     @State private var showingHUBLogin = false
     private var offersHUBLogin: Bool {
-        model.cardCountry == .romania && !model.demoMode && !browser.loading && RomanianHUB.offersLogin(at: browser.url)
+        model.knowsRomanianCard && !model.demoMode && !browser.loading && RomanianHUB.offersLogin(at: browser.url)
     }
     @State private var scanAfterDismissal = false
     @State private var address = ""
@@ -87,6 +87,7 @@ struct BrowserScreen: View {
             }
             .onChange(of: authentication) { _, _ in refreshAuthentication() }
             .onChange(of: model.cardCountry) { _, _ in synchronizeLoginAvailability() }
+            .onChange(of: model.knowsRomanianCard) { _, _ in synchronizeLoginAvailability() }
             .onChange(of: browser.hubLoginRequested) { _, requested in
                 guard requested else { return }
                 browser.hubLoginRequested = false
@@ -258,7 +259,7 @@ struct BrowserScreen: View {
                     }
                     if alongside { Text(L10n.text(.browser_alongside_hint)).font(.footnote).foregroundStyle(.secondary) }
                 } else { title }
-                if model.cardCountry == .romania {
+                if model.knowsRomanianCard {
                     Button { openInApp(RomanianHUB.loginPage) } label: {
                         Label(RomanianHUB.title, systemImage: "building.columns")
                             .frame(maxWidth: .infinity, minHeight: 44, alignment: .leading)
@@ -503,7 +504,7 @@ struct BrowserScreen: View {
     }
 
     private func synchronizeLoginAvailability(allowRefresh: Bool = true) {
-        browser.hubEnabled = model.cardCountry == .romania && !model.demoMode
+        browser.hubEnabled = model.knowsRomanianCard && !model.demoMode
         browser.synchronizeElectronicSignature(available: model.browserElectronicSignatureAvailable,
             refresh: allowRefresh && model.canChangeSigningMethod && model.pinRequest == nil && model.consentRequest == nil)
     }

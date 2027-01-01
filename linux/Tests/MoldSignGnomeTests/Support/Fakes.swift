@@ -1,8 +1,13 @@
 import Dispatch
 import Foundation
 import XCTest
-import MoldSignKit
+@testable import MoldSignKit
 @testable import MoldSignGnome
+#if canImport(Glibc)
+import Glibc
+#else
+import Darwin
+#endif
 
 // Hardware-free adapters for AppController and the views. Nothing here touches PC/SC, the keyring or the network.
 
@@ -113,6 +118,11 @@ final class FakeSigner: DocumentSigning {
     var beforeSignReturns: (() -> Void)?
     private(set) var signed: [(file: String, pin: String, reader: String)] = []
     private(set) var certificates: [SigningService.CertificateSummary] = []
+    /// The format each document was signed in, in the order they were signed.
+    private(set) var formats: [SignFormat] = []
+    /// The documents whose signing reached the timestamp step. Like the core, the fake has none for a
+    /// Romanian card: its signatures carry no timestamp.
+    private(set) var timestamped: [String] = []
     /// The reason each document was given, in the order they were signed.
     private(set) var reasons: [PDFSignatureReason] = []
     /// The stamp each document was signed with, by file name.
@@ -121,11 +131,14 @@ final class FakeSigner: DocumentSigning {
 
     func sign(_ item: SignItem, pin: String, reader: String, expectedCertificate: SigningService.CertificateSummary,
               progress: @escaping (SigningService.Step) -> Void) throws -> URL {
+        let timestamps = expectedCertificate.country != .romania
         lock.lock(); signed.append((item.url.lastPathComponent, pin, reader)); reasons.append(item.reason)
         certificates.append(expectedCertificate)
+        formats.append(item.format)
+        if timestamps { timestamped.append(item.url.lastPathComponent) }
         placements[item.url.lastPathComponent] = item.stamp; lock.unlock()
         progress(.signing)
-        progress(.timestamping)
+        if timestamps { progress(.timestamping) }
         if let failure = failures[item.url.lastPathComponent] { throw failure }
         progress(.writing)
         let folder = outputDirectory ?? item.url.deletingLastPathComponent()
@@ -178,10 +191,11 @@ final class TestActivityStore: ActivityStoring {
 
 /// The four fictional demo certificates as real parsed X.509 summaries, plus a minimal explicit one.
 enum Fixtures {
-    static func sampleDocument(holderID: String? = nil) throws -> IdentityDocument {
-        // ICAO TD1 sample adapted to MDA, with optional DG11. The DG2 is the
+    static func sampleDocument(holderID: String? = nil, state: String = "MDA") throws -> IdentityDocument {
+        // ICAO TD1 sample adapted to MDA (or `state`), with optional DG11. The DG2 is the
         // same four greyscale pixels as the core IdentityDocument tests.
-        let zone = "I<MDAD231458907<<<<<<<<<<<<<<<7408122F1204159MDA<<<<<<<<<<<6ERIKSSON<<ANNA<MARIA<<<<<<<<<<"
+        let sample = "I<MDAD231458907<<<<<<<<<<<<<<<7408122F1204159MDA<<<<<<<<<<<6ERIKSSON<<ANNA<MARIA<<<<<<<<<<"
+        let zone = sample.replacingOccurrences(of: "MDA", with: state)
         let dg1 = Data([0x61, 93, 0x5F, 0x1F, 90]) + Data(zone.utf8)
         let dg2 = try XCTUnwrap(Data(base64Encoded: "dYHvf2GB6wIBAX9ggeShC4EBAocCAQGIAgAIXy6B00ZBQwAwMTAAAAAA0wABAAAAxQAAAAAAAAAAAAAAAAAAAAABAAACAAIAAAAAAAD/2P/gABBKRklGAAEBAAABAAEAAP/bAEMAAwICAgICAwICAgMDAwMEBgQEBAQECAYGBQYJCAoKCQgJCQoMDwwKCw4LCQkNEQ0ODxAQERAKDBITEhATDxAQEP/AAAsIAAIAAgEBEQD/xAAUAAEAAAAAAAAAAAAAAAAAAAAJ/8QAFxABAAMAAAAAAAAAAAAAAAAAAQARMf/aAAgBAQAAPwAsQKwn/9k="))
         let dg11 = holderID.map { value in
@@ -189,6 +203,18 @@ enum Fixtures {
             return Data([0x6B, length + 3, 0x5F, 0x10, length]) + Data(value.utf8)
         }
         return try IdentityDocument(dg1: dg1, dg2: dg2, dg11: dg11)
+    }
+
+    /// The four greyscale pixels of the core's tests as a JPEG: the smallest picture the core takes for a
+    /// handwritten signature.
+    static let fourPixels = Data(base64Encoded: "/9j/4AAQSkZJRgABAQAAAQABAAD/2wBDAAMCAgICAgMCAgIDAwMDBAYEBAQEBAgGBgUGCQgKCgkICQkKDA8MCgsOCwkJDRENDg8QEBEQCgwSExIQEw8QEBD/wAALCAACAAIBAREA/8QAFAABAAAAAAAAAAAAAAAAAAAACf/EABcQAQADAAAAAAAAAAAAAAAAAAEAETH/2gAIAQEAAD8ALECsJ//Z")!
+
+    /// A Romanian card's photo and handwritten signature as one read of the card gives them, for the card
+    /// with this signing certificate. Made the way a kept copy is opened, so nothing here talks to a card.
+    static func romanianImages(certificate: Data, handwriting: Bool = true) throws -> RomanianCEIImages {
+        let details = try sampleDocument(state: "ROU").savedPreview(certificateDER: certificate)
+        let signature: Data? = handwriting ? certificate.sha256() + fourPixels : nil
+        return try RomanianCEIImages.restore(certificateDER: certificate, details: details, signature: signature)
     }
 
     static func certificate(_ holder: String = "POPESCU ION", sha1: String = "aa11",
@@ -200,6 +226,14 @@ enum Fixtures {
               issuer: "CN=MDQSign", issuerName: "MDQSign", serialDecimal: "123456", sha1Hex: sha1, notAfter: notAfter,
               isEPass2003: isEPass2003, isIDPrime: isIDPrime, isSafeNetClient: isSafeNetClient,
               isCryptoMateClient: isCryptoMateClient, usesSignaturePIN: usesSignaturePIN)
+    }
+
+    /// A Romanian identity card's signing certificate as the core reports it. Fictional, like every fixture.
+    static func romanianCertificate(_ holder: String = "IONESCU ANA", sha1: String = String(repeating: "c", count: 40),
+                                    notAfter: Date? = Date(timeIntervalSince1970: 1_900_000_000)) -> SigningService.CertificateSummary {
+        .init(der: Data(("RO " + holder + sha1).utf8), holder: holder, subjectDN: "CN=\(holder)",
+              issuer: "CN=RO CEI", issuerName: "RO CEI", serialDecimal: "654321", sha1Hex: sha1, notAfter: notAfter,
+              country: .romania)
     }
 
     /// Same name and end date, so a person must be able to distinguish these by their fingerprints.
@@ -310,6 +344,168 @@ final class ScriptedToken: CardTransport {
     func disconnect() { disconnects += 1 }
 }
 
+/// The timestamp service on a loopback port, for as long as the test holds it: it answers nothing and counts
+/// who connects. A Romanian card's signature must never reach it (spec/country-profiles.md "No timestamp").
+/// `stop()` puts the real address back.
+final class FakeTimestampService {
+    private let listener: Int32
+    private let savedURL: String
+    private let lock = NSLock()
+    private var connections = 0
+    private var stopping = false
+    private let finished = DispatchSemaphore(value: 0)
+
+    /// How many times the service was asked.
+    var requests: Int { lock.lock(); defer { lock.unlock() }; return connections }
+
+    init() throws {
+        #if os(Linux)
+        let fd = socket(AF_INET, Int32(SOCK_STREAM.rawValue), 0)
+        #else
+        let fd = socket(AF_INET, SOCK_STREAM, 0)
+        #endif
+        guard fd >= 0 else { throw CardError.signFailed("fixture timestamp service") }
+        var address = sockaddr_in()
+        address.sin_family = sa_family_t(AF_INET)
+        address.sin_addr.s_addr = inet_addr("127.0.0.1")
+        address.sin_port = 0
+        var length = socklen_t(MemoryLayout<sockaddr_in>.size)
+        let bound = withUnsafeMutablePointer(to: &address) { pointer in
+            pointer.withMemoryRebound(to: sockaddr.self, capacity: 1) { bind(fd, $0, length) }
+        }
+        let named = withUnsafeMutablePointer(to: &address) { pointer in
+            pointer.withMemoryRebound(to: sockaddr.self, capacity: 1) { getsockname(fd, $0, &length) }
+        }
+        guard bound == 0, named == 0, listen(fd, 8) == 0 else {
+            close(fd)
+            throw CardError.signFailed("fixture timestamp service")
+        }
+        listener = fd
+        savedURL = PAdESSigner.tsaURL
+        let port = UInt16(bigEndian: address.sin_port)
+        PAdESSigner.tsaURL = "http://127.0.0.1:\(port)/moldsign2/"
+        Thread.detachNewThread { [self] in serve() }
+    }
+
+    /// Waits a tenth of a second at a time, so `stop()` ends it without a connection.
+    private func serve() {
+        defer { finished.signal() }
+        while true {
+            lock.lock(); let ended = stopping; lock.unlock()
+            if ended { return }
+            var waiting = pollfd(fd: listener, events: Int16(POLLIN), revents: 0)
+            guard poll(&waiting, 1, 100) > 0 else { continue }
+            let client = accept(listener, nil, nil)
+            guard client >= 0 else { continue }
+            lock.lock(); connections += 1; lock.unlock()
+            close(client)
+        }
+    }
+
+    func stop() {
+        lock.lock(); let already = stopping; stopping = true; lock.unlock()
+        guard !already else { return }
+        PAdESSigner.tsaURL = savedURL
+        _ = finished.wait(timeout: .now() + 2)
+        close(listener)
+    }
+}
+
+/// A Romanian identity card in a contact reader, scripted like the core's own contact fixture: files are
+/// selected and read, VERIFY answers `pinStatus`, and a signature is made over the digest it is sent. The
+/// certificate is the core's public synthetic one and its key the public test scalar 1: never a person's.
+final class ScriptedRomanianCard: CardTransport {
+    /// The controller asks for the card by the reader it saw it in: a test sets that reader's name.
+    var readerName = "Synthetic RO contact reader"
+    let isLocalReader = true
+    let certificate: Data
+    var pinStatus: UInt16 = 0x9000
+    /// What the card answers when EF.CardAccess is selected, the first step on the way to its photo and
+    /// handwritten signature. This card has no such file to read: with 9000 here the read still fails, on the
+    /// bytes it gets, and with a refusal the card is one that keeps its pictures for the contactless channel.
+    var cardAccessStatus: UInt16 = 0x9000
+    private var sent: [[UInt8]] = []
+    private let lock = NSLock()
+
+    init() throws {
+        // This file is linux/Tests/MoldSignGnomeTests/Support/Fakes.swift in the checkout.
+        var root = URL(fileURLWithPath: #filePath)
+        for _ in 0..<5 { root.deleteLastPathComponent() }
+        let fixture = root.appendingPathComponent("swift/MoldSignKit/Tests/MoldSignKitTests/Fixtures/ro-cei-test.der")
+        certificate = try Data(contentsOf: fixture)
+    }
+
+    /// The instruction byte of every command, in order. Never the data: a VERIFY carries the PIN.
+    var instructions: [UInt8] { lock.lock(); defer { lock.unlock() }; return sent.map { $0[1] } }
+    func count(_ instructions: UInt8...) -> Int { self.instructions.filter(instructions.contains).count }
+
+    func disconnect() {}
+
+    func transmit(_ apdu: Data) throws -> Data {
+        let command = [UInt8](apdu)
+        guard command.count >= 4 else { return Data([0x67, 0x00]) }
+        lock.lock(); sent.append(Array(command.prefix(4))); lock.unlock()
+        let done = Data([0x90, 0x00])
+        if command[1] == 0xA4, command[2] == 0x02, command.count >= 7, command[5] == 0x01, command[6] == 0x1C {
+            return Data([UInt8(cardAccessStatus >> 8), UInt8(cardAccessStatus & 255)])
+        }
+        switch command[1] {
+        case 0xA4, 0x22:
+            return done
+        case 0xB0:
+            let start = Int(command[2]) * 256 + Int(command[3])
+            let count = command.count > 4 ? Int(command[4]) : 0
+            guard start + count <= certificate.count else { return Data([0x6B, 0x00]) }
+            return certificate.subdata(in: start..<(start + count)) + done
+        case 0x20:
+            return Data([UInt8(pinStatus >> 8), UInt8(pinStatus & 255)])
+        case 0x2A, 0x88:
+            guard command.count >= 53 else { return Data([0x67, 0x00]) }
+            return try Self.sign(Data(command[5..<53])) + done
+        default:
+            return Data([0x6D, 0x00])
+        }
+    }
+
+    /// ECDSA P-384 over a SHA-384 digest with the fixture scalar, by the OpenSSL program: r‖s, 48 bytes each.
+    private static func sign(_ digest: Data) throws -> Data {
+        var key: [UInt8] = [0x30, 0x3E, 0x02, 0x01, 0x01, 0x04, 0x30]
+        key += [UInt8](repeating: 0, count: 47) + [0x01]
+        key += [0xA0, 0x07, 0x06, 0x05, 0x2B, 0x81, 0x04, 0x00, 0x22]
+        let file = TestEnvironment.directory().appendingPathComponent("ro-fixture-key.der")
+        try Data(key).write(to: file)
+        defer { try? FileManager.default.removeItem(at: file) }
+        let process = Process()
+        let input = Pipe(), output = Pipe()
+        process.executableURL = URL(fileURLWithPath: "/usr/bin/openssl")
+        process.arguments = ["pkeyutl", "-sign", "-keyform", "DER", "-inkey", file.path, "-pkeyopt", "digest:sha384"]
+        process.standardInput = input
+        process.standardOutput = output
+        try process.run()
+        try input.fileHandleForWriting.write(contentsOf: digest)
+        try input.fileHandleForWriting.close()
+        let der = [UInt8](output.fileHandleForReading.readDataToEndOfFile())
+        process.waitUntilExit()
+        guard process.terminationStatus == 0, der.count > 8, der[0] == 0x30 else { throw CardError.signFailed("fixture signature") }
+        // SEQUENCE { INTEGER r, INTEGER s }: shorter than 128 bytes, so every length is one byte.
+        var raw = Data()
+        var index = 2
+        for _ in 0..<2 {
+            guard index + 2 <= der.count, der[index] == 0x02 else { throw CardError.signFailed("fixture signature") }
+            let length = Int(der[index + 1])
+            index += 2
+            guard index + length <= der.count else { throw CardError.signFailed("fixture signature") }
+            var number = Array(der[index..<(index + length)])
+            index += length
+            while number.count > 48, number.first == 0 { number.removeFirst() }
+            guard number.count <= 48 else { throw CardError.signFailed("fixture signature") }
+            raw += Data(repeating: 0, count: 48 - number.count)
+            raw += Data(number)
+        }
+        return raw
+    }
+}
+
 /// AppController wired to fakes, with every UI hook recorded.
 final class ControllerHarness {
     let names = FakeNames()
@@ -344,7 +540,7 @@ final class ControllerHarness {
     init(cards: Int = 1, settings: AppSettings = TestSettings.defaults, service: SigningService = SigningService(),
          activity seed: [ActivityItem] = [], documents: [ActivityItem] = [], vaultProblem: String? = nil,
          hooks: Bool = true, start: Bool = true, phones: [PhoneSignerPeer] = [],
-         diagnosticsFile: URL? = nil,
+         diagnosticsFile: URL? = nil, signsWithTheCard: Bool = false,
          transport: @escaping (String?) throws -> CardTransport = { _ in throw CardError.noReader }) {
         cardData = Fixtures.cardData(max(cards, 1))
         phoneStore = MemoryPhoneStore(phones)
@@ -355,8 +551,10 @@ final class ControllerHarness {
         vault.problem = vaultProblem
         let logFile = diagnosticsFile ?? TestEnvironment.directory().appendingPathComponent("log/esemnbun-diagnostics.jsonl")
         diagnostics = AppDiagnostics(file: logFile, log: diagnosticLog)
+        // `signsWithTheCard`: the app's own document signer over `service`, so what `transport` hands out signs.
+        let documentSigner: any DocumentSigning = signsWithTheCard ? DocumentSigner(service: service) : signer
         controller = AppController(service: service, vault: vault, previewVault: previewVault, monitor: monitor, transportFactory: transport,
-                                   batchSigner: BatchSigningService(signer: signer, vault: vault),
+                                   batchSigner: BatchSigningService(signer: documentSigner, vault: vault),
                                    documentVerifier: verifier, cardData: cardData, activityStore: activity,
                                    settingsStore: self.settings, bridge: bridge,
                                    phoneStore: phoneStore, phoneCentral: { central.created += 1; return central },
@@ -413,6 +611,25 @@ final class ControllerHarness {
     @discardableResult
     func settle(until condition: () -> Bool = { false }, timeout: Double = 0.3) -> Bool {
         GTKTest.pump(until: condition, timeout: timeout)
+    }
+
+    /// Leaves copies of a Romanian card's pictures on this computer as a read and "Save" leave them: in the
+    /// previews vault and the saved-cards index, then closed again. A test of what is done with a kept copy
+    /// (open, show, place, delete) starts here and needs no card for it.
+    @discardableResult
+    func keepRomanianPictures(_ images: RomanianCEIImages, _ parts: [RomanianCEIImages.Part] = [.signature]) -> Bool {
+        let directory = controller.identityCards
+        directory.revealCei(images)
+        var kept = true
+        for part in parts {
+            var answer: Bool?
+            directory.saveCei(part) { answer = $0 }
+            settle(until: { answer != nil }, timeout: 2)
+            kept = kept && answer == true
+        }
+        directory.lockCei()
+        settle()
+        return kept
     }
 }
 

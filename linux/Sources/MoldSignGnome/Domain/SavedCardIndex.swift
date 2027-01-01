@@ -8,6 +8,10 @@ struct SavedCardIndex: Codable, Equatable {
         let id: String
         var pin = false
         var preview = false
+        /// Not nil: a Romanian card. The set names the image copies kept for it ("details", "signature").
+        var cei: Set<String>?
+
+        var isRomanian: Bool { cei != nil }
     }
 
     private(set) var cards = [Card]()
@@ -18,13 +22,16 @@ struct SavedCardIndex: Codable, Equatable {
         id.utf8.count == 40 && id.allSatisfy { $0.isASCII && $0.isHexDigit }
     }
 
-    mutating func register(_ account: String, pin: Bool? = nil, preview: Bool? = nil) {
+    /// `romanian`: the card said it is a Romanian one. A saved card keeps that, so it is drawn and opened as
+    /// one while it is away. Nothing ever turns a card back.
+    mutating func register(_ account: String, pin: Bool? = nil, preview: Bool? = nil, romanian: Bool = false) {
         let id = account.lowercased()
         guard Self.valid(id) else { return }
         let index = cards.firstIndex { $0.id == id } ?? cards.count
         if index == cards.count { cards.append(Card(id: id)) }
         if let pin { cards[index].pin = pin }
         if let preview { cards[index].preview = preview }
+        if romanian, cards[index].cei == nil { cards[index].cei = [] }
         if preferred == nil { preferred = cards.first?.id }
     }
 
@@ -35,6 +42,18 @@ struct SavedCardIndex: Codable, Equatable {
         // confirmed deletion should clear a previously discovered association.
         for id in (pins ?? []).sorted() { register(id, pin: true) }
         for id in (previews ?? []).sorted() { register(id, preview: true) }
+    }
+
+    /// A copy of the card's photo and details, or of its handwritten signature, was saved or deleted. The
+    /// card stays a saved card without them, like a Moldovan card whose details were deleted.
+    mutating func setCei(_ id: String, part: RomanianCEIImages.Part, saved: Bool) {
+        if saved { register(id, romanian: true) }
+        // Deleting a copy never makes a card Romanian: only a saved copy or the card itself says so.
+        guard let index = cards.firstIndex(where: { $0.id == id }), saved || cards[index].cei != nil else { return }
+        var parts = cards[index].cei ?? []
+        if saved { parts.insert(part.rawValue) } else { parts.remove(part.rawValue) }
+        cards[index].cei = parts
+        cards[index].preview = !parts.isEmpty
     }
 
     mutating func prefer(_ id: String) {

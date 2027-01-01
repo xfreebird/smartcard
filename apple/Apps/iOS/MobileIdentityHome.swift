@@ -25,6 +25,7 @@ struct MobileIdentityHome: View {
         let source: MobileIdentitySource
     }
     @State private var details: Details?
+    @State private var showingCEI = false
     private var showingDetails: Bool { details != nil }
     @State private var visible = false
     @State private var protected = UIApplication.shared.isProtectedDataAvailable
@@ -108,6 +109,7 @@ struct MobileIdentityHome: View {
         .sheet(item: $details) {
             MobileSettingsSheet(destination: .identity, identitySource: $0.source)
         }
+        .sheet(isPresented: $showingCEI) { RomanianImagesSheet(item: model.signItems.first, automaticUnlock: true) }
         .onAppear { visible = true }
         .onDisappear { visible = false; switcherFace = nil; preview.cancel() }
         .onChange(of: eligible) { _, ready in if !ready { preview.cancel() } }
@@ -228,6 +230,16 @@ struct MobileIdentityHome: View {
     }
 
     private func disclosure(viewing: Bool) -> MobileIdentityDisclosure? {
+        // A Romanian CEI shows its photo and handwritten signature from the same badge. It opens with
+        // the card's access number, not with the lines a Moldovan card is scanned for.
+        if nfc, !anotherCard, !model.demoMode, let certificate, certificate.country == .romania {
+            let shown = model.romanianImages?.certificate.der == certificate.der
+            let saved = model.hasRomanianCopy(.details, certificate.der) || model.hasRomanianCopy(.signature, certificate.der)
+            return MobileIdentityDisclosure(action: shown ? .view : saved ? .unlock : .scan,
+                                            enabled: idle && model.canChangeSigningMethod, width: $actionWidth) {
+                showingCEI = true
+            }
+        }
         guard !model.demoMode, preview.checkedAccounts || anotherCard, nfc || readerCard != nil else { return nil }
         let action: MobileIdentityDisclosure.Action
         let candidates = preview.index.candidates(for: certificate?.der)

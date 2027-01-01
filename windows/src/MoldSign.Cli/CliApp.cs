@@ -105,6 +105,10 @@ internal static class CliApp
         eID PIN: --pin-stdin, else the MSIGN_PIN variable, else a prompt without echo.
              'pin change' also takes the new PIN from MSIGN_NEW_PIN, or asks for it twice.
              The PIN is never accepted as an argument.
+        A Romanian identity card (CEI) in the reader is recognised by itself: readers, cert, sign (a PDF
+             signature without a timestamp) and xades XAdES-BES work with it and take its signing PIN
+             (6-12 characters) the same way. No timestamp service is asked: XAdES-T and XAdES-C are refused.
+             pin, card, sign-hex, cms-for-hash, encrypt and decrypt are for the Moldovan card.
         Exit codes: 0 ok, 1 usage/unexpected, 2 verify invalid, 3 wrong PIN, 4 PIN blocked,
                     5 no reader/card, 6 network, 7 PIN change not finished.
 

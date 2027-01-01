@@ -44,8 +44,20 @@ struct DemoServices: DemoServiceProviding {
         let holders = [firstHolder, "Rusu Ana", L10n.text(.ui_mindru_stefan)]
         let expiry = Calendar(identifier: .gregorian).date(from:
             DateComponents(year: 2030, month: 5, day: 29, hour: 12))
+        // MSIGN_DEMO_CEI=1 makes the last fictional card a Romanian CEI, so its screens can be seen without one.
+        var romanian: Int?
+        #if DEBUG
+        if ProcessInfo.processInfo.environment["MSIGN_DEMO_CEI"] == "1" { romanian = max(0, count) - 1 }
+        #endif
         return (0..<max(0, count)).map { index in
             let reader = index == 0 ? "bit4id miniLector POCKET EVO" : "bit4id miniLector POCKET EVO 0\(index)"
+            if index == romanian {
+                let certificate = SigningService.CertificateSummary(
+                    der: Data("DEMO CEI".utf8), holder: "Ionescu Maria", subjectDN: "CN=Ionescu Maria,C=RO",
+                    issuer: "CN=DEMO ONLY,C=RO", issuerName: "DEMO ONLY", serialDecimal: "7300158894201",
+                    sha1Hex: String(format: "ce%038x", index + 1), notAfter: expiry, country: .romania)
+                return CardSlot(reader: reader, generation: 1, certificate: certificate)
+            }
             let holder = holders[index % holders.count]
             let sha = String(format: "%02x", Int(UInt8(truncatingIfNeeded: index * 97 + 20)))
                 + String(format: "%038x", index + 1)

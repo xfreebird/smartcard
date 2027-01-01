@@ -136,6 +136,29 @@ public sealed class DesktopPolicyTests
     }
 
     [Fact]
+    public void Settings_of_the_old_Romanian_mode_are_ignored_and_not_written_again()
+    {
+        var directory = Directory.CreateTempSubdirectory("moldsign-preferences-");
+        try
+        {
+            var path = Path.Combine(directory.FullName, "settings.json");
+            var store = new DesktopPreferenceStore(path);
+            // A file written while the country was a setting. The card says which card it is now.
+            File.WriteAllText(path, """{ "FirstRunDone": true, "BridgeEnabled": true, "RememberPin": true, "RomanianIdEnabled": true, "CardCountry": "RO" }""");
+            var restored = store.Load<AppLikePreferences>();
+            Assert.True(restored.FirstRunDone && restored.BridgeEnabled && restored.RememberPin);
+            store.Save(restored);
+            var written = File.ReadAllText(path);
+            Assert.DoesNotContain("Romanian", written, StringComparison.OrdinalIgnoreCase);
+            Assert.DoesNotContain("CardCountry", written, StringComparison.OrdinalIgnoreCase);
+            Assert.True(store.Load<DesktopPreferences>().BridgeEnabled);
+            Assert.DoesNotContain(typeof(DesktopPreferences).GetProperties(), property =>
+                property.Name.Contains("Romanian", StringComparison.OrdinalIgnoreCase) || property.Name.Contains("Country", StringComparison.OrdinalIgnoreCase));
+        }
+        finally { directory.Delete(true); }
+    }
+
+    [Fact]
     public void The_show_window_setting_is_saved_with_the_apps_own_settings_and_absent_means_on()
     {
         var directory = Directory.CreateTempSubdirectory("moldsign-preferences-");

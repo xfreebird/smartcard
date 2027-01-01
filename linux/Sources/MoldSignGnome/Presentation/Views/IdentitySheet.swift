@@ -38,8 +38,9 @@ final class IdentitySheet {
     }
 
     private var current: Bool { !closed && !invalidated && generation == directory.lockGeneration }
+    /// Moldovan cards only: a Romanian card's photo is read with the number printed on it (`presentRomanianImages`).
     private var identityReaders: [CardSlot] {
-        controller.cards.filter { !$0.isUSBToken }
+        controller.cards.filter { !$0.isUSBToken && $0.certificate?.country != .romania }
     }
     private var slot: CardSlot? {
         let available = identityReaders

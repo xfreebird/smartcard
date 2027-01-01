@@ -1193,10 +1193,28 @@ enum L10n {
         case card_country_md
         case card_country_ro
         case format_pdf_baseline
-        case ro_signing_title
-        case ro_cei_experimental
-        case ro_pdf_hint
-        case ro_signing_scope
+        case ro_read_images
+        case ro_images_title
+        case ro_images_hint
+        case ro_images_nfc_only
+        case ro_portrait
+        case ro_handwriting
+        case ro_save_photo
+        case ro_save_ink
+        case ro_custom
+        case ro_ink_saved
+        case ro_photo_saved
+        case ro_unlock
+        case ro_lock
+        case ro_delete_ink
+        case ro_delete_photo
+        case ro_private
+        case ro_saved_error
+        case ro_done
+        case ro_use_handwriting
+        case ro_position_handwriting
+        case ro_no_handwriting
+        case ro_move_handwriting
         case ro_can
         case ro_can_hint
         case ro_can_scan
@@ -1208,15 +1226,18 @@ enum L10n {
         case ro_can_frame
         case ro_can_torch
         case ro_can_edit
-        case ro_signing_pin
-        case ro_pin_hint
-        case ro_hold_card
-        case ro_usb_hint
         case ro_operation_failed
         case ro_pace_unsupported
         case ro_check_card
         case ro_other_features_pending
-        case ro_feature_enabled
+        case ro_pin_title
+        case ro_pin_format
+        case ro_access_number
+        case ro_access_number_format
+        case ro_access_number_kept
+        case ro_access_number_needed
+        case ro_access_number_wrong
+        case ro_access_number_where
         case hub_cei_login
         case hub_reader_hint
         case hub_pin

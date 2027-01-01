@@ -1,21 +1,25 @@
 import Foundation
+import CEICrypto
 
 /// ICAO Doc 9303-10 §4.6.2 and RFC 5652. Checks the consistency of the supplied chip files with
-/// one RSA/SHA-256 document signer. The embedded certificate alone cannot establish country trust.
+/// one document signer. The embedded certificate alone cannot establish country trust.
 enum IdentityDocumentIntegrity {
     private enum Failure: Error { case invalid }
     private static let ldsObject = Data(hex: "678108010101") // 2.23.136.1.1.1
     private static let rsaEncryption = Data(hex: "2A864886F70D010101")
+    private static let ecdsaSHA256 = Data(hex: "2A8648CE3D040302")
 
     /// All inputs include their original file tags and lengths. The SOD covers these exact DG bytes.
-    static func verify(sod: Data, dg1: Data, dg2: Data, dg11: Data?) throws {
+    static func verify(sod: Data, dg1: Data, dg2: Data, dg11: Data?, dg7: Data? = nil,
+                       country: CardCountry = .moldova) throws {
         guard sod.count <= 65_536 else { throw Failure.invalid }
         var contentInfo = try Reader(sod).only(0x77).only(0x30)
         guard try contentInfo.read(0x06) == PAdESSigner.oidIdSignedData else { throw Failure.invalid }
         var signed = try contentInfo.only(0xA0).only(0x30)
         guard try signed.number() == 3 else { throw Failure.invalid }
         var digests = try signed.child(0x31)
-        try digests.algorithm([PAdESSigner.oidSha256])
+        let digest = try digests.algorithm(country == .romania
+            ? [PAdESSigner.oidSha256, RomanianCMS.sha384OID] : [PAdESSigner.oidSha256])
         try digests.finish()
 
         var encapsulated = try signed.child(0x30)
@@ -23,19 +27,23 @@ enum IdentityDocumentIntegrity {
         let lds = try encapsulated.only(0xA0).only(0x04).data
         let certificates = try signed.child(0xA0)
         let signer = try signed.only(0x31).only(0x30)
-        try verifySigner(signer, certificates: certificates, lds: lds)
-        let hashes = try groupHashes(lds)
+        try verifySigner(signer, certificates: certificates, lds: lds, digest: digest, country: country)
+        let hashes = try groupHashes(lds, country: country)
         try check(dg1, tag: 0x61, hash: hashes[1])
         try check(dg2, tag: 0x75, hash: hashes[2])
         if let dg11 { try check(dg11, tag: 0x6B, hash: hashes[11]) }
+        if let dg7 { try check(dg7, tag: 0x67, hash: hashes[7]) }
+        if country == .romania, dg7 == nil, hashes[7] != nil { throw Failure.invalid }
     }
 
     private static func check(_ group: Data, tag: UInt8, hash: Data?) throws {
         guard let hash, group.count <= 4 * 1024 * 1024,
-              try !Reader(group).only(tag).data.isEmpty, hash == group.sha256() else { throw Failure.invalid }
+              try !Reader(group).only(tag).data.isEmpty,
+              hash == (try CEIPrimitives.hash(group, bits: UInt32(hash.count * 8))) else { throw Failure.invalid }
     }
 
-    private static func verifySigner(_ info: Reader, certificates: Reader, lds: Data) throws {
+    private static func verifySigner(_ info: Reader, certificates: Reader, lds: Data,
+                                     digest: Data, country: CardCountry) throws {
         var signer = info
         let version = try signer.number()
         let cert: Data
@@ -52,15 +60,27 @@ enum IdentityDocumentIntegrity {
             cert = try matchingCertificate(in: certificates) { try subjectKeyIdentifier($0) == sid }
         default: throw Failure.invalid
         }
-        try signer.algorithm([PAdESSigner.oidSha256])
+        try signer.algorithm([digest])
+        let bits: UInt32 = digest == RomanianCMS.sha384OID ? 384 : 256
         let attributes = try signer.read(0xA0)
-        try checkAttributes(attributes, digest: lds.sha256())
-        try signer.algorithm([rsaEncryption, PAdESSigner.oidSha256WithRSA])
+        try checkAttributes(attributes, digest: CEIPrimitives.hash(lds, bits: bits))
+        var algorithms = bits == 256 ? [rsaEncryption, PAdESSigner.oidSha256WithRSA] : []
+        if country == .romania { algorithms.append(bits == 384 ? RomanianCMS.ecdsaSHA384OID : ecdsaSHA256) }
+        let algorithm = try signer.algorithm(algorithms)
         let signature = try signer.read(0x04)
         try signer.finish()
         // RFC 5652 §5.4 signs the DER SET, replacing the implicit [0] tag.
-        let digest = DER.tlv(0x31, attributes).sha256()
-        guard !signature.isEmpty, RSAVerifier.verify(certDER: cert, digest: digest, signature: signature)
+        let hash = try CEIPrimitives.hash(DER.tlv(0x31, attributes), bits: bits)
+        if algorithm == ecdsaSHA256 || algorithm == RomanianCMS.ecdsaSHA384OID {
+            let valid = cert.withUnsafeBytes { c in hash.withUnsafeBytes { d in signature.withUnsafeBytes { s in
+                esb_cei_verify_lds_ec(c.bindMemory(to: UInt8.self).baseAddress, cert.count,
+                                      d.bindMemory(to: UInt8.self).baseAddress, hash.count,
+                                      s.bindMemory(to: UInt8.self).baseAddress, signature.count)
+            } } }
+            guard valid == 1 else { throw Failure.invalid }
+            return
+        }
+        guard !signature.isEmpty, RSAVerifier.verify(certDER: cert, digest: hash, signature: signature)
         else { throw Failure.invalid }
     }
 
@@ -126,17 +146,19 @@ enum IdentityDocumentIntegrity {
         else { throw Failure.invalid }
     }
 
-    private static func groupHashes(_ lds: Data) throws -> [UInt8: Data] {
+    private static func groupHashes(_ lds: Data, country: CardCountry) throws -> [UInt8: Data] {
         var object = try Reader(lds).only(0x30)
         let version = try object.number()
-        try object.algorithm([PAdESSigner.oidSha256])
+        let digest = try object.algorithm(country == .romania
+            ? [PAdESSigner.oidSha256, RomanianCMS.sha384OID] : [PAdESSigner.oidSha256])
+        let length = digest == RomanianCMS.sha384OID ? 48 : 32
         var groups = try object.child(0x30)
         var hashes = [UInt8: Data]()
         while !groups.done {
             var pair = try groups.child(0x30)
             let number = try pair.number()
             let digest = try pair.only(0x04).data
-            guard (1...16).contains(number), hashes[number] == nil, digest.count == 32 else { throw Failure.invalid }
+            guard (1...16).contains(number), hashes[number] == nil, digest.count == length else { throw Failure.invalid }
             hashes[number] = digest
         }
         guard hashes.count >= 2 else { throw Failure.invalid }
@@ -190,12 +212,15 @@ enum IdentityDocumentIntegrity {
             return byte
         }
 
-        mutating func algorithm(_ allowed: [Data]) throws {
+        @discardableResult mutating func algorithm(_ allowed: [Data]) throws -> Data {
             var value = try child(0x30)
-            guard try allowed.contains(value.read(0x06)) else { throw Failure.invalid }
+            let oid = try value.read(0x06)
+            guard allowed.contains(oid) else { throw Failure.invalid }
             if !value.done {
+                guard oid != ecdsaSHA256, oid != RomanianCMS.ecdsaSHA384OID else { throw Failure.invalid }
                 guard try value.only(0x05).data.isEmpty else { throw Failure.invalid }
             }
+            return oid
         }
     }
 }

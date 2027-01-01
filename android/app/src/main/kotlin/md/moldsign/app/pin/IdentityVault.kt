@@ -35,20 +35,52 @@ class IdentityVault(context: Context) {
 
     suspend fun save(activity: FragmentActivity, card: CertificateSummary, document: IdentityDocument): Boolean {
         if (card.der == null || !document.matchesSigningCertificate(card)) return false
+        return seal(activity, card, card.sha1Hex) { IdentityRecord.encrypt(it, card, document) }
+    }
+
+    /**
+     * What a Romanian identity card showed (its data and photo, and the handwritten signature), under the same
+     * account and key as a Moldovan card's details. The record is bound to the exact certificate.
+     */
+    suspend fun saveCei(activity: FragmentActivity, card: CertificateSummary, value: ByteArray): Boolean {
+        if (!card.isRomanianCEI || card.der == null) return false
+        return seal(activity, card, card.sha1Hex) { cipher ->
+            cipher.updateAAD(ceiBinding(card))
+            cipher.iv + cipher.doFinal(value)
+        }
+    }
+
+    private fun ceiBinding(card: CertificateSummary) = "moldsign.cei.v1:".toByteArray() + requireNotNull(card.der)
+
+    private suspend fun seal(activity: FragmentActivity, card: CertificateSummary, account: String,
+                             encrypt: (Cipher) -> ByteArray): Boolean {
         val cipher = withContext(Dispatchers.IO) {
             Cipher.getInstance(TRANSFORMATION).apply { init(Cipher.ENCRYPT_MODE, key.getOrCreate()) }
         }
         val authorized = key.authenticate(activity, cipher, activity.getString(R.string.identity_save_prompt),
             card.commonName) ?: return false
         return withContext(Dispatchers.IO) {
-            val blob = IdentityRecord.encrypt(authorized, card, document)
-            store.edit { it[stringPreferencesKey(card.sha1Hex)] = Base64.encodeToString(blob, Base64.NO_WRAP) }
+            val blob = encrypt(authorized)
+            store.edit { it[stringPreferencesKey(account)] = Base64.encodeToString(blob, Base64.NO_WRAP) }
             true
         }
     }
 
     suspend fun load(activity: FragmentActivity, card: CertificateSummary): IdentityDocument? {
-        val record = store.data.first()[stringPreferencesKey(card.sha1Hex)] ?: return null
+        return open(activity, card, card.sha1Hex) { cipher, blob -> IdentityRecord.decrypt(cipher, card, blob) }
+    }
+
+    suspend fun loadCei(activity: FragmentActivity, card: CertificateSummary): ByteArray? {
+        if (!card.isRomanianCEI || card.der == null) return null
+        return open(activity, card, card.sha1Hex) { cipher, blob ->
+            cipher.updateAAD(ceiBinding(card))
+            cipher.doFinal(blob, IV_BYTES, blob.size - IV_BYTES)
+        }
+    }
+
+    private suspend fun <T> open(activity: FragmentActivity, card: CertificateSummary, account: String,
+                                 decrypt: (Cipher, ByteArray) -> T): T? {
+        val record = store.data.first()[stringPreferencesKey(account)] ?: return null
         val (blob, cipher) = withContext(Dispatchers.IO) {
             val blob = Base64.decode(record, Base64.NO_WRAP)
             require(blob.size > IV_BYTES + 16)
@@ -58,7 +90,7 @@ class IdentityVault(context: Context) {
         }
         val authorized = key.authenticate(activity, cipher, activity.getString(R.string.identity_unlock_prompt),
             card.commonName) ?: return null
-        return withContext(Dispatchers.IO) { IdentityRecord.decrypt(authorized, card, blob) }
+        return withContext(Dispatchers.IO) { decrypt(authorized, blob) }
     }
 
     suspend fun delete(id: String) { store.edit { it.remove(stringPreferencesKey(id)) } }

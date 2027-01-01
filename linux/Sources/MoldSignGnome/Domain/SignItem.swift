@@ -6,6 +6,12 @@ struct SignItem: Equatable {
     let url: URL
     var format: SignFormat
     var stamp: PDFStampPlacement?
+    /// The card (certificate SHA-1) a handwritten-signature stamp was read from. Such a stamp belongs to that
+    /// card only: it is dropped when another card is about to sign.
+    var handwritingCard: String?
+    /// The country of the card that signs this document, as far as it is known: the stamp editor shows
+    /// what that card's stamp can show (a Romanian card's has no Moldovan coat of arms).
+    var signerCountry: CardCountry = .moldova
     /// App-approved local transactions preview the same immutable bytes later signed.
     var previewPDF: Data?
     var startsWithStamp = true
@@ -14,9 +20,10 @@ struct SignItem: Equatable {
     var reason: PDFSignatureReason = .standard
     var error: String?
 
-    init(url: URL) {
+    /// `country`: the card the Sign page shows when the file is added. It decides the format a file starts with.
+    init(url: URL, country: CardCountry = .moldova) {
         self.url = url
-        format = .automatic(for: url)
+        format = .automatic(for: url, country: country)
     }
 
     var sizeText: String {

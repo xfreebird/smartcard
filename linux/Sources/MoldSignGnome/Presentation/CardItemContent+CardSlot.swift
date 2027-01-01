@@ -95,13 +95,14 @@ extension SigningWallet.Page {
         return copy
     }
 
-    func content(index: Int, count: Int, busy: Bool, changingPIN: Bool = false, selected: Bool, details: IdentityCards.Preview?) -> CardItemContent {
+    func content(index: Int, count: Int, busy: Bool, changingPIN: Bool = false, selected: Bool,
+                 details: IdentityCards.Preview?, cei: RomanianCEIImages? = nil) -> CardItemContent {
         switch self {
         case .reader(let slot):
             return CardItemContent(card: slot, index: index, count: count, busy: busy, changingPIN: changingPIN, selected: selected, expanded: false)
         case .saved(let id):
             let suffix = id.suffix(8).uppercased()
-            let cert = details?.certificate
+            let cert = details?.certificate ?? cei?.certificate
             let face = CardArt.Face(surname: cert?.surname, givenNames: cert?.givenNames,
                 validUntil: cert?.notAfter.map(Format.cardDate), issuer: cert?.issuerName,
                 state: .saved(suffix), reader: "", hueShift: CardArt.hueShift(sha1Hex: id, fallback: id),

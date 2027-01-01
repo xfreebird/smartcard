@@ -53,13 +53,18 @@ data class CertificateSummary(
     val usesSignaturePin: Boolean = false,
     /** Subject O as issued; use organizationName for concise display only. */
     val organization: String? = null,
+    /**
+     * A Romanian identity card (CEI). The card itself says so, or, for a saved identity, its signing key does
+     * ([eid]). It decides the PIN rule, the signature algorithm and what is offered; nobody sets it by hand.
+     */
+    val isRomanianCEI: Boolean = false,
 ) {
     val organizationName: String? get() = organization?.replace(Regex("\\s+[0-9]{13}$"), "")
     val signingHolder: String get() = listOfNotNull(commonName, organizationName).joinToString(" · ")
     val isUsbToken: Boolean get() = isEPass2003 || isIDPrime
 
     internal fun sameCard(live: CertificateSummary): Boolean =
-        isEPass2003 == live.isEPass2003 && isIDPrime == live.isIDPrime &&
+        isRomanianCEI == live.isRomanianCEI && isEPass2003 == live.isEPass2003 && isIDPrime == live.isIDPrime &&
             usesSignaturePin == live.usesSignaturePin && der != null && der.contentEquals(live.der)
 
     /** Bind a selected identity to the actual credential before releasing any PIN. */
@@ -98,6 +103,12 @@ data class CertificateSummary(
     companion object {
         /** OID → keyword so RFC 2253 output prints SN / GN as strings instead of `#hex`. */
         private val NAME_KEYWORDS = mapOf("2.5.4.4" to "SURNAME", "2.5.4.42" to "GIVENNAME")
+
+        /**
+         * The signing certificate of an identity card, read from the card or restored from a saved identity. Its
+         * key says which profile it belongs to: P-384 is the Romanian CEI, RSA the Moldovan card.
+         */
+        fun eid(der: ByteArray): CertificateSummary = parse(der).copy(isRomanianCEI = RomanianCEI.issued(der))
 
         fun parse(der: ByteArray): CertificateSummary {
             val cert = CertificateFactory.getInstance("X.509").generateCertificate(ByteArrayInputStream(der)) as X509Certificate

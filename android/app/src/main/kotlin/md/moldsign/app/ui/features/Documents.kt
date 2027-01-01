@@ -96,10 +96,10 @@ import md.moldsign.core.SignFormat
 /**
  * FormatChip (docs/10 §3): small capsule; tapping opens the per-file format menu. A PDF offers PAdES-T (default) and
  * XAdES-BES / T / C (a detached `.xml` over the PDF bytes); other files offer XAdES only. Each option shows the file it
- * will produce (`<name>-semnat.pdf|xml`).
+ * will produce (`<name>-semnat.pdf|xml`). For a [romanian] identity card: the PDF signature and plain XAdES only.
  */
 @Composable
-fun FormatChip(doc: PickedDocument, format: SignFormat, onSelect: (SignFormat) -> Unit) {
+fun FormatChip(doc: PickedDocument, format: SignFormat, romanian: Boolean = false, onSelect: (SignFormat) -> Unit) {
     val captureIntent = LocalContext.current.hostActivity()?.intent
     val captureMenu = md.moldsign.app.DemoMode.screenshotCapture(captureIntent) && captureIntent?.getStringExtra("capture_dialog") == "format-menu"
     var open by remember(captureMenu) { mutableStateOf(false) }
@@ -127,7 +127,7 @@ fun FormatChip(doc: PickedDocument, format: SignFormat, onSelect: (SignFormat) -
             modifier = Modifier.bringIntoViewRequester(capturePosition).semantics { contentDescription = description },
         )
         DropdownMenu(expanded = open, onDismissRequest = { open = false }) {
-            SignFormat.options(doc.isPdf).forEach { option ->
+            SignFormat.options(doc.isPdf, romanian).forEach { option ->
                 val output = SignFormat.outputName(doc.name, option)
                 DropdownMenuItem(
                     text = {
@@ -167,8 +167,12 @@ fun DocumentList(
     onRemoveGroup: () -> Unit,
     /** Who is about to sign. */
     certificate: CertificateSummary? = null,
+    /** For a Romanian identity card: its holder's handwritten signature as the stamp of this document. */
+    onHandwriting: ((SignItem) -> Unit)? = null,
 ) {
     val grouped = LocalConfiguration.current.screenWidthDp < 600 && items.size > 1
+    // A Romanian identity card signs the plain forms only: the rows show what it will make.
+    val romanian = certificate?.isRomanianCEI == true
     var stackExpanded by rememberSaveable { mutableStateOf(false) }
     val captureIntent = LocalContext.current.hostActivity()?.intent
     val captureMenu = md.moldsign.app.DemoMode.screenshotCapture(captureIntent) && captureIntent?.getStringExtra("capture_dialog") == "batch-menu"
@@ -207,7 +211,7 @@ fun DocumentList(
                         Icon(Icons.Outlined.FileCopy, null, Modifier.padding(end = 12.dp))
                         Column(Modifier.weight(1f)) {
                             Text("${items.size} ${stringResource(R.string.batch_files)}", style = MaterialTheme.typography.titleMedium)
-                            Text(if (items.map { it.format }.distinct().size == 1) items.first().format.displayLabel() else stringResource(R.string.batch_mixed), style = MaterialTheme.typography.labelSmall)
+                            Text(if (items.map { it.format.available(romanian) }.distinct().size == 1) items.first().format.available(romanian).displayLabel() else stringResource(R.string.batch_mixed), style = MaterialTheme.typography.labelSmall)
                             Text(stringResource(if (stackExpanded) R.string.batch_collapse else R.string.batch_expand), style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.primary)
                         }
                         Icon(if (stackExpanded) Icons.Outlined.ExpandLess else Icons.Outlined.ExpandMore, null)
@@ -218,9 +222,9 @@ fun DocumentList(
                             DropdownMenuItem(text = { Text(stringResource(R.string.batch_options)) }, onClick = {}, enabled = false)
                             DropdownMenuItem(text = { Text(stringResource(R.string.batch_automatic)) }, onClick = {
                                 groupMenu = false
-                                items.forEach { onFormat(it, if (it.doc.isPdf) SignFormat.PadesT else SignFormat.XadesT) }
+                                items.forEach { onFormat(it, SignFormat.default(it.doc.isPdf, romanian)) }
                             })
-                            SignFormat.options(items.all { it.doc.isPdf }).forEach { format ->
+                            SignFormat.options(items.all { it.doc.isPdf }, romanian).forEach { format ->
                                 DropdownMenuItem(text = { Text(format.displayLabel()) }, onClick = { groupMenu = false; items.forEach { onFormat(it, format) } })
                             }
                             items.firstOrNull { it.format == SignFormat.PadesT }?.let { source ->
@@ -247,6 +251,7 @@ fun DocumentList(
 
             val stampSummary = if (item.format != SignFormat.PadesT) null else item.stamp?.let {
                 when {
+                    it.isHandwritten -> stringResource(R.string.ro_handwriting)
                     it.allPages -> stringResource(R.string.file_stamp_all)
                     // Chosen pages, written as they were typed: 1, 3, 5-7.
                     it.otherPages.isNotEmpty() -> stringResource(R.string.file_stamp_pages, md.moldsign.core.PdfStampPages.text(it.stampedPages(0)))
@@ -265,9 +270,11 @@ fun DocumentList(
                         }
                     }) {
             DocumentRow(item.doc, item.format, { onFormat(item, it) }, { onRemove(item) },
-                summary = listOfNotNull(item.format.displayLabel(), stampSummary).joinToString(" · "),
+                summary = listOfNotNull(item.format.available(romanian).displayLabel(), stampSummary).joinToString(" · "),
                 onStamp = if (item.format == SignFormat.PadesT) ({ onStamp(item) }) else null,
-                hasStamp = item.stamp != null, optionsEnabled = retryEnabled, stampSummary = stampSummary, certificate = certificate)
+                hasStamp = item.stamp != null, optionsEnabled = retryEnabled, stampSummary = stampSummary, certificate = certificate,
+                onHandwriting = if (item.format == SignFormat.PadesT && onHandwriting != null) ({ onHandwriting(item) }) else null,
+                handwritten = item.stamp?.isHandwritten == true, romanian = romanian)
                 }
             }
             item.error?.let { error ->
@@ -311,7 +318,11 @@ private fun OfflineSigningHelp() {
 
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
-fun DocumentRow(doc: PickedDocument, format: SignFormat?, onFormat: ((SignFormat) -> Unit)?, onRemove: () -> Unit, summary: String? = null, onStamp: (() -> Unit)? = null, hasStamp: Boolean = false, optionsEnabled: Boolean = true, stampSummary: String? = null, certificate: CertificateSummary? = null) {
+fun DocumentRow(doc: PickedDocument, chosen: SignFormat?, onFormat: ((SignFormat) -> Unit)?, onRemove: () -> Unit, summary: String? = null, onStamp: (() -> Unit)? = null, hasStamp: Boolean = false, optionsEnabled: Boolean = true, stampSummary: String? = null, certificate: CertificateSummary? = null,
+                onHandwriting: (() -> Unit)? = null, handwritten: Boolean = false, romanian: Boolean = false) {
+    // What the card will make of the chosen format: for a Romanian identity card the XAdES forms with time and
+    // with validation data are plain XAdES, and the row says so before anything is signed.
+    val format = chosen?.available(romanian)
     var optionsOpen by remember { mutableStateOf(false) }
     val context = LocalContext.current
     val fileActions: @Composable () -> Unit = {
@@ -322,14 +333,20 @@ fun DocumentRow(doc: PickedDocument, format: SignFormat?, onFormat: ((SignFormat
                 }
                 DropdownMenu(expanded=optionsOpen, onDismissRequest={ optionsOpen=false }) {
                     DropdownMenuItem(text={ Text(stringResource(R.string.file_signing_type)) }, onClick={}, enabled=false)
-                    SignFormat.options(doc.isPdf).forEach { option ->
+                    // A Romanian identity card: the PDF signature and plain XAdES. The timestamp service and the
+                    // lists "with validation data" names are the Moldovan authorities'.
+                    SignFormat.options(doc.isPdf, romanian).forEach { option ->
                         DropdownMenuItem(text={ Text(option.displayLabel()) }, leadingIcon={
                             if(option==format) Icon(Icons.Rounded.Check,null) else Spacer(Modifier.size(24.dp))
                         }, onClick={ optionsOpen=false; onFormat(option) })
                     }
                     if (onStamp != null) {
                         HorizontalDivider()
-                        DropdownMenuItem(text={ Text(stringResource(if(hasStamp) R.string.stamp_edit else R.string.stamp_add)) }, onClick={ optionsOpen=false; onStamp() })
+                        DropdownMenuItem(text={ Text(stringResource(if (handwritten) R.string.ro_position_handwriting else if(hasStamp) R.string.stamp_edit else R.string.stamp_add)) }, onClick={ optionsOpen=false; onStamp() })
+                    }
+                    if (onHandwriting != null) {
+                        DropdownMenuItem(text={ Text(stringResource(R.string.ro_use_handwriting)) }, onClick={ optionsOpen=false; onHandwriting() },
+                            modifier = Modifier.testTag("sign.handwriting"))
                     }
                     HorizontalDivider()
                     DropdownMenuItem(text={ Text(stringResource(R.string.file_remove)) }, onClick={ optionsOpen=false; onRemove() })

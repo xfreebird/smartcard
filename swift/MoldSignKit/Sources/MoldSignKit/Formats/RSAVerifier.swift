@@ -11,6 +11,7 @@ enum RSAVerifier {
     /// PKCS#1 v1.5 over a precomputed digest (SHA-256 by default; SHA-1 for XAdES signed "as requested", R-11).
     static func verify(certDER: Data, digest: Data, signature: Data,
                        algorithm: XAdESSigner.DigestAlgorithm = .sha256) -> Bool {
+        guard algorithm != .sha384 else { return false }    // not an RSA profile
         #if canImport(Security) && !MOLDSIGN_PORTABLE
         guard let cert = SecCertificateCreateWithData(nil, certDER as CFData),
               let key = SecCertificateCopyKey(cert) else { return false }

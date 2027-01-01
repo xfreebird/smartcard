@@ -433,7 +433,7 @@ final class SharedScreenTests: XCTestCase {
     @MainActor private func checkReaderToken(_ kind: USBTokenPIN, model: AppModel) async throws {
         let token = self.token(kind)
         let request = PinRequest(holder: "Fixture", attemptsLeft: nil, canRemember: true, tokenPIN: kind)
-        try await host(PinEntryView(request: request, onSubmit: { _, _ in XCTFail() }, onCancel: {}),
+        try await host(PinEntryView(request: request, onSubmit: { _, _, _ in XCTFail() }, onCancel: {}),
                        model: model, size: CGSize(width: 390, height: 600))
         let slot = CardSlot(reader: "Fixture USB", generation: 1, certificate: token)
         model.cards = [slot]
@@ -663,4 +663,25 @@ final class SharedScreenTests: XCTestCase {
         }
     }
     #endif
+
+    /// A Romanian card signs the plain forms (no timestamp service is the card's own) and its signing
+    /// PIN is six to twelve characters, letters included.
+    func testARomanianCardOffersThePlainFormsAndTakesALongerPIN() {
+        let pdf = URL(fileURLWithPath: "/fixture/a.pdf"), text = URL(fileURLWithPath: "/fixture/a.txt")
+        XCTAssertEqual(SignFormat.choices(for: pdf, country: .romania), [.padesT, .xadesBES])
+        XCTAssertEqual(SignFormat.choices(for: text, country: .romania), [.xadesBES])
+        XCTAssertEqual(SignFormat.automatic(for: text, country: .romania), .xadesBES)
+        XCTAssertEqual(SignFormat.automatic(for: text), .xadesT)
+        XCTAssertEqual(SignFormat.allCases.map { $0.available(for: .romania) }, [.padesT, .xadesBES, .xadesBES, .xadesBES])
+        XCTAssertEqual(SignFormat.allCases.map { $0.available(for: .moldova) }, SignFormat.allCases)
+
+        let request = PinRequest(holder: "Ionescu Maria", attemptsLeft: nil, canRemember: true, country: .romania)
+        for pin in ["246810", "Ab3$efgh90", "246810246810"] { XCTAssertTrue(request.accepts(pin), pin) }
+        for pin in ["", "24681", "2468102468101", "parolă"] { XCTAssertFalse(request.accepts(pin), pin) }
+        XCTAssertEqual([0, 6, 7, 12, 13].map(request.boxes(typed:)), [6, 6, 7, 12, 12])
+        let moldovan = PinRequest(holder: "Popescu Ion", attemptsLeft: nil, canRemember: true)
+        XCTAssertEqual(moldovan.boxes(typed: 3), 8)
+        XCTAssertFalse(moldovan.accepts("Ab3$ef"))
+        XCTAssertFalse(moldovan.takesLetters)
+    }
 }

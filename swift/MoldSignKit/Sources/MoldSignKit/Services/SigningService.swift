@@ -25,8 +25,9 @@ public final class SigningService: @unchecked Sendable {
         /// A protected credential belongs to the complete certificate, native driver and PIN role.
         /// Existing eID accounts remain shared by reader and NFC. Installed clients use separate app-managed accounts.
         public var savedPINCredentialID: String? {
-            guard country == .moldova, !isSafeNetClient, !isCryptoMateClient,
+            guard !isSafeNetClient, !isCryptoMateClient,
                   !(isEPass2003 && isIDPrime), !usesSignaturePIN || isIDPrime else { return nil }
+            // A CEI has two PINs. This is its signing certificate, so the account is the signing PIN's.
             if !isUSBToken { return sha1Hex.isEmpty ? nil : sha1Hex }
             guard !der.isEmpty else { return nil }
             if isEPass2003 { return "token-v1:epass2003:user:" + der.sha256().hexString.lowercased() }
@@ -134,6 +135,12 @@ public final class SigningService: @unchecked Sendable {
             notAfter = Self.notAfter(der)
         }
 
+        /// An eID certificate kept from an earlier session. The key says which card issued it: the
+        /// Romanian CEI signs with P-384, the Moldovan card with RSA.
+        public init(eid der: Data) {
+            self.init(der: der, country: RomanianCEIProfile.issued(der) ? .romania : .moldova)
+        }
+
         init(der: Data, clientFamily: TokenFamily, tokenBinding: Int?) {
             self.init(der: der, isSafeNetClient: clientFamily == .safeNetJava, isCryptoMateClient: clientFamily == .cryptoMate64)
             self.tokenBinding = tokenBinding
@@ -227,13 +234,6 @@ public final class SigningService: @unchecked Sendable {
     }
     private var clientEnabled = false
     private var cryptoMateEnabled = false
-    private var eidCountry: CardCountry? = .moldova
-    /// A UI country choice never changes the MD driver's constants. Unavailable profiles fail before APDUs.
-    public var selectedEIDCountry: CardCountry? {
-        get { optionsLock.withLock { eidCountry } }
-        set { optionsLock.withLock { eidCountry = newValue } }
-    }
-
     /// Stable native USB support defaults on for API and CLI callers. Apps apply their saved choice.
     public var nativeTokensEnabled: Bool {
         get { optionsLock.withLock { nativeEnabled } }
@@ -355,7 +355,8 @@ public final class SigningService: @unchecked Sendable {
     }
 
     func withCredential<T>(reader: String?, route: Route = .automatic, progress: ((Step) -> Void)? = nil,
-                           requireLocalReader: Bool = false, _ body: (SigningCredential) throws -> T) throws -> T {
+                           requireLocalReader: Bool = false,
+                           _ body: (SigningCredential) throws -> T) throws -> T {
         cardLock.lock()
         defer { cardLock.unlock() }
         progress?(.connecting)
@@ -383,12 +384,26 @@ public final class SigningService: @unchecked Sendable {
                 if let family = TokenRecognizer.family(atr: atr) {
                     throw UnsupportedTokenError(family: family)
                 }
-                guard selectedEIDCountry == .moldova else { throw RomanianCEIError.unavailable }
-                let card = CosmoXCard(transport: transport)
-                if requireLocalReader { try card.requireLocalReader(named: reader) }
-                progress?(.authenticating)
-                try card.authenticate()
-                result = try body(.eid(card))
+                // The card says which eID it is; no setting does. A Romanian CEI never reaches the
+                // Moldovan mutual authentication, and a Moldovan card is not asked CEI questions.
+                if let session = transport as? RomanianCEISession {
+                    progress?(.authenticating)
+                    result = try body(.cei(RomanianCEICard.resume(session)))
+                } else if !RomanianCEIProfile.isMoldovan(atr: atr), let cei = try RomanianCEICard.probe(on: transport) {
+                    if let reader, reader != transport.readerName { throw CardError.cardChanged }
+                    log.record("card.profile", ["profile": .code("ro-cei")])
+                    progress?(.authenticating)
+                    result = try body(.cei(cei))
+                } else if RomanianCEIProfile.isRomanian(atr: atr) {
+                    // It says it is a CEI and its signing certificate cannot be read. Not a Moldovan card either.
+                    throw RomanianCEIError.unavailable
+                } else {
+                    let card = CosmoXCard(transport: transport)
+                    if requireLocalReader { try card.requireLocalReader(named: reader) }
+                    progress?(.authenticating)
+                    try card.authenticate()
+                    result = try body(.eid(card))
+                }
             }
             log.record("card.session.done", ["ms": .int(Int(Date().timeIntervalSince(started) * 1000))])
             return result
@@ -587,7 +602,6 @@ public final class SigningService: @unchecked Sendable {
 
     private func withIdentityConnection<T>(reader: String, connect: (String?) throws -> CardTransport,
                                            read: (CardTransport) throws -> T) throws -> T {
-        guard selectedEIDCountry == .moldova else { throw RomanianCEIError.unavailable }
         typealias Failure = TravelDocumentReader.Failure
         cardLock.lock()
         defer { cardLock.unlock() }
@@ -648,7 +662,6 @@ public final class SigningService: @unchecked Sendable {
     /// RO contact sessions bypass the MD authentication route and all installed token clients.
     private func withRomanianCard<T>(reader: String, _ body: (RomanianCEICard) throws -> T) throws -> T {
         try cardLock.withLock {
-            guard selectedEIDCountry == .romania else { throw RomanianCEIError.unavailable }
             guard !reader.isEmpty else { throw CardError.noReader }
             let transport = try transportFactory(reader)
             defer { transport.disconnect() }
@@ -658,8 +671,15 @@ public final class SigningService: @unchecked Sendable {
         }
     }
 
-    public func readRomanianCertificate(reader: String) throws -> CertificateSummary {
-        return try withRomanianCard(reader: reader) { .init(der: try $0.readSigningCertificate(), country: .romania) }
+    public func readRomanianImages(reader: String, expectedCertificate: Data, can: String) throws -> RomanianCEIImages {
+        try cardLock.withLock {
+            guard !reader.isEmpty, !expectedCertificate.isEmpty,
+                  let connect = identityTransportFactory else { throw RomanianCEIError.unavailable }
+            let transport = try connect(reader)
+            defer { transport.disconnect() }
+            guard transport.readerName == reader, transport.isLocalReader else { throw RomanianCEIError.identityMismatch }
+            return try RomanianCEIImages.read(on: transport, access: .contact, can: can, expectedCertificate: expectedCertificate)
+        }
     }
 
     #if os(iOS) || os(macOS)
@@ -683,17 +703,6 @@ public final class SigningService: @unchecked Sendable {
         }
     }
     #endif
-
-    public func signRomanianPDF(_ pdf: Data, reader: String, expectedCertificate: Data, pin: String,
-                                 appearance: PDFStampPlacement? = nil, reason: PDFSignatureReason = .standard) throws -> Data {
-        return try withRomanianCard(reader: reader) { card in
-            let certificate = try card.readSigningCertificate()
-            guard certificate == expectedCertificate else { throw RomanianCEIError.identityMismatch }
-            return try PAdESSigner().signRomanianPDF(pdf, certificate: certificate, appearance: appearance, reason: reason) { digest in
-                try card.signSHA384(digest, expectedCertificate: certificate, pin: pin)
-            }
-        }
-    }
 
     /// Enumerate all eligible identities in one reader session without logging in.
     public func readCertificates(reader: String? = nil) throws -> [CertificateSummary] {
@@ -770,13 +779,23 @@ public final class SigningService: @unchecked Sendable {
                         reason: PDFSignatureReason = .standard, progress: ((Step) -> Void)? = nil) throws -> Data {
         let route = try Route(expected: expectedCertificate)
         return try withCredential(reader: reader, route: route, progress: progress) { credential in
+            var romanian = false
+            if case .cei = credential { romanian = true }
+            // A Moldovan identity was approved and another country's card answers, or the reverse: stop before a PIN.
+            if let expectedCertificate, (expectedCertificate.country == .romania) != romanian { throw CardError.cardChanged }
             let signed = try credential.withSignature(expectedSHA1: expectedCertificateSHA1,
                                                        expectedSHA256: expectedCertificateSHA256,
                                                        expectedDER: expectedCertificate?.der,
                                                        expectedTokenBinding: expectedCertificate?.tokenBinding,
                                                        expectedSignaturePIN: expectedCertificate?.usesSignaturePIN ?? false,
                                                        askingPIN: { _ in try askingPIN() }, progress: progress) { cert, sign in
-                try PAdESSigner().signPDF(pdf, certDER: cert, appearance: appearance, reason: reason) { info in
+                if romanian {
+                    // No timestamp: the timestamp service is the Moldovan authority's, and no program for this
+                    // card adds one. The signature says the time of this computer (docs/18).
+                    return try PAdESSigner().signRomanianPDF(pdf, certificate: cert, appearance: appearance, reason: reason,
+                                                            signDigestSHA384: sign)
+                }
+                return try PAdESSigner().signPDF(pdf, certDER: cert, appearance: appearance, reason: reason) { info in
                     let signature = try sign(info)
                     progress?(.timestamping)
                     return signature
@@ -796,12 +815,26 @@ public final class SigningService: @unchecked Sendable {
         let route = try Route(expected: expectedCertificate)
         try expectedCertificate?.checkTokenSignature(sha256: digest == .sha256, documentCount: files.count)
         return try withCredential(reader: reader, route: route, progress: progress) { credential in
+            var romanian = false
+            if case .cei = credential { romanian = true }
+            if let expectedCertificate, (expectedCertificate.country == .romania) != romanian { throw CardError.cardChanged }
+            // The timestamp service and the references to the issuers' revocation lists are the Moldovan
+            // authorities': a Romanian card signs the plain form only, and no service is asked.
+            if romanian, format.needsTimestamp { throw RomanianCEIError.unavailable }
             let xml = try credential.withSignature(expectedSHA1: expectedCertificateSHA1,
                                                     expectedDER: expectedCertificate?.der,
                                                     expectedTokenBinding: expectedCertificate?.tokenBinding,
                                                     expectedSignaturePIN: expectedCertificate?.usesSignaturePIN ?? false,
                                                     askingPIN: { _ in pin }, progress: progress) { cert, sign in
-                try XAdESSigner().sign(
+                if romanian {
+                    // The card's key decides the algorithm: ECDSA over SHA-384, r and s side by side.
+                    let digest = XAdESSigner.DigestAlgorithm.sha384
+                    return try XAdESSigner().sign(
+                        files: files, format: format, type: type, digest: digest, certDER: cert, chainDER: [],
+                        signBlock: { bytes in try CEISignature.raw(fromDER: sign(digest.digestInfo(of: bytes))) },
+                        tsaBlock: { _ in throw RomanianCEIError.unavailable })
+                }
+                return try XAdESSigner().sign(
                     files: files, format: format, type: type, digest: digest, certDER: cert, chainDER: [ChainCerts.mdQSign],
                     signBlock: { bytes in try sign(digest.digestInfo(of: bytes)) },
                     tsaBlock: { data in

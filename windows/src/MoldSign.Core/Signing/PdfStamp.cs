@@ -20,9 +20,12 @@ public static class PdfStampText
         _ => PdfStampLanguage.Ro
     };
 
-    /// <summary>The stamp's lines, top to bottom. The last one names the app and is left out when <paramref name="showsAppName"/> is false.</summary>
+    /// <summary>
+    /// The stamp's lines, top to bottom. The last one names the app and is left out when <paramref name="showsAppName"/> is false.
+    /// For a Romanian identity card the two lines about Moldova are left out (<paramref name="romanian"/>).
+    /// </summary>
     public static string[] Lines(this PdfStampLanguage language, string holder, DateTimeOffset date,
-                                 string reason = PdfSignatureReason.StandardText, bool showsAppName = true)
+                                 string reason = PdfSignatureReason.StandardText, bool showsAppName = true, bool romanian = false)
     {
         var timestamp = date.ToString("yyyy.MM.dd HH:mm:ss zzz", CultureInfo.InvariantCulture);
         string[] lines = language switch
@@ -31,6 +34,7 @@ public static class PdfStampText
             PdfStampLanguage.Ru => [$"Подписано электронной подписью: {holder}", $"Дата: {timestamp}", $"Причина: {reason}", "Место: Молдова", "ЕВРОПЕЙСКАЯ МОЛДОВА", "Подписано с eSemnBun"],
             _ => [$"Semnat digital de {holder}", $"Data: {timestamp}", $"Motiv: {reason}", "Locație: Moldova", "MOLDOVA EUROPEANĂ", "Semnat cu eSemnBun"]
         };
+        if (romanian) lines = [lines[0], lines[1], lines[2], lines[5]];
         return showsAppName ? lines : lines.AsSpan(0, lines.Length - 1).ToArray();
     }
 }
@@ -41,7 +45,7 @@ public static class PdfStampText
 /// </summary>
 public sealed record PdfSignatureReason
 {
-    private enum Preset { Standard, Approved, Endorsed, Custom }
+    private enum Preset { Standard, Approved, Endorsed, Custom, RomanianStandard }
 
     public const string StandardText = "MoldSign Signature";
     public const int MaximumLength = 80;
@@ -60,6 +64,14 @@ public sealed record PdfSignatureReason
     /// <summary>The text as the user typed it; null for a preset.</summary>
     public string? CustomText => _preset == Preset.Custom ? _text : null;
 
+    /// <summary>
+    /// The reason for the card that signs. The standard one names the Moldovan service; for a Romanian identity
+    /// card it is "Electronic signature" in the stamp's language. Every other reason stays as it is.
+    /// </summary>
+    public PdfSignatureReason ForCard(bool romanian) => romanian && _preset == Preset.Standard ? s_romanianStandard : this;
+
+    private static readonly PdfSignatureReason s_romanianStandard = new(Preset.RomanianStandard, "");
+
     /// <summary>The text in the stamp's language: one line of at most 80 characters. An empty custom reason is the standard one.</summary>
     public string Text(PdfStampLanguage language)
     {
@@ -69,6 +81,8 @@ public sealed record PdfSignatureReason
                 return language switch { PdfStampLanguage.En => "Approved", PdfStampLanguage.Ru => "Утверждено", _ => "Aprobat" };
             case Preset.Endorsed:
                 return language switch { PdfStampLanguage.En => "Endorsed", PdfStampLanguage.Ru => "Согласовано", _ => "Avizat" };
+            case Preset.RomanianStandard:
+                return language switch { PdfStampLanguage.En => "Electronic signature", PdfStampLanguage.Ru => "Электронная подпись", _ => "Semnătură electronică" };
             case Preset.Custom:
                 var line = SvgEmblem.TrimSpaces(string.Join(" ",
                     _text.Split(['\n', '\r', '\v', '\f', '\u0085', '\u2028', '\u2029'], StringSplitOptions.RemoveEmptyEntries)));
@@ -302,6 +316,27 @@ public sealed record PdfStampPlacement(int Page = 0, bool AllPages = false, doub
                                        PdfStampEmblem? Emblem = null, bool ShowsAppName = true,
                                        IReadOnlyDictionary<int, PdfStampRect>? PagePlaces = null)
 {
+    internal byte[]? HandwritingCertificate { get; init; }
+    /// <summary>The picture is the handwritten signature read from a Romanian identity card, drawn alone for that card.</summary>
+    public bool IsHandwritten => HandwritingCertificate != null;
+
+    /// <summary>
+    /// Drawn for a Romanian identity card: a navy rule beside the text, no Moldovan place or motto, and never the
+    /// Moldovan coat of arms. An editor sets it to show the stamp as it will be; the signer sets it from the card
+    /// that signs, whatever it was given.
+    /// </summary>
+    public bool IsRomanian { get; init; }
+
+    /// <summary>This stamp with a picture of its own. A card's handwritten signature goes, with what binds it to that card.</summary>
+    public PdfStampPlacement WithPicture(PdfStampEmblem emblem) => this with { Emblem = emblem, HandwritingCertificate = null };
+
+    /// <summary>
+    /// This stamp showing the handwritten signature that <paramref name="ink"/> carries, drawn alone and bound to the
+    /// same card. The place, the pages and the reason stay; a placement without such a signature changes nothing.
+    /// </summary>
+    public PdfStampPlacement WithHandwritingOf(PdfStampPlacement ink) => ink is { IsHandwritten: true }
+        ? this with { Emblem = ink.Emblem, ShowsAppName = false, HandwritingCertificate = ink.HandwritingCertificate } : this;
+
     public bool CanApplyTo(byte[] document) => StampPdf.CanApply(this, document);
 
     /// <summary>
@@ -311,7 +346,7 @@ public sealed record PdfStampPlacement(int Page = 0, bool AllPages = false, doub
     /// chosen pages is reused only for a document that has them all. This placement is not changed, so a longer
     /// document after a shorter one has every place again.
     /// </summary>
-    public PdfStampPlacement? ReusedFor(byte[] document) => StampPdf.Reusable(this, document);
+    public PdfStampPlacement? ReusedFor(byte[] document) => IsHandwritten ? null : StampPdf.Reusable(this, document);
 
     /// <summary>
     /// The stamp is sized by its width and keeps its proportions on every page, as the editors place it. Off by
@@ -418,7 +453,8 @@ public sealed record PdfStampPlacement(int Page = 0, bool AllPages = false, doub
         return this with { DocumentSHA256 = Convert.ToHexString(SHA256.HashData(document)) };
     }
 
-    internal PdfStampEmblem EffectiveEmblem => Emblem ?? PdfStampEmblem.CoatOfArms;
+    internal PdfStampEmblem EffectiveEmblem => Emblem is { Kind: not PdfStampEmblemKind.CoatOfArms } own ? own
+        : IsRomanian ? PdfStampEmblem.None : PdfStampEmblem.CoatOfArms;
 
     internal void Validate(byte[] document)
     {
@@ -457,6 +493,7 @@ public sealed record PdfStampPlacement(int Page = 0, bool AllPages = false, doub
         DocumentSHA256 == other.DocumentSHA256 && Language == other.Language &&
         (OtherPages ?? []).SequenceEqual(other.OtherPages ?? []) && Equals(Reason, other.Reason) &&
         EffectiveEmblem.Equals(other.EffectiveEmblem) && ShowsAppName == other.ShowsAppName &&
+        IsRomanian == other.IsRomanian && IsHandwritten == other.IsHandwritten &&
         PreservesArtworkAspectRatio == other.PreservesArtworkAspectRatio && HasThePlacesOf(other);
 
     public override int GetHashCode()
@@ -464,6 +501,7 @@ public sealed record PdfStampPlacement(int Page = 0, bool AllPages = false, doub
         var hash = new HashCode();
         hash.Add(Page); hash.Add(AllPages); hash.Add(Geometry);
         hash.Add(DocumentSHA256); hash.Add(Language); hash.Add(Reason); hash.Add(EffectiveEmblem); hash.Add(ShowsAppName); hash.Add(PreservesArtworkAspectRatio);
+        hash.Add(IsRomanian); hash.Add(IsHandwritten);
         foreach (var page in OtherPages ?? []) hash.Add(page);
         // The pages' own places in any order: their hashes are joined by a sum, which does not depend on it.
         var places = 0;
@@ -630,6 +668,8 @@ internal static class StampPdf
 
     // Baseline (units from the stamp's bottom edge) of each of the six stamp text lines.
     private static readonly int[] s_lineBaselines = [82, 67, 52, 37, 16, 2];
+    // A Romanian identity card's stamp has four lines: who, when, why, and the app's line.
+    private static readonly int[] s_romanianBaselines = [75, 54, 33, 12];
 
     /// <summary>The stamp is drawn in a box of 240 x 96 units. With an emblem the text keeps to the left of it.</summary>
     private static readonly (double X, double Y, double Width, double Height) s_emblemArea = (174.0, 12.0, 64.0, 82.0);
@@ -652,13 +692,26 @@ internal static class StampPdf
         PdfStampPlacement placement, string reason, string holder, DateTimeOffset date, Func<long> allocate)
     {
         var invariant = CultureInfo.InvariantCulture;
+        if (placement.IsHandwritten)
+        {
+            var bytes = placement.EffectiveEmblem.RasterBytes ?? throw Fail();
+            var image = RasterEmblem.Decode(bytes) ?? throw Fail();
+            var number = allocate();
+            var scale = Math.Min(240.0 / image.Width, 96.0 / image.Height);
+            var w = scale * image.Width;
+            var h = scale * image.Height;
+            var drawing = $"q {Num(w)} 0 0 {Num(h)} {Num((240 - w) / 2)} {Num((96 - h) / 2)} cm /E Do Q";
+            return (drawing, $"/XObject << /E {number} 0 R >>", image.Objects(number, allocate, handwriting: true));
+        }
         var emblem = SvgEmblem.FormFor(placement.EffectiveEmblem);
         var metrics = s_metrics.Value;
-        var lines = (placement.Language ?? PdfStampText.CurrentLanguage).Lines(holder, date, reason, placement.ShowsAppName);
+        var romanian = placement.IsRomanian;
+        var lines = (placement.Language ?? PdfStampText.CurrentLanguage).Lines(holder, date, reason, placement.ShowsAppName, romanian);
         // Widths in thousandths of a unit at size 1: the room each line has.
         var room = placement.EffectiveEmblem.IsNone ? (Line: 228000.0, Boxed: 164000.0, Box: 174.0) : (Line: 168000.0, Boxed: 158000.0, Box: 168.0);
         var used = new SortedDictionary<int, (int Scalar, int Advance)>();
-        var content = new StringBuilder($"q 0.65 G 0.5 w 0.5 10 {Num(room.Box)} 21 re S 0 g\n");
+        // A Romanian card's stamp has a navy rule at its left edge in place of the box around the motto.
+        var content = new StringBuilder(romanian ? "q 0.08 0.21 0.44 rg 0 0 3 96 re f 0 g\n" : $"q 0.65 G 0.5 w 0.5 10 {Num(room.Box)} 21 re S 0 g\n");
         for (var index = 0; index < lines.Length; index++)
         {
             var width = 0;
@@ -672,7 +725,9 @@ internal static class StampPdf
                 width += glyph.Advance;
             }
             var size = Min(index == 5 ? 7.0 : 13.0, (index == 4 ? room.Boxed : room.Line) / Math.Max(width, 1));
-            content.Append(invariant, $"BT /F {Num(size)} Tf 1 0 0 1 {(index == 4 ? 5 : 0)} {s_lineBaselines[index]} Tm <{hex}> Tj ET\n");
+            var x = romanian ? 9 : index == 4 ? 5 : 0;
+            var y = romanian ? s_romanianBaselines[index] : s_lineBaselines[index];
+            content.Append(invariant, $"BT /F {Num(size)} Tf 1 0 0 1 {x} {y} Tm <{hex}> Tj ET\n");
         }
         var b = allocate();
         for (var index = 0; index < 4; index++) allocate();
@@ -722,7 +777,8 @@ internal static class StampPdf
     {
         var invariant = CultureInfo.InvariantCulture;
         long next = 5;
-        var reason = (placement.Reason ?? PdfSignatureReason.Standard).Text(placement.Language ?? PdfStampText.CurrentLanguage);
+        var reason = (placement.Reason ?? PdfSignatureReason.Standard).ForCard(placement.IsRomanian)
+            .Text(placement.Language ?? PdfStampText.CurrentLanguage);
         var art = Artwork(placement, reason, holder, date, () => next++);
         List<(long Number, string Body)> objects =
         [

@@ -330,7 +330,7 @@ enum StampPreview {
         case .raster(let data): picture = "png\(data.count)-\(data.hashValue)"
         case .svg(let data): picture = "svg\(data.count)-\(data.hashValue)"
         }
-        return [placement.reason?.storedValue ?? "", picture, placement.showsAppName ? "1" : "0",
+        return [placement.reason?.storedValue ?? "", picture, String(placement.handwritingPreviewKey ?? 0), placement.showsAppName ? "1" : "0",
                 placement.language.rawValue, placement.country.rawValue, holder].joined(separator: "|")
     }
 

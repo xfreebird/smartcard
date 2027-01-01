@@ -15,6 +15,12 @@ enum UIStep: Int, CaseIterable {
         }
     }
 
+    /// The steps the strip shows for a card of this country. A Romanian card's signature gets no timestamp
+    /// and no service is asked for one (spec/country-profiles.md "No timestamp"): the strip does not name it.
+    static func shown(for country: CardCountry) -> [UIStep] {
+        country == .romania ? allCases.filter { $0 != .timestamp } : allCases
+    }
+
     init(_ step: SigningService.Step) {
         switch step {
         case .connecting, .authenticating, .readingCertificate: self = .card

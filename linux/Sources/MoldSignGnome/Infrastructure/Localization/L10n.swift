@@ -892,15 +892,36 @@ enum L10n {
         case results_hint
         case results_documents
         case card_actions
-        case ro_feature_enabled
-        case card_country
-        case card_country_md
-        case card_country_ro
         case ro_signing_pin
         case ro_pin_hint
-        case ro_pdf_only
-        case ro_pdf_baseline
         case ro_digits
+        case ro_read_images
+        case ro_images_title
+        case ro_images_hint
+        case ro_images_nfc_only
+        case ro_portrait
+        case ro_handwriting
+        case ro_save_photo
+        case ro_save_ink
+        case ro_ink_saved
+        case ro_photo_saved
+        case ro_unlock
+        case ro_lock
+        case ro_delete_ink
+        case ro_delete_photo
+        case ro_private
+        case ro_saved_error
+        case ro_saved
+        case ro_done
+        case ro_use_handwriting
+        case ro_position_handwriting
+        case ro_no_handwriting
+        case ro_images_failed
+        case ro_move_handwriting
+        case ro_can
+        case ro_handwriting_from_card
+        case ro_using_saved_pin
+        case ro_automation_approval
     }
     static var language: String?
     static func text(_ key: Key) -> String {
@@ -5355,50 +5376,155 @@ enum L10n {
     "en": "Card options",
     "ru": "Параметры карты"
   },
-  "ro_feature_enabled": {
-    "ro": "Suport CEI România (experimental)",
-    "en": "Romanian eID support (experimental)",
-    "ru": "Поддержка румынского eID (экспериментально)"
-  },
-  "card_country": {
-    "ro": "Țara cărții de identitate",
-    "en": "Card country",
-    "ru": "Страна удостоверения личности"
-  },
-  "card_country_md": {
-    "ro": "Republica Moldova (MD)",
-    "en": "Moldova (MD)",
-    "ru": "Молдова (MD)"
-  },
-  "card_country_ro": {
-    "ro": "România (RO)",
-    "en": "Romania (RO)",
-    "ru": "Румыния (RO)"
-  },
   "ro_signing_pin": {
-    "ro": "PIN de semnare (6 cifre)",
-    "en": "Signing PIN (6 digits)",
-    "ru": "PIN подписи (6 цифр)"
+    "ro": "PIN de semnare",
+    "en": "Signing PIN",
+    "ru": "PIN подписи"
   },
   "ro_pin_hint": {
-    "ro": "Folosește PIN-ul de semnare de 6 cifre, diferit de PIN-ul de autentificare de 4 cifre. PIN-ul nu se salvează în această versiune.",
-    "en": "Use the six-digit signing PIN, which differs from the four-digit authentication PIN. This version does not save the PIN.",
-    "ru": "Используйте шестизначный PIN подписи, а не четырёхзначный PIN аутентификации. В этой версии PIN не сохраняется."
-  },
-  "ro_pdf_only": {
-    "ro": "Semnează câte un PDF cu CEI prin cititor USB, fără marcă temporală.",
-    "en": "Sign one PDF at a time with a CEI and USB reader, without a timestamp.",
-    "ru": "Подписывайте по одному PDF с помощью CEI и USB-картридера без метки времени."
-  },
-  "ro_pdf_baseline": {
-    "ro": "PDF fără marcă temporală",
-    "en": "PDF without timestamp",
-    "ru": "PDF без метки времени"
+    "ro": "Folosește PIN-ul de semnare (6–12 caractere), diferit de PIN-ul de autentificare.",
+    "en": "Use the signing PIN (6–12 characters), which differs from the authentication PIN.",
+    "ru": "Используйте PIN-код подписи (6–12 символов), а не PIN-код аутентификации."
   },
   "ro_digits": {
-    "ro": "6 cifre",
-    "en": "6 digits",
-    "ru": "6 цифр"
+    "ro": "6–12 caractere",
+    "en": "6–12 characters",
+    "ru": "6–12 символов"
+  },
+  "ro_read_images": {
+    "ro": "Citește fotografia și semnătura",
+    "en": "Read photo and signature",
+    "ru": "Считать фото и подпись"
+  },
+  "ro_images_title": {
+    "ro": "Date de pe CEI",
+    "en": "CEI images",
+    "ru": "Изображения с CEI"
+  },
+  "ro_images_hint": {
+    "ro": "Introdu codul CAN de pe fața CEI pentru a citi fotografia și semnătura olografă. Nu este necesar PIN-ul.",
+    "en": "Enter the CAN printed on the front of your CEI to read the portrait and handwritten signature. No PIN is required.",
+    "ru": "Введите CAN с лицевой стороны CEI для чтения фото и рукописной подписи. PIN не требуется."
+  },
+  "ro_images_nfc_only": {
+    "ro": "Cartea nu a oferit fotografia și semnătura olografă prin cititor. Citește-le cu eSemnBun pe telefon, prin NFC.",
+    "en": "This card did not give its photo and handwritten signature through the reader. Read them with eSemnBun on a phone, over NFC.",
+    "ru": "Карта не выдала фотографию и собственноручную подпись через считыватель. Считайте их в eSemnBun на телефоне, через NFC."
+  },
+  "ro_portrait": {
+    "ro": "Fotografie de pe CEI",
+    "en": "CEI portrait",
+    "ru": "Фото с CEI"
+  },
+  "ro_handwriting": {
+    "ro": "Semnătură olografă",
+    "en": "Handwritten signature",
+    "ru": "Рукописная подпись"
+  },
+  "ro_save_photo": {
+    "ro": "Salvează fotografia și datele",
+    "en": "Save photo and details",
+    "ru": "Сохранить фото и данные"
+  },
+  "ro_save_ink": {
+    "ro": "Salvează semnătura",
+    "en": "Save signature",
+    "ru": "Сохранить подпись"
+  },
+  "ro_ink_saved": {
+    "ro": "Semnătură salvată",
+    "en": "Signature saved",
+    "ru": "Подпись сохранена"
+  },
+  "ro_photo_saved": {
+    "ro": "Date salvate pe dispozitiv",
+    "en": "Details saved on this device",
+    "ru": "Данные сохранены на устройстве"
+  },
+  "ro_unlock": {
+    "ro": "Deblochează datele",
+    "en": "Unlock details",
+    "ru": "Разблокировать данные"
+  },
+  "ro_lock": {
+    "ro": "Blochează datele",
+    "en": "Lock details",
+    "ru": "Заблокировать данные"
+  },
+  "ro_delete_ink": {
+    "ro": "Șterge semnătura salvată",
+    "en": "Delete saved signature",
+    "ru": "Удалить сохранённую подпись"
+  },
+  "ro_delete_photo": {
+    "ro": "Șterge datele salvate",
+    "en": "Delete saved details",
+    "ru": "Удалить сохранённые данные"
+  },
+  "ro_private": {
+    "ro": "Copia rămâne pe acest dispozitiv. Pentru semnare ai nevoie de CEI și PIN.",
+    "en": "The copy stays on this device. Signing requires your CEI and PIN.",
+    "ru": "Копия хранится на этом устройстве. Для подписания нужны CEI и PIN."
+  },
+  "ro_saved_error": {
+    "ro": "Nu s-a putut accesa copia salvată.",
+    "en": "Could not access the saved copy.",
+    "ru": "Не удалось открыть сохранённую копию."
+  },
+  "ro_saved": {
+    "ro": "Copie salvată",
+    "en": "Saved copy",
+    "ru": "Сохранённая копия"
+  },
+  "ro_done": {
+    "ro": "Gata",
+    "en": "Done",
+    "ru": "Готово"
+  },
+  "ro_use_handwriting": {
+    "ro": "Plasează semnătura pe PDF",
+    "en": "Place signature on PDF",
+    "ru": "Разместить подпись на PDF"
+  },
+  "ro_position_handwriting": {
+    "ro": "Poziționează semnătura",
+    "en": "Position signature",
+    "ru": "Расположить подпись"
+  },
+  "ro_no_handwriting": {
+    "ro": "CEI nu conține o imagine a semnăturii.",
+    "en": "The CEI has no signature image.",
+    "ru": "На CEI нет изображения подписи."
+  },
+  "ro_images_failed": {
+    "ro": "Nu s-au putut citi sau verifica imaginile. Verifică CEI și codul CAN.",
+    "en": "Could not read or verify the images. Check the CEI and CAN.",
+    "ru": "Не удалось прочитать или проверить изображения. Проверьте CEI и CAN."
+  },
+  "ro_move_handwriting": {
+    "ro": "Trage semnătura pentru a o muta. Redimensionează din colțuri.",
+    "en": "Drag the signature to move it. Resize it using the corners.",
+    "ru": "Перетащите подпись и измените размер за углы."
+  },
+  "ro_can": {
+    "ro": "CAN (6 cifre)",
+    "en": "CAN (6 digits)",
+    "ru": "CAN (6 цифр)"
+  },
+  "ro_handwriting_from_card": {
+    "ro": "Semnătura olografă de pe card…",
+    "en": "Handwritten signature from the card…",
+    "ru": "Рукописная подпись с карты…"
+  },
+  "ro_using_saved_pin": {
+    "ro": "Cu certificatul %1$s, folosind PIN-ul salvat. %2$s",
+    "en": "Using the certificate of %1$s and the saved PIN. %2$s",
+    "ru": "Сертификатом %1$s, используя сохранённый PIN-код. %2$s"
+  },
+  "ro_automation_approval": {
+    "ro": "Un client local de automatizare solicită o semnătură PDF, fără marcă temporală. Verifică PDF-ul înainte de aprobare.\n\nDocument: %@\nIdentitate: %@\nSHA-256 document: %@\nSHA-256 certificat: %@\n\nCopia semnată se va salva lângă original.",
+    "en": "A local automation client requests a PDF signature, without a timestamp. Review the PDF before approving.\n\nDocument: %@\nIdentity: %@\nDocument SHA-256: %@\nCertificate SHA-256: %@\n\nThe signed copy will be saved beside the original.",
+    "ru": "Локальный клиент автоматизации запрашивает подпись PDF без метки времени. Проверьте PDF перед одобрением.\n\nДокумент: %@\nЛичность: %@\nSHA-256 документа: %@\nSHA-256 сертификата: %@\n\nПодписанная копия сохранится рядом с оригиналом."
   }
 }
 """#.utf8)

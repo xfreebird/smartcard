@@ -931,12 +931,18 @@ eSemnBun</value></data>
   <data name="results_documents" xml:space="preserve"><value>View in Documents</value></data>
   <data name="phone_windows7_note" xml:space="preserve"><value>On Windows 7, ordinary Bluetooth adapters cannot connect the phone. You need a BLED112, or an adapter with a Broadcom chip and Broadcom’s Bluetooth LE software. This option is experimental: a card reader or USB token is simpler.</value></data>
   <data name="phone_windows8_note" xml:space="preserve"><value>On Windows 8 and 8.1, first pair the phone in the Windows Bluetooth settings. The adapter must support Bluetooth Low Energy (4.0 or later). If the phone does not appear, use a card reader or USB token.</value></data>
-  <data name="ro_feature_enabled" xml:space="preserve"><value>Romanian eID support (experimental)</value></data>
-  <data name="card_country" xml:space="preserve"><value>Card country</value></data>
-  <data name="card_country_md" xml:space="preserve"><value>Moldova (MD)</value></data>
-  <data name="card_country_ro" xml:space="preserve"><value>Romania (RO)</value></data>
-  <data name="ro_signing_pin" xml:space="preserve"><value>Signing PIN (6 digits)</value></data>
-  <data name="ro_pin_hint" xml:space="preserve"><value>Use the six-digit signing PIN, which differs from the four-digit authentication PIN. This version does not save the PIN.</value></data>
-  <data name="ro_pdf_only" xml:space="preserve"><value>Sign PDFs with a CEI and USB reader, without a timestamp.</value></data>
-  <data name="ro_pdf_baseline" xml:space="preserve"><value>PDF without timestamp</value></data>
+  <data name="ro_signing_pin" xml:space="preserve"><value>Signing PIN</value></data>
+  <data name="ro_pin_hint" xml:space="preserve"><value>Use the signing PIN (6–12 characters), which differs from the authentication PIN.</value></data>
+  <data name="ro_images_hint" xml:space="preserve"><value>Enter the CAN printed on the front of your CEI to read the portrait and handwritten signature. No PIN is required.</value></data>
+  <data name="ro_handwriting" xml:space="preserve"><value>Handwritten signature</value></data>
+  <data name="ro_save_ink" xml:space="preserve"><value>Save signature</value></data>
+  <data name="ro_ink_saved" xml:space="preserve"><value>Signature saved</value></data>
+  <data name="ro_delete_ink" xml:space="preserve"><value>Delete saved signature</value></data>
+  <data name="ro_saved_error" xml:space="preserve"><value>Could not access the saved copy.</value></data>
+  <data name="ro_use_handwriting" xml:space="preserve"><value>Place handwritten signature on PDF</value></data>
+  <data name="ro_no_handwriting" xml:space="preserve"><value>The CEI has no signature image.</value></data>
+  <data name="ro_images_failed" xml:space="preserve"><value>Could not read or verify the images. Check the CEI and CAN.</value></data>
+  <data name="ro_can" xml:space="preserve"><value>CAN (6 digits)</value></data>
+  <data name="ro_can_hint" xml:space="preserve"><value>On the front of your CEI, at the bottom right below the expiry date.</value></data>
+  <data name="ro_images_nfc_only" xml:space="preserve"><value>This card did not give its photo and handwritten signature through the reader. Read them with eSemnBun on a phone, over NFC.</value></data>
 </root>

@@ -30,14 +30,6 @@ struct SigningCardChoice: View {
     }
 
     var body: some View {
-        if model.cardCountry == .romania {
-            RomanianCardChoice()
-        } else if model.cardCountry == nil {
-            Text(L10n.text(.card_country_choose)).foregroundStyle(.secondary)
-        } else { moldovanChoice }
-    }
-
-    private var moldovanChoice: some View {
         VStack(spacing: compact || shortWorkspace ? 12 : (signing && sizeClass == .compact ? 16 : 24)) {
             if !compact {
                 if signing {

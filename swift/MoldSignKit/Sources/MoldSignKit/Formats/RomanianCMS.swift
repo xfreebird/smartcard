@@ -5,6 +5,7 @@ enum RomanianCMS {
     static let ecdsaSHA384OID = Data(hex: "2A8648CE3D040303")
 
     static func build(contentDigest: Data, certificate: Data, date: Date,
+                       timestamp: ((Data) throws -> Data)? = nil,
                        sign: (Data) throws -> Data) throws -> Data {
         guard contentDigest.count == 48 else { throw RomanianCEIError.invalidInput }
         try CEISignature.requireP384Certificate(certificate)
@@ -27,12 +28,16 @@ enum RomanianCMS {
         guard CEISignature.verify(signatureDER: signature, digest: digest, certificate: certificate) else {
             throw RomanianCEIError.invalidResponse
         }
+        // The token covers the signature value, as it does for the Moldovan card.
+        let unsigned = try timestamp.map { fetch in
+            DER.tlv(0xA1, DER.seq(oid(PAdESSigner.oidTimeStampToken) + DER.tlv(0x31, try fetch(signature))))
+        } ?? Data()
         let version = DER.tlv(2, Data([1]))
         let algorithm = DER.seq(oid(sha384OID))
         let signer = DER.seq(version + DER.seq(fields.issuerDER + fields.serialTLV) + algorithm +
-                             DER.tlv(0xA0, attributes) + DER.seq(oid(ecdsaSHA384OID)) + DER.tlv(4, signature))
+                             DER.tlv(0xA0, attributes) + DER.seq(oid(ecdsaSHA384OID)) + DER.tlv(4, signature) + unsigned)
         let signed = DER.seq(version + DER.tlv(0x31, algorithm) + DER.seq(oid(PAdESSigner.oidIdData)) +
-                             DER.tlv(0xA0, certificate) + DER.tlv(0x31, signer))
+                             DER.tlv(0xA0, certificate + RomanianTrust.issuers(of: certificate)) + DER.tlv(0x31, signer))
         return DER.seq(oid(PAdESSigner.oidIdSignedData) + DER.tlv(0xA0, signed))
     }
 }

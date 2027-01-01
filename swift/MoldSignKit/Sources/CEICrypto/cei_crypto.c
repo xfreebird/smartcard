@@ -213,3 +213,23 @@ int esb_cei_verify_p384(const uint8_t *certificate, size_t certificate_length,
          EVP_PKEY_verify(ctx, signature, signature_length, digest, 48) == 1;
     EVP_PKEY_CTX_free(ctx); EVP_PKEY_free(key); return ok;
 }
+
+// A document signer in EF.SOD has its own certificate and digest algorithm.
+int esb_cei_verify_lds_ec(const uint8_t *certificate, size_t certificate_length, const uint8_t *digest,
+                          size_t digest_length, const uint8_t *signature, size_t signature_length) {
+    if (!certificate || !certificate_length || certificate_length > 16384 || !digest ||
+        (digest_length != 32 && digest_length != 48) || !signature || !signature_length || signature_length > 144)
+        return 0;
+    const uint8_t *cursor = certificate;
+    X509 *cert = d2i_X509(NULL, &cursor, (long)certificate_length);
+    EVP_PKEY *key = cert ? X509_get_pubkey(cert) : NULL;
+    EVP_PKEY_CTX *ctx = key && EVP_PKEY_is_a(key, "EC") ? EVP_PKEY_CTX_new(key, NULL) : NULL;
+    int ok = ctx && cursor == certificate + certificate_length && EVP_PKEY_public_check(ctx) == 1 &&
+        EVP_PKEY_verify_init(ctx) == 1 &&
+        EVP_PKEY_CTX_set_signature_md(ctx, digest_length == 32 ? EVP_sha256() : EVP_sha384()) == 1 &&
+        EVP_PKEY_verify(ctx, signature, signature_length, digest, digest_length) == 1;
+    EVP_PKEY_CTX_free(ctx);
+    EVP_PKEY_free(key);
+    X509_free(cert);
+    return ok;
+}

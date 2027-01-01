@@ -6,6 +6,14 @@ import java.time.LocalDate
 import java.time.format.DateTimeFormatter
 import java.util.Locale
 
+/** A CAN candidate must be a single, isolated six-digit value. The user reviews it before use. */
+internal fun recognizeCAN(lines: List<String>): String? {
+    if (lines.size > 128) return null
+    val digits = Regex("(?<![A-Za-z0-9])[0-9]{6}(?![A-Za-z0-9])")
+    return lines.asSequence().filter { it.length <= 64 }
+        .flatMap { digits.findAll(it).map { match -> match.value } }.distinct().take(2).toList().singleOrNull()
+}
+
 /** Never persist, log or blindly submit these values. OCR always leads to the editable review. */
 internal class IdentityScan(
     val number: String,

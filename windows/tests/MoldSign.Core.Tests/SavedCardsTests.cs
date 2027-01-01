@@ -183,6 +183,58 @@ public sealed class SavedCardsTests : IDisposable
         Assert.Equal(original, cards.LoadDetails(stored.Id));
     }
 
+    [Fact]
+    public void A_Romanian_card_is_a_saved_card_like_any_other_with_copies_of_its_own()
+    {
+        using var vectors = System.Text.Json.JsonDocument.Parse(File.ReadAllBytes(Path.Combine(VectorFile.RepoRoot, "spec/vectors/cei-images.json")));
+        byte[] Bytes(string key) => Convert.FromHexString(vectors.RootElement.GetProperty(key).GetString()!);
+        var certificate = Bytes("certificate");
+        var summary = CertificateSummary.FromDer(certificate);
+        Assert.True(summary.IsRomanianCEI);
+        var romanian = new IdentityDocument(Bytes("dg1"), Bytes("dg2"), null);
+        var images = new RomanianCEIImages(romanian, Bytes("jpeg"), summary);
+        var cards = Cards();
+
+        // The same list, the same account name for its PIN: the SHA-1 of the signing certificate.
+        _pins.Save("000000", summary.Sha1); // synthetic
+        Assert.True(cards.Remember(certificate));
+        var listed = Assert.Single(cards.List());
+        Assert.Equal((summary.Sha1, true, false), (listed.Id, listed.HasPin, listed.HasDetails));
+        Assert.True(Assert.Single(cards.RegisteredCertificates()).IsRomanianCEI);
+
+        // The photo and details, and the handwritten signature, are two copies: each is saved and deleted alone.
+        Assert.False(cards.HasDetails(summary.Sha1) || cards.HasInk(summary.Sha1));
+        Assert.True(cards.SaveDetails(certificate, images.Save(false)));
+        Assert.True(cards.SaveInk(certificate, images.Save(true)));
+        Assert.True(File.Exists(Path.Combine(_folder, summary.Sha1 + ".cei-details")));
+        Assert.False(File.Exists(Path.Combine(_folder, summary.Sha1 + ".details")));
+        Assert.True(Assert.Single(cards.List()).HasDetails);
+        var restored = SavedCards.DecodeDetails(cards.LoadDetails(summary.Sha1), certificate);
+        Assert.Equal("ROU", restored!.IssuingState);
+        var ink = RomanianCEIImages.Restore(summary, null, cards.LoadInk(summary.Sha1));
+        Assert.Equal(Bytes("jpeg"), ink.Handwriting);
+        Assert.True(cards.DeleteDetails(summary.Sha1));
+        Assert.True(cards.HasInk(summary.Sha1) && !cards.HasDetails(summary.Sha1));
+        Assert.True(cards.DeleteInk(summary.Sha1));
+        Assert.Single(cards.List());
+
+        // A Moldovan card keeps no handwritten signature, and neither country's copy opens for the other's card.
+        Assert.False(cards.SaveInk(s_ana, images.Save(true)));
+        Assert.False(cards.HasInk(Ana));
+        Assert.Null(SavedCards.DecodeDetails(romanian.SavedPreview(s_ana), s_ana));
+        var moldovan = Parse(Dg1(Number.Replace("UTO", "MDA") + Dates.Replace("UTO", "MDA") + Names));
+        Assert.Equal("MDA", moldovan.IssuingState);
+        Assert.NotNull(SavedCards.DecodeDetails(moldovan.SavedPreview(s_ana), s_ana));
+        Assert.Null(SavedCards.DecodeDetails(moldovan.SavedPreview(certificate), certificate));
+
+        // Forgetting the card removes everything kept for it.
+        Assert.True(cards.SaveDetails(certificate, images.Save(false)) && cards.SaveInk(certificate, images.Save(true)));
+        Assert.True(cards.Forget(summary.Sha1));
+        Assert.Empty(cards.List());
+        Assert.Empty(Directory.GetFiles(_folder));
+        Assert.False(_pins.Contains(summary.Sha1));
+    }
+
     private sealed class Vault : IPinVault
     {
         private readonly Dictionary<string, string> _saved = new(StringComparer.Ordinal);

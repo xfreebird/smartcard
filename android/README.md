@@ -310,6 +310,7 @@ local server (OCSP request, the one retry, unusable answers).
 | `OfflineValidator`: PAdES (ByteRange, CMS, RSA, chain, time-stamp imprint) and XAdES (references, SignedInfo, chain, time-stamp imprint) | **Real** (AND-01), same verdicts as the Swift validator on card-signed PDFs; the Verify screen shows the verdict, the signature cards and an inline picker for a detached signature's document. It does not check revocation or the time-stamp token's own signature |
 | Save of `<name>-semnat.<ext>` (`SignedFileStore`) | **Downloads/eSemnBun** via MediaStore (Android 10+; app Documents folder below); Activity rows offer Open / Share / Save as… (system save dialog); the app is a share target for PDFs and other files (AND-07, checked on a phone) |
 | NFC `IsoDep` | Single-session signing implemented; physical Android PAdES-T signature and timestamp integrity verified on 2026-11-16 (AND-09). See [Android NFC](../docs/17-android-nfc.md). |
+| Romanian identity card (`RomanianCeiCard`, `ContactlessEid`, `NfcSignDocuments`, `CardAccessNumbers`) | **Real code, tested with a synthetic card only** (`TestCeiCard`, in memory): never run against a physical card, reader or phone from Android. See "Romanian identity card" below. |
 
 The TODO markers in the code: `TODO(AND-02)` interrupt-endpoint
 NotifySlotChange instead of polling, PPS to a faster Fi/Di, verify the power-cycle reset · `TODO(AND-03)` the bit4id
@@ -423,6 +424,53 @@ The app packages match these responsibility folders. Core public package names r
 Tablet amendment (31 October): expanded windows follow the desktop vertical signing hierarchy, with a
 centered card above documents/picker and a compact signing button below. All destinations use a bounded
 680dp reading column; native navigation remains a rail. Portrait and landscape share this hierarchy.
+
+## Romanian identity card
+
+There is no setting and no country to choose ([`spec/country-profiles.md`](../spec/country-profiles.md)): the card says
+which card it is. In a reader the core recognises it from its answer to reset and a read-only question; over NFC from
+the bytes Android hands over, else from what the card answers to public reads. A Romanian card (CEI) then goes through
+the screens and the signing calls a Moldovan card uses:
+
+- **Sign**: the same queue, batch and stamp editor. A CEI signs the plain forms only: a PDF gets a signature without a
+  timestamp (`PAdES-B-B`; nothing is sent to the timestamp service, the signing time is the phone's clock), other files
+  plain XAdES (BES). The choices are PDF signature or plain XAdES for a PDF and plain XAdES for another file
+  (`SignFormat.options(isPdf, romanian)`); where "with time" or "with validation data" was chosen, the row shows plain
+  XAdES and the queue is changed before anything is asked (`SignItem.fittedTo`). The core refuses both for a CEI before
+  a PIN is asked for. No timestamp step shows in the progress. The stamp has the Romanian look without the Moldovan
+  coat of arms; the card's handwritten signature is one more picture for it (document row menu and the editor's look
+  sheet), kept only for the card it was read from.
+- **PIN sheet**: the same sheet asks the signing PIN, 6 to 12 characters: six digits as the card is handed over, letters
+  and signs once its holder changed it (printable ASCII; the field takes the ordinary password keyboard, because
+  Android has none that opens on digits and still offers letters). The saved-PIN form follows the same rule. The card
+  access number keeps its own: exactly six digits. Over NFC the sheet also has a row for the card access number
+  (typed or scanned with the camera) while none is kept for the card. After the card signed, the number stays with the
+  saved card (`CardAccessNumbers`: sealed with an Android Keystore key, in `noBackupFilesDir`, this device only) and is
+  forgotten when the card refuses it or the saved card is removed. Saved PINs use the same account as Moldovan cards.
+- **What the card is sent** (`RomanianCeiCard.signSha384`, the same in a reader and inside the NFC channel): the
+  certificate is compared, the PIN is verified once (`00 20 00 05 0C`, ASCII filled to twelve bytes with `FF`), then
+  the four known ways of choosing the key are tried in the order of `spec/country-profiles.md` ("What the card is
+  sent"). A way the card refuses costs nothing and the next one is asked; the three that choose a signature key send
+  the PIN the card has just accepted once more before the signature command. A PIN refused there, 96 bytes that are
+  not the certificate's signature, or a lost connection end the operation; when the card takes none, its last status
+  is reported. None of this was sent to a real card from Android.
+- **A card nobody named over NFC**: the ordinary sheet and scan run; the card is identified from public files before any
+  PIN, the scan ends, the sheet returns with the PIN kept and the access-number row, and the card is held once more. No
+  PIN is sent in the first scan. Later signatures ask for the PIN and one scan.
+- **Card details**: the badge and the saved-cards page open the same dialog; for a CEI it reads the photo, the data and
+  the handwritten signature with the access number, without a PIN, and saves them behind the screen lock. The card is
+  held to the phone, or read in the reader that holds it. Through a reader the read is one attempt (PLAN item RO-22):
+  a card that refuses by status word to let its public access file be read, to start or continue the key agreement
+  (except `63xx`, which stays its word about the number) or to select the travel application ends it with
+  `RomanianCeiError.ContactlessOnly`. The dialog then shows one sentence in place of the form (`ro_images_nfc_only`,
+  tag `card.romanianNfcOnly`) and a Done button; the number is not called wrong and a kept number is not forgotten.
+  Every other failure shows what it showed before, and nothing is tried again by itself. Inside the channel an answer
+  the card says is waiting (`61xx`, a reader that speaks T=0) is fetched with GET RESPONSE first; over NFC it is not.
+- **The two stamps**: the standard stamp follows the card's country. The other is the holder's handwritten signature:
+  once read (over NFC or through a reader) it is placed from the document row's menu or the editor's look sheet and
+  signed with the card. Android keeps it with the card's saved details, not in a list of custom images.
+- **Never**: a CEI is not listed to a website or a paired computer, its PIN is not changed here, and a card that says it
+  is a CEI gets no Moldovan authentication and no travel-document key. Nothing is retried.
 
 ## Native USB tokens and saved PINs
 

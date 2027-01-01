@@ -37,6 +37,8 @@ struct PinVault: PinStoring {
         #endif
     }
 
+    static let romanianPreview = PinVault(service: "md.moldsign.cei-preview")
+
     #if os(macOS)
     /// Each purpose has its own protected items and account index, keyed by certificate.
     static let documentAccess = PinVault(service: "md.moldsign.document-access")
@@ -119,12 +121,10 @@ struct PinVault: PinStoring {
         try insert(pin, certID: certID, allowDevelopmentFallback: true)
     }
 
-    #if os(iOS)
     /// Manual setup must never overwrite a PIN or fall back to an unprotected item.
     func saveNewPIN(_ pin: String, certID: String) throws {
         try insert(pin, certID: certID, allowDevelopmentFallback: false)
     }
-    #endif
 
     private func insert(_ pin: String, certID: String, allowDevelopmentFallback: Bool) throws {
         if let access = SecAccessControlCreateWithFlags(nil, kSecAttrAccessibleWhenUnlockedThisDeviceOnly, .userPresence, nil) {

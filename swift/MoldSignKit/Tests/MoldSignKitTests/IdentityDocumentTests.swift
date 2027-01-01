@@ -52,6 +52,251 @@ final class IdentityDocumentTests: XCTestCase {
         try IdentityDocument(dg1: first ?? dg1(number + dates + namesLine), dg2: second ?? dg2(record(face(jpeg))), dg11: details)
     }
 
+    func testDisplayedSignatureRequiresOneBoundedJPEG() throws {
+        let image = tlv(0x5F43, jpeg)
+        let count = Data([2, 1, 1])
+        XCTAssertEqual(try IdentityDocument.handwriting(tlv(0x67, count + image)), jpeg)
+        let malformed: [Data] = [
+            count + image + image,
+            Data([2, 1, 2]) + image,
+            count + tlv(0x5F43, jp2),
+            count + tlv(0x5F43, Data(jpeg.dropLast())),
+            count + tlv(0x5F40, jpeg),
+        ]
+        for invalid in malformed {
+            XCTAssertThrowsError(try IdentityDocument.handwriting(tlv(0x67, invalid)))
+        }
+    }
+
+    #if canImport(Security) || os(Linux)
+    private func romanianImageFiles(_ signer: ROSigningFixture, withSignature: Bool = true) throws -> [UInt16: Data] {
+        let zone = (number + dates + namesLine).replacingOccurrences(of: "UTO", with: "ROU")
+        var files: [UInt16: Data] = [0x0101: dg1(zone), 0x0102: dg2(record(face(jpeg)))]
+        if withSignature { files[0x0107] = tlv(0x67, Data([2, 1, 1]) + tlv(0x5F43, jpeg)) }
+        let hashes = files.keys.sorted().reduce(into: Data()) { result, key in
+            result += DER.seq(DER.tlv(2, Data([UInt8(key & 255)])) + DER.tlv(4, files[key]!.sha256()))
+        }
+        let lds = DER.seq(Data([2, 1, 0]) + DER.seq(DER.tlv(6, PAdESSigner.oidSha256)) + DER.seq(hashes))
+        let type = DER.tlv(6, Data(hex: "678108010101"))
+        let fields = try CertFields(signer.certificate)
+        let sid = DER.seq(fields.issuerDER + fields.serialTLV)
+        let attrs = DER.seq(DER.tlv(6, PAdESSigner.oidContentType) + DER.tlv(0x31, type))
+            + DER.seq(DER.tlv(6, PAdESSigner.oidMessageDigest) + DER.tlv(0x31, DER.tlv(4, try CEIPrimitives.hash(lds, bits: 384))))
+        let digest = try CEIPrimitives.hash(DER.tlv(0x31, attrs), bits: 384)
+        let signature = try CEISignature.der(fromRaw: signer.sign(digest))
+        let version = Data([2, 1, 1]), algorithm = DER.seq(DER.tlv(6, RomanianCMS.sha384OID))
+        let info = DER.seq(version + sid + algorithm + DER.tlv(0xA0, attrs)
+                           + DER.seq(DER.tlv(6, RomanianCMS.ecdsaSHA384OID)) + DER.tlv(4, signature))
+        let signed = DER.seq(Data([2, 1, 3]) + DER.tlv(0x31, algorithm)
+                             + DER.seq(type + DER.tlv(0xA0, DER.tlv(4, lds)))
+                             + DER.tlv(0xA0, signer.certificate) + DER.tlv(0x31, info))
+        files[0x011D] = DER.tlv(0x77, DER.seq(DER.tlv(6, PAdESSigner.oidIdSignedData) + DER.tlv(0xA0, signed)))
+        return files
+    }
+
+    private func imagePeer(files: [UInt16: Data], signer: ROSigningFixture, contact: Bool) throws -> PACETestPeer {
+        let peer = try PACETestPeer()
+        peer.isLocalReader = contact
+        let national = ROContactFixture(certificate: signer.certificate)
+        var selected: Data?
+        peer.application = { command in
+            if command[1] == 0xA4 && command[2] == 4 {
+                if command.dropFirst(5) == RomanianCEIProfile.genericAID { return Data(hex: "9000") }
+                XCTAssertEqual(command.suffix(7), Data(hex: "A0000002471001"))
+                return Data(hex: "9000")
+            }
+            if command[1] == 0xA4 && command[2] == 2 {
+                let id = UInt16(command[5]) << 8 | UInt16(command[6])
+                if id == 0xCE8E { selected = signer.certificate }
+                else { selected = files[id] }
+                return selected == nil ? Data(hex: "6A82") : Data(hex: "9000")
+            }
+            if command[1] == 0xB0, let selected {
+                let offset = Int(command[2]) * 256 + Int(command[3])
+                let end = offset + Int(command[4])
+                guard end <= selected.count else { throw RomanianCEIError.invalidResponse }
+                return selected.subdata(in: offset..<end) + Data(hex: "9000")
+            }
+            return try national.transmit(command)
+        }
+        if contact { peer.contactApplet = national.transmit }
+        return peer
+    }
+
+    func testRomanianImagesBindHandwritingToTheSigningCertificate() throws {
+        let signer = try ROSigningFixture()
+        let files = try romanianImageFiles(signer)
+        let pdf = try Fixtures.data("unsigned.pdf")
+        for contact in [false, true] {
+            let peer = try imagePeer(files: files, signer: signer, contact: contact)
+            let images = try RomanianCEIImages.read(on: peer, access: contact ? .contact : .nfc,
+                                                    can: "246810", expectedCertificate: contact ? signer.certificate : nil)
+            XCTAssertEqual(images.portrait, jpeg)
+            XCTAssertEqual(images.handwriting, jpeg)
+            let details = try images.savedPreview(.details)
+            let ink = try images.savedPreview(.signature)
+            let saved = try RomanianCEIImages.restore(certificateDER: signer.certificate, details: details, signature: nil)
+            XCTAssertEqual(saved.portrait, jpeg)
+            XCTAssertNil(saved.handwriting)
+            let custom = try RomanianCEIImages.restore(certificateDER: signer.certificate, details: nil, signature: ink)
+            XCTAssertNil(custom.document)
+            XCTAssertEqual(custom.handwriting, jpeg)
+            XCTAssertEqual(try custom.signaturePlacement().handwrittenHolder, images.holder)
+            var otherCertificate = signer.certificate
+            otherCertificate[otherCertificate.count - 1] ^= 1
+            XCTAssertThrowsError(try RomanianCEIImages.restore(certificateDER: otherCertificate, details: nil, signature: ink))
+            XCTAssertThrowsError(try RomanianCEIImages.restore(certificateDER: signer.certificate, details: details, signature: Data(ink.prefix(32))))
+            XCTAssertEqual(peer.commands.filter { $0[1] == 0x22 }.count, contact ? 1 : 2)
+            XCTAssertFalse(peer.commands.contains { $0[1] == 0x20 })
+            let placement = try images.signaturePlacement()
+            XCTAssertEqual(placement.handwrittenHolder, images.holder)
+            XCTAssertNil(StampPDF.reusable(placement, for: pdf))
+            let preview = try placement.preview(holder: images.holder)
+            let drawing = String(decoding: preview, as: UTF8.self)
+            XCTAssertTrue(drawing.contains("/SMask"))
+            XCTAssertFalse(drawing.contains("/Font"))
+            let signed = try PAdESSigner().signRomanianPDF(pdf, certificate: signer.certificate, appearance: placement) {
+                try CEISignature.der(fromRaw: signer.sign($0))
+            }
+            XCTAssertTrue(try XCTUnwrap(Validator.validatePDF(signed).first).signatureValid)
+            XCTAssertTrue(String(decoding: signed, as: UTF8.self).contains("/SMask"))
+            XCTAssertThrowsError(try PAdESSigner().signPDF(pdf, certDER: signer.certificate, appearance: placement) { _ in
+                XCTFail("A Moldovan signature must not reuse CEI handwriting")
+                return Data()
+            })
+            var changed = signer.certificate
+            changed[changed.count-1] ^= 1
+            XCTAssertThrowsError(try PAdESSigner().signRomanianPDF(pdf, certificate: changed, appearance: placement) { _ in
+                XCTFail("A different card must not receive a signing request")
+                return Data()
+            }) { XCTAssertEqual($0 as? RomanianCEIError, .identityMismatch) }
+            if contact {
+                let swapped = try imagePeer(files: files, signer: signer, contact: true)
+                XCTAssertThrowsError(try RomanianCEIImages.read(on: swapped, access: .contact, can: "246810",
+                                                                expectedCertificate: changed)) {
+                    XCTAssertEqual($0 as? RomanianCEIError, .identityMismatch)
+                }
+            }
+        }
+    }
+
+    /// Through a reader the read is an attempt: a card that keeps the travel application for the contactless
+    /// channel says so with a status, and that is told apart from a refused access number. No PIN is sent.
+    func testACardThatKeepsItsImagesForNFCSaysSoThroughAReaderAndIsNotAskedAPIN() throws {
+        let signer = try ROSigningFixture()
+        let files = try romanianImageFiles(signer)
+        func read(_ peer: PACETestPeer, contact: Bool = true) throws -> RomanianCEIImages {
+            try RomanianCEIImages.read(on: peer, access: contact ? .contact : .nfc, can: "246810",
+                                       expectedCertificate: contact ? signer.certificate : nil)
+        }
+        // No EF.CardAccess through the contacts; the key agreement refused; a step of it refused.
+        let refusals: [(Data) -> Data?] = [
+            { $0[1] == 0xA4 && $0.suffix(2) == Data([0x01, 0x1C]) ? Data(hex: "6A82") : nil },
+            { $0[1] == 0x22 && $0[2] == 0xC1 ? Data(hex: "6A80") : nil },
+            { $0[1] == 0x86 ? Data(hex: "6985") : nil },
+        ]
+        for refusal in refusals {
+            let peer = try imagePeer(files: files, signer: signer, contact: true)
+            peer.refusal = refusal
+            XCTAssertThrowsError(try read(peer)) { XCTAssertEqual($0 as? RomanianCEIError, .contactlessOnly) }
+            XCTAssertFalse(peer.commands.contains { $0[1] == 0x20 })
+            XCTAssertLessThanOrEqual(peer.commands.filter { $0[1] == 0x86 }.count, 1)
+        }
+        // The channel opens and the travel application is not there: with a protected status, and with a bare one.
+        for bare in [false, true] {
+            let peer = try imagePeer(files: files, signer: signer, contact: true)
+            if bare {
+                var open = false
+                peer.refusal = { command in
+                    if command[1] == 0x86, command[0] == 0 { open = true; return nil }
+                    return open ? Data(hex: "6A82") : nil
+                }
+            } else {
+                peer.application = { _ in Data(hex: "6A82") }
+            }
+            XCTAssertThrowsError(try read(peer)) { XCTAssertEqual($0 as? RomanianCEIError, .contactlessOnly) }
+            XCTAssertFalse(peer.commands.contains { $0[1] == 0x20 })
+        }
+        // Success in two bytes is not what the protocol says, and a card that says an answer waits and then has
+        // none is refusing: the first stays an answer that cannot be believed, the second is the card's word.
+        for (status, refused) in [("9000", false), ("6110", true)] {
+            let peer = try imagePeer(files: files, signer: signer, contact: true)
+            var open = false
+            peer.refusal = { command in
+                if command[1] == 0x86, command[0] == 0 { open = true; return nil }
+                guard open else { return nil }
+                return command[1] == 0xC0 ? Data(hex: "6F00") : Data(hex: status)
+            }
+            XCTAssertThrowsError(try read(peer)) {
+                XCTAssertEqual($0 as? RomanianCEIError, refused ? .contactlessOnly : .invalidResponse)
+            }
+            XCTAssertFalse(peer.commands.contains { $0[1] == 0x20 })
+        }
+        // What the card says about the access number is not that, in a reader or over NFC.
+        for contact in [true, false] {
+            let wrong = try imagePeer(files: files, signer: signer, contact: contact)
+            wrong.refusal = { $0[1] == 0x86 && $0[0] == 0 ? Data(hex: "6300") : nil }
+            XCTAssertThrowsError(try read(wrong, contact: contact)) {
+                guard case CardError.apduError(0x6300) = $0 else { return XCTFail("\($0)") }
+            }
+            let token = try imagePeer(files: files, signer: signer, contact: contact)
+            token.badToken = true
+            XCTAssertThrowsError(try read(token, contact: contact)) {
+                XCTAssertNotEqual($0 as? RomanianCEIError, .contactlessOnly)
+            }
+        }
+        // Over NFC a refusal is not explained away as the reader's.
+        let nfc = try imagePeer(files: files, signer: signer, contact: false)
+        nfc.application = { _ in Data(hex: "6A82") }
+        XCTAssertThrowsError(try read(nfc, contact: false)) {
+            guard case CardError.apduError(0x6A82) = $0 else { return XCTFail("\($0)") }
+        }
+    }
+
+    /// Through a reader's contacts a card may say "61 xx" and keep a protected answer until it is fetched.
+    /// That is how the answer travels, not a refusal; over NFC such a status is not followed.
+    func testAProtectedAnswerThatWaitsInTheCardIsFetchedThroughAReader() throws {
+        let signer = try ROSigningFixture()
+        let files = try romanianImageFiles(signer)
+        let peer = try imagePeer(files: files, signer: signer, contact: true)
+        peer.handsAnswersOverInParts = true
+        let images = try RomanianCEIImages.read(on: peer, access: .contact, can: "246810", expectedCertificate: signer.certificate)
+        XCTAssertEqual(images.portrait, jpeg)
+        XCTAssertEqual(images.handwriting, jpeg)
+        XCTAssertTrue(peer.commands.contains { $0[1] == 0xC0 })
+        XCTAssertFalse(peer.commands.contains { $0[1] == 0x20 })
+
+        let nfc = try imagePeer(files: files, signer: signer, contact: false)
+        var open = false
+        nfc.refusal = { command in
+            if command[1] == 0x86, command[0] == 0 { open = true; return nil }
+            return open ? Data(hex: "6110") : nil
+        }
+        XCTAssertThrowsError(try RomanianCEIImages.read(on: nfc, access: .nfc, can: "246810")) {
+            XCTAssertEqual($0 as? RomanianCEIError, .invalidResponse)
+        }
+        XCTAssertFalse(nfc.commands.contains { $0[1] == 0xC0 })
+    }
+
+    func testRomanianImagesRejectAlteredOrMissingSignedDataAndAllowAnOptionalDG7() throws {
+        let signer = try ROSigningFixture()
+        var files = try romanianImageFiles(signer)
+        var tampered = try XCTUnwrap(files[0x0107])
+        tampered[tampered.count - 3] ^= 1
+        files[0x0107] = tampered
+        for invalid in [files, files.filter { $0.key != 0x0107 }] {
+            let peer = try imagePeer(files: invalid, signer: signer, contact: false)
+            XCTAssertThrowsError(try RomanianCEIImages.read(on: peer, access: .nfc, can: "246810"))
+            XCTAssertFalse(peer.commands.contains { $0[1] == 0x20 })
+        }
+        let optional = try romanianImageFiles(signer, withSignature: false)
+        let peer = try imagePeer(files: optional, signer: signer, contact: false)
+        let images = try RomanianCEIImages.read(on: peer, access: .nfc, can: "246810")
+        XCTAssertNil(images.handwriting)
+        XCTAssertThrowsError(try images.signaturePlacement())
+    }
+    #endif
+
     #if canImport(Security)
     private func registrationDocument() throws -> IdentityDocument {
         let zone = (number + dates + namesLine).replacingOccurrences(of: "UTO", with: "MDA")

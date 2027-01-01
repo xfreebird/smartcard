@@ -376,7 +376,7 @@ extension TokenSettingsFixtureTests {
                 documentNames: ["Contract.pdf"], tokenPIN: b.certificate.tokenPIN, origin: epass ? nil : "https://mpass.gov.md",
                 identity: b.certificate.pinPromptIdentity)
             for dark in [false, true] {
-                try await shoot(PinEntryView(request: request, onSubmit: { _, _ in }, onCancel: {}), b.model, "token-prompt-\(name)", prompt, dark: dark)
+                try await shoot(PinEntryView(request: request, onSubmit: { _, _, _ in }, onCancel: {}), b.model, "token-prompt-\(name)", prompt, dark: dark)
             }
             let store = SavedTokenIdentityStore(defaults: AppPreferencesStore.defaults)
             for family in [SavedTokenIdentityStore.Entry.Family.ePass2003, .idPrime] {

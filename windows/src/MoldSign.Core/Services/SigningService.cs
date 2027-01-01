@@ -165,14 +165,12 @@ public sealed partial class SigningService : IDocumentSigner, IDocumentVerifier
     /// <summary>PIN-less certificate read (full mutual auth, so it takes the card lock too).</summary>
     /// <param name="reader">Reader to read; null = the connect callback's default.</param>
     /// <param name="expectedCertificateSha256">Required if several eligible certificates are present.</param>
-    public bool RomanianCEIEnabled { get; set; }
-
     public CertificateSummary Certificate(string? reader = null, string? expectedCertificateSha256 = null) =>
-        WithCard(reader, card => ReadCertificate(card, null, expectedCertificateSha256), allowRomanian: true);
+        WithCard(reader, card => ReadCertificate(card, null, expectedCertificateSha256));
 
     /// <summary>All eligible identities on one reader, discovered in a single PIN-free session.</summary>
     public IReadOnlyList<CertificateSummary> Certificates(string? reader = null) =>
-        WithCard(reader, ReadCertificates, allowRomanian: true);
+        WithCard(reader, ReadCertificates);
 
     /// <summary>
     /// Tries left on the card's PIN and unblocking code. No PIN is sent and no try is spent.
@@ -243,6 +241,7 @@ public sealed partial class SigningService : IDocumentSigner, IDocumentVerifier
         ArgumentNullException.ThrowIfNull(consent);
         return WithCard(reader, card =>
         {
+            RequireRsaCard(card);
             var summary = ReadCertificate(card, expectedCertificateSha1, expectedCertificateSha256);
             var signature = SignWithConsent(card, summary, digestInfo, consent, requester, [], format);
             return (signature, summary);
@@ -259,6 +258,7 @@ public sealed partial class SigningService : IDocumentSigner, IDocumentVerifier
         var snapshot = (byte[])digest.Clone();
         return WithCard(reader, card =>
         {
+            RequireRsaCard(card);
             var summary = ReadCertificate(card, null, expectedCertificateSha256);
             var der = summary.Der;
             return _pades.BuildCms(snapshot, der, digestInfo =>
@@ -280,13 +280,11 @@ public sealed partial class SigningService : IDocumentSigner, IDocumentVerifier
         return WithCard(reader, card =>
         {
             var summary = ReadCertificate(card, expectedCertificateSha1, expectedCertificateSha256);
-            var der = summary.Der;
-            var signed = _pades.Sign(pdf, der, digestInfo =>
-                SignWithConsent(card, summary, digestInfo, consent, requester, [Path.GetFileName(input)], "PAdES-T"), placement, reason);
+            var signed = SignPdfWith(card, summary, pdf, placement, reason, consent, requester, [Path.GetFileName(input)]);
             Report(SigningStep.Writing);
             WriteNew(output, signed);
             Report(SigningStep.Done);
-            return new SignResult([output], summary, "PAdES-T");
+            return new SignResult([output], summary, SignatureFormats.Label(SignatureFormat.PadesT, card.Romanian is not null));
         });
     }
 
@@ -303,10 +301,34 @@ public sealed partial class SigningService : IDocumentSigner, IDocumentVerifier
         return WithCard(reader, card =>
         {
             var summary = ReadCertificate(card, null, expectedCertificateSha256);
-            var der = summary.Der;
-            return _pades.Sign(snapshot, der, digestInfo =>
-                SignWithConsent(card, summary, digestInfo, consent, requester, ["PDF document"], "PAdES-T"), placement, reason);
+            return SignPdfWith(card, summary, snapshot, placement, reason, consent, requester, ["PDF document"]);
         });
+    }
+
+    /// <summary>
+    /// The one PDF path for every card. The card in the reader decides what is written: RSA with SHA-256 for a
+    /// Moldovan card or a token, with a timestamp; ECDSA P-384 with SHA-384 for a Romanian identity card, without
+    /// one: nothing about that signature is sent to a timestamp service, and the person is told which it is.
+    /// </summary>
+    private byte[] SignPdfWith(LocalCard card, CertificateSummary summary, byte[] pdf, PdfStampPlacement? placement,
+                               PdfSignatureReason? reason, ConsentProvider consent, string requester,
+                               IReadOnlyList<string> documents)
+    {
+        var format = SignatureFormats.Label(SignatureFormat.PadesT, card.Romanian is not null);
+        byte[] Card(byte[] digest) => SignWithConsent(card, summary, digest, consent, requester, documents, format);
+        return card.Romanian is null
+            ? _pades.Sign(pdf, summary.Der, Card, placement, reason)
+            : _pades.SignRomanian(pdf, summary.Der, Card, reason, placement);
+    }
+
+    /// <summary>
+    /// A digest from elsewhere is signed with RSA, as a page or another program expects it. A Romanian identity card
+    /// signs documents this app builds and nothing else: the request ends here, before consent and before a PIN.
+    /// </summary>
+    private static void RequireRsaCard(LocalCard card)
+    {
+        if (card.Romanian is not null)
+            throw new CardException(CardErrorKind.CardChanged, "A Romanian identity card does not sign a digest from elsewhere.");
     }
 
     /// <summary>XAdES signature over <paramref name="files"/> written to <paramref name="output"/>.</summary>
@@ -323,8 +345,22 @@ public sealed partial class SigningService : IDocumentSigner, IDocumentVerifier
         var label = format switch { XadesFormat.Bes => "XAdES-BES", XadesFormat.T => "XAdES-T", _ => "XAdES-C" };
         return WithCard(reader, card =>
         {
+            // The timestamp service and the revocation lists are the Moldovan authorities': a Romanian identity
+            // card signs the plain form only. Refused here, before its certificate is compared, consent or a PIN.
+            if (card.Romanian is not null && format != XadesFormat.Bes) throw XadesSigner.RomanianUnavailable(format);
             var summary = ReadCertificate(card, expectedCertificateSha1, expectedCertificateSha256);
             var der = summary.Der;
+            if (card.Romanian is not null)
+            {
+                // The card's key decides the algorithm, never a request: ECDSA over SHA-384, r and s side by side.
+                var romanian = _xades.SignRomanian(files, format, packaging, der, digest => RomanianCEICard.RawSignature(
+                    SignWithConsent(card, summary, digest, consent, requester,
+                                    files.Select(Path.GetFileName).OfType<string>().ToArray(), label)));
+                Report(SigningStep.Writing);
+                WriteNew(output, romanian);
+                Report(SigningStep.Done);
+                return new SignResult([output], summary, label);
+            }
             if ((summary.UsesSignaturePin || summary.UsesInstalledClient) && files.Count != 1)
                 throw new CardException(CardErrorKind.Format, "This token requires separate approval for each document.");
             var mpassExempt = idPrimeMPassSHA1 && summary.IsIDPrime && !summary.UsesSignaturePin;
@@ -345,6 +381,7 @@ public sealed partial class SigningService : IDocumentSigner, IDocumentVerifier
     /// <summary>
     /// Signs one document in the chosen <paramref name="format"/> (the Sign page's per-document picker): PAdES-T for a
     /// PDF, or XAdES-BES/T/C over any file, PDFs included (detached over the bytes → <c>&lt;name&gt;-semnat.xml</c>).
+    /// A Romanian identity card makes the PDF signature without a timestamp and plain XAdES only.
     /// Output next to the input, never overwriting (<see cref="SignatureFormats.OutputPath"/>).
     /// </summary>
     public SignResult Sign(string input, SignatureFormat format, XadesPackaging packaging, ConsentProvider consent,
@@ -369,25 +406,9 @@ public sealed partial class SigningService : IDocumentSigner, IDocumentVerifier
     {
         var (input, format, stamp) = job;
         ArgumentNullException.ThrowIfNull(input);
-        if (!SignatureFormats.Allowed(input, RomanianCEIEnabled).Contains(format))
+        if (!SignatureFormats.Allowed(input).Contains(format))
             throw new ArgumentException($"{SignatureFormats.Label(format)} cannot sign {Path.GetFileName(input)}", nameof(format));
         var output = SignatureFormats.OutputPath(input, format);
-        if (format == SignatureFormat.PadesB)
-        {
-            if (stamp is not null || expectedCertificateSha256 is null)
-                throw new CardException(CardErrorKind.Format, "Select a CEI certificate and a PDF without a visible stamp.");
-            var pdf = ReadBoundedDocument(input);
-            return WithCard(reader, card =>
-            {
-                var summary = ReadCertificate(card, expectedCertificateSha1, expectedCertificateSha256);
-                var signed = _pades.SignRomanian(pdf, summary.Der, digest =>
-                    SignWithConsent(card, summary, digest, consent, requester, [Path.GetFileName(input)], "PAdES-B"), reason);
-                Report(SigningStep.Writing);
-                WriteNew(output, signed);
-                Report(SigningStep.Done);
-                return new SignResult([output], summary, "PAdES-B");
-            }, allowRomanian: true, requireRomanian: true);
-        }
         return SignatureFormats.ToXades(format) is { } xades
             ? SignXades([input], xades, packaging, output, consent, requester, reader, expectedCertificateSha1,
                 expectedCertificateSha256: expectedCertificateSha256)
@@ -410,6 +431,7 @@ public sealed partial class SigningService : IDocumentSigner, IDocumentVerifier
             throw new ArgumentException($"{SignatureFormats.Label(format)} cannot sign {Path.GetFileName(input)}", nameof(format));
         if (placement is not null && format != SignatureFormat.PadesT)
             throw new ArgumentException("A visible stamp requires a PDF signature", nameof(format));
+        RequireMoldovanRemote(certificateDer);
         var summary = CertificateSummary.FromDer(certificateDer);
         var output = SignatureFormats.OutputPath(input, format);
         byte[] Remote(byte[] digestInfo)
@@ -443,6 +465,7 @@ public sealed partial class SigningService : IDocumentSigner, IDocumentVerifier
         ArgumentNullException.ThrowIfNull(certificateDer);
         ArgumentNullException.ThrowIfNull(remoteSignature);
         DocumentRegex.CheckLength(pdf.Length);
+        RequireMoldovanRemote(certificateDer);
         return _pades.Sign((byte[])pdf.Clone(), certificateDer, Checked(certificateDer, remoteSignature), placement, reason);
     }
 
@@ -456,8 +479,19 @@ public sealed partial class SigningService : IDocumentSigner, IDocumentVerifier
         ArgumentNullException.ThrowIfNull(files);
         ArgumentNullException.ThrowIfNull(certificateDer);
         ArgumentNullException.ThrowIfNull(remoteSignature);
+        RequireMoldovanRemote(certificateDer);
         return _xades.Sign(files, format, packaging, certificateDer, ChainCertificates.All,
                            Checked(certificateDer, remoteSignature), digestAlgorithm);
+    }
+
+    /// <summary>
+    /// The link to a phone carries the RSA signature of a Moldovan card. A Romanian identity card is not offered
+    /// as a phone's card (spec/country-profiles.md): nothing is built for one and the phone is not asked.
+    /// </summary>
+    private static void RequireMoldovanRemote(byte[] certificateDer)
+    {
+        if (RomanianCEIProfile.Issued(certificateDer))
+            throw new CardException(CardErrorKind.CardChanged, "A Romanian identity card does not sign through a phone.");
     }
 
     /// <summary>A signature from another device enters a document only if it is that card's signature of this digest.</summary>
@@ -548,7 +582,7 @@ public sealed partial class SigningService : IDocumentSigner, IDocumentVerifier
                                     RomanianCEICard? Romanian = null);
 
     private LocalCard OpenCard(ICardTransport transport, byte[]? atr, bool eidOnly, Action releaseReader,
-                               bool localReaderOnly = false, string? selectedReader = null)
+                               bool localReaderOnly = false, string? selectedReader = null, bool moldovanOnly = false)
     {
         var epass = EPass2003Card.Matches(atr);
         var idPrime = IDPrimeCard.Matches(atr);
@@ -592,6 +626,28 @@ public sealed partial class SigningService : IDocumentSigner, IDocumentVerifier
         if (family is { } known)
             throw new CardException(CardErrorKind.UnsupportedToken, $"{known.DisplayName()} is unavailable for this operation.");
 
+        // The card says which identity card it is; no setting does (spec/country-profiles.md). A Moldovan card
+        // that names itself is asked nothing else. Any other card answers one read-only question, and a Romanian
+        // CEI never reaches the Moldovan mutual authentication. A transport that cannot say what the card answered
+        // to its reset (none of a reader's: test doubles) gives nothing to decide by and is served as it always was.
+        if (atr is { Length: > 0 } && !RomanianCEIProfile.IsMoldovan(atr))
+        {
+            if (RomanianCEICard.Probe(transport) is { } cei)
+            {
+                // PC/SC also accepts substrings of a reader's name: the card of another reader is another card.
+                if (selectedReader is not null && !string.Equals(selectedReader, transport.ReaderName, StringComparison.Ordinal))
+                    throw new CardException(CardErrorKind.CardChanged, "The selected card reader changed.");
+                DiagnosticLog.Shared.Record("card.profile", ("profile", DiagnosticValue.Code("ro-cei")));
+                // PIN counters, PIN change and file decryption belong to the Moldovan card.
+                if (moldovanOnly)
+                    throw new CardException(CardErrorKind.CardChanged, "This operation is for a Moldovan identity card.");
+                return new LocalCard(null, null, Romanian: cei);
+            }
+            // It says it is a CEI and its signing certificate cannot be read. Not a Moldovan card either.
+            if (RomanianCEIProfile.IsRomanian(atr))
+                throw new CardException(CardErrorKind.UnexpectedResponse, "The signing certificate of this Romanian identity card cannot be read.");
+        }
+
         var eid = new CosmoXCard(transport, _trace);
         if (localReaderOnly) eid.RequireLocalReader(selectedReader);
         eid.Authenticate();
@@ -599,8 +655,7 @@ public sealed partial class SigningService : IDocumentSigner, IDocumentVerifier
     }
 
     private T WithCard<T>(string? reader, Func<LocalCard, T> operation, bool eidOnly = false,
-                           bool localReaderOnly = false, bool nativeTokenLocalOnly = false, bool allowRomanian = false,
-                           bool requireRomanian = false)
+                           bool localReaderOnly = false, bool nativeTokenLocalOnly = false)
     {
         lock (s_cardLock)
         {
@@ -644,18 +699,8 @@ public sealed partial class SigningService : IDocumentSigner, IDocumentVerifier
                     // PC/SC also accepts substrings. A wallet selection must never drift to a similar reader name.
                     if (reader is not null && TokenRecognizer.Family(atr) is not null && !string.Equals(reader, connected, StringComparison.Ordinal))
                         throw new CardException(CardErrorKind.CardChanged, "The selected token reader changed.");
-                    LocalCard card;
-                    if (RomanianCEIEnabled)
-                    {
-                        if (!allowRomanian || !transport.IsLocalReader || TokenRecognizer.Family(atr) is not null ||
-                            (reader is not null && !string.Equals(reader, connected, StringComparison.Ordinal)))
-                            throw new CardException(CardErrorKind.UnsupportedToken, "This operation requires a local Romanian CEI.");
-                        card = new LocalCard(null, null, Romanian: new RomanianCEICard(transport));
-                    }
-                    else if (requireRomanian)
-                        throw new CardException(CardErrorKind.CardChanged, "The selected card country changed.");
-                    else
-                        card = OpenCard(transport, atr, eidOnly || localReaderOnly, ReleaseReader, localReaderOnly, reader);
+                    var card = OpenCard(transport, atr, eidOnly || localReaderOnly, ReleaseReader, localReaderOnly, reader,
+                        moldovanOnly: eidOnly);
                     using var credential = card.Token as IDisposable;
                     var result = operation(card);
                     PublishReaderState(idle);
@@ -701,10 +746,12 @@ public sealed partial class SigningService : IDocumentSigner, IDocumentVerifier
     private IReadOnlyList<CertificateSummary> ReadCertificates(LocalCard card)
     {
         Report(SigningStep.ReadingCertificate);
-        if (card.Romanian is { } cei) return [cei.ReadCertificate()];
-        if (card.Token is not { } token) return [CertificateSummary.FromDer(card.Eid!.ReadCertificate())];
+        if (card.Romanian is { } cei) return [cei.Certificate];
+        // The card said which card it is. A key alone decides only for a certificate restored from storage.
+        if (card.Token is not { } token) return [CertificateSummary.FromDer(card.Eid!.ReadCertificate()) with { IsRomanianCEI = false }];
         return token.Certificates.Select(der => CertificateSummary.FromDer(der) with
         {
+            IsRomanianCEI = false,
             IsEPass2003 = token.Family == TokenFamily.EPass2003,
             IsIDPrime = token.Family == TokenFamily.IdPrime,
             IsSafeNetClient = token.Family == TokenFamily.SafeNetJava,
@@ -758,7 +805,8 @@ public sealed partial class SigningService : IDocumentSigner, IDocumentVerifier
         Report(SigningStep.VerifyingPin);
         if (card.Romanian is { } cei)
         {
-            if (!RomanianCEIEnabled || !answer.MayUsePin) throw new CardException(CardErrorKind.Cancelled, "Approval ended.");
+            if (!answer.MayUsePin) throw new CardException(CardErrorKind.Cancelled, "Approval ended.");
+            Report(SigningStep.Signing);
             return cei.Sign(digestInfo, summary, answer.Pin!);
         }
         if (card.Token is { } token)

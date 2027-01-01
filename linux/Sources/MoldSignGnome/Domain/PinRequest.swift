@@ -6,10 +6,9 @@ struct PinRequest {
     /// The PIN belongs to the approved certificate's key, even when the same
     /// SafeNet token also holds keys protected by a different PIN.
     enum TokenPIN {
-        case ePass2003, safeNetUser, safeNetSignature, safeNetClient, cryptoMateClient, safeNetMPass, romanianSigning
+        case ePass2003, safeNetUser, safeNetSignature, safeNetClient, cryptoMateClient, safeNetMPass
 
         init?(_ certificate: SigningService.CertificateSummary) {
-            if certificate.country == .romania { self = .romanianSigning; return }
             switch certificate.tokenFamily {
             case .ePass2003: self = .ePass2003
             case .idPrime: self = certificate.usesSignaturePIN ? .safeNetSignature : .safeNetUser
@@ -19,13 +18,8 @@ struct PinRequest {
             }
         }
 
-        var supportsSavedPIN: Bool {
-            self != .romanianSigning
-        }
-
         func enabled(in settings: AppSettings) -> Bool {
             switch self {
-            case .romanianSigning: return settings.usesRomanianCEI
             case .safeNetClient: return settings.experimentalTokensEnabled && settings.safeNetClientEnabled
             case .cryptoMateClient: return settings.experimentalTokensEnabled && settings.cryptoMateClientEnabled
             case .safeNetMPass: return settings.nativeTokensEnabled && settings.safeNetMPassEnabled
@@ -50,17 +44,22 @@ struct PinRequest {
     var presented: ((_ close: @escaping () -> Void) -> Void)?
     var fromBrowser = false
     var tokenPIN: TokenPIN?
+    /// The country of the identity card the PIN belongs to. A Romanian card signs with its signing PIN: six
+    /// digits as issued, 6 to 12 characters with letters and signs once the holder changed it. Everything else
+    /// about the sheet is the same (spec/country-profiles.md).
+    var country: CardCountry = .moldova
     /// Public certificate identity for the native token approval. Never a PIN or vault account.
     var certificateFingerprint: String?
 
     func accepts(_ pin: String) -> Bool {
         switch tokenPIN {
-        case .romanianSigning: return RomanianCEIProfile.PINRole.signing.accepts(pin)
         case .ePass2003: return ExperimentalTokens.acceptsPIN(pin)
         case .safeNetUser, .safeNetSignature, .safeNetMPass: return ExperimentalTokens.acceptsSafeNetPIN(pin)
         case .safeNetClient: return ExperimentalTokens.acceptsSafeNetClientPIN(pin)
         case .cryptoMateClient: return ExperimentalTokens.acceptsCryptoMatePIN(pin)
-        case nil: return (4...8).contains(pin.count) && pin.allSatisfy { $0.isASCII && $0.isNumber }
+        case nil:
+            if country == .romania { return RomanianCEIProfile.PINRole.signing.accepts(pin) }
+            return (4...8).contains(pin.count) && pin.allSatisfy { $0.isASCII && $0.isNumber }
         }
     }
 }

@@ -5,6 +5,7 @@ public sealed record IdentityCardContent
 {
     public UsbTokenContent? Token { get; init; }
     public bool IsCard { get; init; }
+    public bool IsRomanian { get; init; }
     public bool IsErrorPlaceholder { get; init; }
     public string? Reader { get; init; }
     public string? Surname { get; init; }

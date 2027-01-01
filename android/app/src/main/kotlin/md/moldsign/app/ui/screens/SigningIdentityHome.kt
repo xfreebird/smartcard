@@ -67,7 +67,9 @@ internal fun SigningIdentityHome(vm: MainViewModel, nfc: Boolean, idle: Boolean,
     // The reader may have been swapped since another identity was unlocked.
     val hasSaved = selected?.isUsbToken != true && id != null && id in saved && der != null &&
         known.any { it.sha1Hex == id && it.der.contentEquals(der) }
-    val document = sample?.document ?: if (id != null && hasSaved && vm.identityPreviewAvailable) unlocked[id] else null
+    // What a Romanian card showed when it was read is there for this session, saved or not.
+    val read = if (selected?.isRomanianCEI == true && id != null && vm.identityPreviewAvailable) unlocked[id] else null
+    val document = sample?.document ?: read ?: if (id != null && hasSaved && vm.identityPreviewAvailable) unlocked[id] else null
     val portrait = sample?.portrait ?: rememberIdentityPortrait(document)
     val expiry = document?.let { IdentityScan.displayDate(it.expiryDate) }
     val activity = LocalContext.current.hostActivity() as? FragmentActivity

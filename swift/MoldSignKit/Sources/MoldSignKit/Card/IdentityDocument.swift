@@ -175,6 +175,22 @@ public struct IdentityDocument: Sendable {
         return portrait
     }
 
+    /// ICAO Doc 9303-10 §4.7.7. A single declared JPEG, with no trailing data or competing images.
+    static func handwriting(_ dg7: Data) throws -> Data {
+        guard dg7.count <= portraitLimit else { throw Invalid.document }
+        var group = try Reader(dg7).only(0x67)
+        guard try group.element(0x02).data == Data([1]) else { throw Invalid.document }
+        let image = try group.element(0x5F43)
+        guard group.data.isEmpty else { throw Invalid.document }
+        _ = try image.imageSize(0)
+        return Data(image.data)
+    }
+
+    static func validateHandwriting(_ data: Data) throws {
+        guard data.count <= portraitLimit else { throw Invalid.document }
+        _ = try Reader(data).imageSize(0)
+    }
+
     // Do not include document bytes or identifying fields in errors.
     private enum Invalid: Error { case document }
 

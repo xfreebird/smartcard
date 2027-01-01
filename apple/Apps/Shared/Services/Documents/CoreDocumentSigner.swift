@@ -7,7 +7,6 @@ struct CoreDocumentSigner: DocumentSigning {
     func sign(_ item: SignItem, pin: String, reader: String, expectedCertificate: SigningService.CertificateSummary?,
               progress: @escaping @Sendable (SigningService.Step) -> Void) async throws -> URL {
         guard let expectedCertificate else { throw CardError.cardChanged }
-        guard item.format != .padesB else { throw RomanianCEIError.unavailable }
         let scoped = item.url.startAccessingSecurityScopedResource()
         defer { if scoped { item.url.stopAccessingSecurityScopedResource() } }
         try Task.checkCancellation()

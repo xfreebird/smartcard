@@ -95,7 +95,10 @@ internal static class PinSource
         if (options.Mode == CliMode.Silent || host.IsInputRedirected())
             throw new UsageException($"no PIN: stdin is not a terminal; use --pin-stdin or set {EnvironmentVariable}");
 
-        var pin = host.PromptHidden(options.Mode == CliMode.Verbose ? "PIN QSCD: " : $"PIN QSCD for {request.Certificate.CommonName}: ");
+        // The card in the reader says which PIN it takes: a Romanian identity card signs with its signing PIN, six
+        // digits as issued and as many as twelve characters once its holder changed it.
+        var name = request.Certificate.IsRomanianCEI ? "Signing PIN (6-12 characters)" : "PIN QSCD";
+        var pin = host.PromptHidden(options.Mode == CliMode.Verbose ? $"{name}: " : $"{name} for {request.Certificate.CommonName}: ");
         return pin is null ? ConsentResult.Cancelled : ConsentResult.WithPin(pin);
     }
 }

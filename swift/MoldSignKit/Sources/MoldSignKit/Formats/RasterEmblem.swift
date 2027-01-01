@@ -135,7 +135,7 @@ struct RasterEmblem {
 
     /// A PDF image uses straight RGB. Separate opacity into a gray soft mask so transparent
     /// pixels reveal the page and partially transparent edges do not acquire a dark fringe.
-    func objects(number: Int, allocate: () throws -> Int) throws -> [(Int, String)] {
+    func objects(number: Int, allocate: () throws -> Int, handwriting: Bool = false) throws -> [(Int, String)] {
         #if !os(Linux)
         guard let buffer = bitmap.data else { throw CardError.signFailed(PDFSigningFailure.emblem) }
         let pixels = buffer.assumingMemoryBound(to: UInt8.self)
@@ -145,6 +145,14 @@ struct RasterEmblem {
         alpha.reserveCapacity(width * height)
         for offset in stride(from: 0, to: width * height * 4, by: 4) {
             let a = Int(pixels[offset + 3])
+            if handwriting {
+                // The chip stores a scan on white paper. Convert luminance to an ink mask so
+                // the signature does not cover text under the white part of the scan.
+                let lightness = (Int(pixels[offset]) * 54 + Int(pixels[offset+1]) * 183 + Int(pixels[offset+2]) * 19) / 256
+                alpha.append(UInt8(clamping: 255 - lightness))
+                rgb += [18, 38, 73]
+                continue
+            }
             alpha.append(UInt8(a))
             for channel in 0..<3 {
                 let value = Int(pixels[offset + channel])

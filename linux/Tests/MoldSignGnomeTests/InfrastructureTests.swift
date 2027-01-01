@@ -158,6 +158,177 @@ final class InfrastructureTests: GnomeTestCase {
         }
     }
 
+    // MARK: - A Romanian card through the real adapters (scripted card, no reader)
+
+    func testARomanianCardInAReaderIsRecognisedWithoutASetting() throws {
+        let card = try ScriptedRomanianCard()
+        let service = SigningService()
+        service.transportFactory = { _ in card }
+        let vault = FakeVault()
+        func read() -> CardReadResult? {
+            var result: CardReadResult?
+            LiveCardDataProvider(service: service, vault: vault).read(reader: card.readerName) { result = $0 }
+            XCTAssertTrue(GTKTest.pump(until: { result != nil }, timeout: 5))
+            return result
+        }
+        // The app reads every card the same way. The card says it is Romanian: no setting, no country chosen.
+        let first = try XCTUnwrap(read())
+        XCTAssertNil(first.problem)
+        let found = try XCTUnwrap(first.certificate)
+        XCTAssertEqual(found.country, .romania)
+        XCTAssertEqual(found.der, card.certificate)
+        XCTAssertFalse(found.isUSBToken)
+        XCTAssertNil(PinRequest.TokenPIN(found), "An identity card, with the ordinary PIN sheet")
+        XCTAssertEqual(found.linuxPINCredentialID, found.sha1Hex, "Its saved PIN is kept like a Moldovan card's")
+        XCTAssertTrue(first.storedPINCredentialIDs.isEmpty)
+        XCTAssertEqual(card.count(0x20, 0x22, 0x82, 0x86, 0x88, 0x2A), 0, "Recognition reads files. It never verifies, authenticates or signs")
+        // What the app then offers follows from the card alone: no form with a timestamp, and a signing PIN
+        // of 6 to 12 characters.
+        let pdf = URL(fileURLWithPath: "/tmp/contract.pdf"), other = URL(fileURLWithPath: "/tmp/notes.txt")
+        XCTAssertEqual(SignFormat.choices(for: pdf, country: found.country), [.padesT, .xadesBES])
+        XCTAssertEqual(SignFormat.choices(for: other, country: found.country), [.xadesBES])
+        XCTAssertEqual(SignFormat.automatic(for: other, country: found.country), .xadesBES)
+        let request = PinRequest(holder: found.holder, purpose: "contract.pdf", attemptsLeft: nil, canRemember: true,
+                                 vaultProblem: nil, country: found.country)
+        XCTAssertTrue(request.accepts("246810"))
+        XCTAssertTrue(request.accepts("Semn#2027 ok"))
+        XCTAssertFalse(request.accepts("24681"))
+        XCTAssertFalse(request.accepts("Semn#2027 ok!"))
+        // A saved signing PIN is found under the same account as for any identity card.
+        vault.stored[found.sha1Hex] = "246810"
+        XCTAssertEqual(read()?.storedPINCredentialIDs, Set([found.sha1Hex]))
+        XCTAssertEqual(card.count(0x20, 0x22, 0x82, 0x86, 0x88, 0x2A), 0)
+    }
+
+    func testARomanianCardSignsThroughTheStandardDocumentSigner() throws {
+        let card = try ScriptedRomanianCard()
+        let service = SigningService()
+        service.transportFactory = { _ in card }
+        // The timestamp service for the whole test is this one, on a loopback port: it counts who asks.
+        let timestamps = try FakeTimestampService()
+        defer { timestamps.stop() }
+        // A saved card: the certificate alone says which card it is.
+        let identity = SigningService.CertificateSummary(eid: card.certificate)
+        XCTAssertEqual(identity.country, .romania)
+        let input = try Fixtures.file(in: folder, name: "contract.txt", contents: "Synthetic document")
+        var item = SignItem(url: input, country: identity.country)
+        XCTAssertEqual(item.format, .xadesBES, "What the app chooses for this card's other files")
+        // The app's one signer, as the batch service calls it for every card. XAdES without a timestamp: no network.
+        let signer = DocumentSigner(service: service)
+        var steps: [SigningService.Step] = []
+        let output = try signer.sign(item, pin: "246810", reader: card.readerName, expectedCertificate: identity) { steps.append($0) }
+        XCTAssertEqual(output.lastPathComponent, "contract-semnat.xml")
+        XCTAssertTrue(steps.contains(.verifyingPIN) && steps.contains(.signing))
+        XCTAssertEqual(steps.last, .writing)
+        let xml = try Data(contentsOf: output)
+        XCTAssertTrue(String(decoding: xml, as: UTF8.self).contains("xmldsig-more#ecdsa-sha384"), "The card's own algorithm")
+        let original = ["contract.txt": Data("Synthetic document".utf8)]
+        let report = try XCTUnwrap(Validator.validateXAdES(xml, referencedFiles: original).first)
+        XCTAssertTrue(report.contentIntact)
+        XCTAssertTrue(report.signatureValid)
+        XCTAssertEqual(card.count(0x20), 1, "One VERIFY for the document")
+        XCTAssertEqual(card.count(0x2A, 0x88), 1, "One signature")
+
+        // The two forms that need the timestamp service are not this card's. The app never asks for them; asked
+        // anyway, the core refuses before the card gets a PIN, in the app's words, and nothing is signed.
+        for refused in [SignFormat.xadesT, .xadesC] {
+            item.format = refused
+            XCTAssertThrowsError(try signer.sign(item, pin: "246810", reader: card.readerName, expectedCertificate: identity) { _ in },
+                                 "\(refused)") {
+                XCTAssertEqual(UserFacingError.describe($0).message, L10n.text(.error_sign_failed))
+            }
+        }
+        XCTAssertEqual(card.count(0x20), 1)
+        XCTAssertEqual(card.count(0x2A, 0x88), 1)
+
+        // Another card than the approved one never receives the PIN.
+        let verified = card.count(0x20)
+        item.format = .xadesBES
+        XCTAssertThrowsError(try signer.sign(item, pin: "246810", reader: card.readerName,
+                                             expectedCertificate: Fixtures.romanianCertificate()) { _ in })
+        XCTAssertEqual(card.count(0x20), verified)
+        XCTAssertEqual(card.count(0x2A, 0x88), 1)
+
+        // A wrong PIN is one attempt: the card's counter reaches the app, nothing is signed, nothing is tried again.
+        card.pinStatus = 0x63C1
+        XCTAssertThrowsError(try signer.sign(item, pin: "111111", reader: card.readerName, expectedCertificate: identity) { _ in }) {
+            guard case CardError.wrongPIN(remaining: 1) = $0 else { return XCTFail("Expected the card's counter, got \($0)") }
+        }
+        XCTAssertEqual(card.count(0x20), verified + 1)
+        XCTAssertEqual(card.count(0x2A, 0x88), 1)
+        XCTAssertEqual(timestamps.requests, 0, "Nothing about this card's signatures goes to a timestamp service")
+    }
+
+    /// A PDF and another file as one batch, through the batch service and the document signer the app uses,
+    /// with the signing PIN the holder changed to letters and signs. Neither signature gets a timestamp and
+    /// the timestamp service is not asked once.
+    func testARomanianCardSignsABatchWithoutAskingTheTimestampService() throws {
+        let card = try ScriptedRomanianCard()
+        let service = SigningService()
+        service.transportFactory = { _ in card }
+        let timestamps = try FakeTimestampService()
+        defer { timestamps.stop() }
+        let identity = SigningService.CertificateSummary(eid: card.certificate)
+        let document = try Fixtures.pdf(in: folder, name: "agreement.pdf")
+        let notes = try Fixtures.file(in: folder, name: "notes.txt", contents: "Synthetic notes")
+        let items = [SignItem(url: document, country: identity.country), SignItem(url: notes, country: identity.country)]
+        XCTAssertEqual(items.map(\.format), [.padesT, .xadesBES])
+        let vault = FakeVault()
+        let batch = BatchSigningService(signer: DocumentSigner(service: service), vault: vault)
+        let steps = Locked<[SigningService.Step]>([])
+        var outputs: [URL] = []
+        var failures: [Error] = []
+        let pin = "Semn#2027 ok"
+        XCTAssertTrue(PinRequest(holder: identity.holder, purpose: "", attemptsLeft: nil, canRemember: true,
+                                 vaultProblem: nil, country: identity.country).accepts(pin))
+        let stopped = batch.sign(items, pin: pin, remember: true, cert: identity, reader: card.readerName,
+                                 progress: { step in steps.value = steps.value + [step] },
+                                 completed: { _, result, _ in
+                                     switch result {
+                                     case .success(let url): outputs.append(url)
+                                     case .failure(let error): failures.append(error)
+                                     }
+                                 })
+        XCTAssertNil(stopped)
+        XCTAssertTrue(failures.isEmpty, "\(failures)")
+        XCTAssertEqual(outputs.map(\.lastPathComponent), ["agreement-semnat.pdf", "notes-semnat.xml"])
+        guard outputs.count == 2 else { return }
+        // The PIN went to the card once per document and was kept for the card, as typed.
+        XCTAssertEqual(card.count(0x20), 2)
+        XCTAssertEqual(card.count(0x2A, 0x88), 2)
+        XCTAssertEqual(vault.saves.map(\.certID), [identity.sha1Hex])
+        XCTAssertEqual(vault.stored[identity.sha1Hex], pin)
+        // No timestamp step is reported and no service was asked.
+        XCTAssertFalse(steps.value.contains(.timestamping))
+        XCTAssertTrue(steps.value.contains(.signing) && steps.value.contains(.writing))
+        XCTAssertFalse(steps.value.map(UIStep.init).contains(.timestamp))
+        XCTAssertEqual(timestamps.requests, 0)
+        // The PDF carries a valid signature of this card without a timestamp, the other file a plain XAdES.
+        let signed = try Data(contentsOf: outputs[0])
+        let report = try XCTUnwrap(Validator.validatePDF(signed).first)
+        XCTAssertTrue(report.contentIntact)
+        XCTAssertTrue(report.signatureValid)
+        XCTAssertFalse(report.hasUnverifiedTimestamp)
+        XCTAssertEqual(report.level, "PAdES-B-B")
+        XCTAssertEqual(signatureLabels(report.level), SignFormat.padesT.label, "Shown as a PDF signature, not as one with a timestamp")
+        let xml = try Data(contentsOf: outputs[1])
+        let text = String(decoding: xml, as: UTF8.self)
+        XCTAssertFalse(text.contains("SignatureTimeStamp"))
+        let detached = try XCTUnwrap(Validator.validateXAdES(xml, referencedFiles: ["notes.txt": Data("Synthetic notes".utf8)]).first)
+        XCTAssertTrue(detached.contentIntact && detached.signatureValid)
+        XCTAssertEqual(detached.level, "XAdES-BES")
+    }
+
+    /// The fake timestamp service stands where the core sends a timestamp request: one request is counted.
+    /// The tests of a Romanian card rely on that count staying at zero.
+    func testTheFakeTimestampServiceCountsWhatTheCoreAsks() throws {
+        let timestamps = try FakeTimestampService()
+        defer { timestamps.stop() }
+        XCTAssertEqual(timestamps.requests, 0)
+        XCTAssertThrowsError(try PAdESSigner.fetchTimestampToken(data: Data("synthetic".utf8)), "It answers nothing")
+        XCTAssertGreaterThanOrEqual(timestamps.requests, 1)
+    }
+
     func testCardBackedAdaptersReportCardErrors() throws {
         let service = SigningService()
         service.transportFactory = { _ in throw CardError.noCard }

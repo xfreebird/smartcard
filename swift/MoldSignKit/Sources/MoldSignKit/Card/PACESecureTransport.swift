@@ -7,7 +7,12 @@ final class PACESecureTransport: CardTransport {
     private var macKey: Data
     private var counter = Data(count: 16)
     private var ended = false
+    private var lastBareRefusal: UInt16?
     private let lock = NSLock()
+    /// The last answer, when it was two bytes outside the protected form that are not success: the card left
+    /// the channel and says why. The channel still fails that command (`invalidResponse`) and ends; this is
+    /// for a caller that must tell such a refusal from an answer that is not the protocol's.
+    var bareRefusal: UInt16? { lock.withLock { lastBareRefusal } }
     var readerName: String { base.readerName }
 
     init(base: CardTransport, encryptionKey: Data, macKey: Data) {
@@ -35,9 +40,25 @@ final class PACESecureTransport: CardTransport {
             do {
                 try Task.checkCancellation()
                 let protected = try wrap(Data(command))
-                let response = try base.transmit(protected)
+                var response = Data(try base.transmit(protected))
+                // Through a reader's contacts a card may keep a protected answer and say only "61 xx, so many
+                // bytes wait": GET RESPONSE brings it, in parts when it is long. That is how the answer travels,
+                // not a refusal. An answer that comes with its body is judged as it is; over NFC all do.
+                if base.isLocalReader, response.count == 2, response[0] == 0x61 {
+                    var parts = Data()
+                    repeat {
+                        parts += response.dropLast(2)
+                        guard parts.count <= 4096 else { throw RomanianCEIError.invalidResponse }
+                        response = Data(try base.transmit(Data([0, 0xC0, 0, 0, response[response.count - 1]])))
+                    } while response.count >= 2 && response[response.count - 2] == 0x61
+                    response = parts + response
+                }
                 try Task.checkCancellation()
-                return try unwrap(Data(response))
+                lastBareRefusal = nil
+                if response.count == 2, !response.elementsEqual([0x90, 0]) {
+                    lastBareRefusal = UInt16(response[0]) << 8 | UInt16(response[1])
+                }
+                return try unwrap(response)
             } catch {
                 ended = true; clearKeys()
                 throw error
@@ -72,9 +93,8 @@ final class PACESecureTransport: CardTransport {
 
     private func unwrap(_ response: Data) throws -> Data {
         let ssc = try increment()
-        guard response.count >= 16, response.count <= 4096, response.suffix(2).elementsEqual([0x90, 0]) else {
-            throw RomanianCEIError.invalidResponse
-        }
+        guard response.count >= 16, response.count <= 4096 else { throw RomanianCEIError.invalidResponse }
+        let outer = Data(response.suffix(2))
         let body = Data(response.dropLast(2))
         var offset = 0, encrypted: Data?
         let first = try DER.element(body, at: offset)
@@ -90,6 +110,11 @@ final class PACESecureTransport: CardTransport {
         guard mac.tag == 0x8E, mac.content.count == 8, mac.range.upperBound == body.count else { throw RomanianCEIError.invalidResponse }
         let expected = Data(try CEIPrimitives.cmac(AES.iso9797Pad(ssc + body.prefix(status.range.upperBound)), key: macKey).prefix(8))
         guard CEIPrimitives.equal(Data(body[mac.content]), expected) else { throw CardError.macVerificationFailed }
+        // What the card says about the command (a wrong PIN, for one) travels inside, under the MAC. The
+        // status outside is success or repeats it: cards do either, and anything else is not believed.
+        guard outer.elementsEqual([0x90, 0]) || outer.elementsEqual(body[status.content]) else {
+            throw RomanianCEIError.invalidResponse
+        }
         var plaintext = Data()
         if let encrypted {
             let iv = try CEIPrimitives.aes(ssc, key: encryptionKey, iv: nil, encrypt: true)

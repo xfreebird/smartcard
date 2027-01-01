@@ -78,7 +78,8 @@ struct PDFStampEditor: View {
         Binding(get: { !editing.ownPlaces }, set: { editing.setSamePlace($0, pageInView: pageWorkedOn) })
     }
     private var moveHint: String {
-        L10n.text(stampsSeveralPages && editing.ownPlaces ? .stamp_own_place_hint : .stamp_move_hint)
+        if placement.isHandwritten { return L10n.text(.ro_move_handwriting) }
+        return L10n.text(stampsSeveralPages && editing.ownPlaces ? .stamp_own_place_hint : .stamp_move_hint)
     }
 
     @ViewBuilder private var samePlaceSwitch: some View {
@@ -134,7 +135,9 @@ struct PDFStampEditor: View {
         }
     }
 
-    private var canSave: Bool { !enabled || (document != nil && (!listsPages || chosenPages != nil)) }
+    private var canSave: Bool {
+        !enabled || (document != nil && (!listsPages || chosenPages != nil) && (!placement.isHandwritten || artwork != nil))
+    }
 
     private func finish() {
         guard case .file(_, let save) = source else { return }
@@ -142,7 +145,8 @@ struct PDFStampEditor: View {
         var value: PDFStampPlacement?
         if enabled {
             let stamp = editing.saved(listed: listsPages ? chosenPages : nil)
-            if country == .moldova { StampPreferences.remember(stamp) }
+            // The signature image of a card belongs to one document. It is never the remembered look.
+            if !stamp.isHandwritten { StampPreferences.remember(stamp) }
             value = stamp
         }
         save(value)
@@ -231,42 +235,46 @@ struct PDFStampEditor: View {
                             .buttonStyle(.plain)
                             #endif
                             .frame(maxWidth: .infinity).padding(.top, 12)
-                        Picker(L10n.text(.stamp_visible), selection: Binding(
-                            get: { !enabled ? 0 : placement.allPages ? 2 : chosen ? 3 : 1 },
-                            set: { mode in
-                                enabled = mode != 0
-                                guard mode != 0 else { return }
-                                placement.allPages = mode == 2
-                                chosen = mode == 3
-                                if mode == 1 { editing.keepOnePage() }
-                                if chosen, chosenPages == nil { pagesText = "\(placement.page + 1)" }
+                        if placement.isHandwritten {
+                            Toggle(L10n.text(.ro_handwriting), isOn: $enabled)
+                        } else {
+                            Picker(L10n.text(.stamp_visible), selection: Binding(
+                                get: { !enabled ? 0 : placement.allPages ? 2 : chosen ? 3 : 1 },
+                                set: { mode in
+                                    enabled = mode != 0
+                                    guard mode != 0 else { return }
+                                    placement.allPages = mode == 2
+                                    chosen = mode == 3
+                                    if mode == 1 { editing.keepOnePage() }
+                                    if chosen, chosenPages == nil { pagesText = "\(placement.page + 1)" }
+                                }
+                            )) {
+                                Text(L10n.text(.stamp_off)).tag(0)
+                                Text(L10n.text(.stamp_single)).tag(1)
+                                Text(L10n.text(.stamp_every)).tag(2)
+                                Text(L10n.text(.stamp_chosen)).tag(3)
+                            }.pickerStyle(.segmented).padding(.vertical, 8).accessibilityIdentifier("stamp.mode")
+                            if listsPages { pagesField }
+                            samePlaceSwitch
+                            if stampsSeveralPages, editing.ownPlaces {
+                                Text(moveHint).font(.footnote).foregroundStyle(.secondary).frame(maxWidth: .infinity, alignment: .leading)
+                                    .accessibilityIdentifier("stamp.ownPlaceHint")
                             }
-                        )) {
-                            Text(L10n.text(.stamp_off)).tag(0)
-                            Text(L10n.text(.stamp_single)).tag(1)
-                            Text(L10n.text(.stamp_every)).tag(2)
-                            Text(L10n.text(.stamp_chosen)).tag(3)
-                        }.pickerStyle(.segmented).padding(.vertical, 8).accessibilityIdentifier("stamp.mode")
-                        if listsPages { pagesField }
-                        samePlaceSwitch
-                        if stampsSeveralPages, editing.ownPlaces {
-                            Text(moveHint).font(.footnote).foregroundStyle(.secondary).frame(maxWidth: .infinity, alignment: .leading)
-                                .accessibilityIdentifier("stamp.ownPlaceHint")
-                        }
-                        if enabled {
-                            Button { showsLook = true } label: {
-                                Label(L10n.text(.stamp_options), systemImage: "slider.horizontal.3").frame(maxWidth: .infinity, minHeight: 44)
-                            }.accessibilityIdentifier("stamp.look")
-                        }
-                        if onBatch != nil {
-                            Divider()
-                            Toggle(L10n.text(.stamp_queue), isOn: $applyToQueue).font(.subheadline).frame(minHeight: 44)
+                            if enabled {
+                                Button { showsLook = true } label: {
+                                    Label(L10n.text(.stamp_options), systemImage: "slider.horizontal.3").frame(maxWidth: .infinity, minHeight: 44)
+                                }.accessibilityIdentifier("stamp.look")
+                            }
+                            if onBatch != nil {
+                                Divider()
+                                Toggle(L10n.text(.stamp_queue), isOn: $applyToQueue).font(.subheadline).frame(minHeight: 44)
+                            }
                         }
                     }.padding(.horizontal, 20).padding(.bottom, 8).background(.regularMaterial)
                 } else if let error { Text(error).foregroundStyle(.red).padding() }
                 else { ProgressView() }
             }
-            .navigationTitle(L10n.text(.stamp_title))
+            .navigationTitle(L10n.text(placement.isHandwritten ? .ui_signature : .stamp_title))
             #if os(iOS)
             .navigationBarTitleDisplayMode(.inline)
             #endif
@@ -610,7 +618,7 @@ struct PDFStampEditor: View {
             VStack(spacing: 0) {
                 Form {
                     Section {
-                        LabeledContent(L10n.text(.stamp_title)) {
+                        LabeledContent(L10n.text(placement.isHandwritten ? .ro_handwriting : .stamp_title)) {
                             Toggle(L10n.text(.stamp_visible), isOn: $enabled).labelsHidden().toggleStyle(.switch)
                         }
                         LabeledContent(L10n.text(.ui_document)) {
@@ -618,14 +626,14 @@ struct PDFStampEditor: View {
                         }
                     }
                     Section {
-                        desktopScope
-                        if onBatch != nil {
+                        if !placement.isHandwritten { desktopScope }
+                        if !placement.isHandwritten, onBatch != nil {
                             Toggle(L10n.text(.stamp_queue), isOn: $applyToQueue).toggleStyle(.switch)
                         }
                     } footer: {
                         Text(moveHint)
                     }
-                    if enabled { StampLookOptions(placement: $editing.placement) }
+                    if enabled && !placement.isHandwritten { StampLookOptions(placement: $editing.placement) }
                     if let requester {
                         Section { Text(requester).font(.callout).foregroundStyle(.secondary) }
                     }
@@ -644,21 +652,25 @@ struct PDFStampEditor: View {
     #endif
 
     @ViewBuilder private var stampArtwork: some View {
-        #if os(macOS)
-        if case .review = source {
-            if currentArtwork, let artwork { artwork.resizable().accessibilityHidden(true) }
-        } else if let artwork {
-            artwork.resizable().accessibilityHidden(true)
+        if placement.isHandwritten {
+            if let artwork { artwork.resizable().accessibilityHidden(true) }
         } else {
-            stampText
+            #if os(macOS)
+            if case .review = source {
+                if currentArtwork, let artwork { artwork.resizable().accessibilityHidden(true) }
+            } else if let artwork {
+                artwork.resizable().accessibilityHidden(true)
+            } else {
+                stampText
+            }
+            #else
+            if let artwork {
+                artwork.resizable().accessibilityHidden(true)
+            } else {
+                stampText
+            }
+            #endif
         }
-        #else
-        if let artwork {
-            artwork.resizable().accessibilityHidden(true)
-        } else {
-            stampText
-        }
-        #endif
     }
 
     /// The lines alone, until the stamp is drawn.

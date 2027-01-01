@@ -56,6 +56,11 @@ struct PACEParameters: Equatable {
 }
 
 enum PACE {
+    static func readParameters(on transport: CardTransport) throws -> PACEParameters {
+        _ = try CEIAPDU.checked(Data([0, 0xA4, 0, 0x0C, 2, 0x3F, 0]), on: transport)
+        return try PACEParameters(cardAccess: CEIAPDU.file(0x011C, tag: 0x31, on: transport))
+    }
+
     /// The caller has selected the national application. One attempt; no BAC or other profile fallback.
     static func establish(on transport: CardTransport, parameters: PACEParameters, can: String) throws -> PACESecureTransport {
         guard RomanianCEIProfile.acceptsCAN(can) else { throw RomanianCEIError.invalidInput }

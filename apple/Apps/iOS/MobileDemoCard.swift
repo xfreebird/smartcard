@@ -11,7 +11,8 @@ struct MobileDemoCard: Identifiable {
     @MainActor private static let drawings = portraits.map { IDCardFace.thumbnail($0) }
 
     @MainActor init?(_ certificate: SigningService.CertificateSummary?, model: AppModel) {
-        guard model.demoMode, let certificate, !certificate.isUSBToken else { return nil }
+        // The sample document is a Moldovan one: a fictional CEI shows its own face instead.
+        guard model.demoMode, let certificate, !certificate.isUSBToken, certificate.country == .moldova else { return nil }
         let samples = model.cards.compactMap(\.certificate).filter { !$0.isUSBToken } + model.knownSigningCertificates
         guard let index = samples.firstIndex(where: { $0.sha1Hex == certificate.sha1Hex && $0.der == certificate.der }),
               let document = try? IdentityDocument.demo(holder: certificate.holder, index: index,

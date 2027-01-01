@@ -19,9 +19,13 @@
   <ItemGroup>
     <InternalsVisibleTo Include="MoldSign.Core.Tests" />
     <InternalsVisibleTo Include="eSemnBun" />
+    <PackageReference Include="BouncyCastle.Cryptography" Version="2.7.0" />
     <PackageReference Include="System.Security.Cryptography.Pkcs" Version="11.0.1" />
     <PackageReference Include="System.Security.Cryptography.Xml" Version="11.0.1" />
     <EmbeddedResource Include="Signing/Certificates/*.der" />
+    <!-- The two authorities of the Romanian CEI: the Swift core's files, one copy for every port. -->
+    <EmbeddedResource Include="$(MoldSignRepoRoot)/swift/MoldSignKit/Sources/MoldSignKit/Resources/RO-CEI-*.der"
+                      LogicalName="MoldSign.Core.Signing.Certificates.%(Filename)%(Extension)" />
     <EmbeddedResource Include="$(MoldSignRepoRoot)/swift/MoldSignKit/Sources/MoldSignKit/Resources/PDFStamp/*"
                       LogicalName="MoldSign.Core.PDFStamp.%(Filename)%(Extension)" />
   </ItemGroup>

@@ -51,7 +51,7 @@ struct MoldSigniOSApp: App {
             if phase == .background {
                 wasInBackground = true
                 model.pauseReaderRecovery()
-                model.cancelRomanianSigning()
+                model.lockRomanianImages()
                 DocumentWidgetSnapshot.refresh()
                 HomeScreenQuickActions.refresh()
                 model.stopBridge()
@@ -136,10 +136,6 @@ struct RootTabView: View {
             if !blocked { consumeShortcutNavigation() }
         }
         .tint(Theme.brand)
-        .sheet(item: $model.romanianRequest) { request in
-            RomanianSigningSheet(request: request, submit: { model.answerRomanianSigning($0, for: request) })
-                .id(request.id).presentationDetents([.large]).interactiveDismissDisabled()
-        }
         .sheet(item: $model.bridgeStampRequest, onDismiss: { model.finishBridgeStampDismissal() }) { stamp in
             PDFStampEditor(url: stamp.url, initial: StampPreferences.requestStamp, holder: stamp.holder,
                 save: { model.answerBridgeStamp(.proceed($0), afterDismissal: true) },
@@ -147,8 +143,8 @@ struct RootTabView: View {
                 .interactiveDismissDisabled()
         }
         .sheet(item: $model.pinRequest) { request in
-            PinEntryView(request: request,
-                         onSubmit: { model.submitPIN($0, remember: $1, for: request) },
+            PinEntryView(request: request, initialPIN: model.carriedSigningPIN(for: request),
+                         onSubmit: { model.submitPIN($0, remember: $1, accessNumber: $2, for: request) },
                          onCancel: { model.cancelPIN(for: request) })
                 .id(request.id)
                 .presentationDetents([.large])

@@ -23,6 +23,12 @@ internal interface IsoDepLink : java.io.Closeable {
     var timeout: Int
     fun connect()
     fun transceive(apdu: ByteArray): ByteArray
+
+    /**
+     * What the card said about itself when it was selected (NFC-A historical bytes, NFC-B higher-layer response),
+     * or null. Public bytes, the same for every card of a kind: they name the card, never its holder.
+     */
+    val historicalBytes: ByteArray? get() = null
 }
 
 internal class AndroidNfcRadio(private val adapter: NfcAdapter?) : NfcRadio {
@@ -50,6 +56,7 @@ internal class AndroidNfcRadio(private val adapter: NfcAdapter?) : NfcRadio {
             set(value) { iso.timeout = value }
         override fun connect() = iso.connect()
         override fun transceive(apdu: ByteArray): ByteArray = iso.transceive(apdu)
+        override val historicalBytes: ByteArray? get() = iso.historicalBytes ?: iso.hiLayerResponse
         override fun close() = iso.close()
     }
 

@@ -1,5 +1,6 @@
 import Foundation
 import Observation
+import MoldSignKit
 
 /// PIN presentation and saved-credential acquisition, independent of signing and bridge routing.
 @MainActor @Observable
@@ -15,7 +16,8 @@ final class PINCoordinator {
                 documentNames: [String] = [], origin: String? = nil,
                 usesIDPrimeMPassProvider: Bool = false, identity: PINPromptIdentity? = nil,
                 vault: any PinStoring,
-                attemptsLeft: Int?, present: () -> Void) async -> (pin: String, remember: Bool)? {
+                attemptsLeft: Int?, country: CardCountry = .moldova, asksAccessNumber: Bool = false,
+                present: () -> Void) async -> (pin: String, remember: Bool)? {
         // A browser request may arrive while the manual batch is authorizing. Never replace its continuation.
         guard !isObtaining else { return nil }
         if usesIDPrimeMPassProvider {
@@ -40,7 +42,8 @@ final class PINCoordinator {
         let canUseSavedPIN = tokenPIN.map { kind in
             certID.map { kind.acceptsCredentialID($0, mpass: usesIDPrimeMPassProvider) } == true
         } ?? true
-        if canUseSavedPIN, let certID, vault.hasPIN(certID: certID) {
+        // The access number is typed on the sheet, so the sheet is shown even when the PIN is kept.
+        if canUseSavedPIN, !asksAccessNumber, let certID, vault.hasPIN(certID: certID) {
             // Cancelling device-owner authentication cancels this batch instead of opening another prompt.
             let purpose = usesIDPrimeMPassProvider ? L10n.text(.token_safenet_mpass_pin_context) : origin
             let unlockReason = [purpose, reason].compactMap { $0 }.joined(separator: " · ")
@@ -49,14 +52,16 @@ final class PINCoordinator {
             let value = try? await withTaskCancellationHandler {
                 try await loading.value
             } onCancel: { loading.cancel() }
-            guard let stored = value, tokenPIN?.accepts(stored) != false, !Task.isCancelled, generation == current else { return nil }
+            guard let stored = value, tokenPIN?.accepts(stored) != false, !Task.isCancelled, generation == current,
+                  country != .romania || RomanianCEIProfile.PINRole.signing.accepts(stored) else { return nil }
             return (stored, false)
         }
         let entry = await pinDecision.request(fallback: nil, present: {
             request = PinRequest(holder: holder, attemptsLeft: attemptsLeft,
                                  canRemember: allowRemember && canUseSavedPIN,
                                  documentNames: documentNames, tokenPIN: tokenPIN, origin: origin,
-                                 usesIDPrimeMPassProvider: usesIDPrimeMPassProvider, identity: identity)
+                                 usesIDPrimeMPassProvider: usesIDPrimeMPassProvider, identity: identity,
+                                 country: country, asksAccessNumber: asksAccessNumber)
             present()
         }, dismiss: { [weak self] in self?.request = nil })
         return generation == current && !Task.isCancelled ? entry : nil

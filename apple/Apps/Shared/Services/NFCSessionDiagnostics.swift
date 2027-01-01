@@ -9,8 +9,9 @@ final class NFCSessionDiagnostics: @unchecked Sendable {
     private let directory: URL?
     private var events: [[String: String]] = []
 
-    init(purpose: String, directory: URL? = nil) {
+    init(purpose: String, directory: URL? = nil, sensitive: Bool = false) {
         self.purpose = purpose
+        if sensitive { self.directory = nil; return }
         #if DEBUG
         self.directory = directory ?? FileManager.default.urls(for: .cachesDirectory, in: .userDomainMask).first?
             .appendingPathComponent("NFCDiagnostics", isDirectory: true)

@@ -86,12 +86,24 @@ private func paceFile(suite: UInt8, curve: UInt8) -> Data {
 final class PACETestPeer: CardTransport {
     let readerName = "Synthetic RO PACE card"
     let parameters: PACEParameters
-    let agreement: PACEAgreement
+    private var agreement: PACEAgreement
+    var isLocalReader = false
     let nonce = Data(hex: "F123456789ABCDEF0011223344556677")
     var commands: [Data] = []
     var badToken = false
+    /// The card repeats the protected status outside the envelope, as cards do for a refused command.
+    var repeatsStatus = false
+    /// The card says something else outside than inside.
+    var lyingStatus: Data?
     var checkedCommandMAC = false
     var application: ((Data) throws -> Data)?
+    var contactApplet: ((Data) throws -> Data)?
+    /// A card that answers some commands outside the channel with a status of its own (nil: as usual).
+    var refusal: ((Data) -> Data?)?
+    /// A card on a T=0 reader: a protected answer waits in the card and is fetched with GET RESPONSE.
+    var handsAnswersOverInParts = false
+    private var waiting = Data()
+    private var selectedContactApplet = false
     private var secureCounter = 0
     private var stage = 0
     private var terminalPoint = Data(), cardPoint = Data(), enc = Data(), mac = Data()
@@ -102,6 +114,27 @@ final class PACETestPeer: CardTransport {
     func disconnect() {}
     func transmit(_ command: Data) throws -> Data {
         commands.append(command)
+        if let status = refusal?(command) { return status }
+        if command[1] == 0xC0, !waiting.isEmpty {
+            // The body comes in parts of at most the asked length; the status travels with the last part.
+            let body = Data(waiting.dropLast(2)), status = Data(waiting.suffix(2))
+            let asked = Int(command[4]) == 0 ? 256 : Int(command[4])
+            let part = Data(body.prefix(asked)), rest = Data(body.dropFirst(part.count))
+            if rest.isEmpty { waiting = Data(); return part + status }
+            waiting = rest + status
+            return part + Data([0x61, UInt8(min(rest.count, 255))])
+        }
+        if selectedContactApplet, let contactApplet { return try contactApplet(command) }
+        if stage == 5, command[0] == 0, command[1] == 0xA4, command[2] == 4,
+           command.suffix(RomanianCEIProfile.nationalAID.count) == RomanianCEIProfile.nationalAID {
+            if let contactApplet {
+                selectedContactApplet = true
+                return try contactApplet(command)
+            }
+            stage = 0
+            secureCounter = 0
+            agreement = try PACEAgreement(parameterID: parameters.parameterID)
+        }
         if stage == 5 {
             secureCounter += 1
             let header = Data(command.prefix(4)), objects = Data(command[5..<(command.count - 1)])
@@ -141,7 +174,13 @@ final class PACETestPeer: CardTransport {
                 response += DER.tlv(0x87, Data([1]) + cipher)
             }
             response += DER.tlv(0x99, Data(answer.suffix(2)))
-            return response + DER.tlv(0x8E, Data(try CEIPrimitives.cmac(AES.iso9797Pad(responseSSC + response), key: mac).prefix(8))) + Data(hex: "9000")
+            let outer = lyingStatus ?? (repeatsStatus ? Data(answer.suffix(2)) : Data(hex: "9000"))
+            let whole = response + DER.tlv(0x8E, Data(try CEIPrimitives.cmac(AES.iso9797Pad(responseSSC + response), key: mac).prefix(8))) + outer
+            if handsAnswersOverInParts, isLocalReader {
+                waiting = whole
+                return Data([0x61, UInt8(min(whole.count - 2, 100))])
+            }
+            return whole
         }
         if stage == 0 {
             if command[1] == 0xA4 { return Data(hex: "9000") }

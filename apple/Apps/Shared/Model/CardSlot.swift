@@ -56,6 +56,7 @@ extension SigningService.CertificateSummary {
 
     func acceptsSigningPIN(_ pin: String) -> Bool {
         if let tokenPIN { return tokenPIN.accepts(pin) }
+        if country == .romania { return !isUSBToken && RomanianCEIProfile.PINRole.signing.accepts(pin) }
         return !isUSBToken && (4...8).contains(pin.utf8.count) && pin.utf8.allSatisfy { (48...57).contains($0) }
     }
 

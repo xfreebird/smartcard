@@ -42,7 +42,7 @@ internal fun CardPinChangeAction(vm: MainViewModel, certificate: CertificateSumm
         }
     }
     // Not possible yet for any card: shown so nobody looks for it elsewhere in the app.
-    if (certificate != null && !certificate.isUsbToken) OutlinedButton(onClick = {}, enabled = false,
+    if (certificate != null && !certificate.isUsbToken && !certificate.isRomanianCEI) OutlinedButton(onClick = {}, enabled = false,
         modifier = Modifier.fillMaxWidth().testTag("pin.puk.notImplemented")) {
         Icon(Icons.Outlined.LockReset, null)
         Spacer(Modifier.width(8.dp))
@@ -86,7 +86,8 @@ internal fun SigningCardOptions(vm: MainViewModel, certificate: CertificateSumma
                 text = { Text(stringResource(R.string.pin_change_title)) },
                 leadingIcon = { Icon(Icons.Outlined.Password, null) }, enabled = enabled,
                 onClick = { expanded = false; onChangePin(target) }, modifier = Modifier.testTag("sign.changePin"))
-            if (!token) PukMenuItem()
+            // The PIN and PUK of a Romanian identity card are managed with its issuer's own software.
+            if (!token && certificate?.isRomanianCEI != true) PukMenuItem()
         }
     }
 }

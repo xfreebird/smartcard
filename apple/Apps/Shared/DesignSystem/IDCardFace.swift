@@ -91,7 +91,7 @@ struct IDCardFace: View {
                 countryHeading(w: w)
                     .frame(width: w * 0.32, alignment: .leading)
                     .offset(x: w * 0.045, y: h * 0.055)
-                heading("CARTE DE IDENTITATE", "IDENTITY CARD", color: Self.burgundy, w: w)
+                documentHeading(w: w)
                     .frame(width: w * 0.36, alignment: .leading)
                     .offset(x: w * 0.465, y: h * 0.055)
                 Chip()
@@ -115,7 +115,7 @@ struct IDCardFace: View {
             HStack(spacing: w * 0.10) {
                 countryHeading(w: w)
                     .frame(width: w * 0.32, alignment: .leading)
-                heading("CARTE DE IDENTITATE", "IDENTITY CARD", color: Self.burgundy, w: w)
+                documentHeading(w: w)
                     .frame(width: w * 0.36, alignment: .leading)
             }
             .padding(.leading, w * 0.045)
@@ -160,7 +160,14 @@ struct IDCardFace: View {
 
     private func countryHeading(w: CGFloat) -> some View {
         heading(card.isRomanian ? "ROMÂNIA" : "REPUBLICA MOLDOVA",
-                card.isRomanian ? "ROMANIA" : "REPUBLIC OF MOLDOVA", color: Self.navy, w: w)
+                card.isRomanian ? "ROMANIA" : "REPUBLIC OF MOLDOVA",
+                color: card.isRomanian ? .white : Self.navy, w: w)
+    }
+
+    private func documentHeading(w: CGFloat) -> some View {
+        heading(card.isRomanian ? "CARTE ELECTRONICĂ" : "CARTE DE IDENTITATE",
+                card.isRomanian ? "ELECTRONIC ID" : "IDENTITY CARD",
+                color: card.isRomanian ? .white : Self.burgundy, w: w)
     }
 
     private func heading(_ first: String, _ second: String, color: Color, w: CGFloat) -> some View {
@@ -248,7 +255,8 @@ struct IDCardFace: View {
         let decoded = decodedPortrait?.data == portrait ? decodedPortrait?.image : nil
         let image = visible ? (portrait == nil ? illustration : decoded) : nil
         return Canvas { context, size in
-            Self.drawPaper(context, size, hueShift: card.hueShift, image: image)
+            if card.isRomanian { Self.drawRomanianPaper(context, size, image: image) }
+            else { Self.drawPaper(context, size, hueShift: card.hueShift, image: image) }
         }
         .privacySensitive(portrait != nil && !allowsSwitcherPreview)
         .task(id: portrait) {
@@ -331,7 +339,30 @@ struct IDCardFace: View {
             .translatedBy(x: -s.midX, y: -s.midY))
         context.stroke(inner, with: .color(Color(rgb: 0x8C6A3A).opacity(0.6)), lineWidth: line)
 
-        // Match the portrait proportions and silhouette used by the Linux card.
+        drawPortrait(context, size, image: image)
+    }
+
+    private static func drawRomanianPaper(_ context: GraphicsContext, _ size: CGSize, image: CGImage?) {
+        let w = size.width, h = size.height
+        context.fill(Path(CGRect(origin: .zero, size: size)), with: .linearGradient(
+            Gradient(colors: [Color(rgb: 0xEFF7FA), Color(rgb: 0xD5E7F3)]),
+            startPoint: .zero, endPoint: CGPoint(x: w, y: h)))
+        for index in 0..<7 {
+            let radius = w * (0.15 + 0.045 * CGFloat(index))
+            let circle = CGRect(x: w * 0.93 - radius, y: h * 0.77 - radius, width: radius * 2, height: radius * 2)
+            context.stroke(Path(ellipseIn: circle), with: .color(Color(rgb: 0x4796B7).opacity(0.18)), lineWidth: 0.8)
+        }
+        context.fill(Path(CGRect(x: 0, y: 0, width: w, height: h * 0.235)), with: .color(Color(rgb: 0x123666)))
+        let flag: [UInt32] = [0x1D5DB3, 0xF8D142, 0xD43542]
+        for (index, color) in flag.enumerated() {
+            let stripe = CGRect(x: w * (0.39 + CGFloat(index) * 0.015), y: h * 0.065, width: w * 0.015, height: h * 0.098)
+            context.fill(Path(stripe), with: .color(Color(rgb: color)))
+        }
+        drawPortrait(context, size, image: image)
+    }
+
+    private static func drawPortrait(_ context: GraphicsContext, _ size: CGSize, image: CGImage?) {
+        let w = size.width, h = size.height, line = max(0.5, w / 520)
         let photo = CGRect(x: w * 0.045, y: h * 0.30, width: w * 0.20, height: w * 0.20 * 5 / 3)
         let frame = Path(roundedRect: photo, cornerRadius: w * 0.02, style: .continuous)
         context.fill(frame, with: .linearGradient(Gradient(colors: [Color(rgb: 0xD9DCE3), Color(rgb: 0xBFC4CF)]),

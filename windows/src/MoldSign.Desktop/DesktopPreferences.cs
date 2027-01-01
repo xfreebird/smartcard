@@ -18,10 +18,6 @@ public class DesktopPreferences : IJsonOnDeserialized
     public bool ShowWindowAtLaunch { get; set; } = true;
     public bool FirstRunDone { get; set; }
     public bool DemoModeEnabled { get; set; }
-    public bool RomanianIdEnabled { get; set; }
-    public string CardCountry { get; set; } = "MD";
-    [JsonIgnore]
-    public bool UsesRomanianCEI => RomanianIdEnabled && CardCountry == "RO";
     /// <summary>Why PDFs are signed in the app, as <see cref="MoldSign.Core.PdfSignatureReason.StoredValue"/>; empty: the standard reason.</summary>
     public string SignatureReason { get; set; } = "";
     /// <summary>The stamp's picture chosen last: <see cref="StampPreferences"/> reads and writes it.</summary>
@@ -55,7 +51,6 @@ public class DesktopPreferences : IJsonOnDeserialized
 
     void IJsonOnDeserialized.OnDeserialized()
     {
-        if (!UsesRomanianCEI) CardCountry = "MD";
         _nativeTokensEnabled ??= _experimentalTokensEnabled ?? true;
         // Older settings without the USB switch must never grant access to an installed client.
         if (_experimentalTokensEnabled != true) SafeNetClientEnabled = CryptoMateClientEnabled = false;

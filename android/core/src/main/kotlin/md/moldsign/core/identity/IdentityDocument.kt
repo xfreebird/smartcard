@@ -115,12 +115,20 @@ class IdentityDocument(
         }
 
         fun fromMobilePreview(bytes: ByteArray, reference: String): IdentityDocument {
-            require(reference.length == 64 && bytes.size in 68..PREVIEW_LIMIT)
+            require(reference.length == 64)
+            return decode(bytes, Sha.sha256(reference.encodeToByteArray())).also { require(it.documentReference == reference) }
+        }
+
+        internal fun fromSavedPreview(bytes: ByteArray, der: ByteArray): IdentityDocument =
+            decode(bytes, Sha.sha256(der))
+
+        private fun decode(bytes: ByteArray, binding: ByteArray): IdentityDocument {
+            require(bytes.size in 68..PREVIEW_LIMIT)
             val content = bytes.copyOf(bytes.size - 32)
             require(Sha.sha256(content).contentEquals(bytes.copyOfRange(content.size, bytes.size)))
             val reader = ChipReader(content)
             require(reader.take(4).contentEquals(header))
-            require(reader.take(32).contentEquals(Sha.sha256(reference.encodeToByteArray())))
+            require(reader.take(32).contentEquals(binding))
             fun text(limit: Int): String {
                 val count = reader.int(1)
                 require(count <= limit)
@@ -153,7 +161,7 @@ class IdentityDocument(
             val portrait = reader.take(reader.remaining)
             ChipPortrait.dimensions(portrait)
             return IdentityDocument(number, surname, names, nationality, state, sex, birth, expiry,
-                portrait, place, address, id, fullName, date).also { require(it.documentReference == reference) }
+                portrait, place, address, id, fullName, date)
         }
 
         private fun displayText(bytes: ByteArray) = bytes.decodeToString(throwOnInvalidSequence = true)
@@ -169,8 +177,8 @@ class IdentityDocument(
             text.split('<').map { it.trim() }.filter { it.isNotEmpty() }.joinToString(separator)
 
         /** ICAO 9303-5 TD1. Check the three fields and the composite before using the chip data. */
-        internal fun parse(dg1: ByteArray, dg2: ByteArray, dg11: ByteArray): IdentityDocument {
-            require(dg1.size <= 128 && dg2.size <= PORTRAIT_LIMIT && dg11.size <= 16384)
+        internal fun parse(dg1: ByteArray, dg2: ByteArray, dg11: ByteArray?): IdentityDocument {
+            require(dg1.size <= 128 && dg2.size <= PORTRAIT_LIMIT && (dg11?.size ?: 0) <= 16384)
             val mrz = ChipReader(dg1).onlyChild(0x61).only(0x5F1F).toString(Charsets.US_ASCII)
             fun alpha(c: Char) = c in 'A'..'Z' || c == '<'
             require(mrz.length == 90 && mrz.all { alpha(it) || it in '0'..'9' })
@@ -197,7 +205,7 @@ class IdentityDocument(
             require(words(number).isNotEmpty() && TravelDocumentReader.checkDigit(number) == digit)
             require(TravelDocumentReader.checkDigit(birth) == mrz[36] && TravelDocumentReader.checkDigit(expiry) == mrz[44])
             require(TravelDocumentReader.checkDigit(composite) == mrz[59])
-            val info = details(dg11)
+            val info = dg11?.let(::details).orEmpty()
             val fullDate = info[0x5F2B]
             require(fullDate == null || fullDate.endsWith(birth))
             return IdentityDocument(words(number), surname, given, nationality, issuer, mrz[37].toString(),

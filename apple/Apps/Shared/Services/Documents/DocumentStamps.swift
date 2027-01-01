@@ -16,6 +16,7 @@ enum DocumentBatchStamp {
         documents.map { document in
             guard let stamp else { return nil }
             if document.id == source { return stamp }
+            guard !stamp.isHandwritten else { return nil }
             guard let count = pageCount(document.url) else {
                 var unbound = stamp
                 unbound.documentSHA256 = nil
@@ -191,6 +192,7 @@ struct StampLookStore {
 
     /// The choices a saved stamp leaves for the next one. A stamp without a reason of its own keeps the last one.
     func remember(_ placement: PDFStampPlacement) {
+        guard !placement.isHandwritten else { return }
         if let chosen = placement.reason { reason = chosen }
         emblem = placement.emblem
         showsAppName = placement.showsAppName

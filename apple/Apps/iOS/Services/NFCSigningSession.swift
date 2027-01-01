@@ -39,8 +39,8 @@ final class NFCSigningSession: NSObject, NFCTagReaderSessionDelegate {
     private var closed: [CheckedContinuation<Void, Never>] = []
     private var shownAt: Date?
 
-    init(purpose: String) {
-        diagnostics = NFCSessionDiagnostics(purpose: purpose)
+    init(purpose: String, sensitive: Bool = false) {
+        diagnostics = NFCSessionDiagnostics(purpose: purpose, sensitive: sensitive)
         super.init()
     }
 
@@ -191,6 +191,9 @@ final class NFCSigningSession: NSObject, NFCTagReaderSessionDelegate {
 /// Synchronous adapter for the existing signing core; Core NFC callbacks stay on the main queue.
 final class NFCISO7816Transport: CardTransport, @unchecked Sendable {
     let readerName = "Core NFC"
+    /// What the card said of itself when it was selected (its historical bytes). It names the Romanian
+    /// CEI before any command is sent, so that card is never asked another card's questions.
+    let atr: Data?
     private let tag: NFCISO7816Tag
     private let diagnostics: NFCSessionDiagnostics?
     private let failed: @Sendable (Error) -> Void
@@ -199,6 +202,7 @@ final class NFCISO7816Transport: CardTransport, @unchecked Sendable {
     private var pending: BlockingCardCommand?
     init(tag: NFCISO7816Tag, diagnostics: NFCSessionDiagnostics?, failed: @escaping @Sendable (Error) -> Void) {
         self.tag = tag
+        atr = tag.historicalBytes
         self.diagnostics = diagnostics
         self.failed = failed
     }
@@ -250,6 +254,7 @@ final class NFCSharedTransport: CardTransport, @unchecked Sendable {
     private let base: NFCISO7816Transport
     init(_ base: NFCISO7816Transport) { self.base = base }
     var readerName: String { base.readerName }
+    var atr: Data? { base.atr }
     func transmit(_ apdu: Data) throws -> Data { try base.transmit(apdu) }
     func disconnect() {}
 }
@@ -260,8 +265,18 @@ final class NFCBatch {
     private(set) var plan: NFCBatchPlan
     private var session: NFCSigningSession?
     private var transport: NFCISO7816Transport?
+    /// The card of this presentation, as identified on its first document. A Romanian CEI signs every
+    /// document of the batch over the one protected channel opened with its access number.
+    private var card: ContactlessEID.Card?
 
     init(documents: Int) { plan = NFCBatchPlan(total: documents) }
+
+    func adopt(_ card: ContactlessEID.Card) { self.card = card }
+    /// What the signing service talks to for the next document.
+    func signingTransport(over transport: NFCISO7816Transport) -> CardTransport {
+        card?.session ?? NFCSharedTransport(transport)
+    }
+    var identified: SigningService.CertificateSummary? { card?.certificate }
 
     private func prompt(_ name: String) -> String {
         let hold = L10n.text(.nfc_hold_to_sign, name)
@@ -282,6 +297,8 @@ final class NFCBatch {
             await session.close()
             self.session = nil
             transport = nil
+            card?.session?.end()
+            card = nil
         }
         let session = NFCSigningSession(purpose: "sign")
         self.session = session
@@ -308,6 +325,8 @@ final class NFCBatch {
         let session = self.session
         self.session = nil
         transport = nil
+        card?.session?.end()
+        card = nil
         await session?.close(error: error)
     }
 }
@@ -316,6 +335,10 @@ struct NFCDocumentSigner: DocumentSigning {
     let hardwareGate: DemoHardwareGate
     let identity: NFCSigningIdentity
     let batch: NFCBatch
+    /// The country of the identity the person chose, when they chose one.
+    var expecting: CardCountry? = nil
+    /// The access number typed for this operation or kept for the chosen card. Asked for when a card is met.
+    var accessNumber: @Sendable () async -> String? = { nil }
 
     func sign(_ item: SignItem, pin: String, reader: String, expectedCertificate: SigningService.CertificateSummary?,
               progress: @escaping @Sendable (SigningService.Step) -> Void) async throws -> URL {
@@ -342,23 +365,30 @@ struct NFCDocumentSigner: DocumentSigning {
             if fresh {
                 progress(.readingCertificate)
                 diagnostics?.record("step.identifyingCard")
-                try await Task.detached {
-                    let der = try ContactlessCertificateReader.read(using: transport)
+                let number = await accessNumber()
+                let expecting = expecting
+                // The card says which identity card it is. No PIN has been sent to it yet.
+                let card = try await Task.detached {
+                    let card = try ContactlessEID.identify(using: transport, can: number, expecting: expecting)
+                    let der = card.certificate.der
                     guard let cert = SecCertificateCreateWithData(nil, der as CFData), SecCertificateCopyKey(cert) != nil else {
                         throw CardError.cardNotResponding
                     }
                     guard identity.bind(der) else { throw CardError.cardChanged }
+                    return card
                 }.value
+                await batch.adopt(card)
                 diagnostics?.record("identityRead")
             }
             try Task.checkCancellation()
             // Bound by this batch's first scan; the core compares it again on the card before every VERIFY.
             guard let bound = identity.certificateDER else { throw CardError.cardNotResponding }
             let service = SigningService()
-            service.transportFactory = { _ in NFCSharedTransport(transport) }
+            let link = await batch.signingTransport(over: transport)
+            service.transportFactory = { _ in link }
             let record = diagnostics
             let output = try await CoreDocumentSigner(service: service).sign(
-                item, pin: pin, reader: reader, expectedCertificate: SigningService.CertificateSummary(der: bound)) { step in
+                item, pin: pin, reader: reader, expectedCertificate: SigningService.CertificateSummary(eid: bound)) { step in
                 record?.record("step." + step.rawValue)
                 progress(step)
                 // The card is no longer needed for this document once its signature has been obtained.

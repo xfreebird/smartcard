@@ -26,22 +26,24 @@ internal static class SavedPinDialog
         return ShowAsync(owner, "SavedPin_ChangeTitle", change.Kind, header, "Token_ActionChangeSavedPinDetail", change.Save, () => change.IsAvailable, change.Withdraw);
     }
 
-    /// <summary>The same for an ID card.</summary>
-    internal static Task ChangeAsync(FrameworkElement owner, string certificateSha1, string? holder)
+    /// <summary>The same for an ID card. The card's certificate says which PIN it takes (<paramref name="romanian"/>).</summary>
+    internal static Task ChangeAsync(FrameworkElement owner, string certificateSha1, string? holder, bool romanian)
     {
-        if (App.Current.Services.BeginSavedPinChange(certificateSha1) is not { } change) return Task.CompletedTask;
+        if (App.Current.Services.BeginSavedPinChange(certificateSha1, romanian) is not { } change) return Task.CompletedTask;
         return ShowAsync(owner, "SavedPin_ChangeTitle", change.Kind, holder is null ? null : new TextBlock { Text = holder, TextWrapping = TextWrapping.Wrap },
             "card_pin_save_hint", change.Save, () => change.IsAvailable, change.Withdraw);
     }
 
     /// <summary>"Save PIN on device" of an ID card.</summary>
-    internal static Task SaveAsync(FrameworkElement owner, SavedCard card)
+    /// <param name="romanian">A Romanian identity card: its signing PIN has 6 to 12 characters, letters and signs included.</param>
+    internal static Task SaveAsync(FrameworkElement owner, SavedCard card, bool romanian)
     {
         var services = App.Current.Services;
         var withdrawn = false;
-        return ShowAsync(owner, "card_pin_save", SavedPinKind.IdentityCard, null, "card_pin_save_hint", (pin, again) =>
+        var kind = romanian ? SavedPinKind.RomanianSigning : SavedPinKind.IdentityCard;
+        return ShowAsync(owner, "card_pin_save", kind, null, "card_pin_save_hint", (pin, again) =>
         {
-            if (!SavedPinForm.CanSave(SavedPinKind.IdentityCard, pin, again)) return SavedPinOutcome.Invalid;
+            if (!SavedPinForm.CanSave(kind, pin, again)) return SavedPinOutcome.Invalid;
             if (withdrawn) return SavedPinOutcome.Withdrawn;
             try
             {
@@ -58,7 +60,11 @@ internal static class SavedPinDialog
         var services = App.Current.Services;
         PasswordBox Box(string key, string id)
         {
-            var box = new PasswordBox { Header = Loc.Get(key), MaxLength = kind == SavedPinKind.IdentityCard ? 8 : 16 };
+            var box = new PasswordBox
+            {
+                Header = Loc.Get(key),
+                MaxLength = kind switch { SavedPinKind.IdentityCard => 8, SavedPinKind.RomanianSigning => 12, _ => 16 },
+            };
             AutomationProperties.SetAutomationId(box, id);
             return box;
         }

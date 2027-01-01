@@ -26181,90 +26181,486 @@
         }
       }
     },
-    "ro_signing_title": {
+    "ro_read_images": {
       "localizations": {
         "ro": {
           "stringUnit": {
             "state": "translated",
-            "value": "Semnează cu CEI"
+            "value": "Citește fotografia și semnătura"
           }
         },
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Sign with Romanian CEI"
+            "value": "Read photo and signature"
           }
         },
         "ru": {
           "stringUnit": {
             "state": "translated",
-            "value": "Подписать румынским CEI"
+            "value": "Считать фото и подпись"
           }
         }
       }
     },
-    "ro_cei_experimental": {
+    "ro_images_title": {
       "localizations": {
         "ro": {
           "stringUnit": {
             "state": "translated",
-            "value": "CEI România · Experimental"
+            "value": "Date de pe CEI"
           }
         },
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Romanian CEI · Experimental"
+            "value": "CEI images"
           }
         },
         "ru": {
           "stringUnit": {
             "state": "translated",
-            "value": "Румынский CEI · Экспериментально"
+            "value": "Изображения с CEI"
           }
         }
       }
     },
-    "ro_pdf_hint": {
+    "ro_images_hint": {
       "localizations": {
         "ro": {
           "stringUnit": {
             "state": "translated",
-            "value": "Semnează câte un PDF cu CEI prin cititor USB, fără marcă temporală."
+            "value": "Introdu codul CAN de pe fața CEI pentru a citi fotografia și semnătura olografă. Nu este necesar PIN-ul."
           }
         },
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Sign one PDF at a time with a CEI and USB reader, without a timestamp."
+            "value": "Enter the CAN printed on the front of your CEI to read the portrait and handwritten signature. No PIN is required."
           }
         },
         "ru": {
           "stringUnit": {
             "state": "translated",
-            "value": "Подписывайте по одному PDF с помощью CEI и USB-картридера без метки времени."
+            "value": "Введите CAN с лицевой стороны CEI для чтения фото и рукописной подписи. PIN не требуется."
           }
         }
       }
     },
-    "ro_signing_scope": {
+    "ro_images_nfc_only": {
       "localizations": {
         "ro": {
           "stringUnit": {
             "state": "translated",
-            "value": "Semnează un singur PDF, prin NFC sau cititor USB. Fără marcă temporală. Încrederea în certificat nu este încă configurată. Compatibilitatea cu un CEI real trebuie confirmată."
+            "value": "Cartea nu a oferit fotografia și semnătura olografă prin cititor. Citește-le cu eSemnBun pe telefon, prin NFC."
           }
         },
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Sign one PDF using NFC or a USB reader. No timestamp. Certificate trust is not configured yet. Compatibility with a physical CEI still needs confirmation."
+            "value": "This card did not give its photo and handwritten signature through the reader. Read them with eSemnBun on a phone, over NFC."
           }
         },
         "ru": {
           "stringUnit": {
             "state": "translated",
-            "value": "Подписание одного PDF через NFC или USB-картридер. Без метки времени. Доверие к сертификату пока не настроено. Совместимость с настоящим CEI требует подтверждения."
+            "value": "Карта не выдала фотографию и собственноручную подпись через считыватель. Считайте их в eSemnBun на телефоне, через NFC."
+          }
+        }
+      }
+    },
+    "ro_portrait": {
+      "localizations": {
+        "ro": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Fotografie de pe CEI"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "CEI portrait"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Фото с CEI"
+          }
+        }
+      }
+    },
+    "ro_handwriting": {
+      "localizations": {
+        "ro": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Semnătură olografă"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Handwritten signature"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Рукописная подпись"
+          }
+        }
+      }
+    },
+    "ro_save_photo": {
+      "localizations": {
+        "ro": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Salvează fotografia și datele"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Save photo and details"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Сохранить фото и данные"
+          }
+        }
+      }
+    },
+    "ro_save_ink": {
+      "localizations": {
+        "ro": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Salvează în Imagini personalizate"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Save to Custom images"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Сохранить в «Свои изображения»"
+          }
+        }
+      }
+    },
+    "ro_custom": {
+      "localizations": {
+        "ro": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Imagini personalizate"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Custom images"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Свои изображения"
+          }
+        }
+      }
+    },
+    "ro_ink_saved": {
+      "localizations": {
+        "ro": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Semnătură salvată"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Signature saved"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Подпись сохранена"
+          }
+        }
+      }
+    },
+    "ro_photo_saved": {
+      "localizations": {
+        "ro": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Date salvate pe dispozitiv"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Details saved on this device"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Данные сохранены на устройстве"
+          }
+        }
+      }
+    },
+    "ro_unlock": {
+      "localizations": {
+        "ro": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Deblochează datele"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Unlock details"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Разблокировать данные"
+          }
+        }
+      }
+    },
+    "ro_lock": {
+      "localizations": {
+        "ro": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Blochează datele"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Lock details"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Заблокировать данные"
+          }
+        }
+      }
+    },
+    "ro_delete_ink": {
+      "localizations": {
+        "ro": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Șterge semnătura salvată"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Delete saved signature"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Удалить сохранённую подпись"
+          }
+        }
+      }
+    },
+    "ro_delete_photo": {
+      "localizations": {
+        "ro": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Șterge datele salvate"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Delete saved details"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Удалить сохранённые данные"
+          }
+        }
+      }
+    },
+    "ro_private": {
+      "localizations": {
+        "ro": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Copia rămâne pe acest dispozitiv. Pentru semnare ai nevoie de CEI și PIN."
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "The copy stays on this device. Signing requires your CEI and PIN."
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Копия хранится на этом устройстве. Для подписания нужны CEI и PIN."
+          }
+        }
+      }
+    },
+    "ro_saved_error": {
+      "localizations": {
+        "ro": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Nu s-a putut accesa copia salvată."
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Could not access the saved copy."
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Не удалось открыть сохранённую копию."
+          }
+        }
+      }
+    },
+    "ro_done": {
+      "localizations": {
+        "ro": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Gata"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Done"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Готово"
+          }
+        }
+      }
+    },
+    "ro_use_handwriting": {
+      "localizations": {
+        "ro": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Plasează semnătura pe PDF"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Place signature on PDF"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Разместить подпись на PDF"
+          }
+        }
+      }
+    },
+    "ro_position_handwriting": {
+      "localizations": {
+        "ro": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Poziționează semnătura"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Position signature"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Расположить подпись"
+          }
+        }
+      }
+    },
+    "ro_no_handwriting": {
+      "localizations": {
+        "ro": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "CEI nu conține o imagine a semnăturii."
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "The CEI has no signature image."
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "На CEI нет изображения подписи."
+          }
+        }
+      }
+    },
+    "ro_move_handwriting": {
+      "localizations": {
+        "ro": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Trage semnătura pentru a o muta. Redimensionează din colțuri."
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Drag the signature to move it. Resize it using the corners."
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Перетащите подпись и измените размер за углы."
           }
         }
       }
@@ -26511,94 +26907,6 @@
         }
       }
     },
-    "ro_signing_pin": {
-      "localizations": {
-        "ro": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "PIN de semnare (6 cifre)"
-          }
-        },
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Signing PIN (6 digits)"
-          }
-        },
-        "ru": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "PIN подписи (6 цифр)"
-          }
-        }
-      }
-    },
-    "ro_pin_hint": {
-      "localizations": {
-        "ro": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Folosește PIN-ul de semnare de 6 cifre, diferit de PIN-ul de autentificare de 4 cifre. PIN-ul nu se salvează în această versiune."
-          }
-        },
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Use the six-digit signing PIN, which differs from the four-digit authentication PIN. This version does not save the PIN."
-          }
-        },
-        "ru": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Используйте шестизначный PIN подписи, а не четырёхзначный PIN аутентификации. В этой версии PIN не сохраняется."
-          }
-        }
-      }
-    },
-    "ro_hold_card": {
-      "localizations": {
-        "ro": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Ține CEI lângă telefon până la confirmare."
-          }
-        },
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Hold the CEI against the phone until confirmation."
-          }
-        },
-        "ru": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Держите CEI у телефона до подтверждения."
-          }
-        }
-      }
-    },
-    "ro_usb_hint": {
-      "localizations": {
-        "ro": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Conectează un cititor USB compatibil și introdu CEI. Pentru citirea prin contact nu este necesar CAN-ul."
-          }
-        },
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Connect a compatible USB reader and insert the CEI. Contact access does not require the CAN."
-          }
-        },
-        "ru": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Подключите совместимый USB-картридер и вставьте CEI. Для контактного чтения CAN не требуется."
-          }
-        }
-      }
-    },
     "ro_operation_failed": {
       "localizations": {
         "ro": {
@@ -26648,19 +26956,19 @@
         "ro": {
           "stringUnit": {
             "state": "translated",
-            "value": "Verifică țara selectată, cartea și conexiunea. Operația nu se repetă automat."
+            "value": "Verifică cartea și conexiunea. Operația nu se repetă automat."
           }
         },
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Check the selected country, card and connection. The operation is not retried automatically."
+            "value": "Check the card and the connection. The operation is not repeated automatically."
           }
         },
         "ru": {
           "stringUnit": {
             "state": "translated",
-            "value": "Проверьте выбранную страну, карту и соединение. Автоматического повтора нет."
+            "value": "Проверьте карту и подключение. Операция не повторяется автоматически."
           }
         }
       }
@@ -26687,24 +26995,178 @@
         }
       }
     },
-    "ro_feature_enabled": {
+    "ro_pin_title": {
       "localizations": {
         "ro": {
           "stringUnit": {
             "state": "translated",
-            "value": "Suport CEI România (experimental)"
+            "value": "PIN de semnare"
           }
         },
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Romanian eID support (experimental)"
+            "value": "Signing PIN"
           }
         },
         "ru": {
           "stringUnit": {
             "state": "translated",
-            "value": "Поддержка румынского eID (экспериментально)"
+            "value": "PIN-код подписи"
+          }
+        }
+      }
+    },
+    "ro_pin_format": {
+      "localizations": {
+        "ro": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "6–12 caractere. Nu este PIN-ul de autentificare."
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "6–12 characters. Not the authentication PIN."
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "6–12 символов. Это не PIN-код аутентификации."
+          }
+        }
+      }
+    },
+    "ro_access_number": {
+      "localizations": {
+        "ro": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Număr de acces (CAN)"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Card access number (CAN)"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Номер доступа (CAN)"
+          }
+        }
+      }
+    },
+    "ro_access_number_format": {
+      "localizations": {
+        "ro": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "6 cifre, pe fața cărții, dreapta jos"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "6 digits, front of the card, bottom right"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "6 цифр на лицевой стороне карты, справа внизу"
+          }
+        }
+      }
+    },
+    "ro_access_number_kept": {
+      "localizations": {
+        "ro": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Se cere o singură dată. Rămâne pe acest dispozitiv."
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Asked once. It stays on this device."
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Спрашивается один раз. Хранится на этом устройстве."
+          }
+        }
+      }
+    },
+    "ro_access_number_needed": {
+      "localizations": {
+        "ro": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Aceasta este o carte de identitate românească."
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "This is a Romanian identity card."
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Это румынское удостоверение личности."
+          }
+        }
+      }
+    },
+    "ro_access_number_wrong": {
+      "localizations": {
+        "ro": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Numărul de acces (CAN) nu corespunde cărții."
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "The card access number (CAN) does not match the card."
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Номер доступа (CAN) не соответствует карте."
+          }
+        }
+      }
+    },
+    "ro_access_number_where": {
+      "localizations": {
+        "ro": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Cele 6 cifre sunt pe fața cărții, în dreapta jos. Introdu-le împreună cu PIN-ul de semnare, apoi apropie cartea din nou."
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "The 6 digits are on the front of the card, bottom right. Enter them with the signing PIN, then hold the card again."
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "6 цифр находятся на лицевой стороне карты, справа внизу. Введите их вместе с PIN-кодом подписи и снова приложите карту."
           }
         }
       }
@@ -26758,19 +27220,19 @@
         "ro": {
           "stringUnit": {
             "state": "translated",
-            "value": "PIN de autentificare (4 cifre)"
+            "value": "PIN de autentificare (4–12 cifre)"
           }
         },
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Authentication PIN (4 digits)"
+            "value": "Authentication PIN (4–12 digits)"
           }
         },
         "ru": {
           "stringUnit": {
             "state": "translated",
-            "value": "PIN аутентификации (4 цифры)"
+            "value": "PIN аутентификации (4–12 цифр)"
           }
         }
       }
@@ -26780,19 +27242,19 @@
         "ro": {
           "stringUnit": {
             "state": "translated",
-            "value": "HUB va primi certificatul de autentificare. Folosește PIN-ul de 4 cifre al CEI."
+            "value": "HUB va primi certificatul de autentificare. Folosește PIN-ul de autentificare al CEI, nu pe cel de semnare."
           }
         },
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "HUB will receive your authentication certificate. Use your four-digit CEI PIN."
+            "value": "HUB will receive your authentication certificate. Use your CEI authentication PIN, not the signing PIN."
           }
         },
         "ru": {
           "stringUnit": {
             "state": "translated",
-            "value": "HUB получит ваш сертификат аутентификации. Введите четырёхзначный PIN карты CEI."
+            "value": "HUB получит ваш сертификат аутентификации. Введите PIN аутентификации карты CEI, а не PIN подписи."
           }
         }
       }

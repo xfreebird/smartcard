@@ -71,14 +71,15 @@ class NfcSigningController internal constructor(
     /** Worker thread only. The same IsoDep connection is returned to the document signer. */
     fun open(): Session = open(state)
     fun openDetails(): Session = open(details)
+    internal fun openSensitive(): Session = open(state, sensitive = true)
 
-    private fun open(target: MutableStateFlow<Phase?>): Session {
+    private fun open(target: MutableStateFlow<Phase?>, sensitive: Boolean = false): Session {
         val session: Session
         synchronized(this) {
             check(active == null) { "NFC session already active" }
             val activity = host.get() ?: throw CardError.Cancelled()
             if (!enabled) throw NfcUnavailable()
-            session = Session(activity, target)
+            session = Session(activity, target, sensitive)
             active = session
             target.value = Phase.Waiting
             progress.value = SigningStep.Connecting
@@ -93,12 +94,16 @@ class NfcSigningController internal constructor(
         catch (error: Throwable) { session.failure(error); throw error }
     }
 
-    inner class Session internal constructor(@Volatile internal var host: Activity, private val phaseState: MutableStateFlow<Phase?>) : ApduTransport {
+    inner class Session internal constructor(@Volatile internal var host: Activity, private val phaseState: MutableStateFlow<Phase?>, private val sensitive: Boolean = false) : ApduTransport {
         internal val closed = AtomicBoolean(false)
         private val tag = CompletableDeferred<NfcTagHandle>()
         private var iso: IsoDepLink? = null
+        @Volatile private var history: ByteArray? = null
         private val report = NfcDiagnostics(diagnosticsContext)
         override val readerName = "NFC"
+
+        /** The card's own word about what it is, where Android hands it over. The core reads it before any command. */
+        override fun answerToReset(): ByteArray? = history?.copyOf()
 
         /** Reader-mode callback; the first card wins and late callbacks cannot reactivate a closed session. */
         internal val route = NfcReaderModeGate.Route<NfcTagHandle> { if (!closed.get()) tag.complete(it) }
@@ -113,6 +118,7 @@ class NfcSigningController internal constructor(
             catch (_: java.io.IOException) { if (closed.get()) throw CardError.Cancelled() else throw NfcConnectionLost() }
             if (closed.get()) { connection.close(); throw CardError.Cancelled() }
             connection.timeout = TRANSCEIVE_TIMEOUT_MS
+            history = runCatching { connection.historicalBytes }.getOrNull()?.takeIf { it.size in 1..64 }
             report.event("connected", value = connection.maxTransceiveLength)
             phaseState.value = Phase.Reading
         }
@@ -122,7 +128,7 @@ class NfcSigningController internal constructor(
             if (apdu.size > connection.maxTransceiveLength) throw CardError.Protocol("NFC command too large")
             return try {
                 connection.transceive(apdu).also { response ->
-                    report.command(apdu.getOrNull(1)?.toInt()?.and(255) ?: 0, response)
+                    if (!sensitive) report.command(apdu.getOrNull(1)?.toInt()?.and(255) ?: 0, response)
                 }
             } catch (error: java.io.IOException) {
                 if (closed.get()) throw CardError.Cancelled()
@@ -144,9 +150,16 @@ class NfcSigningController internal constructor(
          */
         fun shared(): ApduTransport = object : ApduTransport {
             override val readerName get() = this@Session.readerName
+            override fun answerToReset() = this@Session.answerToReset()
             override fun transmit(apdu: ByteArray) = this@Session.transmit(apdu)
             override fun close() {}
         }
+
+        /**
+         * The card turned out to be a Romanian identity card nobody had named. Nothing failed and nothing secret
+         * was sent: the scan ends here and the person is asked for the card's access number.
+         */
+        internal fun romanianCardAnnounced() { report.event("romanian_card"); finish("access_number_needed") }
         fun documentSaved(last: Boolean = true) { report.event("document_saved"); if (last) report.finish("document_saved") }
         fun failure(error: Throwable) {
             report.event("failure", category = error.javaClass.simpleName, value = (error as? CardError.UnexpectedStatus)?.sw)

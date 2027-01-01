@@ -37,6 +37,115 @@ final class IdentityCards {
     private(set) var lockGeneration = 0
     private(set) var revision = 0
     private var previews = [String: Preview]()
+    /// A Romanian card's photo and handwritten signature while they are shown: read from the card in a reader
+    /// just now, or opened from the copies this computer keeps.
+    private(set) var ceiImages: RomanianCEIImages?
+    /// The reader insertion they were read from. Shown only while that card stays in; nil for a kept copy.
+    private var ceiInsertion: String?
+    private var ceiTimer: UUID?
+
+    func hasCei(_ id: String, _ part: RomanianCEIImages.Part) -> Bool {
+        index.cards.first { $0.id == id }?.cei?.contains(part.rawValue) == true
+    }
+
+    /// A copy of the card's photo or of its handwritten signature is kept on this computer.
+    func hasCeiCopies(_ id: String) -> Bool {
+        index.cards.first { $0.id == id }?.cei?.isEmpty == false
+    }
+
+    /// A saved card that said it is Romanian, also while it is away.
+    func isRomanian(_ id: String) -> Bool {
+        index.cards.first { $0.id == id.lowercased() }?.isRomanian == true
+    }
+
+    func revealCei(_ images: RomanianCEIImages, insertion: String? = nil) {
+        ceiImages = images
+        ceiInsertion = insertion
+        let token = UUID()
+        ceiTimer = token
+        if index.minutes > 0 {
+            schedule(UInt32(min(60, index.minutes)) * 60_000) { [weak self] in
+                guard let self, self.ceiTimer == token else { return }
+                self.lockCei()
+            }
+        }
+        notify()
+    }
+
+    func lockCei() {
+        guard ceiImages != nil else { return }
+        ceiImages = nil
+        ceiTimer = nil
+        ceiInsertion = nil
+        notify()
+    }
+
+    /// A kept copy, as it is written to Secret Service under `<certificate SHA-1>.<part>`.
+    private struct CeiCopy: Codable {
+        let der: Data
+        let part: String
+        let data: Data
+    }
+
+    /// Keeps one part of what is shown now: the photo with the details, or the handwritten signature.
+    func saveCei(_ part: RomanianCEIImages.Part, completion: @escaping (Bool) -> Void) {
+        guard let copies, let images = ceiImages, begin() else { return completion(false) }
+        let id = images.certificate.sha1Hex
+        queue.async { [weak self] in
+            let saved: Bool
+            do {
+                let copy = CeiCopy(der: images.certificate.der, part: part.rawValue, data: try images.savedPreview(part))
+                let secret = try PropertyListEncoder().encode(copy).base64EncodedString()
+                try copies.save(secret, certID: id + "." + part.rawValue, holder: "")
+                saved = true
+            } catch { saved = false }
+            onMain {
+                guard let self else { return }
+                self.finish()
+                completion(saved && self.update { $0.setCei(id, part: part, saved: true) })
+            }
+        }
+    }
+
+    func unlockCei(_ id: String, expected: Data?, completion: @escaping (RomanianCEIImages?) -> Void) {
+        let parts = RomanianCEIImages.Part.allCases.filter { hasCei(id, $0) }
+        guard !parts.isEmpty, let copies, begin() else { return completion(nil) }
+        let generation = lockGeneration
+        queue.async { [weak self] in
+            var der = expected
+            var values: [RomanianCEIImages.Part: Data] = [:]
+            for part in parts {
+                guard case .found(let secret) = copies.load(certID: id + "." + part.rawValue),
+                      secret.count <= 512 * 1024, let bytes = Data(base64Encoded: secret),
+                      let copy = try? PropertyListDecoder().decode(CeiCopy.self, from: bytes),
+                      copy.part == part.rawValue, der == nil || der == copy.der else { break }
+                der = copy.der
+                values[part] = copy.data
+            }
+            let result = der.flatMap { try? RomanianCEIImages.restore(certificateDER: $0, details: values[.details], signature: values[.signature]) }
+            onMain {
+                guard let self else { return }
+                self.finish()
+                guard self.lockGeneration == generation, values.count == parts.count,
+                      let result, result.certificate.sha1Hex == id else { return completion(nil) }
+                self.revealCei(result)
+                completion(result)
+            }
+        }
+    }
+
+    func deleteCei(_ id: String, part: RomanianCEIImages.Part, completion: @escaping (Bool) -> Void) {
+        guard hasCei(id, part), let copies, begin() else { return completion(false) }
+        queue.async { [weak self] in
+            let removed = Self.removeSecret(copies, id: id + "." + part.rawValue)
+            onMain {
+                guard let self else { return }
+                self.finish()
+                self.lockCei()
+                completion(removed && self.update { $0.setCei(id, part: part, saved: false) })
+            }
+        }
+    }
     // An approved phone transfer is a temporary grant, not a local copy.
     // Never return it to reader views or overwrite a saved copy on refresh.
     private var phoneDraft: (copy: Preview, token: UUID)?
@@ -119,9 +228,9 @@ final class IdentityCards {
     }
 
     @discardableResult
-    func register(_ id: String, pin: Bool? = nil) -> Bool {
+    func register(_ id: String, pin: Bool? = nil, romanian: Bool = false) -> Bool {
         guard SavedCardIndex.valid(id) else { return false }
-        return update { $0.register(id, pin: pin) }
+        return update { $0.register(id, pin: pin, romanian: romanian) }
     }
 
     /// Earlier versions listed every certificate a phone announced as an identity card, USB tokens too.
@@ -166,7 +275,7 @@ final class IdentityCards {
     func portrait(for id: String) -> Data? { previews[id]?.document.portrait }
     func expiry(for id: String) -> String? { previews[id].map { CardDates.display($0.document.expiryDate, birth: false) } }
     func preview(_ id: String) -> Preview? { previews[id] }
-    var unlocked: Bool { !previews.isEmpty || phoneDraft != nil }
+    var unlocked: Bool { !previews.isEmpty || phoneDraft != nil || ceiImages != nil }
 
     func shared(on session: PhoneSignerComputerSession) -> Preview? {
         guard let copy = phoneDraft?.copy, session.supportsPreview,
@@ -204,8 +313,15 @@ final class IdentityCards {
                 register(id, pin: true)
             }
         }
+        // A saved card learns its country from the card itself, the first time it is seen in a reader.
+        for slot in cards {
+            guard let certificate = slot.certificate, !certificate.isUSBToken, certificate.country == .romania,
+                  index.cards.contains(where: { $0.id == certificate.sha1Hex && !$0.isRomanian }) else { continue }
+            register(certificate.sha1Hex, romanian: true)
+        }
         // The same certificate can appear on both transports, or remain
         // cached while reconnecting. Neither extends a previous live grant.
+        if let key = ceiInsertion, !cards.contains(where: { $0.key == key && $0.certificate?.der == ceiImages?.certificate.der }) { lockCei() }
         let departed = previews.filter { !$0.value.source.matches($0.value.certificate, cards: cards, phone: phone) }
         for id in departed.keys { conceal(id) }
         if phone.flatMap({ shared(on: $0) }) == nil { clearShared() }
@@ -224,6 +340,9 @@ final class IdentityCards {
     }
 
     func lock() {
+        ceiImages = nil
+        ceiTimer = nil
+        ceiInsertion = nil
         phoneDraft = nil
         timers.removeAll()
         lockGeneration += 1
@@ -327,7 +446,7 @@ final class IdentityCards {
                 guard let self else { return }
                 self.finish()
                 let current = saved && pinSavePermit?.isCurrent != false
-                if current { self.setPIN(true, id: cert.sha1Hex) }
+                if current { self.register(cert.sha1Hex, pin: true, romanian: cert.country == .romania) }
                 completion(current)
             }
         }
@@ -354,17 +473,25 @@ final class IdentityCards {
         }
         guard SavedCardIndex.valid(id), let copies, begin() else { return completion(false, false) }
         let pins = self.pins
+        // A Romanian card keeps its photo and its handwritten signature as two copies of their own.
+        let parts = RomanianCEIImages.Part.allCases.filter { hasCei(id, $0) }
         queue.async { [weak self] in
-            let copyGone = Self.removeSecret(copies, id: id)
+            var copyGone = Self.removeSecret(copies, id: id)
+            var partsGone = [RomanianCEIImages.Part]()
+            for part in parts {
+                if Self.removeSecret(copies, id: id + "." + part.rawValue) { partsGone.append(part) } else { copyGone = false }
+            }
             let pinGone = entireCard && Self.removeSecret(pins, id: id)
             onMain {
                 guard let self else { return }
                 self.finish()
                 if self.phoneDraft?.copy.certificate.sha1Hex == id { self.clearShared() }
+                if self.ceiImages?.certificate.sha1Hex == id { self.lockCei() }
                 self.conceal(id)
                 let persisted = self.update {
-                    if entireCard && pinGone && copyGone { $0.forget(id) }
-                    else { $0.register(id, pin: pinGone ? false : nil, preview: copyGone ? false : nil) }
+                    if entireCard && pinGone && copyGone { $0.forget(id); return }
+                    $0.register(id, pin: pinGone ? false : nil, preview: copyGone ? false : nil)
+                    for part in partsGone { $0.setCei(id, part: part, saved: false) }
                 }
                 completion(persisted && copyGone && (!entireCard || pinGone), pinGone)
             }

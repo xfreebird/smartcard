@@ -63,7 +63,7 @@ public sealed class BatchConsentSession : IDisposable
             }
             try
             {
-                if (request.Certificate.IsRomanianCEI || request.Certificate.UsesSignaturePin || request.Certificate.UsesInstalledClient)
+                if (request.Certificate.UsesSignaturePin || request.Certificate.UsesInstalledClient)
                 {
                     // This PIN authorizes only this document. Never retain it.
                     var decision = _authorize!(request);
@@ -91,6 +91,21 @@ public sealed class BatchConsentSession : IDisposable
                 End();
                 throw;
             }
+        }
+    }
+
+    /// <summary>
+    /// The formats by the names the card that signs gives them, once that card is known. The documents and their
+    /// order stay, and nothing is renamed after an approval: a selection a person saw is never changed.
+    /// </summary>
+    internal void NameFormats(IReadOnlyList<BatchConsentDocument> documents)
+    {
+        lock (_gate)
+        {
+            if (_ended || _decision is not null || _selection is not null || documents.Count != _documents.Length) return;
+            for (var index = 0; index < documents.Count; index++)
+                if (!string.Equals(documents[index].Path, _documents[index].Path, StringComparison.Ordinal)) return;
+            _documents = documents.ToArray();
         }
     }
 

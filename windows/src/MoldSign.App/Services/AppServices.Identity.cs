@@ -21,6 +21,83 @@ public sealed partial class AppServices
     }
 
     private OpenDetails? _details;
+
+    // The handwritten signature of a Romanian identity card, open in memory for the card it was read from: one
+    // more picture a stamp of that card can show. It is closed with everything else that shows a card's details.
+    private RomanianCEIImages? _ink;
+    /// <summary>The reader it was read in; null when it was opened from the saved copy.</summary>
+    private string? _inkReader;
+    private int _inkGeneration;
+
+    /// <summary>The open handwritten signature of exactly this card, or null.</summary>
+    internal RomanianCEIImages? OpenInk(CertificateSummary card) =>
+        _ink is { Handwriting: not null } open && card.IsRomanianCEI && open.Signer.Der.AsSpan().SequenceEqual(card.Der) ? open : null;
+
+    private void KeepInk(RomanianCEIImages images, string? reader)
+    {
+        var generation = ++_inkGeneration;
+        _ink = images;
+        _inkReader = reader;
+        var duration = Unlock.Minutes;
+        if (duration > 0)
+        {
+            var timer = _ui.CreateTimer();
+            timer.Interval = TimeSpan.FromMinutes(duration);
+            timer.IsRepeating = false;
+            timer.Tick += (_, _) => { if (generation == _inkGeneration) LockInk(); };
+            timer.Start();
+        }
+        PublishDetails();
+    }
+
+    private void LockInk()
+    {
+        _inkGeneration++;
+        if (_ink is null) return;
+        _ink = null;
+        _inkReader = null;
+        PublishDetails();
+    }
+
+    /// <summary>A sealed copy of the card's handwritten signature is kept on this computer.</summary>
+    internal bool HasSavedInk(string certificateSha1) => !IsDemo && Cards.HasInk(certificateSha1);
+
+    /// <summary>
+    /// The handwritten signature for a stamp of this card: what is open, else the saved copy after Windows Hello.
+    /// Null when there is neither; cancelling throws.
+    /// </summary>
+    internal async Task<RomanianCEIImages?> UnlockInkAsync(CertificateSummary card, CancellationToken cancellation)
+    {
+        if (OpenInk(card) is { } open) return open;
+        if (IsDemo || !card.IsRomanianCEI || !Cards.HasInk(card.Sha1)) return null;
+        if (!await ConfirmAsync()) throw new OperationCanceledException();
+        cancellation.ThrowIfCancellationRequested();
+        if (Cards.LoadInk(card.Sha1) is not { } bytes) return null;
+        RomanianCEIImages images;
+        // The core checks that the copy belongs to this certificate.
+        try { images = RomanianCEIImages.Restore(card, null, bytes); }
+        catch (IdentityDocumentException) { return null; }
+        finally { CryptographicOperations.ZeroMemory(bytes); }
+        KeepInk(images, null);
+        return images;
+    }
+
+    /// <summary>Saves the open handwritten signature of this card as its protected copy.</summary>
+    internal bool SaveInk(CertificateSummary card)
+    {
+        if (IsDemo || OpenInk(card) is not { } images) return false;
+        var bytes = images.Save(ink: true);
+        try { return Cards.SaveInk(card.Der, bytes); }
+        finally { CryptographicOperations.ZeroMemory(bytes); DetailsChanged?.Invoke(); }
+    }
+
+    /// <summary>Deletes the saved copy; what is open stays until it is locked.</summary>
+    internal bool DeleteInk(string id)
+    {
+        var deleted = Cards.DeleteInk(id);
+        DetailsChanged?.Invoke();
+        return deleted;
+    }
     private ImageSource? _phonePortrait;
     /// <summary>Demo only: the drawn portraits of the fictional cards whose details were opened.</summary>
     private readonly Dictionary<string, ImageSource> _demoPortraits = [];
@@ -78,6 +155,7 @@ public sealed partial class AppServices
 
     public void LockDetails()
     {
+        LockInk();
         _unlock?.Lock();
         var hidden = _demoPortraits.Count > 0 | _openCopies?.Clear() == true;
         _demoPortraits.Clear();
@@ -115,6 +193,7 @@ public sealed partial class AppServices
     private void OnWalletForDetails(object? sender, EventArgs args)
     {
         if (_details is { } open && !IsInserted(open.Reader, open.Certificate)) CloseDetails();
+        if (_inkReader is { } reader && _ink is { } images && !IsInserted(reader, images.Signer.Der)) LockInk();
     }
 
     public (IdentityDocument Document, bool FromSavedCopy)? DetailsOf(string reader, byte[] certificate) =>
@@ -199,6 +278,28 @@ public sealed partial class AppServices
 
     /// <summary>Whether the details can be opened without the card: a saved copy, or a fictional card.</summary>
     public bool HasSavedDetails(string certificateSha1) => IsDemo || Cards.HasDetails(certificateSha1);
+
+    /// <summary>
+    /// The photo, details and handwritten signature of a Romanian identity card, read with the number printed on
+    /// the card (CAN). No PIN is asked. One attempt, never repeated by itself. A card that does not give them
+    /// through the reader says so (<see cref="CardErrorKind.ContactlessOnly"/>): nothing open or saved changes then.
+    /// </summary>
+    internal async Task ReadRomanianDetailsAsync(string reader, byte[] certificate, string can, CancellationToken cancellation)
+    {
+        if (IsDemo || IsOperationActive || !IsInserted(reader, certificate)) throw new TravelDocumentException(TravelDocumentFailure.ReaderBusy);
+        SetBusy(true);
+        Interlocked.Increment(ref _activeOperations);
+        RomanianCEIImages images;
+        try
+        {
+            images = await Task.Run(() => Signing.ReadRomanianImages(reader, certificate, can, cancellation), CancellationToken.None);
+        }
+        finally { Interlocked.Decrement(ref _activeOperations); SetBusy(false); }
+        cancellation.ThrowIfCancellationRequested();
+        if (images.Document is not { } document) throw new IdentityDocumentException();
+        await OpenAsync(new OpenDetails(reader, certificate, document, FromSavedCopy: false));
+        if (images.Handwriting is not null) KeepInk(images, reader);
+    }
 
     /// <summary>Reads the chip with what is printed on the card. One attempt, never repeated by itself.</summary>
     public async Task ReadDetailsAsync(string reader, byte[] certificate, IdentityDocumentFields fields, CancellationToken cancellation)
@@ -303,6 +404,7 @@ public sealed partial class AppServices
         _unlock?.Forget(id);
         if (_details is { } open && string.Equals(SavedCards.IdOf(open.Certificate), id, StringComparison.OrdinalIgnoreCase)) CloseDetails();
         if (PhoneHolding(id) is not null) Phone.Preview.Clear();
+        if (_ink is { } ink && string.Equals(ink.Signer.Sha1, id, StringComparison.OrdinalIgnoreCase)) LockInk();
         _openCopies?.Remove(id);
         _demoPortraits.Remove(id);
         PublishDetails();

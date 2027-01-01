@@ -31,7 +31,8 @@ class SavedCardIdentities(context: Context) {
         return runCatching {
             val der = Base64.decode(value, Base64.NO_WRAP)
             require(der.size <= 4096)
-            CertificateSummary.parse(der).takeIf { it.sha1Hex == id }
+            // The certificate says which card it is: a Romanian identity card is kept with the Moldovan ones.
+            CertificateSummary.eid(der).takeIf { it.sha1Hex == id }
         }.getOrNull()
     }
 

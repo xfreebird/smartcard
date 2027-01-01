@@ -21,6 +21,8 @@ int esb_cei_equal(const uint8_t *left, const uint8_t *right, size_t length);
 int esb_cei_verify_p384(const uint8_t *certificate, size_t certificate_length,
                        const uint8_t digest[48], const uint8_t *signature, size_t signature_length);
 int esb_cei_p384_certificate(const uint8_t *certificate, size_t certificate_length);
+int esb_cei_verify_lds_ec(const uint8_t *certificate, size_t certificate_length, const uint8_t *digest,
+                          size_t digest_length, const uint8_t *signature, size_t signature_length);
 
 /* The request, host and TLS policy are fixed. A test may supply an already connected socket.
    Ownership transfers to this function. Pass -1 to connect to HUB. */

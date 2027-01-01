@@ -368,8 +368,8 @@ public enum Validator {
 
         // chain: manual offline check (no SecTrust — it can hang fetching intermediates):
         // leaf signed by MDQSign CA (issuer match + RSA verify), CA is child of embedded root.
-        if let certDER = parts.cert, !parts.ecdsaSHA384 {
-            r.chainTrusted = Self.verifiesOfflineChain(leafDER: certDER)
+        if let certDER = parts.cert {
+            r.chainTrusted = parts.ecdsaSHA384 ? RomanianTrust.isTrusted(certDER) : Self.verifiesOfflineChain(leafDER: certDER)
         }
         return r
     }

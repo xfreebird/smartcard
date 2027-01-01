@@ -138,22 +138,39 @@ sign(digestInfo)  SM MSE SET 41A4 800102840181 → INTERNAL AUTHENTICATE → 512
 The golden bytes are in `spec/vectors/card-crypto.json`. Every port's unit tests load that file
 (relative path from the repo root) and must pass all cases.
 
-### 3.2a Romanian CEI (Phase RO, experimental working tree)
+### 3.2a Romanian CEI (Phase RO)
 
-`CardCountry` selects an explicit eID profile, independently of language and access method.
-The Swift apps use the separate `RomanianCEICard` driver. macOS and GNOME use PC/SC. iPhone USB retains
-`TKSmartCardTransport`; NFC uses the existing Core NFC transport behind `PACE` and
-`PACESecureTransport`. The latter owns one authenticated channel/SSC and returns plaintext data
-plus status to the RO card driver. `CEICrypto` delegates EC point operations, AES/CMAC and hashes
+`CardCountry` is a property of a certificate, not a setting: each core recognises the card from its
+own evidence (answer to reset, a read-only probe in a reader, historical bytes and EF.CardAccess over
+NFC; [contract](../spec/country-profiles.md)) and the ordinary signing calls serve it.
+The Swift apps use the separate `RomanianCEICard` driver behind `SigningCredential.cei`. macOS and GNOME
+use PC/SC. iPhone USB retains `TKSmartCardTransport`; NFC uses the existing Core NFC transport behind
+`PACE` and `PACESecureTransport`, one authenticated channel per presentation (`RomanianCEISession`)
+that serves every document of a batch. `CEICrypto` delegates EC point operations, AES/CMAC and hashes
 to OpenSSL; APDU/state-machine code is original Swift. Apple pins the binary primitive provider;
 Linux uses its existing OpenSSL 3 dependency.
 
-RO signing requires exact certificate binding before one six-digit signing-PIN VERIFY.
-The Apple flow freezes one PDF, collects CAN only for NFC and writes a baseline
-ECDSA P-384/SHA-384 signature. It has no default TSA, no MD chain, no RO trust-anchor claim,
-no saved RO PIN and no remote signing or PIN-management path. Existing MD vault identities remain
-unchanged. The PDF update machinery is shared; CMS/credential policy is separate. Validation
-handles RSA/SHA-256 and EC/SHA-384 per signer, independently of the selected country.
+RO signing requires exact certificate binding before each signing-PIN VERIFY (six to twelve
+characters). The standard flow signs a batch with one PIN entry, asks the CAN only over NFC and keeps
+it with the saved card, and writes ECDSA P-384/SHA-384 signatures without a timestamp: PAdES, or
+plain XAdES with `ecdsa-sha384`. The key is chosen and asked to sign with the commands other programs
+send to real cards, one form after another (spec/country-profiles.md, "What the card is sent"). The signature carries the CEI authorities, never the MD chain, and the validator
+trusts a CEI signer only through the two bundled CEI authorities. The saved PIN uses the same vault
+account as a Moldovan card (the signing certificate's SHA-1). There is no remote signing, bridge
+listing or PIN-management path for a CEI. The PDF update machinery is shared; CMS/credential policy
+is separate. Validation handles RSA/SHA-256 and EC/SHA-384 per signer, whichever card is selected.
+
+On Apple and GNOME, `RomanianCEIImages` uses a separate CAN/PACE session for the portrait
+and handwritten signature. It checks the SOD and reads the signing certificate on the same
+connection. The PDF editor binds an optional image to the selected file. The signer checks
+the certificate hash before VERIFY. See [CEI images](18-romanian-cei.md#portrait-and-handwritten-signature).
+
+Android uses `RomanianCEI` with IsoDep and CCID. WinUI uses `RomanianCEICard` and the
+exclusive PC/SC image reader. Kotlin and C# share the same data-group limits and certificate
+binding policy as Swift. Their PACE sessions use Bouncy Castle curve arithmetic and the native
+cores' existing AES/CMAC primitives. No platform has a country setting or a separate Romanian
+screen: each core recognises the card ([contract](../spec/country-profiles.md)) and the ordinary
+signing calls serve it.
 
 The Apple in-app browser has a separate experimental HUB MAI action for RO. `RomanianHUB` validates the
 USB authentication identity against MAI authorities, then uses a dedicated TLS client with Apple

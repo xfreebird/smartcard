@@ -343,6 +343,10 @@ jobs:
           cat "$RUNNER_TEMP/android-toolchain.json"
       - name: Build and test Android (bounded dependency-download retries)
         run: scripts/gradle-ci.sh --no-daemon -Pkotlin.compiler.execution.strategy=in-process :core:test :transport-usb:testDebugUnitTest :app:testDebugUnitTest :app:assembleDebug :app:assembleDebugAndroidTest
+      - name: Require simulated Android CEI coverage
+        run: |
+          python3 scripts/ci/check_cei_tests.py android-core android/core/build/test-results/test/TEST-md.moldsign.core.RomanianCEITest.xml
+          python3 scripts/ci/check_cei_tests.py android-ui android/app/build/test-results/testDebugUnitTest/TEST-md.moldsign.app.ui.IdentityScanTest.xml
       - name: Validate optimized unsigned Release (no signing or publishing)
         run: |
           scripts/gradle-ci.sh --no-daemon -Pkotlin.compiler.execution.strategy=in-process :app:assembleRelease :app:bundleRelease :app:lintRelease

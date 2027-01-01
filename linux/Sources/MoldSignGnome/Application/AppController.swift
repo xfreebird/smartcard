@@ -212,7 +212,11 @@ final class AppController {
             self.cardsChanged()
         }
         applyTokenSettings()
-        service.selectedEIDCountry = !demoSession && settings.usesRomanianCEI ? .romania : .moldova
+        if !demoSession, service.identityTransportFactory == nil {
+            service.identityTransportFactory = transportFactory ?? { reader in
+                try PCSCTransport(readerName: reader, exclusive: true)
+            }
+        }
     }
     private let bridge: any BridgeHosting
     private let authorization = BridgeAuthorizationCoordinator()
@@ -378,7 +382,7 @@ final class AppController {
 
     var signingWallet: SigningWallet {
         SigningWallet(readers: cards, active: selectedCard,
-                      directory: settings.usesRomanianCEI ? SavedCardIndex() : identityCards.index, preview: preview?.account)
+                      directory: identityCards.index, preview: preview?.account)
     }
 
     func selectSigningPage(_ page: SigningWallet.Page) {
@@ -435,6 +439,7 @@ final class AppController {
             preview = (previous, false)
         }
         lastReaderAccount = certificate?.sha1Hex.lowercased()
+        adjustDocumentsForCard()
         // An earlier preferred reader can finish discovery after the chosen
         // card. It must not take over the user's pick for this insertion.
         if let manualInsertions, manualInsertions != Set(cards.map(\.key)) { self.manualInsertions = nil }
@@ -477,7 +482,7 @@ final class AppController {
         }
         let pinSavePermit = cert.linuxPINCredentialID.map { pinSaves.permit(for: $0) }
         let prompt = PinRequest(holder: cert.holder, purpose: cert.holder + "\n" + L10n.text(.linux_cards_pin_hint),
-                                attemptsLeft: nil, canRemember: false, vaultProblem: nil, saveOnly: true)
+                                attemptsLeft: nil, canRemember: false, vaultProblem: nil, saveOnly: true, country: cert.country)
         askPIN?(prompt) { [weak self] entry in
             guard let self, let entry else { return }
             guard self.cards.contains(where: { $0.key == card.key && $0.certificate?.der == cert.der }),
@@ -554,8 +559,11 @@ final class AppController {
         }
         let about = entry.map { $0.displayName + (holder.isEmpty ? "" : "\n" + holder) } ?? holder
         let hint = L10n.text(entry == nil ? .linux_cards_pin_hint : .saved_pin_change_detail)
+        // A card that is away is asked for the PIN of the country it said while it was here.
+        let country: CardCountry = entry == nil && (certificate?.country == .romania || identityCards.isRomanian(account))
+            ? .romania : .moldova
         var request = PinRequest(holder: holder, purpose: about + "\n" + hint, attemptsLeft: nil, canRemember: false,
-                                 vaultProblem: nil, tokenPIN: kind, certificateFingerprint: entry?.fingerprint)
+                                 vaultProblem: nil, tokenPIN: kind, country: country, certificateFingerprint: entry?.fingerprint)
         request.saveOnly = true
         request.replacing = true
         request.saveProblem = problem
@@ -641,11 +649,10 @@ final class AppController {
             return FileManager.default.fileExists(atPath: url.path, isDirectory: &isDirectory) && !isDirectory.boolValue
         }
         guard !fresh.isEmpty else { return }
-        signItems += fresh.map { url in
-            var item = SignItem(url: url)
-            if settings.usesRomanianCEI { item.format = .padesB }
-            return item
-        }
+        // A file starts with the format the card on the page signs: plain XAdES for a Romanian card.
+        let country = cardCountry
+        signItems += fresh.map { SignItem(url: $0, country: country) }
+        adjustDocumentsForCard()
         lastSigned = []
         lastError = nil
         changed()
@@ -669,43 +676,150 @@ final class AppController {
 
     func setFormat(_ format: SignFormat, for id: UUID) {
         guard let index = signItems.firstIndex(where: { $0.id == id }) else { return }
-        guard SignFormat.choices(for: signItems[index].url, romanian: settings.usesRomanianCEI).contains(format) else { return }
+        guard SignFormat.choices(for: signItems[index].url, country: cardCountry).contains(format) else { return }
         signItems[index].format = format
         changed()
     }
 
-    func setStamp(_ stamp: PDFStampPlacement?, for id: UUID) {
+    /// The country of the card the next signature uses. It follows the card: nobody chooses it. A saved card
+    /// that is away keeps the country it said while it was here.
+    var cardCountry: CardCountry {
+        if usesPhone { return phonePanel.certificate?.country ?? .moldova }
+        if let account = preview?.account { return identityCards.isRomanian(account) ? .romania : .moldova }
+        return certificate?.country ?? .moldova
+    }
+
+    /// What the card that signs next cannot sign is changed to the nearest thing it can
+    /// (spec/country-profiles.md "One flow, adjusted by the card"): "XAdES with time" and "XAdES with validation
+    /// data" become the plain XAdES for a Romanian card, whose signatures carry no timestamp, a stamp follows
+    /// the card's country, and a handwritten signature is dropped for a card that is not the one it was read
+    /// from. Without a card nothing is touched.
+    private func adjustDocumentsForCard() {
+        guard !isSigning, let card = signingCertificate else { return }
+        for index in signItems.indices {
+            signItems[index].signerCountry = card.country
+            signItems[index].format = signItems[index].format.adjusted(for: card.country)
+            guard var stamp = signItems[index].stamp else { continue }
+            if stamp.isHandwritten {
+                if signItems[index].handwritingCard != card.sha1Hex.lowercased() {
+                    signItems[index].stamp = nil
+                    signItems[index].handwritingCard = nil
+                }
+                continue
+            }
+            // The picture the person chose stays theirs: the editor shows a Romanian card's stamp without the
+            // Moldovan coat of arms and the core never draws it for that card, so another card finds it kept.
+            stamp.country = card.country
+            signItems[index].stamp = stamp
+        }
+    }
+
+    /// The reader that holds this Romanian card now, free for a read of its photo and handwritten signature.
+    /// `account`: the card's certificate SHA-1; nil is the card selected for signing.
+    private func romanianImagesSlot(_ account: String?) -> CardSlot? {
+        guard !isDemo, !isSigning, !bridgeSigning, !identityCards.busy, !stopped else { return nil }
+        guard let account else {
+            guard !usesPhone, preview == nil, let card = selectedCard, !card.isUSBToken,
+                  card.certificate?.country == .romania else { return nil }
+            return card
+        }
+        let wanted = account.lowercased()
+        return cards.first { slot in
+            guard !slot.isUSBToken, let certificate = slot.certificate, certificate.country == .romania else { return false }
+            return certificate.sha1Hex.lowercased() == wanted
+        }
+    }
+
+    /// A read of a Romanian card's photo and handwritten signature can be tried now: the card is in a reader.
+    func canReadRomanianImages(_ account: String? = nil) -> Bool { romanianImagesSlot(account) != nil }
+
+    /// How a read of a Romanian card's photo and handwritten signature through a reader ended.
+    enum RomanianImagesRead {
+        case images(RomanianCEIImages)
+        /// The card refused the way to them through the reader: it keeps them for a phone's NFC. Nothing was
+        /// said about the number, so it is not a wrong number.
+        case contactlessOnly
+        case failed
+    }
+
+    /// The card's side of that read; nil = the signing service's (tests answer without a card).
+    var romanianImagesReader: ((_ reader: String, _ certificateDER: Data, _ can: String) throws -> RomanianCEIImages)?
+
+    /// Tries the read with the number printed on the card (CAN). One attempt for one press: no PIN is sent
+    /// and nothing is tried again, whatever the card answers.
+    func readRomanianImages(can: String, account: String? = nil, completion: @escaping (RomanianImagesRead) -> Void) {
+        guard let card = romanianImagesSlot(account), let der = card.certificate?.der,
+              RomanianCEIProfile.acceptsCAN(can) else { return completion(.failed) }
+        isSigning = true
+        changed()
+        let service = service
+        let read = romanianImagesReader ?? { reader, certificateDER, can in
+            try service.readRomanianImages(reader: reader, expectedCertificate: certificateDER, can: can)
+        }
+        cardQueue.async { [weak self] in
+            let outcome: RomanianImagesRead
+            do {
+                outcome = .images(try read(card.reader, der, can))
+            } catch RomanianCEIError.contactlessOnly {
+                outcome = .contactlessOnly
+            } catch {
+                outcome = .failed
+            }
+            onMain {
+                guard let self, !self.stopped else { return }
+                self.isSigning = false
+                self.changed()
+                // The card left the reader meanwhile: what was read is not shown.
+                guard case .images(let images) = outcome else { return completion(outcome) }
+                guard self.cards.contains(where: { $0.key == card.key && $0.certificate?.der == der }) else {
+                    return completion(.failed)
+                }
+                self.identityCards.revealCei(images, insertion: card.key)
+                completion(outcome)
+            }
+        }
+    }
+
+    /// `handwritingFrom`: the card (certificate SHA-1) whose handwritten signature the stamp shows. A
+    /// handwritten stamp is taken only with it, only on a PDF, and only while that card is the one that signs.
+    func setStamp(_ stamp: PDFStampPlacement?, for id: UUID, handwritingFrom card: String? = nil) {
         guard !isSigning, let index = signItems.firstIndex(where: { $0.id == id }) else { return }
+        var owner: String?
+        if let stamp, stamp.isHandwritten {
+            // Moved or resized in the editor: it is still the same card's signature.
+            owner = (card ?? signItems[index].handwritingCard)?.lowercased()
+            guard signItems[index].format == .padesT, let owner,
+                  signingCertificate.map({ $0.sha1Hex.lowercased() == owner && $0.country == .romania }) == true else { return }
+        }
         signItems[index].stamp = stamp
+        signItems[index].handwritingCard = owner
+        adjustDocumentsForCard()
         changed()
     }
 
     /// "Apply to all queued PDFs": every PDF in the list gets the stamp made on the document `source`. Another
     /// document gets it fitted to the pages it has, each at its place, and not bound to the source's bytes.
     func setStampForQueue(_ stamp: PDFStampPlacement?, madeOn source: UUID) {
-        guard !isSigning else { return }
+        guard !isSigning, stamp?.isHandwritten != true else { return }
         for index in signItems.indices where signItems[index].format == .padesT {
             var template = stamp
             if signItems[index].id != source, let stamp {
                 template = StampPageChoice.fitted(stamp, toDocumentAt: signItems[index].url)
             }
             signItems[index].stamp = template
+            signItems[index].handwritingCard = nil
         }
+        adjustDocumentsForCard()
         changed()
     }
 
     /// A dedicated signature PIN or a SafeNet client login authorizes one signature.
     var needsSingleDocument: Bool {
-        !usesPhone && preview == nil && (settings.usesRomanianCEI || certificate?.requiresSingleDocument == true) && signItems.count > 1
+        !usesPhone && preview == nil && certificate?.requiresSingleDocument == true && signItems.count > 1
     }
 
     var canSign: Bool {
         guard !signItems.isEmpty, !needsSingleDocument, !isSigning, !bridgeSigning, !identityCards.busy else { return false }
-        if settings.usesRomanianCEI {
-            return certificate?.country == .romania && status.canSign && signItems.allSatisfy {
-                $0.format == .padesB && $0.url.pathExtension.lowercased() == "pdf"
-            }
-        }
         return usesPhone ? phonePanel.canSign : preview == nil && status.canSign
     }
 
@@ -718,9 +832,12 @@ final class AppController {
     }
 
     private func signBatch(_ queued: [SignItem]) {
+        // The card is known now: what it cannot sign becomes the nearest thing it can, before anything is asked.
+        adjustDocumentsForCard()
+        let adjusted = queued.compactMap { item in signItems.first { $0.id == item.id } }
         // The reason from Preferences, read once for the batch. A stamp that names its own overrides it.
         let reason = signatureReason
-        let items = queued.map { item -> SignItem in
+        let items = adjusted.map { item -> SignItem in
             var copy = item
             copy.reason = reason
             return copy
@@ -753,10 +870,11 @@ final class AppController {
             storedIdentity = [holder, Self.fingerprintLine(cert.der.sha256().hexString), L10n.text(role)].joined(separator: "\n")
         } else { storedIdentity = cert.holder }
         let pinSavePermit = cert.linuxPINCredentialID.map { pinSaves.permit(for: $0) }
-        obtainPIN(certID: cert.linuxPINCredentialID, holder: holder, tokenPIN: PinRequest.TokenPIN(cert),
+        obtainPIN(certID: cert.linuxPINCredentialID, holder: holder, tokenPIN: PinRequest.TokenPIN(cert), country: cert.country,
                   purpose: holder + "\n" + items.map { "\($0.url.lastPathComponent) → \($0.format.label)" }.joined(separator: "\n"),
                   confirmStored: (heading: localized(.ui_sign_value, what),
-                                  body: localized(.ui_using_the_certificate_of_value_mdqsign_and_the_saved_pin_value, storedIdentity,
+                                  body: localized(cert.country == .romania ? .ro_using_saved_pin
+                                                      : .ui_using_the_certificate_of_value_mdqsign_and_the_saved_pin_value, storedIdentity,
                                         items.map { "\($0.url.lastPathComponent) → \($0.format.label)" }.joined(separator: ", "))),
                   allowRemember: true) { [weak self] entry in
             guard let self else { return }
@@ -786,7 +904,9 @@ final class AppController {
                             self.setStoredPIN(true, certID: credentialID)
                             self.identityCards.rememberToken(cert)
                         }
-                        if case .success = result, cert.country == .moldova, !cert.isUSBToken { self.identityCards.register(cert.sha1Hex) }
+                        if case .success = result, !cert.isUSBToken {
+                            self.identityCards.register(cert.sha1Hex, romanian: cert.country == .romania)
+                        }
                         self.itemFinished(item, result, describe: Self.describe)
                     }
                 })
@@ -839,12 +959,12 @@ final class AppController {
             case CardError.wrongPIN(let remaining):
                 if !cert.isUSBToken {
                     lastAttemptsLeft = remaining
-                    if cert.country == .moldova { setStoredPIN(false, certID: certID) }
+                    setStoredPIN(false, certID: certID)
                 } else if let account = cert.linuxPINCredentialID {
                     tokenAttemptsLeft[account] = remaining
                 }
             case CardError.pinBlocked:
-                if !cert.isUSBToken && cert.country == .moldova { setStoredPIN(false, certID: certID) }
+                if !cert.isUSBToken { setStoredPIN(false, certID: certID) }
             case CardError.apduError(0x6985):
                 // card stuck: a re-insert gives it a new generation and a fresh read
                 if let index = cards.firstIndex(where: { $0.certificate?.sha1Hex == certID }) {
@@ -856,7 +976,8 @@ final class AppController {
             default:
                 break
             }
-            if cert.isUSBToken, case CardError.pinBlocked = failure {
+            if cert.isUSBToken || cert.country == .romania, case CardError.pinBlocked = failure {
+                // "Unblock it at CEV" is the Moldovan card's way.
                 lastError = (L10n.text(.linux_pin_blocked), "")
             } else {
                 lastError = Self.describe(failure)
@@ -899,7 +1020,7 @@ final class AppController {
         #if MOLDSIGN_DEMO
         if phonePreview != nil { return true }
         #endif
-        return !isDemo && !settings.usesRomanianCEI
+        return !isDemo
     }
 
     /// Footer of the Sign page: the reader's light, or the phone's while it holds the card.
@@ -913,12 +1034,13 @@ final class AppController {
 
     /// "Card reader" or "Phone" on the Sign page; remembered for the next start.
     func setSigningSource(phone usePhone: Bool, remember: Bool = true) {
-        guard !isDemo, !isSigning, usePhone != usesPhone, !usePhone || !settings.usesRomanianCEI else { return }
+        guard !isDemo, !isSigning, usePhone != usesPhone else { return }
         authorization.cancel()
         usesPhone = usePhone
         if remember { preferences.update { $0.signWithPhone = usePhone } }
         lastError = nil
         applyPhoneWanted()
+        adjustDocumentsForCard()
         changed()
     }
 
@@ -1060,8 +1182,8 @@ final class AppController {
     // MARK: - PIN (LNX-10)
 
     /// Stored PIN (after a confirmation when `confirmStored` is set) or the PIN dialog.
-    private func obtainPIN(certID: String?, holder: String, tokenPIN: PinRequest.TokenPIN?, purpose: String,
-                           confirmStored: (heading: String, body: String)?, allowRemember: Bool,
+    private func obtainPIN(certID: String?, holder: String, tokenPIN: PinRequest.TokenPIN?, country: CardCountry = .moldova,
+                           purpose: String, confirmStored: (heading: String, body: String)?, allowRemember: Bool,
                            fromBrowser: Bool = false,
                            isCurrent: @escaping () -> Bool = { true },
                            completion: @escaping (PinEntry?) -> Void) {
@@ -1073,24 +1195,10 @@ final class AppController {
             return tokenPIN == nil || (self.readers.tokenSettingsRevision == revision && tokenPIN?.enabled(in: self.settings) == true)
         }
         guard current() else { return completion(nil) }
-        // Any future non-storable role must use fresh manual entry. Supported providers have
-        // their own account, isolated from native-token and eID credentials.
-        if let tokenPIN, !tokenPIN.supportsSavedPIN {
-            guard let ask = askPIN else { return completion(nil) }
-            let request = PinRequest(holder: holder, purpose: purpose, attemptsLeft: nil, canRemember: false,
-                                     vaultProblem: nil, fromBrowser: fromBrowser, tokenPIN: tokenPIN,
-                                     certificateFingerprint: certificateFingerprint)
-            presentWindow?()
-            ask(request) { entry in
-                guard current(), let entry, request.accepts(entry.pin) else { return completion(nil) }
-                completion(PinEntry(pin: entry.pin, remember: false))
-            }
-            return
-        }
         guard let certID else { return completion(nil) }
         let vault = self.vault
         let validation = PinRequest(holder: holder, purpose: purpose, attemptsLeft: nil,
-                                    canRemember: false, vaultProblem: nil, tokenPIN: tokenPIN)
+                                    canRemember: false, vaultProblem: nil, tokenPIN: tokenPIN, country: country)
         vaultQueue.async { [weak self] in
             // Revocation can happen while this lookup waits behind another vault operation. Check only
             // the lock-protected permit here; the wider insertion/settings checks belong to the UI thread.
@@ -1123,7 +1231,7 @@ final class AppController {
                 let request = PinRequest(holder: holder, purpose: purpose, attemptsLeft: tokenPIN == nil ? self.lastAttemptsLeft : self.tokenAttemptsLeft[certID],
                                          canRemember: allowRemember && (tokenPIN != nil || self.vaultProblem == nil),
                                          vaultProblem: allowRemember ? self.vaultProblem : nil,
-                                         fromBrowser: fromBrowser, tokenPIN: tokenPIN,
+                                         fromBrowser: fromBrowser, tokenPIN: tokenPIN, country: country,
                                          certificateFingerprint: certificateFingerprint)
                 self.presentWindow?()
                 guard let ask = self.askPIN else { return completion(nil) }
@@ -1173,8 +1281,9 @@ final class AppController {
     }
 
     var pinChangeTarget: PINChangeTarget? {
-        guard !stopped, !usesPhone, !settings.usesRomanianCEI, let card = selectedCard, !card.reader.isEmpty,
-              let cert = card.certificate, !cert.der.isEmpty else { return nil }
+        // A Romanian card's PINs are not changed here: the change is simply not offered for it.
+        guard !stopped, !usesPhone, let card = selectedCard, !card.reader.isEmpty,
+              let cert = card.certificate, !cert.der.isEmpty, cert.country == .moldova else { return nil }
         if card.isUSBToken { return tokenPINChangeTarget(card, cert) }
         return PINChangeTarget(insertion: card.key, certificateDER: cert.der)
     }
@@ -1607,8 +1716,9 @@ final class AppController {
         changed()
     }
 
-    private func agentPreview(url: URL, pdf: Data, suggestion: PDFStampPlacement?) -> SignItem {
+    private func agentPreview(url: URL, pdf: Data, suggestion: PDFStampPlacement?, country: CardCountry) -> SignItem {
         var item = SignItem(url: url)
+        item.signerCountry = country
         item.previewPDF = pdf
         item.startsWithStamp = suggestion != nil
         var stamp = suggestion ?? PDFStampPlacement()
@@ -1686,7 +1796,9 @@ final class AppController {
         changed()
         if !viaPhone { presentWindow?() }
         func finish(_ count: Int, _ error: Error?) {
-            if count > 0 && !cert.isUSBToken && !(viaPhone && self.phone.tokenFamily != nil) { self.identityCards.register(cert.sha1Hex) }
+            if count > 0 && !cert.isUSBToken && !(viaPhone && self.phone.tokenFamily != nil) {
+                self.identityCards.register(cert.sha1Hex, romanian: cert.country == .romania)
+            }
             self.isSigning = false
             if viaPhone {
                 self.currentStep = nil
@@ -1705,13 +1817,15 @@ final class AppController {
         let certificateHash = cert.der.sha256().hexString
         let tokenRevision = readers.tokenSettingsRevision
         let items = zip(documents, urls).map { document, url in
-            agentPreview(url: url, pdf: document.bytes, suggestion: document.stamp)
+            agentPreview(url: url, pdf: document.bytes, suggestion: document.stamp, country: cert.country)
         }
         let certificateLabel = card?.approvalIdentity(cert) ?? cert.holder
         let role: String? = cert.isIDPrime ? L10n.text(cert.usesSignaturePIN ? .token_safenet_signature_pin_hint : .token_safenet_pin_hint) : nil
         let signingIdentity = [certificateLabel, role].compactMap { $0 }.joined(separator: " · ")
+        // A Romanian card's signature carries no timestamp: its approval does not name a PAdES-T.
+        let approval: L10n.Key = cert.country == .romania ? .ro_automation_approval : .automation_mcp_approval
         let details = documents.map { document in
-            var text = localized(.automation_mcp_approval, document.filename, signingIdentity, document.hash, Format.fingerprint(certificateHash))
+            var text = localized(approval, document.filename, signingIdentity, document.hash, Format.fingerprint(certificateHash))
             if viaPhone, let device = phone.phones.first?.name {
                 text += "\n\n" + localized(.automation_approve_phone, device)
             }
@@ -1726,6 +1840,7 @@ final class AppController {
             }
             if let card {
                 self.obtainPIN(certID: cert.linuxPINCredentialID, holder: signingIdentity, tokenPIN: PinRequest.TokenPIN(cert),
+                               country: cert.country,
                                purpose: cert.isUSBToken ? signingIdentity + "\n" + purpose : purpose,
                                confirmStored: cert.isUSBToken ? (L10n.text(.token_use_saved_pin_title),
                                    localized(.token_use_saved_pin_detail,
@@ -1952,36 +2067,6 @@ final class AppController {
         preferences.update { $0.browserStampsEnabled = on }; changed()
     }
 
-    var canChangeCountry: Bool {
-        !isDemo && !isSigning && !bridgeSigning && !identityCards.busy && !stopped
-    }
-
-    func setCardCountry(enabled: Bool, country: String) {
-        guard canChangeCountry, country == "MD" || country == "RO" else { return }
-        let previous = settings.usesRomanianCEI
-        preferences.update {
-            $0.romanianIDEnabled = enabled
-            $0.cardCountry = enabled ? country : "MD"
-        }
-        guard previous != settings.usesRomanianCEI else { return changed() }
-        let romanian = settings.usesRomanianCEI
-        stopBridge()
-        service.selectedEIDCountry = romanian ? .romania : .moldova
-        preview = nil
-        lastReaderAccount = nil
-        manualInsertions = nil
-        lastAttemptsLeft = nil
-        lastError = nil
-        setSigningSource(phone: !romanian && settings.signWithPhone, remember: false)
-        for index in signItems.indices {
-            signItems[index].format = romanian ? .padesB : .automatic(for: signItems[index].url)
-            signItems[index].stamp = nil
-        }
-        readers.rereadCards()
-        if !romanian && settings.bridgeEnabled { startBridge() }
-        changed()
-    }
-
     private func applyTokenSettings() {
         service.nativeTokensEnabled = settings.nativeTokensEnabled
         service.experimentalTokens = settings.experimentalTokensEnabled
@@ -2191,7 +2276,7 @@ final class AppController {
     }
 
     private func startBridge() {
-        guard !isDemo, !settings.usesRomanianCEI else { return }
+        guard !isDemo else { return }
         bridge.allowsLegacyDesktopClient = settings.legacyDesktopClientEnabled
         bridge.onStateChange = { [weak self] in self?.bridgeStateChanged() }
         if !watchesNetwork {
@@ -2312,7 +2397,7 @@ final class AppController {
 
     /// `certID`: the card the page picked (nil → the selected card, the one the bridge signed with).
     private func forgetRejectedPIN(remaining: Int?, certID: String?) {
-        if !settings.usesRomanianCEI, let certID = certID ?? certificate?.sha1Hex {
+        if let certID = certID ?? certificate?.sha1Hex {
             vault.delete(certID: certID)
             setStoredPIN(false, certID: certID)
         }
@@ -2342,7 +2427,12 @@ final class AppController {
             slot.hasStoredPIN = cert.linuxPINCredentialID.map { slot.storedPINCredentialIDs.contains($0) } ?? false
             return slot
         }
-        guard let sha = request.certificateSHA1 else { return selectedCard }
+        guard let sha = request.certificateSHA1 else {
+            // A page that names no card is never given a card of another country while a Moldovan one is here.
+            if selectedCard?.certificate?.country == .romania,
+               let national = cards.first(where: { !$0.isUSBToken && $0.certificate?.country == .moldova }) { return national }
+            return selectedCard
+        }
         return cards.first { $0.availableCertificates.contains { $0.sha1Hex == sha } }
     }
 
@@ -2368,6 +2458,12 @@ final class AppController {
         }
         let token = request.isUSBToken
         guard token == (target?.isUSBToken == true) else {
+            authorization.resetTrust()
+            return completion(.deny)
+        }
+        // The portals behind the bridge know the Moldovan authorities only, and the core offers them no other
+        // card. A Romanian card is refused here too, before any consent or PIN.
+        if target?.certificate?.country == .romania {
             authorization.resetTrust()
             return completion(.deny)
         }

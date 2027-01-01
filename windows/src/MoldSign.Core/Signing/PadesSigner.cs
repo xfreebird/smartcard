@@ -34,17 +34,32 @@ public sealed class PadesSigner
         => SignPdf(pdf, certificateDer, signDigestInfo, placement, reason, false);
 
 #if !LEGACY
+    /// <summary>
+    /// The same document signature for a Romanian identity card (spec/country-profiles.md): ECDSA P-384 over
+    /// SHA-384 and no timestamp, so no service is asked anything. <paramref name="signDigest"/> receives the 48
+    /// bytes of the digest and returns the card's signature in DER. The stamp has no Moldovan place, motto or coat
+    /// of arms. <paramref name="timestamp"/> returns a token for the signature it is given: this app passes none,
+    /// and a test does, for a document as another program makes it.
+    /// </summary>
     internal byte[] SignRomanian(byte[] pdf, byte[] certificateDer, Func<byte[], byte[]> signDigest,
-                                 PdfSignatureReason? reason = null)
-        => SignPdf(pdf, certificateDer, signDigest, null, reason, true);
+                                 PdfSignatureReason? reason = null, PdfStampPlacement? placement = null,
+                                 Func<byte[], byte[]>? timestamp = null)
+        => SignPdf(pdf, certificateDer, signDigest, placement, reason, true, timestamp);
 #endif
 
     private byte[] SignPdf(byte[] pdf, byte[] certificateDer, Func<byte[], byte[]> signDigestInfo,
-                           PdfStampPlacement? placement, PdfSignatureReason? reason, bool romanian)
+                           PdfStampPlacement? placement, PdfSignatureReason? reason, bool romanian,
+                           Func<byte[], byte[]>? timestamp = null)
     {
         ArgumentNullException.ThrowIfNull(pdf);
         DocumentRegex.CheckLength(pdf.Length);
         ArgumentNullException.ThrowIfNull(signDigestInfo);
+        // The handwritten signature read from a card is drawn only for that card's own certificate.
+        if (placement is { IsHandwritten: true } && (!romanian ||
+            !SHA256.HashData(certificateDer).AsSpan().SequenceEqual(placement.HandwritingCertificate)))
+            throw new CardException(CardErrorKind.Format, "The signature image belongs to another card.");
+        // The card that signs decides how the stamp is drawn, whatever the editor showed.
+        if (placement is not null && placement.IsRomanian != romanian) placement = placement with { IsRomanian = romanian };
         placement?.Validate(pdf);
         using var processing = DocumentRegex.BeginProcessing();
         var signingDate = DateTimeOffset.Now;
@@ -78,7 +93,7 @@ public sealed class PadesSigner
         hash.AppendData(result.AsSpan(0, hexStart - 1));
         hash.AppendData(result.AsSpan(hexEnd + 1));
         var digest = hash.GetHashAndReset();
-        var cms = romanian ? BuildRomanianCms(digest, certificateDer, signDigestInfo, signingDate)
+        var cms = romanian ? BuildRomanianCms(digest, certificateDer, signDigestInfo, signingDate, timestamp)
                            : BuildCms(digest, certificateDer, signDigestInfo, signingDate);
 #endif
         var hex = Convert.ToHexString(cms).ToLowerInvariant();
@@ -107,7 +122,7 @@ public sealed class PadesSigner
         var update = new PdfIncrement(document);
         long sigNum = update.Allocate(), acroNum = update.Allocate(), fieldNum = update.Allocate();
         var language = placement?.Language ?? PdfStampText.CurrentLanguage;
-        var reasonText = romanian && reason == PdfSignatureReason.Standard ? "eSemnBun" : (placement?.Reason ?? reason).Text(language);
+        var reasonText = (placement?.Reason ?? reason).ForCard(romanian).Text(language);
 
         // --- signature dictionary (ByteRange + Contents use fixed-width placeholders) ---
         // The text the portal accepted, byte for byte; only /Reason can differ, and the standard one does not.
@@ -290,26 +305,42 @@ public sealed class PadesSigner
             SigningAsn.Attribute("1.2.840.113549.1.9.16.2.47",
                 SigningAsn.Sequence(SigningAsn.Sequence(SigningAsn.Sequence(SigningAsn.Octet(SHA256.HashData(certificateDer)))))));
 #if !LEGACY
-    private static byte[] BuildRomanianCms(byte[] contentDigest, byte[] certificateDer,
-                                          Func<byte[], byte[]> signer, DateTimeOffset signingDate)
+    /// <summary>
+    /// The CMS of a Romanian identity card: the same signed attributes (the certificate's hash in them stays
+    /// SHA-256, as ESSCertIDv2 has it by default), SHA-384 and ecdsa-with-SHA384. No timestamp: the service this
+    /// app knows is the Moldovan authority's, which validators of a Romanian signature do not trust, so nothing
+    /// about the signature is sent anywhere and its time is this computer's. It carries the two CEI authorities
+    /// when they issued the signer, and never the Moldovan chain.
+    /// </summary>
+    /// <param name="timestamp">A token for the signature value, as another program may add one; null = none.</param>
+    internal byte[] BuildRomanianCms(byte[] contentDigest, byte[] certificateDer,
+                                     Func<byte[], byte[]> signer, DateTimeOffset? signingDate = null,
+                                     Func<byte[], byte[]>? timestamp = null)
     {
+        if (contentDigest.Length != 48 || !RomanianCEIProfile.Issued(certificateDer))
+            throw Format("A Romanian identity card signs a SHA-384 digest with a P-384 key");
         var (issuer, serial) = SigningAsn.IssuerSerial(certificateDer);
         var attrs = SignedAttributes(contentDigest, certificateDer, signingDate);
         var digest = SHA384.HashData(attrs);
         var signature = signer(digest);
         using var certificate = SigningAsn.Certificate(certificateDer);
         using var key = certificate.GetECDsaPublicKey();
-        if (key?.ExportParameters(false).Curve.Oid.Value != "1.3.132.0.34" ||
-            !key.VerifyHash(digest, signature, DSASignatureFormat.Rfc3279DerSequence))
+        if (key is null || !key.VerifyHash(digest, signature, DSASignatureFormat.Rfc3279DerSequence))
             throw Format("The card signature does not match the signing certificate");
         var algorithm = SigningAsn.Sequence(SigningAsn.Oid("2.16.840.1.101.3.4.2.2"));
-        var info = SigningAsn.Sequence(SigningAsn.Integer(1), SigningAsn.Sequence(issuer, serial),
-            algorithm, SigningAsn.Retag(attrs, 0xa0),
-            SigningAsn.Sequence(SigningAsn.Oid("1.2.840.10045.4.3.3")), SigningAsn.Octet(signature));
+        byte[][] signed =
+        [
+            SigningAsn.Integer(1), SigningAsn.Sequence(issuer, serial), algorithm, SigningAsn.Retag(attrs, 0xa0),
+            SigningAsn.Sequence(SigningAsn.Oid(RomanianTrust.EcdsaSha384Oid)), SigningAsn.Octet(signature),
+        ];
+        // Without a token there are no unsigned attributes at all, and the progress has no timestamp step.
+        var info = SigningAsn.Sequence(timestamp is null ? signed :
+            [.. signed, SigningAsn.Retag(SigningAsn.Set(SigningAsn.Attribute(SigningAsn.TimestampOid, timestamp(signature))), 0xa1)]);
+        var certificates = SigningAsn.Retag(SigningAsn.Set([certificateDer, .. RomanianTrust.IssuersOf(certificateDer)]), 0xa0);
         return SigningAsn.Sequence(SigningAsn.Oid(SigningAsn.SignedDataOid),
             SigningAsn.Context(0, SigningAsn.Sequence(SigningAsn.Integer(1),
                 SigningAsn.Set(algorithm), SigningAsn.Sequence(SigningAsn.Oid(SigningAsn.DataOid)),
-                SigningAsn.Context(0, certificateDer), SigningAsn.Set(info))));
+                certificates, SigningAsn.Set(info))));
     }
 #endif
 

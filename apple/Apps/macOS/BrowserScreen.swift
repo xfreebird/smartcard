@@ -25,7 +25,7 @@ struct MacBrowserScreen: View {
     @State private var showingHUBLogin = false
 
     private var offersHUBLogin: Bool {
-        model.cardCountry == .romania && !model.demoMode && !browser.loading && !browser.showingHome &&
+        model.knowsRomanianCard && !model.demoMode && !browser.loading && !browser.showingHome &&
             RomanianHUB.offersLogin(at: browser.url)
     }
 
@@ -225,7 +225,7 @@ struct MacBrowserScreen: View {
             ScrollView {
                 VStack(alignment: .leading, spacing: 24) {
                     if model.cardCountry == .moldova, BridgeServiceNotice.isNeeded(model) { BridgeServiceNotice() }
-                    if model.cardCountry == .romania {
+                    if model.knowsRomanianCard {
                         Button { browser.open(RomanianHUB.loginPage) } label: {
                             Label(RomanianHUB.title, systemImage: "building.columns")
                         }.accessibilityIdentifier("browser.hub")

@@ -67,9 +67,9 @@ struct HUBLoginSheet: View {
             }
         }
         .onAppear {
-            guard model.canChangeCardCountry, model.cardCountry == .romania else { dismiss(); return }
+            guard model.canChangeCardCountry else { dismiss(); return }
             model.hubLoginInProgress = true
-            reader = model.selectedCard?.reader
+            reader = model.romanianReaderCard?.reader
         }
         .onDisappear {
             operation?.cancel()
@@ -99,7 +99,7 @@ struct HUBLoginSheet: View {
     }
 
     private func authenticate(_ identity: SigningService.CertificateSummary) {
-        guard let reader, !submitted, model.hubLoginInProgress, model.cardCountry == .romania else { return }
+        guard let reader, !submitted, model.hubLoginInProgress else { return }
         submitted = true
         let service = model.service
         let enteredPIN = pin

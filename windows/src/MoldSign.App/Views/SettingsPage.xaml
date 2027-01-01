@@ -141,14 +141,6 @@
               </StackPanel>
 <!-- Saved cards, the stamp and local automation are filled in code each time they are opened. -->
 <StackPanel x:Name="DevicesSection" Spacing="8" Visibility="Collapsed">
-            <ToggleSwitch x:Name="RomanianIdToggle" AutomationProperties.AutomationId="RomanianId"
-                          Toggled="OnCardCountryChanged" />
-            <ComboBox x:Name="CardCountryPicker" AutomationProperties.AutomationId="CardCountry"
-                      SelectionChanged="OnCardCountryChanged" HorizontalAlignment="Stretch">
-                <ComboBoxItem Tag="MD" />
-                <ComboBoxItem Tag="RO" />
-            </ComboBox>
-            <TextBlock x:Name="RomanianScope" TextWrapping="Wrap" Style="{StaticResource MsCaptionTextStyle}" />
 <Button x:Name="CardDetailsButton" AutomationProperties.AutomationId="SettingsCardDetails" Style="{StaticResource SettingsRowStyle}" Click="OnCardDetailsClick">
                         <Grid ColumnSpacing="16"><Grid.ColumnDefinitions><ColumnDefinition Width="28"/><ColumnDefinition Width="*"/><ColumnDefinition Width="16"/></Grid.ColumnDefinitions>
                             <FontIcon Glyph="&#xE8D4;" FontSize="20" />

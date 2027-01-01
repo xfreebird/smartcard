@@ -62,7 +62,7 @@ struct RomanianCANEntry: View {
     }
 }
 
-private struct RomanianCANCamera: View {
+struct RomanianCANCamera: View {
     let finish: (String, CGImage?) -> Void
     @Environment(\.scenePhase) private var phase
     @Environment(\.dismiss) private var dismiss

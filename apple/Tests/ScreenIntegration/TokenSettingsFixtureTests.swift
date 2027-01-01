@@ -252,7 +252,7 @@ final class TokenSettingsFixtureTests: XCTestCase {
                              usesIDPrimeMPassProvider: true, identity: certificate.pinPromptIdentity)
         XCTAssertTrue(pin.canRemember)
         XCTAssertFalse(pin.savePINSelectedByDefault)
-        try await capture(PinEntryView(request: pin, onSubmit: { _, _ in XCTFail("Fixture never submits") }, onCancel: {}),
+        try await capture(PinEntryView(request: pin, onSubmit: { _, _, _ in XCTFail("Fixture never submits") }, onCancel: {}),
                           model: model, name: "mpass-manual-user-pin", size: CGSize(width: 440, height: 760))
         XCTAssertTrue(model.savedTokenCertificates.isEmpty)
         XCTAssertNil(model.pinRequest)
@@ -288,7 +288,7 @@ final class TokenSettingsFixtureTests: XCTestCase {
                 documentNames: ["Fixture.pdf"], tokenPIN: role, identity: certificate.pinPromptIdentity)
             XCTAssertTrue(request.canRemember)
             XCTAssertFalse(request.savePINSelectedByDefault)
-            try await capture(PinEntryView(request: request, onSubmit: { _, _ in XCTFail("Fixture never submits a PIN") }, onCancel: {}),
+            try await capture(PinEntryView(request: request, onSubmit: { _, _, _ in XCTFail("Fixture never submits a PIN") }, onCancel: {}),
                 model: model, name: "pin-input-\(role)", size: pinSize)
         }
         XCTAssertTrue(SavedCardRemoval.pin(account).apply(to: model))

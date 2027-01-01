@@ -11,6 +11,7 @@ struct DocumentRow: View {
     let item: SignItem
     var onAddDocument: (() -> Void)? = nil
     @State private var editingStamp = false
+    @State private var readingImages = false
     @Environment(AppModel.self) private var model
 
     private var format: Binding<SignFormat> {
@@ -124,7 +125,8 @@ struct DocumentRow: View {
         }
     }
     private var stampSummary: String {
-        item.stamp.map { stamp in
+        if item.stamp?.isHandwritten == true { return L10n.text(.ro_handwriting) }
+        return item.stamp.map { stamp in
             if stamp.allPages { return L10n.text(.file_stamp_all) }
             if !stamp.otherPages.isEmpty { return L10n.text(.file_stamp_pages, PDFStampPages.text(stamp.stampedPages(pageCount: 0))) }
             return "\(L10n.text(.file_stamp_page)) \(stamp.page + 1)"
@@ -136,9 +138,11 @@ struct DocumentRow: View {
             VStack(alignment: .leading, spacing: 4) { tags }
         }
     }
+    /// What the selected card will make of this file: a Romanian card signs the plain forms only.
+    private var shownFormat: SignFormat { item.format.available(for: model.cardCountry) }
     @ViewBuilder private var tags: some View {
-        Label(item.format.label, systemImage: item.format.xades == nil ? "doc.richtext" : "doc.badge.gearshape")
-            .accessibilityIdentifier("sign.selectedFormat." + item.format.rawValue)
+        Label(shownFormat.label, systemImage: item.format.xades == nil ? "doc.richtext" : "doc.badge.gearshape")
+            .accessibilityIdentifier("sign.selectedFormat." + shownFormat.rawValue)
             .font(.caption2).foregroundStyle(Color.blue).padding(.horizontal, 6).padding(.vertical, 3).background(Color.blue.opacity(0.1), in: Capsule())
         if item.format.xades == nil {
             Label(stampSummary, systemImage: "signature")
@@ -155,15 +159,15 @@ struct DocumentRow: View {
             }
             #endif
             Section(L10n.text(.file_signing_type)) {
-                ForEach(SignFormat.choices(for: item.url, country: model.cardCountry ?? .moldova)) { choice in
+                ForEach(SignFormat.choices(for: item.url, country: model.cardCountry)) { choice in
                     #if os(macOS)
                     // A menu toggle draws the system check mark; a label's icon is not shown in Mac menus.
-                    Toggle(choice.label, isOn: Binding(get: { choice == item.format },
+                    Toggle(choice.label, isOn: Binding(get: { choice == shownFormat },
                                                        set: { _ in format.wrappedValue = choice }))
                         .accessibilityIdentifier("sign.format." + choice.rawValue)
                     #else
                     Button { format.wrappedValue = choice } label: {
-                        if choice == item.format { Label(choice.label, systemImage: "checkmark") }
+                        if choice == shownFormat { Label(choice.label, systemImage: "checkmark") }
                         else { Text(choice.label) }
                     }.accessibilityIdentifier("sign.format." + choice.rawValue)
                     #endif
@@ -171,8 +175,17 @@ struct DocumentRow: View {
             }
             if item.format.xades == nil {
                 Button { editingStamp = true } label: {
-                    Label(L10n.text(item.stamp == nil ? .stamp_add : .stamp_edit), systemImage: "signature")
+                    Label(L10n.text(item.stamp?.isHandwritten == true ? .ro_position_handwriting :
+                                    item.stamp == nil ? .stamp_add : .stamp_edit), systemImage: "signature")
                 }.accessibilityIdentifier("sign.editStamp")
+                // A Romanian CEI carries its holder's handwritten signature: one more thing the stamp can show.
+                if model.romanianCard != nil {
+                    Button { readingImages = true } label: {
+                        Label(L10n.text(.ro_use_handwriting), systemImage: "pencil.and.scribble")
+                    }
+                    .disabled(!model.canReadRomanianImages && model.romanianImages == nil)
+                    .accessibilityIdentifier("sign.handwriting")
+                }
             }
             Divider()
             Button(L10n.text(.file_remove), role: .destructive) { model.remove(item) }
@@ -204,14 +217,16 @@ struct DocumentRow: View {
                            model.signItems.first?.id == item.id { editingStamp = true }
                     }
                     #endif
+                    .sheet(isPresented: $readingImages) { RomanianImagesSheet(item: item) }
                     .sheet(isPresented: $editingStamp) {
-                        PDFStampEditor(url: item.url, initial: item.stamp, holder: model.documentCertificate?.holder ?? "", save: { value in
+                        PDFStampEditor(url: item.url, initial: item.stamp,
+                                       holder: item.stamp?.handwrittenHolder ?? model.documentCertificate?.holder ?? "", save: { value in
                             guard let index = model.signItems.firstIndex(where: { $0.id == item.id }) else { return }
                             model.signItems[index].stamp = value
                         }, onBatch: { value in
                             guard model.currentStep == nil else { return }
                             model.signItems.stampEveryPDF(value, placedOn: item.id)
-                        }, country: model.cardCountry ?? .moldova)
+                        }, country: model.cardCountry)
                     }
     }
 

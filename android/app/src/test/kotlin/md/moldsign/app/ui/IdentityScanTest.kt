@@ -7,6 +7,12 @@ import org.junit.Test
 import java.time.LocalDate
 
 class IdentityScanTest {
+    @Test fun romanianCANPreservesZerosAndRejectsAmbiguousCandidates() {
+        fun scan(vararg lines: String) = md.moldsign.app.ui.screens.recognizeCAN(lines.toList())
+        assertEquals("012345", scan("CAN 012345"))
+        assertNull(scan("012345", "678901"))
+        assertNull(scan("A012345", "123456789", "01234O"))
+    }
     private val birth = "000229"
     private val expiry = "350517"
 

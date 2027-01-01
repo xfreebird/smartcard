@@ -27,9 +27,6 @@ struct AppSettings: Codable, Equatable {
     var onboardingCompleted = false
     var theme = "system"
     var language = "system"
-    var romanianIDEnabled = false
-    var cardCountry = "MD"
-    var usesRomanianCEI: Bool { romanianIDEnabled && cardCountry == "RO" }
     /// Sign page: the card is on a paired phone, not in a reader (PS-12). Bluetooth is used only while this is on.
     var signWithPhone = false
     /// Browser page: launcher addresses open in the default browser, not in the app's own (LNX-17).
@@ -42,8 +39,9 @@ struct AppSettings: Codable, Equatable {
     /// Preferences › Diagnostics: the log a person turns on to send to the developer (spec/diagnostics.md §1).
     var diagnosticLogEnabled = false
 
+    // Earlier versions stored a Romanian-card switch and a chosen country (`romanianIDEnabled`, `cardCountry`).
+    // The card says which card it is: those keys are no longer read and no longer written.
     private enum CodingKeys: String, CodingKey {
-        case romanianIDEnabled, cardCountry
         case safeNetClientEnabled, cryptoMateClientEnabled, nativeTokenDefaultsVersion, nativeTokensEnabled
         case safeNetMPassEnabled = "safeNetNativeMPassEnabled"
         case mcp, browserStampsEnabled, bridgeEnabled, legacyDesktopClientEnabled, runInBackground, showOnCardInsertion, launchAtLogin, showWindowAtLaunch, experimentalTokensEnabled, onboardingCompleted, theme, language, signWithPhone, browserExternal, signatureReason, stampPicture, stampShowsAppName, diagnosticLogEnabled
@@ -72,10 +70,6 @@ struct AppSettings: Codable, Equatable {
         onboardingCompleted = try values.decodeIfPresent(Bool.self, forKey: .onboardingCompleted) ?? false
         theme = try values.decodeIfPresent(String.self, forKey: .theme) ?? "system"
         language = try values.decodeIfPresent(String.self, forKey: .language) ?? "system"
-        romanianIDEnabled = try values.decodeIfPresent(Bool.self, forKey: .romanianIDEnabled) ?? false
-        if romanianIDEnabled, try values.decodeIfPresent(String.self, forKey: .cardCountry) == "RO" {
-            cardCountry = "RO"
-        }
         signWithPhone = try values.decodeIfPresent(Bool.self, forKey: .signWithPhone) ?? false
         browserExternal = try values.decodeIfPresent(Bool.self, forKey: .browserExternal) ?? false
         signatureReason = try values.decodeIfPresent(String.self, forKey: .signatureReason) ?? "standard"

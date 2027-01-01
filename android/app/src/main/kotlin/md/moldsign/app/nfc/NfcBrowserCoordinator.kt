@@ -16,13 +16,18 @@ class NfcBrowserCoordinator(private val controller: NfcSigningController, contex
         method.value = nfc && controller.available
         preferences.edit().putBoolean("nfc", method.value).apply()
     }
-    fun seed(certificate: CertificateSummary?) { identity.compareAndSet(null, certificate?.takeUnless { it.isUsbToken }) }
-    fun choose(certificate: CertificateSummary?) { identity.value = certificate?.takeUnless { it.isUsbToken } }
+    // Websites and paired computers are served by Moldovan cards only: a Romanian identity card is never offered to them.
+    private val CertificateSummary.servesBrowsers get() = !isUsbToken && !isRomanianCEI
+    fun seed(certificate: CertificateSummary?) { identity.compareAndSet(null, certificate?.takeIf { it.servesBrowsers }) }
+    /** A Romanian card chosen for signing documents changes nothing here: the browser keeps its Moldovan card. */
+    fun choose(certificate: CertificateSummary?) {
+        if (certificate == null || certificate.servesBrowsers) identity.value = certificate
+    }
 
     fun forget(id: String) { identity.update { it?.takeUnless { card -> card.sha1Hex == id } } }
 
     fun select(certificate: CertificateSummary?) {
-        if (certificate?.isUsbToken == true) return
+        if (certificate != null && !certificate.servesBrowsers) return
         choose(certificate)
         setEnabled(true)
     }
@@ -45,7 +50,7 @@ class NfcBrowserCoordinator(private val controller: NfcSigningController, contex
             if (enabled.value) throw CardError.Cancelled()
             return operation(fallback, consent)
         }
-        if (card.certificate.isUsbToken || !enabled.value || identity.value?.sha1Hex != card.certificate.sha1Hex) throw CardError.Cancelled()
+        if (!card.certificate.servesBrowsers || !enabled.value || identity.value?.sha1Hex != card.certificate.sha1Hex) throw CardError.Cancelled()
         card.certificate.requireSameCard(request.certificate)
         val answer = consent.obtain(request)
         val pin = (answer as? ConsentResult.Pin)?.pin ?: throw CardError.Cancelled()

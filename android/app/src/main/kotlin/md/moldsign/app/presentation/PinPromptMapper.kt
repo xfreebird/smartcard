@@ -27,8 +27,10 @@ private fun CertificateSummary.approvalName(): String =
 
 fun ConsentRequest.toPinPromptContent() =
     PinPromptContent(certificate.approvalName(), requester, documentNames, format, attemptsLeft,
-        certificate.tokenBrand, certificate.usesSignaturePin)
+        certificate.tokenBrand, certificate.usesSignaturePin, romanian = certificate.isRomanianCEI)
 
 fun md.moldsign.app.application.PinRequest.toPinPromptContent(unknownHolder: String) =
     PinPromptContent(certificate?.approvalName() ?: unknownHolder, requester, documentNames, format, attemptsLeft,
-        certificate?.tokenBrand, certificate?.usesSignaturePin == true)
+        certificate?.tokenBrand, certificate?.usesSignaturePin == true, romanian = isRomanian,
+        asksAccessNumber = asksAccessNumber && isRomanian && !isUsbToken,
+        announcesRomanianCard = expectsRomanianCard && certificate == null)

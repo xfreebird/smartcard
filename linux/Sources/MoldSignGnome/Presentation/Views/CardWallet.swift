@@ -290,15 +290,17 @@ final class CardWallet {
             let active = index == current
             let item = items[index]
             let details = active ? page.details(in: directory) : nil
+            let cei = active && directory.ceiImages?.certificate.sha1Hex == page.account ? directory.ceiImages : nil
             var action: CardIdentityOverlay.Action?
             if active, let id = page.account {
-                if details != nil { action = .view }
-                else if directory.hasSaved(for: id) { action = .unlock }
+                if details != nil || cei != nil { action = .view }
+                else if directory.isRomanian(id) ? directory.hasCeiCopies(id) : directory.hasSaved(for: id) { action = .unlock }
                 else if case .reader = page { action = .read }
             }
             let busy = active && (controller.isSigning || controller.bridgeSigning)
-            var content = page.content(index: index, count: pages.count, busy: busy, changingPIN: active && controller.isChangingPIN, selected: active, details: details)
-            content.face.documentExpiry = details.map { CardDates.display($0.document.expiryDate, birth: false) }
+            var content = page.content(index: index, count: pages.count, busy: busy, changingPIN: active && controller.isChangingPIN, selected: active, details: details, cei: cei)
+            if case .saved(let id) = page { content.face.isRomanian = directory.isRomanian(id) }
+            content.face.documentExpiry = (cei?.document ?? details?.document).map { CardDates.display($0.expiryDate, birth: false) }
             content.face.reservesDetails = action != nil
             if let account = page.account, accounts[account]?.count ?? 0 > 1 {
                 content.label += ", " + item.reader
@@ -309,7 +311,7 @@ final class CardWallet {
             content.face.chosen = !opensDetailsOnSelectedCard && active && multiple
             content.expanded = !opensDetailsOnSelectedCard && multiple
             item.update(content, enabled: enabled)
-            item.identity.show(action: action, portrait: details?.document.portrait, enabled: enabled, decode: identityTexture)
+            item.identity.show(action: action, portrait: cei?.document?.portrait ?? details?.document.portrait, enabled: enabled, decode: identityTexture)
             if multiple {
                 let dot = dots[index]
                 setClass(dot, "accent", active)
@@ -458,6 +460,21 @@ final class CardWallet {
     private func showDetails(_ index: Int) {
         guard canNavigate, pages.indices.contains(index), pages[index] == wallet.selected,
               let id = pages[index].account, let parent = gtk_widget_get_root(root)?.widget else { return }
+        // The same badge opens what the card has: a Romanian card's photo and handwritten signature are read
+        // with the number printed on it, a Moldovan card's details with the dates of the document.
+        let directory = controller.identityCards
+        let romanian: Bool
+        switch pages[index] {
+        case .reader(let slot): romanian = slot.certificate?.country == .romania
+        case .saved: romanian = directory.isRomanian(id)
+        }
+        if romanian {
+            if case .saved = pages[index] {
+                guard directory.hasCeiCopies(id) || directory.ceiImages?.certificate.sha1Hex == id else { return }
+            }
+            presentRomanianImages(parent: parent.cast(), controller: controller, item: nil, account: id)
+            return
+        }
         if case .saved = pages[index] {
             guard controller.identityCards.hasSaved(for: id) || pages[index].details(in: controller.identityCards) != nil
             else { return }

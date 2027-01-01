@@ -26,4 +26,5 @@ data class IdentityCardContent(
     val usbStatus: String? = null,
     /** Keep a token holder and the structured organization on separate lines. */
     val tokenOrganization: String? = null,
+    val romanian: Boolean = false,
 )

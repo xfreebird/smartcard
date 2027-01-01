@@ -1,5 +1,4 @@
 import SwiftUI
-import MoldSignKit
 
 struct MobileSettingsView: View {
     @Environment(AppModel.self) private var model
@@ -60,13 +59,10 @@ struct MobileSettingsView: View {
             Form {
                 if !model.isScreenshotCapture { DemoModeSettings() }
                 Section {
-                    CardCountrySettings()
                     defaultMethod
-                    if model.cardCountry == .moldova {
-                        NavigationLink { SavedCardPINsView() } label: {
-                            Label(L10n.text(.card_saved_identities_title), systemImage: "person.text.rectangle")
-                        }.accessibilityIdentifier("card.savedPINs")
-                    }
+                    NavigationLink { SavedCardPINsView() } label: {
+                        Label(L10n.text(.card_saved_identities_title), systemImage: "person.text.rectangle")
+                    }.accessibilityIdentifier("card.savedPINs")
                     NavigationLink { USBTokenSettingsView() } label: { USBTokenSettingsLabel() }
                         .accessibilityIdentifier("settings.tokens")
                     #if DEBUG && targetEnvironment(simulator)
@@ -74,19 +70,16 @@ struct MobileSettingsView: View {
                         setting(.identity, title: .identity_title, icon: "person.crop.rectangle.stack", id: "settings.identity")
                     }
                     #endif
-                    if !model.demoMode && model.cardCountry == .moldova {
+                    if !model.demoMode {
                         setting(.computer, title: .computer_title, icon: "laptopcomputer.and.iphone", id: "settings.computer")
                     }
-                    if model.cardCountry == .moldova {
-                        setting(.help, title: .nfc_how_it_works, icon: "questionmark.circle", id: "settings.help")
-                    }
+                    setting(.help, title: .nfc_how_it_works, icon: "questionmark.circle", id: "settings.help")
                 } header: {
                     Text(L10n.text(.settings_card_reader))
                 } footer: {
-                    if model.cardCountry == .romania { Text(L10n.text(.ro_signing_scope)) }
-                    else if model.nfcAvailable && !model.demoMode { Text(L10n.text(.signing_shared_hint)) }
+                    if model.nfcAvailable && !model.demoMode { Text(L10n.text(.signing_shared_hint)) }
                 }
-                if model.cardCountry == .moldova { StampSettings() }
+                StampSettings()
                 Section(L10n.text(.ui_appearance_and_language)) {
                     Picker(L10n.text(.ui_language), selection: languageChoice) {
                         Text(L10n.text(.ui_system)).tag("system")

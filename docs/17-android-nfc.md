@@ -46,6 +46,35 @@ authentication, PIN, document or storage error stops the NFC batch. Retry requir
 explicit user action. Loss of the VERIFY response does **not** establish whether the card
 processed the PIN; never infer remaining attempts from a transport error.
 
+### A Romanian identity card
+
+The same flow serves a Romanian CEI ([contract](../spec/country-profiles.md), [background](18-romanian-cei.md)); nobody
+chooses a country. A CEI opens over NFC only with its access number (CAN, exactly six digits printed on the card). A
+saved CEI whose number is kept needs the PIN sheet and one scan, like a Moldovan card. Its signing PIN has 6 to 12
+characters: six digits as the card is handed over, letters and signs once its holder changed it. A CEI nobody announced
+is recognised in the first scan from public reads only, before any PIN is sent: that scan ends, the PIN sheet returns
+with the typed PIN (when it can be a CEI's) and one more row for the access number, and the second scan signs the whole
+batch over one PACE channel. The number is then kept with the saved card (Android Keystore, this device) and forgotten
+when the card refuses it. In the metadata report the first scan is the event `romanian_card` with the result
+`access_number_needed`.
+
+Inside the channel the card is sent what a card in a reader is sent: VERIFY once, then the known ways of choosing the
+signing key in the order of the contract ("What the card is sent"), the first being the one other programs send first; the ways
+that choose a signature key send the accepted PIN once more before the signature command, and nothing else is ever
+repeated. A status the card returns outside the channel ends the channel and the operation. A CEI's signatures carry no
+timestamp: PDFs are signed without one, other files as plain XAdES, and nothing is sent to the timestamp service, so the
+card is released with the last signature and no network call follows.
+
+The photo and the handwritten signature are read with the access number and without a PIN. Over NFC the card is known
+to give them. With the card in a USB reader the same form asks the card once (PLAN item RO-22): the chip is one, and
+whether it answers for these files through its contacts is for the card to say. When the card refuses by status word to
+let its public access file be read, to start or continue the key agreement (except `63xx`, its word about the number),
+or to select the travel application, the read ends with `RomanianCeiError.ContactlessOnly`: the page shows one sentence
+about reading them over NFC (`ro_images_nfc_only`), the number is not called wrong and a kept number stays. Every other
+failure shows what it always showed, and nothing is tried again by itself.
+
+None of this has been run with a physical CEI or on a phone: the tests use a simulated card and an in-memory radio.
+
 ## Architecture and card safeguards
 
 - `NfcSigningController` uses foreground Android reader mode with NFC-A/NFC-B, skips NDEF

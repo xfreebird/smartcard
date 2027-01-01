@@ -173,12 +173,16 @@ private fun CardDialog(vm: MainViewModel, initialId: String?, startReading: Bool
     var reading by remember { mutableStateOf(startReading) }
     val cards by vm.knownCards.collectAsStateWithLifecycle()
     val card = cards.find { it.sha1Hex == selected }
+    // A Romanian identity card is read with its access number: the card says which card it is.
+    val romanian = (card ?: selected?.let(vm::signingCertificate))?.takeIf { it.isRomanianCEI }
     Dialog(onDismissRequest = onDismiss, properties = secureDialog) {
         IdentityDialogBars()
         Surface(Modifier.fillMaxSize().semantics { testTagsAsResourceId = true }) {
             Box(Modifier.fillMaxSize().safeDrawingPadding().imePadding(), contentAlignment = Alignment.TopCenter) {
                 Column(Modifier.widthIn(max = 608.dp).fillMaxSize().padding(horizontal = 16.dp)) {
-                    if (reading) {
+                    if (reading && romanian != null) {
+                        ReadRomanianCard(vm, romanian, onDismiss) { if (card != null) reading = false else onDismiss() }
+                    } else if (reading) {
                         ReadIdentity(vm, selected, onDismiss) { id ->
                             selected = id
                             reading = false
@@ -265,13 +269,19 @@ private fun ColumnScope.ManageCard(vm: MainViewModel, card: CertificateSummary, 
         CardPinChangeAction(vm, card, enabled, "saved_card_change_pin")
         if (document != null) {
             IdentityPreview(document, saved = true)
+            // A Romanian identity card also carries its holder's handwritten signature.
+            val images by vm.ceiImages.collectAsStateWithLifecycle()
+            images?.takeIf { card.isRomanianCEI && it.certificate.der.contentEquals(card.der) }?.let {
+                RomanianImagesPreview(it, showDocument = false)
+            }
         } else if (id !in photos) {
             Text(stringResource(R.string.eidui_signed_card_hint), color = MaterialTheme.colorScheme.onSurfaceVariant,
                 style = MaterialTheme.typography.bodyMedium, textAlign = TextAlign.Center)
         }
         Surface(color = MaterialTheme.colorScheme.surfaceContainerLow, shape = RoundedCornerShape(20.dp)) {
             Column {
-                if (document == null) {
+                // What a Romanian card showed is in memory until it is saved: the same row leads to saving it.
+                if (document == null || card.isRomanianCEI && id !in photos) {
                     val saved = id in photos
                     CardAction(Icons.Outlined.Portrait, R.string.eidui_photo,
                         if (saved) R.string.eidui_preview_open else R.string.eidui_signed_card_add, enabled) {
@@ -330,7 +340,7 @@ private fun ColumnScope.ManageCard(vm: MainViewModel, card: CertificateSummary, 
         val approval = remember(vm, id) { vm.unlockedPinSaveAuthority() }
         // Deleted while the form was open: there is nothing to replace.
         LaunchedEffect(id in pins) { if (replacing && id !in pins) pinPrompt = null }
-        SavePinDialog(replacing, onDismiss = { pinPrompt = null }) { pin ->
+        SavePinDialog(replacing, onDismiss = { pinPrompt = null }, romanian = card.isRomanianCEI) { pin ->
             pinPrompt = null
             authenticate(pin, replacing, approval)
         }
@@ -405,14 +415,19 @@ private fun CardAction(
 }
 
 @Composable
-private fun SavePinDialog(replacing: Boolean, onDismiss: () -> Unit, onSave: (CharArray) -> Unit) {
+private fun SavePinDialog(replacing: Boolean, onDismiss: () -> Unit, romanian: Boolean = false, onSave: (CharArray) -> Unit) {
+    // A Romanian identity card's signing PIN: six to twelve characters, letters and signs included.
+    val longest = if (romanian) md.moldsign.core.RomanianCEI.PIN_MAXIMUM else 8
+    val shortest = if (romanian) md.moldsign.core.RomanianCEI.PIN_MINIMUM else 4
     // Keep only a composition-local buffer. Neither SavedState nor clipboard should contain the PIN.
     val pin = remember { TextFieldState() }
     val repeated = remember { TextFieldState() }
     val same = pin.text.contentEquals(repeated.text)
     val digits = InputTransformation {
-        if (length > 8 || asCharSequence().any { it !in '0'..'9' }) revertAllChanges()
+        if (length > longest || asCharSequence().any { if (romanian) it.code !in 0x20..0x7E else it !in '0'..'9' }) revertAllChanges()
     }
+    // Letters need the ordinary password keyboard; the other cards keep the digits.
+    val keyboard = KeyboardOptions(keyboardType = if (romanian) KeyboardType.Password else KeyboardType.NumberPassword)
     AlertDialog(
         onDismissRequest = onDismiss,
         properties = DialogProperties(securePolicy = SecureFlagPolicy.SecureOn),
@@ -421,10 +436,13 @@ private fun SavePinDialog(replacing: Boolean, onDismiss: () -> Unit, onSave: (Ch
             Column(Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(16.dp)) {
                 if (replacing) Text(stringResource(R.string.saved_pin_change_detail), fontWeight = FontWeight.SemiBold)
                 Text(stringResource(R.string.eidui_pin_hint))
+                // The Romanian rule is a sentence: it goes under the field, where it has room. As the label it
+                // wrapped inside the outline, and the dialog was laid out again without end.
                 OutlinedSecureTextField(
-                    state = pin, label = { Text(stringResource(R.string.pin_hint)) },
+                    state = pin, label = { Text(stringResource(if (romanian) R.string.ro_pin_title else R.string.pin_hint)) },
+                    supportingText = if (romanian) ({ Text(stringResource(R.string.ro_pin_format)) }) else null,
                     inputTransformation = digits, textObfuscationMode = TextObfuscationMode.Hidden,
-                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.NumberPassword),
+                    keyboardOptions = keyboard,
                     modifier = Modifier.testTag("saved_card_pin"),
                 )
                 if (replacing) {
@@ -433,7 +451,7 @@ private fun SavePinDialog(replacing: Boolean, onDismiss: () -> Unit, onSave: (Ch
                         state = repeated, label = { Text(stringResource(R.string.pin_new_repeat)) }, isError = mismatch,
                         supportingText = if (mismatch) ({ Text(stringResource(R.string.pin_change_mismatch)) }) else null,
                         inputTransformation = digits, textObfuscationMode = TextObfuscationMode.Hidden,
-                        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.NumberPassword),
+                        keyboardOptions = keyboard,
                         modifier = Modifier.testTag("saved_card_pin_repeat"),
                     )
                 }
@@ -445,7 +463,7 @@ private fun SavePinDialog(replacing: Boolean, onDismiss: () -> Unit, onSave: (Ch
                 pin.edit { replace(0, length, "") }
                 repeated.edit { replace(0, length, "") }
                 onSave(chars)
-            }, enabled = pin.text.length in 4..8 && (!replacing || same), modifier = Modifier.testTag("saved_card_pin_save")) {
+            }, enabled = pin.text.length in shortest..longest && (!replacing || same), modifier = Modifier.testTag("saved_card_pin_save")) {
                 Text(stringResource(R.string.eidui_save))
             }
         },

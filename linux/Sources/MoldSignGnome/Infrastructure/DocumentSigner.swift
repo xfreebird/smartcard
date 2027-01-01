@@ -7,18 +7,13 @@ protocol SignatureProducing {
                    progress: @escaping (SigningService.Step) -> Void) throws -> Data
 }
 
-/// PAdES-T for PDF, detached XAdES otherwise.
+/// A signature inside the PDF, detached XAdES otherwise. The core signs with the card that is in the reader,
+/// Moldovan or Romanian, and stops with `cardChanged` when it is not the one the person approved. It adds the
+/// timestamp for a Moldovan card (PAdES-T) and none for a Romanian one, for which no timestamp service is asked.
 struct CardSignatureProducer: SignatureProducing {
     let service: SigningService
     func signature(for item: SignItem, pin: String, reader: String, expectedCertificate: SigningService.CertificateSummary,
                    progress: @escaping (SigningService.Step) -> Void) throws -> Data {
-        if item.format == .padesB {
-            guard expectedCertificate.country == .romania, item.stamp == nil else { throw RomanianCEIError.unavailable }
-            progress(.connecting)
-            return try service.signRomanianPDF(Data(contentsOf: item.url), reader: reader,
-                                               expectedCertificate: expectedCertificate.der, pin: pin, reason: item.reason)
-        }
-        guard expectedCertificate.country == .moldova else { throw RomanianCEIError.unavailable }
         if let xades = item.format.xades {
             return try service.signXAdES(files: [item.url], format: xades, type: .detached, pin: pin, reader: reader,
                                          expectedCertificateSHA1: expectedCertificate.sha1Hex,

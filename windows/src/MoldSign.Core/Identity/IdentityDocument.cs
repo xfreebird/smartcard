@@ -95,6 +95,23 @@ public sealed class IdentityDocument
         if (FullBirthDate is not null && !FullBirthDate.EndsWith(BirthDate, StringComparison.Ordinal)) throw Invalid();
     }
 
+    internal static byte[] ReadHandwriting(byte[] dg7)
+    {
+        if (dg7.Length > PortraitLimit) throw Invalid();
+        var group = new Reader(dg7).Only(0x67);
+        if (!group.Element(2).Data.Span.SequenceEqual((ReadOnlySpan<byte>)[1])) throw Invalid();
+        var image = group.Element(0x5F43);
+        if (!group.Data.IsEmpty) throw Invalid();
+        image.ImageSize(0);
+        return image.Data.ToArray();
+    }
+
+    internal static void ValidateHandwriting(byte[] data)
+    {
+        if (data.Length > PortraitLimit) throw Invalid();
+        new Reader(data).ImageSize(0);
+    }
+
     private static IdentityDocumentException Invalid() => new();
 
     private static bool IsDigit(byte b) => b is >= 48 and <= 57;

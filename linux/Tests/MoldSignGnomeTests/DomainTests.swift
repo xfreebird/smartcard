@@ -4,22 +4,101 @@ import MoldSignKit
 @testable import MoldSignGnome
 
 final class DomainTests: GnomeTestCase {
+    // One of the cases scripts/ci/check_cei_tests.py asks the GNOME suite for.
     func testRomanianCEISettingsAndSigningPIN() throws {
+        // Nobody chooses a country: what an earlier version stored is read without failing, ignored and not written again.
         let decoder = JSONDecoder()
-        let legacy = try decoder.decode(AppSettings.self, from: Data("{}".utf8))
-        XCTAssertFalse(legacy.usesRomanianCEI)
-        let disabled = try decoder.decode(AppSettings.self, from: Data(#"{"cardCountry":"RO"}"#.utf8))
-        XCTAssertEqual(disabled.cardCountry, "MD")
-        let settings = try decoder.decode(AppSettings.self, from: Data(#"{"romanianIDEnabled":true,"cardCountry":"RO"}"#.utf8))
-        XCTAssertTrue(settings.usesRomanianCEI)
-        XCTAssertEqual(try decoder.decode(AppSettings.self, from: JSONEncoder().encode(settings)), settings)
-        let request = PinRequest(holder: "Example", purpose: "contract.pdf", attemptsLeft: nil,
-                                 canRemember: false, vaultProblem: nil, tokenPIN: .romanianSigning)
-        XCTAssertTrue(request.accepts("012345"))
-        XCTAssertFalse(request.accepts("1234"))
-        XCTAssertFalse(request.accepts("1234567"))
-        XCTAssertFalse(request.accepts("12345A"))
-        XCTAssertFalse(PinRequest.TokenPIN.romanianSigning.supportsSavedPIN)
+        let old = Data(#"{"romanianIDEnabled":true,"cardCountry":"RO","bridgeEnabled":false,"theme":"dark"}"#.utf8)
+        let settings = try decoder.decode(AppSettings.self, from: old)
+        XCTAssertFalse(settings.bridgeEnabled)
+        XCTAssertEqual(settings.theme, "dark")
+        let written = String(decoding: try JSONEncoder().encode(settings), as: UTF8.self)
+        XCTAssertFalse(written.contains("romanianIDEnabled"))
+        XCTAssertFalse(written.contains("cardCountry"))
+        XCTAssertEqual(try decoder.decode(AppSettings.self, from: Data(written.utf8)), settings)
+        XCTAssertEqual(try decoder.decode(AppSettings.self, from: Data(#"{"cardCountry":7}"#.utf8)),
+                       try decoder.decode(AppSettings.self, from: Data("{}".utf8)), "An old key is not even looked at")
+
+        // The same sheet for both cards. A Romanian card takes its signing PIN, which can be saved: six digits
+        // as issued, 6 to 12 characters with letters and signs once the holder changed it.
+        let romanian = PinRequest(holder: "Example", purpose: "contract.pdf", attemptsLeft: nil,
+                                  canRemember: true, vaultProblem: nil, country: .romania)
+        XCTAssertNil(romanian.tokenPIN)
+        XCTAssertTrue(romanian.canRemember)
+        for accepted in ["012345", "1234567", "12345A", "Ab-12345", "Semn#2027 ok", "123456789012"] {
+            XCTAssertTrue(romanian.accepts(accepted), accepted)
+        }
+        // Five characters and thirteen are outside the card's limits; a letter the card has no byte for is not sent.
+        for refused in ["1234", "12345", "Ab-12", "1234567890123", "Semn#2027 ok!", "１２３４５６", "parolă", "12345\n6", ""] {
+            XCTAssertFalse(romanian.accepts(refused), refused)
+        }
+        let moldovan = PinRequest(holder: "Example", purpose: "contract.pdf", attemptsLeft: nil, canRemember: true, vaultProblem: nil)
+        XCTAssertEqual(moldovan.country, .moldova)
+        for accepted in ["1234", "012345", "12345678"] { XCTAssertTrue(moldovan.accepts(accepted), accepted) }
+        for refused in ["123", "123456789", "12345A"] { XCTAssertFalse(moldovan.accepts(refused), refused) }
+        XCTAssertNil(PinRequest.TokenPIN(Fixtures.romanianCertificate()), "A Romanian card is an identity card, not a token")
+    }
+
+    func testARomanianCardGetsEveryFormatItCanSign() {
+        let pdf = URL(fileURLWithPath: "/tmp/contract.pdf"), other = URL(fileURLWithPath: "/tmp/notes.txt")
+        XCTAssertEqual(SignFormat.choices(for: pdf), [.padesT, .xadesBES, .xadesT, .xadesC])
+        XCTAssertEqual(SignFormat.choices(for: other), [.xadesBES, .xadesT, .xadesC])
+        // A Romanian signature carries no timestamp: the two levels that need the timestamp service are not offered.
+        XCTAssertEqual(SignFormat.choices(for: pdf, country: .romania), [.padesT, .xadesBES])
+        XCTAssertEqual(SignFormat.choices(for: other, country: .romania), [.xadesBES])
+        // What the card cannot sign becomes the nearest thing it can; nothing else moves.
+        XCTAssertEqual(SignFormat.xadesT.adjusted(for: .romania), .xadesBES)
+        XCTAssertEqual(SignFormat.xadesC.adjusted(for: .romania), .xadesBES)
+        XCTAssertEqual(SignFormat.padesT.adjusted(for: .romania), .padesT)
+        XCTAssertEqual(SignFormat.xadesBES.adjusted(for: .romania), .xadesBES)
+        for format in SignFormat.allCases {
+            XCTAssertEqual(format.adjusted(for: .moldova), format)
+            XCTAssertTrue(SignFormat.choices(for: pdf, country: .romania).contains(format.adjusted(for: .romania)))
+        }
+        // A PDF gets the signature inside it, whichever card signs. Another file gets the plain XAdES from a
+        // Romanian card and the one with a timestamp from a Moldovan card.
+        XCTAssertEqual(SignFormat.automatic(for: pdf), .padesT)
+        XCTAssertEqual(SignFormat.automatic(for: pdf, country: .romania), .padesT)
+        XCTAssertEqual(SignFormat.automatic(for: other), .xadesT)
+        XCTAssertEqual(SignFormat.automatic(for: other, country: .romania), .xadesBES)
+        XCTAssertEqual(SignItem(url: other).format, .xadesT)
+        XCTAssertEqual(SignItem(url: other, country: .romania).format, .xadesBES)
+        XCTAssertEqual(SignItem(url: pdf, country: .romania).format, .padesT)
+    }
+
+    func testARomanianCardsStepsNameNoTimestamp() {
+        XCTAssertEqual(UIStep.shown(for: .moldova), UIStep.allCases)
+        XCTAssertEqual(UIStep.shown(for: .romania), [.card, .pin, .signature, .save])
+        XCTAssertFalse(UIStep.shown(for: .romania).map(\.label).contains(L10n.text(.ui_timestamp)))
+    }
+
+    func testASavedRomanianCardIsASavedCardLikeAnyOther() throws {
+        let md = String(repeating: "a", count: 40), ro = String(repeating: "b", count: 40)
+        var index = SavedCardIndex()
+        index.register(md, pin: true)
+        index.register(ro, pin: true, romanian: true)
+        XCTAssertEqual(index.cards.map(\.isRomanian), [false, true])
+        XCTAssertEqual(index.cards.map(\.pin), [true, true])
+        // Both are pages of the wallet while they are away: no setting hides the Romanian one.
+        let wallet = SigningWallet(readers: [], active: nil, directory: index)
+        XCTAssertEqual(wallet.pages, [.saved(md), .saved(ro)])
+        // Nothing turns a card back, and a Moldovan card is not made Romanian by a deletion.
+        index.register(ro, pin: false)
+        index.setCei(md, part: .details, saved: false)
+        XCTAssertEqual(index.cards.map(\.isRomanian), [false, true])
+        // The copies of its photo and handwritten signature come and go; the card stays.
+        index.setCei(ro, part: .signature, saved: true)
+        XCTAssertEqual(index.cards[1].cei, Set(["signature"]))
+        XCTAssertTrue(index.cards[1].preview)
+        index.setCei(ro, part: .signature, saved: false)
+        XCTAssertEqual(index.cards.map(\.id), [md, ro])
+        XCTAssertEqual(index.cards[1].cei, Set<String>())
+        XCTAssertFalse(index.cards[1].preview)
+        // A card first seen through a saved copy is Romanian too, and the index survives a round trip.
+        let other = String(repeating: "c", count: 40)
+        index.setCei(other, part: .details, saved: true)
+        XCTAssertTrue(index.cards[2].isRomanian)
+        XCTAssertEqual(try JSONDecoder().decode(SavedCardIndex.self, from: JSONEncoder().encode(index)), index)
     }
     override func setUp() { L10n.language = "en" }
     override func tearDown() { L10n.language = nil }

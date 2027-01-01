@@ -27,6 +27,12 @@ public sealed class SavedCards(string folder, IPinVault pins, Func<byte[], byte[
 {
     private const string CertificateExtension = ".cer";
     private const string DetailsExtension = ".details";
+    /// <summary>
+    /// A Romanian identity card's copy of the photo and details, and of the handwritten signature on it: files of
+    /// their own beside the card's certificate, so a copy of one country's card never stands in for the other's.
+    /// </summary>
+    private const string RomanianDetailsExtension = ".cei-details";
+    private const string InkExtension = ".cei-ink";
     private const int MaximumCertificate = 16 * 1024;
     /// <summary>The largest copy the core writes is a little over 256 KB; sealing adds a header.</summary>
     public const int MaximumDetails = 512 * 1024;
@@ -52,7 +58,7 @@ public sealed class SavedCards(string folder, IPinVault pins, Func<byte[], byte[
     public IReadOnlyList<SavedCard> List()
     {
         var savedPins = new HashSet<string>(pins.SavedCards().Where(id => TokenPinIdentity.Parse(id) is null), StringComparer.OrdinalIgnoreCase);
-        var details = new HashSet<string>(Files(DetailsExtension), StringComparer.OrdinalIgnoreCase);
+        var details = new HashSet<string>(Files(DetailsExtension).Concat(Files(RomanianDetailsExtension)), StringComparer.OrdinalIgnoreCase);
         var ids = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
         var cards = new List<SavedCard>();
         foreach (var id in Files(CertificateExtension).Concat(savedPins).Concat(details))
@@ -95,12 +101,26 @@ public sealed class SavedCards(string folder, IPinVault pins, Func<byte[], byte[
         return Write(id, CertificateExtension, certificateDer) ? id : null;
     }
 
-    public bool HasDetails(string id) => PathOf(id, DetailsExtension) is { } path && File.Exists(path);
+    public bool HasDetails(string id) => Exists(id, DetailsExtension) || Exists(id, RomanianDetailsExtension);
+
+    private bool Exists(string id, string extension) => PathOf(id, extension) is { } path && File.Exists(path);
+
+    /// <summary>The certificate of a Romanian identity card: its key says so (spec/country-profiles.md).</summary>
+    private static bool IsRomanian(byte[] certificateDer)
+    {
+        try { return CertificateSummary.FromDer(certificateDer).IsRomanianCEI; }
+        catch (Exception error) when (error is CryptographicException or CardException or FormatException) { return false; }
+    }
+
+    private string DetailsFile(string id) =>
+        Certificate(id) is { } der && IsRomanian(der) ? RomanianDetailsExtension : DetailsExtension;
 
     // A local read checked the exact certificate on the same connection. Older copies may
     // omit optional DG11. If a personal number is present, it must name the certificate holder.
+    // A Romanian card's copy is a Romanian document, and the Moldovan rules prove nothing for it.
     internal static bool MatchesLocalHolder(IdentityDocument document, byte[] certificate) =>
-        document.PersonalNumber is null ? document.IssuingState == "MDA" : document.MatchesSigningCertificate(certificate);
+        IsRomanian(certificate) ? document.IssuingState == "ROU"
+        : document.PersonalNumber is null ? document.IssuingState == "MDA" : document.MatchesSigningCertificate(certificate);
 
     /// <summary>Opens a confirmed local copy for this card and clears the plaintext buffer, even on failure.</summary>
     public static IdentityDocument? DecodeDetails(byte[]? bytes, byte[] certificate)
@@ -120,19 +140,41 @@ public sealed class SavedCards(string folder, IPinVault pins, Func<byte[], byte[
     {
         ArgumentNullException.ThrowIfNull(copy);
         if (copy.Length is 0 or > MaximumDetails || RememberedId(certificateDer) is not { } id) return false;
-        try { return Write(id, DetailsExtension, protect(copy)); }
+        try { return Write(id, IsRomanian(certificateDer) ? RomanianDetailsExtension : DetailsExtension, protect(copy)); }
         catch (Exception error) when (IsSealing(error)) { return false; }
     }
 
     /// <summary>The opened copy, or null when there is none or it cannot be opened by this user of this computer.</summary>
     public byte[]? LoadDetails(string id)
     {
-        if (Read(id, DetailsExtension, MaximumDetails + 4096) is not { } sealedCopy) return null;
+        if (Read(id, DetailsFile(id), MaximumDetails + 4096) is not { } sealedCopy) return null;
         try { return unprotect(sealedCopy); }
         catch (Exception error) when (IsSealing(error)) { return null; }
     }
 
-    public bool DeleteDetails(string id) => Remove(id, DetailsExtension);
+    public bool DeleteDetails(string id) => Remove(id, DetailsExtension) & Remove(id, RomanianDetailsExtension);
+
+    /// <summary>A sealed copy of the handwritten signature from a Romanian identity card is kept for this card.</summary>
+    public bool HasInk(string id) => Exists(id, InkExtension);
+
+    /// <summary>Seals and keeps the copy the core made for this Romanian card's certificate; the last one stays if that fails.</summary>
+    public bool SaveInk(byte[] certificateDer, byte[] copy)
+    {
+        ArgumentNullException.ThrowIfNull(copy);
+        if (copy.Length is 0 or > MaximumDetails || !IsRomanian(certificateDer) || RememberedId(certificateDer) is not { } id) return false;
+        try { return Write(id, InkExtension, protect(copy)); }
+        catch (Exception error) when (IsSealing(error)) { return false; }
+    }
+
+    /// <summary>The opened copy, or null; the core checks that it belongs to the certificate.</summary>
+    public byte[]? LoadInk(string id)
+    {
+        if (Read(id, InkExtension, MaximumDetails + 4096) is not { } sealedCopy) return null;
+        try { return unprotect(sealedCopy); }
+        catch (Exception error) when (IsSealing(error)) { return null; }
+    }
+
+    public bool DeleteInk(string id) => Remove(id, InkExtension);
 
     /// <summary>Deletes one card's PIN and nothing else. False when it is still there.</summary>
     public bool DeletePin(string id)
@@ -155,7 +197,7 @@ public sealed class SavedCards(string folder, IPinVault pins, Func<byte[], byte[
     {
         // Try both stores even if the first one is unavailable. Keep the certificate for a retry.
         var pinRemoved = DeletePin(id);
-        var detailsRemoved = DeleteDetails(id);
+        var detailsRemoved = DeleteDetails(id) & DeleteInk(id);
         return pinRemoved && detailsRemoved && Remove(id, CertificateExtension);
     }
 

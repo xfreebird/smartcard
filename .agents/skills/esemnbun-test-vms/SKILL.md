@@ -219,4 +219,5 @@ fresh `efivars.fd`, `INSTALL=1 run.sh` — about 35 minutes unattended to the de
   desktop session (scheduled task, `-LogonType Interactive`): over plain SSH the PFX import fails "Access denied".
 - `dotnet test` on a busy VM: the x64 runtime under ARM64 emulation can stall a thread-pool task for more than ten
   seconds; phone-signer tests that are not about time use `TestTimeouts.Patient`. For the whole suite copy
-  `swift/MoldSignKit/Sources/MoldSignKit/Resources` too (the PDF stamp font is embedded from there).
+  `swift/MoldSignKit/Sources/MoldSignKit/Resources` too, the whole folder (the PDF stamp font and the two
+  `RO-CEI-*.der` authorities are embedded from there; without the latter 13 `RomanianCEITests` fail at start).

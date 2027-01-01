@@ -310,13 +310,17 @@ public static class Validator
                     var valid = rsa is not null &&
                         signatureAlgorithmMatches &&
                         rsa.VerifyData(SigningAsn.Retag(info[3].Encoded, 0x31), info[5].Value, hashName, RSASignaturePadding.Pkcs1);
+                    var trusted = Trusted(certificate, cms.Certificates);
 #if !LEGACY
-                    if (signatureAlgorithm == "1.2.840.10045.4.3.3" && hashName == HashAlgorithmName.SHA384)
+                    if (signatureAlgorithm == RomanianTrust.EcdsaSha384Oid && hashName == HashAlgorithmName.SHA384)
                     {
                         using var key = certificate.GetECDsaPublicKey();
-                        valid = key?.ExportParameters(false).Curve.Oid.Value == "1.3.132.0.34" &&
+                        valid = key is not null && RomanianCEIProfile.Issued(certificate) &&
                             key.VerifyData(SigningAsn.Retag(info[3].Encoded, 0x31), info[5].Value,
                                 HashAlgorithmName.SHA384, DSASignatureFormat.Rfc3279DerSequence);
+                        // A Romanian signer is the CEI authorities' only: the two bundled ones, never a certificate
+                        // the document brings and never the Moldovan chain.
+                        trusted = RomanianTrust.IsTrusted(certificate.RawData);
                     }
 #endif
                     string? timestampTime = null;
@@ -337,7 +341,7 @@ public static class Validator
                     {
                         Kind = "PAdES", Name = name, Signer = certificate.GetNameInfo(X509NameType.SimpleName, false), CertificateDetails = DescribeCertificate(certificate),
                         CertificateNotBefore = certificate.NotBefore.ToUniversalTime(), CertificateNotAfter = certificate.NotAfter.ToUniversalTime(),
-                        ContentIntact = intact, SignatureValid = valid, ChainTrusted = Trusted(certificate, cms.Certificates),
+                        ContentIntact = intact, SignatureValid = valid, ChainTrusted = trusted,
                         SigningTime = attrs.TryGetValue("1.2.840.113549.1.9.5", out var signingTime) ? signingTime.Time().ToString("O", CultureInfo.InvariantCulture) : "",
                         TimestampTime = timestampTime, TimestampImprintValid = timestampValid,
                         Level = timestampValid.HasValue ? "PAdES-B-T" : "PAdES-B-B", Notes = OfflineLimits,
@@ -385,6 +389,9 @@ public static class Validator
                 var signatureHash = signatureAlgorithm switch
                 {
                     XadesXml.RsaSha256 => HashAlgorithmName.SHA256, XadesXml.RsaSha1 => HashAlgorithmName.SHA1,
+#if !LEGACY
+                    XadesXml.EcdsaSha384 => HashAlgorithmName.SHA384,
+#endif
                     _ => throw new FormatException("Unsupported XML signature algorithm"),
                 };
                 var intact = true;
@@ -455,10 +462,26 @@ public static class Validator
                 intact &= CryptographicOperations.FixedTimeEquals(
                     XadesXml.Hash(cert.RawData, XadesXml.Child(certificateDigest, "DigestMethod").GetAttribute("Algorithm")),
                     Convert.FromBase64String(XadesXml.Child(certificateDigest, "DigestValue").InnerText));
-                using var rsa = cert.GetRSAPublicKey();
-                var valid = rsa is not null && rsa.VerifyData(
-                    XadesXml.Canonical(info, canonicalization.EndsWith("#WithComments", StringComparison.Ordinal)),
-                    Convert.FromBase64String(value.InnerText), signatureHash, RSASignaturePadding.Pkcs1);
+                var signedInfoBytes = XadesXml.Canonical(info, canonicalization.EndsWith("#WithComments", StringComparison.Ordinal));
+                var signatureBytes = Convert.FromBase64String(value.InnerText);
+                bool valid, trusted;
+#if !LEGACY
+                if (signatureAlgorithm == XadesXml.EcdsaSha384)
+                {
+                    // The Romanian identity card: r and s side by side, 48 bytes each, under a P-384 key. Its
+                    // signer is trusted from the two bundled CEI authorities only.
+                    using var key = cert.GetECDsaPublicKey();
+                    valid = signatureBytes.Length == 96 && key is not null && RomanianCEIProfile.Issued(cert) &&
+                        key.VerifyData(signedInfoBytes, signatureBytes, HashAlgorithmName.SHA384, DSASignatureFormat.IeeeP1363FixedFieldConcatenation);
+                    trusted = RomanianTrust.IsTrusted(cert.RawData);
+                }
+                else
+#endif
+                {
+                    using var rsa = cert.GetRSAPublicKey();
+                    valid = rsa is not null && rsa.VerifyData(signedInfoBytes, signatureBytes, signatureHash, RSASignaturePadding.Pkcs1);
+                    trusted = Trusted(cert, new X509Certificate2Collection());
+                }
                 var unsigned = qualifying.GetElementsByTagName("UnsignedSignatureProperties", XadesXml.Xades).OfType<XmlElement>().SingleOrDefault();
                 var timestamps = unsigned?.GetElementsByTagName("SignatureTimeStamp", XadesXml.Xades).OfType<XmlElement>().ToArray() ?? [];
                 bool? timestampValid = null;
@@ -480,7 +503,7 @@ public static class Validator
                 {
                     Kind = "XAdES", Name = name, Signer = cert.GetNameInfo(X509NameType.SimpleName, false), CertificateDetails = DescribeCertificate(cert),
                     MissingDetachedReferences = missing,
-                    ContentIntact = intact, SignatureValid = valid, ChainTrusted = Trusted(cert, new X509Certificate2Collection()),
+                    ContentIntact = intact, SignatureValid = valid, ChainTrusted = trusted,
                     SigningTime = XadesXml.Child(signedSignature, "SigningTime", XadesXml.Xades).InnerText,
                     TimestampTime = timestampTime, TimestampImprintValid = timestampValid,
                     Level = complete && timestamps.Length > 0 ? "XAdES-C" : timestamps.Length > 0 ? "XAdES-T" : "XAdES-BES",

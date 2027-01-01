@@ -62,7 +62,7 @@ internal static partial class CardPortrait
         }
     }
 
-    private static async Task<InMemoryRandomAccessStream> StreamAsync(byte[] bytes)
+    internal static async Task<InMemoryRandomAccessStream> StreamAsync(byte[] bytes)
     {
         var stream = new InMemoryRandomAccessStream();
         using var writer = new DataWriter(stream.GetOutputStreamAt(0));

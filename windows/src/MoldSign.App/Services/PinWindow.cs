@@ -55,6 +55,9 @@ internal sealed partial class PinWindow : Window
             }
             _box.FontSize = 22;
         }
+        // A Romanian signing PIN is six digits as issued and may hold letters and signs once its holder changed
+        // it: the window looks as it always did, and a touch keyboard offers every character.
+        else if (_romanian) _box.InputScope = new InputScope { Names = { new InputScopeName(InputScopeNameValue.Password) } };
         _root.RequestedTheme = appearance ?? (App.Current.Services.Settings.Theme switch
         {
             "light" => ElementTheme.Light,
@@ -118,10 +121,10 @@ internal sealed partial class PinWindow : Window
             HorizontalScrollBarVisibility = ScrollBarVisibility.Disabled, Content = documentDetails,
         });
 
-        // Printable token PINs can be pasted exactly; validation never trims or truncates them.
-        _box.Paste += (_, e) => e.Handled = tokenFamily is not
+        // Printable PINs (a token's, a Romanian card's) can be pasted exactly; validation never trims or truncates them.
+        _box.Paste += (_, e) => e.Handled = !_romanian && tokenFamily is not
             (TokenFamily.EPass2003 or TokenFamily.SafeNetJava or TokenFamily.CryptoMate64);
-        var canRemember = !_romanian && tokenFamily is (null or TokenFamily.EPass2003 or TokenFamily.IdPrime or TokenFamily.SafeNetJava or TokenFamily.CryptoMate64);
+        var canRemember = tokenFamily is (null or TokenFamily.EPass2003 or TokenFamily.IdPrime or TokenFamily.SafeNetJava or TokenFamily.CryptoMate64);
         _remember.IsChecked = canRemember && remember;
 
         var form = new StackPanel { Spacing = 10 };
@@ -163,7 +166,7 @@ internal sealed partial class PinWindow : Window
         form.Children.Add(entry);
         var formatError = new TextBlock
         {
-            Text = Loc.Get(_romanian ? "ro_signing_pin" : "Pin_FormatError"), TextWrapping = TextWrapping.Wrap,
+            Text = Loc.Get("Pin_FormatError"), TextWrapping = TextWrapping.Wrap,
             Foreground = WindowHelpers.ThemeBrush("DangerBrush"), Visibility = Visibility.Collapsed,
         };
         Microsoft.UI.Xaml.Automation.AutomationProperties.SetAutomationId(formatError, "PinFormatError");
@@ -269,7 +272,9 @@ internal sealed partial class PinWindow : Window
         TokenFamily.SafeNetJava => TokenRecognizer.IsValidSafeNetClientPin(_box.Password),
         TokenFamily.IdPrime => TokenRecognizer.IsValidIDPrimePin(_box.Password),
         TokenFamily.EPass2003 => TokenRecognizer.IsValidEPass2003Pin(_box.Password),
-        null => (_romanian ? _box.Password.Length == 6 : _box.Password.Length is >= 4 and <= 8) && _box.Password.All(char.IsAsciiDigit),
+        // The core's own rule for the signing PIN of a Romanian card: 6 to 12 characters, letters and signs included.
+        null when _romanian => RomanianCEIProfile.AcceptsSigningPin(_box.Password),
+        null => _box.Password.Length is >= 4 and <= 8 && _box.Password.All(char.IsAsciiDigit),
         _ => false,
     };
 

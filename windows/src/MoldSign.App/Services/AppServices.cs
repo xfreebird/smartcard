@@ -66,7 +66,7 @@ public sealed partial class AppServices : IAsyncDisposable
         Func<string?, ICardTransport> transport = IsDemo
             ? _ => throw new InvalidOperationException("Demo mode never opens a card transport.")
             : dependencies.Transport ?? (reader => WinSCardTransport.Connect(new WinSCardOptions { ReaderName = reader }));
-        Signing = new SigningService(transport) { RomanianCEIEnabled = !IsDemo && Settings.UsesRomanianCEI };
+        Signing = new SigningService(transport);
         ApplyTokenSettings();
         FileProtection = dependencies.FileProtection ?? new PasswordFileProcessor();
         _documentSigner = IsDemo ? _demo! : dependencies.Documents ?? Signing;
@@ -194,8 +194,10 @@ public sealed partial class AppServices : IAsyncDisposable
     public bool IsOperationActive => State.IsBusy || Volatile.Read(ref _activeOperations) > 0;
     public IReadOnlyList<string> DemoDocuments => _demo?.Documents ?? [];
     public bool IsDemoDocument(string path) => _demo?.Owns(path) == true;
+    // The bridge serves the Moldovan cards in the readers whatever else is inserted. A Romanian identity card is
+    // never listed to a page (spec/country-profiles.md); BridgeHost leaves one out too, whoever hands it over.
     private void OnWalletChanged(object? sender, EventArgs args) =>
-        Volatile.Write(ref _bridgeCards, Signing.RomanianCEIEnabled ? [] : State.BridgeCards);
+        Volatile.Write(ref _bridgeCards, State.BridgeCards.Where(card => !card.Certificate.IsRomanianCEI).ToArray());
     public ConsentCoordinator Consent { get; }
     public SigningService Signing { get; }
     public IPasswordFileProcessor FileProtection { get; }
@@ -211,7 +213,7 @@ public sealed partial class AppServices : IAsyncDisposable
     /// <summary>The Sign page's choice. Bluetooth is used only while "Phone" is chosen or a connection code is on screen.</summary>
     public void SetSigningSource(bool phone, bool remember = true)
     {
-        phone &= !IsDemo && !Signing.RomanianCEIEnabled;
+        phone &= !IsDemo;
         UsePhone = phone;
         ApplyPhoneWanted();
         UpdateSourceStatus();
@@ -350,29 +352,13 @@ public sealed partial class AppServices : IAsyncDisposable
     private void OnNetworkChanged(object? sender, EventArgs e) =>
         _ui.TryEnqueue(() => { if (!_disposed) _ = CheckBridgeNameAsync(); });
 
-    public Task SetBridgeEnabledAsync(bool enabled) =>
-        BrowserConnection.SetEnabledAsync(enabled && !Signing.RomanianCEIEnabled);
+    public Task SetBridgeEnabledAsync(bool enabled) => BrowserConnection.SetEnabledAsync(enabled);
     public Task ImportBridgeIdentityAsync(string source) => BrowserConnection.ImportIdentityAsync(source);
 
     // MARK: - Cards
 
     /// <summary>Wallet click / arrow keys: the card the next signature uses.</summary>
     public void SelectCard(string reader) => State.Select(reader);
-
-    public async Task SetCardCountryAsync(bool enabled, string country)
-    {
-        if (IsDemo || !IsIdle() || country is not ("MD" or "RO")) return;
-        Settings.RomanianIdEnabled = enabled;
-        Settings.CardCountry = enabled ? country : "MD";
-        Settings.Save();
-        if (Signing.RomanianCEIEnabled == Settings.UsesRomanianCEI) return;
-        Signing.RomanianCEIEnabled = Settings.UsesRomanianCEI;
-        Consent.LastRemainingAttempts = null;
-        SetSigningSource(Settings.SignWithPhone, remember: false);
-        OnWalletChanged(this, EventArgs.Empty);
-        RereadCards();
-        await SetBridgeEnabledAsync(Settings.BridgeEnabled);
-    }
 
     /// <summary>Stable native support and installed clients keep independent saved permissions.</summary>
     private void ApplyTokenSettings()
@@ -477,7 +463,7 @@ public sealed partial class AppServices : IAsyncDisposable
                 // Sample cards start with the same photo visible as an unlocked saved card.
                 if (IsDemo) await OpenDemoDetailsAsync(certificate);
                 // A PIN saved by a version that kept no certificate: from now on Settings names its card.
-                if (!IsDemo && !certificate.IsRomanianCEI && !certificate.IsUsbToken && Pins.Contains(certificate.Sha1)) Cards.Remember(certificate.Der);
+                if (!IsDemo && !certificate.IsUsbToken && Pins.Contains(certificate.Sha1)) Cards.Remember(certificate.Der);
             }
             if (result.Busy) State.SetBusy(true);
         }
@@ -510,7 +496,8 @@ public sealed partial class AppServices : IAsyncDisposable
     public async Task<PinChangeOutcome> ChangeCardPinAsync(CardPinChangeTarget target, string current, string replacement,
                                                           Action<PinChangeStep> progress)
     {
-        if (_disposed || UsePhone || IsOperationActive || Signing.RomanianCEIEnabled) return new PinChangeOutcome(PinChangeEnd.Unavailable);
+        // The PINs of a Romanian identity card are not changed here: the card is never asked.
+        if (_disposed || UsePhone || IsOperationActive || target.Certificate.IsRomanianCEI) return new PinChangeOutcome(PinChangeEnd.Unavailable);
         if (!target.Matches(State.SelectedCard, UsePhone, IsDemo))
             return new PinChangeOutcome(PinChangeEnd.Failed, Failure: CardErrorKind.CardChanged);
         var reader = target.Reader;
@@ -560,9 +547,10 @@ public sealed partial class AppServices : IAsyncDisposable
     internal SavedPinReplacement? BeginSavedPinChange(TokenPinIdentity identity) =>
         IsDemo ? SavedPinReplacement.Fictional(SavedPinReplacement.KindOf(identity)) : Consent.BeginReplacement(identity, IsIdle);
 
-    /// <summary>The same for an ID card, by its certificate's SHA-1.</summary>
-    internal SavedPinReplacement? BeginSavedPinChange(string certificateSha1) =>
-        IsDemo ? SavedPinReplacement.Fictional(SavedPinKind.IdentityCard) : SavedPinReplacement.ForCard(Pins, certificateSha1, IsIdle);
+    /// <summary>The same for an ID card, by its certificate's SHA-1. A Romanian card's form takes its signing PIN.</summary>
+    internal SavedPinReplacement? BeginSavedPinChange(string certificateSha1, bool romanian) =>
+        IsDemo ? SavedPinReplacement.Fictional(romanian ? SavedPinKind.RomanianSigning : SavedPinKind.IdentityCard)
+            : SavedPinReplacement.ForCard(Pins, certificateSha1, IsIdle, romanian);
 
     private bool IsIdle() => !_disposed && !IsOperationActive;
 
@@ -627,9 +615,12 @@ public sealed partial class AppServices : IAsyncDisposable
 
     // MARK: - Signing
 
-    /// <summary>Tray flyout "Semnează…": each file in its default format (PDF → PAdES-T, others → XAdES-T detached).</summary>
+    /// <summary>
+    /// Tray flyout "Semnează…": each file in its default format (PDF → PAdES-T, others → XAdES-T detached). A Romanian
+    /// identity card makes plain XAdES of the others: the batch is adjusted for the card that signs.
+    /// </summary>
     public Task<OperationOutcome> SignFilesAsync(IReadOnlyList<string> paths) =>
-        SignDocumentsAsync([.. paths.Select(p => new DocumentJob(p, Signing.RomanianCEIEnabled ? SignatureFormat.PadesB : SignatureFormats.Default(p)))], XadesPackaging.Detached);
+        SignDocumentsAsync([.. paths.Select(p => new DocumentJob(p, SignatureFormats.Default(p)))], XadesPackaging.Detached);
 
     /// <summary>
     /// Signs with the selected wallet card, each document in its chosen format (a PDF can also get XAdES, written as
@@ -641,8 +632,6 @@ public sealed partial class AppServices : IAsyncDisposable
             return new OperationOutcome(false, Loc.Get("demo_fixture_only"), []);
         var frozenJobs = jobs.ToArray();
         if (frozenJobs.Length == 0) return new OperationOutcome(false, "", []);
-        if (Signing.RomanianCEIEnabled && frozenJobs.Any(job => !SignatureFormats.IsPdf(job.Path) || job.Format != SignatureFormat.PadesB))
-            return new OperationOutcome(false, Loc.Get("ro_pdf_only"), []);
         if (UsePhone) return await SignWithPhoneAsync(frozenJobs, packaging);
         if (State.SelectedReader is not { } reader || State.Certificate is not { } certificate || !State.CanSign)
             return new OperationOutcome(false, State.LightLabel, []);
@@ -663,19 +652,20 @@ public sealed partial class AppServices : IAsyncDisposable
             SetBusy(true);
             await Task.Run(() =>
             {
-                var result = _batches.Sign(frozenJobs.Select(job => new SigningDocumentJob(job.Path, job.Format, job.Stamp)).ToArray(),
+                // Each document as this card signs it: the same batch for every card, adjusted by the card.
+                var result = _batches.Sign(frozenJobs.Select(job => new SigningDocumentJob(job.Path, job.Format, job.Stamp).For(certificate)).ToArray(),
                     reader, certificate.Sha1, packaging, _authorize, (job, signed) =>
                     {
                         outputs.AddRange(signed.OutputFiles);
                         completedInputs.Add(job.Path);
-                        Record(Path.GetFileName(signed.OutputFiles.FirstOrDefault() ?? job.Path), IsDemo ? Loc.Get(OutcomeMessages.SignedActivityKey(demo: true)) : $"{Loc.Get(OutcomeMessages.SignedActivityKey(demo: false))} · {SignatureFormats.Label(job.Format)}",
+                        Record(Path.GetFileName(signed.OutputFiles.FirstOrDefault() ?? job.Path), IsDemo ? Loc.Get(OutcomeMessages.SignedActivityKey(demo: true)) : $"{Loc.Get(OutcomeMessages.SignedActivityKey(demo: false))} · {SignatureFormats.Label(job.Format, certificate.IsRomanianCEI)}",
                             true, signed.OutputFiles.FirstOrDefault(), signedOutput: true);
                     }, failed: (job, error) => failures[job.Path] = DocumentFailureText(error), reason: reason,
                     selectedCertificate: certificate);
                 if (result.Error is { } failure) System.Runtime.ExceptionServices.ExceptionDispatchInfo.Capture(failure).Throw();
             });
             if (!certificate.IsUsbToken) Consent.LastRemainingAttempts = null;
-            if (!IsDemo && outputs.Count > 0 && !certificate.IsRomanianCEI && !certificate.IsUsbToken) Cards.Remember(certificate.Der);
+            if (!IsDemo && outputs.Count > 0 && !certificate.IsUsbToken) Cards.Remember(certificate.Der);
             return Outcome(failures.Count == 0, failures.Count == 0 ? Loc.Format(OutcomeMessages.BatchSignedKey(IsDemo), outputs.Count) : "", failed: false);
         }
         catch (CardException e) when (e.Kind == CardErrorKind.Cancelled)
@@ -744,7 +734,7 @@ public sealed partial class AppServices : IAsyncDisposable
                     new PhoneSignerBatch([.. jobs.Select(job => Path.GetFileName(job.Path))]),
                     stage => _ui.TryEnqueue(() => { if (!_disposed) Phone.Report(stage); }), cancel.Token);
                 var result = new DocumentBatchSigner(signer).Sign(
-                    jobs.Select(job => new SigningDocumentJob(job.Path, job.Format, job.Stamp)).ToArray(), "", certificate.Sha1,
+                    jobs.Select(job => new SigningDocumentJob(job.Path, job.Format, job.Stamp).For(certificate)).ToArray(), "", certificate.Sha1,
                     packaging, _ => ConsentResult.Cancelled, (job, signed) =>
                     {
                         outputs.AddRange(signed.OutputFiles);
@@ -904,14 +894,14 @@ public sealed partial class AppServices : IAsyncDisposable
         {
             case CardErrorKind.WrongPin:
                 // Never auto-retry; drop the stored PIN; show the remaining attempts next time.
-                if (!certificate.IsUsbToken && !certificate.IsRomanianCEI)
+                if (!certificate.IsUsbToken)
                 {
                     Pins.Delete(certificate.Sha1);
                     Consent.LastRemainingAttempts = e.RemainingAttempts;
                 }
                 return e.RemainingAttempts is { } n ? $"{AppState.ErrorText(e.Kind)} {Loc.Format("Pin_Attempts", n)}" : AppState.ErrorText(e.Kind);
             case CardErrorKind.PinBlocked:
-                if (!certificate.IsUsbToken && !certificate.IsRomanianCEI) Pins.Delete(certificate.Sha1);
+                if (!certificate.IsUsbToken) Pins.Delete(certificate.Sha1);
                 State.MarkProblem(reader, e.Kind);
                 break;
             case CardErrorKind.CardNotResponding when certificate.IsUsbToken:
