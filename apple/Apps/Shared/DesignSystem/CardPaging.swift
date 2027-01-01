@@ -59,9 +59,7 @@ extension View {
         if #available(macOS 15, *) {
             self
         } else {
-            background(GeometryReader { geometry in
-                Color.clear.preference(key: CardCenters.self, value: [id: geometry.frame(in: .named(CardCenters.space)).midX])
-            })
+            reportsCardCenter(id)
         }
         #else
         self
@@ -70,6 +68,14 @@ extension View {
 }
 
 #if os(macOS)
+extension View {
+    func reportsCardCenter(_ id: String) -> some View {
+        background(GeometryReader { geometry in
+            Color.clear.preference(key: CardCenters.self, value: [id: geometry.frame(in: .named(CardCenters.space)).midX])
+        })
+    }
+}
+
 private struct CardCenters: PreferenceKey {
     static let space = "cardPaging"
     static let defaultValue: [String: CGFloat] = [:]
@@ -80,8 +86,9 @@ private struct CardCenters: PreferenceKey {
 
 /// macOS 14 has no scroll phases, a trackpad or wheel scroll is not a drag gesture, and `scrollPosition(id:)` kept its
 /// old value after a scroll there. Without this a swipe would show one card while another stays chosen for
-/// signing (MAC-28). Once the row rests, the card in the middle becomes the visible one.
-private struct SettledCard: ViewModifier {
+/// signing (MAC-28). Once the row rests, the card in the middle becomes the visible one. SettledCardTests runs it on
+/// newer systems too.
+struct SettledCard: ViewModifier {
     @Binding var visible: String?
     let interactionChanged: (Bool) -> Void
 

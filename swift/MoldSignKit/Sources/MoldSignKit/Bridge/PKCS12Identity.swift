@@ -141,13 +141,10 @@ enum PKCS12Identity {
         guard CCKeyDerivationPBKDF(CCPBKDFAlgorithm(kCCPBKDF2), password, password.utf8.count, [UInt8](salt), salt.count,
                                    CCPseudoRandomAlgorithm(kCCPRFHmacAlgSHA256), UInt32(iterations),
                                    &key, key.count) == kCCSuccess else { throw Unsupported() }
-        var plain = [UInt8](repeating: 0, count: ciphertext.count + kCCBlockSizeAES128), written = 0
-        // The PKCS#12 file prescribes AES-CBC. Only the app's own file is decrypted, and `read` takes the key only if it
-        // belongs to the certificate.
-        guard CCCrypt(CCOperation(kCCDecrypt), CCAlgorithm(kCCAlgorithmAES), CCOptions(kCCOptionPKCS7Padding), // NOSONAR S5542: file format
-                      key, key.count, [UInt8](iv), [UInt8](ciphertext), ciphertext.count,
-                      &plain, plain.count, &written) == kCCSuccess else { throw Unsupported() }
-        return Data(plain.prefix(written))
+        let padded = try AES(key: Data(key)).cbcDecrypt(ciphertext, iv: iv)
+        guard let padding = padded.last, (1...16).contains(padding), padded.suffix(Int(padding)).allSatisfy({ $0 == padding })
+        else { throw Unsupported() }
+        return Data(padded.dropLast(Int(padding)))
     }
 }
 #endif

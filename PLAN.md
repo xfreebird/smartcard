@@ -3438,4 +3438,6 @@ Screens follow [spec/token-pin-change.md](spec/token-pin-change.md) "App screens
 
 - Branch `feature/macos-14-support`. The app and CLI now target macOS 14; on macOS 15 and later and on iOS the behavior stays the same, except that the card row no longer shows a scroll bar when a mouse is connected.
 - Tested in a new macOS 14.8.7 VM (Tart, `mac14` on the MacBook Air): first and later starts, reopening, `--show-main-window`, opening a document, the bridge over HTTPS from app and CLI with a verified certificate and no keychain prompt, card swipes with synthetic trackpad events, and a look at every section in demo mode. The core and app-policy suites pass, and the Desktop and App Store variants build. The VM has no card reader, so nothing was signed with a card on macOS 14.
+- `SettledCardTests` runs the macOS 14 card row on every macOS version: after a scroll the card in the middle is the chosen one.
+- Owner's request: the Mac UI journeys are paused in CI too, because they take too long (`APPLE_UI_TESTS=false`; the iPhone and iPad ones were paused already). Every app variant still builds, and the unit, screen and integration tests still run. Set `APPLE_UI_TESTS=true` to resume them.
 - macOS 13 and iOS 16 were measured and left out: about 270 and 260 places in some 50 files, mostly `@Observable`.
