@@ -2,13 +2,15 @@ import json
 from pathlib import Path
 import re
 import tempfile
+import tomllib
 import unittest
 import zipfile
 
-from export_integrations import CLIENTS, ENDPOINT, PLACEHOLDER, archive, examples
+from export_integrations import CATALOG, CLIENTS, ENDPOINT, PLACEHOLDER, archive, cli_skill, examples, guides, pack
 
 ROOT = Path(__file__).resolve().parents[2]
 PUBLISHED = ROOT / 'website/static/downloads/esemnbun-agent-integrations.zip'
+CLI_PUBLISHED = ROOT / 'website/static/downloads/esemnbun-cli-skill.zip'
 
 
 def json_blocks(markdown):
@@ -87,40 +89,61 @@ class DesktopClientsTests(unittest.TestCase):
         for doc in batch['documents']:
             self.assertRegex(doc['expected_sha256'], r'^[a-fA-F0-9]{64}$')
 
-    def test_examples_are_loopback_only_and_have_no_executable_or_secret(self):
+    def test_examples_are_loopback_only_and_carry_a_placeholder(self):
         entries = examples()
-        self.assertEqual({key.split('/')[0] for key in entries}, set(CLIENTS))
-        self.assertEqual(len(entries), 10)
-        for name, snippet in entries.items():
+        self.assertEqual(len(entries), 20)
+        self.assertEqual([name.split('/')[0] for name in entries], list(CLIENTS))
+        self.assertEqual(sum(client['preset'] for client in CATALOG['clients']), 10)
+        for client in CATALOG['clients']:
+            name, snippet = client['id'], client['example']
             with self.subTest(client=name):
                 self.assertEqual(snippet.count(ENDPOINT), 1)
                 self.assertEqual(snippet.count(PLACEHOLDER), 1)
-                self.assertNotRegex(snippet, r'command|args|stdio|--pin|unattended|esemnbun-mcp')
-                if name.endswith('.toml'):
-                    self.assertIn('[mcp_servers.esemnbun]', snippet)
-                    self.assertIn('http_headers = { "Authorization"', snippet)
+                self.assertNotRegex(snippet, r'stdio|--pin|unattended|esemnbun-mcp')
+                self.assertTrue(client['source'].startswith('https://'))
+                self.assertLessEqual(set(client['files']), {'macos', 'windows', 'linux'})
+                if client['format'] == 'toml':
+                    self.assertEqual(tomllib.loads(snippet)['mcp_servers']['esemnbun'],
+                                     {'url': ENDPOINT, 'http_headers': {'Authorization': PLACEHOLDER}})
                     continue
-                client = name.split('/')[0]
+                if client['format'] == 'yaml':
+                    self.assertIn(f'    uri: {ENDPOINT}\n', snippet)
+                    self.assertIn(f'      Authorization: "{PLACEHOLDER}"\n', snippet)
+                    continue
                 config = json.loads(snippet)
-                if client == 'opencode':
-                    server = config['mcp']['servers']['esemnbun']
-                    self.assertFalse(server['oauth'])
-                else:
-                    server = config['context_servers' if client == 'zed' else 'mcpServers']['esemnbun']
-                self.assertEqual(server['headers']['Authorization'], PLACEHOLDER)
-                if client == 'copilot':
-                    self.assertEqual(server['tools'], ['*'])
-                key = {'gemini': 'httpUrl', 'antigravity': 'serverUrl'}.get(client, 'url')
+                root = {'zed': 'context_servers', 'visual-studio': 'servers', 'opencode': 'mcp'}.get(name, 'mcpServers')
+                self.assertEqual(list(config), [root])
+                server = (config[root]['servers'] if name == 'opencode' else config[root])['esemnbun']
+                if name == 'claude-desktop':
+                    # It cannot reach this computer over HTTP by itself, so a bridge program joins the two.
+                    self.assertEqual(server['env'], {'AUTH_HEADER': PLACEHOLDER})
+                    self.assertIn(ENDPOINT, server['args'])
+                    continue
+                self.assertNotIn('command', server)
+                headers = server['requestInit']['headers'] if name == 'visual-studio' else server['headers']
+                self.assertEqual(headers, {'Authorization': PLACEHOLDER})
+                key = {'gemini': 'httpUrl', 'qwen': 'httpUrl', 'antigravity': 'serverUrl'}.get(name, 'url')
                 self.assertEqual(server[key], ENDPOINT)
+                if name in ('copilot', 'vscode'):
+                    self.assertEqual(server['tools'], ['*'])
+                # get_job waits up to 15 seconds.
+                self.assertGreaterEqual(server.get('timeout', 60000), 30000)
 
     def test_export_and_published_zip_have_only_current_examples_and_guides(self):
-        expected = examples()
-        for name in ('README.md', 'skills/esemnbun-documents/SKILL.md'):
-            expected[name] = (ROOT / 'distribution/agents' / name).read_text(encoding='utf-8')
+        cases = ((PUBLISHED, {**examples(), **guides()}), (CLI_PUBLISHED, cli_skill()))
         with tempfile.TemporaryDirectory() as directory:
-            generated = Path(directory) / 'integrations.zip'
-            archive(generated)
-            for path in (generated, PUBLISHED):
-                with self.subTest(path=path), zipfile.ZipFile(path) as bundle:
-                    self.assertEqual(bundle.namelist(), sorted(expected))
-                    self.assertEqual({name: bundle.read(name).decode() for name in bundle.namelist()}, expected)
+            for published, expected in cases:
+                generated = Path(directory) / published.name
+                pack(generated, expected)
+                for path in (generated, published):
+                    with self.subTest(path=path), zipfile.ZipFile(path) as bundle:
+                        self.assertEqual(bundle.namelist(), sorted(expected))
+                        self.assertEqual({name: bundle.read(name).decode() for name in bundle.namelist()}, expected)
+                        for item in bundle.infolist():
+                            self.assertEqual(bool(item.external_attr >> 16 & 0o100), item.filename.endswith('.sh'))
+            archive(Path(directory) / 'all.zip')
+            self.assertEqual((Path(directory) / 'all.zip').read_bytes(), (Path(directory) / PUBLISHED.name).read_bytes())
+
+
+if __name__ == '__main__':
+    unittest.main()

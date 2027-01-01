@@ -118,6 +118,8 @@ Deschide eSemnBun pe acest computer. În **Preferințe → General → Automatiz
 
 [Configurează un client](../integrations/mcp-agents.md) și verifică mai întâi un PDF de probă. La semnare verifică documentul, paginile și ștampila în aplicația desktop. Păstrează în secret tokenul și PIN-ul.
 
+Un agent care poate rula comenzi poate folosi și CLI-ul. [Skill-ul CLI](https://esemnbun.md/downloads/esemnbun-cli-skill.zip) îi arată cum, iar o fereastră de pe calculator îți cere PIN-ul.
+
 ## Folosește CLI în scripturi
 
 Pentru `sign` și `xades`, adaugă `--signing-certificate` cu cele 64 de cifre hexazecimale SHA-256 din `cert`. Comanda verifică identitatea înainte să ceară PIN-ul. Trimite PIN-ul printr-un canal privat. Nu îl scrie în comandă, istoric sau jurnale.

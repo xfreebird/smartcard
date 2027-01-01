@@ -372,7 +372,7 @@ def tarball(members):
 class SiteRepositoryTests(TempCase):
     def setUp(self):
         super().setUp()
-        copy_into(self.tmp, 'distribution/packages/index.html', 'spec/mcp.md')
+        copy_into(self.tmp, 'distribution/packages/index.html', 'spec/cli.md', 'spec/mcp.md')
         (self.tmp / 'distribution/packages/signing-key.asc').write_text('key')
         (self.tmp / 'website/src/data').mkdir(parents=True)
         self.blobs = {}

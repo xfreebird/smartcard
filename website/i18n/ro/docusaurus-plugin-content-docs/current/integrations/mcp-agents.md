@@ -6,10 +6,17 @@ description: "Configurează serverul MCP local, autorizează un client, verific�
 
 import GuideScreenshot from '@site/src/components/GuideScreenshot';
 import AgentConfigurator from '@site/src/components/AgentConfigurator';
+import ProtocolPlayer from '@site/src/components/ProtocolPlayer';
 
 # Conectează agentul AI
 
-Folosește un client MCP local pe același calculator cu [aplicația eSemnBun](/downloads/). Începe cu un PDF de probă, fără date private. **Nu ai nevoie de CLI sau de un serviciu separat.** Lasă eSemnBun deschis cât timp lucrezi cu agentul.
+Agentul cere, eSemnBun îți arată PDF-ul și doar tu poți aproba. Folosește un client MCP local pe același calculator cu [aplicația eSemnBun](/downloads/). Începe cu un PDF de probă, fără date private. **Nu ai nevoie de CLI sau de un serviciu separat.** Lasă eSemnBun deschis cât timp lucrezi cu agentul.
+
+![Două căi pentru un agent: MCP prin aplicația desktop sau linia de comandă. Pe ambele, tu aprobi și introduci PIN-ul.](/img/developers/mcp-paths-ro.svg)
+
+Urmărește o cerere de la agent până la fișierul semnat:
+
+<ProtocolPlayer name="mcp" />
 
 ## 1. Alege un dosar
 
@@ -25,11 +32,11 @@ Ieși din modul demonstrativ. Alege un dosar dedicat și activează MCP. Orice c
 
 ## 2. Adaugă un client
 
-În eSemnBun alege **Adaugă un client…**. Sunt disponibile configurări pentru Google Antigravity CLI, Claude Code, Cline CLI, Codex, Cursor, Gemini CLI, GitHub Copilot CLI, Kiro, OpenCode, Zed. Alege **Altă aplicație (Streamable HTTP)** pentru o aplicație care acceptă Streamable HTTP și anteturi personalizate. Dă-i un nume distinct ca să recunoști cine solicită semnarea.
+În eSemnBun alege **Adaugă un client…**. Aplicația are configurări gata făcute pentru zece agenți: Google Antigravity CLI, Claude Code, Cline CLI, Codex, Cursor, Gemini CLI, GitHub Copilot CLI, Kiro, OpenCode și Zed. Pentru alți zece găsești mai jos configurația de completat. Alege **Altă aplicație (Streamable HTTP)** pentru o aplicație care acceptă Streamable HTTP și anteturi personalizate. Dă-i un nume distinct ca să recunoști cine solicită semnarea.
 
 <AgentConfigurator />
 
-[Descarcă cele zece exemple de configurare (ZIP)](https://esemnbun.md/downloads/esemnbun-agent-integrations.zip) pentru a compara formatele. Exemplele folosesc o valoare fictivă. Doar aplicația poate genera tokenul tău privat.
+[Descarcă toate cele 20 de exemple și ambele skill-uri (ZIP)](https://esemnbun.md/downloads/esemnbun-agent-integrations.zip) pentru a compara formatele. Exemplele folosesc o valoare fictivă. Doar aplicația poate genera tokenul tău privat.
 
 Alege **Creează și copiază**. Adaugă în configurația privată a clientului doar secțiunea eSemnBun, păstrând celelalte servere. Codex folosește TOML, iar celelalte configurări folosesc JSON. Pentru alt client, introdu adresa `http://127.0.0.1:18481/mcp` și lipește în antetul `Authorization` valoarea copiată, inclusiv prefixul `Bearer`. Reîncarcă aplicația client și verifică lista de instrumente.
 
@@ -129,6 +136,55 @@ Aplicația verifică toate PDF-urile înainte de a deschide o singură fereastr�
 Urmărește cererea prin `get_job` cu același `job_id`. Lista `documents` păstrează ordinea și înlocuiește câmpurile individuale ale fișierului. Fiecare element conține `filename` și `input_sha256`. Pentru fiecare copie salvată, agentul trebuie să verifice `output_filename` și să compare amprenta fișierului de la `output_path` cu `output_sha256` înainte să ți-l ofere. Dacă lipsește o cale, verifică dosarul local.
 
 Chiar dacă cererea pentru mai multe PDF-uri are starea `failed` sau `cancelled`, unele fișiere pot fi deja semnate. Verifică fiecare element din `documents`. Nu retrimite automat cererea.
+
+## Fișierele de configurare pentru 20 de agenți
+
+Agenții scriși cu **aldine** au configurare proprie în eSemnBun. Pe Windows, `~` este dosarul tău `%USERPROFILE%`. Căile au fost verificate în documentația fiecărui producător la 1 ianuarie 2027. Nu au fost încercate în toate versiunile.
+
+| Agent | Fișier de configurare | Alte sisteme | Unde verifici |
+| --- | --- | --- | --- |
+| **Google Antigravity** | `~/.gemini/config/mcp_config.json` | – | `/mcp` |
+| **Claude Code** | `~/.claude.json` | – | `/mcp` |
+| Claude Desktop | `~/Library/Application Support/Claude/claude_desktop_config.json` | Linux: `~/.config/Claude/claude_desktop_config.json`<br/>Windows: `%APPDATA%\Claude\claude_desktop_config.json` | `Settings → Developer` |
+| **Cline** | `~/.cline/data/settings/cline_mcp_settings.json` | – | `cline mcp` |
+| **Codex** | `~/.codex/config.toml` | – | `/mcp` |
+| **Cursor (Grok Build)** | `~/.cursor/mcp.json` | – | `Customize → MCPs` |
+| Devin Desktop (Windsurf) | `~/.config/devin/mcp_config.json` | Windows: `%APPDATA%\devin\mcp_config.json` | `Customize → MCPs` |
+| Factory Droid | `~/.factory/mcp.json` | – | `/mcp` |
+| **Gemini CLI** | `~/.gemini/settings.json` | – | `/mcp reload` |
+| **GitHub Copilot CLI** | `~/.copilot/mcp-config.json` | – | `/mcp reload` |
+| Goose | `~/.config/goose/config.yaml` | Windows: `%APPDATA%\Block\goose\config\config.yaml` | `goose configure` |
+| JetBrains Air | `~/.jetbrains/mcp/mcp.json` | – | `Settings → AI → Air → MCP Servers` |
+| Junie | `~/.junie/mcp/mcp.json` | – | `/mcp` |
+| **Kiro** | `~/.kiro/settings/mcp.json` | – | `/mcp` |
+| **OpenCode** | `~/.config/opencode/opencode.json` | – | `opencode mcp list` |
+| Qwen Code | `~/.qwen/settings.json` | – | `/mcp` |
+| Visual Studio | `%USERPROFILE%\.mcp.json` | – | `Copilot Chat → Agent → Tools` |
+| VS Code with GitHub Copilot | `~/.copilot/mcp-config.json` | – | `MCP: List Servers` |
+| Warp | `~/.warp/.mcp.json` | – | `Settings → Agents → MCP servers` |
+| **Zed** | `~/.config/zed/settings.json` | Windows: `%APPDATA%\Zed\settings.json` | `Settings → AI → MCP Servers` |
+
+- **Dă fiecărui agent propriul token**, chiar dacă doi agenți citesc același fișier. Așa fac VS Code și GitHub Copilot CLI: o singură configurare le ajunge ambelor.
+- **Nu scrie tokenul într-o comandă `mcp add`.** Ar rămâne în istoricul terminalului. Editează fișierul sau ține tokenul într-o variabilă, dacă agentul permite.
+- **Permite cel puțin 30 de secunde pentru un apel.** `get_job` așteaptă până la 15 secunde. O valoare `timeout` de 5 secunde, copiată din alt exemplu, îl întrerupe.
+- **Gemini CLI și Qwen Code** folosesc `httpUrl`. În Qwen Code, `url` înseamnă un tip mai vechi de conexiune.
+- **Unele nume s-au schimbat.** Cursor este acum Grok Build, iar Windsurf este Devin Desktop. Ambele citesc în continuare fișierele vechi. Roo Code și Continue nu mai sunt întreținute, de aceea lipsesc din listă.
+
+## Fără MCP: un skill pentru linia de comandă
+
+Unii agenți lucrează mai bine cu comenzi decât cu instrumente. [Skill-ul eSemnBun pentru linia de comandă (ZIP)](https://esemnbun.md/downloads/esemnbun-cli-skill.zip) îi învață să verifice semnături, să citească un certificat și să pregătească o semnătură cu `esemnbun`. Dezarhivează-l în dosarul de skill-uri al agentului, de exemplu `~/.claude/skills` sau `~/.agents/skills`, și [instalează comanda](/downloads/).
+
+Pentru o semnătură, skill-ul deschide pe calculatorul tău o fereastră cu fișierul, certificatul și numele noului fișier. **Introduci PIN-ul acolo, iar agentul nu îl vede.** Comanda face o singură încercare și nu o repetă niciodată.
+
+| | MCP și aplicația desktop | Skill pentru linia de comandă |
+| --- | --- | --- |
+| Vezi PDF-ul înainte de semnare | Da, și poți muta ștampila | Nu, doar numele și hash-ul |
+| Card, token sau telefon | Toate | Cititor de carduri sau token USB |
+| Mai multe PDF-uri, o singură aprobare | Până la 10 | Câte unul |
+| La ce ajunge agentul | Un dosar ales de tine | Tot ce poate accesa terminalul lui |
+| Semnături XML | Nu | Doar verificare |
+
+Folosește MCP când poți. Un program cu acces la terminal ar putea imita și fereastra de PIN. Introdu PIN-ul doar dacă ai cerut chiar acum o semnătură.
 
 ## Conexiune și acces
 

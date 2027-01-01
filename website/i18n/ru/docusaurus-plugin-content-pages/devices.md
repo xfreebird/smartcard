@@ -1,7 +1,7 @@
 ---
 hide_table_of_contents: true
 title: Считыватели, токены и адаптеры
-description: Проверьте считыватель eID, поддерживаемые встроенные профили ePass2003 и SafeNet IDPrime, экспериментальные клиенты и адаптеры USB-C или Lightning.
+description: "Что работает с eSemnBun в каждой системе: eID, токены ePass2003 и SafeNet, с драйвером производителя и без него, а также адаптеры для телефона."
 ---
 
 import DevicesGuide from '@site/src/components/DevicesGuide';

@@ -5,6 +5,7 @@ import json
 from pathlib import Path
 import subprocess
 from unittest.mock import patch
+from xml.etree import ElementTree
 
 from PIL import Image, ImageDraw
 
@@ -296,9 +297,15 @@ class DeveloperDiagramTests(TempCase):
         with patch.object(Path, 'mkdir'), \
                 patch.object(Path, 'write_text', lambda path, text, encoding=None: written.__setitem__(path.name, text)):
             run('website/scripts/generate-developer-diagrams.py')
-        self.assertEqual(sorted(written), ['architecture.svg', 'card-sequence.svg', 'release-pipeline.svg'])
+        protocols = json.loads((REPO / 'website/src/data/protocols.json').read_text(encoding='utf-8'))
+        self.assertLessEqual({f'seq-{name}.svg' for name in protocols}, set(written))
+        folder = REPO / 'website/static/img/developers'
+        drawn_by_hand = {'nfc-android-sequence.svg', 'nfc-ios-sequence.svg'}
+        self.assertEqual(set(written) | drawn_by_hand, {path.name for path in folder.glob('*.svg')})
         for name, text in written.items():
-            self.assertEqual(text, (REPO / 'website/static/img/developers' / name).read_text(encoding='utf-8'))
+            with self.subTest(name):
+                self.assertEqual(text, (folder / name).read_text(encoding='utf-8'))
+                self.assertGreater(len(ElementTree.fromstring(text).findtext('{http://www.w3.org/2000/svg}desc')), 40)
         self.assertIn('role="img" aria-labelledby="title description"', written['architecture.svg'])
         diagrams = load('website/scripts/generate-developer-diagrams.py')
         self.assertEqual(diagrams.text(1, 2, ['a', 'b<c']).count('<tspan'), 2)

@@ -4,6 +4,8 @@ description: "Conectează un agent AI local la eSemnBun pe macOS, Windows sau Li
 sidebar_label: "MoldSign MCP"
 ---
 
+import ProtocolPlayer from '@site/src/components/ProtocolPlayer';
+
 # Verifică și semnează PDF-uri cu un agent AI
 
 Cât timp **eSemnBun rulează pe calculator**, un agent local poate verifica un PDF sau îți poate propune să îl semnezi. Tu alegi dosarul la care au acces clienții. Aprobi fiecare cerere de semnare în aplicația pentru calculator. eSemnBun este o alternativă independentă la MoldSign, fără afiliere oficială cu STISC.
@@ -29,11 +31,18 @@ Chiar dacă cererea pentru mai multe PDF-uri are starea `failed` sau `cancelled`
 
 **Nu trimite în chat PIN-ul sau datele de pe card.** În eSemnBun alegi cititorul sau telefonul asociat. Agentul nu vede și nu poate alege metoda. Furnizorul agentului poate primi prin client căile locale, numele fișierelor, amprentele, numele semnatarilor, detalii despre certificate și rezultatele verificării.
 
+## Drumul unei cereri
+
+Parcurge pașii sau deschide-i ca text.
+
+<ProtocolPlayer name="mcp" />
+
 ## Ce interfață aleg?
 
 - **Agenții AI** se conectează la aplicație prin Streamable HTTP la `http://127.0.0.1:18481/mcp`. Creează un token separat pentru fiecare client. Nu trebuie să instalezi CLI, nici pentru aplicația din Mac App Store.
 - **Site-urile** precum MSign folosesc [conexiunea cu browserul](./browser.md). Activarea ei nu acordă acces la MCP.
 - **Scripturile** folosesc CLI pentru semnare cu cititorul, citirea opțională a cardului, protejarea fișierelor și verificarea PDF sau XML. Vezi ghidul pentru [Mac](./platforms/macos-cli/mcp.md), [Windows](./platforms/windows-cli/mcp.md) sau [Linux](./platforms/linux-cli/mcp.md).
+- **Agenții fără MCP** pot folosi [skill-ul pentru linia de comandă](./integrations/mcp-agents.md). Introduci PIN-ul într-o fereastră pe calculatorul tău.
 
 Verificarea offline acoperă toate semnăturile, dar nu verifică revocarea certificatelor sau semnătura mărcii temporale. Pentru semnarea obișnuită, consultă [Semnare și verificare](./signing.md) sau [ghidul MoldSign](./moldsign.md).
 

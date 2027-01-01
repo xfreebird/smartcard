@@ -1,0 +1,220 @@
+{
+  "apdu": {
+    "title": "One command, from your code to the card and back",
+    "lanes": [["Your code", "driver"], ["PC/SC", "system service"], ["Reader", "USB, CCID"], ["Card", "chip"]],
+    "steps": [
+      {"phase": "A command goes down"},
+      {"from": 0, "to": 0, "label": "Build SELECT master file", "code": "00 A4 00 0C 02 3F 00 00", "text": "Four header bytes, the length of the data (02), the data (3F 00) and the answer length wanted (00)."},
+      {"from": 0, "to": 1, "label": "SCardTransmit", "code": "00 A4 00 0C 02 3F 00 00", "text": "You hand over the bytes and a buffer for the answer. PC/SC finds the reader and keeps other programs out while your transaction is open."},
+      {"from": 1, "to": 2, "label": "CCID message", "code": "6F 0C 00 00 00 00 05 00 00 00 | 12 bytes", "text": "Over USB the command travels inside a CCID message: type 6F, payload length 12 (little-endian), slot 0, sequence number 5."},
+      {"from": 2, "to": 3, "label": "T=1 block", "code": "00 00 08 | 00 A4 00 0C 02 3F 00 00 | 9D", "text": "The card's own line protocol adds an address, a block type, a length and a checksum. 9D is the XOR of all bytes before it."},
+      {"phase": "The answer comes up"},
+      {"from": 3, "to": 2, "label": "T=1 block", "code": "00 00 02 | 90 00 | 92", "kind": "reply", "text": "The card selected the file. It has no data to send, only the status 90 00: success."},
+      {"from": 2, "to": 1, "label": "CCID message", "code": "80 05 00 00 00 00 05 00 00 00 | 5 bytes", "kind": "reply", "text": "Type 80 is the answer to 6F. The same sequence number says which command it belongs to."},
+      {"from": 1, "to": 0, "label": "Answer", "code": "90 00", "kind": "reply", "text": "Your code sees only the answer and its last two bytes, the status word. Every layer in between is gone."},
+      {"phase": "A long answer needs a second command"},
+      {"from": 0, "to": 3, "label": "A command with a 512-byte answer", "text": "A signature is longer than a short answer may be."},
+      {"from": 3, "to": 0, "label": "256 bytes, more to come", "code": "… 61 00", "kind": "reply", "text": "Status 61 xx means that xx more bytes wait. 00 stands for 256 or more."},
+      {"from": 0, "to": 3, "label": "GET RESPONSE", "code": "00 C0 00 00 00", "text": "Fetch the rest. Repeat while the status says 61, with an upper limit so that a broken card cannot keep you in the loop."},
+      {"from": 3, "to": 0, "label": "The rest", "code": "… 90 00", "kind": "reply", "text": "Join the pieces before you look at them. On this card the signature arrives encrypted, so it is also longer than 512 bytes."}
+    ]
+  },
+  "mutual-auth": {
+    "title": "Mutual authentication: both sides prove a secret, then share a new one",
+    "lanes": [["Driver", "your code"], ["Card", "IAS/ECC application"]],
+    "steps": [
+      {"phase": "Find out which card this is"},
+      {"from": 0, "to": 1, "label": "SELECT the IAS application, then the master file", "code": "00 A4 04 00 … ; 00 A4 00 0C 02 3F 00 00", "text": "Start from a known place. A card that already answers like a USB token never gets this far."},
+      {"from": 0, "to": 1, "label": "READ files D003 and D004", "code": "00 B0 00 00 12 ; 00 B0 00 00 10", "text": "D003 has two leading bytes and a 16-byte serial number. D004 has a 16-byte seed. Both can be read without a secret."},
+      {"from": 1, "to": 0, "label": "Serial number and seed", "kind": "reply", "text": "They differ on every card, so every card has its own keys."},
+      {"from": 0, "to": 0, "label": "Derive the card's two keys", "code": "SHA-256(seed ‖ serial ‖ class key ‖ 00000002 or 3)", "text": "One hash gives the encryption key, the other the MAC key. The class key is the secret the middleware shares with all cards of this kind."},
+      {"phase": "Challenge and answer"},
+      {"from": 0, "to": 1, "label": "MSE SET: use this key", "code": "00 22 C1 A4 09 80 04 FF 40 10 8C 83 01 04", "text": "Names the algorithm and the key for the next step."},
+      {"from": 0, "to": 1, "label": "GET CHALLENGE", "code": "00 84 00 00 10", "text": "Ask for 16 random bytes. They make a recorded session useless later."},
+      {"from": 1, "to": 0, "label": "16 random bytes", "kind": "reply", "text": "Do not send any other command now. It would cancel the challenge and the next step would fail with 69 85."},
+      {"from": 0, "to": 0, "label": "Encrypt our half", "code": "our random ‖ our ID ‖ card random ‖ card ID ‖ our key half", "text": "80 bytes, encrypted with AES-256-CBC, followed by a 16-byte CMAC over the ciphertext. The random values are new every time."},
+      {"from": 0, "to": 1, "label": "EXTERNAL AUTHENTICATE", "code": "00 82 00 00 60 | 80 bytes | 16-byte MAC", "text": "The card opens it, finds its own challenge inside and knows that we hold the key."},
+      {"from": 1, "to": 0, "label": "The card's half", "code": "80 bytes | 16-byte MAC | 90 00", "kind": "reply", "text": "Same shape, with the card's half of the session key."},
+      {"phase": "Check, then switch to the new keys"},
+      {"from": 0, "to": 0, "label": "Check the MAC and both random values", "kind": "stop", "text": "If anything differs, stop here. Never go on with a card that did not prove itself."},
+      {"from": 0, "to": 0, "label": "Session keys and counter", "code": "SHA-256((our half ⊕ card half) ‖ 00000001 or 2)", "text": "One key encrypts, one authenticates. The 16-byte counter starts from the two random values. From now on every command is wrapped."}
+    ]
+  },
+  "secure-messaging": {
+    "title": "Wrapping one command, with real numbers",
+    "lanes": [["Driver", "plain command"], ["Secure channel", "keys and counter"], ["Card", "same keys, same counter"]],
+    "steps": [
+      {"phase": "Out: hide it and seal it"},
+      {"from": 0, "to": 1, "label": "SELECT master file", "code": "00 A4 00 0C 02 3F 00 00", "text": "The driver writes plain commands. It does not know about encryption."},
+      {"from": 1, "to": 1, "label": "Counter + 1", "code": "00 … 00 → 00 … 01", "text": "The counter moves first. Both sides count, so a repeated or missing message is noticed."},
+      {"from": 1, "to": 1, "label": "Pad and encrypt the data", "code": "3F 00 80 00 … → B0 E2 3C 32 BF 8A AB 4B …", "text": "Padding is 80 and then zeros. The initial vector is the counter encrypted with the session key: F0 5D 76 AE …"},
+      {"from": 1, "to": 1, "label": "Seal header, data and length", "code": "87 11 01 … | 97 01 00 | 8E 08 C0 67 17 65 4D 1C FD 84", "text": "Tag 87 is the hidden data, 97 the answer length, 8E the first eight bytes of the CMAC over the counter, the padded header and both tags."},
+      {"from": 1, "to": 2, "label": "Protected command", "code": "0C A4 00 0C 20 87 11 01 B0 E2 … 8E 08 C0 67 … 84 00", "text": "The class byte is now 0C. Always end with 00: without it this card cuts long answers short."},
+      {"phase": "Back: check it, then open it"},
+      {"from": 2, "to": 1, "label": "Protected answer", "code": "99 02 90 00 8E 08 8B AD 8B D9 19 57 CA 5A | 90 00", "kind": "reply", "text": "Tag 99 is the real status and 8E its seal. The two bytes outside are not protected."},
+      {"from": 1, "to": 1, "label": "Counter + 1 again", "code": "00 … 01 → 00 … 02", "text": "Also for an answer that carries nothing but a status. Forgetting this is the classic mistake: the next command fails with 69 88."},
+      {"from": 1, "to": 1, "label": "Compare the seal before anything else", "kind": "stop", "text": "A wrong seal ends the session. A bare 90 00 without a seal counts as wrong too: anybody could have written it."},
+      {"from": 1, "to": 0, "label": "Plain answer", "code": "90 00", "kind": "reply", "text": "Remove the padding once, here and nowhere else. A file that ends in 80 00 loses bytes if somebody strips it twice."}
+    ]
+  },
+  "sign": {
+    "title": "One signature, start to finish",
+    "lanes": [["Person", ""], ["App", "documents and rules"], ["Card", "holds the private key"], ["Timestamp server", "tsp.pki.gov.md"]],
+    "steps": [
+      {"phase": "Prepare. Nothing secret has been sent"},
+      {"from": 0, "to": 1, "label": "Choose the file and the card", "text": "The app remembers which certificate was on the screen."},
+      {"from": 1, "to": 2, "label": "Mutual authentication", "text": "Opens the protected session described in chapter 3."},
+      {"from": 1, "to": 2, "label": "Read the certificate", "code": "file 0001, 128 bytes at a time", "text": "Always from the live card, never from memory."},
+      {"from": 2, "to": 1, "label": "Certificate", "kind": "reply", "text": "It holds the public key and the holder's name."},
+      {"from": 1, "to": 1, "label": "Same certificate as chosen?", "kind": "stop", "text": "If somebody changed the card, stop. The PIN of one card must never reach another."},
+      {"from": 1, "to": 1, "label": "Build the document, hash it", "text": "The file is laid out completely with an empty space for the signature. A file that cannot be signed fails here and costs no PIN attempt."},
+      {"phase": "Sign. One PIN, one attempt"},
+      {"from": 1, "to": 0, "label": "Ask for approval and PIN", "text": "Show who asks, which document and whose certificate."},
+      {"from": 0, "to": 1, "label": "Approve", "kind": "reply", "text": "A saved PIN shortens this step. It never replaces the approval."},
+      {"from": 1, "to": 2, "label": "VERIFY PIN", "code": "00 20 00 03 Lc PIN", "text": "Sent once, encrypted. 63 Cx means a wrong PIN with x attempts left: stop and tell the person."},
+      {"from": 1, "to": 2, "label": "Sign this digest", "code": "00 22 41 A4 … ; 00 88 00 00 33 DigestInfo", "text": "Choose the key, then send 51 bytes: the name of the hash and the hash. The document itself never goes to the card."},
+      {"from": 2, "to": 1, "label": "RSA signature", "code": "512 bytes", "kind": "reply", "text": "The private key was used inside the chip and stays there. The card is not needed any more."},
+      {"phase": "Finish without the card"},
+      {"from": 1, "to": 3, "label": "Timestamp this signature", "code": "SHA-256 of the 512 bytes", "text": "The server sees a hash of the signature. It learns nothing about the document."},
+      {"from": 3, "to": 1, "label": "Timestamp token", "kind": "reply", "text": "Signed proof that the signature existed at this moment."},
+      {"from": 1, "to": 0, "label": "A new signed file", "kind": "reply", "text": "The original stays as it was. If the server did not answer, no half-finished file is written."}
+    ]
+  },
+  "pdf": {
+    "title": "Filling the hole: how a PDF signature is made",
+    "lanes": [["PDF file", ""], ["Document builder", "PAdES"], ["Card", ""], ["Timestamp server", ""]],
+    "steps": [
+      {"phase": "Extend the file"},
+      {"from": 0, "to": 1, "label": "Read the structure", "text": "Catalog, pages, form fields, earlier signatures. Encrypted and unreadable files are refused."},
+      {"from": 1, "to": 0, "label": "Append an update", "code": "signature dictionary, field, catalog, xref, trailer", "text": "Nothing before the old end of the file changes. That is why a second signature does not break the first."},
+      {"from": 1, "to": 1, "label": "Leave a hole of fixed size", "code": "/Contents <000…000> 37,960 characters", "text": "The size is fixed in advance so that no offset moves when the hole is filled."},
+      {"phase": "Hash everything around the hole"},
+      {"from": 1, "to": 1, "label": "Digest of both ranges", "code": "/ByteRange [0 a b c]", "text": "From the start to the hole, and from the end of the hole to the end of the file. c is a length, not a position."},
+      {"from": 1, "to": 1, "label": "Signed attributes", "code": "type, time, document digest, certificate digest", "text": "The card signs these attributes, not the document digest directly. The certificate digest stops anybody from swapping the certificate."},
+      {"from": 1, "to": 2, "label": "DigestInfo of the attributes", "code": "30 31 30 0D 06 09 … 04 20 | 32 bytes", "text": "The attributes are hashed as a SET (tag 31), although the file stores them with tag A0."},
+      {"from": 2, "to": 1, "label": "Signature", "kind": "reply", "text": "512 bytes for this card, 256 for the RSA-2048 tokens."},
+      {"phase": "Fill the hole"},
+      {"from": 1, "to": 3, "label": "Digest of the signature", "text": "RFC 3161, over plain HTTP. The answer is signed, so HTTP is enough."},
+      {"from": 3, "to": 1, "label": "Timestamp token", "kind": "reply", "text": "Goes into the unsigned attributes, because it can only exist after the signature."},
+      {"from": 1, "to": 0, "label": "Write the CMS into the hole", "code": "30 82 … then zeros", "text": "Signature, certificates and timestamp, written as hexadecimal. The rest of the hole stays zero."}
+    ]
+  },
+  "bridge": {
+    "title": "A website asks for a signature",
+    "lanes": [["Portal page", "in a browser"], ["Bridge", "127.0.0.1:18443"], ["App", "approval"], ["Card", ""]],
+    "steps": [
+      {"phase": "Find the card"},
+      {"from": 0, "to": 1, "label": "OPTIONS and GET /certificates", "code": "Origin: https://msign.gov.md", "text": "The page calls localhost.cts.md, a public name that points to this computer."},
+      {"from": 1, "to": 1, "label": "Is this site on the list?", "kind": "stop", "text": "A site that is not on the list gets 403 and no CORS headers. The list keeps websites out. It does not stop a local program, which can write any origin it likes."},
+      {"from": 1, "to": 0, "label": "Certificates", "kind": "reply", "text": "Public data only. No PIN was needed."},
+      {"phase": "Start the work"},
+      {"from": 0, "to": 1, "label": "POST /sign/data", "code": "document, format, certificate", "text": "The document travels as base64. A page can never name a file on the disk."},
+      {"from": 1, "to": 0, "label": "201 Created", "code": "Location: https://localhost.cts.md:18443/…", "kind": "reply", "text": "The address must be absolute. The portal would look up a relative one on its own server."},
+      {"from": 0, "to": 1, "label": "GET the result", "text": "One request that stays open until there is an answer. Do not answer with redirects: browsers give up after 20."},
+      {"phase": "Ask the person"},
+      {"from": 1, "to": 2, "label": "Site, document, certificate", "text": "The app shows who asks and what will be signed."},
+      {"from": 2, "to": 3, "label": "Compare, PIN once, sign", "text": "The same steps as for a file signed in the app."},
+      {"from": 3, "to": 2, "label": "Signature", "kind": "reply", "text": "The app finishes the document, with the timestamp if the format has one."},
+      {"from": 2, "to": 1, "label": "Signed document", "kind": "reply", "text": "Or a refusal, a timeout, a wrong PIN."},
+      {"from": 1, "to": 0, "label": "200, or 400 with an error header", "code": "{\"base64File\": \"…\"}", "kind": "reply", "text": "The open request gets its answer and the portal goes on."}
+    ]
+  },
+  "epass2003": {
+    "title": "ePass2003: the PIN never crosses the cable",
+    "lanes": [["Driver", ""], ["Token", "FEITIAN ePass2003"]],
+    "steps": [
+      {"phase": "Open a channel and look around"},
+      {"from": 0, "to": 1, "label": "GET DATA: which model?", "text": "AES-128 for COS 40 08 18, triple DES for COS 40 30 18. Anything else is refused."},
+      {"from": 0, "to": 1, "label": "INITIALIZE UPDATE with 8 random bytes", "text": "The token answers with its own random value and a cryptogram that proves its key."},
+      {"from": 0, "to": 1, "label": "EXTERNAL AUTHENTICATE", "text": "Our cryptogram. Secure messaging starts."},
+      {"from": 0, "to": 1, "label": "Read directory and certificates", "text": "No PIN is needed. A token can hold several signing certificates."},
+      {"phase": "Prove the PIN without sending it"},
+      {"from": 0, "to": 1, "label": "GET CHALLENGE", "code": "8 random bytes", "text": "A fresh question for this one login."},
+      {"from": 0, "to": 0, "label": "Compute the answer from the PIN", "text": "The PIN is hashed into a key and the key encrypts the challenge."},
+      {"from": 0, "to": 1, "label": "EXTERNAL AUTHENTICATE 81", "text": "Sent once. 63 00 means a wrong PIN, and the token does not say how many attempts are left. Do not invent a number."},
+      {"phase": "Sign, check, log out"},
+      {"from": 0, "to": 1, "label": "Choose the key, sign", "text": "The driver pads the DigestInfo itself and sends the whole block."},
+      {"from": 1, "to": 0, "label": "Signature", "code": "256 bytes", "kind": "reply", "text": "Checked against the certificate before it is used."},
+      {"from": 0, "to": 1, "label": "Power off or reset", "kind": "stop", "text": "The token stays logged in as long as it has power. Another program could use the key, so every session ends with this step, also after an error."}
+    ]
+  },
+  "idprime": {
+    "title": "SafeNet IDPrime: plain commands, strict checks",
+    "lanes": [["Driver", ""], ["Token", "IDPrime 930 or 940"]],
+    "steps": [
+      {"phase": "Look around"},
+      {"from": 0, "to": 1, "label": "SELECT the application", "text": "Only answers to reset that belong to a known profile get this far."},
+      {"from": 0, "to": 1, "label": "Read containers, key map, certificates", "text": "Which certificate belongs to which key, and which PIN opens it."},
+      {"phase": "One PIN, for the right role"},
+      {"from": 0, "to": 1, "label": "Read the containers again", "text": "The identity must still be the approved one."},
+      {"from": 0, "to": 1, "label": "VERIFY", "code": "role 11 user PIN, 83 signature PIN", "text": "This token has no secure messaging, so the PIN is readable on the USB cable. That is why the driver accepts local readers only."},
+      {"phase": "Sign in two steps"},
+      {"from": 0, "to": 1, "label": "Hash command with the digest", "text": "The token repeats the digest. If it repeats something else, stop."},
+      {"from": 0, "to": 1, "label": "Compute the signature", "text": "On an old T=0 reader the answer is fetched with GET RESPONSE."},
+      {"from": 1, "to": 0, "label": "Signature", "kind": "reply", "text": "Checked against the certificate."},
+      {"from": 0, "to": 1, "label": "Power off or reset", "kind": "stop", "text": "Ends the login."}
+    ]
+  },
+  "pairing": {
+    "title": "Pairing a phone: the code proves the computer, the digits prove the screen",
+    "lanes": [["Owner", ""], ["Computer", "Bluetooth central"], ["Phone", "Bluetooth peripheral"]],
+    "steps": [
+      {"phase": "Meet"},
+      {"from": 1, "to": 0, "label": "Show a QR code", "code": "public key, one-time secret, name", "text": "Valid for five minutes and for one pairing."},
+      {"from": 0, "to": 2, "label": "Scan it", "text": "Now the phone knows which computer it wants to talk to. Bluetooth itself proves nothing and names nobody."},
+      {"phase": "Agree on keys"},
+      {"from": 1, "to": 2, "label": "Fresh key and a locked promise", "code": "commitment to a random number", "text": "The computer fixes a random number now and reveals it later. It cannot change it after seeing the phone's key."},
+      {"from": 2, "to": 1, "label": "Fresh key, own identity encrypted", "kind": "reply", "text": "Both sides derive the same channel keys. The scanned secret is part of them."},
+      {"phase": "Prove that one person sees both screens"},
+      {"from": 1, "to": 0, "label": "Show six digits", "text": "They follow from the keys and the locked number."},
+      {"from": 0, "to": 2, "label": "Type the digits", "text": "Three tries, then a new QR code is needed."},
+      {"from": 2, "to": 1, "label": "The digits", "text": "Sent through the encrypted channel."},
+      {"from": 1, "to": 2, "label": "The number behind the promise", "text": "The phone checks that it fits the promise and gives the digits that were typed."},
+      {"from": 2, "to": 2, "label": "Store the computer", "kind": "stop", "text": "Only now. If anything did not fit, the phone keeps nothing."},
+      {"from": 2, "to": 1, "label": "Paired", "kind": "reply", "text": "The computer stores the phone, and the channel becomes the first session."}
+    ]
+  },
+  "phone": {
+    "title": "The phone signs for the computer",
+    "lanes": [["Computer", "builds the document"], ["Phone", "asks its owner"], ["Card", "at the phone"]],
+    "steps": [
+      {"phase": "Open the encrypted channel"},
+      {"from": 0, "to": 1, "label": "Session offer and hello", "text": "The phone shows nothing until the computer has proven that it is a paired one."},
+      {"from": 1, "to": 0, "label": "Certificate", "kind": "reply", "text": "The computer lays out the document around it."},
+      {"phase": "Ask for one digest"},
+      {"from": 0, "to": 1, "label": "sign", "code": "DigestInfo, document names, site", "text": "The document stays on the computer. The phone gets names to show and 51 bytes to sign."},
+      {"from": 1, "to": 1, "label": "Owner approves and enters the PIN", "text": "The PIN exists only on the phone. There is no message that could carry it."},
+      {"from": 1, "to": 2, "label": "Compare, PIN once, sign", "text": "Over NFC or USB, with the same driver as always."},
+      {"from": 2, "to": 1, "label": "Signature", "kind": "reply", "text": "Checked on the phone."},
+      {"from": 1, "to": 0, "label": "Signature and certificate", "kind": "reply", "text": "Checked again on the computer, which then adds the timestamp and saves the file."},
+      {"from": 0, "to": 0, "label": "Link lost? Do not repeat", "kind": "stop", "text": "The card may already have signed. Nothing is sent a second time without the person."}
+    ]
+  },
+  "mcp": {
+    "title": {"en": "An agent asks, you decide", "ro": "Agentul cere, tu decizi", "ru": "Агент просит, решаете вы"},
+    "lanes": [
+      [{"en": "Agent", "ro": "Agent", "ru": "Агент"}, {"en": "MCP client", "ro": "client MCP", "ru": "клиент MCP"}],
+      [{"en": "eSemnBun", "ro": "eSemnBun", "ru": "eSemnBun"}, "127.0.0.1:18481"],
+      [{"en": "You", "ro": "Tu", "ru": "Вы"}, {"en": "at the computer", "ro": "la calculator", "ru": "за компьютером"}],
+      [{"en": "Card", "ro": "Card", "ru": "Карта"}, {"en": "or token, or phone", "ro": "sau token, sau telefon", "ru": "или токен, или телефон"}]
+    ],
+    "steps": [
+      {"phase": {"en": "Connect", "ro": "Conectare", "ru": "Подключение"}},
+      {"from": 0, "to": 1, "label": "initialize, tools/list", "code": "Authorization: Bearer …", "text": {"en": "Every request carries the token you created for this one client.", "ro": "Fiecare cerere poartă tokenul creat de tine pentru acest client.", "ru": "Каждый запрос несёт токен, который вы создали для этого клиента."}},
+      {"from": 1, "to": 0, "label": {"en": "Six tools", "ro": "Șase instrumente", "ru": "Шесть инструментов"}, "kind": "reply", "text": {"en": "None of them can list files, read a card, take a PIN or approve.", "ro": "Niciunul nu poate lista fișiere, citi cardul, primi un PIN sau aproba.", "ru": "Ни один не может показать список файлов, прочитать карту, принять PIN или одобрить запрос."}},
+      {"phase": {"en": "Check the file", "ro": "Verificarea fișierului", "ru": "Проверка файла"}},
+      {"from": 0, "to": 1, "label": "verify_pdf", "code": "{\"filename\":\"Agreement.pdf\"}", "text": {"en": "A file name in the folder you chose. Never a path.", "ro": "Un nume de fișier din dosarul ales de tine. Niciodată o cale.", "ru": "Имя файла в выбранной вами папке. Никогда не путь."}},
+      {"from": 1, "to": 0, "label": {"en": "Verdict and hash", "ro": "Verdict și hash", "ru": "Вывод и хеш"}, "code": "input_sha256, status", "kind": "reply", "text": {"en": "The agent compares the hash with the file you gave it.", "ro": "Agentul compară hash-ul cu fișierul primit de la tine.", "ru": "Агент сравнивает хеш с файлом, который вы ему дали."}},
+      {"phase": {"en": "Ask for a signature", "ro": "Cererea de semnare", "ru": "Запрос подписи"}},
+      {"from": 0, "to": 1, "label": "prepare_signing", "code": "filename, expected_sha256, stamp", "text": {"en": "A request, not a signature. The app takes a copy of the file at this moment.", "ro": "O cerere, nu o semnătură. Aplicația reține o copie a fișierului în acest moment.", "ru": "Это просьба, а не подпись. В этот момент приложение запоминает копию файла."}},
+      {"from": 1, "to": 0, "label": "job_id, pending", "kind": "reply", "text": {"en": "The agent now asks for the state with get_job. Each call waits up to 15 seconds.", "ro": "Agentul întreabă apoi starea cu get_job. Fiecare apel așteaptă până la 15 secunde.", "ru": "Теперь агент узнаёт состояние через get_job. Каждый вызов ждёт до 15 секунд."}},
+      {"from": 1, "to": 2, "label": {"en": "Show the PDF and who asks", "ro": "Arată PDF-ul și cine cere", "ru": "Показать PDF и кто просит"}, "text": {"en": "You have five minutes to read it, move the stamp or decline.", "ro": "Ai cinci minute să îl citești, să muți ștampila sau să refuzi.", "ru": "У вас пять минут, чтобы прочитать документ, переместить штамп или отказаться."}},
+      {"from": 2, "to": 1, "label": {"en": "Approve, enter the PIN", "ro": "Aprobi, introduci PIN-ul", "ru": "Одобрить, ввести PIN"}, "kind": "stop", "text": {"en": "Only you can do this. The agent sees neither the PIN nor the device.", "ro": "Doar tu poți face asta. Agentul nu vede nici PIN-ul, nici dispozitivul.", "ru": "Это можете сделать только вы. Агент не видит ни PIN, ни устройство."}},
+      {"from": 1, "to": 3, "label": {"en": "Sign once", "ro": "Semnează o dată", "ru": "Подписать один раз"}, "text": {"en": "The signed bytes are the ones you saw.", "ro": "Se semnează exact ce ai văzut.", "ru": "Подписываются именно те байты, которые вы видели."}},
+      {"from": 3, "to": 1, "label": {"en": "Signature", "ro": "Semnătură", "ru": "Подпись"}, "kind": "reply", "text": {"en": "A new file appears next to the original.", "ro": "Lângă original apare un fișier nou.", "ru": "Рядом с оригиналом появляется новый файл."}},
+      {"phase": {"en": "Return the file", "ro": "Returnarea fișierului", "ru": "Возврат файла"}},
+      {"from": 0, "to": 1, "label": "get_job", "code": "job_id", "text": {"en": "The same job, never a second signing request.", "ro": "Aceeași sarcină, niciodată o a doua cerere de semnare.", "ru": "Та же задача, никогда не второй запрос на подпись."}},
+      {"from": 1, "to": 0, "label": "completed", "code": "output_path, output_sha256", "kind": "reply", "text": {"en": "The agent checks the hash before it hands you the file.", "ro": "Agentul verifică hash-ul înainte să îți dea fișierul.", "ru": "Агент проверяет хеш, прежде чем отдать вам файл."}}
+    ]
+  }
+}

@@ -1,5 +1,5 @@
 {
-  "checkedAt": "2026-12-26",
+  "checkedAt": "2027-01-01",
   "scope": "Official references establish product interfaces and vendor requirements, not eSemnBun hardware acceptance.",
   "sources": {
     "pocket": {
@@ -71,6 +71,11 @@
       "label": "SafeNet Authentication Client",
       "url": "https://cpl.thalesgroup.com/access-management/security-applications/authentication-client-token-management",
       "kind": "middleware"
+    },
+    "safenet-driver": {
+      "label": "SafeNet driver for Windows 7–8.1",
+      "url": "https://support.globalsign.com/digital-certificates/manage-safeNet-eToken/safenet-drivers",
+      "kind": "driver"
     },
     "cryptomate": {
       "label": "ACS CryptoMate64",
@@ -213,7 +218,7 @@
       "name": "FEITIAN ePass2003",
       "kind": "token",
       "connector": "USB-A",
-      "status": "supported",
+      "status": "tested",
       "flags": [],
       "asset": "epass2003",
       "links": [
@@ -226,7 +231,7 @@
       "name": "SafeNet eToken Fusion Type A",
       "kind": "token",
       "connector": "USB-A",
-      "status": "supported",
+      "status": "tested",
       "flags": [],
       "asset": "fusion-series",
       "figure": "type-a",
@@ -240,7 +245,7 @@
       "name": "SafeNet eToken Fusion Type C",
       "kind": "token",
       "connector": "USB-C",
-      "status": "supported",
+      "status": "tested",
       "flags": [],
       "asset": "fusion-series",
       "figure": "type-c",

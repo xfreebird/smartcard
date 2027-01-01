@@ -11,6 +11,7 @@ const locales = ['en', 'ro', 'ru'];
 const copies = Object.fromEntries(await Promise.all(locales.map(async locale => [locale, await json(`device-copy-${locale}.json`)])));
 const {default: DevicesGuide} = await import('../src/components/DevicesGuide.jsx');
 const {sources, assets, products} = references;
+const support = await json('device-matrix.json');
 
 // Structure of a copy file without its wording: keys, list lengths and where text sits.
 const shape = value => Array.isArray(value) ? value.map(shape)
@@ -28,28 +29,29 @@ const inside = ([px, py], polygon) => polygon.reduce((hit, [x1, y1], index) => {
 
 const lineup = [
  ['minilector-pocket-evo', 'bit4id miniLector POCKET EVO', 'reader', 'USB-A', 'tested'],
- ['epass2003', 'FEITIAN ePass2003', 'token', 'USB-A', 'supported'],
- ['fusion-type-a', 'SafeNet eToken Fusion Type A', 'token', 'USB-A', 'supported'],
- ['fusion-type-c', 'SafeNet eToken Fusion Type C', 'token', 'USB-C', 'supported'],
+ ['epass2003', 'FEITIAN ePass2003', 'token', 'USB-A', 'tested'],
+ ['fusion-type-a', 'SafeNet eToken Fusion Type A', 'token', 'USB-A', 'tested'],
+ ['fusion-type-c', 'SafeNet eToken Fusion Type C', 'token', 'USB-C', 'tested'],
  ['etoken-5110', 'SafeNet eToken 5110', 'token', 'USB-A', 'profile'],
  ['cryptomate64', 'ACS CryptoMate64', 'token', 'USB-A', 'experimental'],
 ];
 const ids = lineup.map(([id]) => id);
 // Identifiers that survive translation and carry the compatibility limits. They live in the collapsed sections.
-const facts = ['CosmoX', 'miniLector POCKET EVO', 'miniLector EVO', 'ACR39U', 'MoldSign', 'CardFS', 'IDPrime MD 930, 930 Plus', '940', 'Fusion', 'Java',
+const facts = ['miniLector POCKET EVO', 'miniLector EVO', 'ACR39U', 'MoldSign', 'CardFS', 'IDPrime MD 930, 930 Plus', '940', '10.8-R6', '10.8-R9', 'BLED112', 'Fusion', 'Java',
  'SafeNet Authentication Client', 'FIDO', 'NFC', 'ACOS5-64 v2', 'PKCS#11', 'Nano, T2', 'Mac App Store', 'Flatpak', 'MDQSign', 'mdtrustca', 'OTG', 'CCID',
  'PC/SC', 'USB 3', 'x86', 'x64', 'Windows RT', 'ARM', '7601', '9200', '9600', 'KB2533623', 'KB2919355', '4.6.1', '4.6.2', '4.8', 'Windows 7 SP1 x64',
  'Windows 7+', 'Windows 8+', 'Windows 10+'];
-const collapsedOnly = ['CosmoX', 'CardFS', 'ACOS5-64', 'MDQSign', 'Flatpak', 'KB2533623', 'KB2919355'];
+const collapsedOnly = ['CardFS', 'ACOS5-64', 'MDQSign', 'Flatpak', 'KB2533623', 'KB2919355'];
 
 test('references stay on official sites and record where every product photo comes from', async () => {
- const official = ['bit4id.com', 'acs.com.hk', 'semnatura.md', 'asp.gov.md', 'ftsafe.com', 'thalesgroup.com', 'apple.com', 'microsoft.com'];
+ const official = ['bit4id.com', 'acs.com.hk', 'semnatura.md', 'asp.gov.md', 'ftsafe.com', 'thalesgroup.com', 'apple.com', 'microsoft.com', 'globalsign.com'];
  const trusted = address => {
   const url = new URL(address);
   return url.protocol === 'https:' && official.some(domain => url.hostname === domain || url.hostname.endsWith(`.${domain}`));
  };
  for (const [id, source] of Object.entries(sources)) assert.ok(trusted(source.url) && source.label, id);
  assert.equal(sources['acr39u-drivers'].kind, 'driver');
+ assert.equal(sources['safenet-driver'].kind, 'driver');
  assert.equal(sources.sac.kind, 'middleware');
  assert.equal(sources['acs-client'].kind, 'middleware');
  assert.equal(new URL(sources.sac.url).hostname, 'cpl.thalesgroup.com');
@@ -108,7 +110,7 @@ test('all languages share one short schema and keep the limits in the collapsed 
   assert.deepEqual(shape(content), shape(english), locale);
   for (const id of Object.keys(sourceLabels)) assert.ok(sources[id], `${locale}: ${id}`);
   assert.deepEqual(Object.keys(copy.products), ids, locale);
-  assert.deepEqual(Object.keys(copy.devicesTable.rows), ids, locale);
+  assert.deepEqual(Object.keys(copy.matrix.rows), support.rows.map(row => row.id), locale);
   for (const product of products) {
    const {alt, note} = copy.products[product.id];
    assert.ok(copy.kinds[product.kind] && copy.status[product.status], `${locale}: ${product.id}`);
@@ -120,7 +122,8 @@ test('all languages share one short schema and keep the limits in the collapsed 
   }
   assert.match(copy.products['fusion-type-a'].alt, /Type A.*USB-A/);
   assert.match(copy.products['fusion-type-c'].alt, /Type C.*USB-C/);
-  assert.equal(copy.devicesTable.headings.length, 3, locale);
+  assert.equal(copy.matrix.headings.length, support.systems.length + 1, locale);
+  assert.equal(copy.functions.headings.length, support.functions.length + 1, locale);
   assert.equal(copy.systemsTable.headings.length, 3, locale);
   assert.equal(copy.systemsTable.rows.length, 5, locale);
   const systems = JSON.stringify(copy.systemsTable.rows);
@@ -129,7 +132,7 @@ test('all languages share one short schema and keep the limits in the collapsed 
   assert.match(linuxApp.needs, /DEB\/RPM/, locale); // These package floors do not establish a Flatpak host minimum.
   for (const floor of ['Ubuntu 24.04+', 'Debian 13+', 'Fedora 40+']) assert.ok(linuxApp.needs.includes(floor), `${locale}: ${floor}`);
   for (const requirement of ['CLI RPM', 'Fedora 39+', 'Flatpak', 'GNOME 51', 'PC/SC']) assert.ok(copy.details.software.points[5].includes(requirement), `${locale}: ${requirement}`);
-  assert.deepEqual(Object.keys(copy.details), ['reader', 'tokens', 'certificates', 'software', 'legacy', 'adapters'], locale);
+  assert.deepEqual(Object.keys(copy.details), ['evidence', 'reader', 'tokens', 'certificates', 'software', 'legacy', 'adapters'], locale);
   for (const [index, markers] of [['Windows 7 SP1', '7601', 'KB2533623'], ['Windows 8 ', '9200', '4.6.2'], ['Windows 8.1', '9600', 'KB2919355']].entries()) {
    const group = JSON.stringify(copy.details.legacy.groups[index]);
    for (const marker of [...markers, '4.6.1']) assert.ok(group.includes(marker), `${locale}: ${marker}`);
@@ -151,15 +154,13 @@ test('all languages share one short schema and keep the limits in the collapsed 
   for (const marker of ['40 08 18', '40 30 18', 'MPass', 'SHA-1', 'SHA-256', 'asimionese']) assert.ok(tokenDetails.includes(marker), `${locale}: ${marker}`);
   for (const marker of ['Secret Service', 'PIN']) assert.ok(JSON.stringify(copy.details.certificates).includes(marker), `${locale}: ${marker}`);
   const mpass = copy.details.tokens.groups[1].points.join(' ');
-  for (const marker of ['Fusion', 'IDPrime MD 940', 'SafeNet Authentication Client', 'MPass', 'iOS', 'Android']) assert.ok(mpass.includes(marker), `${locale}: MPass ${marker}`);
-  assert.ok(copy.clientNote.includes('SafeNet Authentication Client') && copy.clientNote.includes('PDF') && copy.clientNote.includes('ePass2003'), locale);
-  const candidateCopy = {en: [/installed separately/, /does not include/, /awaits owner acceptance/, /fresh consent and protected retrieval/], ro: [/instalat separat/, /neinclus/, /acceptanța proprietarului/, /consimțământ nou și acces protejat/], ru: [/отдельно установленный/, /нет в eSemnBun/, /приёмки владельцем/, /нового согласия и защищённого получения PIN/]}[locale];
-  assert.match(copy.clientNote, candidateCopy[0], locale);
-  assert.match(copy.clientNote, candidateCopy[1], locale);
-  assert.match(mpass, candidateCopy[2], locale);
-  assert.match(mpass, candidateCopy[3], locale);
+  for (const marker of ['Fusion', 'IDPrime MD 940', 'SafeNet Authentication Client', 'MPass', 'Windows 7']) assert.ok(mpass.includes(marker), `${locale}: MPass ${marker}`);
+  // Release 0.2.28 signs in with SafeNet and changes token PINs by itself. Older limits must not come back.
+  const outdated = {en: /candidate|awaits|not available in eSemnBun|refuses the SHA-1/i, ro: /candidat|așteaptă|nu este disponibilă în eSemnBun|refuză cererea/i, ru: /кандидат|ожидает|недоступно|отклоняет запрос/i}[locale];
+  assert.doesNotMatch(JSON.stringify(copy), outdated, locale);
+  assert.match(copy.clientNote, {en: /installed separately/, ro: /instalează separat/, ru: /устанавливается отдельно/}[locale]);
   const clientPIN = copy.details.certificates.points[4];
-  const protectedPolicy = {en: [/protected storage/, /verified success/, /separate/], ro: [/stocarea protejată/, /succes verificat/, /separate/], ru: [/защищённом хранилище/, /проверенного успеха/, /отдельно/]}[locale];
+  const protectedPolicy = {en: [/protected storage/, /successful signature/, /separately/], ro: [/stocarea protejată/, /semnătură reușită/, /separat/], ru: [/защищённом хранилище/, /успешной подписи/, /отдельно/]}[locale];
   for (const expression of protectedPolicy) assert.match(clientPIN, expression, locale);
   assert.doesNotMatch(clientPIN, /not saved|nu se salvează|не сохраняются/i, locale);
   const details = JSON.stringify(copy.details);
@@ -249,19 +250,20 @@ test('the page leads with six product photos, then compatibility, then adapters'
   assert.ok(textOf(notice).includes(copy.status.supported) && textOf(notice).includes(copy.tokenNote));
   assert.deepEqual(within(notice).filter(node => node.type === 'a').map(link => link.props.href), ['#token-profiles']);
 
-  // Two compact tables, each named by a visible heading, with short cells.
+  // Three tables, each named by a visible heading, with short cells.
   const tables = root.findAll('table');
-  assert.equal(tables.length, 2);
-  assert.deepEqual(tables.map(table => textOf(root.byId(table.props['aria-labelledby']))), [copy.devicesTable.title, copy.systemsTable.title]);
-  for (const table of tables) {
+  assert.deepEqual(tables.map(table => textOf(root.byId(table.props['aria-labelledby']))), [copy.matrix.title, copy.functions.title, copy.systemsTable.title]);
+  const sizes = [[support.rows.length, support.systems.length], [support.rows.length, support.functions.length], [6, 2]];
+  for (const [index, table] of tables.entries()) {
+   const [rowCount, cellCount] = sizes[index];
    assert.equal(root.byId(table.props['aria-labelledby']).type, 'h3');
-   assert.equal(within(table).filter(node => node.props.role === 'columnheader' && node.props.scope === 'col').length, 3);
+   assert.equal(within(table).filter(node => node.props.role === 'columnheader' && node.props.scope === 'col').length, cellCount + 1);
    const rows = within(table).filter(node => node.props.role === 'row' && within(node).some(cell => cell.props.role === 'cell'));
-   assert.equal(rows.length, 6);
+   assert.equal(rows.length, rowCount);
    for (const row of rows) {
     assert.equal(within(row).filter(node => node.props.role === 'rowheader' && node.props.scope === 'row').length, 1);
     const cells = within(row).filter(node => node.props.role === 'cell');
-    assert.equal(cells.length, 2);
+    assert.equal(cells.length, cellCount);
     for (const cell of cells) {
      const [label, body] = cell.children;
      assert.equal(label.props['aria-hidden'], 'true');
@@ -272,15 +274,20 @@ test('the page leads with six product photos, then compatibility, then adapters'
    }
   }
   const rowsOf = table => within(table).filter(node => node.props.role === 'row').slice(1);
-  const deviceRows = rowsOf(tables[0]);
-  for (const [index, product] of products.entries()) {
-   const row = deviceRows[index];
-   const text = textOf(row);
-   const {software, where} = copy.devicesTable.rows[product.id];
-   assert.ok([product.name, copy.status[product.status], software, where].every(value => text.includes(value)), note(product.id));
-   assert.deepEqual(within(row).filter(node => node.type === 'a').map(link => link.props.href), product.client ? [sources[product.client].url] : [], note(product.id));
+  for (const [index, column] of ['needs', 'does'].entries()) {
+   for (const [position_, row] of rowsOf(tables[index]).entries()) {
+    const expected = support.rows[position_];
+    assert.ok(textOf(row).includes(copy.matrix.rows[expected.id]), note(expected.id));
+    for (const [at, cell] of within(row).filter(node => node.props.role === 'cell').entries()) {
+     const value = expected[column][at];
+     assert.ok(textOf(cell).includes(copy.states[value.replace('~', '')]), note(`${expected.id}: ${value}`));
+     // The dot has a spoken name; it is not only a colour.
+     const dots = within(cell).filter(node => node.props['aria-label'] === copy.states.untried);
+     assert.equal(dots.length, value.endsWith('~') ? 1 : 0, note(`${expected.id}: ${value}`));
+    }
+   }
   }
-  const systemRows = rowsOf(tables[1]);
+  const systemRows = rowsOf(tables[2]);
   for (const [index, system] of copy.systemsTable.rows.entries()) {
    assert.ok([system.name, system.needs, system.driver].every(value => textOf(systemRows[index]).includes(value)), note(system.name));
   }
@@ -291,7 +298,7 @@ test('the page leads with six product photos, then compatibility, then adapters'
 
   // Detail stays collapsed in native disclosures: only the summaries are visible.
   const disclosures = root.findAll('details');
-  assert.deepEqual(disclosures.map(node => node.props.id), ['reader-details', 'token-profiles', 'certificates', 'software', 'legacy-windows', 'adapter-details']);
+  assert.deepEqual(disclosures.map(node => node.props.id), ['evidence', 'reader-details', 'token-profiles', 'certificates', 'software', 'legacy-windows', 'adapter-details']);
   assert.deepEqual(disclosures.map(node => textOf(node.children[0])), Object.values(copy.details).map(detail => detail.title));
   assert.ok(disclosures.every(node => node.children[0].type === 'summary' && node.props.open === undefined));
   const collapsed = disclosures.map(node => textOf(node)).join(' ');
@@ -316,7 +323,7 @@ test('the page leads with six product photos, then compatibility, then adapters'
   if (locale === 'en') {
    const prose = products.reduce((text, product) => text.replaceAll(product.name, ' '),
     root.tree.map(node => visible(node, child => child.type === 'a' || child.type === 'td')).join(' '));
-   assert.ok(words(prose).length <= 450, `${words(prose).length} visible words`);
+   assert.ok(words(prose).length <= 590, `${words(prose).length} visible words`);
   }
 
   // The Windows 7, 8 and 8.1 app is a preview without any download link.
@@ -361,9 +368,25 @@ test('the page leads with six product photos, then compatibility, then adapters'
   assert.equal(textOf(links.find(link => link.props.href === local('/docs/start/'))), copy.next.start);
   for (const id of ['asp-reader-program', 'asp-reader-faq', 'pocket', 'bit4id-support', 'evo', 'acr39u', 'acr39u-drivers', 'stisc', 'stisc-offices', 'epass', 'fusion',
    'safenet', 'sac', 'cryptomate', 'acs-client', 'apple-usbc', 'apple-lightning', 'apple-power', 'apple-direction', 'apple-ccid', 'windows-usb', 'windows-runtime',
-   'windows-loader', 'windows-update', 'windows-ble']) {
+   'windows-loader', 'windows-update', 'windows-ble', 'safenet-driver']) {
    assert.ok(hrefs.includes(sources[id].url), note(id));
   }
   root.unmount();
  }
+});
+
+test('the matrix keeps the facts of release 0.2.28', () => {
+ const row = id => support.rows.find(item => item.id === id);
+ const at = (id, system) => row(id).needs[support.systems.indexOf(system)];
+ for (const item of support.rows) {
+  for (const value of item.needs) assert.match(value, /^(none|driver|safenet|acs|adapter|iphone|impossible)~?$/, item.id);
+  for (const value of item.does) assert.match(value, /^(yes|no)~?$/, item.id);
+ }
+ // SafeNet needs a driver on Windows 7 to 8.1 only; installed clients exist on computers only.
+ assert.deepEqual(row('idprime-940').needs, ['none', 'driver', 'none', 'none', 'none', 'none']);
+ for (const [id, program] of [['java', 'safenet~'], ['cryptomate', 'acs~']]) assert.deepEqual(row(id).needs, [program, program, program, program, 'impossible', 'impossible']);
+ assert.equal(at('phone', 'windows7'), 'adapter~');
+ const can = id => Object.fromEntries(support.functions.map((name, index) => [name, row(id).does[index]]));
+ assert.deepEqual(support.rows.filter(item => can(item.id).changePin === 'yes').map(item => item.id), ['eid-reader', 'epass-new', 'idprime-940']);
+ assert.deepEqual(support.rows.filter(item => can(item.id).mpass === 'no').map(item => item.id), ['idprime-930', 'java', 'cryptomate']);
 });

@@ -73,7 +73,7 @@ print('Verified signed package repositories staged for Pages')
 (destination/'downloads'/tag/definitions).write_bytes(published)
 with zipfile.ZipFile(io.BytesIO(published)) as z:
  (destination/'PKGBUILD').write_bytes(z.read('arch/PKGBUILD'))
-shutil.copyfile(root/'spec/mcp.md',destination/'mcp.md')
+for contract in ('cli.md','mcp.md'):shutil.copyfile(root/'spec'/contract,destination/contract)
 (root/'website/src/data/package-release.json').write_text(json.dumps({'version':version,'chocolatey':{
  'name':chocolatey['name'],'url':chocolatey['browser_download_url'],'size':chocolatey['size'],'sha256':chocolatey['digest'][7:]}},indent=2)+'\n')
 

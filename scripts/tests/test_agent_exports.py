@@ -1,4 +1,4 @@
-"""The public ZIP contains inert templates and two public guides. Client enrollment belongs to the app."""
+"""The public ZIP contains inert templates, the public guides and both skills. Client enrollment belongs to the app."""
 import io
 import sys
 from unittest.mock import patch
@@ -18,7 +18,8 @@ class ExportCommandTests(TempCase):
             self.exporter.main()
         with zipfile.ZipFile(output) as archive:
             expected = self.exporter.examples()
-            for name in ('README.md', 'skills/esemnbun-documents/SKILL.md'):
+            for name in ('README.md', 'skills/esemnbun-documents/SKILL.md', 'skills/esemnbun-cli/SKILL.md',
+                         'skills/esemnbun-cli/scripts/sign.sh', 'skills/esemnbun-cli/scripts/sign.ps1'):
                 expected[name] = (self.exporter.GUIDES / name).read_text(encoding='utf-8')
             self.assertEqual(archive.namelist(), sorted(expected))
             for name, text in expected.items():

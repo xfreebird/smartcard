@@ -25,6 +25,9 @@ Use this page as a navigation aid when working in an authorized checkout. Reposi
 | Windows app | `windows/src/MoldSign.App`, `Controls`, `Themes`, `Presentation` | Portable tests plus native Windows build/UI scripts |
 | Linux app | `linux/Sources/MoldSignGnome/{Application,Domain,Infrastructure,Presentation}` | `swift test` in `linux/`, native AT-SPI journeys |
 | Reader-only CLI | `spec/cli.md`, `swift/MoldSignKit/Sources/moldsign`, `windows/src/MoldSign.Cli` | `scripts/test-cli-json.py` and Windows CLI tests |
+| Agent configurations and the CLI skill | `website/src/data/agent-clients.json`, `distribution/agents` | `python3 -m unittest discover -s scripts/agents` |
+| Protocol animations and book diagrams | `website/src/data/protocols.json`, `website/scripts/book_diagrams.py` | `website/tests/protocolPlayer.test.mjs`, `scripts/tests/test_website_generators.py` |
+| Devices matrix | `website/src/data/device-matrix.json`, `device-copy-{en,ro,ru}.json` | `website/tests/devicesGuide.test.mjs` |
 | Desktop MCP | `spec/mcp.md`, `apple/Apps/macOS/Automation`, `linux/Sources/MoldSignGnome/Infrastructure/MCP`, `windows/src/MoldSign.Desktop/Mcp` | `apple/Tests/MacMCPTests`, Linux `MCP*Tests` and Windows `AppMcp*Tests` |
 | Native localization | `localization/catalog.json` and existing platform resources | `scripts/localize.py --check --require-complete` |
 | Website | `website/docs`, config/sidebar, search-discovery plugin | Website unit tests, build, SEO/export checks |

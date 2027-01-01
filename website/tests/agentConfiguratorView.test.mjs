@@ -5,6 +5,7 @@ import {readFile} from 'node:fs/promises';
 import {jsx, render, textOf} from './support/react.mjs';
 import {resetSite} from './support/site.mjs';
 import {installBrowser} from './support/browser.mjs';
+import catalog from '../src/data/agent-clients.json' with {type: 'json'};
 
 const {default: AgentConfigurator} = await import('../src/components/AgentConfigurator.jsx');
 let browser;
@@ -17,17 +18,22 @@ const change = (root, index, value) => root.fire(root.findAll('select')[index], 
 test('desktop setup provides local guidance without collecting credentials', () => {
   browser = installBrowser({userAgent: 'Mozilla/5.0 (Macintosh)'});
   const root = render(jsx(AgentConfigurator, {}));
-  assert.ok(root.text().includes('Find your client settings'));
+  assert.ok(root.text().includes('Settings for your agent'));
   assert.doesNotMatch(root.text(), /Homebrew|unattended|esemnbun-mcp|desktop approval directory|clipboard/i);
-  for (const tag of ['pre', 'input', 'textarea', 'form', 'button']) assert.equal(root.findAll(tag).length, 0);
+  for (const tag of ['input', 'textarea', 'form', 'button']) assert.equal(root.findAll(tag).length, 0);
   assert.equal(root.findAll('label').length, 2);
   assert.equal(root.find(node => node.props.role === 'status').props['aria-atomic'], 'true');
   assert.equal(root.find('section').props['aria-labelledby'], root.find('h3').props.id);
   assert.ok(root.text().includes('~/.codex/config.toml'));
   assert.ok(root.text().includes('TOML'));
+  assert.ok(root.text().includes('Bearer REPLACE_WITH_TOKEN_FROM_ESEMNBUN'));
+  assert.ok(root.text().includes('choose Add Client and this agent'));
   change(root, 1, 'claude');
   assert.ok(root.text().includes('~/.claude.json'));
   assert.ok(root.text().includes('JSON'));
+  change(root, 1, 'claude-desktop');
+  assert.ok(root.text().includes('type Other'));
+  assert.ok(root.text().includes('mcp-remote, a program by another author'));
   change(root, 1, 'other');
   assert.ok(root.text().includes('Authorization'));
   assert.ok(root.text().includes('http://127.0.0.1:18481/mcp'));
@@ -35,25 +41,33 @@ test('desktop setup provides local guidance without collecting credentials', () 
   root.unmount();
 });
 
-test('all ten client destinations and manual setup follow the selected platform', () => {
+test('twenty agents show their file, entry and check on the selected platform', () => {
   browser = installBrowser({userAgent: 'Mozilla/5.0 (Windows NT 10.0)'});
   const root = render(jsx(AgentConfigurator, {}));
   assert.equal(root.find('select').props.value, 'windows');
   const names = root.findAll('option').slice(3).map(item => item.props.value);
-  assert.deepEqual(names, ['antigravity', 'claude', 'cline', 'codex', 'cursor', 'gemini', 'copilot', 'kiro', 'opencode', 'zed', 'other']);
-  for (const name of names.slice(0, -1)) {
-    change(root, 1, name);
-    assert.ok(root.text().includes(name === 'zed' ? '%APPDATA%\\Zed\\settings.json' : '%USERPROFILE%\\'));
+  assert.equal(names.length, 21);
+  assert.deepEqual(names, [...catalog.clients.map(client => client.id), 'other']);
+  for (const [index, platform] of ['macos', 'windows', 'linux'].entries()) {
+    change(root, 0, platform);
+    for (const client of catalog.clients) {
+      change(root, 1, client.id);
+      const text = root.text();
+      const file = client.files[platform];
+      if (!file) {
+        assert.ok(text.includes('runs on Windows only') && !text.includes('Bearer'), client.id);
+        continue;
+      }
+      assert.match(file, index === 1 ? /^%(USERPROFILE|APPDATA)%\\/ : /^~\//, client.id);
+      for (const shown of [file, client.example.trim(), client.check, client.env ?? '']) assert.ok(text.includes(shown), client.id + ' ' + shown);
+    }
   }
-  change(root, 0, 'linux');
-  assert.ok(root.text().includes('~/.config/zed/settings.json'));
-  assert.ok(!root.text().includes('%APPDATA%'));
   root.unmount();
 });
 
 test('mobile visitors can configure a desktop, with localized instructions for each language', () => {
   browser = installBrowser({userAgent: 'Mozilla/5.0 (iPhone)'});
-  for (const [locale, title, manual] of [['ro','Găsește setările clientului','În client'],['ru','Где хранятся настройки клиента','В клиенте']]) {
+  for (const [locale, title, manual] of [['ro','Setările agentului tău','În client'],['ru','Настройки вашего агента','В клиенте']]) {
     resetSite({locale});
     const root = render(jsx(AgentConfigurator, {}));
     assert.ok(textOf(root.find('h3')).includes(title));
@@ -72,7 +86,8 @@ test('displayed configuration files match each native desktop preset', async () 
     windows: 'windows/src/MoldSign.Desktop/Mcp/AppMcpPreset.cs',
     linux: 'linux/Sources/MoldSignGnome/Infrastructure/MCP/MCPClient.swift',
   };
-  const options = root.findAll('option').slice(3).map(node => node.props.value);
+  // The app has an entry of its own for these. The others use its general one.
+  const options = [...catalog.clients.filter(client => client.preset).map(client => client.id), 'other'];
   for (const [platform, path] of Object.entries(sources)) {
     const source = await readFile(new URL('../../' + path, import.meta.url), 'utf8');
     // Read the destination switch or C# verbatim path directly, without duplicating paths in tests.

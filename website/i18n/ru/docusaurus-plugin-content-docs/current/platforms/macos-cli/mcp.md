@@ -21,3 +21,5 @@ import GuideScreenshot from '@site/src/components/GuideScreenshot';
 <GuideScreenshot src="/img/guide/macos-cli/ru/mcp.svg" alt="Возможности CLI" caption="Возможности CLI" steps={[{"text": "Сервер MCP работает в настольном приложении.", "x": 5, "y": 65.1}]} />
 
 [Настройте клиент](../../integrations/mcp-agents.md) и проверьте пробный PDF. При подписании проверьте документ, страницы и штамп в настольном приложении. Храните токен и PIN в секрете.
+
+Агент, который умеет выполнять команды, может работать и через CLI. [Навык CLI](https://esemnbun.md/downloads/esemnbun-cli-skill.zip) объясняет ему как, а PIN запрашивает окно на вашем компьютере.

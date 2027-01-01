@@ -6,10 +6,17 @@ description: "Настройте локальный сервер MCP, разре
 
 import GuideScreenshot from '@site/src/components/GuideScreenshot';
 import AgentConfigurator from '@site/src/components/AgentConfigurator';
+import ProtocolPlayer from '@site/src/components/ProtocolPlayer';
 
 # Подключите ИИ-агента
 
-Запустите локальный клиент MCP на том же компьютере, что и [приложение eSemnBun](/downloads/). Начните с тестового PDF без личных данных. **Отдельный CLI или фоновая служба не требуются.** Оставьте eSemnBun открытым на время работы с агентом.
+Агент просит, eSemnBun показывает вам PDF, и только вы можете одобрить подпись. Запустите локальный клиент MCP на том же компьютере, что и [приложение eSemnBun](/downloads/). Начните с тестового PDF без личных данных. **Отдельный CLI или фоновая служба не требуются.** Оставьте eSemnBun открытым на время работы с агентом.
+
+![Два пути для агента: MCP через приложение или командная строка. На обоих вы сами одобряете и вводите PIN.](/img/developers/mcp-paths-ru.svg)
+
+Проследите путь запроса от агента до подписанного файла:
+
+<ProtocolPlayer name="mcp" />
 
 ## 1. Выберите папку
 
@@ -25,11 +32,11 @@ import AgentConfigurator from '@site/src/components/AgentConfigurator';
 
 ## 2. Добавьте клиент
 
-Выберите **Добавить клиент…** в eSemnBun. Готовые настройки доступны для Google Antigravity CLI, Claude Code, Cline CLI, Codex, Cursor, Gemini CLI, GitHub Copilot CLI, Kiro, OpenCode, Zed. Для другого клиента с поддержкой Streamable HTTP и собственных заголовков выберите **Другое (Streamable HTTP)**. Укажите уникальное имя, чтобы при подтверждении видеть, кто запросил подпись.
+Выберите **Добавить клиент…** в eSemnBun. В приложении есть готовые настройки для десяти агентов: Google Antigravity CLI, Claude Code, Cline CLI, Codex, Cursor, Gemini CLI, GitHub Copilot CLI, Kiro, OpenCode и Zed. Записи ещё для десяти приведены ниже, их нужно только заполнить. Для другого клиента с поддержкой Streamable HTTP и собственных заголовков выберите **Другое (Streamable HTTP)**. Укажите уникальное имя, чтобы при подтверждении видеть, кто запросил подпись.
 
 <AgentConfigurator />
 
-[Скачайте десять примеров настроек (ZIP)](https://esemnbun.md/downloads/esemnbun-agent-integrations.zip), чтобы сравнить форматы. В примерах вместо токена стоит заглушка. Ваш личный токен выдаёт только приложение.
+[Скачайте все 20 примеров настроек и оба навыка (ZIP)](https://esemnbun.md/downloads/esemnbun-agent-integrations.zip), чтобы сравнить форматы. В примерах вместо токена стоит заглушка. Ваш личный токен выдаёт только приложение.
 
 Нажмите **Создать и скопировать**. Добавьте раздел eSemnBun в личные настройки клиента, сохранив другие серверы. Для Codex используется TOML, для остальных шаблонов — JSON. Для другого клиента укажите адрес `http://127.0.0.1:18481/mcp` и вставьте в заголовок `Authorization` скопированное значение с префиксом `Bearer`. Перезапустите клиент и проверьте список инструментов.
 
@@ -129,6 +136,55 @@ import AgentConfigurator from '@site/src/components/AgentConfigurator';
 Проверяйте состояние через `get_job` по одному `job_id`. Вместо полей одного файла ответ содержит список `documents` в исходном порядке. У каждого элемента есть `filename` и `input_sha256`. Для каждой сохранённой копии агент должен проверить `output_filename` и сверить хеш файла по пути `output_path` с `output_sha256`, прежде чем вернуть файл. Если путь отсутствует, проверьте локальную папку.
 
 Даже если пакет получил статус `failed` или `cancelled`, часть файлов уже может быть подписана. Проверьте каждый элемент в `documents`. Не повторяйте запрос автоматически.
+
+## Файлы настроек 20 агентов
+
+Для агентов, выделенных **жирным**, в eSemnBun есть отдельный пункт. В Windows `~` — это ваша папка `%USERPROFILE%`. Пути сверены с документацией каждого разработчика 1 января 2027 года. Во всех версиях они не проверялись.
+
+| Агент | Файл настроек | Другие системы | Где проверить |
+| --- | --- | --- | --- |
+| **Google Antigravity** | `~/.gemini/config/mcp_config.json` | – | `/mcp` |
+| **Claude Code** | `~/.claude.json` | – | `/mcp` |
+| Claude Desktop | `~/Library/Application Support/Claude/claude_desktop_config.json` | Linux: `~/.config/Claude/claude_desktop_config.json`<br/>Windows: `%APPDATA%\Claude\claude_desktop_config.json` | `Settings → Developer` |
+| **Cline** | `~/.cline/data/settings/cline_mcp_settings.json` | – | `cline mcp` |
+| **Codex** | `~/.codex/config.toml` | – | `/mcp` |
+| **Cursor (Grok Build)** | `~/.cursor/mcp.json` | – | `Customize → MCPs` |
+| Devin Desktop (Windsurf) | `~/.config/devin/mcp_config.json` | Windows: `%APPDATA%\devin\mcp_config.json` | `Customize → MCPs` |
+| Factory Droid | `~/.factory/mcp.json` | – | `/mcp` |
+| **Gemini CLI** | `~/.gemini/settings.json` | – | `/mcp reload` |
+| **GitHub Copilot CLI** | `~/.copilot/mcp-config.json` | – | `/mcp reload` |
+| Goose | `~/.config/goose/config.yaml` | Windows: `%APPDATA%\Block\goose\config\config.yaml` | `goose configure` |
+| JetBrains Air | `~/.jetbrains/mcp/mcp.json` | – | `Settings → AI → Air → MCP Servers` |
+| Junie | `~/.junie/mcp/mcp.json` | – | `/mcp` |
+| **Kiro** | `~/.kiro/settings/mcp.json` | – | `/mcp` |
+| **OpenCode** | `~/.config/opencode/opencode.json` | – | `opencode mcp list` |
+| Qwen Code | `~/.qwen/settings.json` | – | `/mcp` |
+| Visual Studio | `%USERPROFILE%\.mcp.json` | – | `Copilot Chat → Agent → Tools` |
+| VS Code with GitHub Copilot | `~/.copilot/mcp-config.json` | – | `MCP: List Servers` |
+| Warp | `~/.warp/.mcp.json` | – | `Settings → Agents → MCP servers` |
+| **Zed** | `~/.config/zed/settings.json` | Windows: `%APPDATA%\Zed\settings.json` | `Settings → AI → MCP Servers` |
+
+- **У каждого агента должен быть свой токен**, даже если два агента читают один файл. Так делают VS Code и GitHub Copilot CLI: им хватает одной записи.
+- **Не вводите токен в команде `mcp add`.** Он останется в истории терминала. Отредактируйте файл или храните токен в переменной, если агент это умеет.
+- **Дайте на вызов не меньше 30 секунд.** `get_job` ждёт до 15 секунд. Значение `timeout` в 5 секунд из чужого примера его прервёт.
+- **Gemini CLI и Qwen Code** используют `httpUrl`. В Qwen Code `url` означает более старый вид соединения.
+- **Некоторые названия изменились.** Cursor теперь называется Grok Build, а Windsurf — Devin Desktop. Оба по-прежнему читают прежние файлы. Roo Code и Continue больше не поддерживаются, поэтому их нет в списке.
+
+## Без MCP: навык для командной строки
+
+Некоторым агентам удобнее команды, а не инструменты. [Навык eSemnBun для командной строки (ZIP)](https://esemnbun.md/downloads/esemnbun-cli-skill.zip) учит их проверять подписи, читать сертификат и готовить подпись командой `esemnbun`. Распакуйте его в папку навыков агента, например `~/.claude/skills` или `~/.agents/skills`, и [установите команду](/downloads/).
+
+Для подписи навык открывает на вашем компьютере окно с файлом, сертификатом и именем нового файла. **PIN вы вводите там, агент его не видит.** Команда делает одну попытку и никогда её не повторяет.
+
+| | MCP и приложение | Навык для командной строки |
+| --- | --- | --- |
+| Вы видите PDF до подписания | Да, и можете переместить штамп | Нет, только имя и хеш |
+| Карта, токен или телефон | Любой вариант | Считыватель карт или USB-токен |
+| Несколько PDF, одно одобрение | До 10 | По одному |
+| Что доступно агенту | Одна выбранная вами папка | Всё, что доступно его терминалу |
+| Подписи XML | Нет | Только проверка |
+
+По возможности используйте MCP. Программа с доступом к терминалу может подделать и окно PIN. Вводите PIN, только если вы сами только что попросили подпись.
 
 ## Подключение и доступ
 

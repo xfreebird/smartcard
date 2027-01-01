@@ -21,3 +21,5 @@ Open eSemnBun on this computer. Under **Settings → General → Local automatio
 <GuideScreenshot src="/img/guide/macos-cli/en/mcp.svg" alt="CLI capabilities" caption="CLI capabilities" steps={[{"text": "The desktop app hosts MCP.", "x": 5, "y": 65.1}]} />
 
 [Set up a client](../../integrations/mcp-agents.md) and try verifying a sample PDF first. For signing, review the PDF, pages and stamp in the desktop app. Keep the token and PIN private.
+
+An agent that can run commands can also use the CLI. [The CLI skill](https://esemnbun.md/downloads/esemnbun-cli-skill.zip) shows it how, and a window on your computer asks you for the PIN.

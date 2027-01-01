@@ -6,10 +6,17 @@ description: "Set up the local MCP server, authorize a desktop client, verify a 
 
 import GuideScreenshot from '@site/src/components/GuideScreenshot';
 import AgentConfigurator from '@site/src/components/AgentConfigurator';
+import ProtocolPlayer from '@site/src/components/ProtocolPlayer';
 
 # Connect your AI agent
 
-Use a local MCP client on the same computer as the [desktop app](/downloads/). Start with a sample PDF you can safely share. **No separate CLI or background service is required.** Keep eSemnBun open while the agent is connected.
+Your agent asks, eSemnBun shows you the PDF, and only you can approve. Use a local MCP client on the same computer as the [desktop app](/downloads/). Start with a sample PDF you can safely share. **No separate CLI or background service is required.** Keep eSemnBun open while the agent is connected.
+
+![Two ways for an agent: MCP through the desktop app, or the command line. In both, you approve and type the PIN yourself.](/img/developers/mcp-paths-en.svg)
+
+Follow one request from the agent to the signed file:
+
+<ProtocolPlayer name="mcp" />
 
 ## 1. Choose a folder
 
@@ -25,11 +32,11 @@ Leave demo mode. Select a dedicated folder and enable MCP. Every authorized clie
 
 ## 2. Add a client
 
-Select **Add Client…** in eSemnBun. The presets are Google Antigravity CLI, Claude Code, Cline CLI, Codex, Cursor, Gemini CLI, GitHub Copilot CLI, Kiro, OpenCode and Zed. Use **Other (Streamable HTTP)** for another client that supports Streamable HTTP and custom headers. Choose a distinct name so you recognize the requester at approval time.
+Select **Add Client…** in eSemnBun. The app has an entry for ten agents: Google Antigravity CLI, Claude Code, Cline CLI, Codex, Cursor, Gemini CLI, GitHub Copilot CLI, Kiro, OpenCode and Zed. Ten more are below, ready to fill in. Use **Other (Streamable HTTP)** for another client that supports Streamable HTTP and custom headers. Choose a distinct name so you recognize the requester at approval time.
 
 <AgentConfigurator />
 
-[Download the ten example configurations (ZIP)](https://esemnbun.md/downloads/esemnbun-agent-integrations.zip) to compare client formats. The examples use a placeholder. Only the app can issue your private token.
+[Download all 20 example configurations and both skills (ZIP)](https://esemnbun.md/downloads/esemnbun-agent-integrations.zip) to compare client formats. The examples use a placeholder. Only the app can issue your private token.
 
 Choose **Create and Copy**. Merge the generated eSemnBun entry into your client's private configuration, preserving other servers. Codex uses TOML and the other presets use JSON. For **Other**, set the URL to `http://127.0.0.1:18481/mcp` and paste the copied value, including the `Bearer` prefix, into the `Authorization` header. Reload the client and list its tools.
 
@@ -129,6 +136,55 @@ The app checks every PDF before opening one review. If any check fails, no job s
 Poll `get_job` with the single `job_id`. The ordered `documents` list replaces the individual file fields. Each entry includes `filename` and `input_sha256`. For each saved copy, check `output_filename` and compare the SHA-256 of the file at `output_path` with `output_sha256` before returning it. If a path is missing, check the local folder.
 
 A `failed` or `cancelled` batch can still contain signed files. Check each item in `documents` before taking further action. Never resubmit automatically.
+
+## Settings files of 20 agents
+
+Agents in **bold** have their own entry in eSemnBun. On Windows, `~` is your `%USERPROFILE%` folder. Paths were checked against each maker's documentation on 1 January 2027. They were not tried in every version.
+
+| Agent | Settings file | Other systems | Where to check |
+| --- | --- | --- | --- |
+| **Google Antigravity** | `~/.gemini/config/mcp_config.json` | – | `/mcp` |
+| **Claude Code** | `~/.claude.json` | – | `/mcp` |
+| Claude Desktop | `~/Library/Application Support/Claude/claude_desktop_config.json` | Linux: `~/.config/Claude/claude_desktop_config.json`<br/>Windows: `%APPDATA%\Claude\claude_desktop_config.json` | `Settings → Developer` |
+| **Cline** | `~/.cline/data/settings/cline_mcp_settings.json` | – | `cline mcp` |
+| **Codex** | `~/.codex/config.toml` | – | `/mcp` |
+| **Cursor (Grok Build)** | `~/.cursor/mcp.json` | – | `Customize → MCPs` |
+| Devin Desktop (Windsurf) | `~/.config/devin/mcp_config.json` | Windows: `%APPDATA%\devin\mcp_config.json` | `Customize → MCPs` |
+| Factory Droid | `~/.factory/mcp.json` | – | `/mcp` |
+| **Gemini CLI** | `~/.gemini/settings.json` | – | `/mcp reload` |
+| **GitHub Copilot CLI** | `~/.copilot/mcp-config.json` | – | `/mcp reload` |
+| Goose | `~/.config/goose/config.yaml` | Windows: `%APPDATA%\Block\goose\config\config.yaml` | `goose configure` |
+| JetBrains Air | `~/.jetbrains/mcp/mcp.json` | – | `Settings → AI → Air → MCP Servers` |
+| Junie | `~/.junie/mcp/mcp.json` | – | `/mcp` |
+| **Kiro** | `~/.kiro/settings/mcp.json` | – | `/mcp` |
+| **OpenCode** | `~/.config/opencode/opencode.json` | – | `opencode mcp list` |
+| Qwen Code | `~/.qwen/settings.json` | – | `/mcp` |
+| Visual Studio | `%USERPROFILE%\.mcp.json` | – | `Copilot Chat → Agent → Tools` |
+| VS Code with GitHub Copilot | `~/.copilot/mcp-config.json` | – | `MCP: List Servers` |
+| Warp | `~/.warp/.mcp.json` | – | `Settings → Agents → MCP servers` |
+| **Zed** | `~/.config/zed/settings.json` | Windows: `%APPDATA%\Zed\settings.json` | `Settings → AI → MCP Servers` |
+
+- **Give each agent its own token**, also when two of them read the same file. VS Code and GitHub Copilot CLI do: one entry serves both.
+- **Do not type the token into an `mcp add` command.** It would stay in your terminal history. Edit the file, or keep the token in a variable where your agent supports it.
+- **Allow at least 30 seconds per call.** `get_job` waits up to 15 seconds. A `timeout` of 5 seconds copied from another example breaks it.
+- **Gemini CLI and Qwen Code** use `httpUrl`. In Qwen Code, `url` means an older kind of connection.
+- **Some names changed.** Cursor is now Grok Build and Windsurf is now Devin Desktop. Both keep reading their earlier files. Roo Code and Continue are no longer maintained, so they are not listed.
+
+## Without MCP: a skill for the command line
+
+Some agents work better with commands than with tools. The [eSemnBun command-line skill (ZIP)](https://esemnbun.md/downloads/esemnbun-cli-skill.zip) teaches them to check signatures, read a certificate and prepare a signature with `esemnbun`. Unpack it into your agent's skills folder, for example `~/.claude/skills` or `~/.agents/skills`, and [install the command](/downloads/).
+
+For a signature the skill opens a window on your computer with the file, the certificate and the new file name. **You type the PIN there, and the agent does not see it.** The command makes one attempt and never repeats it.
+
+| | MCP and the desktop app | Command-line skill |
+| --- | --- | --- |
+| You see the PDF before signing | Yes, and you can move the stamp | No, only its name and hash |
+| Card, token or phone | All of them | Card reader or USB token |
+| Several PDFs, one approval | Up to 10 | One at a time |
+| What the agent can reach | One folder you chose | Everything its shell can reach |
+| XML signatures | No | Checking only |
+
+Use MCP when you can. A program with access to your shell could also imitate the PIN window. Enter the PIN only when you asked for a signature just now.
 
 ## Connection problems and access
 

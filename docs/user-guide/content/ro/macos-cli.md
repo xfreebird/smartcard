@@ -116,6 +116,8 @@ Deschide eSemnBun pe acest computer. În **Setări → General → Automatizare 
 
 [Configurează un client](../integrations/mcp-agents.md) și verifică mai întâi un PDF de probă. La semnare verifică documentul, paginile și ștampila în aplicația desktop. Păstrează în secret tokenul și PIN-ul.
 
+Un agent care poate rula comenzi poate folosi și CLI-ul. [Skill-ul CLI](https://esemnbun.md/downloads/esemnbun-cli-skill.zip) îi arată cum, iar o fereastră de pe calculator îți cere PIN-ul.
+
 ## Verifică cererile pe Mac
 
 În aplicația Mac deschide **Setări → General → Automatizare locală → Gestionează MCP…**. Permite doar clienții cunoscuți. Verifică numele PDF-ului, semnatarul și ștampila propusă. Poți ajusta ștampila sau anula cererea înainte de confirmarea în aplicație.

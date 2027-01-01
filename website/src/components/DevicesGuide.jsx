@@ -5,6 +5,7 @@ import DeviceVisual from './DeviceVisual';
 import en from '../data/device-copy-en.json';
 import ro from '../data/device-copy-ro.json';
 import ru from '../data/device-copy-ru.json';
+import support from '../data/device-matrix.json';
 import references from '../data/device-product-sources.json';
 import styles from './DevicesGuide.module.css';
 
@@ -12,11 +13,12 @@ const copies = {en, ro, ru};
 const {sources, assets, products} = references;
 // Official references offered inside each collapsed section.
 const detailLinks = {
+ evidence: [],
  reader: ['asp-reader-program', 'asp-reader-faq', 'pocket', 'bit4id-support', 'evo', 'acr39u', 'acr39u-drivers'],
  tokens: ['stisc-offices', 'epass', 'fusion', 'safenet', 'cryptomate', 'stisc'],
  certificates: [],
- software: ['stisc', 'bit4id-support', 'sac', 'acs-client', 'apple-ccid', 'windows-usb'],
- legacy: ['windows-runtime', 'windows-loader', 'windows-update', 'windows-ble'],
+ software: ['stisc', 'bit4id-support', 'safenet-driver', 'sac', 'acs-client', 'apple-ccid', 'windows-usb'],
+ legacy: ['windows-runtime', 'windows-loader', 'windows-update', 'windows-ble', 'safenet-driver'],
  adapters: [],
 };
 
@@ -71,8 +73,8 @@ function Product({product, copy}) {
 
 // A table on wide screens; each row becomes a labelled card on phones.
 // Explicit roles keep the table semantics when the layout switches away from table display.
-function Matrix({id, title, headings, rows}) {
- return <div className={styles.tableBlock}>
+function Matrix({id, title, headings, rows, legend, wide}) {
+ return <div className={cx(styles.tableBlock, wide && styles.wide)}>
   <h3 id={id}>{title}</h3>
   <table role="table" aria-labelledby={id} className={styles.matrix}>
    <thead role="rowgroup"><tr role="row">{headings.map(heading => <th key={heading} role="columnheader" scope="col">{heading}</th>)}</tr></thead>
@@ -84,7 +86,19 @@ function Matrix({id, title, headings, rows}) {
     </td>)}
    </tr>)}</tbody>
   </table>
+  {legend && <p className={styles.footnote}>{legend}</p>}
  </div>;
+}
+
+// "none~" means: nothing extra is needed, but nobody has tried it on a real device yet.
+const tones = {none: 'good', iphone: 'good', yes: 'good', no: 'absent', impossible: 'absent'};
+function Support({value, copy}) {
+ const state = value.replace('~', '');
+ const tone = tones[state] || 'extra';
+ return <span className={cx(styles.support, styles[tone])}>
+  <span aria-hidden="true" className={styles.mark}>{{good: '✓', extra: '+', absent: '–'}[tone]}</span>
+  <span>{copy.states[state]}{value.endsWith('~') && <>{' '}<span className={styles.untried} role="img" aria-label={copy.states.untried} title={copy.states.untried}>●</span></>}</span>
+ </span>;
 }
 
 function Points({items}) {
@@ -131,14 +145,11 @@ export default function DevicesGuide({locale = 'en'}) {
  const t = copies[language];
  const local = path => language === 'en' ? path : `/${language}${path}`;
  const legacy = t.systemsTable.legacy;
- const deviceRows = products.map(product => {
-  const row = t.devicesTable.rows[product.id];
-  return {
-   key: product.id,
-   head: <><span className={styles.rowName}>{product.name}</span>{' '}<Badge status={product.status} copy={t}/></>,
-   cells: [<>{row.software}{product.client && <>{' '}<SourceLink id={product.client} copy={t}/></>}</>, row.where],
-  };
- });
+ const supportRows = column => support.rows.map(row => ({
+  key: row.id,
+  head: <span className={styles.rowName}>{t.matrix.rows[row.id]}</span>,
+  cells: row[column].map((value, index) => <Support key={index} value={value} copy={t}/>),
+ }));
  const systemRows = [
   ...t.systemsTable.rows.map(row => ({key: row.name, head: <span className={styles.rowName}>{row.name}</span>, cells: [row.needs, row.driver]})),
   {
@@ -167,10 +178,13 @@ export default function DevicesGuide({locale = 'en'}) {
    <h2 id="drivers">{t.compatibility.title}</h2>
    <p className={styles.lede}>{t.compatibility.intro}</p>
    <div className={styles.tables}>
-    <Matrix id="device-needs" title={t.devicesTable.title} headings={t.devicesTable.headings} rows={deviceRows}/>
+    <Matrix wide id="device-needs" title={t.matrix.title} headings={t.matrix.headings} rows={supportRows('needs')}
+     legend={<>{t.matrix.legend}{' '}<span className={styles.untried} aria-hidden="true">●</span>{' '}{t.states.untried}</>}/>
+    <Matrix wide id="device-functions" title={t.functions.title} headings={t.functions.headings} rows={supportRows('does')} legend={t.functions.legend}/>
     <Matrix id="system-needs" title={t.systemsTable.title} headings={t.systemsTable.headings} rows={systemRows}/>
    </div>
    <div className={styles.disclosures}>
+    <Details id="evidence" name="evidence" copy={t}/>
     <Details id="reader-details" name="reader" copy={t}/>
     <Details id="token-profiles" name="tokens" copy={t}/>
     <Details id="certificates" name="certificates" copy={t}/>

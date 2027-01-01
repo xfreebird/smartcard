@@ -1,0 +1,51 @@
+{
+ "systems": ["windows", "windows7", "macos", "linux", "ios", "android"],
+ "functions": ["sign", "mpass", "changePin", "savePin"],
+ "rows": [
+  {
+   "id": "eid-reader",
+   "needs": ["none", "none~", "none", "none", "none", "none~"],
+   "does": ["yes", "yes", "yes", "yes"]
+  },
+  {
+   "id": "eid-nfc",
+   "needs": ["impossible", "impossible", "impossible", "impossible", "iphone", "none"],
+   "does": ["yes", "yes", "no", "yes"]
+  },
+  {
+   "id": "phone",
+   "needs": ["none~", "adapter~", "none", "none", "impossible", "impossible"],
+   "does": ["yes", "yes", "no", "yes"]
+  },
+  {
+   "id": "epass-new",
+   "needs": ["none", "none", "none", "none", "none", "none"],
+   "does": ["yes", "yes", "yes", "yes"]
+  },
+  {
+   "id": "epass-old",
+   "needs": ["none~", "none~", "none", "none~", "none~", "none~"],
+   "does": ["yes", "yes", "no", "yes"]
+  },
+  {
+   "id": "idprime-940",
+   "needs": ["none", "driver", "none", "none", "none", "none"],
+   "does": ["yes", "yes", "yes", "yes"]
+  },
+  {
+   "id": "idprime-930",
+   "needs": ["none~", "driver~", "none~", "none~", "none~", "none~"],
+   "does": ["yes~", "no", "no", "yes~"]
+  },
+  {
+   "id": "java",
+   "needs": ["safenet~", "safenet~", "safenet~", "safenet~", "impossible", "impossible"],
+   "does": ["yes~", "no", "no", "yes~"]
+  },
+  {
+   "id": "cryptomate",
+   "needs": ["acs~", "acs~", "acs~", "acs~", "impossible", "impossible"],
+   "does": ["yes~", "no", "no", "yes~"]
+  }
+ ]
+}

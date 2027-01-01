@@ -51,7 +51,7 @@
 .footnote{margin:16px 0 0;color:var(--site-muted);font-size:13.5px;line-height:1.6}
 
 /* Compatibility tables */
-.tables{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:20px;align-items:start}
+.tables{display:grid;grid-template-columns:minmax(0,1fr);gap:36px}
 .tableBlock{min-width:0}
 .tableBlock h3{margin:0 0 12px;font-size:17px;line-height:1.4;letter-spacing:-.015em}
 .matrix{display:table;width:100%;table-layout:fixed;border-collapse:separate;border-spacing:0;margin:0;border:1px solid var(--site-border);border-radius:18px;overflow:hidden;background:var(--site-surface);font-size:14px;line-height:1.5}
@@ -65,6 +65,16 @@
 .rowName{display:block;font-weight:650;letter-spacing:-.01em}
 .rowName+.badge{margin-top:6px}
 .cellLabel{display:none}
+.wide .matrix{font-size:13px;line-height:1.4}
+.wide .matrix thead th:first-child{width:24%}
+.wide .matrix th,.wide .matrix td{padding:11px 12px}
+/* A sign, a word and a colour together: nobody has to read the colour alone. */
+.support{display:inline-flex;align-items:baseline;gap:7px}
+.mark{flex:0 0 auto;font-weight:700}
+.good .mark{color:var(--site-success)}
+.extra{color:var(--ifm-color-primary);font-weight:600}
+.absent{color:var(--site-secondary)}
+.untried{color:var(--ifm-color-warning-darkest);font-size:9px;vertical-align:2px}
 
 /* Details on demand */
 .disclosures{margin-top:20px;border:1px solid var(--site-border);border-radius:18px;background:var(--site-surface);overflow:hidden}
@@ -101,9 +111,6 @@
 .next a:first-child:hover{filter:brightness(.92)}
 .notes p{margin:0;line-height:1.7}
 
-@media(max-width:1100px){
- .tables{grid-template-columns:1fr}
-}
 @media(max-width:1000px){
  .grid{grid-template-columns:repeat(2,minmax(0,1fr))}
 }
@@ -125,10 +132,11 @@
  .matrix thead{position:absolute;width:1px;height:1px;margin:-1px;overflow:hidden;clip:rect(0,0,0,0)}
  .matrix tbody tr,.matrix tbody tr:nth-child(2n){display:block;margin-bottom:10px;padding:14px 16px;border:1px solid var(--site-border);border-radius:16px}
  .matrix tbody tr:last-child{margin-bottom:0}
- .matrix tbody th,.matrix td{width:auto;padding:0;border:0}
+ .matrix tbody th,.matrix td,.wide .matrix tbody th,.wide .matrix td{width:auto;padding:0;border:0}
  .matrix tbody th{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:6px 12px}
  .rowName+.badge{margin-top:0}
  .matrix td{display:grid;grid-template-columns:minmax(0,2fr) minmax(0,3fr);gap:12px;margin-top:9px;padding-top:9px;border-top:1px solid var(--site-border)}
+ .wide .matrix td{padding-top:9px;border-top:1px solid var(--site-border)}
  .cellLabel{display:block;color:var(--site-secondary);font-size:12px;font-weight:650;line-height:1.75}
  .disclosure summary{padding-inline:16px}
  .disclosureBody{padding-inline:16px}

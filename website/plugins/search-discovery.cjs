@@ -2,14 +2,29 @@ const fs = require('node:fs/promises');
 const path = require('node:path');
 const discovery = require('../src/data/search-discovery.json');
 const catalog = require('../src/i18n/catalog.json');
+const protocols = require('../src/data/protocols.json');
+const agents = require('../src/data/agent-clients.json');
+
+// Animated components have a text form too, so a reader without the page loses nothing.
+function protocolText(name, locale) {
+  const say = value => typeof value === 'object' && value !== null ? value[locale] ?? value.en : value;
+  const {title, lanes, steps} = protocols[name];
+  const lane = index => say(lanes[index][0]);
+  let number = 0;
+  return `**${say(title)}**\n\n` + steps.map(step => step.phase ? `\n${say(step.phase)}:\n` :
+    `${++number}. ${lane(step.from)}${step.from === step.to ? '' : ` → ${lane(step.to)}`}: ${say(step.label)}.${step.code ? ` \`${step.code}\`.` : ''} ${say(step.text)}`).join('\n');
+}
+const agentText = () => agents.clients.map(client => `${client.name}:\n\n\`\`\`${client.format}\n${client.example}\`\`\``).join('\n\n');
 
 // Alternative representations of the same public docs, never a separate set of claims.
-function markdownBody(source, documentId, root) {
+function markdownBody(source, documentId, root, locale) {
   const sourceURL = new URL(`docs/${documentId}.md`, root);
   return source
     .replace(/^---\r?\n[\s\S]*?\r?\n---\r?\n/, '')
     .replace(/^import .+;?\r?\n/gm, '')
-    .replace(/^<(?:GuideDirectory|GuideAnchorRedirect|AgentConfigurator|GuideScreenshot)\b[^\n]*\/>\s*$/gm, '')
+    .replace(/^<ProtocolPlayer name="([\w-]+)" \/>\s*$/gm, (match, name) => protocolText(name, locale) + '\n')
+    .replace(/^<AgentConfigurator \/>\s*$/gm, () => agentText() + '\n')
+    .replace(/^<(?:GuideDirectory|GuideAnchorRedirect|GuideScreenshot)\b[^\n]*\/>\s*$/gm, '')
     // Only remove a leading document heading; shell comments inside fences are content.
     .replace(/^\s*# [^\n]+\n/, '')
     .replace(/\]\(([^\s)]+)\)/g, (match, href) => {
@@ -54,7 +69,7 @@ module.exports = function searchDiscovery({i18n, siteDir}) {
         const source = await fs.readFile(sourcePath, 'utf8');
         const url = documentURL(doc.permalink);
         const markdownPath = `markdown/${id}.md`;
-        let body = markdownBody(source, id, root);
+        let body = markdownBody(source, id, root, locale);
         if (id.startsWith('platforms/')) {
           const tasks = [...docs.values()].filter(item => item.id.startsWith(`${id}/`) && !item.draft && !item.unlisted);
           body += '\n\n' + tasks.map(item => `- [${item.title}](${documentURL(item.permalink)})`).join('\n');

@@ -7,10 +7,20 @@ eSemnBun lets a person sign documents with a Moldovan electronic identity card. 
 
 This handbook explains the implementation for contributors and curious readers. Start with the architecture if you are new to smart cards. Command examples assume an authorized checkout and run from the repository root unless shown otherwise. The developer handbook is maintained in **English**; the product guides also have Romanian and Russian translations.
 
+## Read it like a book
+
+New here? [Build it by hand](book/what-we-build.md) is a book in twelve short chapters. It starts with a card in a reader and ends with maintaining the released apps. It has animated protocols, diagrams, and small programs that you can run without a card.
+
+[![The path through the twelve chapters: understand, sign, connect, keep it alive.](/img/developers/book-map.svg)](book/what-we-build.md)
+
+The other pages are the reference: more detail, less story.
+
 ## Choose a path
 
 | I want to… | Read |
 | --- | --- |
+| Build the whole thing by hand, step by step | [The book](book/what-we-build.md) |
+| Find out what broke, or learn a changed protocol again | [12. Maintain it](book/maintain-it.md) |
 | Understand the components and data flow | [Layered architecture](architecture.md) |
 | Follow a signature from a click to card commands | [Card protocol and signing sequence](card-protocol.md) |
 | Understand USB reader framing and the mobile NFC sequences | [Reader protocol: CCID, T=1 and NFC](reader-protocol.md) |

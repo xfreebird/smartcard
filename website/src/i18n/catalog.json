@@ -447,7 +447,7 @@
   "mcpSearchTitle": {"en": "Connect a local AI agent with MCP", "ro": "Conectează un agent AI local prin MCP", "ru": "Подключите локального ИИ-агента через MCP"},
   "mcpSearchBody": {"en": "Choose a PDF folder in the desktop app. Your agent can check signatures and suggest where to place a stamp. Review the PDF, adjust the stamp and approve or decline each signing request in eSemnBun.", "ro": "Alege un dosar cu PDF-uri în aplicația desktop. Agentul poate verifica semnături și propune poziția ștampilei. Verifică documentul, ajustează ștampila și aprobă sau refuză fiecare cerere în eSemnBun.", "ru": "Выберите папку с PDF в настольном приложении. Агент может проверить подписи и предложить расположение штампа. Просмотрите документ, поправьте штамп и подтвердите или отклоните каждый запрос в eSemnBun."},
   "mcpSearchLink": {"en": "Explore MCP tools", "ro": "Vezi instrumentele MCP", "ru": "Инструменты MCP"},
-  "agentTitle": {"en": "Find your client settings", "ro": "Găsește setările clientului", "ru": "Где хранятся настройки клиента"},
+  "agentTitle": {"en": "Settings for your agent", "ro": "Setările agentului tău", "ru": "Настройки вашего агента"},
   "agentDesktop": {"en": "Desktop app", "ro": "Aplicație desktop", "ru": "Настольное приложение"},
   "agentClient": {"en": "MCP client", "ro": "Client MCP", "ru": "Клиент MCP"},
   "agentOther": {"en": "Other (Streamable HTTP)", "ro": "Altă aplicație (Streamable HTTP)", "ru": "Другое (Streamable HTTP)"},
@@ -459,5 +459,11 @@
   "agentLocal": {"en": "Local address", "ro": "Adresă locală", "ru": "Локальный адрес"},
   "featureGuide": {"en": "Find your device guide", "ro": "Găsește ghidul dispozitivului tău", "ru": "Выберите руководство для устройства"},
   "mcpSetup": {"en": "Set up your client", "ro": "Configurează clientul", "ru": "Настройка клиента"},
+  "agentPreset": {"en": "In eSemnBun, choose Add Client and this agent. The app copies the finished entry with your private token.", "ro": "În eSemnBun alege adăugarea unui client și acest agent. Aplicația copiază configurația gata completată, cu tokenul tău privat.", "ru": "В eSemnBun добавьте клиента и выберите этого агента. Приложение скопирует готовую запись с вашим личным токеном."},
+  "agentOwn": {"en": "In eSemnBun, add a client of the type Other. Merge this entry into the file and replace the placeholder with the copied value.", "ro": "În eSemnBun adaugă un client de tipul „Altul”. Adaugă această configurație în fișier și înlocuiește textul provizoriu cu valoarea copiată.", "ru": "В eSemnBun добавьте клиента типа «Другое». Внесите эту запись в файл и замените заполнитель скопированным значением."},
+  "agentCheck": {"en": "Check the connection", "ro": "Verifică conexiunea", "ru": "Проверить соединение"},
+  "agentEnv": {"en": "Keep the token out of the file (value without “Bearer” in ESEMNBUN_MCP_TOKEN)", "ro": "Ține tokenul în afara fișierului (valoarea fără „Bearer” în ESEMNBUN_MCP_TOKEN)", "ru": "Не хранить токен в файле (значение без «Bearer» в ESEMNBUN_MCP_TOKEN)"},
+  "agentWindowsOnly": {"en": "This agent runs on Windows only.", "ro": "Acest agent funcționează numai pe Windows.", "ru": "Этот агент работает только в Windows."},
+  "agentBridge": {"en": "Claude Desktop connects its own connectors from the internet, so it cannot reach this computer. The entry starts mcp-remote, a program by another author that needs Node.js. The Code tab uses the Claude Code settings and needs no such program.", "ro": "Claude Desktop își deschide conectorii din internet, deci nu poate ajunge la acest calculator. Configurația pornește mcp-remote, un program al altui autor, care are nevoie de Node.js. Fila Code folosește setările Claude Code și nu are nevoie de el.", "ru": "Коннекторы Claude Desktop подключаются из интернета и не видят этот компьютер. Запись запускает mcp-remote, программу другого автора, которой нужен Node.js. Вкладка Code использует настройки Claude Code и обходится без неё."},
   "agentLocation": {"en": "Typical settings file", "ro": "Fișierul de configurare uzual", "ru": "Обычный путь к файлу настроек"}
 }

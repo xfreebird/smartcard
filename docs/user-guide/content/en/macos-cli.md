@@ -116,6 +116,8 @@ Open eSemnBun on this computer. Under **Settings → General → Local automatio
 
 [Set up a client](../integrations/mcp-agents.md) and try verifying a sample PDF first. For signing, review the PDF, pages and stamp in the desktop app. Keep the token and PIN private.
 
+An agent that can run commands can also use the CLI. [The CLI skill](https://esemnbun.md/downloads/esemnbun-cli-skill.zip) shows it how, and a window on your computer asks you for the PIN.
+
 ## Review requests on Mac
 
 Open **Settings → General → Local automation → Manage MCP…** in the Mac app. Allow only clients you recognize. A request to sign opens the PDF for your approval. Check the filename, signer and proposed stamp. Edit the stamp or cancel before authorizing. Only the app can request your approval.

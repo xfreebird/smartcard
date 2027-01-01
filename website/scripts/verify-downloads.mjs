@@ -17,8 +17,8 @@ const locales = ['en', 'ro', 'ru'];
 const translated = locales.filter(locale => locale !== 'en').join('|');
 // What stays on the site and why: docs/14-github-actions.md, "Website downloads".
 const kept = [
-  // Agent configurations and skills: this one named file, not a release file. Nothing else is allowed beside it.
-  new RegExp(`^(?:(?:${translated})/)?downloads/esemnbun-agent-integrations\\.zip$`),
+  // Agent configurations and skills: these two named files, not release files. Nothing else is allowed beside it.
+  new RegExp(`^(?:(?:${translated})/)?downloads/esemnbun-(?:agent-integrations|cli-skill)\\.zip$`),
   /^packages\/apt\/pool\/main\/e\/esemnbun-cli\/esemnbun-cli_[0-9.]+-\d+_amd64\.deb$/, // signed APT repository
   /^packages\/rpm\/x86_64\/esemnbun-cli-[0-9.]+-\d+\.x86_64\.rpm$/, // signed RPM repository (the RPM itself is signed)
   // Named by package definitions that are already published (Homebrew, Scoop, Arch) and by their updater.

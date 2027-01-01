@@ -1,7 +1,7 @@
 ---
 hide_table_of_contents: true
 title: Cititoare, tokenuri și adaptoare
-description: Verifică cititorul eID, profilurile native ePass2003 și SafeNet IDPrime acceptate, clienții instalați experimentali și adaptoarele USB-C sau Lightning.
+description: "Ce funcționează cu eSemnBun pe fiecare sistem: buletinul electronic, tokenurile ePass2003 și SafeNet, cu sau fără driverul producătorului, și adaptoarele."
 ---
 
 import DevicesGuide from '@site/src/components/DevicesGuide';

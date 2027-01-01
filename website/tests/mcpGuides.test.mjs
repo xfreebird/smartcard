@@ -15,7 +15,8 @@ test('localized MCP guides cover the same tools, links and JSON examples', () =>
   function references(text) {
     return {
       links: [...text.matchAll(/\]\(([^)]+)\)/g)].map(([, url]) =>
-        url.replace(/^https:\/\/esemnbun\.md\/(ro|ru)\//, 'https://esemnbun.md/')).sort(),
+        url.replace(/^https:\/\/esemnbun\.md\/(ro|ru)\//, 'https://esemnbun.md/')
+          .replace(/-(?:en|ro|ru)\.svg$/, '.svg')).sort(),
       code: [...text.matchAll(/`([^`\n]+)`/g)].map(([, value]) => value).sort(),
       examples: examples(text),
     };
@@ -152,5 +153,27 @@ test('MCP settings paths, switches and client actions match each native translat
         assert.ok(text.includes(`**${label(key)}**`), `${locale} ${platform} ${key}`);
       }
     }
+  }
+});
+
+test('the table of agents says what the shared agent data says', () => {
+  const {clients, checked} = JSON.parse(read('src/data/agent-clients.json'));
+  assert.equal(clients.length, 20);
+  for (const locale of locales) {
+    const text = setup(locale);
+    const rows = text.split('\n').filter(line => /^\| (?:\*\*)?[A-Z].*`[^`]+` \|$/.test(line) && clients.some(client =>
+      line.startsWith(`| ${client.preset ? `**${client.name}**` : client.name} |`)));
+    assert.equal(rows.length, 20, locale);
+    clients.forEach((client, index) => {
+      const codes = [...rows[index].matchAll(/`([^`]+)`/g)].map(([, value]) => value);
+      assert.equal(codes.at(-1), client.check, client.id);
+      const known = new Set(Object.values(client.files));
+      for (const file of codes.slice(0, -1)) assert.ok(known.has(file), `${locale} ${client.id} ${file}`);
+      const reached = new Set([...codes, `%USERPROFILE%\\${codes[0].slice(2).replaceAll('/', '\\')}`]);
+      for (const file of known) assert.ok(reached.has(file), `${locale} ${client.id} misses ${file}`);
+    });
+    assert.ok(text.includes('](https://esemnbun.md/downloads/esemnbun-cli-skill.zip)'), locale);
+    assert.ok(text.includes(`src="/img/guide/macos/${locale}/mcp.png"`) && text.includes(`](/img/developers/mcp-paths-${locale}.svg)`), locale);
+    assert.ok(text.includes(checked.slice(0, 4)), locale);
   }
 });

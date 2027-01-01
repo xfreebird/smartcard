@@ -1,45 +1,12 @@
 #!/usr/bin/env python3
 """Generate the public handbook's self-contained, accessible SVG diagrams."""
 
-from html import escape
 from pathlib import Path
+import sys
 
-OUTPUT = Path(__file__).resolve().parents[1] / "static/img/developers"
-
-
-def text(x, y, lines, *, size=18, color="#172554", anchor="start", weight=400):
-    if isinstance(lines, str):
-        lines = [lines]
-    spans = "".join(
-        f'<tspan x="{x}" dy="{0 if i == 0 else 25}">{escape(line)}</tspan>'
-        for i, line in enumerate(lines)
-    )
-    return (f'<text x="{x}" y="{y}" font-size="{size}" fill="{color}" '
-            f'text-anchor="{anchor}" font-weight="{weight}">{spans}</text>')
-
-
-def rect(x, y, w, h, fill="#ffffff", stroke="#cbd5e1", radius=12):
-    return (f'<rect x="{x}" y="{y}" width="{w}" height="{h}" rx="{radius}" '
-            f'fill="{fill}" stroke="{stroke}"/>')
-
-
-def arrow(x1, y1, x2, y2, *, reply=False):
-    dash = ' stroke-dasharray="7 5"' if reply else ""
-    return (f'<path d="M{x1},{y1} L{x2},{y2}" fill="none" stroke="#3459a6" '
-            f'stroke-width="2" marker-end="url(#arrow)"{dash}/>')
-
-
-def svg(name, title, description, height, content):
-    document = f'''<svg xmlns="http://www.w3.org/2000/svg" width="1000" height="{height}" viewBox="0 0 1000 {height}" role="img" aria-labelledby="title description">
-<title id="title">{escape(title)}</title>
-<desc id="description">{escape(description)}</desc>
-<defs><marker id="arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 Z" fill="#3459a6"/></marker></defs>
-<rect width="1000" height="{height}" rx="16" fill="#f8fafc"/>
-<g font-family="system-ui, -apple-system, Segoe UI, sans-serif">
-{''.join(content)}
-</g></svg>
-'''
-    (OUTPUT / name).write_text(document, encoding="utf-8")
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+from book_diagrams import book  # noqa: E402
+from diagram_kit import OUTPUT, arrow, rect, svg, text  # noqa: E402
 
 
 def architecture():
@@ -187,3 +154,4 @@ if __name__ == "__main__":
     architecture()
     sequence()
     pipeline()
+    book()

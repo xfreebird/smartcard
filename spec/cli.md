@@ -4,6 +4,10 @@ The macOS, Linux and Windows command is **`esemnbun`**. Card operations use a lo
 
 For agent requests use [the desktop MCP server](mcp.md). The desktop app owns that listener and the approval window. There is no MCP command in the CLI.
 
+An agent that can run commands may use this CLI through the skill in
+[`distribution/agents/skills/esemnbun-cli`](../distribution/agents/skills/esemnbun-cli/SKILL.md). Its helper asks for the PIN in a
+window of its own, so the agent never receives it.
+
 | OS | Implementation | Build |
 |---|---|---|
 | macOS | Swift: `swift/MoldSignKit/Sources/moldsign` (SwiftPM product `esemnbun`, also the Xcode target `esemnbun-cli`) | `swift build -c release --product esemnbun` or Xcode |
@@ -255,14 +259,9 @@ Never retry automatically after a wrong PIN.
 
 ### PIN change
 
-The eID rules below are for the supported local eID. Native ePass2003 and SafeNet IDPrime signing
-support does not by itself enable token PIN changes. Token PIN-change work is tracked by
-[a feasibility study](../docs/reports/token-pin-change-feasibility-2026-12-29.md),
-[the md940 vendor capture](../docs/reports/safenet-pin-change-capture-2026-12-30.md) and
-[the ePass2003 vendor capture](../docs/reports/epass2003-pin-change-capture-2026-12-30.md).
-
-SafeNet md940 and ePass2003 COS `40 08 18` user-PIN commands exist behind the evidence gate of
-[token-pin-change.md](token-pin-change.md):
+The CLI changes the PIN of the eID and the user PIN of two USB tokens: SafeNet IDPrime MD 940 and
+ePass2003 COS `40 08 18`. Other tokens and PIN roles are refused. The token contract is in
+[token-pin-change.md](token-pin-change.md). For tokens:
 
 ```text
 esemnbun pin status --safenet --reader NAME --signing-certificate SHA256
@@ -273,11 +272,7 @@ esemnbun pin change --epass2003 --reader NAME --signing-certificate SHA256
 
 `pin status --safenet` is a public non-consuming read of the user role's remaining attempts.
 `pin status --epass2003` reads the configured maximum from EF `9F00`; the remaining count is not
-disclosed by that read. Neither accepts `--pin-stdin`. Both `pin change` forms are currently on in
-every CLI under the owner's validation override of 2026-12-30. With the override off they return
-`UNSUPPORTED` (exit 1) until the complete issuer policy is confirmed and the owner has physically
-accepted the native change on that platform; the ePass change additionally requires non-consuming
-evidence for its remaining probe. The new PIN is 8–16 digits inside the issuer envelope; the SafeNet current PIN keeps
+disclosed by that read. Neither accepts `--pin-stdin`. The new PIN is 8–16 digits inside the issuer envelope; the SafeNet current PIN keeps
 its 4–16 digit rule and the ePass current PIN its 4–16 printable-ASCII rule; the confirmation must
 match. With `--pin-stdin` the first three lines are current, new and confirmation; otherwise hidden
 prompts ask for them, after an interactive consent confirmation. `MSIGN_PIN`/`MSIGN_NEW_PIN` are

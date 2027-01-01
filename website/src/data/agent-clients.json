@@ -1,0 +1,296 @@
+{
+ "checked": "2027-01-01",
+ "endpoint": "http://127.0.0.1:18481/mcp",
+ "placeholder": "Bearer REPLACE_WITH_TOKEN_FROM_ESEMNBUN",
+ "clients": [
+  {
+   "id": "antigravity",
+   "name": "Google Antigravity",
+   "preset": true,
+   "format": "json",
+   "files": {
+    "macos": "~/.gemini/config/mcp_config.json",
+    "windows": "%USERPROFILE%\\.gemini\\config\\mcp_config.json",
+    "linux": "~/.gemini/config/mcp_config.json"
+   },
+   "example": "{\n  \"mcpServers\": {\n    \"esemnbun\": {\n      \"serverUrl\": \"http://127.0.0.1:18481/mcp\",\n      \"headers\": {\n        \"Authorization\": \"Bearer REPLACE_WITH_TOKEN_FROM_ESEMNBUN\"\n      }\n    }\n  }\n}\n",
+   "check": "/mcp",
+   "source": "https://antigravity.google/docs/mcp/"
+  },
+  {
+   "id": "claude",
+   "name": "Claude Code",
+   "preset": true,
+   "format": "json",
+   "files": {
+    "macos": "~/.claude.json",
+    "windows": "%USERPROFILE%\\.claude.json",
+    "linux": "~/.claude.json"
+   },
+   "example": "{\n  \"mcpServers\": {\n    \"esemnbun\": {\n      \"type\": \"http\",\n      \"url\": \"http://127.0.0.1:18481/mcp\",\n      \"headers\": {\n        \"Authorization\": \"Bearer REPLACE_WITH_TOKEN_FROM_ESEMNBUN\"\n      }\n    }\n  }\n}\n",
+   "env": "Bearer ${ESEMNBUN_MCP_TOKEN}",
+   "check": "/mcp",
+   "source": "https://code.claude.com/docs/en/mcp"
+  },
+  {
+   "id": "claude-desktop",
+   "name": "Claude Desktop",
+   "preset": false,
+   "format": "json",
+   "files": {
+    "macos": "~/Library/Application Support/Claude/claude_desktop_config.json",
+    "windows": "%APPDATA%\\Claude\\claude_desktop_config.json",
+    "linux": "~/.config/Claude/claude_desktop_config.json"
+   },
+   "example": "{\n  \"mcpServers\": {\n    \"esemnbun\": {\n      \"command\": \"npx\",\n      \"args\": [\n        \"-y\",\n        \"mcp-remote\",\n        \"http://127.0.0.1:18481/mcp\",\n        \"--no-oauth\",\n        \"--header\",\n        \"Authorization:${AUTH_HEADER}\"\n      ],\n      \"env\": {\n        \"AUTH_HEADER\": \"Bearer REPLACE_WITH_TOKEN_FROM_ESEMNBUN\"\n      }\n    }\n  }\n}\n",
+   "check": "Settings → Developer",
+   "note": "bridge",
+   "source": "https://support.claude.com/en/articles/10949351-getting-started-with-local-mcp-servers-on-claude-desktop"
+  },
+  {
+   "id": "cline",
+   "name": "Cline",
+   "preset": true,
+   "format": "json",
+   "files": {
+    "macos": "~/.cline/data/settings/cline_mcp_settings.json",
+    "windows": "%USERPROFILE%\\.cline\\data\\settings\\cline_mcp_settings.json",
+    "linux": "~/.cline/data/settings/cline_mcp_settings.json"
+   },
+   "example": "{\n  \"mcpServers\": {\n    \"esemnbun\": {\n      \"type\": \"streamableHttp\",\n      \"url\": \"http://127.0.0.1:18481/mcp\",\n      \"headers\": {\n        \"Authorization\": \"Bearer REPLACE_WITH_TOKEN_FROM_ESEMNBUN\"\n      }\n    }\n  }\n}\n",
+   "check": "cline mcp",
+   "source": "https://docs.cline.bot/mcp/mcp-overview"
+  },
+  {
+   "id": "codex",
+   "name": "Codex",
+   "preset": true,
+   "format": "toml",
+   "files": {
+    "macos": "~/.codex/config.toml",
+    "windows": "%USERPROFILE%\\.codex\\config.toml",
+    "linux": "~/.codex/config.toml"
+   },
+   "example": "[mcp_servers.esemnbun]\nurl = \"http://127.0.0.1:18481/mcp\"\nhttp_headers = { \"Authorization\" = \"Bearer REPLACE_WITH_TOKEN_FROM_ESEMNBUN\" }\n",
+   "env": "bearer_token_env_var = \"ESEMNBUN_MCP_TOKEN\"",
+   "check": "/mcp",
+   "source": "https://learn.chatgpt.com/docs/extend/mcp"
+  },
+  {
+   "id": "cursor",
+   "name": "Cursor (Grok Build)",
+   "preset": true,
+   "format": "json",
+   "files": {
+    "macos": "~/.cursor/mcp.json",
+    "windows": "%USERPROFILE%\\.cursor\\mcp.json",
+    "linux": "~/.cursor/mcp.json"
+   },
+   "example": "{\n  \"mcpServers\": {\n    \"esemnbun\": {\n      \"url\": \"http://127.0.0.1:18481/mcp\",\n      \"headers\": {\n        \"Authorization\": \"Bearer REPLACE_WITH_TOKEN_FROM_ESEMNBUN\"\n      }\n    }\n  }\n}\n",
+   "env": "Bearer ${env:ESEMNBUN_MCP_TOKEN}",
+   "check": "Customize → MCPs",
+   "source": "https://docs.grok.com/build/agents-window/mcp"
+  },
+  {
+   "id": "devin",
+   "name": "Devin Desktop (Windsurf)",
+   "preset": false,
+   "format": "json",
+   "files": {
+    "macos": "~/.config/devin/mcp_config.json",
+    "windows": "%APPDATA%\\devin\\mcp_config.json",
+    "linux": "~/.config/devin/mcp_config.json"
+   },
+   "example": "{\n  \"mcpServers\": {\n    \"esemnbun\": {\n      \"url\": \"http://127.0.0.1:18481/mcp\",\n      \"transport\": \"http\",\n      \"headers\": {\n        \"Authorization\": \"Bearer REPLACE_WITH_TOKEN_FROM_ESEMNBUN\"\n      }\n    }\n  }\n}\n",
+   "check": "Customize → MCPs",
+   "source": "https://docs.devin.ai/desktop/devin-local/customizations"
+  },
+  {
+   "id": "droid",
+   "name": "Factory Droid",
+   "preset": false,
+   "format": "json",
+   "files": {
+    "macos": "~/.factory/mcp.json",
+    "windows": "%USERPROFILE%\\.factory\\mcp.json",
+    "linux": "~/.factory/mcp.json"
+   },
+   "example": "{\n  \"mcpServers\": {\n    \"esemnbun\": {\n      \"type\": \"http\",\n      \"url\": \"http://127.0.0.1:18481/mcp\",\n      \"headers\": {\n        \"Authorization\": \"Bearer REPLACE_WITH_TOKEN_FROM_ESEMNBUN\"\n      },\n      \"oauth\": false,\n      \"timeout\": 60000\n    }\n  }\n}\n",
+   "env": "Bearer ${ESEMNBUN_MCP_TOKEN}",
+   "check": "/mcp",
+   "source": "https://docs.factory.com/harness/mcp.md"
+  },
+  {
+   "id": "gemini",
+   "name": "Gemini CLI",
+   "preset": true,
+   "format": "json",
+   "files": {
+    "macos": "~/.gemini/settings.json",
+    "windows": "%USERPROFILE%\\.gemini\\settings.json",
+    "linux": "~/.gemini/settings.json"
+   },
+   "example": "{\n  \"mcpServers\": {\n    \"esemnbun\": {\n      \"httpUrl\": \"http://127.0.0.1:18481/mcp\",\n      \"headers\": {\n        \"Authorization\": \"Bearer REPLACE_WITH_TOKEN_FROM_ESEMNBUN\"\n      }\n    }\n  }\n}\n",
+   "env": "Bearer ${ESEMNBUN_MCP_TOKEN}",
+   "check": "/mcp reload",
+   "source": "https://github.com/google-gemini/gemini-cli/blob/main/docs/tools/mcp-server.md"
+  },
+  {
+   "id": "copilot",
+   "name": "GitHub Copilot CLI",
+   "preset": true,
+   "format": "json",
+   "files": {
+    "macos": "~/.copilot/mcp-config.json",
+    "windows": "%USERPROFILE%\\.copilot\\mcp-config.json",
+    "linux": "~/.copilot/mcp-config.json"
+   },
+   "example": "{\n  \"mcpServers\": {\n    \"esemnbun\": {\n      \"type\": \"http\",\n      \"url\": \"http://127.0.0.1:18481/mcp\",\n      \"headers\": {\n        \"Authorization\": \"Bearer REPLACE_WITH_TOKEN_FROM_ESEMNBUN\"\n      },\n      \"tools\": [\n        \"*\"\n      ]\n    }\n  }\n}\n",
+   "env": "Bearer ${ESEMNBUN_MCP_TOKEN}",
+   "check": "/mcp reload",
+   "source": "https://docs.github.com/en/copilot/how-tos/copilot-cli/customize-copilot/add-mcp-servers"
+  },
+  {
+   "id": "goose",
+   "name": "Goose",
+   "preset": false,
+   "format": "yaml",
+   "files": {
+    "macos": "~/.config/goose/config.yaml",
+    "windows": "%APPDATA%\\Block\\goose\\config\\config.yaml",
+    "linux": "~/.config/goose/config.yaml"
+   },
+   "example": "extensions:\n  esemnbun:\n    type: streamable_http\n    name: esemnbun\n    enabled: true\n    uri: http://127.0.0.1:18481/mcp\n    headers:\n      Authorization: \"Bearer REPLACE_WITH_TOKEN_FROM_ESEMNBUN\"\n    timeout: 300\n",
+   "check": "goose configure",
+   "source": "https://github.com/aaif-goose/goose/blob/main/documentation/docs/getting-started/using-extensions.md"
+  },
+  {
+   "id": "jetbrains",
+   "name": "JetBrains Air",
+   "preset": false,
+   "format": "json",
+   "files": {
+    "macos": "~/.jetbrains/mcp/mcp.json",
+    "windows": "%USERPROFILE%\\.jetbrains\\mcp\\mcp.json",
+    "linux": "~/.jetbrains/mcp/mcp.json"
+   },
+   "example": "{\n  \"mcpServers\": {\n    \"esemnbun\": {\n      \"url\": \"http://127.0.0.1:18481/mcp\",\n      \"headers\": {\n        \"Authorization\": \"Bearer REPLACE_WITH_TOKEN_FROM_ESEMNBUN\"\n      }\n    }\n  }\n}\n",
+   "check": "Settings → AI → Air → MCP Servers",
+   "source": "https://www.jetbrains.com/help/air/air-in-ides-extend-agent-capabilities.html"
+  },
+  {
+   "id": "junie",
+   "name": "Junie",
+   "preset": false,
+   "format": "json",
+   "files": {
+    "macos": "~/.junie/mcp/mcp.json",
+    "windows": "%USERPROFILE%\\.junie\\mcp\\mcp.json",
+    "linux": "~/.junie/mcp/mcp.json"
+   },
+   "example": "{\n  \"mcpServers\": {\n    \"esemnbun\": {\n      \"url\": \"http://127.0.0.1:18481/mcp\",\n      \"headers\": {\n        \"Authorization\": \"Bearer REPLACE_WITH_TOKEN_FROM_ESEMNBUN\"\n      }\n    }\n  }\n}\n",
+   "check": "/mcp",
+   "source": "https://junie.jetbrains.com/docs/junie-cli-mcp-configuration.html"
+  },
+  {
+   "id": "kiro",
+   "name": "Kiro",
+   "preset": true,
+   "format": "json",
+   "files": {
+    "macos": "~/.kiro/settings/mcp.json",
+    "windows": "%USERPROFILE%\\.kiro\\settings\\mcp.json",
+    "linux": "~/.kiro/settings/mcp.json"
+   },
+   "example": "{\n  \"mcpServers\": {\n    \"esemnbun\": {\n      \"url\": \"http://127.0.0.1:18481/mcp\",\n      \"headers\": {\n        \"Authorization\": \"Bearer REPLACE_WITH_TOKEN_FROM_ESEMNBUN\"\n      }\n    }\n  }\n}\n",
+   "env": "Bearer ${ESEMNBUN_MCP_TOKEN}",
+   "check": "/mcp",
+   "source": "https://kiro.dev/docs/mcp/configuration.md"
+  },
+  {
+   "id": "opencode",
+   "name": "OpenCode",
+   "preset": true,
+   "format": "json",
+   "files": {
+    "macos": "~/.config/opencode/opencode.json",
+    "windows": "%USERPROFILE%\\.config\\opencode\\opencode.json",
+    "linux": "~/.config/opencode/opencode.json"
+   },
+   "example": "{\n  \"mcp\": {\n    \"servers\": {\n      \"esemnbun\": {\n        \"type\": \"remote\",\n        \"url\": \"http://127.0.0.1:18481/mcp\",\n        \"oauth\": false,\n        \"headers\": {\n          \"Authorization\": \"Bearer REPLACE_WITH_TOKEN_FROM_ESEMNBUN\"\n        }\n      }\n    }\n  }\n}\n",
+   "env": "Bearer {env:ESEMNBUN_MCP_TOKEN}",
+   "check": "opencode mcp list",
+   "source": "https://opencode.ai/docs/mcp-servers.md"
+  },
+  {
+   "id": "qwen",
+   "name": "Qwen Code",
+   "preset": false,
+   "format": "json",
+   "files": {
+    "macos": "~/.qwen/settings.json",
+    "windows": "%USERPROFILE%\\.qwen\\settings.json",
+    "linux": "~/.qwen/settings.json"
+   },
+   "example": "{\n  \"mcpServers\": {\n    \"esemnbun\": {\n      \"httpUrl\": \"http://127.0.0.1:18481/mcp\",\n      \"headers\": {\n        \"Authorization\": \"Bearer REPLACE_WITH_TOKEN_FROM_ESEMNBUN\"\n      }\n    }\n  }\n}\n",
+   "env": "Bearer ${ESEMNBUN_MCP_TOKEN}",
+   "check": "/mcp",
+   "source": "https://github.com/QwenLM/qwen-code/blob/main/docs/users/features/mcp.md"
+  },
+  {
+   "id": "visual-studio",
+   "name": "Visual Studio",
+   "preset": false,
+   "format": "json",
+   "files": {
+    "windows": "%USERPROFILE%\\.mcp.json"
+   },
+   "example": "{\n  \"servers\": {\n    \"esemnbun\": {\n      \"url\": \"http://127.0.0.1:18481/mcp\",\n      \"requestInit\": {\n        \"headers\": {\n          \"Authorization\": \"Bearer REPLACE_WITH_TOKEN_FROM_ESEMNBUN\"\n        }\n      }\n    }\n  }\n}\n",
+   "check": "Copilot Chat → Agent → Tools",
+   "source": "https://learn.microsoft.com/en-us/visualstudio/ide/mcp-servers"
+  },
+  {
+   "id": "vscode",
+   "name": "VS Code with GitHub Copilot",
+   "preset": false,
+   "format": "json",
+   "files": {
+    "macos": "~/.copilot/mcp-config.json",
+    "windows": "%USERPROFILE%\\.copilot\\mcp-config.json",
+    "linux": "~/.copilot/mcp-config.json"
+   },
+   "example": "{\n  \"mcpServers\": {\n    \"esemnbun\": {\n      \"type\": \"http\",\n      \"url\": \"http://127.0.0.1:18481/mcp\",\n      \"headers\": {\n        \"Authorization\": \"Bearer REPLACE_WITH_TOKEN_FROM_ESEMNBUN\"\n      },\n      \"tools\": [\n        \"*\"\n      ]\n    }\n  }\n}\n",
+   "env": "Bearer ${ESEMNBUN_MCP_TOKEN}",
+   "check": "MCP: List Servers",
+   "source": "https://code.visualstudio.com/docs/agents/reference/mcp-configuration"
+  },
+  {
+   "id": "warp",
+   "name": "Warp",
+   "preset": false,
+   "format": "json",
+   "files": {
+    "macos": "~/.warp/.mcp.json",
+    "windows": "%USERPROFILE%\\.warp\\.mcp.json",
+    "linux": "~/.warp/.mcp.json"
+   },
+   "example": "{\n  \"mcpServers\": {\n    \"esemnbun\": {\n      \"url\": \"http://127.0.0.1:18481/mcp\",\n      \"headers\": {\n        \"Authorization\": \"Bearer REPLACE_WITH_TOKEN_FROM_ESEMNBUN\"\n      }\n    }\n  }\n}\n",
+   "check": "Settings → Agents → MCP servers",
+   "source": "https://docs.warp.dev/_llms-txt/agents.txt"
+  },
+  {
+   "id": "zed",
+   "name": "Zed",
+   "preset": true,
+   "format": "json",
+   "files": {
+    "macos": "~/.config/zed/settings.json",
+    "windows": "%APPDATA%\\Zed\\settings.json",
+    "linux": "~/.config/zed/settings.json"
+   },
+   "example": "{\n  \"context_servers\": {\n    \"esemnbun\": {\n      \"url\": \"http://127.0.0.1:18481/mcp\",\n      \"headers\": {\n        \"Authorization\": \"Bearer REPLACE_WITH_TOKEN_FROM_ESEMNBUN\"\n      }\n    }\n  }\n}\n",
+   "check": "Settings → AI → MCP Servers",
+   "source": "https://github.com/zed-industries/zed/blob/main/docs/src/ai/mcp.md"
+  }
+ ]
+}

@@ -4,7 +4,10 @@ Start with [Connect an AI agent](https://esemnbun.md/docs/integrations/mcp-agent
 
 In eSemnBun, select a dedicated folder for PDFs, enable MCP and add a client. Copy its configuration into that client's private local settings. The bearer token is a secret. Never paste it into a prompt, commit it to a repository or use a shared team configuration. Each client needs its own token. Revoke the client in eSemnBun if its configuration leaks.
 
-The ZIP contains ten example configurations with placeholder tokens and an optional [document skill](skills/esemnbun-documents/SKILL.md). Follow your client's instructions to install the skill if supported. Opening the ZIP grants no access. Every signing request requires your approval in eSemnBun.
+The ZIP contains 20 example configurations with placeholder tokens and two optional skills. Follow your client's instructions to install a skill if supported. Opening the ZIP grants no access. Every signing request requires your approval.
+
+- [Document skill](skills/esemnbun-documents/SKILL.md): use the MCP tools safely. The desktop app shows the PDF before you approve.
+- [Command-line skill](skills/esemnbun-cli/SKILL.md): use the `esemnbun` command instead of MCP. For a signature its helper opens a window where you type the PIN. The agent does not see it.
 
 ## Using a PDF attachment
 

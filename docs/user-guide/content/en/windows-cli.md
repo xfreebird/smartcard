@@ -117,6 +117,8 @@ Open eSemnBun on this computer. Under **Settings → Local automation**, select 
 
 [Set up a client](../integrations/mcp-agents.md) and try verifying a sample PDF first. For signing, review the PDF, pages and stamp in the desktop app. Keep the token and PIN private.
 
+An agent that can run commands can also use the CLI. [The CLI skill](https://esemnbun.md/downloads/esemnbun-cli-skill.zip) shows it how, and a window on your computer asks you for the PIN.
+
 ## Use the CLI in scripts
 
 Use `--signing-certificate` with the expected 64 hexadecimal SHA-256 digits from `cert` on `sign` and `xades`. The command checks the card before asking for a PIN. Feed the signing command from a private pipe. A PIN in a command line, shell history or log can expose your card.

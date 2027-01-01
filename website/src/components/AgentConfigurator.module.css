@@ -25,3 +25,4 @@
 .result {margin-top: 1.25rem; padding-top: 1rem; border-top: 1px solid var(--ifm-color-emphasis-300);}
 .hint {margin-top: .5rem; font-size: .9rem; color: var(--ifm-color-emphasis-800);}
 .location {display: block; margin-top: .4rem; padding: .65rem; user-select: all; white-space: normal; overflow-wrap: anywhere;}
+.result :global(.theme-code-block) {margin: .75rem 0 0;}

@@ -8,6 +8,12 @@ builds, automated tests, release operations, website publishing, an agent refere
 Edit `docs/developers/` directly. The English handbook falls back in other HTML locales; it is not a
 translated technical reference. Keep the English language notice in its overview and localized navigation.
 
+The book in `docs/developers/book/` tells how one developer builds and maintains the project by hand.
+`src/data/protocols.json` is the only source of its animations (`<ProtocolPlayer name="…"/>`), of the static
+sequence diagrams and of the steps in the text catalog. `src/data/agent-clients.json` feeds the agent
+configurator and both agent ZIP files. After a change run
+`python3 scripts/agents/export_integrations.py --archive website/static/downloads/esemnbun-agent-integrations.zip --cli-skill website/static/downloads/esemnbun-cli-skill.zip`.
+
 Regenerate the accessible local SVG diagrams with
 `python3 website/scripts/generate-developer-diagrams.py` from the repository root. The explanatory
 text is also available to readers who cannot use the images. No external renderer is needed.
