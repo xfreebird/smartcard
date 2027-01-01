@@ -58,7 +58,7 @@ class RomanianHubTlsTest {
                     socket.enabledProtocols = arrayOf("TLSv1.2")
                     val reader = socket.inputStream.bufferedReader()
                     assertEquals("GET /site/autentificare-cei HTTP/1.1", reader.readLine())
-                    while (requireNotNull(reader.readLine()).isNotEmpty()) Unit
+                    while (requireNotNull(reader.readLine()).isNotEmpty()) { /* consume request headers */ }
                     // JSSE sends HelloRequest here and processes the new handshake on the next read.
                     val authenticated = CompletableFuture<X509Certificate>()
                     socket.addHandshakeCompletedListener { event ->

@@ -478,9 +478,10 @@ public struct PhoneSignerPhoneHost: Sendable {
     /// Yields whenever the phone signs with another card (or none): the connected computer is told at
     /// once, over the link it already has.
     public var identityChanges: @Sendable () -> AsyncStream<Void>
+    /// Optional. Authenticate for the paired computer locally and return the official HUB redirect.
+    public var hubLogin: (@Sendable (PhoneSignerPeer) async throws -> URL)?
     /// Optional. Ask the owner for this computer, then return the saved preview bound to the current
     /// signing certificate. Dismiss the approval sheet if the task is cancelled.
-    public var hubLogin: (@Sendable (PhoneSignerPeer) async throws -> URL)?
     public var sharePreview: (@Sendable (Data, PhoneSignerPeer) async throws -> Data)?
 
     public init(phoneName: String, certificate: @escaping @Sendable () async -> Data?,

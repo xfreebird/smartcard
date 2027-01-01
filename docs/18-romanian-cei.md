@@ -115,6 +115,12 @@ GNOME uses the Swift core directly, so recognition, signing and validation are t
 
 The Android and Windows simulations share the fictional signed data groups in `spec/vectors/cei-images.json`. They exercise PACE, protected responses, the optional image, signature placement and rejection of a changed certificate. Camera recognition, USB travel-application access and the transition between applets still need physical acceptance. [PACE curve definitions for Java](https://github.com/bcgit/bc-java/blob/main/core/src/main/java/org/bouncycastle/asn1/teletrust/TeleTrusTNamedCurves.java), [PACE curve definitions for .NET](https://github.com/bcgit/bc-csharp/blob/master/crypto/src/asn1/teletrust/TeleTrusTNamedCurves.cs)
 
+### Simulated screen examples
+
+| iPhone | macOS | Android | Windows | GNOME |
+| --- | --- | --- | --- | --- |
+| [Read both images](reports/romanian-cei-2027-01-01/iphone-images.png) | [Show the portrait](reports/romanian-cei-2027-01-01/macos-card.png) | [Unlock offline](reports/romanian-cei-2027-01-01/android-offline.png) | [Save the handwriting](reports/romanian-cei-2027-01-01/windows-images.png) | [Review a HUB request](reports/romanian-cei-2027-01-01/linux-hub.png) |
+
 ## HUB MAI login
 
 The official login page links to the CEI help page, which describes a desktop workflow with IDPlugManager and a four-digit authentication PIN. The phone warning describes that workflow. The experimental Apple, Android, WinUI and GNOME clients implement the certificate exchange directly. The [action matrix](19-hub-mai-iphone-plan.md) covers USB, NFC and the browser session. [HUB login](https://hub.mai.gov.ro/site/login), [MAI CEI instructions](https://hub.mai.gov.ro/site/about-cei)
@@ -162,10 +168,10 @@ Across the Apple scope and later platforms, there are **seven platform/transport
 
 | Platform family | Contact reader | Phone NFC | External contactless reader | Existing surface to adapt |
 | --- | --- | --- | --- | --- |
-| macOS | Standard flow (PC/SC), simulated card only | Paired phone supports MD signing and experimental CEI HUB login | Later, PC/SC plus PACE | Native app, CLI |
+| macOS | Standard flow (PC/SC), simulated card only | Paired phone supports MD signing and experimental CEI HUB login | Later, PC/SC plus PACE | Native app, CLI, HUB MAI in the app |
 | iOS/iPadOS | Standard flow (CryptoTokenKit), simulated card only | Standard flow with CAN/PACE, simulated card only | No initial commitment | Native app, Share, HUB MAI login |
-| Android | Standard flow (CCID), simulated card only | Standard flow with CAN/PACE, simulated card and radio only | Deferred | Native app |
-| Windows | Standard flow (PC/SC), simulated card only | Paired phone supports MD signing and experimental CEI HUB login | Later, PC/SC plus PACE | WinUI app, CLI |
+| Android | Standard flow (CCID), simulated card only | Standard flow with CAN/PACE, simulated card and radio only | Deferred | Native app, HUB MAI login |
+| Windows | Standard flow (PC/SC), simulated card only | Paired phone supports MD signing and experimental CEI HUB login | Later, PC/SC plus PACE | WinUI app, CLI, HUB MAI in the app |
 | Linux | Standard flow through the Swift core (PC/SC), simulated card only | Paired phone supports MD signing and experimental CEI HUB login | Later, PC/SC plus PACE | GNOME app, CLI, HUB MAI in the app |
 
 Our existing transports make the contact-reader paths plausible. ROCEIConnector provides a native contact example on macOS; AmSemnat provides mobile NFC examples. Portability to our remaining platforms is an engineering inference and requires acceptance on each one. [Native contact implementation](https://github.com/alxrxs/ROCEIConnector/tree/4f570e3040b9e75ce78a22ac89d24bb79d1f53f6/Shared/CEICard), [Android national-applet session](https://github.com/am-semnat/am-semnat-android-sdk/blob/83ba171f1fe97523172a4272521d3382eda060d8/sdk/src/main/kotlin/ro/amsemnat/sdk/internal/AppletSession.kt), [iOS signer](https://github.com/am-semnat/am-semnat-ios-sdk/blob/6fe9a56d95e070b00b23687fe131f0e5dfecba9e/Sources/AmSemnat/Internal/Vendored/SigningReader.swift)
@@ -187,7 +193,7 @@ Counts below describe workflows, separately from the platform/transport count ab
 | 7 | Website document signing | Conditional on each site's API and acceptance rules. The MoldSign localhost protocol is an MD integration, not an established Romanian standard. Keep exact origin policy and native approval; no blanket Romanian-domain allow-list. |
 | 8 | Browser/system authentication | A separate integration using the authentication certificate and four-digit PIN. macOS CryptoTokenKit token exposure is plausible; Windows certificate-provider and Linux browser/PKCS#11 integration need their own implementation. Our signing bridge does not provide TLS client authentication. |
 
-Rows 1–4 cover local workflows, starting with PDF signing and verification. Row 5 now includes paired iPhone access from Mac. Rows 6–7 remain deferred. Row 8 now has an experimental iPhone path for HUB MAI only. An Expo/React Native package would be a future distribution wrapper around our own mobile API, not another card-access protocol or an existing eSemnBun surface.
+Rows 1–4 cover local workflows, starting with PDF signing and verification. The paired HUB request is independent of document signing in row 5. Rows 6–7 remain deferred. Row 8 has an experimental in-app path for HUB MAI on all five platforms, excluding Windows 7. An Expo/React Native package would be a future distribution wrapper around our own mobile API, not another card-access protocol or an existing eSemnBun surface.
 
 Do not promise qualified signatures from the default card certificate. MAI describes the included certificate as advanced and treats later qualified-certificate provisioning separately. Likewise, no RO card decryption or PUK-unblock capability is established here. The official instructions state that the issued CEI has no user PUK. [MAI certificate and PIN guidance](https://hub.mai.gov.ro/aplicatie-cei)
 
