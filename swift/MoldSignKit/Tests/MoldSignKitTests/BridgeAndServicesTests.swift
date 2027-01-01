@@ -229,10 +229,16 @@ final class BridgeConsentTests: XCTestCase {
     }
 
     #if canImport(Network) && !MOLDSIGN_PORTABLE
+    /// From this checkout: `defaultTLSP12()` looks in places a CI machine does not have.
+    private func bundledP12() throws -> Data {
+        let package = URL(fileURLWithPath: #filePath).deletingLastPathComponent().deletingLastPathComponent().deletingLastPathComponent()
+        return try Data(contentsOf: package.appendingPathComponent("Resources/localhost.p12"))
+    }
+
     /// macOS 14 cannot import localhost.p12, so the core reads it itself (MAC-28). A TLS client must get the same
     /// certificates as with the system's import, without the root.
     func testOwnPKCS12ReaderServesTheBundledIdentity() throws {
-        guard let p12 = MoldSignServer.defaultTLSP12() else { throw XCTSkip("No localhost.p12 in this checkout") }
+        let p12 = try bundledP12()
         let identity = try XCTUnwrap(MoldSignServer.ownTLSIdentity(from: p12))
         let options = NWProtocolTLS.Options()
         sec_protocol_options_set_local_identity(options.securityProtocolOptions, identity)
@@ -265,7 +271,7 @@ final class BridgeConsentTests: XCTestCase {
     }
 
     func testOwnPKCS12ReaderRefusesAWrongPasswordAndDamagedFiles() throws {
-        guard let p12 = MoldSignServer.defaultTLSP12() else { throw XCTSkip("No localhost.p12 in this checkout") }
+        let p12 = try bundledP12()
         XCTAssertNil(PKCS12Identity.read(p12, password: "wrong"))
         XCTAssertNil(MoldSignServer.ownTLSIdentity(from: Data()))
         for length in stride(from: 1, to: p12.count - 100, by: 97) {
