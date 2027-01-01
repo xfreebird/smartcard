@@ -25,6 +25,7 @@ The other pages are the reference: more detail, less story.
 | Follow a signature from a click to card commands | [Card protocol and signing sequence](card-protocol.md) |
 | Understand USB reader framing and the mobile NFC sequences | [Reader protocol: CCID, T=1 and NFC](reader-protocol.md) |
 | Understand PDF/XML signatures and the browser connection | [Formats, trust services and integrations](formats-and-bridge.md) |
+| See what is sent over the network, when and to whom | [Networking](networking.md) |
 | Change a native screen consistently | [Design system across platforms](design-system.md) |
 | Compile and launch an app | [Build and run](build-and-run.md) |
 | Run unit, integration or native automation tests | [Testing and automation](testing.md) |

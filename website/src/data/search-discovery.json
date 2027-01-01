@@ -32,6 +32,7 @@
     "developers/card-protocol",
     "developers/reader-protocol",
     "developers/formats-and-bridge",
+    "developers/networking",
     "developers/design-system",
     "developers/build-and-run",
     "developers/testing",

@@ -45,6 +45,8 @@ Compatibility details include inclusive canonicalization, expanding empty elemen
 
 ## Network and trust
 
+[Networking: what is sent, and when](networking.md) lists every connection, its trigger and its exact contents. This section explains what the answers prove.
+
 Timestamp authorities (TSA), certificate revocation lists (CRL) and online certificate status responders (OCSP) provide different evidence. The legacy endpoints used by this profile include plain HTTP. The Swift client uses a controlled transport because normal URL-loading behavior can upgrade HTTP through HSTS or apply a system proxy that breaks compatibility. Linux uses POSIX/OpenSSL paths; Kotlin and C# have their own network implementations.
 
 Preserve the URL's encoded path, including a required trailing slash. A network request returning bytes is not sufficient: the signer/validator must parse and evaluate the relevant cryptographic object. This transport choice does not mean every download in the application should use plain HTTP.

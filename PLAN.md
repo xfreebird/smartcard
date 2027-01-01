@@ -3416,3 +3416,8 @@ Screens follow [spec/token-pin-change.md](spec/token-pin-change.md) "App screens
 - `esemnbun-cli` skill: `sign.sh` (Mac, Linux) and `sign.ps1` (Windows) ask for the PIN in a window, so the agent does not receive it. `sign.ps1` ran on the Windows 11 VM with a stand-in for `esemnbun`: signing, Cancel and the five-minute limit behave as described; a wrong PIN and a wrong certificate were not run there. The PIN windows of `sign.sh` were not shown in a test.
 - Devices page: what each device needs per system, with and without the maker's driver or client, and which functions work. A dot marks what has no recorded real-device test. Outdated SafeNet MPass and token PIN-change limits are gone. After the owner's review the cells say "eSemnBun only" or name the extra program, and ePass2003 and eToken Fusion are marked as tested. The owner approved publishing on 1 January 2027.
 - `spec/cli.md` no longer calls the token PIN change a study, and is published at `/packages/cli.md`.
+
+### 2027-01-01 — Networking page in the developer handbook
+
+- Owner's request: `website/docs/developers/networking.md` lists every connection, its trigger, the bytes sent, platform differences, and what never leaves, with one generated diagram (`network-map.svg`). Read from the code of all clients; the timestamp request was rebuilt with OpenSSL (59 bytes) and matches the byte table. No live traffic was captured.
+- Seen while reading, not changed: Android sends its default `User-Agent` (Android version and phone model) to the trust services over plain HTTP, where the other apps send `MoldSign` or nothing. A missing revocation list stops XAdES-C on Android and Windows, and is left out silently by the Swift core.

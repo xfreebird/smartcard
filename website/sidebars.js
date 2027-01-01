@@ -27,6 +27,7 @@ export default {
       'developers/card-protocol',
       'developers/reader-protocol',
       'developers/formats-and-bridge',
+      'developers/networking',
       'developers/design-system',
     ]},
     {type:'category',label:'Build and deliver',collapsed:false,items:[

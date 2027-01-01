@@ -400,8 +400,30 @@ def mcp_paths():
         svg(f"mcp-paths-{locale}.svg", title, f"{subtitle} {note}", 636, parts)
 
 
+def network_map():
+    parts = heading("What can leave your device", "Each line is a separate reason. Most of the time there is no connection at all.")
+    parts += [rect(32, 104, 250, 532, LILAC), text(50, 136, "Your device", size=19, weight=700),
+              text(50, 166, ["eSemnBun does the work", "here: reading the card,", "preparing and checking", "the document."], size=15, color=MUTED, step=21),
+              box(50, 262, 214, 112, "Not sent by the app", ["the document", "the PIN", "usage statistics"], WHITE),
+              box(50, 392, 214, 92, "Stays on the card", ["the private key,", "always"], WHITE),
+              box(50, 502, 214, 112, "Only this device", ["the connection for", "websites and agents", "(127.0.0.1)"], WHITE)]
+    rows = [("You sign a PDF, XAdES-T or -C", "32-byte hash of the signature", "Timestamp server", "tsp.pki.gov.md", MINT),
+            ("You sign XAdES-C", "certificate number, issuer hashes", "Certificate status", "mdqsign.ocsp.pki.md, pki.md", MINT),
+            ("Desktop app, once in 7 days", "only the request itself", "Update page", "esemnbun.md", SKY),
+            ("You open or use a website", "web traffic; certificate, signature", "That website", "the one you opened", SAND),
+            ("You sign with your phone", "hash and document names, encrypted", "Your phone", "Bluetooth, not the internet", GREY)]
+    for index, (when, what, where, address, fill) in enumerate(rows):
+        y = 104 + index * 108
+        parts += [text(480, y + 34, when, size=16, weight=650, anchor="middle"), arrow(283, y + 50, 684, y + 50),
+                  text(480, y + 74, what, size=15, color=MUTED, anchor="middle"), box(686, y + 8, 282, 84, where, address, fill)]
+    svg("network-map.svg", "What eSemnBun sends, when and where",
+        "Signing with a timestamp sends a 32-byte hash of the signature to tsp.pki.gov.md. XAdES-C also sends the certificate number to the status service. "
+        "Desktop apps ask esemnbun.md for updates at most once in 7 days. Websites you open get web traffic, and the certificate and signature when you use them. "
+        "A paired phone gets the hash and document names over encrypted Bluetooth. The app does not send the document, the PIN or usage statistics, and the private key stays on the card.", 668, parts)
+
+
 def book():
     for name, data in json.loads(PROTOCOLS.read_text(encoding="utf-8")).items():
         sequence(name, data)
-    for draw in (book_map, components, apdu, key_ladder, secure_message, pdf_layout, trees, driver_choice, outcomes, boundaries, evidence, maintenance, mcp_paths):
+    for draw in (book_map, components, apdu, key_ladder, secure_message, pdf_layout, trees, driver_choice, outcomes, boundaries, evidence, maintenance, mcp_paths, network_map):
         draw()

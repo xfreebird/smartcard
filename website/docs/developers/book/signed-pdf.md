@@ -56,6 +56,7 @@ The signer's clock is only a claim. A timestamp server gives proof.
 
 - Send the SHA-256 of the **signature**, not of the document.
 - Use plain HTTP and the exact path with its last slash. The answer is signed, so HTTP does not weaken it.
+- The request is 59 bytes. [Networking](../networking.md#the-timestamp-request-byte-by-byte) explains each one.
 - Put the token into the *unsigned* attributes. It did not exist when the card signed.
 - If the server does not answer, write **no file**. Say that the PIN was right. The next try needs a new approval.
 
