@@ -251,6 +251,7 @@ public sealed partial class AppServices : IAsyncDisposable
         if (_disposed || IsDemo || Volatile.Read(ref _bridgePhone) is not { } phone) return null;
         if (phone.Session is not { } session || phone.Certificate is not { } certificate)
             throw new PhoneSignerException(PhoneSignerFailureCode.ConnectionLost);
+        if (certificate.IsRomanianCEI) return null;
         var card = PhoneBridgeCard.For(session, certificate,
             stage => _ui.TryEnqueue(() => { if (!_disposed) Phone.Report(stage); }));
         return card with

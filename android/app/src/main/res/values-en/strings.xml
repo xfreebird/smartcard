@@ -742,6 +742,8 @@ eSemnBun</string>
   <string name="eidui_photo_unavailable">Photo unavailable</string>
   <string name="eidui_name">Full name</string>
   <string name="eidui_personal">Personal number (IDNP)</string>
+  <string name="ro_cnp">Personal number (CNP)</string>
+  <string name="ro_both_saved">Photo, details and signature saved</string>
   <string name="eidui_nationality">Nationality</string>
   <string name="eidui_state">Issuing country</string>
   <string name="eidui_sex">Sex</string>
@@ -889,7 +891,7 @@ eSemnBun</string>
   <string name="browser_notifications_off_body">When a site in another browser asks for a signature, you will not see the request until you turn on eSemnBun notifications.</string>
   <string name="browser_notifications_turn_on">Turn on notifications</string>
   <string name="ro_read_images">Read photo and signature</string>
-  <string name="ro_images_hint">Enter the card access number printed on the front of the identity card to read the photo and the handwritten signature. No PIN is asked for.</string>
+  <string name="ro_images_hint">Enter or scan the CAN on the front of your CEI to read the photo and signature. No PIN is needed.</string>
   <string name="ro_images_nfc_only">This card did not give its photo and handwritten signature through the reader. Read them with eSemnBun on a phone, over NFC.</string>
   <string name="ro_handwriting">Handwritten signature</string>
   <string name="ro_save_ink">Save to Custom images</string>
@@ -899,10 +901,10 @@ eSemnBun</string>
   <string name="ro_remove_ink_hint">Your saved photo and details will stay on this device.</string>
   <string name="ro_save_photo">Save photo and details</string>
   <string name="ro_photo_saved">Details saved on this device</string>
-  <string name="ro_private">The copy stays on this device. Signing still needs the card and its PIN.</string>
+  <string name="ro_private">The signature stays in Custom images until you remove the card or close the app. Save it to keep a protected copy.</string>
   <string name="ro_saved_error">Could not access the saved copy.</string>
   <string name="ro_done">Done</string>
-  <string name="ro_use_handwriting">Place signature on PDF</string>
+  <string name="ro_use_handwriting">Custom images · Handwritten signature</string>
   <string name="ro_position_handwriting">Position signature</string>
   <string name="ro_no_handwriting">The card has no picture of a signature.</string>
   <string name="ro_images_failed">The photo and the signature could not be read or checked. Check the card and its access number.</string>
@@ -931,4 +933,6 @@ eSemnBun</string>
   <string name="hub_certificate_failed">Could not verify the authentication certificate. Check the CAN for NFC or the card in the USB reader.</string>
   <string name="hub_failed">HUB sign-in did not finish. Check your card connection and internet access.</string>
   <string name="hub_pin_blocked">Your authentication PIN is blocked. Contact a Romanian population registry office to reactivate it.</string>
+  <string name="ro_phone_images">Ask the phone to read CEI details, photo and handwritten signature. Approve on the phone.</string>
+  <string name="ro_phone_share">Read the CEI details, photo and handwritten signature and share them with this computer?</string>
 </resources>

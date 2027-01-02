@@ -178,32 +178,42 @@ class MainViewModel @JvmOverloads constructor(
     /**
      * What a Romanian identity card showed when it was read with its access number, or what was unlocked from
      * this device: the holder's data and photo, and the handwritten signature a stamp can show. Held in memory
-     * only, for the card it belongs to, and dropped when the device locks or after fifteen minutes.
+     * only, for the card it belongs to, until removal, screen lock or the end of the app session.
      */
     private val _ceiImages = MutableStateFlow<md.moldsign.core.RomanianImages?>(null)
     val ceiImages = _ceiImages.asStateFlow()
-    private var ceiExpiry: kotlinx.coroutines.Job? = null
+    private var ceiInsertion: Pair<String, Long>? = null
     private var ceiGeneration = 0
     /** The number that opened the card over NFC for [ceiImages], until the card is saved. Never logged. */
     private var ceiAccessNumber: String? = null
 
     fun lockCei() {
         ceiGeneration++
-        ceiExpiry?.cancel()
+        ceiInsertion = null
+        if (_ceiImages.value != null && !_working.value) {
+            _signItems.update { rows -> rows.map { if (it.stamp?.isHandwritten == true) it.copy(stamp = null) else it } }
+        }
         ceiAccessNumber = null
         _ceiImages.value?.certificate?.sha1Hex?.let(unlockSession::forget)
         _ceiImages.value = null
     }
 
     private fun revealCei(images: md.moldsign.core.RomanianImages) {
-        lockCei()
+        val current = _ceiImages.value
+        if (current?.certificate?.der?.contentEquals(images.certificate.der) != true ||
+            !current.handwriting.contentEquals(images.handwriting)) lockCei()
         _ceiImages.value = images
+        trackCeiInsertion(container.wallet.value.readyCards)
         // The card's face and the saved cards show the same details as for a Moldovan card.
         images.document?.let { unlockSession.cache(images.certificate.sha1Hex, it, identityLockGeneration.value) }
-        ceiExpiry = viewModelScope.launch {
-            kotlinx.coroutines.delay(900_000)
-            lockCei()
-        }
+    }
+
+    private fun trackCeiInsertion(cards: List<WalletCard>) {
+        val images = _ceiImages.value ?: return
+        val slot = cards.firstOrNull { it.certificate?.der.contentEquals(images.certificate.der) }
+        val insertion = slot?.let { it.readerId to it.generation }
+        if (ceiInsertion != null && ceiInsertion != insertion) lockCei()
+        else ceiInsertion = insertion
     }
 
     /** The handwritten signature of [card] as a stamp, when it was read or unlocked for exactly this card. */
@@ -241,7 +251,8 @@ class MainViewModel @JvmOverloads constructor(
         }
     }
 
-    suspend fun readRomanianImages(can: String, card: CertificateSummary? = null, registration: Boolean = false): Boolean {
+    suspend fun readRomanianImages(can: String, card: CertificateSummary? = null, registration: Boolean = false,
+                                 share: ((ByteArray) -> Unit)? = null): Boolean {
         check(!container.isDemo && !container.busy.value && !working.value && md.moldsign.core.RomanianCEI.accepts(can))
         val generation = ceiGeneration
         val nfc = signingMethod.value == SigningMethod.NFC
@@ -250,10 +261,11 @@ class MainViewModel @JvmOverloads constructor(
             check(nfc && card == null && chosen.certificate == null)
             null
         } else (card ?: chosen.certificate)?.takeIf { it.isRomanianCEI } ?: throw md.moldsign.core.RomanianCeiError.Unavailable()
+        if (share != null && (expected == null || currentComputerCard()?.certificate?.der.contentEquals(expected.der) != true)) return false
         val images = container.whileBusy {
             withContext(Dispatchers.IO) {
                 if (nfc) container.nfc.openSensitive().use { session ->
-                    try { md.moldsign.core.RomanianCEI.readImages(session, can, expected) }
+                    try { md.moldsign.core.RomanianCEI.readImages(session, can, expected, forPhone = share != null) }
                     catch (error: Throwable) { session.failure(error); throw error }
                 } else {
                     // The reader that holds exactly this card, whichever card is shown on Sign.
@@ -261,7 +273,7 @@ class MainViewModel @JvmOverloads constructor(
                     val reader = container.wallet.value.cards.firstOrNull { it.isReady && it.certificate?.der.contentEquals(expected.der) == true }
                         ?: throw CardError.NoCard()
                     md.moldsign.core.CardSigningService.withReaderSession(container.readerMonitor.transportProvider, reader.readerId) {
-                        md.moldsign.core.RomanianCEI.readImages(it, can, expected)
+                        md.moldsign.core.RomanianCEI.readImages(it, can, expected, forPhone = share != null)
                     }
                 }
             }
@@ -274,6 +286,11 @@ class MainViewModel @JvmOverloads constructor(
             signChoice.value = SigningCard(saved = images.certificate)
         }
         if (nfc) container.accessNumbers.accepted(can, images.certificate)
+        if (share != null) {
+            if (currentComputerCard()?.certificate?.der.contentEquals(images.certificate.der) != true) return false
+            share(requireNotNull(images.phonePayload))
+            return true
+        }
         revealCei(images)
         if (nfc) ceiAccessNumber = can
         return true
@@ -422,7 +439,10 @@ class MainViewModel @JvmOverloads constructor(
     }.stateIn(viewModelScope, SharingStarted.Eagerly, md.moldsign.core.SigningStep.Idle)
     fun selectSigningMethod(method: SigningMethod) {
         if (working.value || container.busy.value || (method == SigningMethod.NFC && !nfcAvailable)) return
-        if (method != signingMethod.value) signChoice.value = null
+        if (method != signingMethod.value) {
+            signChoice.value = null
+            lockCei()
+        }
         _signingMethod.value = method
         if (!container.isDemo) {
             container.browserNfc.setEnabled(method == SigningMethod.NFC)
@@ -1017,6 +1037,11 @@ class MainViewModel @JvmOverloads constructor(
         if (demoMode) seedPreviewDocuments()
         else if (!container.isDemo) {
             directory.reload()
+            viewModelScope.launch {
+                combine(container.wallet, working, container.busy) { wallet, active, busy ->
+                    wallet.readyCards.takeUnless { active || busy }
+                }.collect { cards -> if (cards != null) trackCeiInsertion(cards) }
+            }
             chooseCard(knownCards.value.firstOrNull { it.sha1Hex == defaultCardId.value })
             viewModelScope.launch {
                 defaultCardId.collect { id ->
@@ -1062,12 +1087,12 @@ class MainViewModel @JvmOverloads constructor(
 
     val computerChoices: StateFlow<List<ComputerChoice>> = combine(signingMethod, nfcIdentity, container.wallet) { method, nfc, wallet ->
         val usesReader = method == SigningMethod.Reader
-        // A paired computer is served by a Moldovan card or a token: a Romanian identity card is not offered to it.
+        // The session advertises a CEI only to computers that negotiated CEI document signing.
         wallet.cards.filter { it.problem == null }.flatMap { card ->
-            card.certificates.filter { it.der != null && !it.isRomanianCEI }.map { certificate ->
+            card.certificates.filter { it.der != null }.map { certificate ->
                 ComputerChoice(certificate, card, usesReader && card.readerId == wallet.selectedCard?.readerId && card.certificate === certificate)
             }
-        } + listOfNotNull(nfc?.takeIf { !container.isDemo && nfcAvailable && !it.isUsbToken && !it.isRomanianCEI && it.der != null }?.let { ComputerChoice(it, null, !usesReader) })
+        } + listOfNotNull(nfc?.takeIf { !container.isDemo && nfcAvailable && !it.isUsbToken && it.der != null }?.let { ComputerChoice(it, null, !usesReader) })
     }.stateIn(viewModelScope, SharingStarted.Eagerly, emptyList())
 
     fun selectComputerChoice(choice: ComputerChoice) {
@@ -1084,9 +1109,9 @@ class MainViewModel @JvmOverloads constructor(
         .stateIn(viewModelScope, SharingStarted.Eagerly, null)
 
     private fun currentComputerCard(): ComputerSigningCard? = if (container.isDemo) null else when (signingMethod.value) {
-        SigningMethod.NFC -> nfcIdentity.value?.takeIf { !it.isUsbToken && !it.isRomanianCEI && it.der != null }?.let { ComputerSigningCard(it, null) }
+        SigningMethod.NFC -> nfcIdentity.value?.takeIf { !it.isUsbToken && it.der != null }?.let { ComputerSigningCard(it, null) }
         SigningMethod.Reader -> container.wallet.value.selectedCard?.let { card ->
-            card.certificate?.takeIf { it.der != null && !it.isRomanianCEI }?.let { ComputerSigningCard(it, card.readerId) }
+            card.certificate?.takeIf { it.der != null }?.let { ComputerSigningCard(it, card.readerId) }
         }
     }
 
@@ -1277,6 +1302,7 @@ documents.copy(source, target)
 
     fun setStamp(item: SignItem, stamp: md.moldsign.core.PdfStampPlacement?) {
         if (_working.value) return
+        if (stamp?.isHandwritten == true && handwritingOf(currentSigningCards().selected.certificate) == null) return
         _signItems.update { list -> list.map { if (it.doc.uri == item.doc.uri) it.copy(stamp = stamp) else it } }
     }
 

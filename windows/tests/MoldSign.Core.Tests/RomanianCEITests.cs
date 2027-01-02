@@ -1,6 +1,7 @@
 using System.Security.Cryptography;
 using System.Security.Cryptography.X509Certificates;
 using System.Text;
+using MoldSign.Core.PhoneSigner;
 using static MoldSign.Core.Tests.SigningCoreTests;
 
 namespace MoldSign.Core.Tests;
@@ -13,6 +14,14 @@ namespace MoldSign.Core.Tests;
 /// </summary>
 public sealed class RomanianCEITests : IDisposable
 {
+    [Fact]
+    public void PrintedCanRequiresOneUnambiguousNumber()
+    {
+        Assert.Equal("012345", IdentityDocumentRows.AccessNumber(["CAN 012345", "012345", "20280801"]));
+        Assert.Null(IdentityDocumentRows.AccessNumber(["012345", "654321"]));
+        Assert.Null(IdentityDocumentRows.AccessNumber(["AB012345", "0123457", "O12345"]));
+    }
+
     private const string SyntheticPin = "012345";
     /// <summary>The number printed on the synthetic card. Not a PIN: it opens the contactless channel only.</summary>
     private const string SyntheticCan = "012345";
@@ -748,16 +757,61 @@ public sealed class RomanianCEITests : IDisposable
     }
 
     [Fact]
-    public void Phone_link_never_asks_a_phone_for_a_Romanian_card()
+    public async Task Windows_negotiates_CEI_and_signs_an_MCP_PDF_over_the_encrypted_link()
+    {
+        var identity = new PhoneSignerIdentityKey();
+        var (computer, phone) = MemoryLink.Pair();
+        var testPhone = new TestPhone();
+        var served = new TestPhoneSession(phone, testPhone, [identity.PublicKey], _certificate);
+        var peer = new PhoneSignerPeer(testPhone.Identity.PublicPoint, testPhone.Name, DateTimeOffset.UtcNow);
+        var session = await PhoneSignerComputerSession.OpenAsync(computer, identity, peer, "Test PC", TestTimeouts.Patient);
+        try
+        {
+            Assert.Equal(1, served.CeiSigning);
+            Assert.Equal(_certificate, session.Certificate);
+            var hash = Convert.ToHexStringLower(SHA256.HashData(_certificate));
+            var info = PhoneSignerDigestPolicy.CeiRequest(new byte[48]);
+            Assert.False(new PhoneSignerSignRequest("b", 0, ["a.pdf"], hash, info, origin: "https://example.org").IsWellFormed);
+            Assert.False(PhoneSignerDigestPolicy.IsCeiRequest(info[..^1]));
+            served.OnMessage = async (message, remote) =>
+            {
+                var request = Assert.IsType<PhoneSignerMessage.Sign>(message).Request;
+                Assert.Null(request.Origin);
+                Assert.Equal(hash, request.CertificateSha256);
+                Assert.True(PhoneSignerDigestPolicy.IsCeiRequest(request.DigestInfo));
+                var signature = _key.SignHash(request.DigestInfo[19..], DSASignatureFormat.Rfc3279DerSequence);
+                await remote.SendAsync(new PhoneSignerMessage.Signature(request.Id, signature, _certificate));
+            };
+            var job = new PhoneAgentRequest(_service, session, _certificate);
+            var pdf = await Task.Run(() => job.SignPdf(MinimalPdf(), "a.pdf", _ => { }, () => { }));
+            Assert.NotEmpty(pdf);
+            Assert.Equal(0, _pki.TimestampRequests);
+        }
+        finally { session.Close(); }
+    }
+
+    [Fact]
+    public void Paired_CEI_verifies_PDF_and_plain_XML_without_a_timestamp()
     {
         var asked = 0;
-        byte[] Phone(byte[] _) { asked++; return new byte[512]; }
-        CardErrorKind Kind(Action call) => Assert.Throws<CardException>(call).Kind;
-        Assert.Equal(CardErrorKind.CardChanged, Kind(() => _service.SignRemote(_input, SignatureFormat.PadesT, XadesPackaging.Detached, _certificate, Phone)));
-        Assert.Equal(CardErrorKind.CardChanged, Kind(() => _service.SignPdfRemote(MinimalPdf(), _certificate, Phone)));
-        Assert.Equal(CardErrorKind.CardChanged, Kind(() => _service.SignXadesRemote([_input], XadesFormat.Bes, XadesPackaging.Detached, _certificate, Phone)));
-        Assert.Equal(0, asked + _pki.TimestampRequests);
-        Assert.Single(Directory.GetFiles(_folder));
+        byte[] Phone(byte[] info)
+        {
+            asked++;
+            Assert.True(PhoneSignerDigestPolicy.IsCeiRequest(info));
+            Assert.Equal("3041300D060960864801650304020205000430", Convert.ToHexString(info[..19]));
+            return _key.SignHash(info[19..], DSASignatureFormat.Rfc3279DerSequence);
+        }
+        Assert.Throws<CardException>(() => _service.SignPdfRemote(MinimalPdf(), _certificate, _ => new byte[96]));
+        Assert.Throws<CardException>(() => _service.SignXadesRemote([_input], XadesFormat.Bes, XadesPackaging.Detached, _certificate, Phone));
+        Assert.Throws<ArgumentException>(() => _service.SignRemote(_input, SignatureFormat.XadesT, XadesPackaging.Detached, _certificate, Phone));
+        Assert.Equal(0, asked);
+        Assert.NotEmpty(_service.SignPdfRemote(MinimalPdf(), _certificate, Phone));
+        var result = _service.SignRemote(_input, SignatureFormat.PadesT, XadesPackaging.Detached, _certificate, Phone);
+        Assert.Single(result.OutputFiles);
+        var xml = _service.SignRemote(_input, SignatureFormat.XadesBes, XadesPackaging.Enveloping, _certificate, Phone);
+        Assert.Contains("ecdsa-sha384", File.ReadAllText(Assert.Single(xml.OutputFiles)));
+        Assert.Equal(3, asked);
+        Assert.Equal(0, _pki.TimestampRequests);
     }
 
     [Fact]
@@ -1088,6 +1142,35 @@ public sealed class RomanianCEITests : IDisposable
     }
 
     [Fact]
+    public void Paired_images_require_valid_signed_files_and_the_selected_certificate()
+    {
+        using var vectors = System.Text.Json.JsonDocument.Parse(File.ReadAllBytes(Path.Combine(VectorFile.RepoRoot, "spec/vectors/cei-images.json")));
+        byte[] Bytes(string key) => Convert.FromHexString(vectors.RootElement.GetProperty(key).GetString()!);
+        var card = CertificateSummary.FromDer(Bytes("certificate"));
+        using var stream = new MemoryStream();
+        stream.Write("CEI1"u8);
+        stream.Write(SHA256.HashData(card.Der));
+        foreach (var name in new[] { "sod", "dg1", "dg2", "dg7" })
+        {
+            var file = Bytes(name);
+            stream.Write(BitConverter.GetBytes(System.Net.IPAddress.HostToNetworkOrder(file.Length)));
+            stream.Write(file);
+        }
+        var bytes = stream.ToArray();
+        var images = RomanianCEIImages.FromPhone(bytes, card);
+        Assert.Equal(Bytes("jpeg"), images.Document!.Portrait.ToArray());
+        Assert.Equal(Bytes("jpeg"), images.Handwriting);
+        Assert.Throws<IdentityDocumentException>(() => RomanianCEIImages.FromPhone(bytes, CertificateSummary.FromDer(_certificate)));
+        Assert.Throws<IdentityDocumentException>(() => RomanianCEIImages.FromPhone([.. bytes, 0], card));
+        foreach (var index in new[] { 4, 36, bytes.Length - 1 })
+        {
+            var bad = bytes.ToArray();
+            bad[index] ^= 1;
+            Assert.Throws<IdentityDocumentException>(() => RomanianCEIImages.FromPhone(bad, card));
+        }
+    }
+
+    [Fact]
     public void Chip_images_are_verified_and_bound_before_signing()
     {
         using var vectors = System.Text.Json.JsonDocument.Parse(File.ReadAllBytes(Path.Combine(VectorFile.RepoRoot, "spec/vectors/cei-images.json")));
@@ -1206,10 +1289,33 @@ public sealed class RomanianCEITests : IDisposable
         Assert.DoesNotContain(_reader.Commands, command => command[1] is 0x20 or 0x24 or 0xCB);
     }
 
-    private sealed class OneReader(Reader reader) : MoldSign.Cli.ICardAccess
+    private sealed class OneReader(Reader reader, CeiTravelPeer? chip = null) : MoldSign.Cli.ICardAccess
     {
         public IReadOnlyList<SmartCardReaderInfo> ListReaders() => [new SmartCardReaderInfo(reader.ReaderName, true)];
         public ICardTransport Connect(string? readerName) => reader;
+        public ICardTransport ConnectIdentity(string? readerName) => chip ?? (ICardTransport)reader;
+    }
+
+    [Fact]
+    public void Cli_exports_both_images_with_only_the_can()
+    {
+        var chip = new CeiTravelPeer();
+        var photo = Path.Combine(_folder, "photo.bin");
+        var ink = Path.Combine(_folder, "ink.bin");
+        var cards = new OneReader(new Reader(chip.Certificate, _key), chip);
+        int Run(string[] args) => MoldSign.Cli.CliApp.Run(args, new MoldSign.Cli.CliHost
+        {
+            In = new StringReader(SyntheticCan), Out = TextWriter.Null, Error = Console.Error,
+            Trust = _pki.Trust, Cards = cards, IsInputRedirected = () => true,
+            PromptHidden = _ => throw new InvalidOperationException(), GetEnvironmentVariable = _ => null
+        });
+        Assert.NotEqual(0, Run(["card", "--can-stdin", "--mrz-stdin"]));
+        Assert.NotEqual(0, Run(["card", "--can-stdin", "--photo-out", photo, "--handwriting-out", photo]));
+        string[] command = ["card", "--can-stdin", "--photo-out", photo, "--handwriting-out", ink];
+        Assert.Equal(0, Run(command));
+        Assert.NotEmpty(File.ReadAllBytes(photo));
+        Assert.Equal(File.ReadAllBytes(photo), File.ReadAllBytes(ink));
+        Assert.NotEqual(0, Run(command));
     }
 
     private (int Code, string Out, string Prompt) Command(string[] args, string? pin = SyntheticPin, bool typed = false)

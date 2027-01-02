@@ -17,9 +17,9 @@ struct PhoneCardSelection: Equatable {
         self.certificate = certificate
         supportsImport = session.supportsPreview
         let cards = controller.identityCards
-        if cards.shared(on: session) != nil || cards.preview(certificate.sha1Hex)?.certificate.der == certificate.der {
+        if cards.ceiImages?.certificate.der == certificate.der || cards.shared(on: session) != nil || cards.preview(certificate.sha1Hex)?.certificate.der == certificate.der {
             action = .view
-        } else if cards.hasSaved(for: certificate.sha1Hex) {
+        } else if certificate.country == .romania ? cards.hasCeiCopies(certificate.sha1Hex) : cards.hasSaved(for: certificate.sha1Hex) {
             action = .unlock
         } else {
             action = supportsImport ? .importPhone : nil

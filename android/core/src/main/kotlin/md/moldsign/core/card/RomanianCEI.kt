@@ -81,6 +81,10 @@ class RomanianImages internal constructor(
     val holder get() = certificate.commonName
     val portrait get() = document?.portrait ?: byteArrayOf()
 
+    /** Fresh CEI1 transfer only. Neither saved copy contains this payload. */
+    var phonePayload: ByteArray? = null
+        internal set
+
     fun savedDetails() = requireNotNull(document).savedPreview(requireNotNull(certificate.der))
 
     companion object {
@@ -189,7 +193,8 @@ object RomanianCEI {
      * agreement stays the card's word about the access number, and a lost connection, an answer that is not
      * valid and another card's certificate stay what they are. One attempt: nothing is sent again.
      */
-    fun readImages(transport: ApduTransport, can: String, expected: CertificateSummary?): RomanianImages {
+    fun readImages(transport: ApduTransport, can: String, expected: CertificateSummary?, forPhone: Boolean = false): RomanianImages {
+        var transfer: ByteArray? = null
         val contact = transport is LocalReaderTransport
         require(!contact || expected?.isRomanianCEI == true)
         require(TokenRecognizer.family(transport.answerToReset()) == null)
@@ -219,11 +224,21 @@ object RomanianCEI {
                 require(group.smallNumber() == 1)
                 group.only(0x5F43).also { image -> ChipPortrait.dimensions(image, 0) }
             }
+            if (forPhone && expected != null) {
+                val filesToShare = listOf(sod, dg1, dg2, dg7 ?: byteArrayOf())
+                val size = 36 + filesToShare.sumOf { 4 + it.size }
+                require(size <= 600 * 1024)
+                transfer = java.nio.ByteBuffer.allocate(size).apply {
+                    put("CEI1".toByteArray())
+                    put(Sha.sha256(requireNotNull(expected.der)))
+                    filesToShare.forEach { putInt(it.size); put(it) }
+                }.array()
+            }
             parsed to signature
         }
         return nationalSession(transport, if (contact) null else can) { _, certificate ->
             expected?.requireSameCard(certificate)
-            RomanianImages(document, handwriting, certificate)
+            RomanianImages(document, handwriting, certificate).also { it.phonePayload = transfer }
         }
     }
 }

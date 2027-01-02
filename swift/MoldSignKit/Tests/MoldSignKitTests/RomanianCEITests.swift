@@ -407,6 +407,75 @@ final class RomanianCEITests: XCTestCase {
         XCTAssertFalse(Validator.validatePDF(tampered).first?.contentIntact ?? true)
     }
 
+    func testPairedCEISignsReaderPDFAndContactlessXML() async throws {
+        let key = try ROSigningFixture()
+        let desktop = SigningService()
+        let phone = SigningService()
+        let reader = ROContactFixture(certificate: key.certificate)
+        reader.sign = key.sign
+        phone.transportFactory = { _ in reader }
+        let der = key.certificate
+        let phoneKey = PhoneSignerIdentityKey(), computerKey = PhoneSignerIdentityKey()
+        let host = PhoneSignerPhoneHost(phoneName: "Phone", certificate: { der }, sign: { request, _, _ in
+            try phone.signDigestInfo(request.digestInfo, pin: "246810", expectedCertificateDER: der)
+        })
+        guard case .identity(nil, _, _, _, _) = await host.identity(der) else {
+            return XCTFail("CEI advertised to a computer without the extension")
+        }
+        let (computerLink, phoneLink) = LoopbackLink.pair()
+        let serving = Task {
+            try await PhoneSignerPhoneSession.serve(link: phoneLink, identity: phoneKey,
+                computers: [PhoneSignerPeer(key: computerKey.publicKey, name: "Computer")], host: host)
+        }
+        let session = try await PhoneSignerComputerSession.open(link: computerLink, identity: computerKey,
+            phone: PhoneSignerPeer(key: phoneKey.publicKey, name: "Phone"), computerName: "Computer")
+        defer { session.close(); serving.cancel() }
+        XCTAssertEqual(session.certificate, der)
+        let batch = PhoneSignerBatch(documents: ["contract.pdf", "test.txt"])
+        var sent = Data()
+        func remote(_ info: Data) throws -> Data {
+            sent = info
+            XCTAssertEqual(info.count, 67)
+            XCTAssertNotNil(PhoneSignerDigestPolicy.ceiDigest(info))
+            XCTAssertNil(PhoneSignerDigestPolicy.algorithm(of: info))
+            return try session.signature(for: info, certificateDER: der, batch: batch) { _ in }
+        }
+        let pdf = try desktop.signPDF(Fixtures.data("unsigned.pdf"), certificateDER: key.certificate, remoteSignature: remote)
+        let report = try XCTUnwrap(Validator.validatePDF(pdf).first)
+        XCTAssertTrue(report.contentIntact && report.signatureValid && report.level == "PAdES-B-B")
+        XCTAssertEqual(reader.commands.filter { $0[1] == 0x20 }.count, 1)
+        let request = PhoneSignerSignRequest(id: "one", batch: "b", index: 0, documents: ["a.pdf"], origin: nil,
+            certificateSHA256: key.certificate.sha256().hexString, digestInfo: sent)
+        XCTAssertTrue(request.isWellFormed && request.matchesProfile(key.certificate))
+        XCTAssertFalse(request.matchesProfile(Data()))
+        XCTAssertFalse(PhoneSignerSignRequest(id: "web", batch: "b", index: 0, documents: ["a.pdf"], origin: "https://example.org",
+            certificateSHA256: key.certificate.sha256().hexString, digestInfo: sent).isWellFormed)
+        XCTAssertThrowsError(try phone.signDigestInfo(XAdESSigner.DigestAlgorithm.sha256.digestInfo(of: Data()),
+            pin: "246810", expectedCertificateDER: key.certificate))
+        XCTAssertEqual(reader.commands.filter { $0[1] == 0x20 }.count, 1)
+
+        let applet = ROContactFixture(certificate: key.certificate)
+        applet.contactless = true
+        applet.sign = key.sign
+        let peer = try PACETestPeer()
+        peer.application = applet.transmit
+        let card = try ContactlessEID.identify(using: peer, can: "246810", expecting: .romania)
+        defer { card.session?.end() }
+        phone.transportFactory = { _ in card.transport }
+        let file = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString + ".txt")
+        let bytes = Data("Phone test".utf8)
+        try bytes.write(to: file)
+        defer { try? FileManager.default.removeItem(at: file) }
+        let xml = try desktop.signXAdES(files: [file], format: .bes, certificateDER: key.certificate, remoteSignature: remote)
+        let verified = try XCTUnwrap(Validator.validateXAdES(xml, referencedFiles: [file.lastPathComponent: bytes]).first)
+        XCTAssertTrue(verified.contentIntact && verified.signatureValid)
+        XCTAssertEqual(applet.commands.filter { $0[1] == 0x20 }.count, 1)
+        XCTAssertThrowsError(try desktop.signXAdES(files: [file], format: .t, certificateDER: key.certificate) { _ in
+            XCTFail("A timestamped CEI request reached the phone")
+            return Data()
+        })
+    }
+
     func testTheStandardSigningPathSignsABatchOnAReaderAndAsksNoTimestampService() throws {
         let identity = try ROSigningFixture()
         let tsa = try LoopbackTimestampAuthority()

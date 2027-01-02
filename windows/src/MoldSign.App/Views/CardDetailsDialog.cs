@@ -85,7 +85,11 @@ internal sealed class CardDetailsDialog
         _target = target;
         _certificate = target.Certificate.Der;
         _romanian = target.Certificate.IsRomanianCEI;
-        if (_romanian) _can = CreateCanField();
+        if (_romanian)
+        {
+            _body.Width = 360;
+            _can = CreateCanField();
+        }
         _fields = [.. Enumerable.Range(0, 3).Select(CreateField)];
         foreach (var field in _fields) _fieldColumn.Children.Add(field);
         _dialog = new ContentDialog
@@ -97,7 +101,7 @@ internal sealed class CardDetailsDialog
                 VerticalScrollBarVisibility = ScrollBarVisibility.Auto, HorizontalScrollBarVisibility = ScrollBarVisibility.Disabled,
             },
         };
-        _dialog.Resources["ContentDialogMaxWidth"] = 620d;
+        _dialog.Resources["ContentDialogMaxWidth"] = _romanian ? 460d : 620d;
         AutomationProperties.SetAutomationId(_dialog, "CardDetailsDialog");
         _dialog.PrimaryButtonClick += OnPrimary;
         _dialog.SecondaryButtonClick += OnSecondary;
@@ -187,6 +191,7 @@ internal sealed class CardDetailsDialog
     private void OnWalletChanged(object? sender, EventArgs args)
     {
         // Another card took this one's place: its details must not stay on screen beside it.
+        if (_romanian && _target.Reader is not null && !IsPresent && _work is null) { Close(); return; }
         if (_target.Reader is { } reader && AppState.Current.WalletItems.FirstOrDefault(item => item.Reader == reader)?.Certificate is { } now && now.Sha1 != Id) Close();
         else if (_work is null) ShowActions();
     }
@@ -212,7 +217,7 @@ internal sealed class CardDetailsDialog
     {
         var document = Document;
         _hadDocument |= document is not null;
-        _dialog.Title = Loc.Get(document is null ? "identity_title" : "identity_details");
+        _dialog.Title = Loc.Get(_romanian ? "ro_images_title" : document is null ? "identity_title" : "identity_details");
         _body.Children.Clear();
         if (_progress is not null)
         {
@@ -235,7 +240,7 @@ internal sealed class CardDetailsDialog
         else if (_contactlessOnly) ShowContactlessOnly();
         else if (_entering) ShowEntry();
         else _body.Children.Add(Text(Loc.Get(HasSavedCopy ? "identity_preview_ready"
-            : _target.Phone is { SupportsImport: false } ? "card_phone_no_import" : "phone_preview_hint")));
+            : _target.Phone is { SupportsImport: false } ? "card_phone_no_import" : _romanian ? "ro_phone_images" : "phone_preview_hint")));
         if (_message is { } message)
         {
             var bar = new InfoBar { Severity = InfoBarSeverity.Warning, IsOpen = true, IsClosable = false, Message = Loc.Get(message) };
@@ -274,11 +279,11 @@ internal sealed class CardDetailsDialog
             // A saved face keeps showing what was opened: the same button hides it there.
             if (!_services.IsDemo && (_target.Saved is null || _services.IsSavedFaceOpen(_target.Certificate))) _dialog.SecondaryButtonText = Loc.Get("identity_clear");
             _dialog.IsSecondaryButtonEnabled = true;
-            if (_target.Reader is not null && !_contactlessOnly && SourceKey == "identity_preview_source") _dialog.PrimaryButtonText = Loc.Get("identity_read");
+            if (_target.Reader is not null && !_contactlessOnly && SourceKey == "identity_preview_source") _dialog.PrimaryButtonText = Loc.Get(_romanian ? "ro_read_images" : "identity_read");
         }
         else if (_entering)
         {
-            _dialog.PrimaryButtonText = Loc.Get("identity_read");
+            _dialog.PrimaryButtonText = Loc.Get(_romanian ? "ro_read_images" : "identity_read");
             _dialog.IsPrimaryButtonEnabled = IsPresent && (_romanian ? EnteredCan is not null : Entered is not null) && !AppState.Current.IsBusy;
         }
         else if (HasSavedCopy)
@@ -286,10 +291,10 @@ internal sealed class CardDetailsDialog
             _dialog.PrimaryButtonText = Loc.Get("identity_preview_open");
             // A Romanian card has nothing to type but the number printed on it, asked when the card is read: never
             // again of a card that refused the read.
-            if (_target.Reader is not null) _dialog.SecondaryButtonText = _contactlessOnly ? "" : Loc.Get(_romanian ? "identity_read" : "identity_manual");
-            else if (_target.Phone is { SupportsImport: true }) _dialog.SecondaryButtonText = Loc.Get("phone_preview_get");
+            if (_target.Reader is not null) _dialog.SecondaryButtonText = _contactlessOnly ? "" : Loc.Get(_romanian ? "ro_read_images" : "identity_manual");
+            else if (_target.Phone is { SupportsImport: true }) _dialog.SecondaryButtonText = Loc.Get(_romanian ? "ro_read_images" : "phone_preview_get");
         }
-        else if (_target.Phone is { SupportsImport: true }) _dialog.PrimaryButtonText = Loc.Get("phone_preview_get");
+        else if (_target.Phone is { SupportsImport: true }) _dialog.PrimaryButtonText = Loc.Get(_romanian ? "ro_read_images" : "phone_preview_get");
         _dialog.DefaultButton = document is null && _dialog.PrimaryButtonText.Length > 0 ? ContentDialogButton.Primary : ContentDialogButton.Close;
     }
 
@@ -467,7 +472,7 @@ internal sealed class CardDetailsDialog
     {
         var field = new TextBox
         {
-            Header = Loc.Get("ro_can"), MaxLength = 6, IsSpellCheckEnabled = false, Width = 240, HorizontalAlignment = HorizontalAlignment.Left,
+            Header = Loc.Get("ro_can"), MaxLength = 6, IsSpellCheckEnabled = false, HorizontalAlignment = HorizontalAlignment.Stretch,
             InputScope = new Microsoft.UI.Xaml.Input.InputScope { Names = { new Microsoft.UI.Xaml.Input.InputScopeName(Microsoft.UI.Xaml.Input.InputScopeNameValue.Number) } },
             Description = Text(Loc.Get("ro_can_hint"), caption: true),
         };
@@ -490,7 +495,19 @@ internal sealed class CardDetailsDialog
     {
         try
         {
-            var scan = await PrintedCardScan.ReadAsync(_dialog.XamlRoot.ContentIslandEnvironment.AppWindowId, camera, cancel);
+            var owner = _dialog.XamlRoot.ContentIslandEnvironment.AppWindowId;
+            if (_romanian)
+            {
+                var number = await PrintedCardScan.ReadCanAsync(owner, camera, cancel);
+                cancel.ThrowIfCancellationRequested();
+                if (number is not null)
+                {
+                    _can!.Text = number;
+                    _can.Description = Text(Loc.Get("ro_can_compare"), caption: true);
+                }
+                return null;
+            }
+            var scan = await PrintedCardScan.ReadAsync(owner, camera, cancel);
             cancel.ThrowIfCancellationRequested();
             if (scan is null) return null;
             // Review only. A separate, explicit Read card starts the reader session.
@@ -501,12 +518,22 @@ internal sealed class CardDetailsDialog
         }
         catch (OperationCanceledException) { throw; }
         catch (NotSupportedException) { return "identity_scan_unavailable"; }
-        catch (Exception) { return "identity_scan_failed"; }
+        catch (Exception) { return _romanian ? "ro_scan_failed" : "identity_scan_failed"; }
     });
 
     private Button ScanButton(bool camera)
     {
-        var button = new Button { Content = Loc.Get(camera ? "identity_camera" : "identity_choose_photo") };
+        var title = Loc.Get(camera ? "identity_camera" : "identity_choose_photo");
+        var button = new Button { Content = title };
+        if (_romanian)
+        {
+            var content = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 6 };
+            content.Children.Add(new FontIcon { Glyph = camera ? "\uE722" : "\uEB9F", FontSize = 16 });
+            content.Children.Add(Text(title));
+            button.Content = content;
+            button.HorizontalAlignment = HorizontalAlignment.Stretch;
+            AutomationProperties.SetName(button, title);
+        }
         AutomationProperties.SetAutomationId(button, camera ? "CardDetailsCamera" : "CardDetailsChoosePhoto");
         button.Click += async (_, _) => await ScanAsync(camera);
         return button;
@@ -516,9 +543,21 @@ internal sealed class CardDetailsDialog
     {
         if (_romanian)
         {
+            var holder = Text(_target.Certificate.CommonName);
+            holder.TextAlignment = TextAlignment.Center;
+            holder.FontWeight = Microsoft.UI.Text.FontWeights.SemiBold;
+            _body.Children.Add(holder);
             _body.Children.Add(Text(Loc.Get("ro_images_hint")));
             _body.Children.Add(_can!);
-            _body.Children.Add(Text(Loc.Get(IsPresent ? "identity_private" : "identity_reinsert"), caption: true));
+            var scan = new Grid { ColumnSpacing = 8 };
+            scan.ColumnDefinitions.Add(new ColumnDefinition());
+            scan.ColumnDefinitions.Add(new ColumnDefinition());
+            scan.Children.Add(ScanButton(camera: true));
+            var file = ScanButton(camera: false);
+            Grid.SetColumn(file, 1);
+            scan.Children.Add(file);
+            _body.Children.Add(scan);
+            if (!IsPresent) _body.Children.Add(Text(Loc.Get("identity_reinsert"), caption: true));
             return;
         }
         _body.Children.Add(Text(Loc.Get("identity_introduction")));
@@ -548,6 +587,11 @@ internal sealed class CardDetailsDialog
 
     private void ShowDocument(IdentityDocument document)
     {
+        if (_romanian)
+        {
+            ShowRomanianDocument(document);
+            return;
+        }
         var status = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 8 };
         var glyph = SourceKey switch
         {
@@ -591,14 +635,53 @@ internal sealed class CardDetailsDialog
         if (_services.IsDemo) return;
         if (_target.Saved is null) ShowSavedCopy(document);
         else _body.Children.Add(Text(Loc.Get("identity_export_privacy"), caption: true));
-        if (_romanian) ShowHandwriting();
+    }
+
+    private void ShowRomanianDocument(IdentityDocument document)
+    {
+        var holder = Text(document.FullName ?? $"{document.Surname} {document.GivenNames}".Trim());
+        holder.TextAlignment = TextAlignment.Center;
+        holder.FontWeight = Microsoft.UI.Text.FontWeights.SemiBold;
+        _body.Children.Add(holder);
+        var preview = new Grid { ColumnSpacing = 12 };
+        preview.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
+        _body.Children.Add(preview);
+        if (Portrait is { } portrait)
+        {
+            var picture = new Image { Source = portrait, MaxHeight = 108, Stretch = Stretch.Uniform };
+            AutomationProperties.SetAutomationId(picture, "CardDetailsPhoto");
+            AutomationProperties.SetName(picture, Loc.Get("identity_photo_filename"));
+            preview.Children.Add(picture);
+        }
+        else preview.Children.Add(Text(Loc.Get("identity_photo_unavailable")));
+        var details = new StackPanel { Spacing = 2 };
+        foreach (var (key, value) in Rows(document)) details.Children.Add(Row(key, value));
+        _body.Children.Add(new Expander
+        {
+            Header = Loc.Get("identity_details"), Content = details, HorizontalAlignment = HorizontalAlignment.Stretch,
+            HorizontalContentAlignment = HorizontalAlignment.Stretch,
+        });
+        if (!_services.IsDemo)
+        {
+            var actions = new StackPanel { Spacing = 8 };
+            var saved = HasSavedCopy;
+            var menu = new MenuFlyout();
+            ShowHandwriting(preview, actions, menu);
+            if (saved) _body.Children.Add(Text(Loc.Get(_services.HasSavedInk(Id) ? "ro_both_saved" : "ro_photo_saved"), caption: true));
+            AddCopyAction(actions, menu, saved, "ro_save_photo", "ro_delete_photo", "CardDetailsSaveCopy", "CardDetailsDeleteCopy",
+                () => saved ? _services.Cards.DeleteDetails(Id) :
+                    ReferenceEquals(Document, document) && _services.SaveDetails(document, _certificate));
+            if (menu.Items.Count > 0)
+                actions.Children.Add(new DropDownButton { Content = Loc.Get("ro_manage"), Flyout = menu, HorizontalAlignment = HorizontalAlignment.Stretch });
+            _body.Children.Add(actions);
+        }
     }
 
     /// <summary>
     /// The handwritten signature that came with a Romanian card's photo: shown while it is open, with one button to
     /// keep a protected copy for the stamps of this card, or to delete that copy.
     /// </summary>
-    private void ShowHandwriting()
+    private void ShowHandwriting(Grid preview, StackPanel actions, MenuFlyout menu)
     {
         var card = _target.Certificate;
         var open = _services.OpenInk(card);
@@ -609,11 +692,11 @@ internal sealed class CardDetailsDialog
             if (SourceKey == "identity_chip") _body.Children.Add(Text(Loc.Get("ro_no_handwriting"), caption: true));
             return;
         }
-        var row = new Grid { ColumnSpacing = 12 };
-        row.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
-        row.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
-        var shown = new StackPanel { Spacing = 6 };
-        shown.Children.Add(Text(Loc.Get("ro_handwriting"), caption: true));
+        var shown = new StackPanel { Spacing = 8 };
+        var title = Text(Loc.Get("ro_handwriting"));
+        title.TextAlignment = TextAlignment.Center;
+        title.FontWeight = Microsoft.UI.Text.FontWeights.SemiBold;
+        shown.Children.Add(title);
         if (open is not null)
         {
             if (!ReferenceEquals(_inkShown, open))
@@ -624,29 +707,55 @@ internal sealed class CardDetailsDialog
             }
             if (_inkPicture is not null)
             {
-                var picture = new Image { Source = _inkPicture, MaxHeight = 96, Stretch = Stretch.Uniform, HorizontalAlignment = HorizontalAlignment.Left };
+                var picture = new Image { Source = _inkPicture, MaxHeight = 66, Stretch = Stretch.Uniform, HorizontalAlignment = HorizontalAlignment.Center };
                 AutomationProperties.SetAutomationId(picture, "CardDetailsInk");
                 AutomationProperties.SetName(picture, Loc.Get("ro_handwriting"));
                 shown.Children.Add(new Border
                 {
                     Background = new SolidColorBrush(Microsoft.UI.Colors.White), CornerRadius = new CornerRadius(8), Padding = new Thickness(8),
-                    HorizontalAlignment = HorizontalAlignment.Left, Child = picture,
+                    HorizontalAlignment = HorizontalAlignment.Center, Child = picture,
                 });
             }
         }
-        if (saved) shown.Children.Add(Text(Loc.Get("ro_ink_saved"), caption: true));
-        row.Children.Add(shown);
-        var button = new Button { Content = Loc.Get(saved ? "ro_delete_ink" : "ro_save_ink"), VerticalAlignment = VerticalAlignment.Center };
-        AutomationProperties.SetAutomationId(button, saved ? "CardDetailsDeleteInk" : "CardDetailsSaveInk");
-        button.Click += (_, _) =>
+        if (saved && !HasSavedCopy) shown.Children.Add(Text(Loc.Get("ro_ink_saved"), caption: true));
+        if (saved && open is null)
         {
-            var done = saved ? _services.DeleteInk(Id) : _services.SaveInk(card);
-            _message = done ? null : "ro_saved_error";
+            var unlock = new Button { Content = Loc.Get("ro_unlock"), HorizontalAlignment = HorizontalAlignment.Stretch };
+            unlock.Click += async (_, _) => await WorkAsync("identity_preview_progress", async cancel =>
+                await _services.UnlockInkAsync(card, cancel) is null ? "ro_saved_error" : null);
+            actions.Children.Add(unlock);
+        }
+        preview.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(2, GridUnitType.Star) });
+        Grid.SetColumn(shown, 1);
+        shown.VerticalAlignment = VerticalAlignment.Center;
+        preview.Children.Add(shown);
+        if (!saved) _body.Children.Add(Text(Loc.Get("ro_private"), caption: true));
+        AddCopyAction(actions, menu, saved, "ro_save_ink", "ro_delete_ink", "CardDetailsSaveInk", "CardDetailsDeleteInk",
+            () => saved ? _services.DeleteInk(Id) : _services.SaveInk(card));
+    }
+
+    private void AddCopyAction(StackPanel actions, MenuFlyout menu, bool saved, string save, string delete,
+                               string saveId, string deleteId, Func<bool> perform)
+    {
+        void Apply(object sender, RoutedEventArgs args)
+        {
+            _message = perform() ? null : "ro_saved_error";
             Show();
-        };
-        Grid.SetColumn(button, 1);
-        row.Children.Add(button);
-        _body.Children.Add(row);
+        }
+        if (saved)
+        {
+            var remove = new MenuFlyoutItem { Text = Loc.Get(delete), Icon = new SymbolIcon(Symbol.Delete) };
+            AutomationProperties.SetAutomationId(remove, deleteId);
+            remove.Click += Apply;
+            menu.Items.Add(remove);
+        }
+        else
+        {
+            var button = new Button { Content = Loc.Get(save), HorizontalAlignment = HorizontalAlignment.Stretch };
+            AutomationProperties.SetAutomationId(button, saveId);
+            button.Click += Apply;
+            actions.Children.Add(button);
+        }
     }
 
     private async Task DecodeInkAsync(RomanianCEIImages images)
@@ -667,7 +776,7 @@ internal sealed class CardDetailsDialog
     private IEnumerable<(string Key, string Value)> Rows(IdentityDocument document)
     {
         yield return ("identity_name", document.FullName ?? $"{document.Surname} {document.GivenNames}".Trim());
-        if (document.PersonalNumber is { } number) yield return ("identity_personal", number);
+        if (document.PersonalNumber is { } number) yield return (document.IssuingState == "ROU" ? "ro_cnp" : "identity_personal", number);
         yield return ("identity_number", document.DocumentNumber);
         yield return ("identity_birth", IdentityDates.Printed(document.FullBirthDate ?? document.BirthDate, separator: " "));
         yield return ("identity_expiry", IdentityDates.Printed(document.ExpiryDate, expiry: true, separator: " "));

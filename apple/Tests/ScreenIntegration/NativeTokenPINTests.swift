@@ -233,6 +233,26 @@ final class NativeTokenPINTests: XCTestCase {
     }
     #endif
 
+    func testCEIApprovalDiscardsAuthenticationPINAndPreservesCancellation() async {
+        let coordinator = PINCoordinator(), vault = Vault()
+        vault.values["cei"] = "1234"
+        let manual = await coordinator.obtain(certID: "cei", holder: "Fixture", allowRemember: true,
+            tokenPIN: nil, documentNames: ["test.pdf"], vault: vault, attemptsLeft: nil, country: .romania) {
+                guard let prompt = coordinator.request else { return XCTFail("Missing CEI signing prompt") }
+                XCTAssertEqual(prompt.country, .romania)
+                XCTAssertFalse(prompt.accepts("1234"))
+                coordinator.submitPIN("012345", remember: false, for: prompt)
+            }
+        XCTAssertEqual(manual?.pin, "012345")
+        vault.cancelled = true
+        let cancelled = await coordinator.obtain(certID: "cei", holder: "Fixture", allowRemember: true,
+            tokenPIN: nil, documentNames: ["test.pdf"], vault: vault, attemptsLeft: nil, country: .romania) {
+                XCTFail("Cancelling device authentication cancels signing")
+                coordinator.cancelPIN()
+            }
+        XCTAssertNil(cancelled)
+    }
+
     func testNativeSavedPINRequiresFreshVaultAuthenticationForEveryOperation() async throws {
         let coordinator = PINCoordinator(), vault = Vault()
         let certificate = certificate(signature: true)

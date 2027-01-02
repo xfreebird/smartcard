@@ -25,34 +25,24 @@ public sealed partial class AppServices
     // The handwritten signature of a Romanian identity card, open in memory for the card it was read from: one
     // more picture a stamp of that card can show. It is closed with everything else that shows a card's details.
     private RomanianCEIImages? _ink;
-    /// <summary>The reader it was read in; null when it was opened from the saved copy.</summary>
+    /// <summary>The reader holding this card, including when a saved signature was opened.</summary>
     private string? _inkReader;
-    private int _inkGeneration;
 
     /// <summary>The open handwritten signature of exactly this card, or null.</summary>
     internal RomanianCEIImages? OpenInk(CertificateSummary card) =>
+        UsePhone && Phone.Preview.Romanian is { Handwriting: not null } remote &&
+        remote.Signer.Der.AsSpan().SequenceEqual(card.Der) ? remote :
         _ink is { Handwriting: not null } open && card.IsRomanianCEI && open.Signer.Der.AsSpan().SequenceEqual(card.Der) ? open : null;
 
     private void KeepInk(RomanianCEIImages images, string? reader)
     {
-        var generation = ++_inkGeneration;
         _ink = images;
         _inkReader = reader;
-        var duration = Unlock.Minutes;
-        if (duration > 0)
-        {
-            var timer = _ui.CreateTimer();
-            timer.Interval = TimeSpan.FromMinutes(duration);
-            timer.IsRepeating = false;
-            timer.Tick += (_, _) => { if (generation == _inkGeneration) LockInk(); };
-            timer.Start();
-        }
         PublishDetails();
     }
 
     private void LockInk()
     {
-        _inkGeneration++;
         if (_ink is null) return;
         _ink = null;
         _inkReader = null;
@@ -70,15 +60,17 @@ public sealed partial class AppServices
     {
         if (OpenInk(card) is { } open) return open;
         if (IsDemo || !card.IsRomanianCEI || !Cards.HasInk(card.Sha1)) return null;
+        var reader = ReaderHolding(card.Sha1);
         if (!await ConfirmAsync()) throw new OperationCanceledException();
         cancellation.ThrowIfCancellationRequested();
+        if (reader is not null && !IsInserted(reader, card.Der)) throw new OperationCanceledException();
         if (Cards.LoadInk(card.Sha1) is not { } bytes) return null;
         RomanianCEIImages images;
         // The core checks that the copy belongs to this certificate.
         try { images = RomanianCEIImages.Restore(card, null, bytes); }
         catch (IdentityDocumentException) { return null; }
         finally { CryptographicOperations.ZeroMemory(bytes); }
-        KeepInk(images, null);
+        KeepInk(images, reader);
         return images;
     }
 
@@ -193,7 +185,11 @@ public sealed partial class AppServices
     private void OnWalletForDetails(object? sender, EventArgs args)
     {
         if (_details is { } open && !IsInserted(open.Reader, open.Certificate)) CloseDetails();
-        if (_inkReader is { } reader && _ink is { } images && !IsInserted(reader, images.Signer.Der)) LockInk();
+        if (_ink is { } images)
+        {
+            _inkReader ??= ReaderHolding(images.Signer.Sha1);
+            if (_inkReader is { } reader && !IsInserted(reader, images.Signer.Der)) LockInk();
+        }
     }
 
     public (IdentityDocument Document, bool FromSavedCopy)? DetailsOf(string reader, byte[] certificate) =>

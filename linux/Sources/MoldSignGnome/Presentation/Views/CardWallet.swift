@@ -472,7 +472,7 @@ final class CardWallet {
             if case .saved = pages[index] {
                 guard directory.hasCeiCopies(id) || directory.ceiImages?.certificate.sha1Hex == id else { return }
             }
-            presentRomanianImages(parent: parent.cast(), controller: controller, item: nil, account: id)
+            presentRomanianImages(parent: parent.cast(), controller: controller, account: id)
             return
         }
         if case .saved = pages[index] {

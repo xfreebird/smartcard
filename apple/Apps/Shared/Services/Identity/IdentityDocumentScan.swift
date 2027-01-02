@@ -6,7 +6,7 @@ import MoldSignKit
 import UniformTypeIdentifiers
 import Vision
 
-/// Locally transcribe the two checked TD1 rows. The caller reviews the fields before starting any card session.
+/// Local OCR for the Moldovan TD1 rows and the Romanian CAN. Review precedes any card session.
 enum IdentityDocumentScan {
     typealias Fields = IdentityDocumentRows.Fields
     typealias Failure = IdentityDocumentRows.Failure
@@ -49,6 +49,16 @@ enum IdentityDocumentScan {
 
     static func scan(_ url: URL) async throws -> Fields {
         try await recognize { try photo(url) }
+    }
+
+    /// Reuse the camera’s card detection for an unassigned card. A selected MD card
+    /// continues to require its verified printed rows, even if a photo contains a CAN.
+    static func scanNewCardPhoto(_ url: URL) async throws -> (fields: Fields?, can: String?) {
+        try Task.checkCancellation()
+        let frame = try await Task.detached { try photo(url) }.value
+        let result = try await scanCardFrame(frame, allowCAN: true)
+        if result.fields != nil || result.can != nil { return result }
+        return (try await scan(frame), nil)
     }
 
     /// A single upright camera frame. This path never opens a file or encodes the frame.
@@ -130,6 +140,13 @@ enum IdentityDocumentScan {
         try fields(from: await candidates(image, level: level), fast: level == .fast)
     }
 
+    static func scanCAN(_ url: URL) async throws -> String? {
+        try Task.checkCancellation()
+        let frame = try await Task.detached { try photo(url) }.value
+        try Task.checkCancellation()
+        return try await scanCAN(frame)
+    }
+
     static func scanCAN(_ image: CGImage) async throws -> String? {
         guard (1...maxSide).contains(image.width), (1...maxSide).contains(image.height),
               image.bytesPerRow <= 128 * 1024 * 1024 / image.height else { throw Failure.unreadablePhoto }
@@ -139,17 +156,7 @@ enum IdentityDocumentScan {
     // Only accept a complete standalone code. Never extract six digits from a longer
     // identifier or guess a digit from a letter. Conflicting candidates require a new frame.
     static func can(from rows: [[String]]) -> String? {
-        var match: String?
-        for row in rows {
-            for candidate in row {
-                let text = candidate.trimmingCharacters(in: .whitespaces)
-                let value = text.hasPrefix("CAN ") ? String(text.dropFirst(4)) : text
-                guard RomanianCEIProfile.acceptsCAN(value) else { continue }
-                if let match, match != value { return nil }
-                match = value
-            }
-        }
-        return match
+        IdentityDocumentRows.accessNumber(from: rows)
     }
 
     private static func candidates(_ image: CGImage, level: VNRequestTextRecognitionLevel) async throws -> [[String]] {

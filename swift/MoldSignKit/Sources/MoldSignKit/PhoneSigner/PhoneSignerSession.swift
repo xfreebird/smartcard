@@ -201,7 +201,7 @@ public final class PhoneSignerComputerSession: @unchecked Sendable {
 
     private static func greet(link: PhoneSignerLink, channel: PhoneSignerChannel, phoneKey: Data,
                               computerName: String) async throws -> PhoneSignerComputerSession {
-        try await link.send(channel.seal(.hello(name: computerName, version: PhoneSigner.protocolVersion)))
+        try await link.send(channel.seal(.hello(name: computerName, version: PhoneSigner.protocolVersion, ceiSigning: 1)))
         switch try channel.open(try await link.receive()) {
         case .identity(let certificate, let name, let supportsPreview, let token, let supportsHUB):
             let session = PhoneSignerComputerSession(link: link, channel: channel, phoneKey: phoneKey, name: name,
@@ -291,7 +291,8 @@ public final class PhoneSignerComputerSession: @unchecked Sendable {
             guard hash == preview?.hash else {
                 return endPreview(.failure(PhoneSignerFailure(.cardChanged)), withdraw: true)
             }
-            guard (1...PhoneSigner.maxPreviewBytes).contains(total), preview?.total == nil || preview?.total == total,
+            let limit = announced.map(RomanianCEIProfile.issued) == true ? RomanianCEIImages.transferLimit : PhoneSigner.maxPreviewBytes
+            guard (1...limit).contains(total), preview?.total == nil || preview?.total == total,
                   offset == preview?.bytes.count, offset < total,
                   bytes.count == min(PhoneSigner.previewChunkBytes, total - offset) else {
                 return endPreview(.failure(PhoneSignerFailure(.invalidRequest)), withdraw: true)
@@ -309,7 +310,7 @@ public final class PhoneSignerComputerSession: @unchecked Sendable {
     public func sign(_ request: PhoneSignerSignRequest, certificateDER: Data,
                      progress: @escaping @Sendable (PhoneSignerStage) -> Void = { _ in }) async throws -> Data {
         // A request that cannot be encoded must fail here, not take the link down when it is sent.
-        guard request.isWellFormed, certificateDER.sha256().hexString.lowercased() == request.certificateSHA256,
+        guard request.isWellFormed, request.matchesProfile(certificateDER), certificateDER.sha256().hexString.lowercased() == request.certificateSHA256,
               (try? PhoneSignerMessage.sign(request).encoded()) != nil else {
             throw PhoneSignerFailure(.invalidRequest)
         }
@@ -330,6 +331,11 @@ public final class PhoneSignerComputerSession: @unchecked Sendable {
                     let failure = PhoneSignerFailure(closed ? .connectionLost : .busy)
                     lock.unlock()
                     continuation.resume(throwing: failure)
+                    return
+                }
+                if PhoneSignerDigestPolicy.ceiDigest(request.digestInfo) != nil && announced != certificateDER {
+                    lock.unlock()
+                    continuation.resume(throwing: PhoneSignerFailure(.cardChanged))
                     return
                 }
                 pending = (request.id, continuation, progress)
@@ -506,10 +512,12 @@ public struct PhoneSignerPhoneHost: Sendable {
         self.sharePreview = sharePreview
     }
 
-    func identity(_ certificate: Data?) async -> PhoneSignerMessage {
+    func identity(_ certificate: Data?, allowCEI: Bool = false) async -> PhoneSignerMessage {
+        let cei = certificate.map(RomanianCEIProfile.issued) == true
+        let announced = cei && !allowCEI ? nil : certificate
         var token: TokenFamily?
-        if let certificate { token = await tokenFamily(certificate) }
-        return .identity(certificate: certificate, name: phoneName, supportsPreview: sharePreview != nil && token == nil,
+        if let announced { token = await tokenFamily(announced) }
+        return .identity(certificate: announced, name: phoneName, supportsPreview: sharePreview != nil && token == nil && (!cei || allowCEI),
                          token: token, supportsHUB: hubLogin != nil)
     }
 }
@@ -588,6 +596,7 @@ public enum PhoneSignerPhoneSession {
         let outbox = PhoneSignerOutbox(link: link, channel: channel)
         let active = Active(outbox: outbox)
         var proven = false
+        var allowCEI = false
         var announcer: Task<Void, Never>?
         defer {
             active.cancel(nil)
@@ -603,23 +612,24 @@ public enum PhoneSignerPhoneSession {
             while true {
                 let message = try channel.open(try await link.receive())
                 switch message {
-                case .hello(let name, let version):
+                case .hello(let name, let version, let ceiSigning):
                     guard version == PhoneSigner.protocolVersion else {
                         outbox.send(.failure(id: "hello", failure: PhoneSignerFailure(.unsupported)))
                         await outbox.finish()
                         return
                     }
+                    if !proven { allowCEI = ceiSigning == 1 }
                     computer.name = name
                     proven = true
                     host.connected(computer)
                     let certificate = await host.certificate()
-                    outbox.send(await host.identity(certificate))
+                    outbox.send(await host.identity(certificate, allowCEI: allowCEI))
                     if announcer == nil {
-                        announcer = Task {
+                        announcer = Task { [allowCEI] in
                             var announced = certificate
                             for await _ in host.identityChanges() {
                                 let next = await host.certificate()
-                                outbox.send(await host.identity(next))
+                                outbox.send(await host.identity(next, allowCEI: allowCEI))
                                 if next != announced { active.cancel(nil, previewOnly: true) }
                                 announced = next
                             }
@@ -637,19 +647,19 @@ public enum PhoneSignerPhoneSession {
                 case .previewRequest(let id, let hash):
                     guard proven else { throw PhoneSignerHandshakeFailure.malformed }
                     // Name the computer the owner paired, even if a later hello supplies another name.
-                    active.start(id, preview: true) {
+                    active.start(id, preview: true) { [allowCEI] in
                         let timeout = Task {
                             do { try await Task.sleep(nanoseconds: UInt64(PhoneSigner.requestTimeout * 1_000_000_000)) }
                             catch { return }
                             active.cancel(id, previewOnly: true)
                         }
                         defer { timeout.cancel() }
-                        return try await preview(id: id, hash: hash, computer: opened.computer,
+                        return try await preview(id: id, hash: hash, allowCEI: allowCEI, computer: opened.computer,
                                                  host: host, outbox: outbox)
                     }
                 case .sign(let request):
                     guard proven else { throw PhoneSignerHandshakeFailure.malformed }
-                    guard request.isWellFormed else {
+                    guard request.isWellFormed, allowCEI || PhoneSignerDigestPolicy.ceiDigest(request.digestInfo) == nil else {
                         outbox.send(.failure(id: request.id, failure: PhoneSignerFailure(.invalidRequest)))
                         continue
                     }
@@ -659,6 +669,7 @@ public enum PhoneSignerPhoneSession {
                         guard certificate.sha256().hexString.lowercased() == request.certificateSHA256 else {
                             throw PhoneSignerFailure(.cardChanged)
                         }
+                        guard request.matchesProfile(certificate) else { throw PhoneSignerFailure(.invalidRequest) }
                         outbox.send(.progress(id: request.id, stage: .waitingForApproval))
                         let signature = try await host.sign(request, requester) { stage in
                             outbox.send(.progress(id: request.id, stage: stage))
@@ -682,14 +693,17 @@ public enum PhoneSignerPhoneSession {
     }
 
     /// Only the final chunk is returned so the caller releases the request slot before sending it.
-    private static func preview(id: String, hash: String, computer: PhoneSignerPeer,
+    private static func preview(id: String, hash: String, allowCEI: Bool, computer: PhoneSignerPeer,
                                 host: PhoneSignerPhoneHost, outbox: PhoneSignerOutbox) async throws -> PhoneSignerMessage {
         guard let share = host.sharePreview else { throw PhoneSignerFailure(.unsupported) }
         guard let certificate = await host.certificate() else { throw PhoneSignerFailure(.noCard) }
         guard certificate.sha256().hexString.lowercased() == hash else { throw PhoneSignerFailure(.cardChanged) }
         try Task.checkCancellation()
+        let cei = RomanianCEIProfile.issued(certificate)
+        guard !cei || allowCEI else { throw PhoneSignerFailure(.unsupported) }
         let bytes = try await share(certificate, computer)
-        guard (1...PhoneSigner.maxPreviewBytes).contains(bytes.count) else { throw PhoneSignerFailure(.invalidRequest) }
+        let limit = cei ? RomanianCEIImages.transferLimit : PhoneSigner.maxPreviewBytes
+        guard (1...limit).contains(bytes.count) else { throw PhoneSignerFailure(.invalidRequest) }
         var offset = 0
         while true {
             guard await host.certificate() == certificate else { throw PhoneSignerFailure(.cardChanged) }

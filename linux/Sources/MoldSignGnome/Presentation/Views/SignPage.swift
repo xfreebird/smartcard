@@ -278,12 +278,16 @@ final class SignPage {
         var parts: [String] = [String(signatureRevision), String(c.isSigning), c.signingCertificate?.sha1Hex ?? ""]
         // What a row offers follows the card: its country, and whether its handwritten signature can be had now.
         let country = c.cardCountry
-        let account = c.signingWallet.selected?.account
+        let phone = c.usesPhone ? PhoneCardSelection(c) : nil
+        let account = c.usesPhone ? phone?.certificate.sha1Hex : c.signingWallet.selected?.account
         let handwritingCopy = account.map { c.identityCards.hasCei($0, .signature) } == true
         let handwritingOpen = account != nil && c.identityCards.ceiImages?.certificate.sha1Hex == account
-        let offersHandwriting = !c.usesPhone && country == .romania
+            && c.identityCards.ceiImages?.handwriting != nil
+        let offersHandwriting = country == .romania && (!c.usesPhone || phone != nil)
+        let canRead = c.usesPhone ? phone?.supportsImport == true : c.canReadRomanianImages()
         parts.append(country.rawValue)
-        parts.append(String(offersHandwriting && (handwritingCopy || handwritingOpen || c.canReadRomanianImages())))
+        // Reading changes the stamp editor's custom-image action even when the read button stays enabled.
+        parts.append(contentsOf: [offersHandwriting, handwritingCopy, handwritingOpen, canRead].map { String($0) })
         for item in c.signItems {
             parts.append("\(item.id)\(item.format.rawValue)\(item.error ?? "")")
             parts.append(item.stamp?.isHandwritten == true ? "handwriting" : String(describing: item.stamp))
@@ -340,11 +344,15 @@ final class SignPage {
                         }
                         return
                     }
+                    let customImage: (() -> Void)? = offersHandwriting && (handwritingOpen || handwritingCopy) ? { [weak self] in
+                        guard let self, let parent = self.window() else { return }
+                        self.openCustomImage(item, parent: parent)
+                    } : nil
                     presentPDFStampEditor(parent: self.window(), item: draft, holder: self.controller.signingHolder,
                                           memory: self.controller.stampMemory, applyQueue: { value in
                         // Another document: not bound to this one's bytes, and only the pages it has.
                         self.controller.setStampForQueue(value, madeOn: id)
-                    }) { value in self.controller.setStamp(value, for: id) }
+                    }, customImage: customImage) { value in self.controller.setStamp(value, for: id) }
                 }
                 setSensitive(stamp, !c.isSigning)
                 append(actions, stamp)
@@ -352,9 +360,9 @@ final class SignPage {
                     let read = button(L10n.text(.ro_handwriting_from_card)) { [weak self] in
                         guard let self, let parent = self.window() else { return }
                         gtk_popover_popdown(popover.cast())
-                        presentRomanianImages(parent: parent, controller: self.controller, item: item, account: account)
+                        self.openCustomImage(item, parent: parent)
                     }
-                    setSensitive(read, !c.isSigning && (handwritingCopy || handwritingOpen || c.canReadRomanianImages()))
+                    setSensitive(read, !c.isSigning && (handwritingCopy || handwritingOpen || canRead))
                     append(actions, read)
                 }
             }
@@ -386,6 +394,29 @@ final class SignPage {
             let row = gtk_list_box_row_new()!; gtk_list_box_row_set_child(row.cast(), body)
             addClasses(row, ["file-row"])
             gtk_list_box_append(filesList.opaque, row)
+        }
+    }
+
+    private func openCustomImage(_ item: SignItem, parent: UnsafeMutablePointer<GtkWindow>) {
+        let directory = self.controller.identityCards
+        guard let card = self.controller.signingCertificate else { return }
+        func edit(_ images: RomanianCEIImages?) {
+            guard let images, images.certificate.der == card.der,
+                  self.controller.signingCertificate?.der == card.der,
+                  let placement = try? images.signaturePlacement() else { return }
+            var draft = item
+            draft.signerCountry = .romania
+            draft.stamp = placement
+            presentPDFStampEditor(parent: parent, item: draft, holder: images.holder) {
+                self.controller.setStamp($0, for: item.id, handwritingFrom: card.sha1Hex)
+            }
+        }
+        if let images = directory.ceiImages, images.certificate.der == card.der, images.handwriting != nil {
+            edit(images)
+        } else if directory.hasCei(card.sha1Hex, .signature) {
+            directory.unlockCei(card.sha1Hex, expected: card.der, completion: edit)
+        } else {
+            presentRomanianImages(parent: parent, controller: self.controller, account: card.sha1Hex)
         }
     }
 

@@ -168,6 +168,10 @@ interface SigningService {
         else -> signXades(listOf(input), level, XadesPackaging.Detached, consent, requester, reader, expectedCertificateSha1)
     }
 
+    /** Paired document requests only. The browser continues to use the RSA-only signDigestInfo. */
+    fun signPairedCei(digestInfo: ByteArray, documentName: String, consent: Consent, computer: String,
+                      reader: String?, expectedCertificateSha1: String): RawSignature = throw RomanianCeiError.Unavailable()
+
     /** Raw card signature over a DigestInfo (bridge `/sign/data` building block, CLI `sign-hex`). */
     fun signDigestInfo(
         digestInfo: ByteArray,
@@ -317,6 +321,20 @@ class CardSigningService(
             requireNotNull(summary.der), chainDer, signer, XadesDigest.SHA1)
         step(SigningStep.Done)
         SignResult(signed, summary, format)
+    }
+
+    override fun signPairedCei(digestInfo: ByteArray, documentName: String, consent: Consent, computer: String,
+                               reader: String?, expectedCertificateSha1: String): RawSignature {
+        val digest = md.moldsign.core.phonesigner.PhoneSignerDigestPolicy.ceiDigest(digestInfo)
+            ?: throw RomanianCeiError.Unavailable()
+        return withSigningCard(reader, expectedCertificateSha1) { card ->
+            if (!card.romanian) throw RomanianCeiError.Unavailable()
+            val der = requireNotNull(card.certificate.der)
+            val request = ConsentRequest(computer, listOf(documentName), "ECDSA", card.certificate)
+            val signature = cardSigner(card, request, consent).sign(digest)
+            step(SigningStep.Done)
+            RawSignature(signature, der)
+        }
     }
 
     override fun signDigestInfo(

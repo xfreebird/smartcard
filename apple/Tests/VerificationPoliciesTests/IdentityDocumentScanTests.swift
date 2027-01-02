@@ -185,6 +185,28 @@ final class IdentityDocumentScanTests: XCTestCase {
         await fulfillment(of: [cancelled], timeout: 3)
     }
 
+    func testCANAndNewCardPhotoImportsRequireLocalFilesAndRespectCancellation() async throws {
+        let remote = try XCTUnwrap(URL(string: "https://example.invalid/card.png"))
+        for newCard in [true, false] {
+            let load: @Sendable () async throws -> String? = {
+                if newCard { return try await IdentityDocumentScan.scanNewCardPhoto(remote).can }
+                return try await IdentityDocumentScan.scanCAN(remote)
+            }
+            do {
+                _ = try await load()
+                XCTFail("A remote card photo was accepted")
+            } catch IdentityDocumentScan.Failure.unreadablePhoto {}
+            let cancelled = Task {
+                withUnsafeCurrentTask { $0?.cancel() }
+                return try await load()
+            }
+            do {
+                _ = try await cancelled.value
+                XCTFail("A cancelled import tried to load a card photo")
+            } catch is CancellationError {}
+        }
+    }
+
     func testRejectsNetworkURLsAndHonoursCancellation() async throws {
         let url = try XCTUnwrap(URL(string: "https://example.invalid/photo"))
         do {

@@ -36,6 +36,23 @@ public sealed class IdentityRowsException(IdentityRowsFailure failure) : Excepti
 /// </summary>
 public static class IdentityDocumentRows
 {
+#if !LEGACY
+    /// <summary>One distinct printed CAN. Other numbers and ambiguous scans require manual entry.</summary>
+    public static string? AccessNumber(IEnumerable<string> candidates)
+    {
+        string? match = null;
+        foreach (var candidate in candidates)
+        {
+            var text = candidate.Trim();
+            var value = text.StartsWith("CAN ", StringComparison.Ordinal) ? text[4..] : text;
+            if (!RomanianCEIProfile.AcceptsCan(value)) continue;
+            if (match is not null && match != value) return null;
+            match = value;
+        }
+        return match;
+    }
+#endif
+
     private const int MaxRows = 128;
 
     /// <param name="rows">Per recognized row, up to four readings, best first.</param>

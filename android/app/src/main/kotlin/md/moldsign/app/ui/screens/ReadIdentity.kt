@@ -101,7 +101,10 @@ internal fun ColumnScope.ReadIdentity(vm: MainViewModel, expectedId: String?, on
             step = Entry.Scanning
             scope.launch {
                 try {
-                    scanned(withTimeoutOrNull(15_000L) { scanIdentityPhoto(context, uri) })
+                    val lines = withTimeoutOrNull(15_000L) { scanIdentityPhoto(context, uri) }.orEmpty()
+                    val document = IdentityScan.recognize(lines)
+                    val can = if (newCard && document == null) registrationCAN(lines) else null
+                    if (can != null) candidate = can else scanned(document)
                 } catch (e: CancellationException) {
                     throw e
                 } catch (_: Exception) {

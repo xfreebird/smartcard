@@ -58,7 +58,8 @@ import md.moldsign.core.RomanianImages
  * called with what was read when the person only looks.
  */
 @Composable
-internal fun ColumnScope.ReadRomanianCard(vm: MainViewModel, card: CertificateSummary?, onDismiss: () -> Unit, initialCAN: String = "", onDone: () -> Unit) {
+internal fun ColumnScope.ReadRomanianCard(vm: MainViewModel, card: CertificateSummary?, onDismiss: () -> Unit, initialCAN: String = "",
+                                          computer: String? = null, share: ((ByteArray) -> Unit)? = null, onDone: () -> Unit) {
     val context = LocalContext.current
     val activity = context.hostActivity() as? FragmentActivity
     val status by vm.status.collectAsStateWithLifecycle()
@@ -68,7 +69,7 @@ internal fun ColumnScope.ReadRomanianCard(vm: MainViewModel, card: CertificateSu
     val savedInk by vm.savedInkIds.collectAsStateWithLifecycle()
     var registered by remember { mutableStateOf<CertificateSummary?>(null) }
     val current = card ?: registered
-    val images = shown?.takeIf { current != null && it.certificate.der.contentEquals(current.der) }
+    val images = shown?.takeIf { share == null && current != null && it.certificate.der.contentEquals(current.der) }
     val method by vm.signingMethod.collectAsStateWithLifecycle()
     var number by remember(card?.sha1Hex) { mutableStateOf(initialCAN) }
     // The number this device keeps for the card, read off the main thread; what the person typed meanwhile stays.
@@ -112,6 +113,10 @@ internal fun ColumnScope.ReadRomanianCard(vm: MainViewModel, card: CertificateSu
     }
     Column(Modifier.weight(1f).fillMaxWidth().verticalScroll(rememberScrollState()).padding(bottom = 16.dp),
         horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(14.dp)) {
+        if (computer != null) {
+            Text(computer, style = MaterialTheme.typography.titleLarge, textAlign = TextAlign.Center)
+            Text(stringResource(R.string.ro_phone_share), textAlign = TextAlign.Center)
+        }
         Text(current?.commonName ?: stringResource(R.string.ro_card_name), style = MaterialTheme.typography.titleMedium, textAlign = TextAlign.Center)
         if (images == null && readerRefused) {
             Text(stringResource(R.string.ro_images_nfc_only), style = MaterialTheme.typography.bodyMedium,
@@ -127,29 +132,38 @@ internal fun ColumnScope.ReadRomanianCard(vm: MainViewModel, card: CertificateSu
             if (busy) CircularProgressIndicator()
             if (error != 0) Text(stringResource(error), color = MaterialTheme.colorScheme.error, textAlign = TextAlign.Center)
             Button(onClick = { run(R.string.ro_images_failed) {
-                vm.readRomanianImages(number, current, registration = current == null).also { success ->
+                vm.readRomanianImages(number, current, registration = current == null, share = share).also { success ->
                     if (success) { registered = vm.ceiImages.value?.certificate; number = "" }
                 }
             } },
                 enabled = idle && RomanianCEI.accepts(number),
                 modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp).testTag("card.readRomanian")) {
-                Text(stringResource(R.string.ro_read_images))
+                Text(stringResource(if (share == null) R.string.ro_read_images else R.string.computer_preview_share))
             }
         } else {
             RomanianImagesPreview(images)
-            if (images.handwriting != null && vm.identityVaultAvailable) {
-                if (images.certificate.sha1Hex in savedInk) Text(stringResource(R.string.ro_ink_saved))
-                else OutlinedButton(onClick = { run(R.string.ro_saved_error) { activity != null && vm.saveInk(activity, images.certificate) } },
+            if (busy) CircularProgressIndicator()
+            if (error != 0) Text(stringResource(error), color = MaterialTheme.colorScheme.error, textAlign = TextAlign.Center)
+            if (images.handwriting != null && images.certificate.sha1Hex !in savedInk) Text(stringResource(R.string.ro_private), style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant, textAlign = TextAlign.Center)
+            val inkSaved = images.certificate.sha1Hex in savedInk
+            val photoSaved = images.certificate.sha1Hex in saved
+            val savedLabel = when {
+                inkSaved && photoSaved -> R.string.ro_both_saved
+                inkSaved -> R.string.ro_ink_saved
+                photoSaved -> R.string.ro_photo_saved
+                else -> null
+            }
+            savedLabel?.let {
+                Text(stringResource(it), color = MaterialTheme.colorScheme.onSurfaceVariant, textAlign = TextAlign.Center)
+            }
+            if (images.handwriting != null && vm.identityVaultAvailable && !inkSaved) {
+                OutlinedButton(onClick = { run(R.string.ro_saved_error) { activity != null && vm.saveInk(activity, images.certificate) } },
                     enabled = idle, modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp).testTag("card.saveInk")) {
                     Text(stringResource(R.string.ro_save_ink))
                 }
             }
-            if (busy) CircularProgressIndicator()
-            if (error != 0) Text(stringResource(error), color = MaterialTheme.colorScheme.error, textAlign = TextAlign.Center)
-            Text(stringResource(R.string.ro_private), style = MaterialTheme.typography.bodySmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant, textAlign = TextAlign.Center)
-            if (images.certificate.sha1Hex in saved) Text(stringResource(R.string.ro_photo_saved), color = MaterialTheme.colorScheme.onSurfaceVariant)
-            else if (images.document != null && vm.identityVaultAvailable) Button(
+            if (images.document != null && vm.identityVaultAvailable && !photoSaved) Button(
                 onClick = { run(R.string.ro_saved_error) { activity != null && vm.saveCei(activity) } },
                 enabled = idle, modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp).testTag("card.saveRomanian")) {
                 Text(stringResource(R.string.ro_save_photo))

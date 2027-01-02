@@ -147,6 +147,8 @@ public sealed partial class SignPage : Page
 
     private void OnDetailsChanged()
     {
+        if (!State.IsBusy && (InsertedRomanianCard is not { } card || Services.OpenInk(card) is null))
+            foreach (var row in Files.Where(row => row.Stamp?.IsHandwritten == true)) row.Stamp = null;
         if (UsePhone) UpdateSource();
         else RefreshReaderCards();
     }
@@ -432,18 +434,20 @@ public sealed partial class SignPage : Page
     private async void OnStampClick(object sender, RoutedEventArgs e)
     {
         if (State.IsBusy || (sender as FrameworkElement)?.Tag is not string path) return;
-        if (Files.FirstOrDefault(f => f.Path == path && f.Format == SignatureFormat.PadesT) is { } row)
-            await PdfStampEditor.ShowAsync(XamlRoot, row, value => {
-                // Every other document gets the stamp on the pages it has: a shorter file is still signed and stamped.
-                var queue = Files.Where(f => f.Format == SignatureFormat.PadesT).ToArray();
-                var stamps = QueuedStamp.ForQueue(value, row.Path, queue.Select(f => f.Path));
-                foreach (var queued in queue) queued.Stamp = stamps[queued.Path];
-            }, handwriting: await OpenHandwritingAsync());
+        if (Files.FirstOrDefault(f => f.Path == path && f.Format == SignatureFormat.PadesT) is not { } row) return;
+        await PdfStampEditor.ShowAsync(XamlRoot, row, value => {
+            var queue = Files.Where(f => f.Format == SignatureFormat.PadesT).ToArray();
+            var stamps = QueuedStamp.ForQueue(value, row.Path, queue.Select(f => f.Path));
+            foreach (var queued in queue) queued.Stamp = stamps[queued.Path];
+        }, handwriting: await OpenHandwritingAsync());
+        if (row.Stamp?.IsHandwritten == true && (InsertedRomanianCard is not { } card || Services.OpenInk(card) is null))
+            row.Stamp = null;
     }
 
     /// <summary>The Romanian identity card in the selected reader, when it is the card that signs now.</summary>
     private CertificateSummary? InsertedRomanianCard =>
-        !UsePhone && !ShowingSaved && State.Certificate is { IsRomanianCEI: true, Der.Length: > 0 } card ? card : null;
+        (UsePhone ? (PhoneState.CanSign ? PhoneState.Certificate : null) : ShowingSaved ? null : State.Certificate)
+            is { IsRomanianCEI: true, Der.Length: > 0 } card ? card : null;
 
     /// <summary>
     /// The handwritten signature of the card that signs, as a stamp's picture, while it is open; null otherwise.
@@ -457,7 +461,7 @@ public sealed partial class SignPage : Page
     }
 
     /// <summary>
-    /// "Place signature on PDF": the stamp editor with the card's handwritten signature as the picture. What is open
+    /// The Custom images action opens the stamp editor with the card's handwritten signature as the picture. What is open
     /// is used; else the saved copy after Windows Hello; else the card's details are opened first, where the number
     /// printed on the card reads the photo and the signature.
     /// </summary>
@@ -469,8 +473,12 @@ public sealed partial class SignPage : Page
         Unloaded += Cancel;
         try
         {
-            if (await Services.UnlockInkAsync(card, cancellation.Token) is null && State.SelectedReader is { } reader)
-                await ShowDetailsAsync(new CardDetailsTarget(card, Reader: reader, ReadChip: true));
+            if (await Services.UnlockInkAsync(card, cancellation.Token) is null)
+            {
+                if (State.SelectedReader is { } reader)
+                    await ShowDetailsAsync(new CardDetailsTarget(card, Reader: reader, ReadChip: true));
+                return;
+            }
             // Still this card, this document and a PDF signature: anything may have changed meanwhile.
             if (InsertedRomanianCard is not { } now || !now.Der.AsSpan().SequenceEqual(card.Der) || State.IsBusy ||
                 !Files.Contains(row) || row.Format != SignatureFormat.PadesT) return;
@@ -478,7 +486,7 @@ public sealed partial class SignPage : Page
             var draft = new FileRow(row.Path) { Stamp = (row.Stamp ?? ink).WithHandwritingOf(ink) };
             draft.AdjustFor(card);
             if (await PdfStampEditor.ShowAsync(XamlRoot, draft, cancellationToken: cancellation.Token, handwriting: ink) &&
-                Files.Contains(row) && row.Format == SignatureFormat.PadesT)
+                Files.Contains(row) && row.Format == SignatureFormat.PadesT && Services.OpenInk(card) is not null)
             {
                 row.Stamp = draft.Stamp;
                 UpdateSignButton();

@@ -9,7 +9,7 @@ namespace MoldSign.Core.PhoneSigner;
 /// <summary>
 /// Phone signer (spec/phone-signer.md): a computer asks a paired phone for one card signature over one
 /// DigestInfo. The PIN, the approval and the whole card conversation stay on the phone; the computer builds
-/// the document, verifies the returned signature and adds the timestamp.
+/// the document, verifies the returned signature and adds a timestamp when required.
 /// </summary>
 public static class PhoneSignerContract
 {
@@ -200,7 +200,7 @@ public sealed class PhoneSignerSignRequest
     public string? Origin { get; }
     /// <summary>Lowercase hex SHA-256 of the certificate the computer built the signature for.</summary>
     public string CertificateSha256 { get; }
-    /// <summary>PKCS#1 DigestInfo to sign. Only the forms <see cref="PhoneSignerDigestPolicy"/> accepts.</summary>
+    /// <summary>DigestInfo identifying the algorithm and exact digest. Only the forms <see cref="PhoneSignerDigestPolicy"/> accepts.</summary>
     public byte[] DigestInfo { get; }
 
     public PhoneSignerSignRequest(string batch, int index, IEnumerable<string> documents, string certificateSha256,
@@ -222,7 +222,11 @@ public sealed class PhoneSignerSignRequest
         && Documents.All(name => name.Length > 0 && PhoneSignerContract.ScalarCount(name) <= PhoneSignerContract.MaxDocumentNameLength)
         && (Origin is null || PhoneSignerContract.ScalarCount(Origin) <= PhoneSignerContract.MaxNameLength)
         && CertificateSha256.Length == 64 && CertificateSha256.All(char.IsAsciiHexDigit)
-        && PhoneSignerDigestPolicy.Algorithm(DigestInfo) is not null;
+        && (PhoneSignerDigestPolicy.Algorithm(DigestInfo) is not null
+#if !LEGACY
+            || (Origin is null && PhoneSignerDigestPolicy.IsCeiRequest(DigestInfo))
+#endif
+        );
 }
 
 /// <summary>A message that is not one JSON object of the contract, or is too large for a record.</summary>
@@ -234,10 +238,11 @@ public abstract record PhoneSignerMessage
     private PhoneSignerMessage() { }
 
     /// <summary>Computer → phone, first message of every session. Proves the computer's key and names it.</summary>
-    public sealed record Hello(string Name, int Version) : PhoneSignerMessage
+    public sealed record Hello(string Name, int Version, int? CeiSigning = null) : PhoneSignerMessage
     {
         private protected override void WriteFields(Utf8JsonWriter json)
         {
+            if (CeiSigning is { } cei) json.WriteNumber("ceiSigning", cei);
             WriteText(json, "name", PhoneSignerContract.DeviceName(Name));
             json.WriteString("type", "hello");
             json.WriteNumber("version", Version);
@@ -500,7 +505,7 @@ public abstract record PhoneSignerMessage
         switch (OptionalString("type") ?? throw new FormatException())
         {
             case "hello":
-                return new Hello(Text("name"), version ?? throw new FormatException());
+                return new Hello(Text("name"), version ?? throw new FormatException(), OptionalInt("ceiSigning"));
             case "identity":
                 var announced = OptionalBytes("certificate");
                 // A family this version does not know reads like none: the certificate still signs.

@@ -156,13 +156,16 @@ final class DialogTests: GnomeTestCase {
         h.cardData.certificates[Fixtures.readers[0]] = identity
         h.insert(1)
         XCTAssertEqual(h.controller.certificate?.country, .romania)
-        presentRomanianImages(parent: window, controller: h.controller, item: nil)
+        presentRomanianImages(parent: window, controller: h.controller)
         let shown = try XCTUnwrap(dialog)
         // libadwaita 1.5 ignores a close while the sheet is still opening.
         GTKTest.pump(0.5)
         XCTAssertEqual(String(cString: adw_dialog_get_title(shown)), L10n.text(.ro_images_title))
         // The form: what the number is for, a field for it, and Read, which waits for six digits.
         XCTAssertTrue(GTKTest.contains(shown.cast(), text: L10n.text(.ro_images_hint)))
+        let photo = try XCTUnwrap(GTKTest.buttons(shown.cast(), labelled: L10n.text(.linux_scan_file)).first)
+        XCTAssertNotEqual(gtk_widget_get_sensitive(photo), 0)
+        XCTAssertNotNil(GTKTest.buttons(shown.cast(), labelled: L10n.text(.ro_can_scan)).first)
         let entry = try XCTUnwrap(GTKTest.widgets(shown.cast(), ofType: gtk_entry_get_type()).first)
         XCTAssertEqual(placeholder(entry), L10n.text(.ro_can))
         let read = try XCTUnwrap(GTKTest.buttons(shown.cast(), labelled: L10n.text(.ro_read_images)).first)
@@ -348,7 +351,7 @@ final class DialogTests: GnomeTestCase {
         // In a reader: the kept copy is opened with its button, beside the form for a fresh read.
         h.cardData.certificates[Fixtures.readers[0]] = identity
         h.insert(1)
-        presentRomanianImages(parent: window, controller: h.controller, item: nil)
+        presentRomanianImages(parent: window, controller: h.controller)
         let present = try XCTUnwrap(dialog)
         GTKTest.pump(0.5)
         XCTAssertEqual(GTKTest.buttons(present.cast(), labelled: L10n.text(.ro_read_images)).count, 1)
@@ -363,7 +366,7 @@ final class DialogTests: GnomeTestCase {
         h.settle()
 
         // Deleting the signature leaves the photo with the details, and the other way round.
-        presentRomanianImages(parent: window, controller: h.controller, item: nil)
+        presentRomanianImages(parent: window, controller: h.controller)
         let kept = try XCTUnwrap(dialog)
         GTKTest.pump(0.5)
         XCTAssertEqual(GTKTest.buttons(kept.cast(), labelled: L10n.text(.ro_delete_photo)).count, 1)

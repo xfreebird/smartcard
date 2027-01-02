@@ -16,6 +16,8 @@ final class PhoneIdentityPreview {
     enum Source { case keychain, phone }
 
     private(set) var card: Card?
+    private(set) var romanian: RomanianCEIImages?
+    var onClearRomanian: (() -> Void)?
     private(set) var document: IdentityDocument?
     private(set) var source: Source?
     private(set) var shouldAutoUnlock = false
@@ -31,6 +33,7 @@ final class PhoneIdentityPreview {
 
     func clear() {
         request?.cancel()
+        if romanian != nil { romanian = nil; onClearRomanian?() }
         document = nil
         source = nil
         shouldAutoUnlock = false
@@ -56,6 +59,15 @@ final class PhoneIdentityPreview {
         try Task.checkCancellation()
         guard !task.isCancelled, selected == card else { throw CancellationError() }
         let der = selected.certificate.der
+        if selected.certificate.country == .romania && source == .phone {
+            let images = try await Task.detached { try RomanianCEIImages.fromPhone(bytes, certificateDER: der) }.value
+            try Task.checkCancellation()
+            guard !task.isCancelled, selected == card else { throw CancellationError() }
+            romanian = images
+            document = images.document
+            self.source = source
+            return
+        }
         let copy = try IdentityDocument(savedPreview: bytes, certificateDER: der)
         // A remote payload is provided by a peer. Its embedded certificate digest
         // alone cannot establish that it belongs to the selected holder.

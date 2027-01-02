@@ -514,7 +514,7 @@ final class IdentitySheet {
         }
         field(.identity_name, document.fullName ?? document.surname + " " + document.givenNames)
         field(.identity_number, document.documentNumber)
-        field(.identity_personal, document.personalNumber)
+        field(document.issuingState == "ROU" ? .ro_cnp : .identity_personal, document.personalNumber)
         field(.identity_birth, CardDates.display(document.fullBirthDate ?? document.birthDate, birth: true))
         field(.identity_expiry, CardDates.display(document.expiryDate, birth: false))
         field(.identity_sex, document.sex)

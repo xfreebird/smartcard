@@ -23739,6 +23739,28 @@
         }
       }
     },
+    "ro_cnp": {
+      "localizations": {
+        "ro": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Cod numeric personal (CNP)"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Personal number (CNP)"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Личный номер (CNP)"
+          }
+        }
+      }
+    },
     "identity_nationality": {
       "localizations": {
         "ro": {
@@ -26252,19 +26274,19 @@
         "ro": {
           "stringUnit": {
             "state": "translated",
-            "value": "Introdu codul CAN de pe fața CEI pentru a citi fotografia și semnătura olografă. Nu este necesar PIN-ul."
+            "value": "Introdu sau scanează codul CAN de pe fața CEI pentru a citi fotografia și semnătura. Nu ai nevoie de PIN."
           }
         },
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Enter the CAN printed on the front of your CEI to read the portrait and handwritten signature. No PIN is required."
+            "value": "Enter or scan the CAN on the front of your CEI to read the photo and signature. No PIN is needed."
           }
         },
         "ru": {
           "stringUnit": {
             "state": "translated",
-            "value": "Введите CAN с лицевой стороны CEI для чтения фото и рукописной подписи. PIN не требуется."
+            "value": "Введите или отсканируйте CAN на лицевой стороне CEI, чтобы прочитать фото и подпись. PIN-код не нужен."
           }
         }
       }
@@ -26397,6 +26419,50 @@
           "stringUnit": {
             "state": "translated",
             "value": "Свои изображения"
+          }
+        }
+      }
+    },
+    "ro_manage": {
+      "localizations": {
+        "ro": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Gestionează copiile salvate"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Manage saved copies"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Управление сохранёнными копиями"
+          }
+        }
+      }
+    },
+    "ro_both_saved": {
+      "localizations": {
+        "ro": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Fotografie, date și semnătură salvate"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Photo, details and signature saved"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Фото, данные и подпись сохранены"
           }
         }
       }
@@ -26538,19 +26604,19 @@
         "ro": {
           "stringUnit": {
             "state": "translated",
-            "value": "Copia rămâne pe acest dispozitiv. Pentru semnare ai nevoie de CEI și PIN."
+            "value": "Semnătura apare în Imagini personalizate până scoți cardul sau închizi aplicația. Salveaz-o pentru a păstra o copie protejată."
           }
         },
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "The copy stays on this device. Signing requires your CEI and PIN."
+            "value": "The signature stays in Custom images until you remove the card or close the app. Save it to keep a protected copy."
           }
         },
         "ru": {
           "stringUnit": {
             "state": "translated",
-            "value": "Копия хранится на этом устройстве. Для подписания нужны CEI и PIN."
+            "value": "Подпись доступна в «Своих изображениях» до извлечения карты или закрытия приложения. Сохраните её, чтобы оставить защищённую копию."
           }
         }
       }
@@ -26595,28 +26661,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "Готово"
-          }
-        }
-      }
-    },
-    "ro_use_handwriting": {
-      "localizations": {
-        "ro": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Plasează semnătura pe PDF"
-          }
-        },
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Place signature on PDF"
-          }
-        },
-        "ru": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Разместить подпись на PDF"
           }
         }
       }
@@ -26705,6 +26749,28 @@
           "stringUnit": {
             "state": "translated",
             "value": "CAN (6 цифр)"
+          }
+        }
+      }
+    },
+    "ro_scan_failed": {
+      "localizations": {
+        "ro": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Nu am putut citi codul CAN. Încearcă o fotografie mai clară sau introdu cele 6 cifre."
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Couldn’t read the CAN. Try a clearer photo or enter the six digits."
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Не удалось прочитать CAN. Выберите более чёткое фото или введите шесть цифр."
           }
         }
       }
@@ -27409,6 +27475,50 @@
           "stringUnit": {
             "state": "translated",
             "value": "PIN аутентификации заблокирован. Обратитесь в службу регистрации населения Румынии для разблокировки."
+          }
+        }
+      }
+    },
+    "ro_phone_images": {
+      "localizations": {
+        "ro": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Solicită telefonului să citească datele, fotografia și semnătura olografă de pe CEI. Confirmă pe telefon."
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ask the phone to read CEI details, photo and handwritten signature. Approve on the phone."
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Запросите данные, фото и рукописную подпись с CEI. Подтвердите на телефоне."
+          }
+        }
+      }
+    },
+    "ro_phone_share": {
+      "localizations": {
+        "ro": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Citești datele, fotografia și semnătura olografă de pe CEI și le trimiți acestui computer?"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Read the CEI details, photo and handwritten signature and share them with this computer?"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Считать данные, фото и рукописную подпись с CEI и отправить их на этот компьютер?"
           }
         }
       }

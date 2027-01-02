@@ -289,10 +289,12 @@ struct USBTokenSelection {
 }
 
 /// eID PIN order (spec/cli.md): --pin-stdin → MSIGN_PIN → prompt without echo. Never hard-code it (F-03, SEC-06).
-func cliPIN() -> String {
+func cliPIN() -> String { cliPIN(for: .moldova) }
+
+func cliPIN(for country: CardCountry) -> String {
     if pinFromStdin { return readLine(strippingNewline: true) ?? "" }
     if let pin = ProcessInfo.processInfo.environment["MSIGN_PIN"], !pin.isEmpty { return pin }
-    guard outputMode != .silent, let raw = getpass("PIN QSCD: ") else { return "" }
+    guard outputMode != .silent, let raw = getpass(country == .romania ? "Signing PIN (6-12 characters): " : "PIN QSCD: ") else { return "" }
     defer { memset(raw, 0, strlen(raw)) }
     return String(cString: raw)
 }
@@ -551,6 +553,8 @@ func usage(_ status: Int32 = 1) -> Never {
                                                --pin-stdin: current, new, confirmation (three lines);
                                                otherwise hidden prompts. Never MSIGN_PIN.
       card [--mrz-stdin] [--photo-out NEW_FILE]
+      card (--can-prompt | --can-stdin) [--photo-out NEW_FILE] [--handwriting-out NEW_FILE]
+                                               Romanian CEI. Provide the six-digit CAN only, never a PIN.
                                                show private chip details without a PIN
                                                prompts are hidden. For --mrz-stdin provide three lines:
                                                document number, birth date and expiry (DD MM YYYY).
@@ -672,7 +676,7 @@ func signPDF(_ inputPath: String, _ outputPath: String, options: PDFSigningOptio
 outputMode.start(args.dropFirst().first, cardFile: args.contains("--card"))
 guard args.count >= 2 else { usage() }
 if outputMode == .silent {
-    if (pinFromStdin || args.contains("--mrz-stdin") || args.contains("--password-stdin")),
+    if (pinFromStdin || args.contains("--mrz-stdin") || args.contains("--can-stdin") || args.contains("--password-stdin")),
        isatty(STDIN_FILENO) == 1 {
         FileHandle.standardError.write(Data("error: redirect standard input in silent mode.\n".utf8))
         outputMode.finish(1)
@@ -759,12 +763,9 @@ case "cert":
                 certificates = eligible
             }
         } else {
-            let card = try openCard()
-            defer { card.disconnect() }
-            try card.authenticate()
-            try card.selectMF()
-            try card.selectGenericADF()
-            certificates = [.init(der: try card.readCertificate())]
+            let identity = try SigningService.shared.readCertificate(reader: readerName)
+            guard !identity.isUSBToken else { throw CardError.cardChanged }
+            certificates = [identity]
         }
         if destination != nil, certificates.count != 1 {
             commandFailure("INVALID_ARGUMENT", "Multiple certificates found. Use --signing-certificate SHA256 with --out.")
@@ -772,6 +773,7 @@ case "cert":
         for (index, s) in certificates.enumerated() {
             if index > 0 { print() }
             if certificates.count > 1 { print("Certificate \(index + 1) of \(certificates.count)") }
+            if s.country == .romania { print("Card:     Romanian CEI") }
             print("Holder:   \(s.holder)")
             print("Subject:  \(s.subjectDN)")
             print("Issuer:   \(s.issuer)")
@@ -969,24 +971,18 @@ case "xades":
         if let usbToken {
             sig = try usbToken.withSignature(buildXAdES)
         } else {
-            let card = try openCard()
-            defer { card.disconnect() }
-            outputMode.step(.authenticating)
-            if outputMode == .standard { print("Authenticating...") }
-            try card.authenticate()
-            try card.selectMF()
-            try card.selectGenericADF()
-            let cert = try card.readCertificate()
-            if let signingCertificate, cert.sha256().hexString.lowercased() != signingCertificate {
+            let service = SigningService.shared
+            let identity = try service.readCertificate(reader: readerName)
+            guard !identity.isUSBToken, signingCertificate == nil || identity.sha256Hex.lowercased() == signingCertificate else {
                 throw CardError.cardChanged
             }
-            let pin = cliPIN()
+            if identity.country == .romania && (format != .bes || !flags.isEmpty) {
+                commandFailure("INVALID_ARGUMENT", "CEI requires XAdES-BES with automatic SHA-384. Omit --digest.")
+            }
+            let pin = cliPIN(for: identity.country)
             guard !pin.isEmpty else { throw NoPINProvided() }
-            try card.selectGenericADF()
-            try card.verifyPIN(pin)
-            try card.selectMF()
-            try card.selectGenericADF()
-            sig = try buildXAdES(cert, card.sign(digestInfo:))
+            sig = try service.signXAdES(files: [input], format: format, type: type, digest: digest, pin: pin,
+                                        reader: readerName, expectedCertificate: identity, progress: { outputMode.step($0) })
         }
         try ProtectedFileIO.saveNew(sig, to: URL(fileURLWithPath: outPath))
         print("✅ XAdES signature saved to: \(outPath)")

@@ -534,7 +534,7 @@ struct CardSelector: View {
         let content = document.map { IdentityCardContent.mobile($0, saved: true, sample: sample != nil) }
             ?? IdentityCardContent(certificate: certificate)
         let illustration = sample?.illustration
-        let portrait = illustration == nil ? document?.portrait : nil
+        let portrait = illustration == nil ? (model.romanianPortrait(for: certificate.der) ?? document?.portrait) : nil
         let disclosure = cei ? width * 0.27 : model.homeReaderPage?.certificate == certificate && homeDetails != nil
             ? homeDetails?.width ?? width * 0.35 : 0
         #endif
@@ -579,13 +579,13 @@ struct CardSelector: View {
         Button { showingCEI = true } label: { CardDetailsLabel(action: action, cardWidth: width) }
             .buttonStyle(.plain).accessibilityLabel(L10n.text(action.title))
             .padding(.trailing, width * 0.045).padding(.bottom, max(0, width / IDCardFace.ratio * 0.132 - 17))
-            .sheet(isPresented: $showingCEI) { RomanianImagesSheet(item: model.signItems.first, automaticUnlock: true) }
+            .sheet(isPresented: $showingCEI) { RomanianImagesSheet(automaticUnlock: true) }
         #else
         MobileIdentityDisclosure(action: visible ? .view : saved ? .unlock : .scan,
                                  enabled: model.canChangeSigningMethod, width: .constant(width * 0.27)) {
             showingCEI = true
         }.onCard
-            .sheet(isPresented: $showingCEI) { RomanianImagesSheet(item: model.signItems.first, automaticUnlock: true) }
+            .sheet(isPresented: $showingCEI) { RomanianImagesSheet(automaticUnlock: true) }
         #endif
     }
 

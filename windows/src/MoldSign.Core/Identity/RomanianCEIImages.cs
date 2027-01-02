@@ -3,16 +3,53 @@ using System.Security.Cryptography;
 
 namespace MoldSign.Core;
 
-internal sealed class RomanianCEIImages(IdentityDocument? document, byte[]? handwriting, CertificateSummary signer)
+public sealed class RomanianCEIImages
 {
-    internal IdentityDocument? Document { get; } = document;
-    internal CertificateSummary Signer => signer;
-    internal byte[]? Handwriting { get; } = handwriting;
-    internal string Holder => signer.CommonName;
+    internal RomanianCEIImages(IdentityDocument? document, byte[]? handwriting, CertificateSummary signer)
+    {
+        Document = document;
+        Handwriting = handwriting;
+        Signer = signer;
+    }
+
+    internal const int TransferLimit = 600 * 1024;
+
+    public static RomanianCEIImages FromPhone(byte[] bytes, CertificateSummary signer)
+    {
+        if (bytes.Length is < 52 or > TransferLimit || !signer.IsRomanianCEI || !RomanianCEIProfile.Issued(signer.Der) ||
+            !bytes.AsSpan(0, 4).SequenceEqual("CEI1"u8) || !bytes.AsSpan(4, 32).SequenceEqual(SHA256.HashData(signer.Der)))
+            throw new IdentityDocumentException();
+        var offset = 36;
+        byte[] File()
+        {
+            if (bytes.Length - offset < 4) throw new IdentityDocumentException();
+            var length = System.Buffers.Binary.BinaryPrimitives.ReadInt32BigEndian(bytes.AsSpan(offset, 4));
+            offset += 4;
+            if (length < 0 || length > bytes.Length - offset) throw new IdentityDocumentException();
+            var file = bytes.AsSpan(offset, length).ToArray();
+            offset += length;
+            return file;
+        }
+        var sod = File();
+        var dg1 = File();
+        var dg2 = File();
+        var ink = File();
+        if (offset != bytes.Length) throw new IdentityDocumentException();
+        var dg7 = ink.Length == 0 ? null : ink;
+        IdentityDocumentIntegrity.Verify(sod, dg1, dg2, null, dg7, romanian: true);
+        var doc = new IdentityDocument(dg1, dg2, null);
+        if (doc.IssuingState != "ROU") throw new IdentityDocumentException();
+        return new RomanianCEIImages(doc, dg7 is null ? null : IdentityDocument.ReadHandwriting(dg7), signer);
+    }
+
+    public IdentityDocument? Document { get; }
+    internal CertificateSummary Signer { get; }
+    internal byte[]? Handwriting { get; }
+    internal string Holder => Signer.CommonName;
 
     internal byte[] Save(bool ink) => ink
-        ? [.. SHA256.HashData(signer.Der), .. Handwriting ?? throw new IdentityDocumentException()]
-        : Document?.SavedPreview(signer.Der) ?? throw new IdentityDocumentException();
+        ? [.. SHA256.HashData(Signer.Der), .. Handwriting ?? throw new IdentityDocumentException()]
+        : Document?.SavedPreview(Signer.Der) ?? throw new IdentityDocumentException();
 
     internal static RomanianCEIImages Restore(CertificateSummary signer, byte[]? details, byte[]? ink)
     {
@@ -34,7 +71,7 @@ internal sealed class RomanianCEIImages(IdentityDocument? document, byte[]? hand
         if (Handwriting is null || ink.RasterBytes is null) throw new IdentityDocumentException();
         return new PdfStampPlacement(Emblem: ink, ShowsAppName: false)
         {
-            HandwritingCertificate = SHA256.HashData(signer.Der)
+            HandwritingCertificate = SHA256.HashData(Signer.Der)
         };
     }
 

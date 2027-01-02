@@ -16,7 +16,7 @@ class NfcBrowserCoordinator(private val controller: NfcSigningController, contex
         method.value = nfc && controller.available
         preferences.edit().putBoolean("nfc", method.value).apply()
     }
-    // Websites and paired computers are served by Moldovan cards only: a Romanian identity card is never offered to them.
+    // Websites are served by Moldovan cards only: a Romanian identity card is never offered to them.
     private val CertificateSummary.servesBrowsers get() = !isUsbToken && !isRomanianCEI
     fun seed(certificate: CertificateSummary?) { identity.compareAndSet(null, certificate?.takeIf { it.servesBrowsers }) }
     /** A Romanian card chosen for signing documents changes nothing here: the browser keeps its Moldovan card. */

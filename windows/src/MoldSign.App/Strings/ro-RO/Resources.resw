@@ -711,6 +711,8 @@ eSemnBun</value></data>
   <data name="identity_chip" xml:space="preserve"><value>Citite de pe cip</value></data>
   <data name="identity_name" xml:space="preserve"><value>Numele complet</value></data>
   <data name="identity_personal" xml:space="preserve"><value>Codul personal (IDNP)</value></data>
+  <data name="ro_cnp" xml:space="preserve"><value>Cod numeric personal (CNP)</value></data>
+  <data name="ro_both_saved" xml:space="preserve"><value>Fotografie, date și semnătură salvate</value></data>
   <data name="identity_nationality" xml:space="preserve"><value>Cetățenia</value></data>
   <data name="identity_state" xml:space="preserve"><value>Țara emitentă</value></data>
   <data name="identity_sex" xml:space="preserve"><value>Sexul</value></data>
@@ -933,16 +935,28 @@ eSemnBun</value></data>
   <data name="phone_windows8_note" xml:space="preserve"><value>Pe Windows 8 și 8.1, asociază mai întâi telefonul în setările Bluetooth din Windows. Adaptorul trebuie să accepte Bluetooth Low Energy (4.0 sau mai nou). Dacă telefonul nu apare, folosește un cititor de carduri sau un token USB.</value></data>
   <data name="ro_signing_pin" xml:space="preserve"><value>PIN de semnare</value></data>
   <data name="ro_pin_hint" xml:space="preserve"><value>Folosește PIN-ul de semnare (6–12 caractere), diferit de PIN-ul de autentificare.</value></data>
-  <data name="ro_images_hint" xml:space="preserve"><value>Introdu codul CAN de pe fața CEI pentru a citi fotografia și semnătura olografă. Nu este necesar PIN-ul.</value></data>
+  <data name="ro_images_hint" xml:space="preserve"><value>Introdu sau scanează codul CAN de pe fața CEI pentru a citi fotografia și semnătura. Nu ai nevoie de PIN.</value></data>
   <data name="ro_handwriting" xml:space="preserve"><value>Semnătură olografă</value></data>
-  <data name="ro_save_ink" xml:space="preserve"><value>Salvează semnătura</value></data>
+  <data name="ro_save_ink" xml:space="preserve"><value>Salvează în Imagini personalizate</value></data>
   <data name="ro_ink_saved" xml:space="preserve"><value>Semnătură salvată</value></data>
   <data name="ro_delete_ink" xml:space="preserve"><value>Șterge semnătura salvată</value></data>
   <data name="ro_saved_error" xml:space="preserve"><value>Nu s-a putut accesa copia salvată.</value></data>
-  <data name="ro_use_handwriting" xml:space="preserve"><value>Plasează semnătura olografă pe PDF</value></data>
+  <data name="ro_use_handwriting" xml:space="preserve"><value>Imagini personalizate · Semnătură olografă</value></data>
   <data name="ro_no_handwriting" xml:space="preserve"><value>CEI nu conține o imagine a semnăturii.</value></data>
   <data name="ro_images_failed" xml:space="preserve"><value>Nu s-au putut citi sau verifica imaginile. Verifică CEI și codul CAN.</value></data>
   <data name="ro_can" xml:space="preserve"><value>CAN (6 cifre)</value></data>
+  <data name="ro_scan_failed" xml:space="preserve"><value>Nu am putut citi codul CAN. Încearcă o fotografie mai clară sau introdu cele 6 cifre.</value></data>
+  <data name="ro_delete_photo" xml:space="preserve"><value>Șterge datele salvate</value></data>
+  <data name="ro_read_images" xml:space="preserve"><value>Citește de pe CEI</value></data>
+  <data name="ro_images_title" xml:space="preserve"><value>Date de pe CEI</value></data>
+  <data name="ro_private" xml:space="preserve"><value>Semnătura apare în Imagini personalizate până scoți cardul sau închizi aplicația. Salveaz-o pentru a păstra o copie protejată.</value></data>
+  <data name="ro_photo_saved" xml:space="preserve"><value>Date salvate pe dispozitiv</value></data>
+  <data name="ro_save_photo" xml:space="preserve"><value>Salvează fotografia și datele</value></data>
+  <data name="ro_can_compare" xml:space="preserve"><value>Compară cifrele cu cele de pe carte.</value></data>
+  <data name="ro_can_scan" xml:space="preserve"><value>Scanează codul CAN</value></data>
+  <data name="ro_custom" xml:space="preserve"><value>Imagini personalizate</value></data>
+  <data name="ro_manage" xml:space="preserve"><value>Gestionează copiile salvate</value></data>
+  <data name="ro_unlock" xml:space="preserve"><value>Deblochează datele</value></data>
   <data name="ro_can_hint" xml:space="preserve"><value>Pe fața CEI, în dreapta jos, sub data expirării.</value></data>
   <data name="ro_images_nfc_only" xml:space="preserve"><value>Cartea nu a oferit fotografia și semnătura olografă prin cititor. Citește-le cu eSemnBun pe telefon, prin NFC.</value></data>
   <data name="hub_cei_login" xml:space="preserve"><value>Autentifică-te în HUB cu CEI</value></data>
@@ -954,4 +968,5 @@ eSemnBun</value></data>
   <data name="hub_certificate_failed" xml:space="preserve"><value>Nu am putut verifica certificatul de autentificare al CEI. Verifică numărul CAN pentru NFC sau introducerea cărții în cititor.</value></data>
   <data name="hub_failed" xml:space="preserve"><value>Autentificarea în HUB nu s-a încheiat. Verifică legătura cu cartea și conexiunea la internet.</value></data>
   <data name="hub_pin_blocked" xml:space="preserve"><value>PIN-ul de autentificare este blocat. Contactează serviciul de evidență a persoanelor pentru reactivare.</value></data>
+  <data name="ro_phone_images" xml:space="preserve"><value>Solicită telefonului să citească datele, fotografia și semnătura olografă de pe CEI. Confirmă pe telefon.</value></data>
 </root>

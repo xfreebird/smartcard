@@ -52,9 +52,12 @@ final class PINCoordinator {
             let value = try? await withTaskCancellationHandler {
                 try await loading.value
             } onCancel: { loading.cancel() }
-            guard let stored = value, tokenPIN?.accepts(stored) != false, !Task.isCancelled, generation == current,
-                  country != .romania || RomanianCEIProfile.PINRole.signing.accepts(stored) else { return nil }
-            return (stored, false)
+            guard let stored = value, tokenPIN?.accepts(stored) != false, !Task.isCancelled, generation == current else { return nil }
+            if country != .romania || RomanianCEIProfile.PINRole.signing.accepts(stored) {
+                return (stored, false)
+            }
+            // An obsolete CEI credential must never reach VERIFY. Let the owner enter the signing PIN.
+            protectedLoad = nil
         }
         let entry = await pinDecision.request(fallback: nil, present: {
             request = PinRequest(holder: holder, attemptsLeft: attemptsLeft,

@@ -196,7 +196,7 @@ class AppContainer(
     val phoneSigner = PhoneSignerPhone(phoneSignerStore(app), scope, { PhoneSignerDeviceName.of(app) }, phoneSignerRadio(app))
 
     /** Approval, PIN and card for a paired computer's request; the screen's model says which card signs. */
-    val computerSigning = ComputerSigning(consentBroker, nfc, signingService,
+    val computerSigning = ComputerSigning(consentBroker, nfc, signingService, numbers = accessNumbers,
         whileBusy = { job ->
             whileBusy {
                 // A PIN change may have started after the computer's initial idle check.

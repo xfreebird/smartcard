@@ -1,5 +1,15 @@
 package md.moldsign.app.ui.components
 
+import androidx.activity.result.PickVisualMediaRequest
+import androidx.compose.foundation.layout.Row
+import androidx.compose.material.icons.outlined.PhotoLibrary
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.ui.platform.LocalContext
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withTimeoutOrNull
+import md.moldsign.app.ui.screens.recognizeCAN
+import md.moldsign.app.ui.screens.scanIdentityPhoto
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -31,6 +41,23 @@ import md.moldsign.app.R
 internal fun AccessNumberField(number: String, onChange: (String) -> Unit, onScan: () -> Unit, modifier: Modifier = Modifier,
                                enabled: Boolean = true, kept: Boolean = false, imeAction: ImeAction = ImeAction.Next) {
     var refused by remember { mutableStateOf(false) }
+    val context = LocalContext.current
+    val scope = rememberCoroutineScope()
+    var scanning by remember { mutableStateOf(false) }
+    val photo = rememberLauncherForActivityResult(ActivityResultContracts.PickVisualMedia()) { uri ->
+        if (uri != null) scope.launch {
+            scanning = true
+            try {
+                val code = withTimeoutOrNull(15_000L) { recognizeCAN(scanIdentityPhoto(context, uri).orEmpty()) }
+                refused = code == null
+                if (code != null) onChange(code)
+            } catch (e: CancellationException) {
+                throw e
+            } catch (_: Exception) {
+                refused = true
+            } finally { scanning = false }
+        }
+    }
     val permission = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->
         refused = !granted
         if (granted) onScan()
@@ -40,7 +67,7 @@ internal fun AccessNumberField(number: String, onChange: (String) -> Unit, onSca
         value = number,
         // Kept as typed or pasted: dropping characters could quietly change the number.
         onValueChange = { if (it.length <= 12) onChange(it) },
-        singleLine = true, enabled = enabled, isError = invalid,
+        singleLine = true, enabled = enabled && !scanning, isError = invalid,
         label = { Text(stringResource(R.string.ro_access_number)) },
         supportingText = {
             Text(stringResource(when {
@@ -50,9 +77,16 @@ internal fun AccessNumberField(number: String, onChange: (String) -> Unit, onSca
             }), modifier = Modifier.testTag("pin.accessNumber.help"))
         },
         trailingIcon = {
-            IconButton(onClick = { refused = false; permission.launch(android.Manifest.permission.CAMERA) }, enabled = enabled,
-                modifier = Modifier.testTag("pin.accessNumber.scan")) {
-                Icon(Icons.Outlined.PhotoCamera, contentDescription = stringResource(R.string.ro_can_scan))
+            Row {
+                IconButton(onClick = {
+                    photo.launch(PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly))
+                }, enabled = enabled && !scanning, modifier = Modifier.testTag("pin.accessNumber.photo")) {
+                    Icon(Icons.Outlined.PhotoLibrary, contentDescription = stringResource(R.string.eidui_choose))
+                }
+                IconButton(onClick = { refused = false; permission.launch(android.Manifest.permission.CAMERA) },
+                    enabled = enabled && !scanning, modifier = Modifier.testTag("pin.accessNumber.scan")) {
+                    Icon(Icons.Outlined.PhotoCamera, contentDescription = stringResource(R.string.ro_can_scan))
+                }
             }
         },
         keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number, imeAction = imeAction),

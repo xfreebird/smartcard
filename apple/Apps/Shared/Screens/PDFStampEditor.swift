@@ -14,6 +14,9 @@ struct PDFStampEditor: View {
     let initial: PDFStampPlacement?
     let holder: String
     let country: CardCountry
+    private var ceiModel: AppModel?
+    @State private var askingForImages = false
+    @State private var previousLook: PDFStampPlacement?
     var onCancel: (() -> Void)? = nil
     var requester: String? = nil
     var onBatch: ((PDFStampPlacement?) -> Void)? = nil
@@ -37,7 +40,8 @@ struct PDFStampEditor: View {
 
     init(url: URL, initial: PDFStampPlacement?, holder: String, save: @escaping (PDFStampPlacement?) -> Void,
          onCancel: (() -> Void)? = nil, requester: String? = nil, onBatch: ((PDFStampPlacement?) -> Void)? = nil,
-         country: CardCountry = .moldova) {
+         country: CardCountry = .moldova, ceiModel: AppModel? = nil) {
+        self.ceiModel = ceiModel
         source = .file(url, save: save)
         self.initial = initial
         self.holder = holder
@@ -53,11 +57,11 @@ struct PDFStampEditor: View {
     @State private var zoom: CGFloat = 1
 
     init(reviewData: Data, filename: String, initial: PDFStampPlacement, holder: String, stampEnabled: Bool = true,
-         onReviewChange: @escaping (Bool, PDFStampPlacement?) -> Void) {
+         country: CardCountry = .moldova, onReviewChange: @escaping (Bool, PDFStampPlacement?) -> Void) {
         source = .review(reviewData, filename: filename, changed: onReviewChange)
         self.initial = initial
         self.holder = holder
-        self.country = .moldova
+        self.country = country
         _enabled = State(initialValue: stampEnabled)
         _editing = State(initialValue: StampEditing(initial))
     }
@@ -135,8 +139,54 @@ struct PDFStampEditor: View {
         }
     }
 
+    private var availableInk: RomanianCEIImages? {
+        guard let model = ceiModel, let card = model.romanianCard, let images = model.romanianImages,
+              images.certificate.der == card.der, images.handwriting != nil else { return nil }
+        return images
+    }
+
+    @ViewBuilder private var customImages: some View {
+        if country == .romania, let model = ceiModel, let card = model.romanianCard {
+            if placement.isHandwritten {
+                Button(L10n.text(.stamp_title)) {
+                    var normal = previousLook ?? PDFStampPlacement(emblem: .none)
+                    normal.country = .romania
+                    normal.language = editorLanguage
+                    normal.page = placement.page
+                    normal.documentSHA256 = placement.documentSHA256
+                    editing = StampEditing(normal)
+                }.buttonStyle(.borderless)
+            } else {
+                Button {
+                    if let availableInk { useInk(availableInk) }
+                    else {
+                        showsLook = false
+                        askingForImages = true
+                    }
+                } label: {
+                    Label(L10n.text(.ro_handwriting), systemImage: "signature")
+                }.buttonStyle(.borderless)
+                    .disabled(availableInk == nil && !model.hasRomanianCopy(.signature, card.der) && !model.canReadRomanianImages)
+                    .accessibilityIdentifier("stamp.handwriting")
+            }
+        }
+    }
+
+    private func useInk(_ images: RomanianCEIImages) {
+        guard var ink = try? images.signaturePlacement(), document != nil else { return }
+        previousLook = placement
+        ink.page = placement.page
+        ink.place = placement.place(on: placement.page)
+        ink.language = editorLanguage
+        ink.documentSHA256 = placement.documentSHA256
+        editing = StampEditing(ink)
+        chosen = false
+        applyToQueue = false
+        showsLook = false
+    }
+
     private var canSave: Bool {
-        !enabled || (document != nil && (!listsPages || chosenPages != nil) && (!placement.isHandwritten || artwork != nil))
+        !enabled || (document != nil && (!listsPages || chosenPages != nil) && (!placement.isHandwritten || (artwork != nil && availableInk != nil)))
     }
 
     private func finish() {
@@ -150,7 +200,7 @@ struct PDFStampEditor: View {
             value = stamp
         }
         save(value)
-        if applyToQueue { onBatch?(value) }
+        if applyToQueue && value?.isHandwritten != true { onBatch?(value) }
         dismiss()
     }
 
@@ -237,6 +287,7 @@ struct PDFStampEditor: View {
                             .frame(maxWidth: .infinity).padding(.top, 12)
                         if placement.isHandwritten {
                             Toggle(L10n.text(.ro_handwriting), isOn: $enabled)
+                            customImages
                         } else {
                             Picker(L10n.text(.stamp_visible), selection: Binding(
                                 get: { !enabled ? 0 : placement.allPages ? 2 : chosen ? 3 : 1 },
@@ -286,7 +337,12 @@ struct PDFStampEditor: View {
             }
             .sheet(isPresented: $showsLook) {
                 NavigationStack {
-                    Form { StampLookOptions(placement: $editing.placement) }
+                    Form {
+                        if country == .romania && ceiModel != nil {
+                            Section(L10n.text(.ro_custom)) { customImages }
+                        }
+                        StampLookOptions(placement: $editing.placement)
+                    }
                         .navigationTitle(L10n.text(.stamp_options))
                         #if os(iOS)
                         .navigationBarTitleDisplayMode(.inline)
@@ -310,6 +366,14 @@ struct PDFStampEditor: View {
             #if os(macOS)
             if case .review = source { renderedKey = StampPreview.key(current, holder: name) }
             #endif
+        }
+        .sheet(isPresented: $askingForImages, onDismiss: {
+            if let availableInk { useInk(availableInk) }
+        }) {
+            if let ceiModel { RomanianImagesSheet(automaticUnlock: true).environment(ceiModel) }
+        }
+        .onChange(of: availableInk?.handwriting) { _, ink in
+            if ink == nil && placement.isHandwritten { dismiss() }
         }
         .onDisappear { if !answered { onCancel?() } }
         .task {
@@ -632,6 +696,9 @@ struct PDFStampEditor: View {
                         }
                     } footer: {
                         Text(moveHint)
+                    }
+                    if enabled && country == .romania && ceiModel != nil {
+                        Section(L10n.text(.ro_custom)) { customImages }
                     }
                     if enabled && !placement.isHandwritten { StampLookOptions(placement: $editing.placement) }
                     if let requester {

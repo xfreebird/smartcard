@@ -72,7 +72,12 @@ final class AppModel {
     var displayedCards: [CardSlot] { signingCards ?? cards }
     var selectedReaderName: String? {
         didSet {
-            if selectedReaderName != oldValue { authorization.resetTrust() }
+            if selectedReaderName != oldValue {
+                authorization.resetTrust()
+                if let images = romanianImages, selectedCard?.certificate?.der != images.certificate.der {
+                    lockRomanianImages()
+                }
+            }
             #if os(macOS)
             discardStaleIdentityDocument()
             #endif
@@ -142,7 +147,7 @@ final class AppModel {
         guard !cardIsOnPhone else { return }
         #endif
         // Track an explicit choice across unplug/replug if the identity is registered.
-        lockRomanianImages()
+        if romanianImages?.certificate.der != page.certificate?.der { lockRomanianImages() }
         homeReaderChoice = page.certificate.flatMap { knownCertificates[$0.sha1Hex] }.flatMap {
             page.matches($0) ? $0 : nil
         }
@@ -368,7 +373,7 @@ final class AppModel {
     }
     func selectHomeNFCCard(_ card: HomeCard.Certificate?) {
         guard canChangeSigningMethod, signingMethod == .nfc else { return }
-        lockRomanianImages()
+        if romanianImages?.certificate.der != card?.der { lockRomanianImages() }
         if let card {
             guard knownCertificates[card.sha1Hex]?.der == card.der else { return }
             documentNFCChoice = .selected(card)
@@ -701,7 +706,7 @@ final class AppModel {
     @ObservationIgnored private let computerDecision = DecisionChannel<Bool>()
     /// One approval and one PIN entry serve the documents of one batch. Memory only; dropped on any
     /// failure, when the app leaves the foreground and after `PhoneSigner.batchIdleLimit`.
-    @ObservationIgnored private var computerBatch: (key: String, pin: String, used: Date)?
+    @ObservationIgnored private var computerBatch: (key: String, pin: String, used: Date, documents: [String], next: Int)?
 
     func answerComputerRequest(_ approved: Bool) { computerDecision.resolve(approved) }
 
@@ -710,14 +715,14 @@ final class AppModel {
             computerBatch = nil
             computerDecision.resolve(false)
         }
-        computerSigner.setForeground(active && !demoMode && cardCountry == .moldova)
+        computerSigner.setForeground(active && !demoMode)
     }
 
     /// USB tokens always require fresh approval and a PIN for a paired request.
     /// Only eIDs may reuse batch approval. The computer receives the signature only.
     private func signForComputer(_ request: PhoneSignerSignRequest, computer: PhoneSignerPeer,
                                  progress: @escaping @Sendable (PhoneSignerStage) -> Void) async throws -> Data {
-        guard cardCountry == .moldova, !demoMode, canChangeSigningMethod, !batchRunner.isRunning, pinRequest == nil else {
+        guard !demoMode, canChangeSigningMethod, !batchRunner.isRunning, pinRequest == nil else {
             throw PhoneSignerFailure(.busy)
         }
         guard let certificate = signingCertificate, !certificate.isSafeNetClient, !certificate.isCryptoMateClient else {
@@ -730,6 +735,11 @@ final class AppModel {
            !request.isMPassLogin || certificate.usesSignaturePIN || !service.safeNetMPassEnabled {
             throw PhoneSignerFailure(.invalidRequest)
         }
+        let cei = certificate.country == .romania
+        let method = signingMethod
+        let needsCAN = cei && method == .nfc
+        let savedCAN = needsCAN ? accessNumbers.number(for: certificate.der) : nil
+        defer { typedAccessNumber = nil }
         let name = request.documents[request.index]
         let key = [computer.id, request.batch, certificate.sha1Hex].joined(separator: "|")
         let tokenSlot = certificate.isUSBToken ? selectedCard : nil
@@ -737,6 +747,7 @@ final class AppModel {
         let pin: String
         var remember = false
         if !certificate.isUSBToken, let batch = computerBatch, batch.key == key,
+           !cei || (batch.next == request.index && batch.documents == request.documents && (!needsCAN || savedCAN != nil)),
            Date().timeIntervalSince(batch.used) < PhoneSigner.batchIdleLimit {
             pin = batch.pin
         } else {
@@ -752,7 +763,8 @@ final class AppModel {
             if let tokenSlot, tokenSlot != selectedCard { throw PhoneSignerFailure(.cardChanged) }
             guard let entry = await obtainPIN(certID: certificate.sha1Hex, holder: certificate.signingLabel,
                                               allowRemember: true, tokenPIN: certificate.tokenPIN,
-                                              documentNames: documents) else {
+                                              documentNames: documents, country: certificate.country,
+                                              asksAccessNumber: needsCAN && savedCAN == nil) else {
                 throw PhoneSignerFailure(.cancelled)
             }
             pin = entry.pin
@@ -760,6 +772,7 @@ final class AppModel {
         }
         try Task.checkCancellation()
         guard pinSaveAuthorityIsCurrent(credentialAuthority, for: certificate) else { throw PhoneSignerFailure(.cancelled) }
+        guard signingMethod == method, signingCertificate?.der == certificate.der else { throw PhoneSignerFailure(.cardChanged) }
         if certificate.isUSBToken {
             guard signingMethod == .reader, let tokenSlot, tokenSlot == selectedCard,
                   tokenSlot.certificate == certificate else { throw PhoneSignerFailure(.cardChanged) }
@@ -777,7 +790,7 @@ final class AppModel {
             let digestInfo = request.digestInfo, der = certificate.der
             if signingMethod == .nfc {
                 signature = try await NFCDigestSigner(hardwareGate: hardwareGate).sign(
-                    digestInfo, pin: pin, certificate: der, message: L10n.text(.nfc_hold_to_sign, name)) { progress(.signing) }
+                    digestInfo, pin: pin, certificate: der, can: typedAccessNumber ?? savedCAN, message: L10n.text(.nfc_hold_to_sign, name)) { progress(.signing) }
             } else {
                 guard let reader = selectedCard?.reader else { throw PhoneSignerFailure(.noCard) }
                 let service = service
@@ -794,7 +807,9 @@ final class AppModel {
             // was cancelled. Do not retain its PIN or report that late success.
             try Task.checkCancellation()
             if let tokenSlot, let kind = certificate.tokenPIN { tokenPINAttempts[TokenPINScope(tokenSlot, kind)] = nil }
-            else { computerBatch = (key, pin, Date()) }
+            else if cei && request.index + 1 == request.documents.count { computerBatch = nil }
+            else { computerBatch = (key, pin, Date(), request.documents, request.index + 1) }
+            if needsCAN, let can = typedAccessNumber { accessNumbers.save(can, for: der) }
             if remember && pinSaveAuthorityIsCurrent(credentialAuthority, for: certificate) {
                 // Signing succeeded; a PIN that could not be saved is simply requested next time.
                 try? savePIN(pin, for: certificate, authority: credentialAuthority, verified: true)
@@ -805,6 +820,7 @@ final class AppModel {
             return signature
         } catch {
             computerBatch = nil
+            if needsCAN, case ContactlessEID.Failure.accessNumberRejected = error { accessNumbers.forget(certificate.der) }
             if !(error is CancellationError) {
                 handleCardError(error, certID: certificate.sha1Hex, tokenPIN: certificate.tokenPIN)
                 log(ActivityItem(title: name, subtitle: lastError?.message ?? L10n.text(.ui_), ok: false))
@@ -1324,9 +1340,15 @@ final class AppModel {
         #endif
     }
     var canChangeSigningMethod: Bool {
+        #if os(iOS)
+        if computerSigner.sharingPreview { return false }
+        #endif
+        return cardOperationAvailable
+    }
+    private var cardOperationAvailable: Bool {
         if hubLoginInProgress || readingCEIImages { return false }
         #if os(iOS)
-        if readingCardDetails || browserNFC.busy || computerSignRequest != nil || computerSigner.sharingPreview { return false }
+        if readingCardDetails || browserNFC.busy || computerSignRequest != nil { return false }
         #elseif os(macOS)
         if readingIdentityDocument || phoneSigner.pairing != nil { return false }
         #endif
@@ -1919,10 +1941,11 @@ final class AppModel {
         #endif
         #if os(macOS)
         observeIdentitySession()
+        phoneSigner.preview.onClearRomanian = { [weak self] in self?.lockRomanianImages() }
         phoneSigner.setWanted(usesPhone)
         #else
         computerSigner.certificate = { [weak self] in
-            guard let self, self.cardCountry == .moldova else { return nil }
+            guard let self, !self.demoMode else { return nil }
             return self.signingCertificate?.der
         }
         computerSigner.tokenFamily = { [weak self] der in
@@ -1932,6 +1955,9 @@ final class AppModel {
         computerSigner.registeredCertificates = { [weak self] in self?.knownSigningCertificates.map(\.der) ?? [] }
         computerSigner.canSharePreview = { [weak self] in
             guard let self, self.signingCertificate?.isUSBToken != true else { return false }
+            if self.signingCertificate?.country == .romania {
+                return self.canReadRomanianImages && !self.batchRunner.isRunning && !self.stampDecision.isPending
+            }
             return !self.identityOffline && self.canReadCardDetails && !self.batchRunner.isRunning && !self.stampDecision.isPending
         }
         computerSigner.sign = { [weak self] request, computer, progress in
@@ -2167,7 +2193,9 @@ final class AppModel {
             // PC/SC probes can temporarily lose the card while its exclusive signing session is active.
             return
         }
-        if cardCountry == .romania && cards != next { lockRomanianImages() }
+        if let images = romanianImages, cards.contains(where: { slot in
+            slot.certificate?.der == images.certificate.der && !next.contains(slot)
+        }) { lockRomanianImages() }
         cards = next
         // Reader state can briefly become probing or empty during a signing session. Keep the
         // user's preference through that transient absence; selectedCard supplies a safe fallback.
@@ -2518,7 +2546,6 @@ final class AppModel {
     private(set) var romanianThumbnail: CGImage?
     #endif
     private var ceiGeneration = 0
-    @ObservationIgnored private var ceiExpiry: Task<Void, Never>?
 
     private func ceiAccount(_ part: RomanianCEIImages.Part, _ der: Data) -> String {
         part.rawValue + "." + der.sha256().hexString.lowercased()
@@ -2554,7 +2581,11 @@ final class AppModel {
 
     func lockRomanianImages() {
         ceiGeneration += 1
-        ceiExpiry?.cancel()
+        if !signing {
+            for index in signItems.indices where signItems[index].stamp?.isHandwritten == true {
+                signItems[index].stamp = nil
+            }
+        }
         romanianImages = nil
         #if os(iOS)
         romanianThumbnail = nil
@@ -2562,7 +2593,11 @@ final class AppModel {
     }
 
     func revealRomanianImages(_ images: RomanianCEIImages) {
-        lockRomanianImages()
+        if romanianImages?.certificate.der != images.certificate.der || romanianImages?.handwriting != images.handwriting {
+            lockRomanianImages()
+        } else {
+            ceiGeneration += 1
+        }
         romanianImages = images
         #if os(iOS)
         let generation = ceiGeneration
@@ -2574,10 +2609,6 @@ final class AppModel {
             }
         }
         #endif
-        ceiExpiry = Task { [weak self] in
-            try? await Task.sleep(for: .seconds(900))
-            if !Task.isCancelled { self?.lockRomanianImages() }
-        }
     }
 
     func saveRomanianCopy(_ part: RomanianCEIImages.Part) throws {
@@ -2620,10 +2651,22 @@ final class AppModel {
 
     /// Over NFC, or with the card in a reader. Through a reader it is an attempt: a card may keep its photo
     /// and handwritten signature for the contactless channel, and then says so (`contactlessOnly`).
-    var canReadRomanianImages: Bool {
-        guard cardCountry == .romania, !demoMode, !fixtureMode, canChangeCardCountry else { return false }
+    var canReadRomanianImages: Bool { canReadRomanianImages(forPhone: false) }
+
+    func canReadRomanianImages(forPhone: Bool) -> Bool {
+        guard cardCountry == .romania, !demoMode, !fixtureMode else { return false }
+        #if os(iOS)
+        if forPhone {
+            guard let request = computerSigner.imageRequest, request.certificate == romanianCard?.der,
+                  cardOperationAvailable, readingCount == 0, !hardwareGate.isBusy else { return false }
+        } else if !canChangeCardCountry { return false }
+        #else
+        guard !forPhone, canChangeCardCountry else { return false }
+        #endif
         #if os(iOS)
         if signingMethod == .nfc { return nfcAvailable }
+        #else
+        if usesPhone { return livePhoneCard?.supportsImport == true }
         #endif
         return !waitingForHomeCard && selectedCard?.certificate?.country == .romania
     }
@@ -2664,8 +2707,8 @@ final class AppModel {
         #endif
     }
 
-    func readRomanianImages(can: String, registration: Bool = false) async throws -> RomanianCEIImages {
-        guard registration ? canRegisterCEI : canReadRomanianImages, RomanianCEIProfile.acceptsCAN(can) else { throw RomanianCEIError.unavailable }
+    func readRomanianImages(can: String, registration: Bool = false, forPhone: Bool = false) async throws -> RomanianCEIImages {
+        guard registration ? (!forPhone && canRegisterCEI) : canReadRomanianImages(forPhone: forPhone), RomanianCEIProfile.acceptsCAN(can) else { throw RomanianCEIError.unavailable }
         readingCEIImages = true
         defer { readingCEIImages = false }
         #if os(iOS)
@@ -2677,7 +2720,7 @@ final class AppModel {
             do {
                 let transport = try await session.open(message: L10n.text(.identity_nfc_hold))
                 let worker = Task.detached {
-                    try RomanianCEIImages.read(on: transport, access: .nfc, can: can, expectedCertificate: expected)
+                    try RomanianCEIImages.read(on: transport, access: .nfc, can: can, expectedCertificate: expected, forPhone: forPhone)
                 }
                 let images = try await withTaskCancellationHandler { try await worker.value } onCancel: {
                     worker.cancel()
@@ -2700,7 +2743,7 @@ final class AppModel {
         guard let card = selectedCard, let expected = card.certificate?.der else { throw RomanianCEIError.unavailable }
         let service = service
         let worker = Task.detached {
-            try service.readRomanianImages(reader: card.reader, expectedCertificate: expected, can: can)
+            try service.readRomanianImages(reader: card.reader, expectedCertificate: expected, can: can, forPhone: forPhone)
         }
         let images = try await withTaskCancellationHandler { try await worker.value } onCancel: { worker.cancel() }
         try Task.checkCancellation()
@@ -2933,8 +2976,10 @@ final class AppModel {
                             willSign: () -> Void,
                             signed: @MainActor (Int, Data) async throws -> Void) async throws {
         guard (1...10).contains(documents.count) else { throw AgentSigningError.cancelled }
-        guard !demoMode, !signing, !readingIdentityDocument, !batchRunner.isRunning, !obtainingPIN,
-              consentRequest == nil, bridgeStampRequest == nil else { throw AgentSigningError.busy }
+        guard !demoMode, !signing, !readingIdentityDocument, !readingCEIImages, !phoneSigner.preview.busy,
+              !batchRunner.isRunning, !obtainingPIN, consentRequest == nil, bridgeStampRequest == nil else {
+            throw AgentSigningError.busy
+        }
         let remote = usesPhone
         let card = remote ? nil : selectedCard
         guard let cert = remote ? phoneSigner.certificate : card?.certificate, remote || status.canSign else {
@@ -2991,7 +3036,7 @@ final class AppModel {
                 let acquisition = Task {
                     await self.obtainPIN(certID: cert.sha1Hex, holder: cert.signingLabel,
                                          allowRemember: true, tokenPIN: cert.tokenPIN,
-                                         documentNames: cert.requiresPINPerSignature ? [document.name] : names)
+                                         documentNames: cert.requiresPINPerSignature ? [document.name] : names, country: cert.country)
                 }
                 trackPIN { acquisition.cancel() }
                 let entry = await acquisition.value
@@ -3977,6 +4022,7 @@ final class AppModel {
         guard let session = phoneSigner.liveSession, let certificate = phoneSigner.certificate else {
             throw PhoneSignerFailure(.connectionLost)
         }
+        guard certificate.country == .moldova else { return nil }
         let phone = phoneSigner
         return MoldSignServer.RemoteCard(phone: session, certificate: certificate) { stage in
             Task { @MainActor in phone.report(stage) }
@@ -4222,7 +4268,7 @@ final class AppModel {
         let target: SigningService.CertificateSummary?
         if request.remoteCard {
             guard let session = phoneSigner.liveSession, session.isOpen, let selected = phoneSigner.certificate,
-                  selected.sha1Hex == request.certificateSHA1, session.certificate == selected.der else { return .deny }
+                  selected.country == .moldova, selected.sha1Hex == request.certificateSHA1, session.certificate == selected.der else { return .deny }
             let result = await authorization.authorize(request, target: selected, vault: vault,
                 present: { [weak self] in self?.presentAuthUI?() }, obtainPIN: { _, _ in nil })
             guard usesPhone, phoneSigner.liveSession === session, session.isOpen,

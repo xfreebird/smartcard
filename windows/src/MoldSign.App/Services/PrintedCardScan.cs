@@ -9,10 +9,17 @@ using Windows.Storage;
 
 namespace MoldSign.App.Services;
 
-/// <summary>Recognize the two checked rows on the back of the card locally, only at the user's request.</summary>
+/// <summary>Recognize the MD document rows or the printed CEI access number locally, only at the user's request.</summary>
 internal static class PrintedCardScan
 {
-    internal static async Task<IdentityDocumentFields?> ReadAsync(WindowId owner, bool camera, CancellationToken cancel)
+    internal static async Task<IdentityDocumentFields?> ReadAsync(WindowId owner, bool camera, CancellationToken cancel) =>
+        (await ScanAsync(owner, camera, cancel, accessNumber: false)).Fields;
+
+    internal static async Task<string?> ReadCanAsync(WindowId owner, bool camera, CancellationToken cancel) =>
+        (await ScanAsync(owner, camera, cancel, accessNumber: true)).Can;
+
+    private static async Task<(IdentityDocumentFields? Fields, string? Can)> ScanAsync(
+        WindowId owner, bool camera, CancellationToken cancel, bool accessNumber)
     {
         var engine = OcrEngine.TryCreateFromLanguage(new Language("en-US")) ?? OcrEngine.TryCreateFromUserProfileLanguages()
             ?? throw new NotSupportedException();
@@ -26,13 +33,13 @@ internal static class PrintedCardScan
                 picker.PhotoSettings.Format = CameraCaptureUIPhotoFormat.Jpeg;
                 picker.PhotoSettings.AllowCropping = false;
                 capture = await picker.CaptureFileAsync(CameraCaptureUIMode.Photo);
-                if (capture is null) return null;
+                if (capture is null) return default;
                 file = capture;
             }
             else
             {
                 var path = await WindowHelpers.PickFileAsync(owner, ".jpg", ".jpeg", ".png");
-                if (path is null) return null;
+                if (path is null) return default;
                 file = await StorageFile.GetFileFromPathAsync(path);
             }
 
@@ -58,8 +65,13 @@ internal static class PrintedCardScan
             cancel.ThrowIfCancellationRequested();
             var result = await engine.RecognizeAsync(bitmap);
             cancel.ThrowIfCancellationRequested();
+            if (accessNumber)
+            {
+                var candidates = result.Lines.SelectMany(line => line.Words.Select(word => word.Text).Append(line.Text));
+                return (null, IdentityDocumentRows.AccessNumber(candidates) ?? throw new InvalidDataException());
+            }
             var rows = result.Lines.Select(line => new[] { string.Concat(line.Words.Select(word => word.Text)) }).ToArray();
-            try { return IdentityDocumentRows.Fields(rows, fast: true, cancellation: cancel); }
+            try { return (IdentityDocumentRows.Fields(rows, fast: true, cancellation: cancel), null); }
             catch (IdentityRowsException error) when (error.Failure == IdentityRowsFailure.UnreadableRows)
             {
                 // Windows OCR can discard a whole line ending in two adjacent chevrons.
@@ -72,7 +84,7 @@ internal static class PrintedCardScan
                 var retry = await engine.RecognizeAsync(spaced);
                 cancel.ThrowIfCancellationRequested();
                 var extra = retry.Lines.Select(line => new[] { string.Concat(line.Words.Select(word => word.Text)) });
-                return IdentityDocumentRows.Fields(rows.Concat(extra).ToArray(), fast: true, cancellation: cancel);
+                return (IdentityDocumentRows.Fields(rows.Concat(extra).ToArray(), fast: true, cancellation: cancel), null);
             }
         }
         finally

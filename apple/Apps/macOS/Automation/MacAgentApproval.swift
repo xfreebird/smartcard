@@ -40,7 +40,7 @@ final class MacAgentApproval {
         try await model.signAgentDocuments(documents.map { ($0.filename, $0.bytes) }, approve: { certificate in
             guard authorized() else { return .rejected }
             let window = MacMCPReview(documents: documents, client: client, holder: certificate.holder,
-                                      certificateHash: certificate.der.sha256().hexString,
+                                      certificateHash: certificate.der.sha256().hexString, country: certificate.country,
                                       phone: self.model.cardIsOnPhone ? self.model.phoneSigner.phone?.name : nil)
             return await self.present(window)
         }, stillAuthorized: authorized, trackPIN: { self.cancelPINAcquisition = $0 },
@@ -64,7 +64,7 @@ final class MacAgentApproval {
             }
             let window = MacMCPReview(document: document, filename: name, client: client,
                                       holder: certificate.holder, documentHash: hash,
-                                      certificateHash: certificate.der.sha256().hexString,
+                                      certificateHash: certificate.der.sha256().hexString, country: certificate.country,
                                       phone: self.model.cardIsOnPhone ? self.model.phoneSigner.phone?.name : nil,
                                       stampedPDF: initial.map { (pdf, $0) })
             return await self.present(window)

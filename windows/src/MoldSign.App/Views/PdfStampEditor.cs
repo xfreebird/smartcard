@@ -161,7 +161,8 @@ internal static class PdfStampEditor
         if (!romanian) pictures.Add(Arms);
         pictures.Add(NoPicture); pictures.Add(OwnFile);
         if (ink is not null) pictures.Add(Ink);
-        foreach (var key in pictures) picture.Items.Add(Loc.Get(key));
+        foreach (var key in pictures)
+            picture.Items.Add(key == Ink ? Loc.Get("ro_use_handwriting") : Loc.Get(key));
         var choose = new Button { Content = Loc.Get("Stamp_PictureChoose") };
         var pictureInvalid = Warning("StampPictureInvalid");
         pictureInvalid.Text = Loc.Get("Stamp_PictureInvalid");

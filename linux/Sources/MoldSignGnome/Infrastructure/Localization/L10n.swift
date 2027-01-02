@@ -694,6 +694,7 @@ enum L10n {
         case identity_chip
         case identity_name
         case identity_personal
+        case ro_cnp
         case identity_nationality
         case identity_state
         case identity_sex
@@ -913,12 +914,16 @@ enum L10n {
         case ro_saved_error
         case ro_saved
         case ro_done
-        case ro_use_handwriting
         case ro_position_handwriting
         case ro_no_handwriting
         case ro_images_failed
         case ro_move_handwriting
         case ro_can
+        case ro_scan_failed
+        case ro_can_hint
+        case ro_can_compare
+        case ro_can_scan
+        case ro_custom
         case ro_handwriting_from_card
         case ro_using_saved_pin
         case ro_automation_approval
@@ -928,6 +933,7 @@ enum L10n {
         case hub_certificate_failed
         case hub_failed
         case hub_pin_blocked
+        case ro_phone_images
     }
     static var language: String?
     static func text(_ key: Key) -> String {
@@ -4392,6 +4398,11 @@ enum L10n {
     "en": "Personal number (IDNP)",
     "ru": "Личный номер (IDNP)"
   },
+  "ro_cnp": {
+    "ro": "Cod numeric personal (CNP)",
+    "en": "Personal number (CNP)",
+    "ru": "Личный номер (CNP)"
+  },
   "identity_nationality": {
     "ro": "Cetățenia",
     "en": "Nationality",
@@ -5408,9 +5419,9 @@ enum L10n {
     "ru": "Изображения с CEI"
   },
   "ro_images_hint": {
-    "ro": "Introdu codul CAN de pe fața CEI pentru a citi fotografia și semnătura olografă. Nu este necesar PIN-ul.",
-    "en": "Enter the CAN printed on the front of your CEI to read the portrait and handwritten signature. No PIN is required.",
-    "ru": "Введите CAN с лицевой стороны CEI для чтения фото и рукописной подписи. PIN не требуется."
+    "ro": "Introdu sau scanează codul CAN de pe fața CEI pentru a citi fotografia și semnătura. Nu ai nevoie de PIN.",
+    "en": "Enter or scan the CAN on the front of your CEI to read the photo and signature. No PIN is needed.",
+    "ru": "Введите или отсканируйте CAN на лицевой стороне CEI, чтобы прочитать фото и подпись. PIN-код не нужен."
   },
   "ro_images_nfc_only": {
     "ro": "Cartea nu a oferit fotografia și semnătura olografă prin cititor. Citește-le cu eSemnBun pe telefon, prin NFC.",
@@ -5433,9 +5444,9 @@ enum L10n {
     "ru": "Сохранить фото и данные"
   },
   "ro_save_ink": {
-    "ro": "Salvează semnătura",
-    "en": "Save signature",
-    "ru": "Сохранить подпись"
+    "ro": "Salvează în Imagini personalizate",
+    "en": "Save to Custom images",
+    "ru": "Сохранить в «Свои изображения»"
   },
   "ro_ink_saved": {
     "ro": "Semnătură salvată",
@@ -5468,9 +5479,9 @@ enum L10n {
     "ru": "Удалить сохранённые данные"
   },
   "ro_private": {
-    "ro": "Copia rămâne pe acest dispozitiv. Pentru semnare ai nevoie de CEI și PIN.",
-    "en": "The copy stays on this device. Signing requires your CEI and PIN.",
-    "ru": "Копия хранится на этом устройстве. Для подписания нужны CEI и PIN."
+    "ro": "Semnătura apare în Imagini personalizate până scoți cardul sau închizi aplicația. Salveaz-o pentru a păstra o copie protejată.",
+    "en": "The signature stays in Custom images until you remove the card or close the app. Save it to keep a protected copy.",
+    "ru": "Подпись доступна в «Своих изображениях» до извлечения карты или закрытия приложения. Сохраните её, чтобы оставить защищённую копию."
   },
   "ro_saved_error": {
     "ro": "Nu s-a putut accesa copia salvată.",
@@ -5486,11 +5497,6 @@ enum L10n {
     "ro": "Gata",
     "en": "Done",
     "ru": "Готово"
-  },
-  "ro_use_handwriting": {
-    "ro": "Plasează semnătura pe PDF",
-    "en": "Place signature on PDF",
-    "ru": "Разместить подпись на PDF"
   },
   "ro_position_handwriting": {
     "ro": "Poziționează semnătura",
@@ -5517,10 +5523,35 @@ enum L10n {
     "en": "CAN (6 digits)",
     "ru": "CAN (6 цифр)"
   },
+  "ro_scan_failed": {
+    "ro": "Nu am putut citi codul CAN. Încearcă o fotografie mai clară sau introdu cele 6 cifre.",
+    "en": "Couldn’t read the CAN. Try a clearer photo or enter the six digits.",
+    "ru": "Не удалось прочитать CAN. Выберите более чёткое фото или введите шесть цифр."
+  },
+  "ro_can_hint": {
+    "ro": "Pe fața CEI, în dreapta jos, sub data expirării.",
+    "en": "On the front of your CEI, at the bottom right below the expiry date.",
+    "ru": "На лицевой стороне CEI, справа внизу под датой окончания срока действия."
+  },
+  "ro_can_compare": {
+    "ro": "Compară cifrele cu cele de pe carte.",
+    "en": "Compare the digits with your card.",
+    "ru": "Сверьте цифры с картой."
+  },
+  "ro_can_scan": {
+    "ro": "Scanează codul CAN",
+    "en": "Scan CAN",
+    "ru": "Сканировать CAN"
+  },
+  "ro_custom": {
+    "ro": "Imagini personalizate",
+    "en": "Custom images",
+    "ru": "Свои изображения"
+  },
   "ro_handwriting_from_card": {
-    "ro": "Semnătura olografă de pe card…",
-    "en": "Handwritten signature from the card…",
-    "ru": "Рукописная подпись с карты…"
+    "ro": "Imagini personalizate · Semnătură olografă",
+    "en": "Custom images · Handwritten signature",
+    "ru": "Свои изображения · Рукописная подпись"
   },
   "ro_using_saved_pin": {
     "ro": "Cu certificatul %1$s, folosind PIN-ul salvat. %2$s",
@@ -5561,6 +5592,11 @@ enum L10n {
     "ro": "PIN-ul de autentificare este blocat. Contactează serviciul de evidență a persoanelor pentru reactivare.",
     "en": "Your authentication PIN is blocked. Contact a Romanian population registry office to reactivate it.",
     "ru": "PIN аутентификации заблокирован. Обратитесь в службу регистрации населения Румынии для разблокировки."
+  },
+  "ro_phone_images": {
+    "ro": "Solicită telefonului să citească datele, fotografia și semnătura olografă de pe CEI. Confirmă pe telefon.",
+    "en": "Ask the phone to read CEI details, photo and handwritten signature. Approve on the phone.",
+    "ru": "Запросите данные, фото и рукописную подпись с CEI. Подтвердите на телефоне."
   }
 }
 """#.utf8)

@@ -28,6 +28,18 @@ final class PhoneSignerPhone {
     private(set) var advertisingFailed = false
     var pairing: Pairing?
     @ObservationIgnored private var deferredPairing: Pairing?
+    struct ImageRequest: Identifiable {
+        let id = UUID()
+        let computer: String
+        let certificate: Data
+    }
+    private(set) var imageRequest: ImageRequest?
+    @ObservationIgnored private let imageDecision = DecisionChannel<Data?>()
+
+    func answerImages(_ request: ImageRequest, payload: Data?) {
+        if imageRequest?.id == request.id { imageDecision.resolve(payload) }
+    }
+
     struct HubRequest: Identifiable {
         let id = UUID()
         let computer: String
@@ -61,7 +73,7 @@ final class PhoneSignerPhone {
 
     private(set) var previewRequest: MobileIdentityShare?
     private(set) var unlockingPreview = false
-    var sharingPreview: Bool { previewOperation != nil || previewRequest != nil }
+    var sharingPreview: Bool { previewOperation != nil || previewRequest != nil || imageRequest != nil }
 
     /// Public certificate of the card this phone signs with.
     @ObservationIgnored var certificate: @MainActor () -> Data? = { nil }
@@ -211,6 +223,7 @@ final class PhoneSignerPhone {
     }
 
     func cancelPreview() {
+        imageDecision.resolve(nil)
         previewOperation?.cancel()
         #if DEBUG && targetEnvironment(simulator)
         if previewOperation == nil { previewRequest = nil }
@@ -231,6 +244,23 @@ final class PhoneSignerPhone {
         guard let paired = computers.first(where: { $0.key == computer.key }),
               link.isOpen, live[ObjectIdentifier(link)]?.key == paired.key else {
             throw PhoneSignerFailure(.connectionLost)
+        }
+        if RomanianCEIProfile.issued(der) {
+            guard imageRequest == nil, certificate() == der else { throw PhoneSignerFailure(.busy) }
+            let request = ImageRequest(computer: paired.name, certificate: der)
+            defer {
+                if let next = deferredPairing {
+                    deferredPairing = nil
+                    pairing = next
+                }
+            }
+            let payload = await imageDecision.request(fallback: nil, present: { self.imageRequest = request },
+                                                      dismiss: { [weak self] in self?.imageRequest = nil })
+            try Task.checkCancellation()
+            guard let payload, foreground, app.isProtectedDataAvailable, link.isOpen,
+                  live[ObjectIdentifier(link)]?.key == paired.key, certificate() == der,
+                  computers.contains(where: { $0.key == paired.key }) else { throw PhoneSignerFailure(.cancelled) }
+            return payload
         }
         let vault = MobileIdentityVault()
         let saved = MobileIdentityIndex(vault.cardIndex(), certificates: registeredCertificates())
@@ -430,7 +460,7 @@ final class PhoneSignerPhone {
 struct NFCDigestSigner {
     let hardwareGate: DemoHardwareGate
 
-    func sign(_ digestInfo: Data, pin: String, certificate: Data, message: String,
+    func sign(_ digestInfo: Data, pin: String, certificate: Data, can: String?, message: String,
               cardFound: @escaping @Sendable () -> Void) async throws -> Data {
         guard hardwareGate.begin() else { throw NFCSigningError.unavailable }
         defer { hardwareGate.end() }
@@ -440,10 +470,12 @@ struct NFCDigestSigner {
                 let transport = try await session.open(message: message)
                 cardFound()
                 let signature = try await Task.detached {
-                    let der = try ContactlessCertificateReader.read(using: transport)
-                    guard der == certificate else { throw CardError.cardChanged }
+                    let card = try ContactlessEID.identify(using: transport, can: can,
+                        expecting: RomanianCEIProfile.issued(certificate) ? .romania : .moldova)
+                    defer { card.session?.end() }
+                    guard card.certificate.der == certificate else { throw CardError.cardChanged }
                     let service = SigningService()
-                    service.transportFactory = { _ in transport }
+                    service.transportFactory = { _ in card.transport }
                     return try service.signDigestInfo(digestInfo, pin: pin, expectedCertificateDER: certificate)
                 }.value
                 await session.close()

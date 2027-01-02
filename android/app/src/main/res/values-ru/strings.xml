@@ -748,6 +748,8 @@ eSemnBun</string>
   <string name="eidui_photo_unavailable">Фото недоступно</string>
   <string name="eidui_name">Полное имя</string>
   <string name="eidui_personal">Личный номер (IDNP)</string>
+  <string name="ro_cnp">Личный номер (CNP)</string>
+  <string name="ro_both_saved">Фото, данные и подпись сохранены</string>
   <string name="eidui_nationality">Гражданство</string>
   <string name="eidui_state">Страна выдачи</string>
   <string name="eidui_sex">Пол</string>
@@ -895,7 +897,7 @@ eSemnBun</string>
   <string name="browser_notifications_off_body">Когда сайт в другом браузере запросит подпись, вы не увидите запрос, пока не включите уведомления eSemnBun.</string>
   <string name="browser_notifications_turn_on">Включить уведомления</string>
   <string name="ro_read_images">Считать фото и подпись</string>
-  <string name="ro_images_hint">Введите номер доступа с лицевой стороны удостоверения, чтобы считать фото и рукописную подпись. PIN-код не запрашивается.</string>
+  <string name="ro_images_hint">Введите или отсканируйте CAN на лицевой стороне CEI, чтобы прочитать фото и подпись. PIN-код не нужен.</string>
   <string name="ro_images_nfc_only">Карта не выдала фотографию и собственноручную подпись через считыватель. Считайте их в eSemnBun на телефоне, через NFC.</string>
   <string name="ro_handwriting">Рукописная подпись</string>
   <string name="ro_save_ink">Сохранить в «Свои изображения»</string>
@@ -905,10 +907,10 @@ eSemnBun</string>
   <string name="ro_remove_ink_hint">Сохранённые фото и данные останутся на устройстве.</string>
   <string name="ro_save_photo">Сохранить фото и данные</string>
   <string name="ro_photo_saved">Данные сохранены на устройстве</string>
-  <string name="ro_private">Копия хранится на этом устройстве. Для подписания по-прежнему нужны карта и её PIN-код.</string>
+  <string name="ro_private">Подпись доступна в «Своих изображениях» до извлечения карты или закрытия приложения. Сохраните её, чтобы оставить защищённую копию.</string>
   <string name="ro_saved_error">Не удалось открыть сохранённую копию.</string>
   <string name="ro_done">Готово</string>
-  <string name="ro_use_handwriting">Разместить подпись на PDF</string>
+  <string name="ro_use_handwriting">Свои изображения · Рукописная подпись</string>
   <string name="ro_position_handwriting">Расположить подпись</string>
   <string name="ro_no_handwriting">На карте нет изображения подписи.</string>
   <string name="ro_images_failed">Не удалось считать или проверить фото и подпись. Проверьте карту и её номер доступа.</string>
@@ -937,4 +939,6 @@ eSemnBun</string>
   <string name="hub_certificate_failed">Не удалось проверить сертификат аутентификации. Для NFC проверьте код CAN, для USB — карту в считывателе.</string>
   <string name="hub_failed">Вход в HUB не завершён. Проверьте связь с картой и доступ к интернету.</string>
   <string name="hub_pin_blocked">PIN аутентификации заблокирован. Обратитесь в службу регистрации населения Румынии для разблокировки.</string>
+  <string name="ro_phone_images">Запросите данные, фото и рукописную подпись с CEI. Подтвердите на телефоне.</string>
+  <string name="ro_phone_share">Считать данные, фото и рукописную подпись с CEI и отправить их на этот компьютер?</string>
 </resources>

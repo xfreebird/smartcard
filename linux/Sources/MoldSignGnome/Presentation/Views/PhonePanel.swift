@@ -143,16 +143,22 @@ final class PhonePanel {
             next.face?.reservesDetails = id != nil
             identity.display(c, id: id, selected: true)
         } else {
-            let copy = selection.flatMap { selected -> IdentityCards.Preview? in
+            let document = selection.flatMap { selected -> IdentityDocument? in
                 guard selected.action == .view else { return nil }
-                return c.identityCards.shared(on: selected.session) ?? c.identityCards.preview(selected.certificate.sha1Hex)
+                if selected.certificate.country == .romania {
+                    guard let images = c.identityCards.ceiImages, images.certificate.der == selected.certificate.der else { return nil }
+                    return images.document
+                }
+                return (c.identityCards.shared(on: selected.session) ?? c.identityCards.preview(selected.certificate.sha1Hex))?.document
             }
-            next.face?.documentExpiry = copy.map { CardDates.display($0.document.expiryDate, birth: false) }
+            next.face?.documentExpiry = document.map { CardDates.display($0.expiryDate, birth: false) }
             next.face?.reservesDetails = selection?.action != nil
-            identity.show(action: selection?.action, portrait: copy?.document.portrait,
+            identity.show(action: selection?.action, portrait: document?.portrait,
                           enabled: selection?.canOpen(c) == true, decode: identityTexture)
             if let selection, !c.isSigning, !c.bridgeSigning, c.phone.stage == nil {
-                if selection.action == .importPhone { next.hint = L10n.text(.phone_preview_hint) }
+                if selection.action == .importPhone {
+                    next.hint = L10n.text(selection.certificate.country == .romania ? .ro_phone_images : .phone_preview_hint)
+                }
                 if selection.action == nil { next.hint = L10n.text(.card_phone_no_import) }
             }
         }

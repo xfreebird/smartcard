@@ -745,6 +745,8 @@ eSemnBun</string>
   <string name="eidui_photo_unavailable">Fotografie indisponibilă</string>
   <string name="eidui_name">Numele complet</string>
   <string name="eidui_personal">Codul personal (IDNP)</string>
+  <string name="ro_cnp">Cod numeric personal (CNP)</string>
+  <string name="ro_both_saved">Fotografie, date și semnătură salvate</string>
   <string name="eidui_nationality">Cetățenia</string>
   <string name="eidui_state">Țara emitentă</string>
   <string name="eidui_sex">Sexul</string>
@@ -892,7 +894,7 @@ eSemnBun</string>
   <string name="browser_notifications_off_body">Când un site deschis în alt browser cere o semnătură, nu vei vedea cererea până nu activezi notificările eSemnBun.</string>
   <string name="browser_notifications_turn_on">Activează notificările</string>
   <string name="ro_read_images">Citește fotografia și semnătura</string>
-  <string name="ro_images_hint">Introdu numărul de acces de pe fața cărții de identitate pentru a citi fotografia și semnătura olografă. Nu se cere niciun PIN.</string>
+  <string name="ro_images_hint">Introdu sau scanează codul CAN de pe fața CEI pentru a citi fotografia și semnătura. Nu ai nevoie de PIN.</string>
   <string name="ro_images_nfc_only">Cartea nu a oferit fotografia și semnătura olografă prin cititor. Citește-le cu eSemnBun pe telefon, prin NFC.</string>
   <string name="ro_handwriting">Semnătură olografă</string>
   <string name="ro_save_ink">Salvează în Imagini personalizate</string>
@@ -902,10 +904,10 @@ eSemnBun</string>
   <string name="ro_remove_ink_hint">Fotografia și datele salvate rămân pe dispozitiv.</string>
   <string name="ro_save_photo">Salvează fotografia și datele</string>
   <string name="ro_photo_saved">Date salvate pe dispozitiv</string>
-  <string name="ro_private">Copia rămâne pe acest dispozitiv. Pentru semnare ai nevoie în continuare de carte și de PIN-ul ei.</string>
+  <string name="ro_private">Semnătura apare în Imagini personalizate până scoți cardul sau închizi aplicația. Salveaz-o pentru a păstra o copie protejată.</string>
   <string name="ro_saved_error">Nu s-a putut accesa copia salvată.</string>
   <string name="ro_done">Gata</string>
-  <string name="ro_use_handwriting">Plasează semnătura pe PDF</string>
+  <string name="ro_use_handwriting">Imagini personalizate · Semnătură olografă</string>
   <string name="ro_position_handwriting">Poziționează semnătura</string>
   <string name="ro_no_handwriting">Cartea nu conține o imagine a semnăturii.</string>
   <string name="ro_images_failed">Fotografia și semnătura nu au putut fi citite sau verificate. Verifică cartea și numărul ei de acces.</string>
@@ -934,4 +936,6 @@ eSemnBun</string>
   <string name="hub_certificate_failed">Nu am putut verifica certificatul de autentificare al CEI. Verifică numărul CAN pentru NFC sau introducerea cărții în cititor.</string>
   <string name="hub_failed">Autentificarea în HUB nu s-a încheiat. Verifică legătura cu cartea și conexiunea la internet.</string>
   <string name="hub_pin_blocked">PIN-ul de autentificare este blocat. Contactează serviciul de evidență a persoanelor pentru reactivare.</string>
+  <string name="ro_phone_images">Solicită telefonului să citească datele, fotografia și semnătura olografă de pe CEI. Confirmă pe telefon.</string>
+  <string name="ro_phone_share">Citești datele, fotografia și semnătura olografă de pe CEI și le trimiți acestui computer?</string>
 </resources>

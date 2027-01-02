@@ -161,6 +161,21 @@ private val secureDialog = DialogProperties(
 )
 
 @Composable
+internal fun ShareCeiDialog(vm: MainViewModel, computer: String, der: ByteArray, dismiss: () -> Unit, share: (ByteArray) -> Unit) {
+    val card = remember(der) { md.moldsign.core.CertificateSummary.eid(der) }
+    Dialog(onDismissRequest = dismiss, properties = secureDialog) {
+        IdentityDialogBars()
+        Surface(Modifier.fillMaxSize()) {
+            Box(Modifier.fillMaxSize().safeDrawingPadding().imePadding(), contentAlignment = Alignment.TopCenter) {
+                Column(Modifier.widthIn(max = 608.dp).fillMaxSize().padding(horizontal = 16.dp)) {
+                    ReadRomanianCard(vm, card, dismiss, computer = computer, share = share, onDone = dismiss)
+                }
+            }
+        }
+    }
+}
+
+@Composable
 private fun CardDialog(vm: MainViewModel, initialId: String?, startReading: Boolean, onDismiss: () -> Unit) {
     // Discard transient scans and PIN fields on a device lock. An ordinary
     // detour through the photo picker or Files keeps the draft intact.

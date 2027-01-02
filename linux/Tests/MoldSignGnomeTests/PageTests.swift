@@ -390,10 +390,12 @@ final class PageTests: GnomeTestCase {
 
         // Read through the reader, and keep the signature.
         let first = try openPictures()
+        XCTAssertNotNil(GTKTest.buttons(first.cast(), labelled: L10n.text(.ro_can_scan)).first)
         GTKTest.setText(try XCTUnwrap(GTKTest.widgets(first.cast(), ofType: gtk_entry_get_type()).first), "246810")
         GTKTest.click(try XCTUnwrap(GTKTest.buttons(first.cast(), labelled: L10n.text(.ro_read_images)).first))
         XCTAssertTrue(GTKTest.pump(until: { directory.ceiImages != nil }, timeout: 3))
         GTKTest.pump()
+        XCTAssertNil(c.signItems[0].stamp)
         GTKTest.click(try XCTUnwrap(GTKTest.buttons(first.cast(), labelled: L10n.text(.ro_save_ink)).first))
         XCTAssertTrue(GTKTest.pump(until: { directory.hasCei(id, .signature) }, timeout: 3))
         XCTAssertEqual(h.previewVault.saves.map(\.certID), [id + ".signature"])
@@ -403,14 +405,10 @@ final class PageTests: GnomeTestCase {
         XCTAssertNil(directory.ceiImages, "What follows has the kept copy only")
         XCTAssertNil(c.signItems[0].stamp)
 
-        // The menu entry opens the kept copy without a read, and places it on this document.
-        let kept = try openPictures()
+        // The Custom images action opens the kept copy directly in the stamp editor.
+        GTKTest.click(try XCTUnwrap(GTKTest.buttons(page, labelled: L10n.text(.ro_handwriting_from_card)).first))
         XCTAssertTrue(GTKTest.pump(until: { directory.ceiImages != nil }, timeout: 3))
         GTKTest.pump()
-        XCTAssertTrue(GTKTest.contains(kept.cast(), text: L10n.text(.ro_ink_saved)))
-        XCTAssertTrue(GTKTest.widgets(kept.cast(), ofType: gtk_editable_get_type()).isEmpty)
-        try GTKTest.captureEvidence("romanian-handwriting-kept-copy-for-a-pdf")
-        GTKTest.click(try XCTUnwrap(GTKTest.buttons(kept.cast(), labelled: L10n.text(.ro_use_handwriting)).first))
         let editor = try XCTUnwrap(GTKTest.toplevel(titled: L10n.text(.ro_position_handwriting)))
         let save = try XCTUnwrap(GTKTest.button(editor.widget, labelled: L10n.text(.stamp_save)))
         XCTAssertTrue(GTKTest.pump(until: { gtk_widget_get_sensitive(save) != 0 }, timeout: 5), "The signature is drawn on the page")

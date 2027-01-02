@@ -955,6 +955,8 @@ The owner requested Apple first, followed by Windows, Linux and CI. The experime
   - [~] RO-23e Paired login. Swift, Kotlin and C# share the optional message pair in spec/phone-signer.md. Both phones show the computer name. macOS, Windows and GNOME offer eligible sessions. Live Bluetooth and a real HUB return still need acceptance.
   - RO-23f With a CEI and a HUB account (the owner or a holder who agrees): the three things below. Keep only status, host, the shape of the address, cookie names and attributes.
   Not knowable without a CEI and a HUB account: what HUB answers after the certificate (address only, or a cookie too), whether the card gives the login key over NFC (ID Signer signs in through a phone, so likely), and whether an answer obtained by the phone serves the computer.
+- [~] RO-27 Paired CEI document signing. Both phone apps and all three current desktop apps support the [versioned extension](spec/phone-signer.md#romanian-cei-document-signing). Physical CEI and Bluetooth acceptance remains open.
+- [~] RO-28 Existing-photo CAN input, local CLI export and country-aware certificate/XML commands, CEI MCP review and one-time [paired CEI image sharing](spec/phone-signer.md#41a-romanian-cei-details-portrait-and-handwriting). Physical card and radio acceptance remains open.
 - [ ] RO-24 Later: website sign-in from the person's own browser, as ID Signer does it (a CryptoTokenKit token, a CNG key storage provider installed by the MSI, a PKCS#11 module; [docs/18](docs/18-romanian-cei.md#how-id-signer-reaches-browsers-and-the-phone)). Deferred by the owner on 2027-01-01. The Microsoft Store edition would need the MSI listed in the Store, as ID Signer's is: an MSIX cannot install a provider.
 
 ### Cross-cutting security (P0: must ship before any public build)
@@ -3627,3 +3629,40 @@ Screens follow [spec/token-pin-change.md](spec/token-pin-change.md) "App screens
 
 - The paired approval uses the same dialog sizing, scrolling and fixed actions as the Android PIN sheet. The UI test shows the saved computer name and fixed host, requires a six-digit CAN before NFC identification, and cancels before any card command. The Android CEI report check requires this test. The new-card and HUB screens observe the signing method and resolve error text in the current language.
 - After the rebase the iPhone simulator passed 610 core and 235 app tests, with nine core tests skipped. On macOS the core passed 655 with eight skipped. The paired HUB case also passed in the standalone Swift rerun. These runs use fictional credentials.
+
+### 2027-01-02 — RO-24, CEI details and custom stamp images
+
+- iPhone uses Android’s editable CAN field with the camera inside it. Read and saved views group actions below the portrait, handwriting and expandable details. A single menu offers separate removals with confirmation. The CEI sheet no longer places a signature on the PDF.
+- macOS reuses the Moldovan document view, including copy controls, photo export and privacy handling. Windows places the portrait beside the signature, with expandable details and one saved-copy menu. GNOME offers photo import beside camera scanning even without a camera. Android combines the saved status and keeps the save actions together. Romanian documents use the CNP label.
+- macOS, Windows and GNOME reuse their local card camera and image import paths for the six-digit CAN. A unique result fills the editable field. Reading still takes an explicit action. The existing Moldovan TD1 checks remain independent.
+- A live CEI signature is available under Custom images for that certificate without a save. Card removal, a lock or the end of the app session clears the open image. An explicit save keeps the protected copy for reopening. The editor continues to bind the appearance to the signing certificate and a single PDF.
+- Verified with fictional cards and synthetic input. macOS Vision and Fedora Tesseract both read a printed CAN with a leading zero. The selected Apple tests passed (43), as did Android (28), GNOME (27) and Windows core (56). The Windows app built in the test VM. Physical CEI and camera acceptance remain open.
+
+### 2027-01-02 — RO-25, review of CEI entry and saved copies
+
+- Captured the entry screen, read result and saved state on all five platforms with fictional identities. Corrected a clipped Windows read label and the overly tall Windows preview after inspecting the first captures.
+- In the iPhone simulator, opened the management menu by accessibility identifier and selected the signature action. Both removal choices were visible and signature deletion prompted for confirmation. No deletion was performed.
+- Android passed 41 selected tests, GNOME passed 25 and Windows passed 56 core tests. Both Apple apps built in Debug and the Windows app built without warnings. Localization exports match the catalog. Physical card and live camera tests remain open.
+
+### 2027-01-02 — RO-26, photo import and PIN alignment
+
+- Removed the manual lock buttons in the Apple CEI sheets. Automatic privacy and card-session cleanup remain in place.
+- The iPhone CAN field and signing prompt offer the camera or one selected photo. New-card photo import also recognizes a Romanian CAN while keeping the Moldovan row checks for an assigned MD card. Photos supply access data only. The portrait and handwriting still come from the card.
+- The native secure field follows the measured width of the PIN boxes. A Mac demo with simulated input verified the editor stayed inside the row with six, seven and twelve boxes. No signing request was sent.
+- All 23 Apple identity scanner tests passed. In the iPhone simulator a synthetic photo produced the editable value 012345 without starting a chip read. The camera and physical CEI still need device testing.
+
+### 2027-01-02 — RO-27, paired Romanian CEI signing
+
+- macOS, WinUI and GNOME use the CEI announced by an iPhone or Android phone for desktop PDFs, plain XAdES and reviewed MCP PDFs. No timestamp or Moldovan chain is added.
+- Both phones use the selected USB reader or NFC card. The CAN and signing PIN stay on the phone. Verify the certificate before PIN use and the ECDSA result at both ends. CEI batch approval covers the exact ordered list and expires at completion.
+- Older computers receive no CEI identity. Moldovan cards, tokens and the separate HUB request retain their existing routes. The MoldSign browser bridge excludes CEI. CLI remains local and the Windows 7 legacy app does not advertise CEI support.
+- Covered with simulated cards and in-memory encrypted links. Still to check with real hardware are phone NFC and USB, Bluetooth across each platform pair, saved PIN reuse and interruption during signing.
+- Verification on 2027-01-02 passed 87 Swift tests on macOS, 58 Swift core and 25 GNOME tests on Fedora, 108 Android app and 72 Android core tests, 123 current Windows core tests and 71 legacy regression tests. Both Apple Debug builds and Android Debug passed. WinUI x64 built in the Windows VM with an empty test PKCS#12 for the unrelated bridge resource.
+
+### 2027-01-02 — RO-28, CEI identity reads and approval
+
+- The Android CAN field accepts an existing photo alongside the camera, matching the other apps. The owner reviews the recognized number.
+- The current desktop CLIs accept a hidden CAN or one line of standard input for `card`, with separate new-file outputs for the original portrait and handwriting. `cert` and plain `xades` follow the reader's country profile.
+- Desktop MCP review uses the selected certificate and CEI signing rules. A four-digit authentication PIN cannot authorize a signature.
+- iPhone and Android can share fresh CEI chip data with Mac, GNOME and WinUI over the paired link after separate approval. Simulated checks cover the selected certificate, chip integrity and image transfer. Real CEI generation, reader access and Bluetooth timing remain unverified.
+- Verification passed on simulated cards and links. macOS ran 125 Swift and 23 screen tests, Fedora ran 82 Swift and 33 GNOME tests, Android ran 115 app and 73 core tests. Windows ran 127 targeted tests under a standard user. A folder-permission assertion fails in the elevated SSH session. WinUI x64 built with an empty test PKCS#12 for the unrelated bridge resource. Both Apple apps and Android built in Debug. macOS and Linux CLI checks rejected malformed input and conflicting export paths before reader access.

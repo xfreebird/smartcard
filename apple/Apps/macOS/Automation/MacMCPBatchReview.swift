@@ -26,7 +26,7 @@ struct MCPBatchReview: View {
             }
             Divider()
             PDFStampEditor(reviewData: document.bytes, filename: document.filename, initial: draft.placement,
-                           holder: identity.holder, stampEnabled: draft.enabled) { ready, stamp in
+                           holder: identity.holder, stampEnabled: draft.enabled, country: identity.country) { ready, stamp in
                 selection.update(index: index, ready: ready, stamp: stamp)
             }
             .id(index)

@@ -109,7 +109,7 @@ struct MobileIdentityHome: View {
         .sheet(item: $details) {
             MobileSettingsSheet(destination: .identity, identitySource: $0.source)
         }
-        .sheet(isPresented: $showingCEI) { RomanianImagesSheet(item: model.signItems.first, automaticUnlock: true) }
+        .sheet(isPresented: $showingCEI) { RomanianImagesSheet(automaticUnlock: true) }
         .onAppear { visible = true }
         .onDisappear { visible = false; switcherFace = nil; preview.cancel() }
         .onChange(of: eligible) { _, ready in if !ready { preview.cancel() } }

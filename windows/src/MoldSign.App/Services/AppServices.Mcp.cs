@@ -83,7 +83,7 @@ public sealed partial class AppServices
             }
             // The review draws the stamp as the card that signs will: a Romanian identity card has its own look.
             return new McpReviewRequest(pdfs[index], document.FileName, job.Client.Name, certificate.SigningLabel,
-                document.Hash, certificateHash, phone, stamp, Romanian: phone is null && certificate.IsRomanianCEI);
+                document.Hash, certificateHash, phone, stamp, Romanian: certificate.IsRomanianCEI);
         }).ToArray();
         var window = App.Current.EnsureMainWindow(activate: true);
         using var presentation = WindowHelpers.PresentConsent(window, aboveBrowser: true);

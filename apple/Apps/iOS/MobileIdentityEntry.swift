@@ -116,7 +116,7 @@ struct MobileIdentityEntry: View {
             candidate = nil
             if model.romanianImages != nil { dismiss() }
         }) {
-            RomanianImagesSheet(item: nil, registration: true, scannedNumber: candidate)
+            RomanianImagesSheet(registration: true, scannedNumber: candidate)
         }
         .fullScreenCover(isPresented: $camera, onDismiss: {
             if candidate != nil && newCard { reviewingCAN = true }
@@ -131,13 +131,26 @@ struct MobileIdentityEntry: View {
         .task(id: photo) {
             guard let photo else { return }
             do {
-                let imported = try await photo.loadTransferable(type: PrintedRows.self)
-                try Task.checkCancellation()
-                guard self.photo == photo, let imported else { throw IdentityDocumentScan.Failure.unreadableRows }
-                review(imported.fields)
+                if newCard {
+                    let imported = try await photo.loadTransferable(type: NewCardPhoto.self)
+                    guard !Task.isCancelled, self.photo == photo else { return }
+                    guard newCard else { self.photo = nil; return }
+                    if let code = imported?.can {
+                        message = nil
+                        candidate = code
+                        reviewingCAN = true
+                    } else if let fields = imported?.fields {
+                        review(fields)
+                    } else { throw IdentityDocumentScan.Failure.unreadableRows }
+                } else {
+                    let imported = try await photo.loadTransferable(type: PrintedRows.self)
+                    try Task.checkCancellation()
+                    guard self.photo == photo, let imported else { throw IdentityDocumentScan.Failure.unreadableRows }
+                    review(imported.fields)
+                }
             } catch {
                 guard !Task.isCancelled, self.photo == photo else { return }
-                message = .identity_scan_failed
+                message = newCard ? .identity_scan_either : .identity_scan_failed
             }
             self.photo = nil
         }
@@ -146,7 +159,7 @@ struct MobileIdentityEntry: View {
             do { try await Task.sleep(for: .seconds(15)) } catch { return }
             guard self.photo == photo else { return }
             self.photo = nil
-            message = .identity_scan_failed
+            message = newCard ? .identity_scan_either : .identity_scan_failed
         }
         .toolbar {
             ToolbarItemGroup(placement: .keyboard) {
@@ -303,6 +316,17 @@ struct MobileIdentityEntry: View {
 
 /// The system owns the temporary file. Consume it inside the transfer callback with the
 /// shared reader's byte and pixel limits. Only the validated fields leave this scope.
+private struct NewCardPhoto: Transferable {
+    let fields: IdentityDocumentScan.Fields?
+    let can: String?
+    static var transferRepresentation: some TransferRepresentation {
+        FileRepresentation(importedContentType: .image) { item in
+            let input = try await IdentityDocumentScan.scanNewCardPhoto(item.file)
+            return NewCardPhoto(fields: input.fields, can: input.can)
+        }
+    }
+}
+
 private struct PrintedRows: Transferable {
     let fields: IdentityDocumentScan.Fields
     static var transferRepresentation: some TransferRepresentation {

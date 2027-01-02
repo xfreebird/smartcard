@@ -16,9 +16,6 @@ struct PinEntryView: View {
     @State private var remember: Bool
     @State private var documentsExpanded = false
     @State private var shown = false
-    #if os(iOS)
-    @State private var scanningNumber = false
-    #endif
     @FocusState private var numberFocused: Bool
     init(request: PinRequest, initialPIN: String? = nil,
          onSubmit: @escaping (String, Bool, String?) -> Void, onCancel: @escaping () -> Void) {
@@ -87,12 +84,6 @@ struct PinEntryView: View {
                 .background(.bar)
         }
         .onAppear { focusFirstField() }
-        .fullScreenCover(isPresented: $scanningNumber) {
-            RomanianCANCamera { code, _ in
-                scanningNumber = false
-                if RomanianCEIProfile.acceptsCAN(code) { number = code; focused = true } else { numberFocused = true }
-            }
-        }
         #endif
     }
 
@@ -285,12 +276,13 @@ struct PinEntryView: View {
                 .contentShape(Rectangle())
                 .onTapGesture { numberFocused = true }
                 #if os(iOS)
-                Button { numberFocused = false; focused = false; scanningNumber = true } label: {
-                    Image(systemName: "camera").frame(width: 44, height: 44)
+                CANSourceMenu(identifier: "pin.accessNumber.scan", value: number, prepare: {
+                    numberFocused = false
+                    focused = false
+                }) { code in
+                    if let code { number = code; focused = true }
+                    else { numberFocused = true }
                 }
-                .nativeButtonStyle(.automatic)
-                .accessibilityLabel(L10n.text(.ro_can_scan))
-                .accessibilityIdentifier("pin.accessNumber.scan")
                 #endif
                 Spacer(minLength: 0)
             }
@@ -301,8 +293,24 @@ struct PinEntryView: View {
     }
 
     private var cardPIN: some View {
-        ZStack {
-            // Native secure input remains accessible and tappable; the boxes render its masked value.
+        let count = request.boxes(typed: pin.count)
+        return HStack(spacing: 6) {
+            ForEach(0..<count, id: \.self) { i in
+                RoundedRectangle(cornerRadius: 6)
+                    .strokeBorder(cardFormatError ? Theme.danger : i == pin.count && focused ? Theme.brand : .secondary.opacity(0.4), lineWidth: 1.5)
+                    .frame(maxWidth: 40, minHeight: 48, maxHeight: 48)
+                    .overlay {
+                        if i < pin.count {
+                            if shown { Text(verbatim: String(Array(pin)[i])).font(.title3.monospacedDigit()).accessibilityHidden(true) }
+                            else { Circle().frame(width: 8, height: 8) }
+                        }
+                    }
+            }
+        }
+        .allowsHitTesting(false)
+        .background {
+            // The native editor must follow the rendered row as the CEI grows from six to
+            // twelve slots. An independent frame leaves an editable margin on macOS.
             SecureField(L10n.text(.ui_), text: $pin)
                 .focused($focused)
                 #if os(iOS)
@@ -315,29 +323,16 @@ struct PinEntryView: View {
                 .focusEffectDisabled()
                 .foregroundStyle(.clear)
                 .tint(.clear)
-                .frame(maxWidth: 376, minHeight: 48, maxHeight: 48)
+                .padding(.horizontal, 6)
+                .frame(maxWidth: .infinity, maxHeight: .infinity)
                 .accessibilityLabel(L10n.text(request.country == .romania ? .ro_pin_title : .ui_qscd_pin))
                 .accessibilityHint(L10n.text(request.country == .romania ? .ro_pin_format : .card_pin_format))
                 .accessibilityIdentifier("pin.input")
                 .onSubmit { submit() }
-            HStack(spacing: 6) {
-                ForEach(0..<request.boxes(typed: pin.count), id: \.self) { i in
-                    RoundedRectangle(cornerRadius: 6)
-                        .strokeBorder(cardFormatError ? Theme.danger : i == pin.count && focused ? Theme.brand : .secondary.opacity(0.4), lineWidth: 1.5)
-                        .frame(maxWidth: 40, minHeight: 48, maxHeight: 48)
-                        .overlay {
-                            if i < pin.count {
-                                if shown { Text(verbatim: String(Array(pin)[i])).font(.title3.monospacedDigit()).accessibilityHidden(true) }
-                                else { Circle().frame(width: 8, height: 8) }
-                            }
-                        }
-                }
-            }
-            .frame(maxWidth: request.boxes(typed: pin.count) == 6 ? 280 : 376)
-            .allowsHitTesting(false)
         }
         .contentShape(Rectangle())
         .onTapGesture { focused = true }
+        .frame(maxWidth: 376)
     }
 
     private var actions: some View {

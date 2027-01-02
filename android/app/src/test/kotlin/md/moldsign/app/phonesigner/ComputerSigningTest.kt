@@ -25,6 +25,11 @@ import md.moldsign.core.CertificateSummary
 import md.moldsign.core.ConsentResult
 import md.moldsign.core.DigestInfo
 import md.moldsign.core.TestEidCard
+import md.moldsign.core.TestCeiCard
+import md.moldsign.core.CardSigningService
+import md.moldsign.core.TransportProvider
+import md.moldsign.core.ReaderState
+import kotlinx.coroutines.flow.MutableStateFlow
 import md.moldsign.core.XadesDigest
 import md.moldsign.core.phonesigner.PhoneSigner
 import md.moldsign.core.phonesigner.PhoneSignerDigestPolicy
@@ -127,7 +132,8 @@ class ComputerSigningTest {
             if (prompt == null) { Thread.sleep(5); continue }
             prompts += prompt.request
             if (remember) assertTrue(prompt.rememberAvailable)
-            prompt.answer(if (pin == null) ConsentResult.Cancelled else ConsentResult.Pin(pin.toCharArray()), rememberPin = remember)
+            prompt.answer(if (pin == null) ConsentResult.Cancelled else ConsentResult.Pin(pin.toCharArray()), rememberPin = remember,
+                number = if (prompt.request.asksAccessNumber) TestCeiCard.ACCESS_NUMBER else null)
             return@Thread
         }
     }.apply { start() }
@@ -461,6 +467,175 @@ class ComputerSigningTest {
     }
 
     // MARK: From the link to the card and back
+
+    private fun ceiRequest(origin: String? = null): PhoneSignerSignRequest {
+        val prefix = "3041300D060960864801650304020205000430".chunked(2).map { it.toInt(16).toByte() }.toByteArray()
+        return PhoneSignerSignRequest("cei", "documents", 0, listOf("contract.pdf"), origin,
+            PhoneSignerDigestPolicy.certificateHash(TestCeiCard.certificate), prefix + ByteArray(48) { it.toByte() })
+    }
+
+    @Test fun pairedCeiInReaderChecksTheProfileBeforeAskingForAPin() {
+        val cei = TestCeiCard()
+        val service = CardSigningService(TransportProvider { cei.local() }, MutableStateFlow(ReaderState.CardPresent("test")))
+        val host = ComputerSigning(broker, nfc, service, whileBusy = { it() }, isBusy = { false })
+        host.idle = { true }
+        host.card = { ComputerSigningCard(CertificateSummary.eid(TestCeiCard.certificate), "test") }
+        for (invalid in listOf(ceiRequest("https://example.org"), request("rsa", card = TestCeiCard.certificate))) {
+            assertEquals(PhoneSignerFailureCode.InvalidRequest, code(sign(invalid, with = host).first))
+        }
+        assertTrue(prompts.isEmpty())
+        assertEquals(0, cei.attempts)
+        val ask = ceiRequest()
+        val signature = sign(ask, TestCeiCard.PIN, with = host).first.getOrThrow()
+        assertTrue(PhoneSignerDigestPolicy.verify(signature, ask.digestInfo, TestCeiCard.certificate))
+        assertFalse(prompts.single().asksAccessNumber)
+        assertEquals(1, cei.signatures)
+    }
+
+    @Test fun pairedCeiRemembersTheAccessNumberAndDropsItOnRejectionBeforeVerify() {
+        val der = TestCeiCard.certificate
+        val book = object : md.moldsign.app.nfc.AccessNumberBook {
+            var saved: String? = null
+            override fun number(certificate: ByteArray): String? {
+                assertArrayEquals(der, certificate)
+                return saved
+            }
+            override fun accepted(number: String, certificate: CertificateSummary) {
+                assertArrayEquals(der, certificate.der)
+                saved = number
+            }
+            override fun rejected(certificate: ByteArray) {
+                assertArrayEquals(der, certificate)
+                saved = null
+            }
+        }
+        val host = ComputerSigning(broker, nfc, reader, whileBusy = { it() }, isBusy = { false }, numbers = book)
+        host.idle = { true }
+        host.card = { ComputerSigningCard(CertificateSummary.eid(der), null) }
+        nfc.resumed(activity)
+        fun tap(index: Int, names: List<String> = listOf("a.pdf", "b.pdf")): Pair<TestCeiCard, Result<ByteArray>> {
+            val cei = TestCeiCard(contactless = true)
+            val tag = FakeTag("cei", FakeIsoDep { cei.transmit(it) })
+            radio.cardOnEnable = tag
+            radio.representOnIgnore = tag
+            val ask = PhoneSignerSignRequest("doc$index", "batch", index, names, null,
+                PhoneSignerDigestPolicy.certificateHash(der), ceiRequest().digestInfo)
+            return cei to sign(ask, TestCeiCard.PIN, with = host).first
+        }
+        tap(0).second.getOrThrow()
+        assertEquals(TestCeiCard.ACCESS_NUMBER, book.saved)
+        tap(1).second.getOrThrow()
+        assertTrue(prompts.single().asksAccessNumber)
+        // A completed batch and a changed list both require new approval.
+        tap(0).second.getOrThrow()
+        tap(1, listOf("a.pdf", "different.pdf")).second.getOrThrow()
+        assertEquals(listOf(true, false, false), prompts.map { it.asksAccessNumber })
+        book.saved = "999999"
+        val (rejected, failure) = tap(0)
+        assertTrue(failure.exceptionOrNull() is md.moldsign.core.RomanianCeiError.AccessNumberRejected)
+        assertEquals(0, rejected.attempts)
+        assertEquals(0, rejected.signatures)
+        assertNull(book.saved)
+    }
+
+    @Test fun pairedImagesNeedSeparateApprovalAndNoSigningPin() {
+        val cei = TestCeiCard(contactless = true)
+        val der = TestCeiCard.certificate
+        signing.card = { ComputerSigningCard(CertificateSummary.eid(der), null) }
+        val store = PhoneSignerKeyStore(File(app.noBackupFilesDir, "cei-test").apply { deleteRecursively() }, TestSeal())
+        val office = TestComputer("Birou")
+        val identity = requireNotNull(store.identity())
+        store.save(listOf(office.peer()))
+        var link: FakeRadio? = null
+        val phone = PhoneSignerPhone(store, scope, { "Pixel" }, { availability, accepted -> FakeRadio(availability, accepted).also { link = it } })
+        phone.certificate = { der }
+        phone.sign = signing::sign
+        phone.setForeground(true)
+        val payload = requireNotNull(md.moldsign.core.RomanianCEI.readImages(
+            cei, "012345", CertificateSummary.eid(der), forPhone = true).phonePayload)
+        val exchange = scope.async {
+            val wire = link!!.connect()
+            val handshake = office.handshake(identity.publicKey)
+            wire.send(handshake.offer)
+            val side = ComputerSide(wire, handshake.finish(wire.receive()))
+            side.send(PhoneSignerMessage.Hello("Other", PhoneSigner.PROTOCOL_VERSION, ceiSigning = 1))
+            assertTrue((side.next() as PhoneSignerMessage.Identity).supportsPreview)
+            val hash = PhoneSignerDigestPolicy.certificateHash(der)
+            side.send(PhoneSignerMessage.PreviewRequest("first", hash))
+            assertTrue(side.answer() is PhoneSignerMessage.Failure)
+            side.send(PhoneSignerMessage.PreviewRequest("second", hash))
+            val bytes = java.io.ByteArrayOutputStream()
+            while (bytes.size() < payload.size) {
+                val part = side.next() as PhoneSignerMessage.PreviewChunk
+                assertEquals(hash, part.certificateSHA256)
+                assertEquals(bytes.size(), part.offset)
+                assertEquals(payload.size, part.total)
+                bytes.write(part.chunk)
+            }
+            bytes.toByteArray()
+        }
+        awaitMain { phone.preview.value != null }
+        val first = requireNotNull(phone.preview.value)
+        assertTrue(first.cei)
+        assertEquals("Birou", first.computer)
+        phone.cancelPreview(first)
+        awaitMain { phone.preview.value != null && phone.preview.value !== first }
+        requireNotNull(phone.preview.value).images.complete(payload)
+        awaitMain { exchange.isCompleted }
+        assertArrayEquals(payload, exchange.getCompleted())
+        assertEquals(0, cei.attempts)
+        assertTrue(prompts.isEmpty())
+        phone.setForeground(false)
+    }
+
+    @Test fun pairedCeiOverNfcNeedsACapableComputerAndKeepsTheAccessNumberLocal() {
+        val cei = TestCeiCard(contactless = true)
+        val der = TestCeiCard.certificate
+        signing.card = { ComputerSigningCard(CertificateSummary.eid(der), null) }
+        val store = PhoneSignerKeyStore(File(app.noBackupFilesDir, "cei-test").apply { deleteRecursively() }, TestSeal())
+        val office = TestComputer("Birou")
+        val identity = requireNotNull(store.identity())
+        store.save(listOf(office.peer()))
+        var link: FakeRadio? = null
+        val phone = PhoneSignerPhone(store, scope, { "Pixel" }, { availability, accepted -> FakeRadio(availability, accepted).also { link = it } })
+        phone.certificate = { der }
+        phone.sign = signing::sign
+        phone.setForeground(true)
+        nfc.resumed(activity)
+        radio.cardOnEnable = FakeTag("cei", FakeIsoDep { cei.transmit(it) })
+        val ask = ceiRequest()
+        for (version in listOf(null, 1)) {
+            val exchange = scope.async {
+                val wire = link!!.connect()
+                val handshake = office.handshake(identity.publicKey)
+                wire.send(handshake.offer)
+                val side = ComputerSide(wire, handshake.finish(wire.receive()))
+                side.send(PhoneSignerMessage.Hello("Birou", PhoneSigner.PROTOCOL_VERSION, ceiSigning = version))
+                val announced = side.next() as PhoneSignerMessage.Identity
+                side.send(PhoneSignerMessage.Sign(ask))
+                announced to side.answer(mutableListOf())
+            }
+            answer(exchange, TestCeiCard.PIN)
+            awaitMain { exchange.isCompleted }
+            val (announced, result) = exchange.getCompleted()
+            if (version == null) {
+                assertNull(announced.certificate)
+                assertTrue(result is PhoneSignerMessage.Failure)
+                assertTrue(prompts.isEmpty())
+                assertEquals(0, cei.attempts)
+                phone.setForeground(false)
+                phone.setForeground(true)
+            } else {
+                assertArrayEquals(der, announced.certificate)
+                assertTrue(announced.supportsPreview)
+                val signed = result as PhoneSignerMessage.Signature
+                assertTrue(PhoneSignerDigestPolicy.verify(signed.signature, ask.digestInfo, der))
+                assertTrue(prompts.single().asksAccessNumber)
+                assertEquals(1, cei.signatures)
+            }
+        }
+        phone.setForeground(false)
+    }
 
     @Test fun aComputersRequestTravelsFromTheLinkToTheCardAndBack() {
         val store = PhoneSignerKeyStore(File(app.noBackupFilesDir, "phone-signer-e2e").apply { deleteRecursively() }, TestSeal())

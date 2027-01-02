@@ -198,7 +198,12 @@ public sealed class PhoneSignerComputerSession
                                                                      byte[] phoneKey, string computerName,
                                                                      PhoneSignerTimeouts timeouts)
     {
-        await link.SendAsync(channel.Seal(new PhoneSignerMessage.Hello(computerName, PhoneSignerContract.ProtocolVersion)))
+#if LEGACY
+        int? ceiSigning = null;
+#else
+        const int ceiSigning = 1;
+#endif
+        await link.SendAsync(channel.Seal(new PhoneSignerMessage.Hello(computerName, PhoneSignerContract.ProtocolVersion, ceiSigning)))
             .ConfigureAwait(false);
         switch (channel.Open(await link.ReceiveAsync().ConfigureAwait(false)))
         {
@@ -249,6 +254,9 @@ public sealed class PhoneSignerComputerSession
     {
         // A request that cannot be encoded must fail here, not take the link down when it is sent.
         if (!request.IsWellFormed || Convert.ToHexStringLower(SHA256.HashData(certificateDer)) != request.CertificateSha256
+#if !LEGACY
+            || RomanianCEIProfile.Issued(certificateDer) != PhoneSignerDigestPolicy.IsCeiRequest(request.DigestInfo)
+#endif
             || !Encodes(request))
             throw new PhoneSignerException(PhoneSignerFailureCode.InvalidRequest);
         cancellation.ThrowIfCancellationRequested();
@@ -259,8 +267,10 @@ public sealed class PhoneSignerComputerSession
             if (_pending is not null || _preview is not null || _hub is not null) throw new PhoneSignerException(PhoneSignerFailureCode.Busy);
 #if LEGACY
             if (!_announced.AsSpan().SequenceEqual(certificateDer))
-                throw new PhoneSignerException(PhoneSignerFailureCode.CardChanged);
+#else
+            if (PhoneSignerDigestPolicy.IsCeiRequest(request.DigestInfo) && !_announced.AsSpan().SequenceEqual(certificateDer))
 #endif
+                throw new PhoneSignerException(PhoneSignerFailureCode.CardChanged);
             _pending = pending;
 #if LEGACY
             // A concurrent identity change must enqueue its cancellation after this request.
@@ -384,10 +394,14 @@ public sealed class PhoneSignerComputerSession
         lock (_lock)
         {
             if (_preview is not { } current || current.Id != chunk.Id) return;
+            var limit = PhoneSignerContract.MaxPreviewBytes;
+#if !LEGACY
+            if (_announced is { } der && RomanianCEIProfile.Issued(der)) limit = RomanianCEIImages.TransferLimit;
+#endif
             // The total is bounded before anything is allocated for it.
             PhoneSignerFailureCode? refusal =
                 chunk.CertificateSha256 != current.Hash ? PhoneSignerFailureCode.CardChanged
-                : chunk.Total is < 1 or > PhoneSignerContract.MaxPreviewBytes
+                : chunk.Total < 1 || chunk.Total > limit
                   || (current.Bytes is { } started && started.Length != chunk.Total)
                   || chunk.Offset != current.Received || chunk.Offset >= chunk.Total
                   || chunk.Bytes.Length != Math.Min(PhoneSignerContract.PreviewChunkBytes, chunk.Total - chunk.Offset)

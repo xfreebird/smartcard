@@ -408,6 +408,13 @@ final class AppController {
     }
 
     private func directoryChanged() {
+        if !isSigning {
+            for index in signItems.indices where signItems[index].handwritingCard != nil {
+                guard signItems[index].handwritingCard != identityCards.ceiImages?.certificate.sha1Hex.lowercased() else { continue }
+                signItems[index].stamp = nil
+                signItems[index].handwritingCard = nil
+            }
+        }
         if let id = preview?.account, !identityCards.index.cards.contains(where: { $0.id == id }) {
             preview = nil
         }
@@ -812,6 +819,8 @@ final class AppController {
             // Moved or resized in the editor: it is still the same card's signature.
             owner = (card ?? signItems[index].handwritingCard)?.lowercased()
             guard signItems[index].format == .padesT, let owner,
+                  let images = identityCards.ceiImages, images.handwriting != nil,
+                  images.certificate.der == signingCertificate?.der,
                   signingCertificate.map({ $0.sha1Hex.lowercased() == owner && $0.country == .romania }) == true else { return }
         }
         signItems[index].stamp = stamp
@@ -2402,6 +2411,7 @@ final class AppController {
         guard let session = phone.liveSession, let certificate = phone.certificate else {
             throw PhoneSignerFailure(.connectionLost)
         }
+        guard certificate.country == .moldova else { return nil }
         let card = MoldSignServer.RemoteCard(phone: session, certificate: certificate) { [weak self] stage in
             onMain { self?.phone.report(stage) }
         }

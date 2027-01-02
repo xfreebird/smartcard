@@ -600,12 +600,28 @@ class RomanianCEITest {
 
     // ------------------------------------------------------------------ photo, handwritten signature, stamp
 
+    @Test fun pairedReadSharesOnlyTheBoundChipFiles() {
+        val card = TestCeiCard(contactless = true)
+        val expected = CertificateSummary.eid(TestCeiCard.certificate)
+        val images = RomanianCEI.readImages(card, "012345", expected, forPhone = true)
+        val transfer = java.nio.ByteBuffer.wrap(requireNotNull(images.phonePayload))
+        fun take(size: Int) = ByteArray(size).also { transfer.get(it) }
+        assertArrayEquals("CEI1".toByteArray(), take(4))
+        assertArrayEquals(java.security.MessageDigest.getInstance("SHA-256").digest(TestCeiCard.certificate), take(32))
+        for (name in listOf("sod", "dg1", "dg2", "dg7")) {
+            assertArrayEquals(bytes(name), take(transfer.int))
+        }
+        assertEquals(0, transfer.remaining())
+        assertEquals(0, card.attempts)
+    }
+
     @Test fun imagesAndTheHandwrittenSignatureOverBothTransports() {
         for (contact in listOf(true, false)) {
             val card = TestCeiCard(contactless = !contact)
             val transport: ApduTransport = if (contact) card.local() else card
             val expected = if (contact) service(Tsa()) { card.local() }.certificates("test").single() else null
             val images = RomanianCEI.readImages(transport, "012345", expected)
+            assertNull(images.phonePayload)
             assertTrue(images.certificate.isRomanianCEI)
             val details = RomanianImages.restore(images.certificate, images.savedDetails(), null)
             assertNull(details.handwriting)

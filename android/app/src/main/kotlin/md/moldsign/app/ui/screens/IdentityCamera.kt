@@ -47,7 +47,7 @@ private fun Text.identityScan(): IdentityScan? {
 }
 
 /** Process only the item returned by the platform picker. Never grant library-wide access. */
-internal suspend fun scanIdentityPhoto(context: Context, uri: Uri): IdentityScan? =
+internal suspend fun scanIdentityPhoto(context: Context, uri: Uri): List<String>? =
     withContext(Dispatchers.IO) {
         if (uri.scheme != "content") return@withContext null
         // Inspect and decode exactly the same bytes. A provider can change what it
@@ -85,7 +85,7 @@ internal suspend fun scanIdentityPhoto(context: Context, uri: Uri): IdentityScan
         TextRecognition.getClient(TextRecognizerOptions.DEFAULT_OPTIONS).use { recognizer ->
             suspendCancellableCoroutine { continuation ->
                 recognizer.process(InputImage.fromBitmap(bitmap, degrees)).addOnCompleteListener { task ->
-                    continuation.resume(if (task.isSuccessful) task.result.identityScan() else null)
+                    continuation.resume(if (task.isSuccessful) task.result.textBlocks.flatMap { block -> block.lines.map { it.text } } else null)
                 }
             }
         }

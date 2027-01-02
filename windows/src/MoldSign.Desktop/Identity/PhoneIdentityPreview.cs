@@ -32,6 +32,9 @@ public sealed class PhoneIdentityPreview
     public event Action? Changed;
 
     public Card? Selected { get; private set; }
+#if !LEGACY
+    public RomanianCEIImages? Romanian { get; private set; }
+#endif
     public IdentityDocument? Document { get; private set; }
     /// <summary>Where <see cref="Document"/> came from.</summary>
     public Origin? Source { get; private set; }
@@ -58,6 +61,9 @@ public sealed class PhoneIdentityPreview
 
     private void Reset()
     {
+#if !LEGACY
+        Romanian = null;
+#endif
         Document = null;
         Source = null;
         ShouldAutoUnlock = false;
@@ -98,6 +104,18 @@ public sealed class PhoneIdentityPreview
             request.Token.ThrowIfCancellationRequested();
             if (!ReferenceEquals(selected, Selected)) throw new OperationCanceledException();
             var der = selected.Certificate.Der;
+#if !LEGACY
+            if (selected.Certificate.IsRomanianCEI && source == Origin.Phone)
+            {
+                var images = RomanianCEIImages.FromPhone(bytes, selected.Certificate);
+                request.Token.ThrowIfCancellationRequested();
+                if (!ReferenceEquals(selected, Selected)) throw new OperationCanceledException();
+                Romanian = images;
+                Document = images.Document;
+                Source = source;
+                return;
+            }
+#endif
             var copy = IdentityDocument.FromSavedPreview(bytes, der);
             // The certificate digest inside a peer's copy cannot by itself establish that it belongs to the holder.
             if (source == Origin.SavedCopy ? !SavedCards.MatchesLocalHolder(copy, der) : !copy.MatchesSigningCertificate(der))

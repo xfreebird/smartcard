@@ -123,6 +123,50 @@ final class IdentityDocumentTests: XCTestCase {
         return peer
     }
 
+    func testPairedCEIImagesRequireTheAnnouncedCardAndIntactChipFiles() async throws {
+        let signer = try ROSigningFixture()
+        let der = signer.certificate
+        let peer = try imagePeer(files: romanianImageFiles(signer), signer: signer, contact: false)
+        let images = try RomanianCEIImages.read(on: peer, access: .nfc, can: "246810",
+                                                expectedCertificate: der, forPhone: true)
+        let payload = try XCTUnwrap(images.phonePayload)
+        let phoneKey = PhoneSignerIdentityKey(), computerKey = PhoneSignerIdentityKey()
+        let host = PhoneSignerPhoneHost(phoneName: "Phone", certificate: { der }, sign: { _, _, _ in
+            XCTFail("An image request must never sign")
+            throw RomanianCEIError.invalidResponse
+        }, sharePreview: { cert, computer in
+            XCTAssertEqual(cert, der)
+            XCTAssertEqual(computer.key, computerKey.publicKey)
+            return payload
+        })
+        guard case .identity(nil, _, _, _, _) = await host.identity(der) else {
+            return XCTFail("Older computers should not be offered a CEI")
+        }
+        let (computerLink, phoneLink) = LoopbackLink.pair()
+        let serving = Task {
+            try await PhoneSignerPhoneSession.serve(link: phoneLink, identity: phoneKey,
+                computers: [PhoneSignerPeer(key: computerKey.publicKey, name: "Computer")], host: host)
+        }
+        let session = try await PhoneSignerComputerSession.open(link: computerLink, identity: computerKey,
+            phone: PhoneSignerPeer(key: phoneKey.publicKey, name: "Phone"), computerName: "Computer")
+        defer { session.close(); serving.cancel() }
+        let bytes = try await session.requestPreview(certificateDER: der)
+        let received = try RomanianCEIImages.fromPhone(bytes, certificateDER: der)
+        XCTAssertEqual(received.portrait, jpeg)
+        XCTAssertEqual(received.handwriting, jpeg)
+        XCTAssertNil(received.phonePayload)
+        XCTAssertThrowsError(try RomanianCEIImages.fromPhone(bytes + Data([0]), certificateDER: der))
+        var other = der
+        other[other.count - 1] ^= 1
+        XCTAssertThrowsError(try RomanianCEIImages.fromPhone(bytes, certificateDER: other))
+        for index in [4, 36, bytes.count - 1] {
+            var corrupt = bytes
+            corrupt[index] ^= 1
+            XCTAssertThrowsError(try RomanianCEIImages.fromPhone(corrupt, certificateDER: der))
+        }
+        XCTAssertFalse(peer.commands.contains { $0[1] == 0x20 })
+    }
+
     func testRomanianImagesBindHandwritingToTheSigningCertificate() throws {
         let signer = try ROSigningFixture()
         let files = try romanianImageFiles(signer)
@@ -131,6 +175,7 @@ final class IdentityDocumentTests: XCTestCase {
             let peer = try imagePeer(files: files, signer: signer, contact: contact)
             let images = try RomanianCEIImages.read(on: peer, access: contact ? .contact : .nfc,
                                                     can: "246810", expectedCertificate: contact ? signer.certificate : nil)
+            XCTAssertNil(images.phonePayload)
             XCTAssertEqual(images.portrait, jpeg)
             XCTAssertEqual(images.handwriting, jpeg)
             let details = try images.savedPreview(.details)

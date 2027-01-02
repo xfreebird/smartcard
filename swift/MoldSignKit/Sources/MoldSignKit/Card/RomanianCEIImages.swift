@@ -3,6 +3,35 @@ import Foundation
 /// One explicitly requested CEI read. The verified document and signing identity stay together.
 /// The SOD checks file integrity against its document signer. Country trust requires a separate CSCA policy.
 public struct RomanianCEIImages: Sendable, CustomStringConvertible, CustomReflectable {
+    /// Only populated for a fresh, explicitly approved transfer. Never part of a saved copy.
+    public private(set) var phonePayload: Data?
+    static let transferLimit = 600 * 1024
+
+    /// CEI1 carries the signed chip files so the receiving computer can repeat the integrity check.
+    public static func fromPhone(_ payload: Data, certificateDER: Data) throws -> Self {
+        guard payload.count <= transferLimit, RomanianCEIProfile.issued(certificateDER),
+              payload.starts(with: Data("CEI1".utf8) + certificateDER.sha256()) else {
+            throw RomanianCEIError.identityMismatch
+        }
+        var input = payload.dropFirst(36)
+        func file() throws -> Data {
+            guard input.count >= 4 else { throw RomanianCEIError.invalidResponse }
+            let size = input.prefix(4).reduce(0) { $0 * 256 + Int($1) }
+            input = input.dropFirst(4)
+            guard size <= input.count else { throw RomanianCEIError.invalidResponse }
+            defer { input = input.dropFirst(size) }
+            return Data(input.prefix(size))
+        }
+        let sod = try file(), dg1 = try file(), dg2 = try file(), ink = try file()
+        guard input.isEmpty else { throw RomanianCEIError.invalidResponse }
+        let dg7 = ink.isEmpty ? nil : ink
+        try IdentityDocumentIntegrity.verify(sod: sod, dg1: dg1, dg2: dg2, dg11: nil, dg7: dg7, country: .romania)
+        let document = try IdentityDocument(dg1: dg1, dg2: dg2, dg11: nil)
+        guard document.issuingState == "ROU" else { throw RomanianCEIError.identityMismatch }
+        return Self(document: document, handwriting: try dg7.map(IdentityDocument.handwriting),
+                    certificate: .init(eid: certificateDER))
+    }
+
     public let document: IdentityDocument?
     public let handwriting: Data?
     public let certificate: SigningService.CertificateSummary
@@ -45,7 +74,7 @@ public struct RomanianCEIImages: Sendable, CustomStringConvertible, CustomReflec
 
     /// The caller owns the connection. A contact read additionally requires the selected reader's certificate.
     public static func read(on transport: CardTransport, access: RomanianCEIProfile.Access, can: String,
-                            expectedCertificate: Data? = nil) throws -> Self {
+                            expectedCertificate: Data? = nil, forPhone: Bool = false) throws -> Self {
         guard RomanianCEIProfile.acceptsCAN(can), TokenRecognizer.family(atr: transport.atr) == nil,
               access == .nfc || (transport.isLocalReader && expectedCertificate != nil) else {
             throw RomanianCEIError.invalidInput
@@ -67,6 +96,7 @@ public struct RomanianCEIImages: Sendable, CustomStringConvertible, CustomReflec
         let parameters = try reached { try PACE.readParameters(on: transport) }
         let channel = try reached { try PACE.establish(on: transport, parameters: parameters, can: can) }
         let document: IdentityDocument
+        var transfer: Data?
         let signature: Data?
         do {
             defer { channel.disconnect() }
@@ -90,6 +120,15 @@ public struct RomanianCEIImages: Sendable, CustomStringConvertible, CustomReflec
             document = try IdentityDocument(dg1: dg1, dg2: dg2, dg11: nil)
             guard document.issuingState == "ROU" else { throw RomanianCEIError.identityMismatch }
             signature = try dg7.map(IdentityDocument.handwriting)
+            if forPhone, let expectedCertificate {
+                var bytes = Data("CEI1".utf8) + expectedCertificate.sha256()
+                for file in [sod, dg1, dg2, dg7 ?? Data()] {
+                    guard file.count + 4 <= transferLimit - bytes.count else { throw RomanianCEIError.invalidResponse }
+                    withUnsafeBytes(of: UInt32(file.count).bigEndian) { bytes.append(contentsOf: $0) }
+                    bytes.append(file)
+                }
+                transfer = bytes
+            }
         }
         try Task.checkCancellation()
         // Re-select on this connection, without reusing the eMRTD SSC or sending a PIN.
@@ -101,7 +140,7 @@ public struct RomanianCEIImages: Sendable, CustomStringConvertible, CustomReflec
         let der = try card.readSigningCertificate()
         guard expectedCertificate == nil || expectedCertificate == der else { throw RomanianCEIError.identityMismatch }
         let cert = SigningService.CertificateSummary(der: der, country: .romania)
-        return Self(document: document, handwriting: signature, certificate: cert)
+        return Self(phonePayload: transfer, document: document, handwriting: signature, certificate: cert)
     }
 
     /// A document-local appearance. The binding remains attached when the user moves the image.

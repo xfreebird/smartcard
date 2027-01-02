@@ -214,8 +214,12 @@ final class AppControllerTests: GnomeTestCase {
     }
 
     func testAHandwrittenSignatureStampBelongsToTheCardItWasReadFrom() throws {
-        let (h, card) = makeRomanian()
+        let h = make(cards: 0)
+        let card = SigningService.CertificateSummary(eid: try ScriptedRomanianCard().certificate)
+        h.cardData.certificates[Fixtures.readers[0]] = card
+        h.insert(1)
         let c = h.controller
+        c.identityCards.revealCei(try Fixtures.romanianImages(certificate: card.der))
         c.addFiles([try pdf().path, try notes().path])
         let document = c.signItems[0].id, text = c.signItems[1].id
         var ink = PDFStampPlacement(emblem: .none, showsAppName: false)

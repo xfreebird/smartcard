@@ -104,6 +104,7 @@ private struct StampPhoto: Transferable {
 /// Used by Settings and the per-document editor. Only Settings can delete the saved image.
 struct StampPicturePicker: View {
     @Binding var emblem: PDFStampEmblem
+    var romanian = false
     var inSettings = false
     @State private var choosing = false
     @State private var file: URL?
@@ -133,7 +134,7 @@ struct StampPicturePicker: View {
 
     private var pictureMenu: some View {
         Menu {
-            option(.coatOfArms, .stamp_picture_arms)
+            if !romanian { option(.coatOfArms, .stamp_picture_arms) }
             option(.none, .stamp_picture_none)
             if let saved = StampPreferences.customPicture {
                 option(saved, .stamp_picture_file)
@@ -235,7 +236,7 @@ struct StampLookOptions: View {
             SignatureReasonPicker(reason: Binding(get: { placement.reason ?? .standard }, set: { placement.reason = $0 }))
         }
         Section {
-            StampPicturePicker(emblem: $placement.emblem)
+            StampPicturePicker(emblem: $placement.emblem, romanian: placement.country == .romania)
             Toggle(L10n.text(.stamp_app_line), isOn: $placement.showsAppName).accessibilityIdentifier("stamp.appLine")
         }
     }

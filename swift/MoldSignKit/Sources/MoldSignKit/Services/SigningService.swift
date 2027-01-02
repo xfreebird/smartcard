@@ -671,14 +671,14 @@ public final class SigningService: @unchecked Sendable {
         }
     }
 
-    public func readRomanianImages(reader: String, expectedCertificate: Data, can: String) throws -> RomanianCEIImages {
+    public func readRomanianImages(reader: String, expectedCertificate: Data, can: String, forPhone: Bool = false) throws -> RomanianCEIImages {
         try cardLock.withLock {
             guard !reader.isEmpty, !expectedCertificate.isEmpty,
                   let connect = identityTransportFactory else { throw RomanianCEIError.unavailable }
             let transport = try connect(reader)
             defer { transport.disconnect() }
             guard transport.readerName == reader, transport.isLocalReader else { throw RomanianCEIError.identityMismatch }
-            return try RomanianCEIImages.read(on: transport, access: .contact, can: can, expectedCertificate: expectedCertificate)
+            return try RomanianCEIImages.read(on: transport, access: .contact, can: can, expectedCertificate: expectedCertificate, forPhone: forPhone)
         }
     }
 

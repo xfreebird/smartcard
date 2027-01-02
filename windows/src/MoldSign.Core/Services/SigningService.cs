@@ -431,31 +431,39 @@ public sealed partial class SigningService : IDocumentSigner, IDocumentVerifier
             throw new ArgumentException($"{SignatureFormats.Label(format)} cannot sign {Path.GetFileName(input)}", nameof(format));
         if (placement is not null && format != SignatureFormat.PadesT)
             throw new ArgumentException("A visible stamp requires a PDF signature", nameof(format));
-        RequireMoldovanRemote(certificateDer);
         var summary = CertificateSummary.FromDer(certificateDer);
+        if (SignatureFormats.ForCard(format, summary.IsRomanianCEI) != format)
+            throw new ArgumentException("A Romanian card requires plain XAdES", nameof(format));
         var output = SignatureFormats.OutputPath(input, format);
+        var verify = Checked(certificateDer, remoteSignature);
         byte[] Remote(byte[] digestInfo)
         {
             Report(SigningStep.Signing);
-            return remoteSignature(digestInfo);
+            return verify(digestInfo);
         }
         byte[] signed;
         if (SignatureFormats.ToXades(format) is { } xades)
         {
-            signed = _xades.Sign([input], xades, packaging, certificateDer, ChainCertificates.All, Remote);
+            signed = summary.IsRomanianCEI
+                ? _xades.SignRomanian([input], xades, packaging, certificateDer, digest =>
+                    RomanianCEICard.RawSignature(Remote(PhoneSigner.PhoneSignerDigestPolicy.CeiRequest(digest))))
+                : _xades.Sign([input], xades, packaging, certificateDer, ChainCertificates.All, Remote);
         }
         else
         {
-            signed = _pades.Sign(ReadBoundedDocument(input), certificateDer, Remote, placement, reason);
+            signed = summary.IsRomanianCEI
+                ? _pades.SignRomanian(ReadBoundedDocument(input), certificateDer,
+                    digest => Remote(PhoneSigner.PhoneSignerDigestPolicy.CeiRequest(digest)), reason, placement)
+                : _pades.Sign(ReadBoundedDocument(input), certificateDer, Remote, placement, reason);
         }
         Report(SigningStep.Writing);
         WriteNew(output, signed);
         Report(SigningStep.Done);
-        return new SignResult([output], summary, SignatureFormats.Label(format));
+        return new SignResult([output], summary, SignatureFormats.Label(format, summary.IsRomanianCEI));
     }
 
     /// <summary>
-    /// Browser bridge through the phone (PS-08): the PDF a page sent, built here around a card signature from
+    /// A PDF from MCP or the browser bridge, built here around a card signature from
     /// another device. No card of this computer is opened, no PIN is asked and nothing is written.
     /// </summary>
     public byte[] SignPdfRemote(byte[] pdf, byte[] certificateDer, Func<byte[], byte[]> remoteSignature,
@@ -465,8 +473,11 @@ public sealed partial class SigningService : IDocumentSigner, IDocumentVerifier
         ArgumentNullException.ThrowIfNull(certificateDer);
         ArgumentNullException.ThrowIfNull(remoteSignature);
         DocumentRegex.CheckLength(pdf.Length);
-        RequireMoldovanRemote(certificateDer);
-        return _pades.Sign((byte[])pdf.Clone(), certificateDer, Checked(certificateDer, remoteSignature), placement, reason);
+        var verify = Checked(certificateDer, remoteSignature);
+        return RomanianCEIProfile.Issued(certificateDer)
+            ? _pades.SignRomanian((byte[])pdf.Clone(), certificateDer,
+                digest => verify(PhoneSigner.PhoneSignerDigestPolicy.CeiRequest(digest)), reason, placement)
+            : _pades.Sign((byte[])pdf.Clone(), certificateDer, verify, placement, reason);
     }
 
     /// <summary>
@@ -479,19 +490,10 @@ public sealed partial class SigningService : IDocumentSigner, IDocumentVerifier
         ArgumentNullException.ThrowIfNull(files);
         ArgumentNullException.ThrowIfNull(certificateDer);
         ArgumentNullException.ThrowIfNull(remoteSignature);
-        RequireMoldovanRemote(certificateDer);
+        if (RomanianCEIProfile.Issued(certificateDer))
+            throw new CardException(CardErrorKind.CardChanged, "Romanian cards are unavailable to the browser bridge.");
         return _xades.Sign(files, format, packaging, certificateDer, ChainCertificates.All,
                            Checked(certificateDer, remoteSignature), digestAlgorithm);
-    }
-
-    /// <summary>
-    /// The link to a phone carries the RSA signature of a Moldovan card. A Romanian identity card is not offered
-    /// as a phone's card (spec/country-profiles.md): nothing is built for one and the phone is not asked.
-    /// </summary>
-    private static void RequireMoldovanRemote(byte[] certificateDer)
-    {
-        if (RomanianCEIProfile.Issued(certificateDer))
-            throw new CardException(CardErrorKind.CardChanged, "A Romanian identity card does not sign through a phone.");
     }
 
     /// <summary>A signature from another device enters a document only if it is that card's signature of this digest.</summary>

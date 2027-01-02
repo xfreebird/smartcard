@@ -51,7 +51,6 @@ struct MoldSigniOSApp: App {
             if phase == .background {
                 wasInBackground = true
                 model.pauseReaderRecovery()
-                model.lockRomanianImages()
                 DocumentWidgetSnapshot.refresh()
                 HomeScreenQuickActions.refresh()
                 model.stopBridge()
@@ -115,6 +114,7 @@ struct RootTabView: View {
         }
         .onReceive(NotificationCenter.default.publisher(for: UIApplication.protectedDataWillBecomeUnavailableNotification)) { _ in
             identityPreview.clear()
+            model.lockRomanianImages()
             model.computerSigner.cancelPreview()
         }
         .onChange(of: model.computerSigner.sharingPreview) { _, sharing in
@@ -162,6 +162,11 @@ struct RootTabView: View {
             }
             .presentationDetents([.medium, .large])
             .interactiveDismissDisabled()
+        }
+        .sheet(item: Binding(get: { model.computerSigner.imageRequest }, set: { _ in })) { request in
+            ComputerCEIImagesView(request: request)
+                .environment(model).appPreferences()
+                .onDisappear { model.computerSigner.answerImages(request, payload: nil) }
         }
         .sheet(item: Binding(get: { model.computerSigner.hubRequest }, set: { _ in })) { request in
             HUBLoginSheet(computer: request.computer) { destination in

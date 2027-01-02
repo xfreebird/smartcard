@@ -57,6 +57,35 @@ struct MobileIdentityView: View {
     }
 }
 
+struct MobileIdentityFields: View {
+    let document: IdentityDocument
+    @Binding var copied: L10n.Key?
+    var showsCopyButton = false
+
+    var body: some View {
+        VStack(spacing: 0) {
+            field(.identity_name, document.fullName ?? "\(document.surname) \(document.givenNames)", first: true)
+            field(.identity_number, document.documentNumber)
+            field(document.issuingState == "ROU" ? .ro_cnp : .identity_personal, document.personalNumber)
+            field(.identity_birth, IdentityCardContent.documentBirthDate(document.fullBirthDate ?? document.birthDate))
+            field(.identity_expiry, IdentityCardContent.documentExpiryDate(document.expiryDate))
+            field(.identity_sex, document.sex == "<" ? nil : document.sex)
+            field(.identity_nationality, document.nationality)
+            field(.identity_state, document.issuingState)
+            field(.identity_place, document.birthPlace)
+            field(.identity_address, document.address)
+        }.padding(.horizontal, 16).panel()
+    }
+
+    @ViewBuilder private func field(_ key: L10n.Key, _ value: String?, first: Bool = false) -> some View {
+        if let value, !value.isEmpty {
+            if !first { Divider() }
+            MobileDetailRow(key: key, value: value, copied: $copied, showsCopyButton: showsCopyButton)
+                .padding(.vertical, 6)
+        }
+    }
+}
+
 struct IdentitySession: View {
     let source: MobileIdentitySource
     @Environment(\.documentSigningWorkspace) private var forDocument
@@ -449,18 +478,7 @@ struct IdentitySession: View {
             Text(L10n.text(.identity_details))
                 .font(.subheadline.weight(.semibold)).foregroundStyle(.secondary)
                 .padding(.horizontal, 16).accessibilityAddTraits(.isHeader)
-            VStack(spacing: 0) {
-                field(.identity_name, document.fullName ?? "\(document.surname) \(document.givenNames)", first: true)
-                field(.identity_number, document.documentNumber)
-                field(.identity_personal, document.personalNumber)
-                field(.identity_birth, IdentityCardContent.documentBirthDate(document.fullBirthDate ?? document.birthDate))
-                field(.identity_expiry, IdentityCardContent.documentExpiryDate(document.expiryDate))
-                field(.identity_sex, document.sex == "<" ? nil : document.sex)
-                field(.identity_nationality, document.nationality)
-                field(.identity_state, document.issuingState)
-                field(.identity_place, document.birthPlace)
-                field(.identity_address, document.address)
-            }.padding(.horizontal, 16).panel()
+            MobileIdentityFields(document: document, copied: $copied, showsCopyButton: page == .savedCard)
             if saved {
                 Text(L10n.text(.mobile_identity_cleared))
                     .font(.footnote).foregroundStyle(.secondary).padding(.horizontal, 16)
@@ -474,14 +492,6 @@ struct IdentitySession: View {
 
     private func face(_ document: IdentityDocument) -> IdentityCardContent {
         .mobile(document, saved: fromSaved)
-    }
-
-    @ViewBuilder private func field(_ key: L10n.Key, _ value: String?, first: Bool = false) -> some View {
-        if let value, !value.isEmpty {
-            if !first { Divider() }
-            MobileDetailRow(key: key, value: value, copied: $copied, showsCopyButton: page == .savedCard)
-                .padding(.vertical, 6)
-        }
     }
 
     private func perform(_ label: L10n.Key, failure: L10n.Key,

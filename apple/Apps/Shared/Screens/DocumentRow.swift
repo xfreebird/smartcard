@@ -11,7 +11,6 @@ struct DocumentRow: View {
     let item: SignItem
     var onAddDocument: (() -> Void)? = nil
     @State private var editingStamp = false
-    @State private var readingImages = false
     @Environment(AppModel.self) private var model
 
     private var format: Binding<SignFormat> {
@@ -178,15 +177,6 @@ struct DocumentRow: View {
                     Label(L10n.text(item.stamp?.isHandwritten == true ? .ro_position_handwriting :
                                     item.stamp == nil ? .stamp_add : .stamp_edit), systemImage: "signature")
                 }.accessibilityIdentifier("sign.editStamp")
-                // A Romanian CEI carries its holder's handwritten signature: one more thing the stamp can show.
-                if model.romanianCard != nil {
-                    Button { readingImages = true } label: {
-                        Label(L10n.text(.ro_use_handwriting), systemImage: "pencil.and.scribble")
-                    }
-                    .disabled(!model.canReadRomanianImages && model.romanianImages == nil &&
-                              model.romanianCard.map { !model.hasRomanianCopy(.signature, $0.der) } != false)
-                    .accessibilityIdentifier("sign.handwriting")
-                }
             }
             Divider()
             Button(L10n.text(.file_remove), role: .destructive) { model.remove(item) }
@@ -218,7 +208,6 @@ struct DocumentRow: View {
                            model.signItems.first?.id == item.id { editingStamp = true }
                     }
                     #endif
-                    .sheet(isPresented: $readingImages) { RomanianImagesSheet(item: item) }
                     .sheet(isPresented: $editingStamp) {
                         PDFStampEditor(url: item.url, initial: item.stamp,
                                        holder: item.stamp?.handwrittenHolder ?? model.documentCertificate?.holder ?? "", save: { value in
@@ -227,7 +216,7 @@ struct DocumentRow: View {
                         }, onBatch: { value in
                             guard model.currentStep == nil else { return }
                             model.signItems.stampEveryPDF(value, placedOn: item.id)
-                        }, country: model.cardCountry)
+                        }, country: model.cardCountry, ceiModel: model)
                     }
     }
 

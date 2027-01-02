@@ -2,7 +2,7 @@
 
 A computer running eSemnBun asks a **paired phone** for one card signature. The phone holds the card
 (NFC or its own reader), asks its owner, collects the PIN and returns the signature. The computer builds
-the document, verifies the signature, adds the timestamp and writes the file.
+the document, verifies the signature, adds a timestamp when the profile requires one and writes the file.
 
 Separately, a Mac can request a saved card preview from a paired iPhone. Every transfer needs the
 owner's approval and a fresh unlock on the phone (§4.1). Signing never requests a preview.
@@ -15,7 +15,7 @@ decision D-16. Version of this contract: **1**.
 
 | Crosses (encrypted) | Never leaves the phone | Never leaves the computer |
 |---|---|---|
-| One PKCS#1 DigestInfo per signature | The PIN, in any form | The document |
+| One DigestInfo per signature | The PIN and CAN, in any form | The document |
 | Display names of the documents, the web origin if a portal asked | Card commands, secure-messaging keys | The timestamp and PKI traffic |
 | The card's public certificate | Saved-PIN records | |
 | The 512-byte signature, progress, a failure code | | |
@@ -117,7 +117,7 @@ fields are ignored; an unknown `type` ends the link. Lengths of names are counte
 
 | `type` | Direction | Fields |
 |---|---|---|
-| `hello` | computer → phone | `name` (1…200), `version` (this contract: 1) |
+| `hello` | computer → phone | `name` (1…200), `version` (this contract: 1), optional `ceiSigning` (integer 1 for Romanian document signing) |
 | `identity` | phone → computer | `name` (1…200), `certificate` (DER, absent when the phone has no card chosen), optional `supportsPreview` (boolean, default false), optional `token` (the USB token that holds the certificate: `epass2003` or `idprime`, the identifiers of `spec/tokens/token-families.json`; absent for an identity card) |
 | `previewRequest` | computer → phone | `id` (1…64 bytes), `certificateSHA256` (64 lowercase hex) |
 | `previewChunk` | phone → computer | `id`, `certificateSHA256`, `offset`, `total`, `chunk` (base64) |
@@ -153,7 +153,7 @@ cards, and does not ask the owner to hold a card to the phone.
 
 ### 4.1 Optional saved card preview
 
-The Swift implementation supports this extension on the paired, encrypted session after `hello`.
+Both phone apps support this extension on the paired, encrypted session after `hello`. The announced certificate determines the preview format. See §4.1a for a Romanian CEI.
 
 The phone sets `supportsPreview: true` in each `identity` only when the app handles preview requests.
 The flag says nothing about whether the owner saved any cards. Older computers ignore the field.
@@ -186,6 +186,14 @@ continue signing unchanged. Pairing, reconnection, browser and agent requests ne
    link ends the request and discards partial bytes. Never retry automatically. Keep preview data
    out of the pairing record, diagnostics and logs.
 
+### 4.1a Romanian CEI details, portrait and handwriting
+
+A CEI requires both `hello.ceiSigning = 1` and `identity.supportsPreview = true`. Older phones can sign without supporting image reads. The computer sends a separate `previewRequest` for the exact announced signing DER. The phone shows the name saved at pairing, lists the data and asks for one-time approval. It reads a fresh CEI using its local CAN and checks the same presentation's signing certificate. No PIN, CAN or saved preview crosses the link.
+
+Use the encrypted chunks, ordering, single request slot and cancellation rules of §4.1. The CEI limit is **614 400 bytes total**. The payload is the four ASCII bytes `CEI1`, SHA-256 of the signing DER (32 bytes), then EF.SOD, DG1, DG2 and DG7 in order. Each file starts with a four-byte big-endian byte count. Only DG7 may be absent, represented by zero. Reject bad lengths, trailing bytes, changed identities and incomplete transfers. Never try the MD decoder on these bytes.
+
+Both ends verify the document signer signature, file digests, Romanian issuing state and image structure. The computer relies on the approved phone read for the link between the document files and the signing certificate. This check does not establish national CSCA trust. Keep the result scoped to the live selection. The user can separately save details or handwriting under the existing protected storage policy.
+
 ### 4.2 Optional HUB MAI login
 
 An iPhone or Android phone can advertise `"supportsHUB":true` in an encrypted `identity`, even with
@@ -212,9 +220,29 @@ still require verification.
 
 ## 5. Rules
 
+### Romanian CEI document signing
+
+The computer sends `"ceiSigning":1` in its first encrypted `hello`. A phone with a CEI selected
+announces its P-384 signing certificate only to a peer that requested this version. Absence or
+an unknown version means the phone announces no card for that selection, including after a card change.
+The original RSA requests stay unchanged. HUB MAI login negotiates independently.
+
+The desktop apps on macOS, Windows (WinUI) and Linux accept this identity for local documents
+and PDF requests reviewed through MCP. The MoldSign bridge excludes it. For a CEI request,
+`origin` must be absent and `digestInfo` must be exactly `3041300D060960864801650304020205000430`
+followed by the 48 bytes of SHA-384. Both ends check the selected certificate and profile before
+approval. Only the 48 bytes reach the CEI signing operation. Both ends verify the returned
+DER ECDSA signature. PAdES-B-B uses DER and plain XAdES uses 48-byte r followed by 48-byte s.
+Neither format contacts the Moldovan timestamp service.
+
+The phone uses its selected USB reader or saved NFC card. NFC opens PACE with a six-digit CAN,
+entered locally when missing. The phone compares the full signing certificate before sending the
+signing PIN. Batch reuse also requires the same document names in the same order and the next index.
+The last CEI signature clears the batch. Document signing never requests CEI images. Sharing them requires §4.1a approval.
+
 ### Phone
 
-1. Accept `digestInfo` only in these exact forms: SHA-256 (`3031300D060960864801650304020105000420` ‖ 32
+1. For RSA accept `digestInfo` only in these exact forms: SHA-256 (`3031300D060960864801650304020105000420` ‖ 32
    bytes) or SHA-1 (`3021300906052B0E03021A05000414` ‖ 20 bytes; the portal asks for it in XAdES).
    A SafeNet token signs SHA-256, and SHA-1 only for one document from exactly `https://mpass.gov.md`
    with its user-PIN key.
@@ -226,9 +254,8 @@ still require verification.
    presentation. The approval names the computer, every document, the origin and the card holder. The
    batch is forgotten after any failure, after 300 s without a signature, and when the app leaves the
    foreground. The PIN of a batch lives in memory only.
-5. Card conversation: identify the card and compare its exact certificate before authentication over NFC,
-   and again before VERIFY; one VERIFY; never retry authentication or the PIN; the mobile NFC rules of
-   docs/16 and docs/17 apply unchanged.
+5. Follow the card-specific NFC sequence in docs/16 and docs/17. Compare the exact certificate before
+   VERIFY. Never retry a failed authentication, PIN command or signature automatically.
 6. Return a signature only after verifying it against the certificate and the DigestInfo.
 7. Serve only while the app is on screen. Nothing is signed from the background.
 

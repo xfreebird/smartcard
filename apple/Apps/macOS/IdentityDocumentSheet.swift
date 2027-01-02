@@ -598,7 +598,7 @@ struct MacIdentityValues: View {
         VStack(alignment: .leading, spacing: 0) {
             detail(.identity_name, doc.fullName ?? [doc.surname, doc.givenNames].joined(separator: " "))
             detail(.identity_number, doc.documentNumber)
-            detail(.identity_personal, doc.personalNumber)
+            detail(doc.issuingState == "ROU" ? .ro_cnp : .identity_personal, doc.personalNumber)
             detail(.identity_birth, IdentityCardContent.documentBirthDate(doc.fullBirthDate ?? doc.birthDate))
             detail(.identity_expiry, IdentityCardContent.documentExpiryDate(doc.expiryDate))
             detail(.identity_sex, doc.sex == "<" ? nil : doc.sex)

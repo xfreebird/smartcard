@@ -80,6 +80,8 @@ class PhoneSignerPhone internal constructor(
     /** One consent decision per request. Neither the signed document nor a PIN enters this flow. */
     class Preview internal constructor(val computer: String, val certificate: ByteArray) {
         internal val decision = CompletableDeferred<IdentityDocument>()
+        val cei = md.moldsign.core.RomanianCEI.issued(certificate)
+        internal val images = CompletableDeferred<ByteArray>()
     }
 
     val preview: StateFlow<Preview?> = _preview.asStateFlow()
@@ -90,7 +92,10 @@ class PhoneSignerPhone internal constructor(
     }
 
     internal fun cancelPreview(request: Preview) {
-        if (_preview.compareAndSet(request, null)) request.decision.cancel()
+        if (_preview.compareAndSet(request, null)) {
+            request.decision.cancel()
+            request.images.cancel()
+        }
     }
 
     /** Only an explicit refusal in the consent dialog means declined. The vault may fail or be locked again. */
@@ -310,8 +315,10 @@ class PhoneSignerPhone internal constructor(
     }
 
     private suspend fun sharePreview(der: ByteArray, computer: PhoneSignerPeer, link: PhoneSignerRecordLink, id: Any): ByteArray {
+        val cei = md.moldsign.core.RomanianCEI.issued(der)
         suspend fun checkSaved() {
             if (!certificate().contentEquals(der)) throw PhoneSignerFailure(PhoneSignerFailureCode.CardChanged)
+            if (cei) return
             val available = previewAvailable ?: throw PhoneSignerFailure(PhoneSignerFailureCode.Busy)
             if (!available(der)) throw PhoneSignerFailure(PhoneSignerFailureCode.NoCard)
         }
@@ -320,6 +327,13 @@ class PhoneSignerPhone internal constructor(
             Preview(paired(computer, link, id).name, der.copyOf()).also { _preview.value = it }
         }
         try {
+            if (cei) {
+                val bytes = request.images.await()
+                synchronized(lock) { paired(computer, link, id) }
+                checkSaved()
+                if (!_preview.compareAndSet(request, null)) throw PhoneSignerFailure(PhoneSignerFailureCode.Cancelled)
+                return bytes
+            }
             val document = request.decision.await()
             synchronized(lock) { paired(computer, link, id) }
             checkSaved()

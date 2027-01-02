@@ -64,7 +64,7 @@ private func presentSigningPrompt(_ dialog: UnsafeMutablePointer<AdwDialog>, par
 /// printed on it (CAN), never a PIN, one attempt for one press. A card may keep them for the contactless
 /// channel and refuse through the reader: the dialog then says that they are read with a phone, and does not
 /// offer the read again while it is open. A copy this computer keeps is opened and deleted here too.
-func presentRomanianImages(parent: UnsafeMutablePointer<GtkWindow>, controller: AppController, item: SignItem?, account: String? = nil) {
+func presentRomanianImages(parent: UnsafeMutablePointer<GtkWindow>, controller: AppController, account: String? = nil) {
     let dialog = adw_dialog_new()!
     adw_dialog_set_title(dialog, L10n.text(.ro_images_title))
     adw_dialog_set_content_width(dialog, 420)
@@ -76,21 +76,24 @@ func presentRomanianImages(parent: UnsafeMutablePointer<GtkWindow>, controller: 
     adw_toolbar_view_set_content(toolbar.opaque, scrolledPage(body))
     adw_dialog_set_child(dialog, toolbar)
     var closed = false
+    var transfer: Task<Void, Never>?
     let directory = controller.identityCards
-    let id = account ?? controller.certificate?.sha1Hex
+    let id = account ?? controller.signingCertificate?.sha1Hex
     var visible = false
+    var entering = false
     let observer = controller.observe {
         if visible && directory.ceiImages == nil && !closed { adw_dialog_close(dialog) }
     }
     onSignal(dialog, "closed") {
         closed = true
+        transfer?.cancel()
         controller.unobserve(observer)
-        if directory.index.minutes == 0 { directory.lockCei() }
     }
 
     func show(_ images: RomanianCEIImages) {
         guard !closed else { return }
         visible = true
+        entering = false
         clearBox(body)
         func saveButton(_ part: RomanianCEIImages.Part) {
             let saved: L10n.Key = part == .signature ? .ro_ink_saved : .ro_photo_saved
@@ -116,46 +119,35 @@ func presentRomanianImages(parent: UnsafeMutablePointer<GtkWindow>, controller: 
             setAccessibleLabel(image, L10n.text(title))
             return image
         }
-        append(body, label(images.holder, classes: ["heading"], wrap: true))
+        append(body, label(images.holder, classes: ["heading"], xalign: 0.5, wrap: true))
         if images.document != nil {
             append(body, picture(images.portrait, .ro_portrait) ?? label(L10n.text(.identity_photo_unavailable)))
-            saveButton(.details)
         }
-        append(body, label(L10n.text(.ro_handwriting), classes: ["heading"]))
+        defer {
+            if images.document != nil { saveButton(.details) }
+        }
+        append(body, label(L10n.text(.ro_handwriting), classes: ["heading"], xalign: 0.5))
         guard let bytes = images.handwriting else {
             append(body, label(L10n.text(.ro_no_handwriting), wrap: true))
             return
         }
-        guard let image = picture(bytes, .ro_handwriting), let placement = try? images.signaturePlacement() else {
+        guard let image = picture(bytes, .ro_handwriting) else {
             append(body, label(L10n.text(.ro_images_failed), wrap: true))
             return
         }
         append(body, image)
-        saveButton(.signature)
-        append(body, label(L10n.text(.ro_private), classes: ["dim-label"], wrap: true))
-        // Opened from a PDF's menu: the signature can be placed on that document, by the card it was read from.
-        guard let item, item.format == .padesT else { return }
-        let card = images.certificate.sha1Hex
-        guard controller.signingCertificate?.sha1Hex == card else {
-            append(body, label(L10n.text(.linux_wallet_insert), classes: ["dim-label"], wrap: true))
-            return
+        if !directory.hasCei(images.certificate.sha1Hex, .signature) {
+            append(body, label(L10n.text(.ro_private), classes: ["dim-label"], wrap: true))
         }
-        append(body, button(L10n.text(.ro_use_handwriting), classes: ["suggested-action"]) {
-            guard directory.ceiImages?.certificate.der == images.certificate.der,
-                  controller.signItems.contains(where: { $0.id == item.id }) else { return }
-            var draft = item
-            draft.stamp = placement
-            draft.signerCountry = .romania
-            presentPDFStampEditor(parent: parent, item: draft, holder: images.holder) {
-                controller.setStamp($0, for: item.id, handwritingFrom: card)
-            }
-            adw_dialog_close(dialog)
-        })
+        saveButton(.signature)
     }
 
     /// The certificate of this card while it is in a reader: a saved copy must be of exactly that card.
     func connected(_ id: String) -> Data? {
-        controller.cards.compactMap(\.certificate).first { !$0.isUSBToken && $0.sha1Hex == id }?.der
+        if controller.usesPhone, let card = PhoneCardSelection(controller)?.certificate, card.sha1Hex == id {
+            return card.der
+        }
+        return controller.cards.compactMap(\.certificate).first { !$0.isUSBToken && $0.sha1Hex == id }?.der
     }
 
     if let id, let current = directory.ceiImages, current.certificate.sha1Hex == id {
@@ -192,12 +184,46 @@ func presentRomanianImages(parent: UnsafeMutablePointer<GtkWindow>, controller: 
             }
         }
     }
+    if controller.usesPhone, let selected = PhoneCardSelection(controller),
+       selected.certificate.country == .romania, selected.certificate.sha1Hex == id, selected.supportsImport {
+        append(body, label(L10n.text(.ro_phone_images), classes: ["dim-label"], wrap: true))
+        append(body, button(L10n.text(.ro_read_images), classes: ["suggested-action"]) {
+            guard !closed, selected.canOpen(controller), directory.begin() else { return }
+            clearBox(body)
+            append(body, label(L10n.text(.phone_preview_wait), wrap: true))
+            let session = selected.session, cert = selected.certificate
+            transfer = Task.detached {
+                let images: RomanianCEIImages?
+                do {
+                    let bytes = try await session.requestPreview(certificateDER: cert.der)
+                    try Task.checkCancellation()
+                    images = try RomanianCEIImages.fromPhone(bytes, certificateDER: cert.der)
+                } catch { images = nil }
+                onMain {
+                    directory.finish()
+                    guard !closed else { return }
+                    guard let images, controller.usesPhone, controller.identitySession === session,
+                          session.certificate == cert.der else {
+                        clearBox(body)
+                        append(body, label(L10n.text(.ro_images_failed), classes: ["error"], wrap: true))
+                        return
+                    }
+                    _ = directory.register(cert.sha1Hex, romanian: true)
+                    directory.revealCei(images, phone: session)
+                    show(images)
+                }
+            }
+        })
+        adw_dialog_present(dialog, parent.widget)
+        return
+    }
     // Reading needs this card in a reader. Away, a saved copy can still be opened above.
     guard let id, controller.canReadRomanianImages(id) else {
         if !saved { append(body, label(L10n.text(.linux_wallet_insert), classes: ["dim-label"], wrap: true)) }
         adw_dialog_present(dialog, parent.widget)
         return
     }
+    entering = true
     let entry = gtk_entry_new()!
     setAccessibleLabel(entry, L10n.text(.ro_can))
     gtk_entry_set_placeholder_text(entry.cast(), L10n.text(.ro_can))
@@ -205,6 +231,7 @@ func presentRomanianImages(parent: UnsafeMutablePointer<GtkWindow>, controller: 
     let read = button(L10n.text(.ro_read_images), classes: ["suggested-action"]) {
         let can = String(cString: gtk_editable_get_text(entry.opaque))
         gtk_editable_set_text(entry.opaque, "")
+        entering = false
         // The form goes with the press: one attempt, and whatever the card answers takes its place.
         clearBox(body)
         let spinner = gtk_spinner_new()!
@@ -232,8 +259,27 @@ func presentRomanianImages(parent: UnsafeMutablePointer<GtkWindow>, controller: 
     onSignal(entry, "changed") {
         setSensitive(read, RomanianCEIProfile.acceptsCAN(String(cString: gtk_editable_get_text(entry.opaque))))
     }
+    if let holder = controller.signingCertificate, holder.sha1Hex == id {
+        append(body, label(holder.holder, classes: ["heading"], xalign: 0.5, wrap: true))
+    }
     append(body, label(L10n.text(.ro_images_hint), wrap: true))
+    let review = label(L10n.text(.ro_can_compare), classes: ["dim-label"], wrap: true)
+    gtk_widget_set_visible(review, 0)
+    func scan(camera: Bool) {
+        scanAccessNumber(parent: parent.widget, camera: camera) { number in
+            guard !closed, entering else { return }
+            gtk_editable_set_text(entry.opaque, number)
+            gtk_widget_set_visible(review, 1)
+        }
+    }
+    let camera = button(L10n.text(.ro_can_scan)) { scan(camera: true) }
+    setSensitive(camera, identityCameraAvailable)
+    let photo = button(L10n.text(.linux_scan_file)) { scan(camera: false) }
+    let sources = hbox(spacing: 8, [camera, photo])
+    gtk_box_set_homogeneous(sources.cast(), 1)
     append(body, entry)
+    append(body, sources)
+    append(body, review)
     append(body, read)
     adw_dialog_present(dialog, parent.widget)
 }

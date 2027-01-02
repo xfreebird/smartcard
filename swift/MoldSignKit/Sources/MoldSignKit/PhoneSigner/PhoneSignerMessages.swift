@@ -2,7 +2,7 @@ import Foundation
 
 /// Phone signer (spec/phone-signer.md, PS-01): a computer asks a paired phone for one card signature over
 /// one DigestInfo. The PIN, the approval and the whole card conversation stay on the phone; the computer
-/// builds the document, verifies the returned signature and adds the timestamp.
+/// builds the document, verifies the returned signature and adds a timestamp when required.
 public enum PhoneSigner {
     public static let protocolVersion = 1
     /// Largest plaintext message either side accepts. A full batch of the longest names in four-byte
@@ -130,7 +130,7 @@ public enum PhoneSignerStage: String, Sendable, CaseIterable {
 
 public enum PhoneSignerMessage: Equatable, Sendable {
     /// Computer → phone, first message of every session. Proves the computer's key and names it.
-    case hello(name: String, version: Int)
+    case hello(name: String, version: Int, ceiSigning: Int? = nil)
     /// Phone → computer: the public certificate this phone signs with, or nil when none is chosen. `token`
     /// names the USB token that holds it; nil is an identity card, or a phone too old to say.
     case identity(certificate: Data?, name: String, supportsPreview: Bool = false, token: TokenFamily? = nil, supportsHUB: Bool = false)
@@ -167,7 +167,7 @@ public struct PhoneSignerSignRequest: Equatable, Sendable {
     public let origin: String?
     /// Lowercase hex SHA-256 of the certificate the computer built the signature for.
     public let certificateSHA256: String
-    /// PKCS#1 DigestInfo to sign. Only the forms `PhoneSignerDigestPolicy` accepts.
+    /// DigestInfo identifying the algorithm and exact digest. Only the forms `PhoneSignerDigestPolicy` accepts.
     public let digestInfo: Data
 
     public init(id: String = UUID().uuidString, batch: String, index: Int, documents: [String], origin: String? = nil,
@@ -195,7 +195,13 @@ public struct PhoneSignerSignRequest: Equatable, Sendable {
             && documents.allSatisfy { !$0.isEmpty && $0.unicodeScalars.count <= PhoneSigner.maxDocumentNameLength }
             && (origin?.unicodeScalars.count ?? 0) <= PhoneSigner.maxNameLength
             && certificateSHA256.count == 64 && certificateSHA256.allSatisfy(\.isHexDigit)
-            && PhoneSignerDigestPolicy.algorithm(of: digestInfo) != nil
+            && (PhoneSignerDigestPolicy.algorithm(of: digestInfo) != nil
+                || (origin == nil && PhoneSignerDigestPolicy.ceiDigest(digestInfo) != nil))
+    }
+
+    /// A CEI may only sign a local document. Never route SHA-384 to the RSA/token path.
+    func matchesProfile(_ certificate: Data) -> Bool {
+        RomanianCEIProfile.issued(certificate) == (PhoneSignerDigestPolicy.ceiDigest(digestInfo) != nil)
     }
 }
 
@@ -206,6 +212,7 @@ extension PhoneSignerMessage {
     private struct Wire: Codable {
         var type: String
         var version: Int?
+        var ceiSigning: Int?
         var name: String?
         var certificate: String?
         var supportsPreview: Bool?
@@ -234,8 +241,9 @@ extension PhoneSignerMessage {
     public func encoded() throws -> Data {
         var wire: Wire
         switch self {
-        case .hello(let name, let version):
+        case .hello(let name, let version, let ceiSigning):
             wire = Wire(type: "hello"); wire.name = PhoneSigner.deviceName(name); wire.version = version
+            wire.ceiSigning = ceiSigning
         case .identity(let certificate, let name, let supportsPreview, let token, let hub):
             wire = Wire(type: "identity"); wire.certificate = certificate?.base64EncodedString()
             wire.token = certificate == nil ? nil : token?.rawValue
@@ -298,7 +306,7 @@ extension PhoneSignerMessage {
         switch wire.type {
         case "hello":
             guard let version = wire.version else { throw CodingFailure.malformed }
-            self = .hello(name: try text(wire.name), version: version)
+            self = .hello(name: try text(wire.name), version: version, ceiSigning: wire.ceiSigning)
         case "identity":
             let certificate = try wire.certificate.map { try bytes($0) }
             // A family this version does not know reads like none: the certificate still signs.
@@ -364,10 +372,21 @@ extension PhoneSignerMessage {
     }
 }
 
-/// The only inputs a phone hands to the card for a computer: a complete PKCS#1 DigestInfo for SHA-256, or
-/// for SHA-1 (the portal still asks for it in XAdES, R-11). Anything else, including raw blocks that would
-/// turn the signing key into a decryption oracle, is refused before the owner is asked.
+/// Complete DigestInfo envelopes on the paired link. RSA tokens and CEI have separate allow-lists.
 public enum PhoneSignerDigestPolicy {
+    // SHA-384 DigestInfo only on the paired link. The CEI receives just the digest.
+    private static let ceiPrefix = Data(hex: "3041300D060960864801650304020205000430")
+
+    static func ceiDigest(_ info: Data) -> Data? {
+        guard info.count == ceiPrefix.count + 48, info.starts(with: ceiPrefix) else { return nil }
+        return Data(info.suffix(48))
+    }
+
+    static func ceiRequest(_ digest: Data) throws -> Data {
+        guard digest.count == 48 else { throw PhoneSignerFailure(.invalidRequest) }
+        return ceiPrefix + digest
+    }
+
     static let sha256Prefix = Data([0x30, 0x31, 0x30, 0x0D, 0x06, 0x09, 0x60, 0x86, 0x48, 0x01, 0x65, 0x03, 0x04,
                                     0x02, 0x01, 0x05, 0x00, 0x04, 0x20])
     static let sha1Prefix = Data([0x30, 0x21, 0x30, 0x09, 0x06, 0x05, 0x2B, 0x0E, 0x03, 0x02, 0x1A, 0x05, 0x00,
@@ -386,8 +405,11 @@ public enum PhoneSignerDigestPolicy {
         return Data(Data(digestInfo).suffix(algorithm == .sha1 ? 20 : 32))
     }
 
-    /// True when `signature` is the certificate key's PKCS#1 v1.5 signature over `digestInfo`.
+    /// Verify the CEI DER signature or the original RSA signature against the requested digest.
     public static func verify(signature: Data, digestInfo: Data, certificateDER: Data) -> Bool {
+        if let digest = ceiDigest(digestInfo) {
+            return CEISignature.verify(signatureDER: signature, digest: digest, certificate: certificateDER)
+        }
         guard let algorithm = algorithm(of: digestInfo), let digest = digest(of: digestInfo) else { return false }
         return RSAVerifier.verify(certDER: certificateDER, digest: digest, signature: signature, algorithm: algorithm)
     }

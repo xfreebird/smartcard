@@ -152,7 +152,9 @@ fun SignScreen(vm: MainViewModel, padding: PaddingValues, onOpenCard: () -> Unit
             catch (_: Exception) { handwritingFor = null }
         } else IdentityDetailsSheet(vm, romanianCard.sha1Hex) { handwritingFor = null }
     }
-    editingStamp?.let { item -> PdfStampEditor(item, holder = holder?.commonName.orEmpty(), onDismiss = { editingStamp = null },
+    if (editingStamp?.stamp?.isHandwritten == true && vm.handwritingOf(romanianCard) == null) {
+        LaunchedEffect(Unit) { editingStamp = null }
+    } else editingStamp?.let { item -> PdfStampEditor(item, holder = holder?.commonName.orEmpty(), onDismiss = { editingStamp = null },
         onSave = { stamp -> if (editingBatchStamp) vm.setBatchStamp(item, stamp) else vm.setStamp(item, stamp); editingStamp = null }, requester = if (editingBatchStamp) stringResource(R.string.batch_stamp) else null, onBatch = if (editingBatchStamp) null else { stamp -> vm.setBatchStamp(item, stamp) },
         romanian = holder?.isRomanianCEI == true,
         onHandwriting = if (romanianCard != null && !editingBatchStamp && item.stamp?.isHandwritten != true) ({ editingStamp = null; handwritingFor = item }) else null) }

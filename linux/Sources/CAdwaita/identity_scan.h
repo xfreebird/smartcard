@@ -13,7 +13,7 @@ static inline void esb_scan_size(GdkPixbufLoader *loader, int w, int h, gpointer
         gdk_pixbuf_loader_set_size(loader, MAX(1, w*2400/dim), MAX(1, h*2400/dim));
     }
 }
-static inline char *esb_scan_td1(const guint8 *input, gsize length, int *available) {
+static inline char *esb_scan_printed(const guint8 *input, gsize length, int *available, gboolean can) {
     if (!input || length < 8 || length > 16*1024*1024) return NULL;
     const char *type = (input[0]==0xff && input[1]==0xd8) ? "jpeg" :
                        (memcmp(input,"\x89PNG\r\n\x1a\n",8)==0 ? "png" : NULL);
@@ -50,12 +50,12 @@ static inline char *esb_scan_td1(const guint8 *input, gsize length, int *availab
     if (!api) goto done;
     if (TessBaseAPIInit3(api, NULL, "eng") == 0) {
         *available = 1;
-        TessBaseAPISetVariable(api,"tessedit_char_whitelist","ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789<");
-        TessBaseAPISetPageSegMode(api,6);
+        if (!can) TessBaseAPISetVariable(api,"tessedit_char_whitelist","ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789<");
+        TessBaseAPISetPageSegMode(api, can ? 11 : 6);
         int w=gdk_pixbuf_get_width(pixels), h=gdk_pixbuf_get_height(pixels);
-        int stride=gdk_pixbuf_get_rowstride(pixels), y=h/2;
+        int stride=gdk_pixbuf_get_rowstride(pixels), y=can ? 0 : h/2;
         // Try the lower half first, then the whole frame for tighter crops.
-        for (int attempt=0; attempt<2; ++attempt, y=0) {
+        for (int attempt=0; attempt < (can ? 1 : 2); ++attempt, y=0) {
             TessBaseAPISetImage(api,gdk_pixbuf_read_pixels(pixels)+y*stride,w,h-y,
                                 gdk_pixbuf_get_n_channels(pixels),stride);
             char *recognized = TessBaseAPIGetUTF8Text(api);

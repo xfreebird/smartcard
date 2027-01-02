@@ -536,3 +536,50 @@ struct ComputerRequestView: View {
         .accessibilityIdentifier("computer.request")
     }
 }
+
+
+/// This approval is independent of document signing and never asks for a signing PIN.
+struct ComputerCEIImagesView: View {
+    @Environment(AppModel.self) private var model
+    let request: PhoneSignerPhone.ImageRequest
+    @State private var can = ""
+    @State private var busy = false
+    @State private var failed = false
+
+    var body: some View {
+        NavigationStack {
+            Form {
+                Section {
+                    Label(request.computer, systemImage: "desktopcomputer").font(.headline)
+                    Text(L10n.text(.ro_phone_share))
+                }
+                RomanianCANEntry(can: $can)
+                if failed { Text(L10n.text(.ro_operation_failed)).foregroundStyle(.red) }
+                Button { busy = true } label: {
+                    Text(L10n.text(.computer_preview_share)).frame(maxWidth: .infinity)
+                }
+                .disabled(!RomanianCEIProfile.acceptsCAN(can) || !model.canReadRomanianImages(forPhone: true) || busy)
+            }
+            .navigationTitle(L10n.text(.ro_images_title))
+            .toolbar {
+                ToolbarItem(placement: .cancellationAction) {
+                    Button(L10n.text(.ui_cancel)) { model.computerSigner.answerImages(request, payload: nil) }
+                }
+            }
+        }
+        .privacySensitive()
+        .task { can = model.accessNumbers.number(for: request.certificate) ?? "" }
+        .task(id: busy) {
+            guard busy else { return }
+            do {
+                let images = try await model.readRomanianImages(can: can, forPhone: true)
+                try Task.checkCancellation()
+                guard images.certificate.der == request.certificate else { throw RomanianCEIError.identityMismatch }
+                model.computerSigner.answerImages(request, payload: images.phonePayload)
+            } catch {
+                failed = true
+                busy = false
+            }
+        }
+    }
+}

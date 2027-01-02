@@ -42,7 +42,8 @@ final class IdentityCards {
     private(set) var ceiImages: RomanianCEIImages?
     /// The reader insertion they were read from. Shown only while that card stays in; nil for a kept copy.
     private var ceiInsertion: String?
-    private var ceiTimer: UUID?
+    private var ceiPhone: PhoneSignerComputerSession?
+    private var connectedCards: [CardSlot] = []
 
     func hasCei(_ id: String, _ part: RomanianCEIImages.Part) -> Bool {
         index.cards.first { $0.id == id }?.cei?.contains(part.rawValue) == true
@@ -58,24 +59,17 @@ final class IdentityCards {
         index.cards.first { $0.id == id.lowercased() }?.isRomanian == true
     }
 
-    func revealCei(_ images: RomanianCEIImages, insertion: String? = nil) {
+    func revealCei(_ images: RomanianCEIImages, insertion: String? = nil, phone: PhoneSignerComputerSession? = nil) {
         ceiImages = images
-        ceiInsertion = insertion
-        let token = UUID()
-        ceiTimer = token
-        if index.minutes > 0 {
-            schedule(UInt32(min(60, index.minutes)) * 60_000) { [weak self] in
-                guard let self, self.ceiTimer == token else { return }
-                self.lockCei()
-            }
-        }
+        ceiPhone = phone
+        ceiInsertion = phone == nil ? (insertion ?? connectedCards.first { $0.certificate?.der == images.certificate.der }?.key) : nil
         notify()
     }
 
     func lockCei() {
         guard ceiImages != nil else { return }
         ceiImages = nil
-        ceiTimer = nil
+        ceiPhone = nil
         ceiInsertion = nil
         notify()
     }
@@ -272,7 +266,10 @@ final class IdentityCards {
     func prefer(_ id: String) { update { $0.prefer(id) } }
     func hasSaved(for id: String) -> Bool { index.cards.contains { $0.id == id && $0.preview } }
     func hasDetails(for id: String) -> Bool { previews[id] != nil }
-    func portrait(for id: String) -> Data? { previews[id]?.document.portrait }
+    func portrait(for id: String) -> Data? {
+        if ceiImages?.certificate.sha1Hex == id { return ceiImages?.portrait }
+        return previews[id]?.document.portrait
+    }
     func expiry(for id: String) -> String? { previews[id].map { CardDates.display($0.document.expiryDate, birth: false) } }
     func preview(_ id: String) -> Preview? { previews[id] }
     var unlocked: Bool { !previews.isEmpty || phoneDraft != nil || ceiImages != nil }
@@ -321,6 +318,12 @@ final class IdentityCards {
         }
         // The same certificate can appear on both transports, or remain
         // cached while reconnecting. Neither extends a previous live grant.
+        connectedCards = cards
+        if let ceiPhone {
+            if ceiPhone !== phone || !ceiPhone.isOpen || ceiPhone.certificate != ceiImages?.certificate.der { lockCei() }
+        } else if ceiInsertion == nil, let der = ceiImages?.certificate.der {
+            ceiInsertion = cards.first { $0.certificate?.der == der }?.key
+        }
         if let key = ceiInsertion, !cards.contains(where: { $0.key == key && $0.certificate?.der == ceiImages?.certificate.der }) { lockCei() }
         let departed = previews.filter { !$0.value.source.matches($0.value.certificate, cards: cards, phone: phone) }
         for id in departed.keys { conceal(id) }
@@ -341,7 +344,6 @@ final class IdentityCards {
 
     func lock() {
         ceiImages = nil
-        ceiTimer = nil
         ceiInsertion = nil
         phoneDraft = nil
         timers.removeAll()

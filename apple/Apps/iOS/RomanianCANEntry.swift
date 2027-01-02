@@ -1,70 +1,121 @@
+import CoreTransferable
+import PhotosUI
 import SwiftUI
+import UniformTypeIdentifiers
 import AVFoundation
 import MoldSignKit
 
-/// The code is returned to the signing sheet only after the user confirms it.
+/// OCR and keyboard input feed the same editable field. Only the parent starts a card read.
 struct RomanianCANEntry: View {
     @Binding var can: String
     var scannedNumber: String? = nil
-    @State private var draft = ""
-    @State private var crop: CGImage?
-    @State private var scanning = false
-    @State private var reviewing = false
+    @State private var scanned = false
     @FocusState private var editing: Bool
 
     var body: some View {
         Section {
-            if !can.isEmpty {
-                Button { can = ""; reviewing = true; editing = true } label: {
-                    Label(L10n.text(.ro_can_edit), systemImage: "pencil")
-                }
-            } else if reviewing {
-                if let crop {
-                    Image(decorative: crop, scale: 1).resizable().scaledToFit()
-                        .clipShape(RoundedRectangle(cornerRadius: 12))
-                        .accessibilityHidden(true)
-                }
-                TextField(L10n.text(.ro_can), text: $draft)
+            HStack(spacing: 8) {
+                TextField(L10n.text(.ro_can), text: $can)
                     .keyboardType(.numberPad).textContentType(.none)
-                    .font(.title2.monospacedDigit()).tracking(6)
-                    .focused($editing).accessibilityIdentifier("roSigning.can")
-                Text(L10n.text(.ro_can_compare)).font(.callout).foregroundStyle(.secondary)
-                Button(L10n.text(.ro_can_next)) {
-                    guard RomanianCEIProfile.acceptsCAN(draft) else { return }
-                    can = draft
-                    crop = nil
-                    editing = false
-                }.disabled(!RomanianCEIProfile.acceptsCAN(draft))
-                    .accessibilityIdentifier("roSigning.canConfirm")
-            }
-            if can.isEmpty {
-                Button { editing = false; scanning = true } label: {
-                    Label(L10n.text(reviewing ? .ro_can_again : .ro_can_scan), systemImage: "camera")
-                }.accessibilityIdentifier("roSigning.scan")
-                if !reviewing {
-                    Button(L10n.text(.ro_can_manual)) { reviewing = true; editing = true }
-                        .accessibilityIdentifier("roSigning.manual")
+                    .font(.body.monospacedDigit())
+                    .focused($editing)
+                    .accessibilityIdentifier("roSigning.can")
+                CANSourceMenu(identifier: "roSigning.scan", value: can, prepare: { editing = false }) { code in
+                    if let code {
+                        can = code
+                        scanned = true
+                    } else {
+                        editing = true
+                    }
                 }
             }
-        } header: {
-            Text(L10n.text(reviewing && can.isEmpty ? .ro_can_review : .ro_can))
+            .listRowInsets(EdgeInsets(top: 5, leading: 16, bottom: 5, trailing: 8))
         } footer: {
-            if can.isEmpty { Text(L10n.text(.ro_can_hint)) }
+            Text(L10n.text(scanned ? .ro_can_compare : .ro_can_hint))
         }
         .onAppear {
-            if let scannedNumber, draft.isEmpty && can.isEmpty && !reviewing {
-                draft = scannedNumber
-                reviewing = true
+            if let scannedNumber, can.isEmpty {
+                can = scannedNumber
+                scanned = true
             }
         }
-        .fullScreenCover(isPresented: $scanning) {
-            RomanianCANCamera { code, image in
-                scanning = false
-                reviewing = true
-                draft = code
-                crop = image
-                editing = image == nil
+    }
+}
+
+/// Both CAN entry points use the same image sources. The picker grants access to one photo only.
+struct CANSourceMenu: View {
+    let identifier: String
+    let value: String
+    let prepare: () -> Void
+    let finish: (String?) -> Void
+    @State private var camera = false
+    @State private var choosing = false
+    @State private var photo: PhotosPickerItem?
+    @State private var failed = false
+
+    var body: some View {
+        Menu {
+            Button {
+                prepare()
+                camera = true
+            } label: {
+                Label(L10n.text(.identity_camera), systemImage: "camera")
             }
+            Button {
+                prepare()
+                choosing = true
+            } label: {
+                Label(L10n.text(.identity_choose), systemImage: "photo")
+            }
+        } label: {
+            Group {
+                if photo == nil {
+                    Image(systemName: "camera").font(.title3)
+                } else {
+                    ProgressView()
+                }
+            }.frame(width: 44, height: 44)
+        }
+        .buttonStyle(.borderless)
+        .disabled(photo != nil)
+        .accessibilityLabel(L10n.text(.ro_can_scan))
+        .accessibilityIdentifier(identifier)
+        .fullScreenCover(isPresented: $camera) {
+            RomanianCANCamera { code, _ in
+                camera = false
+                finish(RomanianCEIProfile.acceptsCAN(code) ? code : nil)
+            }
+        }
+        .photosPicker(isPresented: $choosing, selection: $photo, matching: .images, preferredItemEncoding: .current)
+        .onChange(of: value) { _, _ in photo = nil }
+        .task(id: photo) {
+            guard let photo else { return }
+            let result = try? await photo.loadTransferable(type: PrintedCAN.self)
+            guard !Task.isCancelled, self.photo == photo else { return }
+            self.photo = nil
+            if let result { finish(result.number) }
+            else { failed = true }
+        }
+        .task(id: photo) {
+            guard let photo else { return }
+            do { try await Task.sleep(for: .seconds(15)) } catch { return }
+            guard self.photo == photo else { return }
+            self.photo = nil
+            failed = true
+        }
+        .alert(L10n.text(.ro_scan_failed), isPresented: $failed) {
+            Button(L10n.text(.ui_done), role: .cancel) {}
+        }
+    }
+}
+
+private struct PrintedCAN: Transferable {
+    let number: String
+    static var transferRepresentation: some TransferRepresentation {
+        FileRepresentation(importedContentType: .image) { item in
+            guard let code = try await IdentityDocumentScan.scanCAN(item.file),
+                  RomanianCEIProfile.acceptsCAN(code) else { throw IdentityDocumentScan.Failure.unreadableRows }
+            return PrintedCAN(number: code)
         }
     }
 }
@@ -111,7 +162,9 @@ struct RomanianCANCamera: View {
                     ProgressView()
                 }
                 Text(L10n.text(.ro_can_frame)).multilineTextAlignment(.center)
-                Button(L10n.text(.ro_can_manual)) { complete("", nil) }
+                Button { complete("", nil) } label: {
+                    Label(L10n.text(.ro_can_manual), systemImage: "keyboard")
+                }
                     .buttonStyle(.borderedProminent)
             }
             .padding().navigationTitle(L10n.text(.ro_can_scan))

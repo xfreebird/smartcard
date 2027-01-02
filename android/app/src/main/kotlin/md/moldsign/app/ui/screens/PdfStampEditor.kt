@@ -346,7 +346,7 @@ fun PdfStampEditor(item: SignItem, holder: String, onDismiss: () -> Unit, onSave
             StampPicturePicker(state.placement.emblem, preferences, arms = !romanian) { emblem -> state = state.edit { copy(emblem = emblem) } }
             if (onHandwriting != null) {
                 SettingsDivider()
-                // One more picture: the handwritten signature the card carries. It is placed like the stamp.
+                Text(stringResource(R.string.ro_custom), style = MaterialTheme.typography.titleSmall)
                 TextButton(onClick = { showsLook = false; onHandwriting() },
                     modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp).testTag("stamp.handwriting")) {
                     Text(stringResource(R.string.ro_handwriting))

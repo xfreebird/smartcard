@@ -1082,6 +1082,7 @@ enum L10n {
         case identity_chip
         case identity_name
         case identity_personal
+        case ro_cnp
         case identity_nationality
         case identity_state
         case identity_sex
@@ -1203,6 +1204,8 @@ enum L10n {
         case ro_save_photo
         case ro_save_ink
         case ro_custom
+        case ro_manage
+        case ro_both_saved
         case ro_ink_saved
         case ro_photo_saved
         case ro_unlock
@@ -1212,11 +1215,11 @@ enum L10n {
         case ro_private
         case ro_saved_error
         case ro_done
-        case ro_use_handwriting
         case ro_position_handwriting
         case ro_no_handwriting
         case ro_move_handwriting
         case ro_can
+        case ro_scan_failed
         case ro_can_hint
         case ro_can_scan
         case ro_can_manual
@@ -1249,6 +1252,8 @@ enum L10n {
         case hub_certificate_failed
         case hub_failed
         case hub_pin_blocked
+        case ro_phone_images
+        case ro_phone_share
     }
     #if DEBUG
     private final class BundleMarker {}

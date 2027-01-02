@@ -249,6 +249,13 @@ fun ComputerPreviewSheet(vm: MainViewModel) {
         return
     }
     val request = phone.preview.collectAsStateWithLifecycle().value ?: return
+    if (request.cei) {
+        DisposableEffect(request) { onDispose { phone.cancelPreview(request) } }
+        ShareCeiDialog(vm, request.computer, request.certificate, { phone.cancelPreview(request) }) {
+            request.images.complete(it)
+        }
+        return
+    }
     val activity = LocalContext.current.hostActivity() as? FragmentActivity
     var unlocking by remember(request) { mutableStateOf(false) }
     val decline = { phone.declinePreview(request) }

@@ -224,9 +224,10 @@ func presentPDFStampEditor(parent: UnsafeMutablePointer<GtkWindow>?, item: SignI
                            memory: StampEditorMemory = StampEditorMemory(),
                            cancelled: (() -> Void)? = nil,
                            applyQueue: ((PDFStampPlacement?) -> Void)? = nil,
+                           customImage: (() -> Void)? = nil,
                            completion: @escaping (PDFStampPlacement?) -> Void) -> () -> Void {
     presentStampReview(parent: parent, items: [item], holder: holder, requester: requester,
-                       memory: memory, cancelled: cancelled, applyQueue: applyQueue) { completion($0[0]) }
+                       memory: memory, cancelled: cancelled, applyQueue: applyQueue, customImage: customImage) { completion($0[0]) }
 }
 
 /// A batch has one modal review. Only the current PDF has a live Poppler document and GTK tree.
@@ -234,6 +235,7 @@ func presentPDFStampEditor(parent: UnsafeMutablePointer<GtkWindow>?, item: SignI
 func presentStampReview(parent: UnsafeMutablePointer<GtkWindow>?, items: [SignItem], holder: String,
                         requester: String?, details: [String] = [], memory: StampEditorMemory,
                         cancelled: (() -> Void)? = nil, applyQueue: ((PDFStampPlacement?) -> Void)? = nil,
+                        customImage: (() -> Void)? = nil,
                         completion: @escaping ([PDFStampPlacement?]) -> Void) -> () -> Void {
     let count = items.count
     let multiple = count > 1
@@ -296,7 +298,7 @@ func presentStampReview(parent: UnsafeMutablePointer<GtkWindow>?, items: [SignIt
         if let edit = edits[index] { state.editing = edit }
         installStampWorkspace(window: window, content: content, item: item, holder: holder, state: state,
                               memory: memory, action: action, navigation: navigation, last: last, hasPrevious: index > 0,
-                              offersQueue: applyQueue != nil,
+                              offersQueue: applyQueue != nil, customImage: customImage,
                               cancel: cancel) { back, apply in
             guard !answered, state === active else { return }
             edits[index] = state.editing
@@ -335,7 +337,7 @@ func presentStampReview(parent: UnsafeMutablePointer<GtkWindow>?, items: [SignIt
 
 private func installStampWorkspace(window: Widget, content: Widget, item: SignItem, holder: String, state: StampState,
                                    memory: StampEditorMemory, action: String, navigation: Widget?, last: Bool,
-                                   hasPrevious: Bool, offersQueue: Bool,
+                                   hasPrevious: Bool, offersQueue: Bool, customImage: (() -> Void)?,
                                    cancel: @escaping () -> Void, navigate: @escaping (Bool, Bool) -> Void) {
     func switchRow(_ title: String, active: Bool = false) -> Widget {
         let row = adw_switch_row_new()!
@@ -424,6 +426,12 @@ private func installStampWorkspace(window: Widget, content: Widget, item: SignIt
         gtk_list_box_append(lookRows.opaque, chooseRow)
         let appLine = switchRow(L10n.text(.stamp_app_line), active: state.placement.showsAppName)
         gtk_list_box_append(lookRows.opaque, appLine)
+        if let customImage, !handwritten {
+            append(options, button(L10n.text(.ro_handwriting_from_card)) {
+                cancel()
+                customImage()
+            })
+        }
         let pictureNote = label(L10n.text(.linux_stamp_invalid), classes: ["caption", "error"], wrap: true)
         append(options, pictureNote)
         append(options, label(L10n.text(handwritten ? .ro_move_handwriting : .stamp_move_hint), classes: ["dim-label"], wrap: true))
