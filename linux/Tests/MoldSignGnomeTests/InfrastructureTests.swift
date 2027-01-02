@@ -94,6 +94,25 @@ final class InfrastructureTests: GnomeTestCase {
         guard case .failed = check(checker(body: newer, fails: true)) else { return XCTFail("Network errors fail") }
     }
 
+    func testPackageRevisionSitsBetweenItsVersionAndTheNext() {
+        // 0.2.28.1 is the 0.2.28 app in new packages: the feed's 0.2.28 is not an update for it, 0.2.29 is.
+        XCTAssertFalse(UpdateChecker.isNewer("0.2.28", than: "0.2.28.1"))
+        XCTAssertTrue(UpdateChecker.isNewer("0.2.28.1", than: "0.2.28"))
+        XCTAssertTrue(UpdateChecker.isNewer("0.2.29", than: "0.2.28.1"))
+        XCTAssertFalse(UpdateChecker.isNewer("0.2.28.1", than: "0.2.28.1"))
+        for malformed in ["0.2", "0.2.28.1.4", "0.2.28.", "0.2.x.1", "0.2.٢٨"] {
+            XCTAssertFalse(UpdateChecker.isNewer("9.9.9", than: malformed), malformed)
+            XCTAssertFalse(UpdateChecker.isNewer(malformed, than: "0.0.1"), malformed)
+        }
+        let same = #"{"version":"0.2.28","downloadURL":"https://esemnbun.md/downloads/"}"#
+        guard case .current = check(checker(body: same, installed: "0.2.28.1")) else { return XCTFail("Expected current") }
+        let next = #"{"version":"0.2.29","downloadURL":"https://esemnbun.md/downloads/"}"#
+        guard case .available = check(checker(body: next, installed: "0.2.28.1")) else { return XCTFail("Expected an update") }
+        // Apps up to 0.2.28 read three parts only, so the feed never names a revision.
+        let revision = #"{"version":"0.2.28.1","downloadURL":"https://esemnbun.md/downloads/"}"#
+        guard case .failed = check(checker(body: revision, installed: "0.2.28")) else { return XCTFail("The feed names app versions only") }
+    }
+
     func testAutomaticChecksRunAtMostWeekly() {
         let feed = checker(body: #"{"version":"0.2.0","downloadURL":"https://esemnbun.md/d"}"#)
         let now = Date()

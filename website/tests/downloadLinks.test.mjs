@@ -125,6 +125,27 @@ test('the built site keeps the signed feeds and the agent configuration archive 
   await assert.rejects(verifyDownloads(root, release, packages), /ru downloads page: missing link to/);
 });
 
+test('the signed repositories hold the desktop app and the command line for x86-64 and ARM64', async () => {
+  // A package revision is a release of its own on GitHub.
+  assert.match(`${github}v0.2.28.1/esemnbun-0.2.28.1-1.aarch64.rpm`, releaseFile);
+  assert.doesNotMatch(`${github}v0.2.28.1.2/esemnbun-0.2.28.1-1.aarch64.rpm`, releaseFile);
+  const repositories = ['packages/apt/pool/main/e/esemnbun/esemnbun_0.2.28.1-1_amd64.deb', 'packages/apt/pool/main/e/esemnbun/esemnbun_0.2.28.1-1_arm64.deb',
+    'packages/apt/pool/main/e/esemnbun/esemnbun-cli_0.2.28.1-1_amd64.deb', 'packages/apt/pool/main/e/esemnbun/esemnbun-cli_0.2.28.1-1_arm64.deb',
+    'packages/rpm/x86_64/esemnbun-0.2.28.1-1.x86_64.rpm', 'packages/rpm/x86_64/esemnbun-cli-0.2.28.1-1.x86_64.rpm',
+    'packages/rpm/aarch64/esemnbun-0.2.28.1-1.aarch64.rpm', 'packages/rpm/aarch64/esemnbun-cli-0.2.28.1-1.aarch64.rpm',
+    'packages/rpm/aarch64/repodata/repomd.xml', 'packages/downloads/v0.2.29/esemnbun-0.2.29-linux-aarch64.tar.gz'];
+  assert.equal((await verifyNoCopies(await site([...repositories, ...agentArchives]))).length, 3 + 9);
+  await rm(folder, {recursive: true, force: true});
+  for (const other of ['packages/rpm/aarch64/esemnbun-0.2.28.1-1.x86_64.rpm', 'packages/rpm/armv7hl/esemnbun-0.2.28.1-1.armv7hl.rpm',
+    'packages/rpm/esemnbun-0.2.28.1-1.aarch64.rpm', 'packages/apt/pool/main/e/esemnbun/esemnbun_0.2.28.1-1_riscv64.deb',
+    'packages/apt/pool/main/e/esemnbun/eSemnBun-0.2.28.1.deb', 'packages/apt/esemnbun_0.2.28.1-1_arm64.deb',
+    // The definitions of x.y.z name x.y.z files: a revision has no folder of its own.
+    'packages/downloads/v0.2.28.1/esemnbun-0.2.28.1-linux-aarch64.tar.gz', 'packages/downloads/v0.2.28/esemnbun-0.2.28.1-linux-aarch64.tar.gz']) {
+    await assert.rejects(verifyNoCopies(await site([...repositories, other])), /should link on GitHub/, other);
+    await rm(folder, {recursive: true, force: true});
+  }
+});
+
 test('a copy of an installer anywhere on the built site is refused', async () => {
   const copies = ['release-downloads/v0.2.20/SHA256SUMS.txt', 'release-downloads/v0.2.20/eSemnBun-0.2.20-x64.msi',
     'downloads/eSemnBun-0.2.20.dmg', 'ro/downloads/eSemnBun-0.2.20-x64.msi', 'ru/downloads/eSemnBun-0.2.19.apk',

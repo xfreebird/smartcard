@@ -172,13 +172,42 @@ class DownloadsTests(TempCase):
 
     def test_unstable_or_foreign_releases_are_rejected(self):
         for change in ({'prerelease': True}, {'draft': True}, {'draft': None}, {'tag_name': 'v1.5'}, {'tag_name': '1.5.0'},
-                       {'tag_name': 'v1.5.0-rc1'}, {'html_url': 'https://github.com/other/smartcard/releases/tag/v1.5.0'},
-                       {'html_url': TAGS + 'v1.4.0'}):
+                       {'tag_name': 'v1.5.0-rc1'}, {'tag_name': 'v1.5.0.1.2'}, {'tag_name': 'v1.5.0.x'},
+                       {'html_url': 'https://github.com/other/smartcard/releases/tag/v1.5.0'}, {'html_url': TAGS + 'v1.4.0'}):
             release = published('v1.5.0', ['eSemnBun-1.5.0.apk'], **change)
-            self.assertIn('Expected a published stable x.y.z release', self.refused(release), change)
+            self.assertIn('Expected a published stable x.y.z or x.y.z.r release', self.refused(release), change)
         unlisted = published('v1.5.0', ['eSemnBun-1.5.0.apk'])
         del unlisted['prerelease']
-        self.assertIn('Expected a published stable x.y.z release', self.refused(unlisted))
+        self.assertIn('Expected a published stable x.y.z or x.y.z.r release', self.refused(unlisted))
+
+    def test_a_package_revision_replaces_the_linux_packages_and_keeps_every_other_file(self):
+        """v1.5.0.1 holds Linux packages alone: x86-64 and ARM64. The apps stay the files of v1.5.0."""
+        earlier_names = ['eSemnBun-1.5.0.dmg', 'eSemnBun-1.5.0-x64.msi', 'eSemnBun-1.5.0.apk', 'eSemnBun-1.5.0.flatpak',
+                         'esemnbun_1.5.0-1_amd64.deb', 'esemnbun-1.5.0-1.x86_64.rpm', 'esemnbun-cli_1.5.0-1_amd64.deb',
+                         'esemnbun-cli-1.5.0-1.x86_64.rpm', 'esemnbun-1.5.0-linux-x86_64.tar.gz', 'esemnbun-1.5.0-macos-universal.tar.gz']
+        previous = {'version': '1.5.0', 'platforms': ['kept'], 'assets': [kept('v1.5.0', name) for name in earlier_names]}
+        linux = [name for architecture, debian in (('x86_64', 'amd64'), ('aarch64', 'arm64')) for name in (
+            f'esemnbun_1.5.0.1-1_{debian}.deb', f'esemnbun-1.5.0.1-1.{architecture}.rpm', f'esemnbun-cli_1.5.0.1-1_{debian}.deb',
+            f'esemnbun-cli-1.5.0.1-1.{architecture}.rpm', f'esemnbun-1.5.0.1-linux-{architecture}.tar.gz')]
+        revision = published('v1.5.0.1', linux + ['SHA256SUMS.txt', 'esemnbun-package-repositories.tar.gz'])
+        result, out = self.generate(revision, previous=previous, earlier=[published('v1.5.0', earlier_names)])
+        self.assertEqual(result.code, 0, result.stderr)
+        self.assertEqual(result.stdout.strip(), 'Linked 16 release files on GitHub from v1.5.0, v1.5.0.1; nothing was copied')
+        data = json.loads(out.read_text())
+        self.assertEqual((data['version'], data['url']), ('1.5.0.1', TAGS + 'v1.5.0.1'))
+        assets = {item['name']: item for item in data['assets']}
+        for name in linux:
+            self.assertEqual((assets[name]['url'], assets[name]['version']), (f'{GITHUB}v1.5.0.1/{name}', '1.5.0.1'), name)
+            self.assertEqual(assets[name]['architecture'], 'ARM64' if 'aarch64' in name or 'arm64' in name else 'x64', name)
+        # The packages of 1.5.0 are gone from the page; the apps of the other platforms and the Flatpak stay.
+        kept_names = ['eSemnBun-1.5.0.dmg', 'eSemnBun-1.5.0-x64.msi', 'eSemnBun-1.5.0.apk', 'eSemnBun-1.5.0.flatpak',
+                      'esemnbun-1.5.0-macos-universal.tar.gz']
+        self.assertEqual(sorted(assets), sorted(linux + kept_names + ['SHA256SUMS.txt']))
+        for name in kept_names:
+            self.assertEqual((assets[name]['url'], assets[name]['version']), (f'{GITHUB}v1.5.0/{name}', '1.5.0'), name)
+        # A file of x.y.z inside the release x.y.z.r is a mistake of the release, and is refused.
+        stray = published('v1.5.0.1', linux + ['eSemnBun-1.5.0.dmg'])
+        self.assertIn('Unexpected release asset host or tag', self.refused(stray, previous=previous))
 
         name = 'eSemnBun-1.5.0.apk'
         for url in ('https://example.invalid/' + name, f'https://github.com/other/smartcard/releases/download/v1.5.0/{name}',
@@ -289,6 +318,22 @@ class UpdateManifestTests(TempCase):
                          {'version': '2.0.1', 'downloadURL': 'https://esemnbun.md/downloads/'})
         with patch('sys.stderr', io.StringIO()):
             self.assertEqual(run('website/scripts/generate-update-manifests.py', '--version', '2.0-beta').code, 2)
+            self.assertEqual(run('website/scripts/generate-update-manifests.py', '--version', '2.0.1.1.1').code, 2)
+
+    def test_a_package_revision_leaves_the_app_version_of_every_channel(self):
+        """Apps up to 0.2.28 read three parts: a fourth in the channel would fail their update check."""
+        data = self.tmp / 'release.json'
+        data.write_text(json.dumps({'assets': [
+            {'name': 'esemnbun_2.0.1.1-1_amd64.deb'}, {'name': 'esemnbun_2.0.1.1-1_arm64.deb'}, {'name': 'esemnbun-2.0.1.1-1.aarch64.rpm'},
+            {'name': 'esemnbun-cli-2.0.1.1-1.x86_64.rpm'}, {'name': 'eSemnBun-2.0.1.flatpak'}, {'name': 'eSemnBun-2.0.1.dmg'},
+            {'name': 'eSemnBun-2.0.1-x64.msi', 'platform': 'windows'}]}))
+        result = run('website/scripts/generate-update-manifests.py', '--version', 'v2.0.1.1', '--release-data', data, '--out', self.tmp / 'u')
+        self.assertEqual(result.code, 0, result.stderr)
+        for platform in ('macos', 'windows', 'linux'):
+            self.assertEqual(json.loads((self.tmp / f'u/{platform}.json').read_text()),
+                             {'version': '2.0.1', 'downloadURL': 'https://esemnbun.md/downloads/'}, platform)
+        run('website/scripts/generate-update-manifests.py', '--version', '2.0.1.1', '--out', self.tmp / 'plain')
+        self.assertEqual(json.loads((self.tmp / 'plain/linux.json').read_text())['version'], '2.0.1')
 
 
 class DeveloperDiagramTests(TempCase):

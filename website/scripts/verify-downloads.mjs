@@ -9,7 +9,8 @@ import {platformAssets} from '../src/components/downloadAssets.mjs';
 const repository = 'xfreebird/smartcard';
 const fileName = '[A-Za-z0-9][A-Za-z0-9._-]*';
 // https://github.com/<repository>/releases/download/v<version>/<name>: GitHub redirects it to the file.
-export const releaseFile = new RegExp(`^https://github\\.com/${repository}/releases/download/v(\\d+\\.\\d+\\.\\d+)/(${fileName})$`);
+// v<version>: x.y.z, or x.y.z.r for a package revision.
+export const releaseFile = new RegExp(`^https://github\\.com/${repository}/releases/download/v(\\d+\\.\\d+\\.\\d+(?:\\.\\d+)?)/(${fileName})$`);
 const packaged = /\.(?:dmg|pkg|msi|msix|exe|apk|aab|flatpak|deb|rpm|nupkg|zip|tar\.gz)$/i;
 const sha256 = /^[0-9a-f]{64}$/;
 const locales = ['en', 'ro', 'ru'];
@@ -19,10 +20,12 @@ const translated = locales.filter(locale => locale !== 'en').join('|');
 const kept = [
   // Agent configurations and skills: these two named files, not release files. Nothing else is allowed beside it.
   new RegExp(`^(?:(?:${translated})/)?downloads/esemnbun-(?:agent-integrations|cli-skill)\\.zip$`),
-  /^packages\/apt\/pool\/main\/e\/esemnbun-cli\/esemnbun-cli_[0-9.]+-\d+_amd64\.deb$/, // signed APT repository
-  /^packages\/rpm\/x86_64\/esemnbun-cli-[0-9.]+-\d+\.x86_64\.rpm$/, // signed RPM repository (the RPM itself is signed)
+  // The signed APT and RPM repositories: what apt and dnf install from, the desktop app and the CLI, for each
+  // architecture. They are repositories, not downloads: no page links to these files.
+  /^packages\/apt\/pool\/main\/e\/esemnbun(?:-cli)?\/esemnbun(?:-cli)?_[0-9.]+-\d+_(?:amd64|arm64)\.deb$/,
+  /^packages\/rpm\/(x86_64|aarch64)\/esemnbun(?:-cli)?-[0-9.]+-\d+\.\1\.rpm$/, // each RPM is itself signed
   // Named by package definitions that are already published (Homebrew, Scoop, Arch) and by their updater.
-  /^packages\/downloads\/v(\d+\.\d+\.\d+)\/(?:esemnbun-\1-macos-universal\.tar\.gz|esemnbun-\1-linux-x86_64\.tar\.gz|esemnbun-cli-\1-windows-x64\.zip|esemnbun-package-definitions\.zip)$/,
+  /^packages\/downloads\/v(\d+\.\d+\.\d+)\/(?:esemnbun-\1-macos-universal\.tar\.gz|esemnbun-\1-linux-(?:x86_64|aarch64)\.tar\.gz|esemnbun-cli-\1-windows-x64\.zip|esemnbun-package-definitions\.zip)$/,
 ];
 
 function describedFile(entry, what) {

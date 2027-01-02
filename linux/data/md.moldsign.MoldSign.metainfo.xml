@@ -59,6 +59,7 @@
   <!-- TODO(LNX-14): screenshots (Sign, Verify, Card pages) hosted at a stable URL. -->
   <content_rating type="oars-1.1"/>
   <releases>
+    <release version="0.2.28.1" date="2027-01-02"><description><p>Packages for ARM64 computers. The desktop app is now in the eSemnBun package repository for Fedora, Ubuntu and Debian, beside the command line, so it updates with the system.</p></description></release>
     <release version="0.2.28" date="2026-12-31"><description><p>ePass2003 and supported SafeNet eToken profiles for signing, MPass login and PIN change, existing PDF signers before signing, and reliable pairing with a phone.</p></description></release>
     <release version="0.2.27" date="2026-12-28"><description><p>Experimental ePass2003 COS 40 30 18 support, certificate companies and existing PDF signers, with contributions from asimionese.</p></description></release>
     <release version="0.2.26" date="2026-12-28"><description><p>Adds Change card PIN to the matching saved card when its local reader is selected. Clarifies changing the card PIN versus saving or removing a PIN on this computer. Experimental USB tokens are enabled by default, including upgrades.</p></description></release>

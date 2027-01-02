@@ -25,6 +25,7 @@ Install eSemnBun, connect your card or token and check that it is recognised.
 
 1. Open [Downloads](/downloads/) and take the package for your system: **DEB** for Ubuntu and Debian, **RPM** for Fedora, or **Flatpak** for other distributions.
 2. The DEB and RPM packages install the smart card service for you. With Flatpak, install `pcscd` and `ccid` from your distribution.
+3. On Fedora, Ubuntu and Debian you can add the eSemnBun package repository instead, with the commands under the Linux downloads. What you install from it then updates with your system.
 
 ## Connect your card
 Plug in the reader and insert the card with the chip facing in. A USB token goes straight into the computer. No PIN is asked at this point.

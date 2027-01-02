@@ -16,7 +16,7 @@ Instalează, conectează cititorul și alege cardul.
 
 ## Instalează și descoperă funcțiile disponibile
 
-CLI-ul x86-64 precompilat necesită Ubuntu 24.04+ sau Debian 13+ pentru DEB și Fedora 39+ pentru RPM. Arhiva TAR.GZ necesită glibc 2.38+, libstdc++ cu GLIBCXX 3.4.30+, OpenSSL 3, libxml2, zlib și pcsc-lite (`libpcsclite.so.1`). Nu este pentru Alpine/musl. Pachetul din depozitul Arch al proiectului are un minim propriu: glibc 2.39+.
+CLI-ul precompilat este pentru x86-64 și, de la versiunea 0.2.28.1, pentru ARM64. Necesită Ubuntu 24.04+ sau Debian 13+ pentru DEB și Fedora 39+ pentru RPM. Arhiva TAR.GZ necesită glibc 2.38+, libstdc++ cu GLIBCXX 3.4.30+, OpenSSL 3, libxml2, zlib și pcsc-lite (`libpcsclite.so.1`). Nu este pentru Alpine/musl. Pachetul din depozitul Arch al proiectului are un minim propriu: glibc 2.39+.
 
 Acestea sunt cele mai vechi versiuni ale bibliotecilor cu care pachetele funcționează. Compilarea din surse poate avea alte cerințe.
 

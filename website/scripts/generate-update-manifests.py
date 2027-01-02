@@ -11,8 +11,11 @@ parser.add_argument('--release-data', type=Path)
 parser.add_argument('--out', type=Path, default=Path(__file__).resolve().parents[1] / 'static/updates')
 args = parser.parse_args()
 version = args.version.removeprefix('v')
-if not re.fullmatch(r'\d+\.\d+\.\d+', version):
-    parser.error('Use a stable x.y.z release version')
+if not re.fullmatch(r'\d+\.\d+\.\d+(?:\.\d+)?', version):
+    parser.error('Use a stable x.y.z or x.y.z.r release version')
+# The channel names app versions. A package revision x.y.z.r is the x.y.z app in new packages, and
+# the desktop apps up to 0.2.28 read three parts only: the channel stays x.y.z.
+version = '.'.join(version.split('.')[:3])
 args.out.mkdir(parents=True, exist_ok=True)
 release = json.loads(args.release_data.read_text()) if args.release_data else None
 for platform in ('macos', 'windows', 'linux'):

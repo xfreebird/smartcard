@@ -2,6 +2,8 @@
 #   tag `v*` push        → release named after the tag
 #   "Run workflow"       → release v<MARKETING_VERSION> (or the `tag` input); created if missing, else its files are
 #                          replaced. `only: macos` etc. rebuilds one platform and swaps just its files in.
+#   package revision     → "Run workflow" with `only: linux` and `tag: v<x.y.z.r>` (v0.2.28.1): the x.y.z apps in new
+#                          Linux packages, a release of its own with nothing but those packages (docs/11).
 # Platforms that failed are listed in the release notes; SHA256SUMS.txt always covers every file of the release.
 #
 # Secrets (repository → Settings → Secrets and variables → Actions):
@@ -75,6 +77,7 @@ jobs:
     timeout-minutes: 5
     outputs:
       tag: ${{ steps.reserve.outputs.tag }}
+      linux_version: ${{ steps.reserve.outputs.linux_version }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with: { persist-credentials: false }
@@ -82,6 +85,7 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
           INPUT_TAG: ${{ inputs.tag }}
+          ONLY: ${{ inputs.only }}
         run: |
           set -euo pipefail
           if [[ "$GITHUB_REF" == refs/tags/v* ]]; then
@@ -91,7 +95,15 @@ jobs:
             TAG="${INPUT_TAG:-v$VERSION}"
           fi
           [[ "$TAG" =~ ^v[0-9][0-9A-Za-z._-]*$ ]] || { echo "::error::Unexpected release tag '$TAG'"; exit 1; }
+          # A package revision x.y.z.r is the x.y.z apps in new Linux packages. The other platforms name their files
+          # x.y.z, which a release x.y.z.r must not hold: the website and the package feeds refuse such a release.
+          if [[ "$TAG" =~ ^v[0-9]+\.[0-9]+\.[0-9]+\.[0-9]+$ && "$ONLY" != linux ]]; then
+            echo "::error::$TAG is a package revision. Run this workflow by hand with only=linux and tag=$TAG."
+            exit 1
+          fi
           echo "tag=$TAG" >> "$GITHUB_OUTPUT"
+          # Linux packages are named after the release that publishes them, not after the newest metainfo entry.
+          if [[ "$TAG" =~ ^v[0-9]+\.[0-9]+\.[0-9]+(\.[0-9]+)?$ ]]; then echo "linux_version=${TAG#v}" >> "$GITHUB_OUTPUT"; fi
           if commit=$(gh api "repos/$GITHUB_REPOSITORY/commits/tags/$TAG" --jq .sha 2>/dev/null); then
             # A platform rebuild may add files to an existing release from a newer commit; a bare tag elsewhere is stale.
             if [[ "$commit" != "$GITHUB_SHA" ]] && ! gh release view "$TAG" --repo "$GITHUB_REPOSITORY" >/dev/null 2>&1; then
@@ -267,8 +279,15 @@ jobs:
   linux:
     needs: tag
     if: ${{ !inputs.only || inputs.only == 'all' || inputs.only == 'desktop' || inputs.only == 'linux' }}
-    name: Linux (CLI tarball, .deb, .rpm)
-    runs-on: ubuntu-24.04
+    name: Linux ${{ matrix.architecture }} (CLI tarball, .deb, .rpm)
+    strategy:
+      # One architecture failing leaves the other's packages for the release; the package feeds wait for both.
+      fail-fast: false
+      matrix:
+        include:
+          - { architecture: x86_64, runner: ubuntu-24.04, artifact: esemnbun-linux }
+          - { architecture: aarch64, runner: ubuntu-24.04-arm, artifact: esemnbun-linux-arm64 }
+    runs-on: ${{ matrix.runner }}
     container: swift:6.2-noble
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -284,10 +303,13 @@ jobs:
       - name: Packages
         env:
           MOLDSIGN_PACKAGES: tar deb rpm
-        run: scripts/package-linux.sh
+          MOLDSIGN_VERSION: ${{ needs.tag.outputs.linux_version }}
+        run: |
+          test "$(uname -m)" = "${{ matrix.architecture }}"
+          scripts/package-linux.sh
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
-          name: esemnbun-linux
+          name: ${{ matrix.artifact }}
           retention-days: 30
           path: dist/linux/
           if-no-files-found: error
@@ -311,8 +333,10 @@ jobs:
           # Ubuntu 24.04 blocks unprivileged user namespaces, which bubblewrap needs
           sudo sysctl -w kernel.apparmor_restrict_unprivileged_userns=0
       - name: Build the bundle
+        env:
+          LINUX_VERSION: ${{ needs.tag.outputs.linux_version }}
         run: |
-          VERSION=$(sed -n 's/.*<release version="\([^"]*\)".*/\1/p' linux/data/md.moldsign.MoldSign.metainfo.xml | head -1)
+          VERSION=${LINUX_VERSION:-$(sed -n 's/.*<release version="\([^"]*\)".*/\1/p' linux/data/md.moldsign.MoldSign.metainfo.xml | head -1)}
           flatpak remote-add --user --if-not-exists flathub https://dl.flathub.org/repo/flathub.flatpakrepo
           flatpak-builder --user --install-deps-from=flathub --force-clean --disable-rofiles-fuse \
             --repo="$RUNNER_TEMP/repo" "$RUNNER_TEMP/build" linux/flatpak/md.moldsign.MoldSign.yml

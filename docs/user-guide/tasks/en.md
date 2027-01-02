@@ -15,6 +15,7 @@ need: Your electronic identity card or USB token | Its signing PIN | :desktop: A
 :::if linux
 1. Open [Downloads](/downloads/) and take the package for your system: **DEB** for Ubuntu and Debian, **RPM** for Fedora, or **Flatpak** for other distributions.
 2. The DEB and RPM packages install the smart card service for you. With Flatpak, install `pcscd` and `ccid` from your distribution.
+3. On Fedora, Ubuntu and Debian you can add the eSemnBun package repository instead, with the commands under the Linux downloads. What you install from it then updates with your system.
 :::
 :::if ios ipad
 1. Install eSemnBun from the **App Store**.

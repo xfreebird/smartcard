@@ -25,6 +25,7 @@ Instalează eSemnBun, conectează cardul sau tokenul și verifică dacă este re
 
 1. Deschide [Descărcări](/downloads/) și ia pachetul potrivit: **DEB** pentru Ubuntu și Debian, **RPM** pentru Fedora sau **Flatpak** pentru alte distribuții.
 2. Pachetele DEB și RPM instalează și serviciul pentru carduri. Pentru Flatpak, instalează `pcscd` și `ccid` din distribuția ta.
+3. Pe Fedora, Ubuntu și Debian poți adăuga în schimb depozitul de pachete eSemnBun, cu comenzile de sub descărcările pentru Linux. Ce instalezi din el se actualizează apoi odată cu sistemul.
 
 ## Conectează cardul
 Conectează cititorul și introdu cardul cu cipul înainte. Tokenul USB se pune direct în calculator. În acest moment nu ți se cere PIN-ul.

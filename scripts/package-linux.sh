@@ -33,7 +33,8 @@ fi
 
 VERSION="${MOLDSIGN_VERSION:-$(sed -n 's/.*<release version="\([^"]*\)".*/\1/p' "$METAINFO" | head -1)}"
 [[ -n "$VERSION" ]] || { echo "Cannot read the version from $METAINFO (set MOLDSIGN_VERSION)." >&2; exit 1; }
-[[ "$VERSION" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]] || { echo "MOLDSIGN_VERSION must use x.y.z." >&2; exit 1; }
+# x.y.z, or x.y.z.r for a package revision of x.y.z: the same app in new packages (0.2.28.1).
+[[ "$VERSION" =~ ^[0-9]+\.[0-9]+\.[0-9]+(\.[0-9]+)?$ ]] || { echo "MOLDSIGN_VERSION must use x.y.z or x.y.z.r." >&2; exit 1; }
 ARCH="$(uname -m)"
 
 wants() { [[ " $PACKAGES " == *" $1 "* ]]; }

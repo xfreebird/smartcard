@@ -3,6 +3,7 @@
 import argparse, hashlib, json, re
 from pathlib import Path
 from xml.sax.saxutils import escape
+import feed
 
 p=argparse.ArgumentParser();p.add_argument('release',type=Path);p.add_argument('--out',type=Path,required=True);a=p.parse_args()
 r=json.loads(a.release.read_text());v=r['tag_name'].removeprefix('v')
@@ -17,6 +18,21 @@ def write(name,s):
 mac,mh=asset(f'esemnbun-{v}-macos-universal.tar.gz')
 win,wh=asset(f'esemnbun-cli-{v}-windows-x64.zip')
 linux,lh=asset(f'esemnbun-{v}-linux-x86_64.tar.gz')
+# ARM64 from the first release that has the archive (feed.ARM64_SINCE).
+arm=asset(feed.linux_archive(v,'aarch64')) if 'aarch64' in feed.architectures(v) else None
+arch_names="'x86_64' 'aarch64'" if arm else "'x86_64'"
+license_source=f"'LICENSE::https://esemnbun.md/packages/downloads/v{v}/LICENSE'"
+if arm:
+ # makepkg takes the archive of the computer's architecture; the licence is the same for both.
+ arch_sources=f"""source=({license_source})
+source_x86_64=('{linux}')
+source_aarch64=('{arm[0]}')
+sha256sums=('LICENSE_HASH')
+sha256sums_x86_64=('{lh}')
+sha256sums_aarch64=('{arm[1]}')"""
+else:
+ arch_sources=f"""source=('{linux}' {license_source})
+sha256sums=('{lh}' 'LICENSE_HASH')"""
 write('esemnbun-cli.rb',f'''class EsemnbunCli < Formula
   desc "Sign and verify documents with a Moldovan electronic ID card"
   homepage "https://esemnbun.md"
@@ -68,15 +84,14 @@ pkgname=esemnbun-cli-bin
 pkgver={v}
 pkgrel=1
 pkgdesc='eSemnBun card reader CLI'
-arch=('x86_64')
+arch=({arch_names})
 url='https://esemnbun.md'
 license=('MIT')
 depends=('glibc>=2.39' 'openssl' 'pcsclite' 'curl' 'zlib' 'gdk-pixbuf2')
 optdepends=('ccid: USB card reader driver')
 provides=('esemnbun-cli')
 conflicts=('esemnbun-cli')
-source=('{linux}' 'LICENSE::https://esemnbun.md/packages/downloads/v{v}/LICENSE')
-sha256sums=('{lh}' '{license_hash}')
+{arch_sources.replace('LICENSE_HASH',license_hash)}
 package() {{
   install -Dm755 "esemnbun-$pkgver/esemnbun" "$pkgdir/usr/bin/esemnbun"
   if [[ -d "esemnbun-$pkgver/PDFStamp" ]]; then

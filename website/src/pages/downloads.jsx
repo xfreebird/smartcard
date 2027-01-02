@@ -18,6 +18,8 @@ export default function DownloadsPage({releaseData = release}) {
  const {i18n: {currentLocale}} = useDocusaurusContext();
  const {navRef, selectedPlatform, selectCard, navigate} = useDownloadNavigation(platforms);
  const text = value => value[currentLocale] || value.en;
+ // ARM64 is named once the release has ARM64 files.
+ const linuxArchitectures = platformAssets(releaseData.assets, 'linux').some(asset => asset.architecture === 'ARM64') ? 'x86-64 · ARM64' : 'x86-64';
  const installerInfo = asset => {
   if (isCLI(asset)) return {
    label: text({en: `CLI tools · ${asset.format}`, ro: `Instrumente CLI · ${asset.format}`, ru: `Инструменты CLI · ${asset.format}`}),
@@ -68,7 +70,7 @@ export default function DownloadsPage({releaseData = release}) {
      onClick={() => selectCard(platform.id)}>
      <div className="download-platform-heading">
       <span className="download-platform-symbol"><PlatformIcon name={platform.icon}/></span>
-      <div className="download-platform-title"><h2 id={`${platform.id}-title`}><button type="button" className="download-platform-select" aria-pressed={selectedPlatform === platform.id} onClick={() => selectCard(platform.id)}>{text(platform.name)}</button></h2><p>{platform.id === 'linux' ? text({en: 'Desktop app and command-line tools · x86-64', ro: 'Aplicație desktop și instrumente în linia de comandă · x86-64', ru: 'Настольное приложение и инструменты командной строки · x86-64'}) : text(platform.requirements)}</p></div>
+      <div className="download-platform-title"><h2 id={`${platform.id}-title`}><button type="button" className="download-platform-select" aria-pressed={selectedPlatform === platform.id} onClick={() => selectCard(platform.id)}>{text(platform.name)}</button></h2><p>{platform.id === 'linux' ? `${text({en: 'Desktop app and command-line tools', ro: 'Aplicație desktop și instrumente în linia de comandă', ru: 'Настольное приложение и инструменты командной строки'})} · ${linuxArchitectures}` : text(platform.requirements)}</p></div>
       {platform.store && <div className={['ios','android'].includes(platform.id) ? 'download-stores mobile-store-badges' : 'download-stores'}>
        {[platform.store, ...(platform.additionalStores || [])].map(store => <StoreBadge key={store.url} store={store} locale={currentLocale}/>)}
       </div>}

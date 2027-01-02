@@ -223,7 +223,23 @@ test('download page groups standalone apps before command-line tools', () => {
   resetSite({locale: 'xx'});
   const fallback = render(jsx(DownloadsPage, {}), {decorate: placeSections({})});
   assert.ok(textOf(fallback.byId('linux')).includes('Desktop app and command-line tools · x86-64'));
+  assert.ok(!textOf(fallback.byId('linux')).includes('ARM64'));
   assert.equal(browser.runFrames(), 1);
+});
+
+test('ARM64 Linux files are offered beside the x86-64 files from the release that has them', () => {
+  browser = installBrowser({height: 0});
+  resetSite({locale: 'xx'});
+  const x64 = release.assets.filter(asset => ['linux', 'linux-cli'].includes(asset.platform) && asset.architecture === 'x64');
+  const arm = x64.map(asset => ({...asset, architecture: 'ARM64',
+    name: asset.name.replace('x86_64', 'aarch64').replace('amd64', 'arm64'), url: asset.url.replace('x86_64', 'aarch64').replace('amd64', 'arm64')}));
+  const root = render(jsx(DownloadsPage, {releaseData: {...release, assets: [...release.assets, ...arm]}}), {decorate: placeSections({})});
+  const linux = root.byId('linux');
+  assert.ok(textOf(linux).includes('Desktop app and command-line tools · x86-64 · ARM64'));
+  const titles = root.hosts(linux.children).filter(node => node.type === 'a' && node.props.className?.startsWith('download-installer')).map(node => node.props.title);
+  assert.ok(x64.length >= 5);
+  for (const asset of [...x64, ...arm]) assert.ok(titles.includes(asset.name), asset.name);
+  root.unmount();
 });
 
 test('Linux downloads distinguish current app, CLI and Flatpak minimums in every locale', () => {
@@ -242,7 +258,8 @@ test('Linux downloads distinguish current app, CLI and Flatpak minimums in every
     assert.equal(asset.version, reviewedVersion, `Recheck Linux minimums for ${asset.name}`);
     assert.ok(reviewedArtifacts.has(asset.name), `Audit the architecture and minimums of ${asset.name}`);
     assert.equal(asset.sha256, reviewedArtifacts.get(asset.name), `Recheck the published ELF/runtime architecture of ${asset.name}`);
-    if (asset.format !== 'FLATPAK') assert.equal(asset.architecture, 'x64', `Unaudited Linux architecture: ${asset.name}`);
+    // Both architectures are built in one image, so they share the package and library minimums.
+    if (asset.format !== 'FLATPAK') assert.ok(['x64', 'ARM64'].includes(asset.architecture), `Unaudited Linux architecture: ${asset.name}`);
   }
   for (const locale of ['en', 'ro', 'ru']) {
     resetSite({locale});

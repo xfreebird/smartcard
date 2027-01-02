@@ -1,18 +1,29 @@
-# CLI package distribution
+# Package distribution (desktop app and CLI)
 
 User installation instructions: https://esemnbun.md/downloads/
 
 - Homebrew: reuse `xfreebird/homebrew-utils`, formula `esemnbun-cli` (macOS 15+, ARM64 and Intel).
 - Scoop: `bucket/esemnbun-cli.json` in the same repository, standalone Windows x64 CLI.
 - Chocolatey: `esemnbun-cli` package with the digest-verified executable embedded published as a release `.nupkg`. Download into an empty directory and run `choco install esemnbun-cli --source . --yes`. No community-catalog account/key is configured; do not claim a default-source/community listing.
-- APT: signed repository at `/packages/apt`, CLI packages for amd64. Use a dedicated `signed-by` keyring. Current binaries target Ubuntu 24.04 / compatible Debian 13 libraries.
-- DNF: signed RPMs and signed repository metadata at `/packages/rpm/x86_64`; both `gpgcheck` and `repo_gpgcheck` remain enabled. Compatible RPM systems can use the same repository if dependencies resolve.
-- Arch: generated `PKGBUILD` for x86-64; inspect and run `makepkg -si`. Not yet submitted to AUR.
-- Other Linux: release tar archive with both executables. Requires glibc/OpenSSL/libcurl/PCSC; not an Alpine/musl build. Do not claim ARM64 packages until built and published.
+- APT: signed repository at `/packages/apt` with the desktop app (`esemnbun`) and the CLI (`esemnbun-cli`), for amd64 and arm64. Use a dedicated `signed-by` keyring. Current binaries target Ubuntu 24.04 / compatible Debian 13 libraries.
+- DNF: signed RPMs and signed repository metadata at `/packages/rpm/x86_64` and `/packages/rpm/aarch64`, the same two packages. `esemnbun.repo` names `rpm/$basearch`, so one file serves both architectures; both `gpgcheck` and `repo_gpgcheck` remain enabled. Compatible RPM systems can use the same repository if dependencies resolve.
+- Arch: generated `PKGBUILD` (CLI); inspect and run `makepkg -si`. Not yet submitted to AUR. It names ARM64 from the first full release that has the ARM64 archive.
+- Other Linux: release tar archive with the CLI, for each architecture. Requires glibc/OpenSSL/libcurl/PCSC; not an Alpine/musl build.
+
+Up to 0.2.28 the repositories held the CLI for x86-64 alone. The desktop app and ARM64 arrive with 0.2.28.1, and the Downloads page names only what the published repositories hold: the website build reads that from the verified repository archive (`website/src/data/package-release.json`, `linux`). ARM64 packages are required from 0.2.28.1 on (`ARM64_SINCE` in [`scripts/packages/feed.py`](../../scripts/packages/feed.py)): a later release without them waits, so the repository of the people on ARM64 is never replaced by one without their packages.
+
+## Package revisions (x.y.z.r)
+
+A release `x.y.z.r` (0.2.28.1) is a **package revision** of `x.y.z`: the same apps in new Linux packages. It is how a packaging change reaches APT and DNF users without a new version of every app. Apple marketing versions and Windows Installer use three parts, so a revision never holds files of another platform.
+
+- The release holds the Linux packages only: the desktop and CLI `.deb` and `.rpm` and the CLI archive, for each architecture. Dispatch Release with `only=linux` and `tag=v<x.y.z.r>`; any other combination is refused before a build starts.
+- APT and DNF install `x.y.z.r`. Homebrew, Scoop, Chocolatey and the Arch `PKGBUILD` stay the definitions published with `x.y.z`: the workflow writes none for a revision, skips the Chocolatey job, and fills `downloads/v<x.y.z>/` from the release `x.y.z` again. `version.json` says `{"version": "x.y.z", "packages": "x.y.z.r", "definitions_sha256": …}`; the tap's updater reads `version` and sees nothing new.
+- The update channel of the desktop apps (`/updates/*.json`) stays `x.y.z`: the apps up to 0.2.28 read three parts, and a revision is not a new app. The GNOME app from 0.2.28.1 on reads its own four-part version and places it between `x.y.z` and the next version.
+- `x.y.z` must already carry its own feeds (definitions archive and Chocolatey package). A revision of a release without them waits.
 
 ## Automation
 
-`CLI package repositories` runs after a successful Release workflow, weekly, or manually. It selects a complete stable release and verifies upstream asset SHA-256 digests. Missing platform assets defer publication without replacing existing package definitions. APT installs and executes the CLI on an Ubuntu runner; RPM signatures are checked against an isolated RPM database. A Windows job packs Chocolatey and checks installation, CLI execution and uninstallation. No test invokes card signing or configures unattended signing.
+`CLI package repositories` runs after a successful Release workflow, weekly, or manually. It selects a complete stable release (`scripts/packages/feed.py select` lists what is still missing) and verifies upstream asset SHA-256 digests. Missing assets defer publication without replacing existing feeds. The repositories are built and signed once, on x86-64 ([`build-repositories.sh`](../../scripts/packages/build-repositories.sh)), then installed the way a person installs them ([`verify-repositories.sh`](../../scripts/packages/verify-repositories.sh)) on an x86-64 and an ARM64 runner: APT installs and runs the CLI on Ubuntu and resolves the desktop app's dependencies; a clean Fedora container takes the published `esemnbun.repo`, checks package and repository signatures and installs the desktop app and the CLI with `dnf`. RPM signatures of every architecture are also checked against an isolated RPM database. Nothing is uploaded until both architectures pass. A Windows job packs Chocolatey and checks installation, CLI execution and uninstallation. No test invokes card signing or configures unattended signing.
 
 The Homebrew formula, the Scoop manifest and the Arch `PKGBUILD` download the CLI archives and `LICENSE` from `esemnbun.md/packages/downloads/vVERSION/`. That was chosen while the source repository was private; the repository is public now, and the Downloads page links to the release files on GitHub. The definitions already published still name the website, so those files stay there for the current packaged release and the two before it. Moving the definitions to GitHub addresses is PLAN.md X-19. CI downloads are digest verified before publication.
 

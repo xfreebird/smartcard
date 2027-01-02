@@ -154,6 +154,44 @@ test('package instructions are localized per platform', async () => {
   assert.equal(render(jsx(PackageDownloads, {platform: 'ios'})).tree.length, 0);
 });
 
+test('the repository commands name only what the published repositories hold', async () => {
+  const {default: PackageDownloads, repositoryOffer} = await load('components/PackageDownloads.jsx');
+  const commands = root => root.findAll('pre').map(node => node.children[0]);
+  // Command line only, x86-64 only: the repositories as they were up to 0.2.28, and what a build without data shows.
+  for (const feed of [undefined, {version: '0.2.28', rpm: {x86_64: ['esemnbun-cli']}, apt: {amd64: ['esemnbun-cli']}}]) {
+    const before = render(jsx(PackageDownloads, {platform: 'linux', feed}));
+    const [, apt, dnf] = commands(before);
+    assert.ok(apt.includes("'deb [arch=amd64 signed-by=/usr/share/keyrings/esemnbun.gpg] https://esemnbun.md/packages/apt stable main'"));
+    assert.ok(apt.endsWith('sudo apt install esemnbun-cli'));
+    assert.ok(dnf.endsWith('sudo dnf install esemnbun-cli'));
+    assert.ok(before.text().includes('CLI · Fedora 39+ · x86-64') && !before.text().includes('ARM64'));
+    assert.ok(before.text().includes('Arch & other Linux systems CLI · x86-64'));
+  }
+  // Desktop app and command line for both architectures.
+  const both = ['esemnbun', 'esemnbun-cli'];
+  const feed = {version: '0.2.28.1', rpm: {x86_64: both, aarch64: both}, apt: {amd64: both, arm64: both}, pkgbuild: ['x86_64', 'aarch64']};
+  const after = render(jsx(PackageDownloads, {platform: 'linux', feed}));
+  const [, apt, dnf] = commands(after);
+  assert.ok(apt.includes('"deb [arch=$(dpkg --print-architecture) signed-by=/usr/share/keyrings/esemnbun.gpg] https://esemnbun.md/packages/apt stable main"'));
+  assert.ok(apt.endsWith('sudo apt install esemnbun esemnbun-cli'));
+  assert.ok(dnf.endsWith('sudo dnf install esemnbun esemnbun-cli'));
+  assert.ok(after.text().includes('Desktop app and CLI · Fedora 40+ · x86-64 · ARM64'));
+  assert.ok(after.text().includes('Desktop app and CLI · Ubuntu 24.04+ / Debian 13+ · x86-64 · ARM64'));
+  assert.ok(after.text().includes('esemnbun is the desktop app and esemnbun-cli the command line.'));
+  assert.ok(after.text().includes('Arch & other Linux systems CLI · x86-64 · ARM64'));
+  for (const [locale, words] of [['ro', 'Aplicație desktop și CLI'], ['ru', 'Настольное приложение и CLI']]) {
+    resetSite({locale});
+    assert.ok(render(jsx(PackageDownloads, {platform: 'linux', feed})).text().includes(`${words} · Fedora 40+`), locale);
+  }
+  // The desktop app is promised only when every architecture of the repository has it.
+  const partial = repositoryOffer({x86_64: both, aarch64: ['esemnbun-cli'], riscv64: both, s390x: []});
+  assert.equal(partial.has('esemnbun'), false);
+  assert.equal(partial.has('esemnbun-cli'), true);
+  assert.deepEqual(partial.architectures, ['x86-64', 'ARM64']);
+  assert.equal(repositoryOffer(undefined).has('esemnbun-cli'), false);
+  assert.equal(repositoryOffer({aarch64: both}).only('x86_64'), false);
+});
+
 test('root adds text, JSON and localized Markdown discovery links', async () => {
   const {default: Root} = await load('theme/Root/index.jsx');
   resetSite({pathname: '/docs/moldsign/'});

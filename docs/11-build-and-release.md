@@ -37,9 +37,11 @@ A platform that fails doesn't block the release: it is named in the release note
 | `macos` | macos-26 | `eSemnBun-<ver>.dmg`, `esemnbun-<ver>-macos-universal.tar.gz` | Developer ID Application (match), notarized with the API key; DMG stapled |
 | `ios` | macos-26 | uploads to **TestFlight** (no waiting for processing); `eSemnBun-<ver>-appstore.ipa`, `eSemnBun-<ver>-adhoc.ipa` | Apple Distribution + `match AppStore` / `match AdHoc md.esemnbun.ios` (ad hoc installs on registered devices) |
 | `android` | ubuntu-24.04 | `eSemnBun-<ver>.apk`, `.aab` | upload key (`ANDROID_KEYSTORE_BASE64`) |
-| `linux` | `swift:6.2-noble` container | CLI tarball, `.deb` × 2, `.rpm` × 2 | unsigned (repository signing later) |
+| `linux` | `swift:6.2-noble` container, once on `ubuntu-24.04` (x86-64) and once on `ubuntu-24.04-arm` (ARM64) | for each architecture: CLI tarball, `.deb` × 2, `.rpm` × 2, named after the release tag | unsigned in the release; the package feeds sign the RPMs and the repository metadata (`cli-packages.yml`) |
 | `flatpak` | ubuntu-24.04 | `eSemnBun-<ver>.flatpak` | unsigned bundle |
 | `windows` | windows-latest | `.msi`, `.msix`, winget manifests | optional (Azure Trusted Signing / thumbprint); unsigned by default |
+
+**Package revision.** `only=linux` with `tag=v<x.y.z.r>` (for example `v0.2.28.1`) publishes new Linux packages of the `x.y.z` apps as a release of their own: nothing else is built, and a revision tag with any other `only` value, or pushed as a tag, is refused by the first job. The Linux packages take their version from the release tag, not from the newest `<release>` in the metainfo, so a rebuild for `v<x.y.z>` keeps naming its files `x.y.z`. What follows by itself and what stays `x.y.z`: [distribution/packages/README.md](../distribution/packages/README.md) "Package revisions".
 
 For workflow choice, artifact reuse, expected review deferrals and the complete credential inventory, use [GitHub Actions and publishing operations](14-github-actions.md). The sections below describe platform build/sign details.
 

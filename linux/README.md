@@ -162,7 +162,25 @@ packaging/install.sh "" ~/.local all          # bin/, share/{applications,metain
 `scripts/package-linux.sh` (run on Linux, from the repository root) builds the CLI and the GNOME app in
 release mode with the static Swift stdlib, stages them with [`packaging/install.sh`](packaging/install.sh), and
 writes `dist/linux/`. A package whose tool is missing is skipped with a message. CI (`linux` job) runs it and
-uploads the tarball, `.deb` and `.rpm` as artifacts.
+uploads the tarball, `.deb` and `.rpm` as artifacts. The Release workflow runs it on x86-64 and on ARM64
+(`ubuntu-24.04-arm`, the same `swift:6.2-noble` image), with `MOLDSIGN_VERSION` taken from the release tag.
+
+The version is `x.y.z`, or `x.y.z.r` for a package revision: the same app in new packages (0.2.28.1 brought the
+ARM64 packages and put the desktop app in the package repository). The app reads its version from the installed
+metainfo and places a revision between `x.y.z` and the next version; the update channel keeps naming `x.y.z`.
+
+**Install from the repository.** The signed APT and DNF repositories on `esemnbun.md/packages` carry the desktop
+app (`esemnbun`) and the CLI (`esemnbun-cli`) for x86-64 and ARM64, so both update with the system:
+
+```bash
+# Fedora
+curl -fsSLo /tmp/esemnbun.repo https://esemnbun.md/packages/esemnbun.repo
+sudo install -m 644 /tmp/esemnbun.repo /etc/yum.repos.d/esemnbun.repo
+sudo dnf install esemnbun esemnbun-cli
+```
+
+The Downloads page has the Ubuntu and Debian commands and the key fingerprint to compare. How the repositories
+are built, checked and published: [`distribution/packages/README.md`](../distribution/packages/README.md).
 
 | Package | Contents | Built with |
 |---|---|---|
@@ -533,7 +551,8 @@ Use `get_job` to obtain the absolute `output_path` for each saved file when avai
 | LNX-12 | Autostart toggle (`RequestBackground` with `autostart: true` + `--background`). |
 | LNX-13 | Flatpak: a real reader and card, and the phone over Bluetooth, inside the sandbox. A save dialog when `Documents/MoldSign` cannot be written either. |
 | LNX-14 | Final icon, screenshots in metainfo, project license (also `debian/copyright`, the spec's `License:`, the maintainer address). |
-| LNX-15 | Install the `.deb`/`.rpm` on Ubuntu 24.04 and Fedora, launch from the overview and check `esemnbun server` in a terminal. Build the RPM on Fedora itself. Sign the packages / publish a repository. |
+| LNX-15 | Install the `.deb`/`.rpm` on Ubuntu 24.04 and Fedora, launch from the overview and check `esemnbun server` in a terminal. Build the RPM on Fedora itself. |
+| LNX-21 | The package repository on a real desktop: add it on Fedora and on Ubuntu, x86-64 and ARM64, install `esemnbun` from GNOME Software or `dnf`/`apt`, and take the next version as a system update. An ARM64 Flatpak. |
 | UX-01 | Blue status light for bridge requests starts when the request is approved, not when it arrives. On host (non-Flatpak) installs the Background Apps list may not show the app (GNOME lists sandboxed apps there). |
 | UX-09 | The headings shrink to fit the system font next to the chip (Cantarell/Inter are wider than the spec's reference); long field values shrink (to 70 %) before they are cut. |
 | UX-10 | GTK has no "adjustable" accessible role, so increment/decrement on the collapsed card is not exposed: ←/→ and the disclosure list are the accessible ways to change cards. |

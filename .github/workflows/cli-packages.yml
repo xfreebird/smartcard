@@ -13,14 +13,18 @@ concurrency:
   cancel-in-progress: false
 jobs:
   repositories:
+    name: Build and check on x86-64
     permissions:
       actions: read
-      contents: write
+      contents: read
     if: github.event_name != 'workflow_run' || github.event.workflow_run.conclusion == 'success'
     runs-on: ubuntu-24.04
     outputs:
       ready: ${{ steps.release.outputs.ready }}
       tag: ${{ steps.release.outputs.tag }}
+      base_tag: ${{ steps.release.outputs.base_tag }}
+      revision: ${{ steps.release.outputs.revision }}
+      arm64: ${{ steps.release.outputs.arm64 }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - name: Select complete stable release
@@ -41,16 +45,14 @@ jobs:
             fi
           fi
           gh api "repos/$GITHUB_REPOSITORY/releases/latest" > release.json
-          python3 - <<'PY'
-          import json,os,re
-          r=json.load(open('release.json'));v=r['tag_name'].removeprefix('v')
-          assert re.fullmatch(r'\d+\.\d+\.\d+',v) and not r['draft'] and not r['prerelease']
-          names={a['name'] for a in r['assets']}
-          expected={f'esemnbun-{v}-macos-universal.tar.gz',f'esemnbun-cli-{v}-windows-x64.zip',f'esemnbun-{v}-linux-x86_64.tar.gz',f'esemnbun-cli_{v}-1_amd64.deb',f'esemnbun-cli-{v}-1.x86_64.rpm'}
-          ready=expected<=names
-          with open(os.environ['GITHUB_OUTPUT'],'a') as f:f.write(f'ready={str(ready).lower()}\ntag={r["tag_name"]}\n')
-          if not ready:print('Waiting for remaining release artifacts:',sorted(expected-names))
-          PY
+          # A package revision x.y.z.r keeps the definitions and CLI archives of x.y.z (scripts/packages/feed.py).
+          base_tag=$(python3 scripts/packages/feed.py base-tag release.json)
+          if [[ "$base_tag" == "$(jq -r .tag_name release.json)" ]]; then
+            cp release.json base.json
+          else
+            gh api "repos/$GITHUB_REPOSITORY/releases/tags/$base_tag" > base.json || echo '{}' > base.json
+          fi
+          python3 scripts/packages/feed.py select release.json base.json >> "$GITHUB_OUTPUT"
       - name: Repository tools
         if: steps.release.outputs.ready == 'true'
         run: sudo apt-get update && sudo apt-get install -y apt-utils dpkg-dev rpm createrepo-c gnupg
@@ -60,6 +62,7 @@ jobs:
           GH_TOKEN: ${{ github.token }}
           PACKAGE_SIGNING_KEY: ${{ secrets.PACKAGE_SIGNING_KEY }}
           PACKAGE_SIGNING_FINGERPRINT: F8075499A4B311BA30E53156E5622B86C8280D0B
+          REVISION: ${{ steps.release.outputs.revision }}
         run: |
           test -n "$PACKAGE_SIGNING_KEY"
           export GNUPGHOME="$RUNNER_TEMP/package-gnupg"
@@ -67,45 +70,100 @@ jobs:
           trap 'rm -rf "$GNUPGHOME"' EXIT
           printf '%s' "$PACKAGE_SIGNING_KEY" | gpg --batch --import
           gpg --batch --list-secret-keys "$PACKAGE_SIGNING_FINGERPRINT"
-          scripts/packages/build-repositories.sh release.json "$RUNNER_TEMP/packages"
-          python3 scripts/packages/generate.py release.json --out definitions
-          (cd definitions && zip -qr ../esemnbun-package-definitions.zip .)
+          scripts/packages/build-repositories.sh release.json "$RUNNER_TEMP/packages" base.json
+          mkdir feed
+          if [[ "$REVISION" == true ]]; then
+            # This release has no CLI archives for macOS and Windows: the definitions and the Chocolatey package
+            # stay those published with x.y.z. Nothing is copied; the website reads them from that release, and
+            # version.json binds these repositories to those exact definitions.
+            python3 scripts/packages/feed.py fetch base.json esemnbun-package-definitions.zip esemnbun-package-definitions.zip
+            mkdir definitions && (cd definitions && unzip -q ../esemnbun-package-definitions.zip)
+          else
+            python3 scripts/packages/generate.py release.json --out definitions
+            (cd definitions && zip -qr ../esemnbun-package-definitions.zip .)
+            cp esemnbun-package-definitions.zip feed/
+          fi
           python3 - "$RUNNER_TEMP/packages/version.json" <<'PYCODE'
           import hashlib,json,sys
           p=sys.argv[1];v=json.load(open(p));v['definitions_sha256']=hashlib.sha256(open('esemnbun-package-definitions.zip','rb').read()).hexdigest()
           open(p,'w').write(json.dumps(v))
           PYCODE
-          tar -C "$RUNNER_TEMP" -czf esemnbun-package-repositories.tar.gz packages
-      - name: Validate APT installation and RPM signatures
+          tar -C "$RUNNER_TEMP" -czf feed/esemnbun-package-repositories.tar.gz packages
+      - name: Check RPM signatures of every architecture
         if: steps.release.outputs.ready == 'true'
         run: |
-          sudo install -m 644 "$RUNNER_TEMP/packages/signing-key.gpg" /usr/share/keyrings/esemnbun.gpg
-          echo "deb [signed-by=/usr/share/keyrings/esemnbun.gpg] file:$RUNNER_TEMP/packages/apt stable main" | sudo tee /etc/apt/sources.list.d/esemnbun.list
-          sudo apt-get update
-          sudo apt-get install -y esemnbun-cli
-          esemnbun --version
-          test ! -e /usr/bin/esemnbun-mcp
           mkdir -p "$RUNNER_TEMP/rpmdb"
           rpm --dbpath "$RUNNER_TEMP/rpmdb" --initdb
           rpm --dbpath "$RUNNER_TEMP/rpmdb" --import "$RUNNER_TEMP/packages/signing-key.asc"
-          rpm --dbpath "$RUNNER_TEMP/rpmdb" --checksig "$RUNNER_TEMP"/packages/rpm/x86_64/*.rpm
+          rpm --dbpath "$RUNNER_TEMP/rpmdb" --checksig "$RUNNER_TEMP"/packages/rpm/*/*.rpm
+      - name: Install from the APT repository and, on a clean Fedora, from the RPM repository
+        if: steps.release.outputs.ready == 'true'
+        run: scripts/packages/verify-repositories.sh "$RUNNER_TEMP/packages" all
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         if: steps.release.outputs.ready == 'true'
         with:
           name: cli-package-definitions
           retention-days: 7
           path: definitions/
-      - name: Publish signed feeds and definitions
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         if: steps.release.outputs.ready == 'true'
+        with:
+          name: package-feed
+          retention-days: 7
+          path: feed/
+          if-no-files-found: error
+  arm64:
+    name: Check on ARM64
+    needs: repositories
+    if: needs.repositories.outputs.ready == 'true' && needs.repositories.outputs.arm64 == 'true'
+    runs-on: ubuntu-24.04-arm
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with: { persist-credentials: false }
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: package-feed
+          path: feed
+      - name: Install from the APT repository and, on a clean Fedora, from the RPM repository
+        run: |
+          tar -C "$RUNNER_TEMP" -xzf feed/esemnbun-package-repositories.tar.gz
+          scripts/packages/verify-repositories.sh "$RUNNER_TEMP/packages" all
+  publish:
+    name: Publish signed feeds and definitions
+    needs: [repositories, arm64]
+    # ARM64 is skipped for a release from before there were ARM64 packages; a failed check publishes nothing.
+    if: ${{ !cancelled() && needs.repositories.result == 'success' && needs.repositories.outputs.ready == 'true' && (needs.arm64.result == 'success' || needs.arm64.result == 'skipped') }}
+    permissions:
+      contents: write
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: package-feed
+          path: feed
+      - name: Publish and refresh checksums
         env:
           GH_TOKEN: ${{ github.token }}
-          RELEASE_TAG: ${{ steps.release.outputs.tag }}
-        run: gh release upload "$RELEASE_TAG" --clobber esemnbun-package-repositories.tar.gz esemnbun-package-definitions.zip
+          RELEASE_TAG: ${{ needs.repositories.outputs.tag }}
+        run: |
+          gh release upload "$RELEASE_TAG" --repo "$GITHUB_REPOSITORY" --clobber feed/*
+          gh api "repos/$GITHUB_REPOSITORY/releases/tags/$RELEASE_TAG" > release.json
+          python3 - <<'PY'
+          import json,re
+          r=json.load(open('release.json'))
+          with open('SHA256SUMS.txt','w') as f:
+            for a in sorted(r['assets'],key=lambda a:a['name']):
+              if a['name']=='SHA256SUMS.txt':continue
+              assert re.fullmatch(r'sha256:[0-9a-f]{64}',a.get('digest',''))
+              f.write(a['digest'][7:]+'  '+a['name']+'\n')
+          PY
+          gh release upload "$RELEASE_TAG" --repo "$GITHUB_REPOSITORY" --clobber SHA256SUMS.txt
   chocolatey:
     permissions:
       contents: write
-    needs: repositories
-    if: needs.repositories.outputs.ready == 'true'
+    needs: [repositories, publish]
+    # A package revision keeps the Chocolatey package published with x.y.z.
+    if: ${{ !cancelled() && needs.publish.result == 'success' && needs.repositories.outputs.revision != 'true' }}
     runs-on: windows-latest
     steps:
       - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2

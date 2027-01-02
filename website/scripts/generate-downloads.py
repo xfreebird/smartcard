@@ -17,9 +17,10 @@ RELEASES = f'https://github.com/{REPOSITORY}/releases/'
 DOWNLOADS = RELEASES + 'download/'
 # GitHub accepts no larger release file; a size outside this range is not a size GitHub reported.
 LARGEST_FILE = 2 * 1024 ** 3
-STABLE_TAG = re.compile(r'v\d+\.\d+\.\d+')
+# x.y.z, or x.y.z.r for a package revision of x.y.z: the same apps in new packages (0.2.28.1).
+STABLE_TAG = re.compile(r'v\d+\.\d+\.\d+(?:\.\d+)?')
 FILE_NAME = re.compile(r'[A-Za-z0-9][A-Za-z0-9._-]{0,199}')
-NAMED_VERSION = re.compile(r'[-_](\d+\.\d+\.\d+)(?=[._-])')
+NAMED_VERSION = re.compile(r'[-_](\d+\.\d+\.\d+(?:\.\d+)?)(?=[._-])')
 UNVERSIONED = ('SHA256SUMS.txt', 'eSemnBun-self-signed.cer')
 LEGACY_WINDOWS = re.compile(r'esemnbun-windows7(?:-8-8\.1)?-\d+\.\d+\.\d+(?:-(?:x86|x64)\.msi|\.zip)', re.I)
 
@@ -80,7 +81,7 @@ def link(source, tag):
 release = json.loads(args.release.read_text())
 tag = published_tag(release)
 if tag is None:
-    parser.error('Expected a published stable x.y.z release')
+    parser.error('Expected a published stable x.y.z or x.y.z.r release')
 version = tag[1:]
 releases = {tag: release}
 

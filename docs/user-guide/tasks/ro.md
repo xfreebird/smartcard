@@ -15,6 +15,7 @@ need: Cartea de identitate electronică sau tokenul USB | PIN-ul de semnare | :d
 :::if linux
 1. Deschide [Descărcări](/downloads/) și ia pachetul potrivit: **DEB** pentru Ubuntu și Debian, **RPM** pentru Fedora sau **Flatpak** pentru alte distribuții.
 2. Pachetele DEB și RPM instalează și serviciul pentru carduri. Pentru Flatpak, instalează `pcscd` și `ccid` din distribuția ta.
+3. Pe Fedora, Ubuntu și Debian poți adăuga în schimb depozitul de pachete eSemnBun, cu comenzile de sub descărcările pentru Linux. Ce instalezi din el se actualizează apoi odată cu sistemul.
 :::
 :::if ios ipad
 1. Instalează eSemnBun din **App Store**.

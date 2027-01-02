@@ -6,10 +6,33 @@ import useDocusaurusContext from '@docusaurus/useDocusaurusContext';
 import packages from '../data/package-release.json';
 
 const fingerprint='F807 5499 A4B3 11BA 30E5 3156 E562 2B86 C828 0D0B';
-export default function PackageDownloads({platform}){
+const architectureNames={x86_64:'x86-64',amd64:'x86-64',aarch64:'ARM64',arm64:'ARM64'};
+// What a repository offers: {architecture: [package names]}, as the website build read it from the published
+// repositories (package-release.json). The commands on the page name only what is really there.
+export function repositoryOffer(lists){
+ const offered=Object.entries(lists||{}).filter(([architecture,names])=>architectureNames[architecture]&&names.length);
+ return {
+  architectures:[...new Set(offered.map(([architecture])=>architectureNames[architecture]))],
+  has:name=>offered.length>0&&offered.every(([,names])=>names.includes(name)),
+  only:architecture=>offered.length===1&&offered[0][0]===architecture,
+ };
+}
+export default function PackageDownloads({platform,feed=packages.linux}){
  const t=useText();
  const {i18n:{currentLocale}}=useDocusaurusContext();
  const text=(en,ro,ru)=>({en,ro,ru}[currentLocale]||en);
+ // Before the repositories held the desktop app they held the CLI for x86-64 alone.
+ const apt=repositoryOffer(feed?.apt||{amd64:['esemnbun-cli']});
+ const rpm=repositoryOffer(feed?.rpm||{x86_64:['esemnbun-cli']});
+ // The architectures the published PKGBUILD names.
+ const pkgbuild=[...new Set((feed?.pkgbuild||['x86_64']).map(architecture=>architectureNames[architecture]).filter(Boolean))];
+ const contents=offer=>offer.has('esemnbun')?text('Desktop app and CLI','Aplicație desktop și CLI','Настольное приложение и CLI'):'CLI';
+ const names=offer=>offer.has('esemnbun')?'esemnbun esemnbun-cli':'esemnbun-cli';
+ const both=offer=>offer.has('esemnbun')&&<p>{text('esemnbun is the desktop app and esemnbun-cli the command line. Install one or both; they update with the system.','esemnbun este aplicația desktop, iar esemnbun-cli este linia de comandă. Instalează una sau ambele; se actualizează odată cu sistemul.','esemnbun — настольное приложение, esemnbun-cli — командная строка. Установите одно или оба; они обновляются вместе с системой.')}</p>;
+ // One line for every architecture the repository has; a computer of another one would find nothing there.
+ const aptSource=apt.only('amd64')
+  ?"echo 'deb [arch=amd64 signed-by=/usr/share/keyrings/esemnbun.gpg] https://esemnbun.md/packages/apt stable main' | sudo tee /etc/apt/sources.list.d/esemnbun.list"
+  :'echo "deb [arch=$(dpkg --print-architecture) signed-by=/usr/share/keyrings/esemnbun.gpg] https://esemnbun.md/packages/apt stable main" | sudo tee /etc/apt/sources.list.d/esemnbun.list';
  if (!['macos','windows','linux'].includes(platform)) return null;
  return <div className="package-download-options">
    {platform === 'macos' && <details><summary>Homebrew <small>{text('CLI tools','Instrumente CLI','Инструменты CLI')}</small></summary>
@@ -25,21 +48,25 @@ export default function PackageDownloads({platform}){
     <CodeBlock language="powershell">choco install esemnbun-cli --source . --yes</CodeBlock>
    </details>}
    {platform === 'linux' && <>
-   <details><summary>Ubuntu / Debian · APT <small>CLI · Ubuntu 24.04+ / Debian 13+ · x86-64</small></summary>
+   <details><summary>Ubuntu / Debian · APT <small>{contents(apt)} · Ubuntu 24.04+ / Debian 13+ · {apt.architectures.join(' · ')}</small></summary>
     <CodeBlock language="bash">{'curl -fsSLo /tmp/esemnbun-signing-key.asc https://esemnbun.md/packages/signing-key.asc\ngpg --show-keys --with-fingerprint /tmp/esemnbun-signing-key.asc'}</CodeBlock>
     <p>{text('Verify the signing-key fingerprint before continuing:','Verifică amprenta cheii de semnare înainte de a continua:','Перед продолжением проверьте отпечаток ключа подписи:')} <code className="package-fingerprint">{fingerprint}</code></p>
     <CodeBlock language="bash">{`gpg --dearmor --yes --output /tmp/esemnbun.gpg /tmp/esemnbun-signing-key.asc
 sudo install -m 644 /tmp/esemnbun.gpg /usr/share/keyrings/esemnbun.gpg
-echo 'deb [arch=amd64 signed-by=/usr/share/keyrings/esemnbun.gpg] https://esemnbun.md/packages/apt stable main' | sudo tee /etc/apt/sources.list.d/esemnbun.list
+${aptSource}
 sudo apt update
-sudo apt install esemnbun-cli`}</CodeBlock>
+sudo apt install ${names(apt)}`}</CodeBlock>
+    {both(apt)}
    </details>
-   <details><summary>Fedora 39+ · DNF / RPM <small>CLI · x86-64</small></summary>
-    <CodeBlock language="bash">{'curl -fsSLo /tmp/esemnbun.repo https://esemnbun.md/packages/esemnbun.repo\nsudo install -m 644 /tmp/esemnbun.repo /etc/yum.repos.d/esemnbun.repo\nsudo dnf install esemnbun-cli'}</CodeBlock>
+   <details><summary>Fedora · DNF / RPM <small>{contents(rpm)} · Fedora {rpm.has('esemnbun')?'40+':'39+'} · {rpm.architectures.join(' · ')}</small></summary>
+    <CodeBlock language="bash">{`curl -fsSLo /tmp/esemnbun.repo https://esemnbun.md/packages/esemnbun.repo
+sudo install -m 644 /tmp/esemnbun.repo /etc/yum.repos.d/esemnbun.repo
+sudo dnf install ${names(rpm)}`}</CodeBlock>
+    {both(rpm)}
     <p>{text('Confirm this fingerprint when prompted. Package and repository signatures are checked.','Confirmă această amprentă când ți se solicită. Semnăturile pachetului și ale depozitului sunt verificate.','При запросе подтвердите этот отпечаток. Проверяются подписи пакета и репозитория.')} <code className="package-fingerprint">{fingerprint}</code></p>
     <p>{text('Compatible openSUSE systems can use this RPM repository with Zypper; required libraries must be available.','Sistemele openSUSE compatibile pot folosi acest depozit RPM prin Zypper; bibliotecile necesare trebuie să fie disponibile.','Совместимые системы openSUSE могут использовать этот RPM-репозиторий через Zypper при наличии необходимых библиотек.')}</p>
    </details>
-   <details><summary>{text('Arch & other Linux systems','Arch și alte sisteme Linux','Arch и другие системы Linux')} <small>CLI · x86-64</small></summary>
+   <details><summary>{text('Arch & other Linux systems','Arch și alte sisteme Linux','Arch и другие системы Linux')} <small>CLI · {pkgbuild.join(' · ')}</small></summary>
     <p><a href="/packages/PKGBUILD">{text('Download Arch PKGBUILD','Descarcă Arch PKGBUILD','Скачать Arch PKGBUILD')}</a> — {text('inspect it, then run makepkg -si. Not listed in AUR.','verifică-l, apoi execută makepkg -si. Nu este listat în AUR.','проверьте файл, затем выполните makepkg -si. Не размещён в AUR.')}</p>
     <p>{text('Requires compatible glibc, OpenSSL, libcurl and PC/SC libraries. Not an Alpine/musl build.','Necesită biblioteci compatibile glibc, OpenSSL, libcurl și PC/SC. Nu este o versiune pentru Alpine/musl.','Требуются совместимые библиотеки glibc, OpenSSL, libcurl и PC/SC. Не предназначено для Alpine/musl.')}</p>
    </details>

@@ -16,7 +16,7 @@ import GuideScreenshot from '@site/src/components/GuideScreenshot';
 
 ## Установите и проверьте доступные возможности
 
-Готовый CLI x86-64 требует Ubuntu 24.04+ или Debian 13+ для DEB и Fedora 39+ для RPM. Архиву TAR.GZ нужны glibc 2.38+, libstdc++ с GLIBCXX 3.4.30+, OpenSSL 3, libxml2, zlib и pcsc-lite (`libpcsclite.so.1`). Это не сборка для Alpine/musl. У пакета из Arch-репозитория проекта свой минимум: glibc 2.39+.
+Готовый CLI собран для x86-64 и, начиная с версии 0.2.28.1, для ARM64. Он требует Ubuntu 24.04+ или Debian 13+ для DEB и Fedora 39+ для RPM. Архиву TAR.GZ нужны glibc 2.38+, libstdc++ с GLIBCXX 3.4.30+, OpenSSL 3, libxml2, zlib и pcsc-lite (`libpcsclite.so.1`). Это не сборка для Alpine/musl. У пакета из Arch-репозитория проекта свой минимум: glibc 2.39+.
 
 Это самые старые версии библиотек, с которыми работают пакеты. Сборка из исходников может иметь другие требования.
 

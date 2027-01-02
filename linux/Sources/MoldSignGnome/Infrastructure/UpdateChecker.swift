@@ -40,13 +40,18 @@ actor UpdateChecker {
         self.fetch = fetch
     }
 
-    private static func parts(_ value: String) -> [Int]? {
+    /// x.y.z, or x.y.z.r for a package revision of x.y.z (0.2.28.1): the same app in new packages.
+    /// `feed` is the website's answer, which names app versions only and stays x.y.z.
+    private static func parts(_ value: String, feed: Bool = false) -> [Int]? {
         let items = value.split(separator: ".", omittingEmptySubsequences: false)
-        guard items.count == 3, items.allSatisfy({ !$0.isEmpty && $0.allSatisfy(\.isNumber) }) else { return nil }
+        guard items.count == 3 || (items.count == 4 && !feed),
+              items.allSatisfy({ !$0.isEmpty && $0.count <= 9 && $0.allSatisfy({ $0.isASCII && $0.isNumber }) }) else { return nil }
         let values = items.compactMap { Int($0) }
-        return values.count == 3 ? values : nil
+        return values.count == items.count ? values : nil
     }
 
+    /// A package revision is newer than its app version and older than the next one:
+    /// 0.2.28 < 0.2.28.1 < 0.2.29.
     static func isNewer(_ candidate: String, than installed: String) -> Bool {
         guard let latest = parts(candidate), let current = parts(installed) else { return false }
         return current.lexicographicallyPrecedes(latest)
@@ -67,7 +72,7 @@ actor UpdateChecker {
             let (data, response) = try await fetch(request)
             guard let http = response as? HTTPURLResponse, http.statusCode == 200 else { return .failed }
             let manifest = try JSONDecoder().decode(Manifest.self, from: data)
-            guard Self.parts(manifest.version) != nil, manifest.downloadURL.scheme == "https", manifest.downloadURL.host == "esemnbun.md", manifest.downloadURL.user == nil, manifest.downloadURL.password == nil else { return .failed }
+            guard Self.parts(manifest.version, feed: true) != nil, manifest.downloadURL.scheme == "https", manifest.downloadURL.host == "esemnbun.md", manifest.downloadURL.user == nil, manifest.downloadURL.password == nil else { return .failed }
             return Self.isNewer(manifest.version, than: installedVersion()) ? .available(manifest.downloadURL) : .current
         } catch { return .failed }
     }

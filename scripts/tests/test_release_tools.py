@@ -229,9 +229,9 @@ class AppIconTests(TempCase):
             self.assertIn('Install librsvg', run('scripts/make-launch-assets.py', root=self.tmp).code)
 
 
-def release(version='1.4.2', **extra):
+def release(version='1.4.2', arm64=True, **extra):
     names = [f'esemnbun-{version}-macos-universal.tar.gz', f'esemnbun-cli-{version}-windows-x64.zip',
-             f'esemnbun-{version}-linux-x86_64.tar.gz']
+             f'esemnbun-{version}-linux-x86_64.tar.gz'] + ([f'esemnbun-{version}-linux-aarch64.tar.gz'] if arm64 else [])
     return {'tag_name': f'v{version}', 'draft': False, 'prerelease': False, 'assets': [
         {'name': name, 'browser_download_url': f'https://github.com/xfreebird/smartcard/releases/download/v{version}/{name}',
          'digest': 'sha256:' + hashlib.sha256(name.encode()).hexdigest()} for name in names], **extra}
@@ -342,6 +342,38 @@ class PackageDefinitionTests(TempCase):
         arch = (self.tmp / 'out/arch/PKGBUILD').read_text()
         self.assertIn('usr/bin/esemnbun"', arch)
         self.assertNotIn('esemnbun-mcp', arch)
+        # One archive for each architecture, each with its own digest; the licence is shared.
+        mirror = 'https://esemnbun.md/packages/downloads/v1.4.2/'
+        self.assertIn("arch=('x86_64' 'aarch64')\n", arch)
+        self.assertIn(f"source=('LICENSE::{mirror}LICENSE')\n", arch)
+        for architecture in ('x86_64', 'aarch64'):
+            name = f'esemnbun-1.4.2-linux-{architecture}.tar.gz'
+            self.assertIn(f"source_{architecture}=('{mirror}{name}')\n", arch)
+            self.assertIn(f"sha256sums_{architecture}=('{hashlib.sha256(name.encode()).hexdigest()}')\n", arch)
+
+    def test_a_release_from_before_arm64_packages_keeps_the_one_architecture(self):
+        data = self.tmp / 'release.json'
+        data.write_text(json.dumps(release('0.2.28', arm64=False)))
+        self.assertEqual(run('scripts/packages/generate.py', data, '--out', self.tmp / 'out').code, 0)
+        arch = (self.tmp / 'out/arch/PKGBUILD').read_text()
+        name = 'esemnbun-0.2.28-linux-x86_64.tar.gz'
+        mirror = 'https://esemnbun.md/packages/downloads/v0.2.28/'
+        self.assertIn("arch=('x86_64')\n", arch)
+        self.assertIn(f"source=('{mirror}{name}' 'LICENSE::{mirror}LICENSE')\n", arch)
+        self.assertIn(f"sha256sums=('{hashlib.sha256(name.encode()).hexdigest()}' '"
+                      f"{hashlib.sha256((REPO / 'LICENSE').read_bytes()).hexdigest()}')\n", arch)
+        self.assertNotIn('aarch64', arch)
+        # From the first release with ARM64 packages on, a release without the archive has no definitions.
+        data.write_text(json.dumps(release('0.2.29', arm64=False)))
+        with self.assertRaises(KeyError):
+            run('scripts/packages/generate.py', data, '--out', self.tmp / 'out2')
+
+    def test_a_package_revision_has_no_definitions_of_its_own(self):
+        data = self.tmp / 'release.json'
+        data.write_text(json.dumps(release('1.4.2.1')))
+        with patch('sys.stderr', io.StringIO()):
+            self.assertEqual(run('scripts/packages/generate.py', data, '--out', self.tmp / 'out').code, 2)
+        self.assertFalse((self.tmp / 'out').exists())
 
     def test_untrusted_or_unstable_releases_are_rejected(self):
         data = self.tmp / 'release.json'
@@ -377,21 +409,42 @@ class SiteRepositoryTests(TempCase):
         (self.tmp / 'website/src/data').mkdir(parents=True)
         self.blobs = {}
 
-    def published(self, tag, complete=True, draft=False, extra=None):
+    def definitions(self, tag, pkgbuild=None):
+        data = io.BytesIO()
+        with zipfile.ZipFile(data, 'w') as archive:
+            archive.writestr('arch/PKGBUILD', pkgbuild or f'pkgver={tag}')
+        return data.getvalue()
+
+    def published(self, tag, complete=True, draft=False, extra=None, pkgbuild=None, packages=None, without=(), stated=None):
+        """A release with its feeds: the CLI for x86-64 unless `packages` names {RPM architecture: [package]}.
+
+        A tag x.y.z.r is a package revision: its archive alone, bound to the definitions published with x.y.z.
+        """
         version = tag[1:]
-        definitions = io.BytesIO()
-        with zipfile.ZipFile(definitions, 'w') as archive:
-            archive.writestr('arch/PKGBUILD', f'pkgver={tag}')
-        stated = {'version': version, 'definitions_sha256': hashlib.sha256(definitions.getvalue()).hexdigest()}
-        repositories = tarball({'packages': None, 'packages/apt/dists/stable/Release': b'r',
-                                'packages/apt/dists/stable/Release.gpg': b's', 'packages/rpm/x86_64/repodata/repomd.xml': b'x',
-                                'packages/rpm/x86_64/repodata/repomd.xml.asc': b'y',
-                                'packages/version.json': json.dumps(stated).encode(),
-                                f'packages/downloads/{tag}/esemnbun-{version}-macos-universal.tar.gz': b'cli',
-                                f'packages/downloads/{tag}/LICENSE': b'MIT',
-                                f'packages/downloads/{tag}/nested/skip.txt': b'no', **(extra or {})})
-        files = {'esemnbun-package-repositories.tar.gz': repositories,
-                 'esemnbun-package-definitions.zip': definitions.getvalue(), f'esemnbun-cli.{version}.nupkg': b'nupkg'}
+        base = '.'.join(version.split('.')[:3])
+        definitions = self.definitions('v' + base, pkgbuild)
+        said = {'version': base, 'definitions_sha256': hashlib.sha256(definitions).hexdigest()}
+        if base != version:
+            said['packages'] = version
+        said.update(stated or {})
+        members = {'packages': None, 'packages/apt/dists/stable/Release': b'r', 'packages/apt/dists/stable/Release.gpg': b's',
+                   'packages/version.json': json.dumps(said).encode(),
+                   f'packages/downloads/v{base}/esemnbun-{base}-macos-universal.tar.gz': b'cli',
+                   f'packages/downloads/v{base}/LICENSE': b'MIT',
+                   f'packages/downloads/v{base}/nested/skip.txt': b'no'}
+        debian = {'x86_64': 'amd64', 'aarch64': 'arm64'}
+        for architecture, names in (packages or {'x86_64': ['esemnbun-cli']}).items():
+            members[f'packages/rpm/{architecture}/repodata/repomd.xml'] = b'x'
+            members[f'packages/rpm/{architecture}/repodata/repomd.xml.asc'] = b'y'
+            for name in names:
+                members[f'packages/rpm/{architecture}/{name}-{version}-1.{architecture}.rpm'] = b'rpm'
+                members[f'packages/apt/pool/main/e/esemnbun/{name}_{version}-1_{debian.get(architecture, architecture)}.deb'] = b'deb'
+        members.update(extra or {})
+        for name in without:
+            members.pop(name)
+        files = {'esemnbun-package-repositories.tar.gz': tarball(members)}
+        if base == version:
+            files.update({'esemnbun-package-definitions.zip': definitions, f'esemnbun-cli.{version}.nupkg': b'nupkg'})
         if not complete:
             files.pop(f'esemnbun-cli.{version}.nupkg')
         assets = []
@@ -452,9 +505,14 @@ class SiteRepositoryTests(TempCase):
                                         'esemnbun-package-repositories.tar.gz'])
         self.assertEqual(json.loads((self.tmp / 'website/src/data/package-release.json').read_text()), {'version': '1.3.0', 'chocolatey': {
             'name': 'esemnbun-cli.1.3.0.nupkg', 'size': 5, 'sha256': hashlib.sha256(b'nupkg').hexdigest(),
-            'url': 'https://github.com/xfreebird/smartcard/releases/download/v1.3.0/esemnbun-cli.1.3.0.nupkg'}})
+            'url': 'https://github.com/xfreebird/smartcard/releases/download/v1.3.0/esemnbun-cli.1.3.0.nupkg'},
+            # What the repositories hold: the install commands on the Downloads page name nothing else.
+            'linux': {'version': '1.3.0', 'rpm': {'x86_64': ['esemnbun-cli']}, 'apt': {'amd64': ['esemnbun-cli']}, 'pkgbuild': ['x86_64']}})
         # The checked-in data is of the same form and names a release file of its own version.
         checked_in = json.loads((REPO / 'website/src/data/package-release.json').read_text())
+        self.assertEqual(sorted(checked_in), ['chocolatey', 'linux', 'version'])
+        self.assertEqual(sorted(checked_in['linux']), ['apt', 'pkgbuild', 'rpm', 'version'])
+        self.assertEqual('.'.join(checked_in['linux']['version'].split('.')[:3]), checked_in['version'])
         version = checked_in['version']
         self.assertEqual(checked_in['chocolatey']['url'],
                          f'https://github.com/xfreebird/smartcard/releases/download/v{version}/esemnbun-cli.{version}.nupkg')
@@ -516,3 +574,232 @@ class SiteRepositoryTests(TempCase):
         outside = self.published('v1.3.0', extra={'elsewhere/esemnbun.msi': b'no'})
         self.assertEqual(self.fetch(outside, [outside])[0].code, 'Unexpected file in the repository archive')
         self.assertFalse((self.tmp / 'website/static/packages').exists())
+
+    BOTH = {'x86_64': ['esemnbun', 'esemnbun-cli'], 'aarch64': ['esemnbun', 'esemnbun-cli']}
+
+    def test_desktop_app_and_arm64_are_read_from_the_repositories(self):
+        pkgbuild = "pkgver=1.3.0\narch=('x86_64' 'aarch64')\nsource_aarch64=('x')\n"
+        current = self.published('v1.3.0', packages=self.BOTH, pkgbuild=pkgbuild)
+        result, gpg = self.fetch(current, [current])
+        self.assertEqual(result.code, 0, result.stderr)
+        self.assertEqual(json.loads((self.tmp / 'website/src/data/package-release.json').read_text())['linux'], {
+            'version': '1.3.0', 'rpm': self.BOTH, 'apt': {'amd64': self.BOTH['x86_64'], 'arm64': self.BOTH['aarch64']},
+            'pkgbuild': ['x86_64', 'aarch64']})
+        # The repository of each architecture has a signature of its own, and each is checked with the pinned key.
+        checked = [call.args[0] for call in gpg.call_args_list if call.args[0][0] == 'gpgv']
+        self.assertEqual([Path(command[-1]).relative_to(Path(command[-1]).parents[4]).as_posix() for command in checked[1:]],
+                         ['packages/rpm/x86_64/repodata/repomd.xml', 'packages/rpm/aarch64/repodata/repomd.xml'])
+        self.assertTrue(all(command[1] == '--keyring' for command in checked))
+        packages = self.tmp / 'website/static/packages'
+        self.assertTrue((packages / 'rpm/aarch64/esemnbun-1.3.0-1.aarch64.rpm').is_file())
+        self.assertTrue((packages / 'apt/pool/main/e/esemnbun/esemnbun_1.3.0-1_arm64.deb').is_file())
+
+    def test_a_package_revision_brings_repositories_and_keeps_the_definitions_of_its_version(self):
+        base, older, oldest, ancient = (self.published(tag) for tag in ('v1.3.0', 'v1.2.0', 'v1.1.0', 'v1.0.0'))
+        revision = self.published('v1.3.0.1', packages=self.BOTH)
+        self.assertEqual([asset['name'] for asset in revision['assets']], ['esemnbun-package-repositories.tar.gz'])
+        result, gpg = self.fetch(revision, [revision, base, older, oldest, ancient])
+        self.assertEqual(result.code, 0, result.stderr)
+        # The archive is the revision's; the definitions and the Chocolatey package are read from x.y.z.
+        self.assertEqual(self.fetched, ['esemnbun-package-repositories.tar.gz', 'esemnbun-package-definitions.zip',
+                                        'esemnbun-package-repositories.tar.gz', 'esemnbun-package-repositories.tar.gz'])
+        chosen = json.loads((self.tmp / 'website/src/data/package-release.json').read_text())
+        self.assertEqual(chosen['version'], '1.3.0')
+        self.assertEqual(chosen['chocolatey']['url'], 'https://github.com/xfreebird/smartcard/releases/download/v1.3.0/esemnbun-cli.1.3.0.nupkg')
+        self.assertEqual(chosen['linux'], {'version': '1.3.0.1', 'rpm': self.BOTH, 'pkgbuild': ['x86_64'],
+                                           'apt': {'amd64': self.BOTH['x86_64'], 'arm64': self.BOTH['aarch64']}})
+        packages = self.tmp / 'website/static/packages'
+        self.assertEqual(json.loads((packages / 'version.json').read_text())['version'], '1.3.0')
+        self.assertTrue((packages / 'rpm/aarch64/esemnbun-1.3.0.1-1.aarch64.rpm').is_file())
+        self.assertEqual((packages / 'PKGBUILD').read_text(), 'pkgver=v1.3.0')
+        # Published definitions name x.y.z: one folder for it, none for the revision, and the two versions before.
+        self.assertEqual(sorted(path.name for path in (packages / 'downloads').iterdir()), ['v1.1.0', 'v1.2.0', 'v1.3.0'])
+        self.assertTrue((packages / 'downloads/v1.3.0/esemnbun-package-definitions.zip').is_file())
+        self.assertEqual((packages / 'downloads/v1.3.0/esemnbun-1.3.0-macos-universal.tar.gz').read_bytes(), b'cli')
+        self.assertEqual([call.args[0][0] for call in gpg.call_args_list], ['gpg', 'gpgv', 'gpgv', 'gpgv'])
+
+    def test_a_revision_and_its_version_count_as_one_earlier_version(self):
+        current, revision, base, older, oldest = (self.published(tag) for tag in ('v1.4.0', 'v1.3.0.1', 'v1.3.0', 'v1.2.0', 'v1.1.0'))
+        result, _ = self.fetch(current, [current, revision, base, older, oldest])
+        self.assertEqual(result.code, 0, result.stderr)
+        downloads = self.tmp / 'website/static/packages/downloads'
+        self.assertEqual(sorted(path.name for path in downloads.iterdir()), ['v1.2.0', 'v1.3.0', 'v1.4.0'])
+
+    def test_a_revision_without_the_feeds_of_its_version_is_not_used(self):
+        good = self.published('v1.2.0')
+        for base in (None, self.published('v1.3.0', complete=False), self.published('v1.3.0', draft=True)):
+            revision = self.published('v1.3.0.1', packages=self.BOTH)
+            result, _ = self.fetch(revision, [revision, good] if base is None else [revision, base, good])
+            self.assertEqual(result.code, 0, result.stderr)
+            chosen = json.loads((self.tmp / 'website/src/data/package-release.json').read_text())
+            self.assertEqual((chosen['version'], chosen['linux']['version']), ('1.2.0', '1.2.0'))
+
+    def test_repositories_that_are_not_what_the_release_says_are_refused(self):
+        base = self.published('v1.3.0')
+        repomd = 'packages/rpm/x86_64/repodata/repomd.xml'
+        cases = [
+            # The archive of another version under this release's name.
+            (self.published('v1.3.0.1', stated={'packages': '1.3.0.2'}), 'Package definitions do not belong to the repository archive'),
+            (self.published('v1.3.0.1', stated={'version': '1.3.0.1'}), 'Package definitions do not belong to the repository archive'),
+            (self.published('v1.3.0.1', stated={'definitions_sha256': '0' * 64}), 'Package definitions do not belong to the repository archive'),
+            (self.published('v1.3.0', stated={'packages': '1.3.0.1'}), 'Package definitions do not belong to the repository archive'),
+            (self.published('v1.3.0', packages={'x86_64': ['esemnbun-cli'], 'riscv64': ['esemnbun-cli']}), 'Unexpected architecture in the RPM repository'),
+            (self.published('v1.3.0', packages={'aarch64': ['esemnbun', 'esemnbun-cli']}), 'Unexpected architecture in the RPM repository'),
+            (self.published('v1.3.0', extra={'packages/rpm/esemnbun-cli-1.3.0-1.x86_64.rpm': b'rpm'}), 'Unexpected architecture in the RPM repository'),
+            (self.published('v1.3.0', packages={'x86_64': ['esemnbun']}), 'The repositories do not hold the command line for x86-64'),
+            (self.published('v1.3.0', without=['packages/apt/pool/main/e/esemnbun/esemnbun-cli_1.3.0-1_amd64.deb']),
+             'The repositories do not hold the command line for x86-64'),
+        ]
+        for current, refusal in cases:
+            with self.subTest(refusal=refusal, tag=current['tag_name']):
+                result, _ = self.fetch(current, [current, base])
+                self.assertEqual(result.code, refusal)
+                self.assertFalse((self.tmp / 'website/static/packages').exists())
+        # A repository whose signature file is missing stops at the signature check.
+        unsigned = self.published('v1.3.0', packages=self.BOTH, without=['packages/rpm/aarch64/repodata/repomd.xml.asc'])
+        data = self.tmp / 'release.json'
+        data.write_text(json.dumps(unsigned))
+
+        def gh(command):
+            if command[2].endswith('releases?per_page=100'):
+                return json.dumps([unsigned]).encode()
+            return self.blobs[int(command[2].rsplit('/', 1)[1])][1]
+
+        def gpg(command, check):
+            if command[0] == 'gpgv' and not all(Path(item).is_file() for item in command[3:]):
+                raise subprocess.CalledProcessError(2, command)
+
+        with patch('subprocess.check_output', gh), patch('subprocess.run', gpg), self.assertRaises(subprocess.CalledProcessError) as stopped:
+            run('scripts/packages/fetch-site-repositories.py', data, root=self.tmp)
+        self.assertTrue(stopped.exception.cmd[-1].endswith(repomd.replace('x86_64', 'aarch64')))
+        self.assertFalse((self.tmp / 'website/static/packages').exists())
+
+
+class PackageFeedTests(TempCase):
+    """scripts/packages/feed.py: what a release must hold before the feeds are rebuilt from it."""
+
+    def setUp(self):
+        super().setUp()
+        self.feed = load('scripts/packages/feed.py')
+
+    def release(self, version, names=None, **extra):
+        names = self.feed.linux_files(version) + self.feed.definition_files(version) if names is None else names
+        return {'tag_name': 'v' + version, 'draft': False, 'prerelease': False, 'assets': [
+            {'name': name, 'url': f'https://api.example.invalid/{name}',
+             'browser_download_url': f'https://github.com/xfreebird/smartcard/releases/download/v{version}/{name}',
+             'digest': 'sha256:' + hashlib.sha256(name.encode()).hexdigest()} for name in names], **extra}
+
+    def select(self, release, base=None):
+        paths = [self.tmp / 'release.json'] + ([self.tmp / 'base.json'] if base is not None else [])
+        for path, content in zip(paths, (release, base)):
+            path.write_text(json.dumps(content))
+        result = run('scripts/packages/feed.py', 'select', *paths)
+        return dict(line.split('=', 1) for line in result.stdout.splitlines()), result
+
+    def test_a_revision_sorts_between_its_version_and_the_next(self):
+        feed = self.feed
+        self.assertLess(feed.order('0.2.28'), feed.order('0.2.28.1'))
+        self.assertLess(feed.order('0.2.28.1'), feed.order('0.2.29'))
+        self.assertLess(feed.order('0.2.28.9'), feed.order('0.2.28.10'))
+        self.assertEqual((feed.base_version('0.2.28.1'), feed.base_version('0.2.28')), ('0.2.28', '0.2.28'))
+        self.assertEqual((feed.is_revision('0.2.28.1'), feed.is_revision('0.2.28')), (True, False))
+        self.assertEqual(feed.chocolatey_package('0.2.28.1'), 'esemnbun-cli.0.2.28.nupkg')
+        for tag in ('0.2.28', 'v0.2', 'v0.2.28.1.1', 'v0.2.28-rc1', 'v0.2.28.x', 'nightly', None):
+            self.assertIsNone(feed.stable_version({'tag_name': tag, 'draft': False, 'prerelease': False}), tag)
+        self.assertIsNone(feed.stable_version({'tag_name': 'v0.2.28.1', 'draft': True, 'prerelease': False}))
+        self.assertIsNone(feed.stable_version({'tag_name': 'v0.2.28.1', 'draft': False}))
+
+    def test_arm64_packages_are_required_from_the_first_release_that_has_them(self):
+        feed = self.feed
+        self.assertEqual(feed.architectures('0.2.28'), ['x86_64'])
+        for version in ('0.2.28.1', '0.2.29', '1.0.0'):
+            self.assertEqual(feed.architectures(version), ['x86_64', 'aarch64'], version)
+        self.assertEqual(feed.linux_files('0.2.28'), [
+            'esemnbun-0.2.28-1.x86_64.rpm', 'esemnbun-cli-0.2.28-1.x86_64.rpm', 'esemnbun_0.2.28-1_amd64.deb',
+            'esemnbun-cli_0.2.28-1_amd64.deb', 'esemnbun-0.2.28-linux-x86_64.tar.gz'])
+        self.assertEqual(feed.linux_files('0.2.28.1')[5:], [
+            'esemnbun-0.2.28.1-1.aarch64.rpm', 'esemnbun-cli-0.2.28.1-1.aarch64.rpm', 'esemnbun_0.2.28.1-1_arm64.deb',
+            'esemnbun-cli_0.2.28.1-1_arm64.deb', 'esemnbun-0.2.28.1-linux-aarch64.tar.gz'])
+        # The published 0.2.28 stays complete; the desktop app is required beside the CLI.
+        self.assertEqual(feed.missing(self.release('0.2.28')), [])
+        without_app = [name for name in feed.linux_files('0.2.28') + feed.definition_files('0.2.28') if name != 'esemnbun-0.2.28-1.x86_64.rpm']
+        self.assertEqual(feed.missing(self.release('0.2.28', without_app)), ['esemnbun-0.2.28-1.x86_64.rpm'])
+        x86_only = [name for name in feed.linux_files('0.2.29') + feed.definition_files('0.2.29') if 'aarch64' not in name and 'arm64' not in name]
+        self.assertEqual(feed.missing(self.release('0.2.29', x86_only)), [
+            'esemnbun-0.2.29-1.aarch64.rpm', 'esemnbun-0.2.29-linux-aarch64.tar.gz', 'esemnbun-cli-0.2.29-1.aarch64.rpm',
+            'esemnbun-cli_0.2.29-1_arm64.deb', 'esemnbun_0.2.29-1_arm64.deb'])
+        self.assertEqual(feed.missing(self.release('0.2.29')), [])
+
+    def test_a_revision_is_ready_once_its_version_carries_its_feeds(self):
+        feed = self.feed
+        revision = self.release('0.2.28.1', feed.linux_files('0.2.28.1'))
+        base_names = feed.linux_files('0.2.28') + feed.definition_files('0.2.28')
+        base = self.release('0.2.28', base_names + [feed.DEFINITIONS, 'esemnbun-cli.0.2.28.nupkg'])
+        outputs, result = self.select(revision, base)
+        self.assertEqual(outputs, {'ready': 'true', 'tag': 'v0.2.28.1', 'base_tag': 'v0.2.28', 'revision': 'true', 'arm64': 'true'})
+        self.assertEqual(result.stderr, '')
+        # Its version has not published definitions yet, is missing altogether, or is another release.
+        outputs, result = self.select(revision, self.release('0.2.28', base_names))
+        self.assertEqual(outputs['ready'], 'false')
+        self.assertEqual(result.stderr.strip(), 'Waiting for remaining release artifacts: v0.2.28/esemnbun-cli.0.2.28.nupkg, '
+                                                'v0.2.28/esemnbun-package-definitions.zip')
+        for other in ({}, self.release('0.2.27'), dict(base, draft=True)):
+            outputs, result = self.select(revision, other)
+            self.assertEqual((outputs['ready'], result.stderr.strip()), ('false', 'Waiting for remaining release artifacts: release v0.2.28'))
+        self.assertEqual(self.select(revision)[0]['ready'], 'false')
+        # A revision that lacks an architecture waits, and names what it waits for.
+        partial = self.release('0.2.28.1', [name for name in feed.linux_files('0.2.28.1') if 'aarch64' not in name])
+        outputs, result = self.select(partial, base)
+        self.assertEqual(outputs['ready'], 'false')
+        self.assertIn('esemnbun-0.2.28.1-1.aarch64.rpm, esemnbun-0.2.28.1-linux-aarch64.tar.gz, esemnbun-cli-0.2.28.1-1.aarch64.rpm', result.stderr)
+        # A revision needs no CLI archives of its own, and a full release no release before it.
+        outputs, _ = self.select(self.release('0.2.29'))
+        self.assertEqual(outputs, {'ready': 'true', 'tag': 'v0.2.29', 'base_tag': 'v0.2.29', 'revision': 'false', 'arm64': 'true'})
+        self.assertEqual(self.select(self.release('0.2.28'))[0]['arm64'], 'false')
+
+    def test_base_tag_and_refused_releases(self):
+        data = self.tmp / 'release.json'
+        data.write_text(json.dumps(self.release('0.2.28.1')))
+        self.assertEqual(run('scripts/packages/feed.py', 'base-tag', data).stdout.strip(), 'v0.2.28')
+        for unusable in (self.release('0.2.28.1', prerelease=True), dict(self.release('0.2.28.1'), tag_name='v0.2.28.1.1')):
+            data.write_text(json.dumps(unusable))
+            for command in ('select', 'base-tag'):
+                self.assertEqual(run('scripts/packages/feed.py', command, data).code, 'Expected a published stable x.y.z or x.y.z.r release')
+            self.assertIn('feed.py fetch', run('scripts/packages/feed.py', 'fetch', data, 'x', self.tmp / 'x').code)
+        self.assertIn('feed.py select', run('scripts/packages/feed.py', 'remove', data).code)
+        self.assertIn('feed.py select', run('scripts/packages/feed.py').code)
+        with self.assertRaisesRegex(ValueError, 'Expected a published stable'):
+            self.feed.missing({'tag_name': 'nightly'})
+
+    def test_a_file_is_written_only_when_it_is_the_one_the_release_lists(self):
+        release = self.release('0.2.28.1')
+        name = 'esemnbun-0.2.28.1-1.aarch64.rpm'
+        data = self.tmp / 'release.json'
+        data.write_text(json.dumps(release))
+        target = self.tmp / 'package.rpm'
+        asked = []
+
+        def gh(content):
+            def answer(command):
+                asked.append(command)
+                return content
+            return answer
+        with patch('subprocess.check_output', gh(name.encode())):
+            self.assertEqual(run('scripts/packages/feed.py', 'fetch', data, name, target).code, 0)
+        self.assertEqual(target.read_bytes(), name.encode())
+        self.assertEqual(asked, [['gh', 'api', f'https://api.example.invalid/{name}', '-H', 'Accept: application/octet-stream']])
+        target.unlink()
+        with patch('subprocess.check_output', gh(b'another file')):
+            self.assertEqual(run('scripts/packages/feed.py', 'fetch', data, name, target).code, f'Asset digest mismatch: v0.2.28.1/{name}')
+        self.assertFalse(target.exists() and target.read_bytes())
+        asked.clear()
+        for field, value in (('browser_download_url', f'https://example.invalid/{name}'), ('digest', 'sha1:' + '0' * 40), ('digest', None),
+                             ('browser_download_url', f'https://github.com/xfreebird/smartcard/releases/download/v0.2.28/{name}')):
+            changed = json.loads(json.dumps(release))
+            next(asset for asset in changed['assets'] if asset['name'] == name)[field] = value
+            data.write_text(json.dumps(changed))
+            with patch('subprocess.check_output', gh(name.encode())):
+                self.assertEqual(run('scripts/packages/feed.py', 'fetch', data, name, target).code, f'Invalid asset metadata: v0.2.28.1/{name}')
+        with patch('subprocess.check_output', gh(b'x')):
+            self.assertEqual(run('scripts/packages/feed.py', 'fetch', data, 'absent.rpm', target).code, 'Invalid asset metadata: v0.2.28.1/absent.rpm')
+        self.assertEqual(asked, [])
