@@ -17,7 +17,12 @@ def wait(predicate, description, process, timeout=20):
             context.iteration(False)
         if process.poll() is not None:
             raise AssertionError(f"App exited during {description}")
-        value = predicate()
+        try:
+            value = predicate()
+        except GLib.GError:
+            # The window changed while it was being read: GTK rebuilt a row or closed a dialog, and a node the
+            # predicate held is gone ("No such interface org.a11y.atspi.Accessible"). Ask again.
+            value = None
         if value:
             return value
         time.sleep(.1)
