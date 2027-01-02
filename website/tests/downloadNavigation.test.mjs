@@ -1,7 +1,7 @@
 import {test} from 'node:test';
 import assert from 'node:assert/strict';
 import {downloadPlatformFromHash, focusedDownloadPlatform} from '../src/components/downloadNavigation.mjs';
-import {downloadPlatforms, platformAssets} from '../src/components/downloadAssets.mjs';
+import {architectureRows, downloadPlatforms, linuxArchitecture, platformAssets, wideCards} from '../src/components/downloadAssets.mjs';
 
 const section = (id, top, bottom) => ({id, top, bottom});
 const choose = (sections, currentId = 'macos', top = 150, bottom = 750) =>
@@ -76,4 +76,35 @@ test('direct and legacy links resolve without interpreting unrelated page anchor
  for (const hash of ['', '#', '#unknown', '#__docusaurus_skipToContent_fallback']) {
   assert.equal(downloadPlatformFromHash(hash, ids), null);
  }
+});
+
+test('Linux files are put in one row for each processor, x86-64 first', () => {
+ const file = (format, architecture, platform = 'linux') => ({name: `${platform}-${format}-${architecture}`, platform, format, architecture});
+ const app = [file('RPM', 'ARM64'), file('RPM', 'x64'), file('DEB', 'x64'), file('DEB', 'ARM64'), {...file('FLATPAK'), architecture: undefined}];
+ assert.deepEqual(architectureRows('linux', app), [
+  {name: 'x86-64', assets: [app[2], app[1], app[4]]},
+  {name: 'ARM64', assets: [app[3], app[0]]},
+ ]);
+ assert.equal(linuxArchitecture(app[4]), 'x86-64');
+ assert.equal(linuxArchitecture(app[0]), 'ARM64');
+ // One processor: one row without a name, in the order the files came.
+ const one = [app[1], app[2], app[4]];
+ assert.deepEqual(architectureRows('linux', one), [{name: null, assets: one}]);
+ // A processor the page has no row for is not dropped: the files stay in one row.
+ const unknown = [...app, file('DEB', 'riscv64')];
+ assert.deepEqual(architectureRows('linux', unknown), [{name: null, assets: unknown}]);
+ assert.equal(linuxArchitecture(unknown.at(-1)), undefined);
+ // Other platforms keep their one list.
+ const windows = [file('MSI', 'x64', 'windows'), file('MSI', 'ARM64', 'windows')];
+ assert.deepEqual(architectureRows('windows', windows), [{name: null, assets: windows}]);
+});
+
+test('Linux takes a row of its own and so does a card left alone in a row of two', () => {
+ const wide = (...ids) => [...wideCards(ids.map(id => ({id}))).values()];
+ assert.deepEqual(wide('macos', 'windows', 'windows-legacy', 'ios', 'android', 'linux'), ['android', 'linux']);
+ assert.deepEqual(wide('macos', 'windows', 'ios', 'android', 'linux'), ['linux']);
+ assert.deepEqual(wide('macos', 'windows', 'ios'), ['ios']);
+ assert.deepEqual(wide('macos', 'linux', 'windows', 'ios', 'android'), ['macos', 'linux', 'android']);
+ assert.deepEqual(wide('macos', 'windows'), []);
+ assert.deepEqual(wide(), []);
 });

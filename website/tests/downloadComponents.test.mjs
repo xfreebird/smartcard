@@ -231,6 +231,70 @@ test('download page groups standalone apps before command-line tools', () => {
   assert.equal(browser.runFrames(), 1);
 });
 
+test('Linux files stand in one row for each processor, named above the row', () => {
+  browser = installBrowser({height: 0});
+  resetSite({locale: 'xx'});
+  const root = render(jsx(DownloadsPage, {}), {decorate: placeSections({})});
+  const walk = card => root.hosts(card.children).filter(node => ['h3', 'h4'].includes(node.type) && /download-(group|architecture)-label/.test(node.props.className)
+    || node.type === 'a' && node.props.className?.startsWith('download-installer') && node.props.title);
+  // What the page shows, as [group, processor, file] in reading order.
+  const shown = [];
+  let group = null, processor = null;
+  for (const node of walk(root.byId('linux'))) {
+    if (node.type === 'h3') { group = textOf(node); processor = null; }
+    else if (node.type === 'h4') processor = textOf(node);
+    else shown.push([group, processor, node]);
+  }
+  const linuxAssets = release.assets.filter(asset => ['linux', 'linux-cli'].includes(asset.platform));
+  assert.equal(shown.length, linuxAssets.length);
+  for (const [, heading, node] of shown) {
+    const asset = linuxAssets.find(asset => asset.name === node.props.title);
+    // The Flatpak bundle names no processor: it is an x86-64 build.
+    const name = asset.architecture === 'ARM64' ? 'ARM64' : 'x86-64';
+    assert.ok(heading?.startsWith(`${name} `), `${asset.name} stands under ${heading}`);
+    assert.ok(textOf(node).includes(`${asset.version} · ${name} · `), `${asset.name} says ${name}`);
+    assert.ok(!textOf(node).includes('x64'));
+  }
+  // Each group reads x86-64 first, then ARM64, and a row keeps one order of formats.
+  for (const label of ['Standalone app', 'Command-line tools']) {
+    const rows = shown.filter(([name]) => name === label);
+    assert.deepEqual([...rows.reduce((names, [, heading]) => names.add(heading.split(' ')[0]), new Set())].join(), 'x86-64,ARM64');
+    const formats = processor => rows.filter(([, heading]) => heading.startsWith(processor))
+      .map(([, , node]) => linuxAssets.find(asset => asset.name === node.props.title).format);
+    assert.deepEqual(formats('ARM64'), formats('x86-64').filter(format => format !== 'FLATPAK'));
+    assert.deepEqual(formats('ARM64').slice(0, 2), ['DEB', 'RPM']);
+  }
+  assert.ok(shown.some(([, heading]) => heading === 'x86-64 Intel and AMD processors: most computers'));
+  assert.ok(shown.some(([, heading]) => heading === 'ARM64 ARM processors (aarch64)'));
+  // The other cards have one file of a kind and no rows.
+  for (const id of ['macos', 'windows', 'windows-legacy', 'android'])
+    assert.ok(!walk(root.byId(id)).some(node => node.type === 'h4'), id);
+  root.unmount();
+
+  // A release with files for one processor has nothing to tell apart.
+  const single = render(jsx(DownloadsPage, {releaseData: withoutLinuxARM64}), {decorate: placeSections({})});
+  const nodes = walk(single.byId('linux'));
+  assert.ok(!nodes.some(node => node.type === 'h4'));
+  assert.ok(nodes.filter(node => node.type === 'a').length >= 5);
+  assert.ok(nodes.filter(node => node.type === 'a').every(node => textOf(node).includes(' · x86-64 · ')));
+  single.unmount();
+});
+
+test('a card that would stand alone in its row takes the whole row', () => {
+  browser = installBrowser({height: 0});
+  resetSite({locale: 'xx'});
+  const wide = root => root.findAll(node => node.type === 'section' && String(node.props.className).split(' ').includes('download-platform-card-wide'))
+    .map(node => node.props.id);
+  // macOS + Windows, Windows 7-8.1 + iPhone, then Android alone before Linux.
+  const root = render(jsx(DownloadsPage, {}), {decorate: placeSections({})});
+  assert.deepEqual(wide(root), ['android', 'linux']);
+  root.unmount();
+  // Without the Windows 7-8.1 card the four cards before Linux fill two rows.
+  const paired = render(jsx(DownloadsPage, {releaseData: withoutLegacyRelease}), {decorate: placeSections({})});
+  assert.deepEqual(wide(paired), ['linux']);
+  paired.unmount();
+});
+
 test('ARM64 Linux files are offered beside the x86-64 files from the release that has them', () => {
   browser = installBrowser({height: 0});
   resetSite({locale: 'xx'});

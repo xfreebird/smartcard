@@ -7,12 +7,16 @@ import packages from '../data/package-release.json';
 
 const fingerprint='F807 5499 A4B3 11BA 30E5 3156 E562 2B86 C828 0D0B';
 const architectureNames={x86_64:'x86-64',amd64:'x86-64',aarch64:'ARM64',arm64:'ARM64'};
+// Each name once, without spreading a Set: the site's browser build turns such a spread into a list that holds
+// the set, and the page printed "[object Set]" after the 0.2.28.1 release. The server-rendered page and the
+// tests run the source as written and did not show it (tests/components.test.mjs keeps watch).
+const unique=list=>list.filter((item,index)=>list.indexOf(item)===index);
 // What a repository offers: {architecture: [package names]}, as the website build read it from the published
 // repositories (package-release.json). The commands on the page name only what is really there.
 export function repositoryOffer(lists){
  const offered=Object.entries(lists||{}).filter(([architecture,names])=>architectureNames[architecture]&&names.length);
  return {
-  architectures:[...new Set(offered.map(([architecture])=>architectureNames[architecture]))],
+  architectures:unique(offered.map(([architecture])=>architectureNames[architecture])),
   has:name=>offered.length>0&&offered.every(([,names])=>names.includes(name)),
   only:architecture=>offered.length===1&&offered[0][0]===architecture,
  };
@@ -25,7 +29,7 @@ export default function PackageDownloads({platform,feed=packages.linux}){
  const apt=repositoryOffer(feed?.apt||{amd64:['esemnbun-cli']});
  const rpm=repositoryOffer(feed?.rpm||{x86_64:['esemnbun-cli']});
  // The architectures the published PKGBUILD names.
- const pkgbuild=[...new Set((feed?.pkgbuild||['x86_64']).map(architecture=>architectureNames[architecture]).filter(Boolean))];
+ const pkgbuild=unique((feed?.pkgbuild||['x86_64']).map(architecture=>architectureNames[architecture]).filter(Boolean));
  const contents=offer=>offer.has('esemnbun')?text('Desktop app and CLI','Aplicație desktop și CLI','Настольное приложение и CLI'):'CLI';
  const names=offer=>offer.has('esemnbun')?'esemnbun esemnbun-cli':'esemnbun-cli';
  const both=offer=>offer.has('esemnbun')&&<p>{text('esemnbun is the desktop app and esemnbun-cli the command line. Install one or both; they update with the system.','esemnbun este aplicația desktop, iar esemnbun-cli este linia de comandă. Instalează una sau ambele; se actualizează odată cu sistemul.','esemnbun — настольное приложение, esemnbun-cli — командная строка. Установите одно или оба; они обновляются вместе с системой.')}</p>;

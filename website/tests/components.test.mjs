@@ -200,6 +200,23 @@ test('the repository commands name only what the published repositories hold', a
   assert.equal(repositoryOffer({aarch64: both}).only('x86_64'), false);
 });
 
+test('no page spreads a Set or a Map: the browser build turns that into one object in a list', async () => {
+  // The site's browser build compiles [...new Set(list)] to [].concat(new Set(list)) (Babel "loose" in the
+  // Docusaurus preset), while these tests and the server-rendered page run the source as written. After the
+  // 0.2.28.1 release the Downloads page showed "[object Set]" where the processors of a repository belong.
+  const {readdir, readFile} = await import('node:fs/promises');
+  const source = new URL('../src/', import.meta.url);
+  const files = (await readdir(source, {recursive: true})).filter(name => /\.(mjs|jsx?)$/.test(name));
+  assert.ok(files.includes('components/PackageDownloads.jsx') && files.length > 20);
+  for (const name of files) {
+    const text = await readFile(new URL(name, source), 'utf8');
+    assert.ok(!/\.\.\.\s*new\s+(Set|Map)\b/.test(text), `${name} spreads a Set or a Map`);
+  }
+  const {repositoryOffer} = await load('components/PackageDownloads.jsx');
+  const offer = repositoryOffer({amd64: ['esemnbun'], arm64: ['esemnbun'], x86_64: ['esemnbun']});
+  assert.deepEqual(offer.architectures, ['x86-64', 'ARM64']);
+});
+
 test('root adds text, JSON and localized Markdown discovery links', async () => {
   const {default: Root} = await load('theme/Root/index.jsx');
   resetSite({pathname: '/docs/moldsign/'});

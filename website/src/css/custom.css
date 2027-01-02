@@ -273,12 +273,15 @@ body:has(.devices-guide) .col--6{--ifm-col-width:100%;margin-left:0;max-width:10
 .package-fingerprint{overflow-wrap:anywhere;white-space:normal}
 @media(max-width:600px){.package-download-options details{padding:16px}}
 
-.download-platform-grid{align-items:start}
 .package-download-options summary,.package-download-options summary small{cursor:pointer}
 .package-download-options :is(p,code,pre){cursor:text}
-.download-platform-card#linux{grid-column:1/-1}
+/* Cards of one row are as tall as the tallest; the setup link stays at the bottom of each. */
+.download-platform-card-wide{grid-column:1/-1}
 .download-platform-card#linux .download-installers{grid-template-columns:repeat(3,minmax(0,1fr))}
 .download-installers>.download-group-label{grid-column:1/-1}
+.download-installers>.download-architecture-label{grid-column:1/-1;display:flex;align-items:baseline;flex-wrap:wrap;gap:4px 10px;margin:6px 0 0;font-size:14px;font-weight:650;color:var(--ifm-font-color-base)}
+.download-architecture-label small{font-size:12px;font-weight:400;color:var(--site-muted)}
+.download-group-label+.download-architecture-label{margin-top:0}
 @media(max-width:780px){.download-platform-card#linux .download-installers{grid-template-columns:1fr}}
 
 /* Illustrated user journeys: numbered controls match the adjacent action list. */
@@ -341,10 +344,13 @@ button.guide-screenshot-image:focus-visible{outline:3px solid var(--ifm-color-pr
 .download-store-badge span{font-weight:600}
 .platform-store > .download-store-badge{display:flex;max-width:100%;justify-content:center;min-height:44px}
 @media(max-width:600px){.download-platform-heading{flex-wrap:wrap}.download-stores{flex-basis:100%;max-width:100%;margin-left:0;justify-content:flex-start}}
-.download-platform-card:is(#ios,#android){align-self:stretch}
 .download-platform-card:is(#ios,#android) .download-platform-heading{display:grid;grid-template-columns:auto minmax(0,1fr)}
 .download-platform-card#ios .download-installer{min-height:76px}
 .download-platform-heading .mobile-store-badges{grid-column:1/-1;max-width:none;margin:6px 0 0}
+/* A phone card that takes the whole row has room for its store badges beside the title. */
+@media(min-width:901px){.download-platform-card-wide:is(#ios,#android) .download-platform-heading{grid-template-columns:auto minmax(0,1fr) auto}
+.download-platform-card-wide .download-platform-heading .mobile-store-badges{grid-column:auto;width:auto;margin:0;justify-content:flex-end}
+.download-platform-card-wide .mobile-store-badges .download-store-badge{flex:0 0 148px}}
 .mobile-store-badges{display:flex;flex-wrap:nowrap;justify-content:center;align-items:center;gap:12px;width:100%}
 .platform-store-android{width:min(100%,320px)}
 .mobile-store-badges .download-store-badge{position:relative;display:grid;place-items:center;flex:0 1 148px;min-width:0;max-width:148px;height:46px;overflow:clip}

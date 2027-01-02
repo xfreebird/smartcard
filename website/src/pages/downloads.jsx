@@ -9,17 +9,23 @@ import downloadStats from '../data/download-stats.json';
 import DownloadStats from '../components/DownloadStats';
 import PackageDownloads from '../components/PackageDownloads';
 import {StoreBadge} from '../components/MobileStores';
-import {appVersion, downloadPlatforms, isCLI, platformAssets} from '../components/downloadAssets.mjs';
+import {appVersion, architectureRows, downloadPlatforms, isCLI, linuxArchitecture, platformAssets, wideCards} from '../components/downloadAssets.mjs';
 import useDownloadNavigation from '../components/useDownloadNavigation';
 
 export default function DownloadsPage({releaseData = release}) {
  const platforms = useMemo(() => downloadPlatforms(releaseData), [releaseData]);
+ const wide = useMemo(() => wideCards(platforms), [platforms]);
  const t = useText();
  const {i18n: {currentLocale}} = useDocusaurusContext();
  const {navRef, selectedPlatform, selectCard, navigate} = useDownloadNavigation(platforms);
  const text = value => value[currentLocale] || value.en;
  // ARM64 is named once the release has ARM64 files.
  const linuxArchitectures = platformAssets(releaseData.assets, 'linux').some(asset => asset.architecture === 'ARM64') ? 'x86-64 · ARM64' : 'x86-64';
+ // Said beside the name of each Linux row, for people who do not know the name of their processor family.
+ const architectureHint = {
+  'x86-64': text({en: 'Intel and AMD processors: most computers', ro: 'procesoare Intel și AMD: majoritatea calculatoarelor', ru: 'процессоры Intel и AMD: большинство компьютеров'}),
+  ARM64: text({en: 'ARM processors (aarch64)', ro: 'procesoare ARM (aarch64)', ru: 'процессоры ARM (aarch64)'}),
+ };
  const installerInfo = asset => {
   if (isCLI(asset)) return {
    label: text({en: `CLI tools · ${asset.format}`, ro: `Instrumente CLI · ${asset.format}`, ru: `Инструменты CLI · ${asset.format}`}),
@@ -66,7 +72,7 @@ export default function DownloadsPage({releaseData = release}) {
     </a>)}
    </nav>
    <div className="download-platform-grid">
-    {platforms.map(platform => <section className={`download-platform-card${selectedPlatform === platform.id ? ' download-platform-card-selected' : ''}`} id={platform.id} key={platform.id} aria-labelledby={`${platform.id}-title`}
+    {platforms.map(platform => <section className={`download-platform-card${wide.has(platform.id) ? ' download-platform-card-wide' : ''}${selectedPlatform === platform.id ? ' download-platform-card-selected' : ''}`} id={platform.id} key={platform.id} aria-labelledby={`${platform.id}-title`}
      onClick={() => selectCard(platform.id)}>
      <div className="download-platform-heading">
       <span className="download-platform-symbol"><PlatformIcon name={platform.icon}/></span>
@@ -76,16 +82,21 @@ export default function DownloadsPage({releaseData = release}) {
       </div>}
      </div>
      <div className="download-installers">
-      {platformAssets(releaseData.assets, platform.id).map((asset, index, assets) => {const info=installerInfo(asset);return <React.Fragment key={asset.name}>
-       {platform.id !== 'android' && (index === 0 || isCLI(asset) !== isCLI(assets[index - 1])) && <h3 className="download-group-label">{isCLI(asset)
+      {[false, true].map(cli => platformAssets(releaseData.assets, platform.id).filter(asset => isCLI(asset) === cli))
+       .filter(assets => assets.length).map(assets => <React.Fragment key={isCLI(assets[0]) ? 'cli' : 'app'}>
+       {platform.id !== 'android' && <h3 className="download-group-label">{isCLI(assets[0])
         ? text({en: 'Command-line tools', ro: 'Instrumente în linia de comandă', ru: 'Инструменты командной строки'})
         : text({en: 'Standalone app', ro: 'Aplicație independentă', ru: 'Отдельное приложение'})}</h3>}
-       <a className={isCLI(asset) ? 'download-installer' : 'download-installer download-installer-primary'} href={asset.url} key={asset.name} title={asset.name}>
-       <PlatformIcon name="download"/><span><b>{info.label}</b>
-       {info.description && <small>{info.description}</small>}
-       <small>{[asset.version, asset.architecture, `${(asset.size / 1_000_000).toFixed(1)} MB`].filter(Boolean).join(' · ')}</small></span>
-       <PlatformIcon name="external"/>
-      </a></React.Fragment>;})}
+       {architectureRows(platform.id, assets).map(row => <React.Fragment key={row.name || 'all'}>
+        {row.name && <h4 className="download-architecture-label">{row.name} <small>{architectureHint[row.name]}</small></h4>}
+        {row.assets.map(asset => {const info=installerInfo(asset);return <a className={isCLI(asset) ? 'download-installer' : 'download-installer download-installer-primary'} href={asset.url} key={asset.name} title={asset.name}>
+         <PlatformIcon name="download"/><span><b>{info.label}</b>
+         {info.description && <small>{info.description}</small>}
+         <small>{[asset.version, platform.id === 'linux' ? linuxArchitecture(asset) : asset.architecture, `${(asset.size / 1_000_000).toFixed(1)} MB`].filter(Boolean).join(' · ')}</small></span>
+         <PlatformIcon name="external"/>
+        </a>;})}
+       </React.Fragment>)}
+      </React.Fragment>)}
       {platform.alternatives?.map(option => <a className="download-installer" href={option.url} key={option.url}>
        <PlatformIcon name="github"/><span><b>{text(option.label)}</b><small>{text(option.hint)}</small></span>
       </a>)}
