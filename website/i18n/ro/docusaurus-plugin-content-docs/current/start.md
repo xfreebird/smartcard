@@ -13,7 +13,7 @@ Poți semna fără să salvezi PIN-ul, să fotografiezi cardul sau să citești 
 
 ## Instalare
 
-Pe iPhone ori Android compatibil, selectează **NFC** și apropie cardul de antenă când ți se cere. Pe iPad, folosește un cititor USB compatibil. Poți folosi un [cititor USB și un adaptor](/devices/) și pe telefon.
+Pe iPhone ori Android compatibil, selectează **NFC** și apropie cardul de antenă când ți se cere. Pe iPad, folosește un cititor USB compatibil. Poți folosi un [cititor USB și un adaptor](/devices/) și pe telefon. Vezi [Semnează prin NFC](./nfc.md).
 
 Pe Mac, Windows sau Linux alege **Cititor de carduri sau token USB** pentru un card sau token conectat ori **Telefon** pentru un dispozitiv asociat. Verifică numele computerului și aprobă cererea pe telefon. PIN-ul de semnare rămâne pe telefon.
 

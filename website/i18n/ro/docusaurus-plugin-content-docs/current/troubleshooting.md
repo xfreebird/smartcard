@@ -5,7 +5,7 @@ title: Depanare
 
 ## Semnează prin NFC
 
-Dacă se întrerupe conexiunea NFC, verifică întâi dacă există deja un fișier semnat. Ține cardul lângă antenă pe durata întregului lot. Pe Android verifică dacă NFC este activ. Poți folosi și un cititor USB compatibil.
+Dacă se întrerupe conexiunea NFC, verifică întâi dacă există deja un fișier semnat. Ține cardul lângă antenă pe durata întregului lot. Pe Android verifică dacă NFC este activ. Poți folosi și un cititor USB compatibil. [Semnează prin NFC](./nfc.md) explică fiecare mesaj și ce ai de făcut.
 
 ## Cititorul sau cardul nu apare
 

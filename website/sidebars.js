@@ -54,6 +54,6 @@ export default {
       {...taskCategory('linux','Linux'),items:[...taskCategory('linux','Linux').items,taskCategory('linux-cli','Command line (CLI) — Linux')]},
       {...taskCategory('windows','Windows'),items:[...taskCategory('windows','Windows').items,taskCategory('windows7','Windows 7, 8 and 8.1'),taskCategory('windows-cli','Command line (CLI) — Windows')]},
     ]},
-    {type:'category',label:'Concepts and shared guidance',collapsed:true,items:['moldsign','signing','browser','troubleshooting']},
+    {type:'category',label:'Concepts and shared guidance',collapsed:true,items:['moldsign','signing','nfc','browser','troubleshooting']},
   ],
 };

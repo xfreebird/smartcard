@@ -6,7 +6,7 @@ sidebar_position: 4
 
 ## Sign over NFC
 
-If NFC stops, check whether a signed file already exists before trying again. Keep the card still against the antenna for the whole batch. On Android, check that NFC is on. A compatible USB reader is an alternative.
+If NFC stops, check whether a signed file already exists before trying again. Keep the card still against the antenna for the whole batch. On Android, check that NFC is on. A compatible USB reader is an alternative. [Sign with NFC](./nfc.md) lists each message and what to do.
 
 ## Reader or card is missing
 

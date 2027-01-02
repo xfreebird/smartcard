@@ -36,7 +36,7 @@ Sign and verify documents with a Moldovan electronic identity card or a supporte
 <a href="https://appgallery.huawei.com/app/C119651007"><img src="website/static/img/badges/appgallery-en.svg" alt="Explore it on AppGallery" height="40"></a>
 </p>
 
-Install eSemnBun from the [Downloads page](https://esemnbun.md/downloads/). Choose the documents to sign, select NFC or **Card reader or USB token** where supported, and authorize signing with the selected device's PIN.
+Install eSemnBun from the [Downloads page](https://esemnbun.md/downloads/). Choose the documents to sign, select NFC or **Card reader or USB token** where supported, and authorize signing with the selected device's PIN. [Sign with NFC](https://esemnbun.md/docs/nfc) explains signing with a phone and the card alone.
 
 The `esemnbun` CLI uses a physical reader for card operations and can verify files without hardware. See the [command reference](spec/cli.md). Install with [Homebrew, Scoop, Chocolatey, APT, DNF or the Arch recipe](https://esemnbun.md/downloads/). On macOS: `brew install xfreebird/utils/esemnbun-cli`. Packaging and signing details are in [CLI distribution](distribution/packages/README.md).
 
