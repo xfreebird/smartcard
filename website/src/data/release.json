@@ -1,26 +1,112 @@
 {
-  "version": "0.2.28",
-  "url": "https://github.com/xfreebird/smartcard/releases/tag/v0.2.28",
+  "version": "0.2.28.1",
+  "url": "https://github.com/xfreebird/smartcard/releases/tag/v0.2.28.1",
   "assets": [
     {
-      "name": "esemnbun-0.2.28-1.x86_64.rpm",
-      "url": "https://github.com/xfreebird/smartcard/releases/download/v0.2.28/esemnbun-0.2.28-1.x86_64.rpm",
-      "size": 24695003,
-      "sha256": "ed519174579f3c98f1ccca61b062455ae32b71e5685868b0007e64f4fa15a262",
+      "name": "esemnbun-0.2.28.1-1.aarch64.rpm",
+      "url": "https://github.com/xfreebird/smartcard/releases/download/v0.2.28.1/esemnbun-0.2.28.1-1.aarch64.rpm",
+      "size": 24027283,
+      "sha256": "962088efef8210268f3d618bffd6998a7e6827a1a9276ea4f79de6f43606e04c",
       "platform": "linux",
-      "version": "0.2.28",
+      "version": "0.2.28.1",
+      "format": "RPM",
+      "architecture": "ARM64"
+    },
+    {
+      "name": "esemnbun-0.2.28.1-1.x86_64.rpm",
+      "url": "https://github.com/xfreebird/smartcard/releases/download/v0.2.28.1/esemnbun-0.2.28.1-1.x86_64.rpm",
+      "size": 24698980,
+      "sha256": "7a849e0223998ce397a7d796282030e7fc8674700981ab6567a2d0bebc3b62f5",
+      "platform": "linux",
+      "version": "0.2.28.1",
       "format": "RPM",
       "architecture": "x64"
     },
     {
-      "name": "esemnbun-0.2.28-linux-x86_64.tar.gz",
-      "url": "https://github.com/xfreebird/smartcard/releases/download/v0.2.28/esemnbun-0.2.28-linux-x86_64.tar.gz",
-      "size": 23378519,
-      "sha256": "367ce19a87771c0d432efef0131b0d20d1b4189d5da10d94cc60e5685f6082d9",
+      "name": "esemnbun-0.2.28.1-linux-aarch64.tar.gz",
+      "url": "https://github.com/xfreebird/smartcard/releases/download/v0.2.28.1/esemnbun-0.2.28.1-linux-aarch64.tar.gz",
+      "size": 22742696,
+      "sha256": "1927260b5476f34c63b1610b9ce5d08e804c643a6c6a0ad5295a813376b52cca",
       "platform": "linux-cli",
-      "version": "0.2.28",
+      "version": "0.2.28.1",
+      "format": "TAR.GZ",
+      "architecture": "ARM64"
+    },
+    {
+      "name": "esemnbun-0.2.28.1-linux-x86_64.tar.gz",
+      "url": "https://github.com/xfreebird/smartcard/releases/download/v0.2.28.1/esemnbun-0.2.28.1-linux-x86_64.tar.gz",
+      "size": 23390446,
+      "sha256": "e888f2e703d7e0309c103538a168ca0bef68843c27223540dac13e852d930eb2",
+      "platform": "linux-cli",
+      "version": "0.2.28.1",
       "format": "TAR.GZ",
       "architecture": "x64"
+    },
+    {
+      "name": "esemnbun-cli-0.2.28.1-1.aarch64.rpm",
+      "url": "https://github.com/xfreebird/smartcard/releases/download/v0.2.28.1/esemnbun-cli-0.2.28.1-1.aarch64.rpm",
+      "size": 22635939,
+      "sha256": "dfedc1676e891e8840b1bb913e83075b724c7229a954cf93dea557001f011480",
+      "platform": "linux-cli",
+      "version": "0.2.28.1",
+      "format": "RPM",
+      "architecture": "ARM64"
+    },
+    {
+      "name": "esemnbun-cli-0.2.28.1-1.x86_64.rpm",
+      "url": "https://github.com/xfreebird/smartcard/releases/download/v0.2.28.1/esemnbun-cli-0.2.28.1-1.x86_64.rpm",
+      "size": 23260921,
+      "sha256": "856de92a6560dfed247d8f44a69a0d7a9cefa76447fb64e8db0f7d92646e156b",
+      "platform": "linux-cli",
+      "version": "0.2.28.1",
+      "format": "RPM",
+      "architecture": "x64"
+    },
+    {
+      "name": "esemnbun-cli_0.2.28.1-1_amd64.deb",
+      "url": "https://github.com/xfreebird/smartcard/releases/download/v0.2.28.1/esemnbun-cli_0.2.28.1-1_amd64.deb",
+      "size": 17596232,
+      "sha256": "c4039e62b494ff233a72c696bf63d70b50c4c13fedb587a0900197371042f5b4",
+      "platform": "linux-cli",
+      "version": "0.2.28.1",
+      "format": "DEB",
+      "architecture": "x64"
+    },
+    {
+      "name": "esemnbun-cli_0.2.28.1-1_arm64.deb",
+      "url": "https://github.com/xfreebird/smartcard/releases/download/v0.2.28.1/esemnbun-cli_0.2.28.1-1_arm64.deb",
+      "size": 17003080,
+      "sha256": "8c2b0a2fa4254bf587602d68bc8ef8946ff99e1bcea28f641604fa01c7d8fb16",
+      "platform": "linux-cli",
+      "version": "0.2.28.1",
+      "format": "DEB",
+      "architecture": "ARM64"
+    },
+    {
+      "name": "esemnbun_0.2.28.1-1_amd64.deb",
+      "url": "https://github.com/xfreebird/smartcard/releases/download/v0.2.28.1/esemnbun_0.2.28.1-1_amd64.deb",
+      "size": 18690520,
+      "sha256": "92e54369d4f4fc99864f939cbfea763a543d2848cc3152f87eb53292caab309d",
+      "platform": "linux",
+      "version": "0.2.28.1",
+      "format": "DEB",
+      "architecture": "x64"
+    },
+    {
+      "name": "esemnbun_0.2.28.1-1_arm64.deb",
+      "url": "https://github.com/xfreebird/smartcard/releases/download/v0.2.28.1/esemnbun_0.2.28.1-1_arm64.deb",
+      "size": 18112316,
+      "sha256": "a6fbfffd8617d2e4132d0dce622941b31eb9410fe27dd6a5b42bd625e49c2abf",
+      "platform": "linux",
+      "version": "0.2.28.1",
+      "format": "DEB",
+      "architecture": "ARM64"
+    },
+    {
+      "name": "SHA256SUMS.txt",
+      "url": "https://github.com/xfreebird/smartcard/releases/download/v0.2.28.1/SHA256SUMS.txt",
+      "size": 1102,
+      "sha256": "441e7d9d2aadeddafcd8fe2b4158f98b14fcfc49033ed138f01332e414e8165f"
     },
     {
       "name": "esemnbun-0.2.28-macos-universal.tar.gz",
@@ -73,16 +159,6 @@
       "architecture": null
     },
     {
-      "name": "esemnbun-cli-0.2.28-1.x86_64.rpm",
-      "url": "https://github.com/xfreebird/smartcard/releases/download/v0.2.28/esemnbun-cli-0.2.28-1.x86_64.rpm",
-      "size": 23258601,
-      "sha256": "f6b2ddaf1545e9fa65caeb8ceca74c56f195d051909836930b3dfcbac89a67c1",
-      "platform": "linux-cli",
-      "version": "0.2.28",
-      "format": "RPM",
-      "architecture": "x64"
-    },
-    {
       "name": "esemnbun-cli-0.2.28-windows-x64.zip",
       "url": "https://github.com/xfreebird/smartcard/releases/download/v0.2.28/esemnbun-cli-0.2.28-windows-x64.zip",
       "size": 5053301,
@@ -90,16 +166,6 @@
       "platform": "windows",
       "version": "0.2.28",
       "format": "ZIP",
-      "architecture": "x64"
-    },
-    {
-      "name": "esemnbun-cli_0.2.28-1_amd64.deb",
-      "url": "https://github.com/xfreebird/smartcard/releases/download/v0.2.28/esemnbun-cli_0.2.28-1_amd64.deb",
-      "size": 17601020,
-      "sha256": "75f7083b2b0b6af6791a074cacce0ea0d469bc6ca634328f23fecb33139b31df",
-      "platform": "linux-cli",
-      "version": "0.2.28",
-      "format": "DEB",
       "architecture": "x64"
     },
     {
@@ -131,22 +197,6 @@
       "version": "0.2.28",
       "format": "ZIP",
       "architecture": "x86 / x64"
-    },
-    {
-      "name": "esemnbun_0.2.28-1_amd64.deb",
-      "url": "https://github.com/xfreebird/smartcard/releases/download/v0.2.28/esemnbun_0.2.28-1_amd64.deb",
-      "size": 18697522,
-      "sha256": "d018fac70a550946fd92c9dbf6db49ceca653563c04e91f91bb1cea15b823454",
-      "platform": "linux",
-      "version": "0.2.28",
-      "format": "DEB",
-      "architecture": "x64"
-    },
-    {
-      "name": "SHA256SUMS.txt",
-      "url": "https://github.com/xfreebird/smartcard/releases/download/v0.2.28/SHA256SUMS.txt",
-      "size": 1634,
-      "sha256": "9b3b7dd2aa460a1d0f1c8439de00da851287828c2cf3f5fa5350197c5fe03339"
     }
   ],
   "platforms": [

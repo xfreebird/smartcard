@@ -207,7 +207,9 @@ test('home page publishes structured data and platform-specific download actions
   const [software, website] = root.findAll('script').map(node => JSON.parse(node.children[0]));
   assert.equal(software['@id'], 'https://esemnbun.md/#software');
   assert.equal(software.url, 'https://esemnbun.md/ro/');
-  assert.equal(software.softwareVersion, release.version);
+  // A package revision (0.2.28.1) is new Linux packages of the 0.2.28 apps: the apps' version is named.
+  assert.equal(software.softwareVersion, release.version.split('.').slice(0, 3).join('.'));
+  assert.match(software.softwareVersion, /^\d+\.\d+\.\d+$/);
   assert.equal(software.downloadUrl, 'https://esemnbun.md/ro/downloads/');
   assert.equal(website.publisher.name, 'Nicolae Ghimbovschi');
   const actions = root.findAll(node => node.props.className === 'hero-actions stacked-download-actions');

@@ -17,6 +17,12 @@ export function platformAssets(assets, platform) {
   });
 }
 
+// The version of the apps. A package revision x.y.z.r is the x.y.z apps in new Linux packages: the page and the
+// search data name x.y.z, and each Linux file shows its own version.
+export function appVersion(version) {
+ return String(version).split('.').slice(0, 3).join('.');
+}
+
 // Offer compatibility downloads only after actual release files have been published.
 export function downloadPlatforms(release) {
  return release.platforms.filter(platform => platform.id !== 'linux-cli' &&

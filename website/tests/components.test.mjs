@@ -157,15 +157,23 @@ test('package instructions are localized per platform', async () => {
 test('the repository commands name only what the published repositories hold', async () => {
   const {default: PackageDownloads, repositoryOffer} = await load('components/PackageDownloads.jsx');
   const commands = root => root.findAll('pre').map(node => node.children[0]);
-  // Command line only, x86-64 only: the repositories as they were up to 0.2.28, and what a build without data shows.
-  for (const feed of [undefined, {version: '0.2.28', rpm: {x86_64: ['esemnbun-cli']}, apt: {amd64: ['esemnbun-cli']}}]) {
-    const before = render(jsx(PackageDownloads, {platform: 'linux', feed}));
+  // Command line only, x86-64 only: the repositories as they were up to 0.2.28.
+  const before = render(jsx(PackageDownloads, {platform: 'linux',
+    feed: {version: '0.2.28', rpm: {x86_64: ['esemnbun-cli']}, apt: {amd64: ['esemnbun-cli']}}}));
+  {
     const [, apt, dnf] = commands(before);
     assert.ok(apt.includes("'deb [arch=amd64 signed-by=/usr/share/keyrings/esemnbun.gpg] https://esemnbun.md/packages/apt stable main'"));
     assert.ok(apt.endsWith('sudo apt install esemnbun-cli'));
     assert.ok(dnf.endsWith('sudo dnf install esemnbun-cli'));
     assert.ok(before.text().includes('CLI · Fedora 39+ · x86-64') && !before.text().includes('ARM64'));
     assert.ok(before.text().includes('Arch & other Linux systems CLI · x86-64'));
+  }
+  // Without a feed of its own the page shows what the published repositories hold (package-release.json).
+  {
+    const published = (await json('data/package-release.json')).linux;
+    const [, apt, dnf] = commands(render(jsx(PackageDownloads, {platform: 'linux'})));
+    assert.ok(dnf.endsWith('sudo dnf install ' + published.rpm.x86_64.join(' ')));
+    assert.ok(apt.endsWith('sudo apt install ' + published.apt.amd64.join(' ')));
   }
   // Desktop app and command line for both architectures.
   const both = ['esemnbun', 'esemnbun-cli'];

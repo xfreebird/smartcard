@@ -9,6 +9,8 @@ import {installBrowser} from './support/browser.mjs';
 const catalog = JSON.parse(await readFile(new URL('../src/i18n/catalog.json', import.meta.url), 'utf8'));
 const release = JSON.parse(await readFile(new URL('../src/data/release.json', import.meta.url), 'utf8'));
 const withoutLegacyRelease = {...release, assets: release.assets.filter(asset => asset.platform !== 'windows-legacy')};
+const withoutLinuxARM64 = {...release, assets: release.assets.filter(asset =>
+  !(['linux', 'linux-cli'].includes(asset.platform) && asset.architecture === 'ARM64'))};
 const {default: Downloads} = await import('../src/components/Downloads.jsx');
 const {default: DownloadsPage} = await import('../src/pages/downloads.jsx');
 const {default: DownloadStats} = await import('../src/components/DownloadStats.jsx');
@@ -221,9 +223,11 @@ test('download page groups standalone apps before command-line tools', () => {
   assert.equal(root.findAll(node => node.type === 'section').length, expectedPlatformIds(release).length);
   root.unmount();
   resetSite({locale: 'xx'});
-  const fallback = render(jsx(DownloadsPage, {}), {decorate: placeSections({})});
+  // A release without ARM64 Linux files (every one up to 0.2.28) names x86-64 alone.
+  const fallback = render(jsx(DownloadsPage, {releaseData: withoutLinuxARM64}), {decorate: placeSections({})});
   assert.ok(textOf(fallback.byId('linux')).includes('Desktop app and command-line tools · x86-64'));
-  assert.ok(!textOf(fallback.byId('linux')).includes('ARM64'));
+  assert.ok(!textOf(fallback.byId('linux')).includes('Desktop app and command-line tools · x86-64 · ARM64'));
+  assert.ok(!fallback.hosts(fallback.byId('linux').children).some(node => node.type === 'a' && /aarch64|arm64/.test(node.props.title || '')));
   assert.equal(browser.runFrames(), 1);
 });
 
@@ -233,7 +237,7 @@ test('ARM64 Linux files are offered beside the x86-64 files from the release tha
   const x64 = release.assets.filter(asset => ['linux', 'linux-cli'].includes(asset.platform) && asset.architecture === 'x64');
   const arm = x64.map(asset => ({...asset, architecture: 'ARM64',
     name: asset.name.replace('x86_64', 'aarch64').replace('amd64', 'arm64'), url: asset.url.replace('x86_64', 'aarch64').replace('amd64', 'arm64')}));
-  const root = render(jsx(DownloadsPage, {releaseData: {...release, assets: [...release.assets, ...arm]}}), {decorate: placeSections({})});
+  const root = render(jsx(DownloadsPage, {releaseData: {...withoutLinuxARM64, assets: [...withoutLinuxARM64.assets, ...arm]}}), {decorate: placeSections({})});
   const linux = root.byId('linux');
   assert.ok(textOf(linux).includes('Desktop app and command-line tools · x86-64 · ARM64'));
   const titles = root.hosts(linux.children).filter(node => node.type === 'a' && node.props.className?.startsWith('download-installer')).map(node => node.props.title);
@@ -244,18 +248,28 @@ test('ARM64 Linux files are offered beside the x86-64 files from the release tha
 
 test('Linux downloads distinguish current app, CLI and Flatpak minimums in every locale', () => {
   browser = installBrowser({height: 0});
-  const reviewedVersion = '0.2.28';
+  // 0.2.28.1 is a package revision: new DEB, RPM and CLI archives of the 0.2.28 apps for x86-64 and ARM64. Checked on
+  // 2 January 2027 against the 0.2.28 files: the x86-64 RPMs require exactly the same, the ARM64 ones differ only where
+  // glibc starts at 2.17 there; the DEBs depend on the same packages; highest glibc 2.38, GLIBCXX 3.4.30, OpenSSL 3.
+  // The Flatpak is the one of 0.2.28: a package revision does not rebuild it.
+  const reviewedVersion = '0.2.28.1';
+  const carriedOver = new Map([["eSemnBun-0.2.28.flatpak", '0.2.28']]);
   const reviewedArtifacts = new Map([
     ["eSemnBun-0.2.28.flatpak", "40d7d34e0e332cc60b7486477910ddb2924dc602c440508b9dfff1e534a16a35"],
-    ["esemnbun-0.2.28-1.x86_64.rpm", "ed519174579f3c98f1ccca61b062455ae32b71e5685868b0007e64f4fa15a262"],
-    ["esemnbun-0.2.28-linux-x86_64.tar.gz", "367ce19a87771c0d432efef0131b0d20d1b4189d5da10d94cc60e5685f6082d9"],
-    ["esemnbun-cli-0.2.28-1.x86_64.rpm", "f6b2ddaf1545e9fa65caeb8ceca74c56f195d051909836930b3dfcbac89a67c1"],
-    ["esemnbun-cli_0.2.28-1_amd64.deb", "75f7083b2b0b6af6791a074cacce0ea0d469bc6ca634328f23fecb33139b31df"],
-    ["esemnbun_0.2.28-1_amd64.deb", "d018fac70a550946fd92c9dbf6db49ceca653563c04e91f91bb1cea15b823454"],
+    ["esemnbun-0.2.28.1-1.aarch64.rpm", "962088efef8210268f3d618bffd6998a7e6827a1a9276ea4f79de6f43606e04c"],
+    ["esemnbun-0.2.28.1-1.x86_64.rpm", "7a849e0223998ce397a7d796282030e7fc8674700981ab6567a2d0bebc3b62f5"],
+    ["esemnbun-0.2.28.1-linux-aarch64.tar.gz", "1927260b5476f34c63b1610b9ce5d08e804c643a6c6a0ad5295a813376b52cca"],
+    ["esemnbun-0.2.28.1-linux-x86_64.tar.gz", "e888f2e703d7e0309c103538a168ca0bef68843c27223540dac13e852d930eb2"],
+    ["esemnbun-cli-0.2.28.1-1.aarch64.rpm", "dfedc1676e891e8840b1bb913e83075b724c7229a954cf93dea557001f011480"],
+    ["esemnbun-cli-0.2.28.1-1.x86_64.rpm", "856de92a6560dfed247d8f44a69a0d7a9cefa76447fb64e8db0f7d92646e156b"],
+    ["esemnbun-cli_0.2.28.1-1_amd64.deb", "c4039e62b494ff233a72c696bf63d70b50c4c13fedb587a0900197371042f5b4"],
+    ["esemnbun-cli_0.2.28.1-1_arm64.deb", "8c2b0a2fa4254bf587602d68bc8ef8946ff99e1bcea28f641604fa01c7d8fb16"],
+    ["esemnbun_0.2.28.1-1_amd64.deb", "92e54369d4f4fc99864f939cbfea763a543d2848cc3152f87eb53292caab309d"],
+    ["esemnbun_0.2.28.1-1_arm64.deb", "a6fbfffd8617d2e4132d0dce622941b31eb9410fe27dd6a5b42bd625e49c2abf"],
   ]);
   // A new published Linux artifact must have its package/ABI floors checked before these labels carry forward.
   for (const asset of release.assets.filter(asset => ['linux', 'linux-cli'].includes(asset.platform))) {
-    assert.equal(asset.version, reviewedVersion, `Recheck Linux minimums for ${asset.name}`);
+    assert.equal(asset.version, carriedOver.get(asset.name) || reviewedVersion, `Recheck Linux minimums for ${asset.name}`);
     assert.ok(reviewedArtifacts.has(asset.name), `Audit the architecture and minimums of ${asset.name}`);
     assert.equal(asset.sha256, reviewedArtifacts.get(asset.name), `Recheck the published ELF/runtime architecture of ${asset.name}`);
     // Both architectures are built in one image, so they share the package and library minimums.
@@ -276,6 +290,10 @@ test('Linux downloads distinguish current app, CLI and Flatpak minimums in every
     }
     assert.ok(textOf(linux).includes(catalog.linuxMinimumScope[locale]));
     assert.ok(catalog.linuxMinimumScope[locale].includes(reviewedVersion));
+    assert.ok(textOf(linux).includes('x86-64 · ARM64'));
+    // The page is headed by the version of the apps; each Linux package shows its own.
+    assert.equal(textOf(root.find(node => node.props?.className === 'downloads-eyebrow')), 'eSemnBun / 0.2.28');
+    assert.ok(installers.some(node => textOf(node).includes('0.2.28.1 · ARM64')));
     assert.ok(textOf(linux).includes('Ubuntu 24.04+ / Debian 13+'));
     assert.ok(textOf(linux).includes('Fedora 40+') && textOf(linux).includes('Fedora 39+'));
     assert.ok(textOf(linux).includes('GNOME 51'));

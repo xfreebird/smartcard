@@ -10,6 +10,7 @@ import useBrowserPlatform from '../components/useBrowserPlatform';
 import Head from '@docusaurus/Head';
 import useDocusaurusContext from '@docusaurus/useDocusaurusContext';
 import release from '../data/release.json';
+import {appVersion} from '../components/downloadAssets.mjs';
 import downloadStats from '../data/download-stats.json';
 import {DownloadTotal} from '../components/DownloadStats';
 import {AgentScene, FeatureCards, NfcScene, PhoneReaderScene, PlatformCard, TrustVisual} from '../components/FeatureScenes';
@@ -29,7 +30,7 @@ export default function Home(){
   operatingSystem:'macOS, Windows, Linux, iOS, iPadOS, Android', inLanguage:currentLocale,
   isAccessibleForFree:true, offers:{'@type':'Offer',price:'0',priceCurrency:'EUR'},
   author:{'@type':'Person','@id':`${defaultRoot}#author`,name:'Nicolae Ghimbovschi'},
-  softwareVersion:release.version, downloadUrl:new URL('downloads/',siteRoot).href,
+  softwareVersion:appVersion(release.version), downloadUrl:new URL('downloads/',siteRoot).href,
   license:'https://opensource.org/license/mit',
   image:new URL('img/icon.png',defaultRoot).href,
   mainEntityOfPage:pageURL

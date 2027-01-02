@@ -7,14 +7,24 @@
     "sha256": "81028de99b833610400339b28b950e442303ba0d16254382db01a12a2cade1f6"
   },
   "linux": {
-    "version": "0.2.28",
+    "version": "0.2.28.1",
     "rpm": {
       "x86_64": [
+        "esemnbun",
+        "esemnbun-cli"
+      ],
+      "aarch64": [
+        "esemnbun",
         "esemnbun-cli"
       ]
     },
     "apt": {
       "amd64": [
+        "esemnbun",
+        "esemnbun-cli"
+      ],
+      "arm64": [
+        "esemnbun",
         "esemnbun-cli"
       ]
     },

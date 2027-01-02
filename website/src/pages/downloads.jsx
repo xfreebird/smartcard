@@ -9,7 +9,7 @@ import downloadStats from '../data/download-stats.json';
 import DownloadStats from '../components/DownloadStats';
 import PackageDownloads from '../components/PackageDownloads';
 import {StoreBadge} from '../components/MobileStores';
-import {downloadPlatforms, isCLI, platformAssets} from '../components/downloadAssets.mjs';
+import {appVersion, downloadPlatforms, isCLI, platformAssets} from '../components/downloadAssets.mjs';
 import useDownloadNavigation from '../components/useDownloadNavigation';
 
 export default function DownloadsPage({releaseData = release}) {
@@ -53,7 +53,7 @@ export default function DownloadsPage({releaseData = release}) {
  return <Layout title={t('downloadsTitle')} description={t('downloadsDescription')}>
   <main className="downloads-page">
    <header className="downloads-header">
-    <span className="downloads-eyebrow">eSemnBun <span aria-hidden="true">/</span> {releaseData.version}</span>
+    <span className="downloads-eyebrow">eSemnBun <span aria-hidden="true">/</span> {appVersion(releaseData.version)}</span>
     <h1>{t('downloadsTitle')}</h1><p>{t('downloadsDescription')}</p>
    </header>
    <DownloadStats stats={downloadStats} platforms={platforms}/>
