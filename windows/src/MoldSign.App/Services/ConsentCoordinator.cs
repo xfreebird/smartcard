@@ -76,6 +76,7 @@ public sealed class ConsentCoordinator(DispatcherQueue ui, IPinVault pins, AppSe
         var native = TokenPinIdentity.FromCertificate(request.Certificate, request.UsesMpassSac);
         if (nativeApproval is { IsCurrent: false }) return ConsentResult.Cancelled;
         var account = native?.Account ?? request.Certificate.Sha1;
+        // A Romanian identity card's signing PIN is saved like a Moldovan card's, under the same account name.
         var canRemember = !request.Certificate.IsUsbToken || native is not null;
         if (canRemember && settings.RememberPin && (native is null || tokenPins.CanLoad(request.Certificate, request.UsesMpassSac)) && pins.Contains(account))
         {
@@ -99,6 +100,8 @@ public sealed class ConsentCoordinator(DispatcherQueue ui, IPinVault pins, AppSe
             var stored = await pins.LoadAsync(account, reason);
             cancellationToken.ThrowIfCancellationRequested();
             if (Disabled() || nativeApproval is { IsCurrent: false }) return ConsentResult.Cancelled;
+            // A saved PIN that is not one a Romanian card takes (6 to 12 characters) is not used: the person is asked.
+            if (request.Certificate.IsRomanianCEI && !RomanianCEIProfile.AcceptsSigningPin(stored)) stored = null;
             if (stored is not null)
             {
                 return nativeApproval is not null ? nativeApproval.Approve(stored, remember: true)

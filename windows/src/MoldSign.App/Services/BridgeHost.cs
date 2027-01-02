@@ -214,9 +214,19 @@ public sealed class BridgeHost(
                 (!certificate.IsCryptoMateClient || signing.CryptoMateClientEnabled)
             : signing.NativeTokensEnabled);
 
+    /// <summary>
+    /// The bridge speaks the protocol of the Moldovan portals. A Romanian identity card is never listed to a page
+    /// and never signs for one, whoever hands it to this host; the Moldovan cards beside it are served as before.
+    /// </summary>
+    private static bool IsListed(CardEntry card) => !card.Certificate.IsRomanianCEI;
+
     private IReadOnlyList<CardEntry> OfferedCards()
     {
-        try { return RemoteCard?.Invoke() is { } remote ? [RemoteEntry(remote)] : cards().Where(c => Enabled(c.Certificate)).ToArray(); }
+        try
+        {
+            return RemoteCard?.Invoke() is { } remote ? new[] { RemoteEntry(remote) }.Where(IsListed).ToArray()
+                : cards().Where(c => IsListed(c) && Enabled(c.Certificate)).ToArray();
+        }
         // The phone is chosen but cannot be asked now: no card, and no reader's card in its place.
         catch (Exception) { return []; }
     }
@@ -413,7 +423,8 @@ public sealed class BridgeHost(
             try { remote = RemoteCard?.Invoke(); }
             catch (Exception error) { throw new InvalidDataException(RemoteErrorMessage?.Invoke(error) ?? error.Message, error); }
             IReadOnlyList<CardEntry> available = remote is null ? cards() : [RemoteEntry(remote)];
-            var card = document.Certificate.Resolve(available);
+            // A request that names a Romanian card finds no certificate and ends here, before consent and a PIN.
+            var card = document.Certificate.Resolve(available.Where(IsListed).ToArray());
             if (!Enabled(card.Certificate)) throw new InvalidDataException("USB token support is disabled.");
             var origin = context.Request.Headers.Origin.ToString();
             MpassSacRequest? mpass = new(origin, context.Request.Path.Value ?? "", document.ContentType,

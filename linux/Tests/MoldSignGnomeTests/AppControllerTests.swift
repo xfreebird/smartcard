@@ -33,6 +33,355 @@ final class AppControllerTests: GnomeTestCase {
 
     // MARK: - Readers and cards
 
+    /// A Romanian identity card in the first reader, as the core reports it: nobody chose a country.
+    private func makeRomanian(also moldovan: Bool = false) -> (harness: ControllerHarness, card: SigningService.CertificateSummary) {
+        let h = make(cards: 0)
+        let card = Fixtures.romanianCertificate()
+        if moldovan { h.cardData.certificates[Fixtures.readers[1]] = h.cardData.certificates[Fixtures.readers[0]] }
+        h.cardData.certificates[Fixtures.readers[0]] = card
+        h.insert(moldovan ? 2 : 1)
+        return (h, card)
+    }
+
+    private func notes() throws -> URL { try Fixtures.file(in: folder, name: "notes.txt", contents: "text") }
+
+    // There is no profile to choose: the card in the reader says which card it is, and the queue follows it.
+    func testTheCardInTheReaderDecidesWhatTheQueueOffersWithoutASetting() throws {
+        let h = make(cards: 0)
+        let c = h.controller
+        c.addFiles([try pdf().path, try notes().path])
+        let document = c.signItems[0].id, text = c.signItems[1].id
+        c.setFormat(.xadesC, for: text)
+        c.setStamp(PDFStampPlacement(), for: document)
+        XCTAssertEqual(c.cardCountry, .moldova)
+        XCTAssertEqual(c.signItems.map(\.format), [.padesT, .xadesC], "Without a card nothing is adjusted")
+
+        let card = Fixtures.romanianCertificate()
+        h.cardData.certificates[Fixtures.readers[0]] = card
+        h.insert(1)
+        XCTAssertEqual(c.certificate?.country, .romania)
+        XCTAssertEqual(c.cardCountry, .romania)
+        // The PDF keeps its signature inside the PDF and its stamp. The other file becomes the plain XAdES:
+        // this card's signatures carry no timestamp.
+        XCTAssertEqual(c.signItems.map(\.format), [.padesT, .xadesBES])
+        XCTAssertEqual(c.signItems.map(\.signerCountry), [.romania, .romania])
+        XCTAssertEqual(c.signItems[0].stamp?.country, .romania)
+        for refused in [SignFormat.xadesT, .xadesC] {
+            c.setFormat(refused, for: text)
+            XCTAssertEqual(c.signItems[1].format, .xadesBES, "\(refused) needs the timestamp service")
+            c.setFormat(refused, for: document)
+            XCTAssertEqual(c.signItems[0].format, .padesT, "\(refused) needs the timestamp service")
+        }
+        c.setFormat(.xadesBES, for: document)
+        XCTAssertEqual(c.signItems[0].format, .xadesBES)
+        c.setFormat(.padesT, for: document)
+        XCTAssertEqual(c.signItems[0].format, .padesT)
+        // A file added while this card is on the page starts with what the card signs.
+        c.addFiles([try Fixtures.file(in: folder, name: "annex.txt", contents: "text").path])
+        XCTAssertEqual(c.signItems.map(\.format), [.padesT, .xadesBES, .xadesBES])
+        c.remove(c.signItems[2].id)
+        XCTAssertTrue(c.canSign, "Several documents are one batch for this card too")
+        // In a reader, a read of its photo and handwritten signature can be tried.
+        XCTAssertTrue(c.canReadRomanianImages())
+        XCTAssertTrue(c.canReadRomanianImages(card.sha1Hex))
+        // What this card does not offer is not offered for it. Nothing else in the app is switched off.
+        XCTAssertNil(c.pinChangeTarget)
+        XCTAssertFalse(c.canChangeCardPIN)
+        XCTAssertTrue(c.offersPhone)
+        c.setBridgeEnabled(true)
+        XCTAssertEqual(h.bridge.starts, 1)
+        XCTAssertEqual(c.bridgeState, .running)
+
+        // A Moldovan card in its place: its choices are back and the stamp is a Moldovan stamp again.
+        h.cardData.certificates[Fixtures.readers[0]] = Fixtures.certificate(sha1: "cert0")
+        h.insert(1, generation: 2)
+        XCTAssertEqual(c.certificate?.country, .moldova)
+        XCTAssertEqual(c.cardCountry, .moldova)
+        XCTAssertEqual(c.signItems.map(\.signerCountry), [.moldova, .moldova])
+        XCTAssertEqual(c.signItems[0].stamp?.country, .moldova)
+        XCTAssertEqual(c.signItems[0].stamp?.emblem, .coatOfArms, "The picture the person chose is kept for the card that shows it")
+        XCTAssertEqual(c.signItems.map(\.format), [.padesT, .xadesBES], "What the person has is not changed back")
+        c.setFormat(.xadesC, for: text)
+        XCTAssertEqual(c.signItems[1].format, .xadesC)
+        c.addFiles([try Fixtures.file(in: folder, name: "annex.txt", contents: "text").path])
+        XCTAssertEqual(c.signItems[2].format, .xadesT, "A Moldovan card's file gets the timestamp as before")
+        XCTAssertNotNil(c.pinChangeTarget)
+        XCTAssertFalse(c.canReadRomanianImages())
+        XCTAssertFalse(c.canReadRomanianImages(card.sha1Hex), "The card is not in a reader")
+    }
+
+    func testARomanianCardSignsABatchWithOneSixDigitPINThatCanBeSaved() throws {
+        let (h, card) = makeRomanian()
+        let c = h.controller
+        c.addFiles([try pdf().path, try pdf("second.pdf").path, try notes().path])
+        XCTAssertEqual(c.signItems.map(\.format), [.padesT, .padesT, .xadesBES])
+        c.setFormat(.xadesC, for: c.signItems[2].id)
+        XCTAssertEqual(c.signItems[2].format, .xadesBES, "A form that needs a timestamp is not taken for this card")
+        // The first document waits at its end, so the step the page shows by then can be looked at.
+        let reached = DispatchSemaphore(value: 0), release = DispatchSemaphore(value: 0)
+        let held = Locked(false)
+        h.signer.beforeSignReturns = {
+            guard !held.value else { return }
+            held.value = true
+            reached.signal()
+            _ = release.wait(timeout: .now() + 5)
+        }
+        defer { release.signal() }
+        c.signAll()
+        XCTAssertTrue(h.settle(until: { h.pinRequests.count == 1 }))
+        let request = h.pinRequests[0].request
+        XCTAssertEqual(request.country, .romania)
+        XCTAssertNil(request.tokenPIN)
+        XCTAssertTrue(request.canRemember, "The signing PIN is saved like a Moldovan card's PIN")
+        XCTAssertEqual(request.holder, "IONESCU ANA")
+        // Six digits as issued, 6 to 12 characters with letters and signs once the holder changed it.
+        XCTAssertTrue(request.accepts("123456"))
+        XCTAssertTrue(request.accepts("Semn#2027 ok"))
+        XCTAssertFalse(request.accepts("1234"))
+        XCTAssertFalse(request.accepts("Semn#"))
+        XCTAssertFalse(request.accepts("Semn#2027 ok!"))
+        XCTAssertTrue(request.purpose.contains("notes.txt → " + SignFormat.xadesBES.label))
+        XCTAssertFalse(request.purpose.contains(SignFormat.xadesT.label))
+        h.pinRequests[0].answer(PinEntry(pin: "123456", remember: true))
+        XCTAssertEqual(reached.wait(timeout: .now() + 2), .success)
+        XCTAssertTrue(h.settle(until: { c.currentStep == .save }, timeout: 2), "The steps are shown for this card too")
+        release.signal()
+        // Every step the page is told to show from here to the end of the batch.
+        var steps: [UIStep] = []
+        XCTAssertTrue(h.settle(until: {
+            if let step = c.currentStep { steps.append(step) }
+            return !c.isSigning
+        }, timeout: 3))
+        // One entry for the whole batch, every document through the ordinary signer with this card.
+        XCTAssertEqual(h.pinRequests.count, 1)
+        XCTAssertEqual(h.signer.signed.map(\.file), ["contract.pdf", "second.pdf", "notes.txt"])
+        XCTAssertEqual(h.signer.signed.map(\.pin), ["123456", "123456", "123456"])
+        XCTAssertEqual(Set(h.signer.certificates.map(\.country)), [.romania])
+        // No timestamp: the other file is signed as the plain XAdES and the page never names that step.
+        XCTAssertEqual(h.signer.formats, [.padesT, .padesT, .xadesBES])
+        XCTAssertTrue(h.signer.timestamped.isEmpty)
+        XCTAssertFalse(steps.contains(.timestamp))
+        XCTAssertEqual(c.lastSigned.map(\.lastPathComponent), ["contract-semnat.pdf", "second-semnat.pdf", "notes-semnat.xml"])
+        XCTAssertTrue(c.signItems.isEmpty)
+        XCTAssertNil(c.lastError)
+        // The PIN is saved under the card's signing certificate and the card is a saved Romanian card.
+        XCTAssertEqual(h.vault.saves.map(\.certID), [card.sha1Hex])
+        XCTAssertTrue(c.hasStoredPIN)
+        XCTAssertTrue(c.identityCards.isRomanian(card.sha1Hex))
+        XCTAssertEqual(c.identityCards.index.cards.map(\.id), [card.sha1Hex])
+        XCTAssertEqual(c.identityCards.index.cards.first?.pin, true)
+
+        // The next batch asks only to confirm the saved PIN, in words that name no Moldovan authority.
+        c.addFiles([try pdf("third.pdf").path])
+        c.signAll()
+        XCTAssertTrue(h.settle(until: { h.confirmations.count == 1 }))
+        XCTAssertEqual(h.pinRequests.count, 1)
+        XCTAssertTrue(h.confirmations[0].body.contains("IONESCU ANA"))
+        XCTAssertFalse(h.confirmations[0].body.contains("MDQSign"))
+        h.confirmations[0].answer(true)
+        XCTAssertTrue(h.settle(until: { !h.controller.isSigning }, timeout: 3))
+        XCTAssertEqual(h.signer.signed.last?.pin, "123456")
+        XCTAssertEqual(h.vault.saves.count, 1, "A stored PIN is not saved again")
+    }
+
+    func testAWrongOrBlockedRomanianSigningPINStopsTheBatchWithoutAnotherAttempt() throws {
+        let (h, card) = makeRomanian()
+        let c = h.controller
+        h.vault.stored[card.sha1Hex] = "654321"
+        h.signer.failures["contract.pdf"] = CardError.wrongPIN(remaining: 2)
+        c.addFiles([try pdf().path, try pdf("second.pdf").path])
+        c.signAll()
+        XCTAssertTrue(h.settle(until: { h.confirmations.count == 1 }))
+        h.confirmations[0].answer(true)
+        XCTAssertTrue(h.settle(until: { !h.controller.isSigning }, timeout: 3))
+        XCTAssertEqual(h.signer.signed.count, 1, "A wrong PIN is never retried, not for the next document either")
+        XCTAssertEqual(h.vault.deleted, [card.sha1Hex])
+        XCTAssertEqual(c.lastAttemptsLeft, 2)
+        XCTAssertEqual(c.lastError?.message, L10n.text(.ui_incorrect_pin))
+        XCTAssertEqual(c.signItems.count, 2)
+
+        // Blocked: said plainly, without the Moldovan way of unblocking.
+        h.signer.failures["contract.pdf"] = CardError.pinBlocked
+        c.signAll()
+        XCTAssertTrue(h.settle(until: { h.pinRequests.count == 1 }))
+        XCTAssertEqual(h.pinRequests[0].request.country, .romania)
+        XCTAssertEqual(h.pinRequests[0].request.attemptsLeft, 2)
+        h.pinRequests[0].answer(PinEntry(pin: "000000", remember: false))
+        XCTAssertTrue(h.settle(until: { !h.controller.isSigning }, timeout: 3))
+        XCTAssertEqual(h.signer.signed.count, 2)
+        XCTAssertEqual(c.lastError?.message, L10n.text(.linux_pin_blocked))
+        XCTAssertEqual(c.lastError?.recovery, "")
+    }
+
+    func testAHandwrittenSignatureStampBelongsToTheCardItWasReadFrom() throws {
+        let h = make(cards: 0)
+        let card = SigningService.CertificateSummary(eid: try ScriptedRomanianCard().certificate)
+        h.cardData.certificates[Fixtures.readers[0]] = card
+        h.insert(1)
+        let c = h.controller
+        c.identityCards.revealCei(try Fixtures.romanianImages(certificate: card.der))
+        c.addFiles([try pdf().path, try notes().path])
+        let document = c.signItems[0].id, text = c.signItems[1].id
+        var ink = PDFStampPlacement(emblem: .none, showsAppName: false)
+        ink.country = .romania
+        ink.handwriting = .init(image: Data([1, 2, 3]), certificateSHA256: card.der.sha256(), holder: card.holder)
+        XCTAssertTrue(ink.isHandwritten)
+
+        c.setStamp(ink, for: document)
+        XCTAssertNil(c.signItems[0].stamp, "Nobody said which card it was read from")
+        c.setStamp(ink, for: document, handwritingFrom: String(repeating: "d", count: 40))
+        XCTAssertNil(c.signItems[0].stamp, "Another card's handwriting")
+        c.setStamp(ink, for: text, handwritingFrom: card.sha1Hex)
+        XCTAssertNil(c.signItems[1].stamp, "Only a PDF shows a stamp")
+        c.setStamp(ink, for: document, handwritingFrom: card.sha1Hex)
+        XCTAssertEqual(c.signItems[0].stamp, ink)
+        XCTAssertEqual(c.signItems[0].handwritingCard, card.sha1Hex)
+        // Moved in the editor: still this card's signature.
+        var moved = ink
+        moved.x = 0.3
+        c.setStamp(moved, for: document)
+        XCTAssertEqual(c.signItems[0].stamp, moved)
+        XCTAssertEqual(c.signItems[0].handwritingCard, card.sha1Hex)
+        // It is one document's appearance: "apply to all" does not spread it.
+        c.addFiles([try pdf("second.pdf").path])
+        c.setStampForQueue(ink, madeOn: document)
+        XCTAssertNil(c.signItems[2].stamp)
+        c.remove(c.signItems[2].id)
+        // The ordinary stamp replaces it like any other stamp.
+        c.setStamp(PDFStampPlacement(), for: document)
+        XCTAssertEqual(c.signItems[0].stamp?.isHandwritten, false)
+        XCTAssertEqual(c.signItems[0].stamp?.country, .romania)
+        XCTAssertNil(c.signItems[0].handwritingCard)
+        c.setStamp(moved, for: document, handwritingFrom: card.sha1Hex)
+
+        // Signed with the card it was read from.
+        c.signAll()
+        XCTAssertTrue(h.settle(until: { h.pinRequests.count == 1 }))
+        h.pinRequests[0].answer(nil)
+        h.settle()
+        XCTAssertEqual(c.signItems[0].stamp, moved, "Declining the PIN leaves the document as it was")
+
+        // Another card in the reader: the handwriting is dropped, and cannot be put back for that card.
+        h.cardData.certificates[Fixtures.readers[0]] = Fixtures.certificate(sha1: "cert0")
+        h.insert(1, generation: 2)
+        XCTAssertEqual(c.cardCountry, .moldova)
+        XCTAssertNil(c.signItems[0].stamp)
+        XCTAssertNil(c.signItems[0].handwritingCard)
+        c.setStamp(ink, for: document, handwritingFrom: card.sha1Hex)
+        XCTAssertNil(c.signItems[0].stamp)
+        c.signAll()
+        XCTAssertTrue(h.settle(until: { h.pinRequests.count == 2 }))
+        XCTAssertEqual(h.pinRequests[1].request.country, .moldova)
+        h.pinRequests[1].answer(PinEntry(pin: "1234", remember: false))
+        XCTAssertTrue(h.settle(until: { !h.controller.isSigning }, timeout: 3))
+        XCTAssertEqual(h.signer.signed.map(\.file), ["contract.pdf", "notes.txt"])
+        XCTAssertTrue(h.signer.placements.isEmpty, "The Moldovan card signed without any stamp")
+    }
+
+    func testAMoldovanCardBesideARomanianOneKeepsTheBrowserAndThePINChange() throws {
+        let (h, card) = makeRomanian(also: true)
+        let c = h.controller
+        c.setBridgeEnabled(true)
+        c.selectCard(Fixtures.readers[0])
+        XCTAssertEqual(c.certificate?.sha1Hex, card.sha1Hex)
+        XCTAssertEqual(c.cardCountry, .romania)
+        XCTAssertNil(c.pinChangeTarget)
+        XCTAssertEqual(c.bridgeState, .running, "A Romanian card in a reader switches nothing off")
+
+        // A page that names no card gets the Moldovan card, never the selected Romanian one.
+        var decision: BridgeDecision?
+        let request = BridgeRequest(origin: "https://msign.gov.md", operation: .signPDF, documentName: "cerere.pdf",
+                                    format: "PAdES", pinIncluded: false)
+        h.bridge.authorize?(request) { decision = $0 }
+        XCTAssertEqual(h.consents.count, 1)
+        XCTAssertEqual(h.consents[0].request.holder, "POPESCU ION")
+        h.consents[0].answer(.sign)
+        XCTAssertTrue(h.settle(until: { h.pinRequests.count == 1 }))
+        XCTAssertEqual(h.pinRequests[0].request.country, .moldova)
+        h.pinRequests[0].answer(PinEntry(pin: "1234", remember: false))
+        guard case .allow(let pin, let certificate, nil)? = decision else { return XCTFail("Expected allow") }
+        XCTAssertEqual(pin, "1234")
+        XCTAssertEqual(certificate, "cert0", "The Moldovan card")
+        h.bridge.onSignResult?(request, nil)
+
+        // A page that names the Romanian card is refused before any consent or PIN.
+        decision = nil
+        var named = request
+        named.certificateSHA1 = card.sha1Hex
+        h.bridge.authorize?(named) { decision = $0 }
+        guard case .deny? = decision else { return XCTFail("A Romanian card is never given to a page") }
+        XCTAssertEqual(h.consents.count, 1)
+        XCTAssertEqual(h.pinRequests.count, 1)
+
+        // The other card: everything a Moldovan card has.
+        c.selectCard(Fixtures.readers[1])
+        XCTAssertEqual(c.cardCountry, .moldova)
+        XCTAssertNotNil(c.pinChangeTarget)
+        XCTAssertTrue(c.canReadRomanianImages(card.sha1Hex), "Its photo can be read without selecting it")
+        XCTAssertFalse(c.canReadRomanianImages())
+    }
+
+    func testARomanianCardAloneIsNeverGivenToAPage() {
+        let (h, _) = makeRomanian()
+        h.controller.setBridgeEnabled(true)
+        var decision: BridgeDecision?
+        h.bridge.authorize?(BridgeRequest(origin: "https://msign.gov.md", operation: .signPDF, documentName: "cerere.pdf",
+                                          format: "PAdES", pinIncluded: false)) { decision = $0 }
+        guard case .deny? = decision else { return XCTFail("Expected a refusal") }
+        XCTAssertTrue(h.consents.isEmpty && h.pinRequests.isEmpty)
+        XCTAssertFalse(h.controller.bridgeSigning)
+    }
+
+    /// The approval of a request from a local automation client says what this card makes: a signature in the
+    /// PDF without a timestamp, not the PAdES-T of a Moldovan card.
+    func testAnAutomationRequestForARomanianCardNamesNoTimestamp() throws {
+        let (h, _) = makeRomanian()
+        var finished = false
+        h.controller.signAgentPDF(Data("%PDF-1.4".utf8), name: "agent.pdf", stagingURL: folder.appendingPathComponent("agent.pdf"),
+                                  authorized: { true }, willSign: { XCTFail("No approval") }) { _ in finished = true }
+        try XCTUnwrap(h.stamps.first).answer(.proceed(nil))
+        let approval = try XCTUnwrap(h.approvals.first)
+        XCTAssertTrue(approval.body.contains("agent.pdf"))
+        XCTAssertTrue(approval.body.contains("IONESCU ANA"))
+        XCTAssertFalse(approval.body.contains("PAdES-T"))
+        let sentence = L10n.text(.ro_automation_approval).components(separatedBy: "\n")[0]
+        XCTAssertTrue(approval.body.hasPrefix(sentence), approval.body)
+        approval.answer(false)
+        XCTAssertTrue(finished)
+
+        // A Moldovan card's request reads as before.
+        let moldovan = make()
+        moldovan.controller.signAgentPDF(Data("%PDF-1.4".utf8), name: "agent.pdf", stagingURL: folder.appendingPathComponent("agent.pdf"),
+                                         authorized: { true }, willSign: { XCTFail("No approval") }) { _ in }
+        try XCTUnwrap(moldovan.stamps.first).answer(.proceed(nil))
+        let usual = try XCTUnwrap(moldovan.approvals.first)
+        XCTAssertTrue(usual.body.hasPrefix(L10n.text(.automation_mcp_approval).components(separatedBy: "\n")[0]), usual.body)
+        usual.answer(false)
+    }
+
+    func testASavedPINForARomanianCardIsAskedAsItsSigningPIN() throws {
+        let (h, card) = makeRomanian()
+        let c = h.controller
+        c.savePINForCard(c.selectedCard)
+        let prompt = try XCTUnwrap(h.pinRequests.first)
+        XCTAssertTrue(prompt.request.saveOnly)
+        XCTAssertEqual(prompt.request.country, .romania)
+        XCTAssertFalse(prompt.request.accepts("1234"))
+        XCTAssertTrue(prompt.request.accepts("Semn#2027 ok"), "A signing PIN the holder changed is saved as it is")
+        prompt.answer(PinEntry(pin: "123456", remember: true))
+        XCTAssertTrue(h.settle(until: { h.vault.saves.count == 1 }, timeout: 3))
+        XCTAssertEqual(h.vault.saves.map(\.certID), [card.sha1Hex])
+        XCTAssertTrue(h.settle(until: { c.identityCards.isRomanian(card.sha1Hex) }, timeout: 3))
+        XCTAssertEqual(c.identityCards.index.cards.first?.pin, true)
+        // Away from the reader it is still a page of the wallet, drawn and opened as a Romanian card.
+        h.monitor.emit(ReaderSnapshot(slots: []))
+        h.settle()
+        XCTAssertEqual(c.signingWallet.pages, [.saved(card.sha1Hex)])
+        c.selectSigningPage(.saved(card.sha1Hex))
+        XCTAssertEqual(c.cardCountry, .romania)
+        XCTAssertFalse(c.canSign)
+    }
+
     func testStartMonitorsReadersAndReportsKeyringProblem() {
         let h = make(cards: 2, vaultProblem: "Keyring locked")
         XCTAssertEqual(h.monitor.started, 1)

@@ -579,7 +579,7 @@ struct SaveSigningPINSheet: View {
             }
             Text(L10n.text(certificate?.isUSBToken == true ? .token_pin_save_hint : .card_pin_save_hint))
                 .font(.callout).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
-            PINSaveFields(kind: certificate?.tokenPIN, pin: $pin, confirmation: $confirmation,
+            PINSaveFields(kind: certificate?.tokenPIN, country: certificate?.country ?? .moldova, pin: $pin, confirmation: $confirmation,
                           saveFailed: $saveFailed, validPIN: validPIN, focus: $focus, save: save)
             Divider()
             HStack {

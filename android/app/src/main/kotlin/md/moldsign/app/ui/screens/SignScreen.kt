@@ -129,8 +129,35 @@ fun SignScreen(vm: MainViewModel, padding: PaddingValues, onOpenCard: () -> Unit
         }
     }
     val holder = signCards.selected.certificate
-    editingStamp?.let { item -> PdfStampEditor(item, holder = holder?.commonName.orEmpty(), onDismiss = { editingStamp = null },
-        onSave = { stamp -> if (editingBatchStamp) vm.setBatchStamp(item, stamp) else vm.setStamp(item, stamp); editingStamp = null }, requester = if (editingBatchStamp) stringResource(R.string.batch_stamp) else null, onBatch = if (editingBatchStamp) null else { stamp -> vm.setBatchStamp(item, stamp) }) }
+    // A Romanian identity card carries its holder's handwritten signature: one more picture a stamp can show.
+    val romanianCard = holder?.takeIf { it.isRomanianCEI && !vm.demoMode }
+    val shownImages by vm.ceiImages.collectAsStateWithLifecycle()
+    val savedInk by vm.savedInkIds.collectAsStateWithLifecycle()
+    var handwritingFor by remember { mutableStateOf<md.moldsign.app.application.SignItem?>(null) }
+    handwritingFor?.let { item ->
+        val images = shownImages?.takeIf { romanianCard != null && it.handwriting != null && it.certificate.der.contentEquals(romanianCard.der) }
+        if (romanianCard == null) LaunchedEffect(Unit) { handwritingFor = null }
+        else if (images != null) LaunchedEffect(images) {
+            // Read or unlocked: the signature goes to the editor, where it is placed like any stamp.
+            val placement = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.Default) {
+                runCatching { images.handwriting?.let(md.moldsign.app.application.StampRaster::decode)?.let(images::placement) }.getOrNull()
+            }
+            handwritingFor = null
+            if (placement != null) { editingBatchStamp = false; editingStamp = item.copy(stamp = placement) }
+        } else if (romanianCard.sha1Hex in savedInk) LaunchedEffect(romanianCard.sha1Hex, item) {
+            val activity = context.hostActivity() as? androidx.fragment.app.FragmentActivity
+            try {
+                if (activity == null || !vm.unlockInk(activity, romanianCard)) handwritingFor = null
+            } catch (error: kotlinx.coroutines.CancellationException) { throw error }
+            catch (_: Exception) { handwritingFor = null }
+        } else IdentityDetailsSheet(vm, romanianCard.sha1Hex) { handwritingFor = null }
+    }
+    if (editingStamp?.stamp?.isHandwritten == true && vm.handwritingOf(romanianCard) == null) {
+        LaunchedEffect(Unit) { editingStamp = null }
+    } else editingStamp?.let { item -> PdfStampEditor(item, holder = holder?.commonName.orEmpty(), onDismiss = { editingStamp = null },
+        onSave = { stamp -> if (editingBatchStamp) vm.setBatchStamp(item, stamp) else vm.setStamp(item, stamp); editingStamp = null }, requester = if (editingBatchStamp) stringResource(R.string.batch_stamp) else null, onBatch = if (editingBatchStamp) null else { stamp -> vm.setBatchStamp(item, stamp) },
+        romanian = holder?.isRomanianCEI == true,
+        onHandwriting = if (romanianCard != null && !editingBatchStamp && item.stamp?.isHandwritten != true) ({ editingStamp = null; handwritingFor = item }) else null) }
 
     val documentContent: @Composable () -> Unit = {
         Column {
@@ -138,7 +165,8 @@ fun SignScreen(vm: MainViewModel, padding: PaddingValues, onOpenCard: () -> Unit
                 if (items.isEmpty()) {
                     DocumentPickZone(onPick = pick, compact = LocalConfiguration.current.screenHeightDp < 400)
                 } else {
-                    DocumentList(items, onFormat = vm::setFormat, onRemove = vm::remove, onRetry = vm::retry, retryEnabled = !working, onStamp = { editingBatchStamp = false; editingStamp = it }, onBatchStamp = { editingBatchStamp = true; editingStamp = it }, onRemoveGroup = vm::removeGroup, certificate = holder)
+                    DocumentList(items, onFormat = vm::setFormat, onRemove = vm::remove, onRetry = vm::retry, retryEnabled = !working, onStamp = { editingBatchStamp = false; editingStamp = it }, onBatchStamp = { editingBatchStamp = true; editingStamp = it }, onRemoveGroup = vm::removeGroup, certificate = holder,
+                        onHandwriting = if (romanianCard != null && !working) ({ handwritingFor = it }) else null)
                     TextButton(onClick = pick, modifier = Modifier.testTag("sign.addFiles")) {
                         Text(stringResource(R.string.guided_add))
                     }

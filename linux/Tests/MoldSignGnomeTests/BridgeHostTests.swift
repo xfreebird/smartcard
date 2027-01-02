@@ -5,6 +5,8 @@ import MoldSignKit
 @testable import MoldSignGnome
 #if canImport(Glibc)
 import Glibc
+#else
+import Darwin
 #endif
 
 /// The HTTPS listener lifetime and the worker ↔ main-loop hand-off, on private loopback ports.
@@ -23,7 +25,15 @@ final class BridgeHostTests: GnomeTestCase {
         address.sin_addr.s_addr = inet_addr("127.0.0.1")
         address.sin_port = 0
         var length = socklen_t(MemoryLayout<sockaddr_in>.size)
-        _ = withUnsafeMutablePointer(to: &address) { $0.withMemoryRebound(to: sockaddr.self, capacity: 1) { bind(fd, $0, length) } }
+        _ = withUnsafeMutablePointer(to: &address) { pointer in
+            pointer.withMemoryRebound(to: sockaddr.self, capacity: 1) {
+                #if canImport(Glibc)
+                Glibc.bind(fd, $0, length)
+                #else
+                Darwin.bind(fd, $0, length)
+                #endif
+            }
+        }
         _ = withUnsafeMutablePointer(to: &address) { $0.withMemoryRebound(to: sockaddr.self, capacity: 1) { getsockname(fd, $0, &length) } }
         return UInt16(bigEndian: address.sin_port)
     }

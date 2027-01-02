@@ -61,7 +61,7 @@ struct MobileSavePINSheet: View {
                     Text(L10n.text(certificate.isUSBToken ? .token_pin_save_hint : .mobile_pin_save_hint))
                 }
                 Section {
-                    PINSaveFields(kind: certificate.tokenPIN, pin: $pin, confirmation: $confirmation,
+                    PINSaveFields(kind: certificate.tokenPIN, country: certificate.country, pin: $pin, confirmation: $confirmation,
                                   saveFailed: $saveFailed, validPIN: validPIN, focus: $focus, save: save)
                 }
             }

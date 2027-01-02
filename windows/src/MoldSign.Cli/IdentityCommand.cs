@@ -17,6 +17,7 @@ internal static class IdentityCommand
     public static int Run(CliHost host, CliOptions options)
     {
         if (options.PhotoOut is { } output && Path.Exists(output)) throw new UsageException("Choose a new photo file.");
+        if (options.CanStdin || options.CanPrompt) return ReadCei(host, options);
         var redirected = host.IsInputRedirected();
         if (redirected && !options.MrzStdin || !redirected && options.Mode == CliMode.Silent)
             throw new UsageException("Use --mrz-stdin to pipe three lines on standard input.");
@@ -49,6 +50,45 @@ internal static class IdentityCommand
                 ? "Chip integrity check failed. No details or photo were exported."
                 : "The chip could not be read. Check the card and printed details.");
         }
+        return Describe(host, options, document, birth, expiry);
+    }
+
+    private static int ReadCei(CliHost host, CliOptions options)
+    {
+        if (options.HandwritingOut is { } ink && (Path.Exists(ink) || options.PhotoOut is { } photo &&
+            string.Equals(Path.GetFullPath(ink), Path.GetFullPath(photo), StringComparison.OrdinalIgnoreCase)))
+            throw new UsageException("Choose distinct new files for the photo and handwriting.");
+        var redirected = host.IsInputRedirected();
+        if (redirected && !options.CanStdin || !redirected && options.Mode == CliMode.Silent)
+            throw new UsageException("Use --can-stdin with a six-digit CAN.");
+        var can = redirected ? host.In.ReadLine() : host.PromptHidden("CAN (6 digits): ");
+        if (can is not { Length: 6 } || !can.All(char.IsAsciiDigit)) throw new UsageException("Provide a six-digit CAN.");
+        string? selected = null;
+        var service = new SigningService(reader =>
+        {
+            var transport = host.Cards.Connect(reader);
+            selected = transport.ReaderName;
+            return transport;
+        }, host.Trust) { IdentityConnect = host.Cards.ConnectIdentity };
+        var cards = service.Certificates(options.Reader);
+        if (cards.Count != 1 || !cards[0].IsRomanianCEI || selected is null)
+            throw new UsageException("A Romanian CEI is required.");
+        try
+        {
+            var images = service.ReadRomanianImages(selected, cards[0].Der, can, CancellationToken.None);
+            if (images.Document is not { } doc || options.HandwritingOut != null && images.Handwriting is null)
+                throw new UsageException("The requested CEI data is unavailable.");
+            if (options.HandwritingOut is { } file) ProtectedFileIO.SaveNew(file, images.Handwriting!);
+            return Describe(host, options, doc, null, null);
+        }
+        catch (IdentityDocumentException)
+        {
+            throw new UsageException("The CEI could not be verified. No data was exported.");
+        }
+    }
+
+    private static int Describe(CliHost host, CliOptions options, IdentityDocument document, DateOnly? birth, DateOnly? expiry)
+    {
         if (options.PhotoOut is { } path) ProtectedFileIO.SaveNew(path, document.Portrait.ToArray());
         void Show(string label, string? value)
         {
@@ -60,13 +100,14 @@ internal static class IdentityCommand
         Show("Given names", document.GivenNames);
         Show("Document number", document.DocumentNumber);
         Show("Personal number", document.PersonalNumber);
-        Show("Date of birth", birth.ToString("dd MM yyyy", CultureInfo.InvariantCulture));
-        Show("Document expiry", expiry.ToString("dd MM yyyy", CultureInfo.InvariantCulture));
+        Show(birth == null ? "Date of birth (YYMMDD)" : "Date of birth", birth?.ToString("dd MM yyyy", CultureInfo.InvariantCulture) ?? document.BirthDate);
+        Show(expiry == null ? "Document expiry (YYMMDD)" : "Document expiry", expiry?.ToString("dd MM yyyy", CultureInfo.InvariantCulture) ?? document.ExpiryDate);
         Show("Sex", document.Sex);
         Show("Nationality", document.Nationality);
         Show("Issuing country", document.IssuingState);
         Show("Place of birth", document.BirthPlace);
         Show("Address", document.Address);
+        if (options.HandwritingOut != null) host.Out.WriteLine("Handwriting saved in the original chip format.");
         if (options.PhotoOut != null) host.Out.WriteLine("Photo saved in the original chip format.");
         return ExitCodes.Success;
     }

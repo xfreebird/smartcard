@@ -33,6 +33,7 @@ extension IdentityCardContent {
                   labels: IdentityCardLabels(surname: L10n.text(.ui_surname), givenNames: L10n.text(.ui_given_names),
                     validUntil: validityLabel, issuer: L10n.text(.ui_issuer),
                     selected: L10n.text(.ui_used_for_signing), reading: L10n.text(.ui_reading_the_card),
-                    signing: L10n.text(.ui_signing), ready: L10n.text(.ui_ready_to_sign)))
+                    signing: L10n.text(.ui_signing), ready: L10n.text(.ui_ready_to_sign)),
+                  isRomanian: certificate?.country == .romania)
     }
 }

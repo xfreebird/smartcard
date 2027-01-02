@@ -32,12 +32,41 @@ class PadesCmsSigner(
     override fun sign(pdf: ByteArray, certificateDer: ByteArray, chainDer: List<ByteArray>, signer: RawSigner, reason: PdfSignatureReason, placement: PdfStampPlacement?): ByteArray =
         signPdf(pdf, certificateDer, chainDer, signer, placement, reason)
 
+    override fun signRomanian(pdf: ByteArray, certificateDer: ByteArray, signer: RawSigner, reason: PdfSignatureReason,
+                              placement: PdfStampPlacement?): ByteArray =
+        signRomanian(pdf, certificateDer, signer, reason, placement, timestamp = null)
+
+    /**
+     * [timestamp] answers with an RFC 3161 token for the signature value it is given; without it the signature
+     * has none. This app asks for none for a Romanian card (spec/country-profiles.md, "No timestamp"): the
+     * parameter makes the signature another program would write, which the validator still reads.
+     */
+    internal fun signRomanian(pdf: ByteArray, certificateDer: ByteArray, signer: RawSigner, reason: PdfSignatureReason,
+                              placement: PdfStampPlacement?, timestamp: ((ByteArray) -> ByteArray)?): ByteArray {
+        if (!RomanianCEI.issued(certificateDer)) throw CardError.Format("Not a Romanian identity-card certificate")
+        val language = placement?.language ?: PdfStampLanguage.fromLocale(Locale.getDefault())
+        // The stamp of a CEI names no Moldovan place and never shows the Moldovan coat of arms.
+        val stamp = placement?.let {
+            it.copy(romanian = true, reason = it.reason?.forRomania(language),
+                emblem = if (it.emblem == PdfStampEmblem.CoatOfArms) PdfStampEmblem.None else it.emblem)
+        }
+        return signPdf(pdf, certificateDer, emptyList(), signer, stamp, reason.forRomania(language), romanian = true, timestamp = timestamp)
+    }
+
     /** Appends one signature to [pdf]. The original bytes are never changed. */
-    private fun signPdf(pdf: ByteArray, certificateDer: ByteArray, chainDer: List<ByteArray>, signer: RawSigner, placement: PdfStampPlacement?, reason: PdfSignatureReason): ByteArray {
+    private fun signPdf(pdf: ByteArray, certificateDer: ByteArray, chainDer: List<ByteArray>, signer: RawSigner,
+                        chosen: PdfStampPlacement?, reason: PdfSignatureReason, romanian: Boolean = false,
+                        timestamp: ((ByteArray) -> ByteArray)? = null): ByteArray {
+        // The look of the stamp follows the card that signs, whatever card the stamp was placed for.
+        val placement = if (chosen != null && chosen.romanian != romanian) chosen.copy(romanian = romanian) else chosen
+        // A handwritten signature is the picture of one card's holder: it is drawn for that card only.
+        if (placement != null && placement.isHandwritten &&
+            (!romanian || !placement.handwritingCertificate.equals(Sha.sha256(certificateDer).toHex(), ignoreCase = true)))
+            throw CardError.Format("The signature image belongs to another card")
         placement?.validate(pdf)
         val signingDate = ZonedDateTime.now(clock)
         val update = try {
-            prepare(pdf, certificateDer, placement, reason, signingDate)
+            prepare(pdf, certificateDer, placement, reason, signingDate, romanian)
         } catch (error: RuntimeException) {
             // Reading went wrong in a way no rule foresaw: the file is not one this signer supports.
             throw CardError.Format(PdfSigningFailure.DAMAGED, error)
@@ -62,10 +91,14 @@ class PadesCmsSigner(
             signed[hexStart - 1] != '<'.code.toByte() || signed[hexEnd] != '>'.code.toByte()) throw CardError.Format("Signature placeholder not found")
         System.arraycopy(byteRange, 0, signed, rangeStart, byteRange.size)
 
-        val contentDigest = Sha.sha256(signed.copyOfRange(0, hexStart - 1), signed.copyOfRange(hexEnd + 1, total))
+        val hash = java.security.MessageDigest.getInstance(if (romanian) "SHA-384" else "SHA-256")
+        hash.update(signed, 0, hexStart - 1)
+        hash.update(signed, hexEnd + 1, total - hexEnd - 1)
+        val contentDigest = hash.digest()
 
         // --- CMS, then hex into the placeholder ---
-        val cms = buildCms(contentDigest, certificateDer, chainDer, signer, signingDate)
+        val cms = if (romanian) romanianCms(contentDigest, certificateDer, signer, signingDate, timestamp)
+            else buildCms(contentDigest, certificateDer, chainDer, signer, signingDate)
         val cmsHex = cms.toHex().lowercase()
         if (cmsHex.length > PLACEHOLDER_HEX_LENGTH) throw CardError.Format("CMS does not fit the signature placeholder")
         System.arraycopy(cmsHex.toByteArray(ISO_8859_1), 0, signed, hexStart, cmsHex.length)
@@ -75,7 +108,7 @@ class PadesCmsSigner(
     /** The bytes to append, and where the two placeholders of the signature dictionary are inside them. */
     private class Update(val bytes: ByteArray, val contentsAt: Int, val rangeAt: Int)
 
-    private fun prepare(pdf: ByteArray, certificateDer: ByteArray, placement: PdfStampPlacement?, reason: PdfSignatureReason, signingDate: ZonedDateTime): Update {
+    private fun prepare(pdf: ByteArray, certificateDer: ByteArray, placement: PdfStampPlacement?, reason: PdfSignatureReason, signingDate: ZonedDateTime, romanian: Boolean): Update {
         val document = PdfStructure(pdf)
         if (document.isEncrypted) throw CardError.Format(PdfSigningFailure.ENCRYPTED)
         val root = document.root()
@@ -92,11 +125,12 @@ class PadesCmsSigner(
         val language = placement?.language ?: PdfStampLanguage.fromLocale(Locale.getDefault())
         // A stamp that names its own reason overrides the call's.
         val reasonText = (placement?.reason ?: reason).text(language)
+        val location = if (romanian) "" else "/Location(Moldova) "
 
         // --- signature dictionary (ByteRange and Contents use fixed-width placeholders) ---
         val sigDict = "<</Type/Sig /Filter/Adobe.PPKLite /SubFilter/ETSI.CAdES.detached $BYTE_RANGE_DUMMY " +
             "$CONTENTS_MARKER${"0".repeat(PLACEHOLDER_HEX_LENGTH)}> /M(${signingDate.format(PDF_DATE).replace(":00", "'00'")}) " +
-            "/Reason${PdfValue.text(reasonText).serialized} /Location(Moldova) /ContactInfo() /Prop_Build<</App<</Name/>>>>>>"
+            "/Reason${PdfValue.text(reasonText).serialized} ${location}/ContactInfo() /Prop_Build<</App<</Name/>>>>>>"
 
         // --- form: a new one, or the existing one with our field appended (counter-signature) ---
         var existingFields: List<PdfValue> = emptyList()
@@ -159,7 +193,44 @@ class PadesCmsSigner(
         return Update(update.finish(pdf.size - document.origin), contentsAt, rangeAt)
     }
 
-    /** CAdES CMS: signed attributes, the card's RSA signature over them, the chain and the RFC 3161 token. */
+    /**
+     * CAdES CMS for a Romanian CEI: ecdsa-with-SHA384 over the signed attributes (a SET, in DER order), and next
+     * to the signer the two CEI authorities when they issued it. No timestamp, and nothing is sent to a timestamp
+     * service, unless [timestamp] supplies a token: it then covers the signature value, as for the Moldovan card.
+     */
+    private fun romanianCms(digest: ByteArray, der: ByteArray, signer: RawSigner, date: ZonedDateTime,
+                            timestamp: ((ByteArray) -> ByteArray)?): ByteArray {
+        if (digest.size != 48) throw CardError.Format("Not a SHA-384 digest")
+        val (issuer, serial) = issuerAndSerial(der)
+        val sha384 = Der.seq(Der.oid(OID_SHA384))
+        // ESSCertIDv2's default hash is SHA-256, whatever the document and signature digest are.
+        val certHash = Der.seq(Der.seq(Der.seq(Der.octetString(Sha.sha256(der)))))
+        val attributes = Der.concat(*listOf(
+            Der.seq(Der.oid(OID_CONTENT_TYPE), Der.set(Der.oid(OID_ID_DATA))),
+            Der.seq(Der.oid(OID_SIGNING_TIME), Der.set(Der.tlv(0x17, UTC_TIME.format(date).toByteArray(ISO_8859_1)))),
+            Der.seq(Der.oid(OID_MESSAGE_DIGEST), Der.set(Der.octetString(digest))),
+            Der.seq(Der.oid(OID_SIGNING_CERTIFICATE_V2), Der.set(certHash)),
+        ).sortedWith(::compareUnsigned).toTypedArray())
+        val attributesDigest = java.security.MessageDigest.getInstance("SHA-384").digest(Der.set(attributes))
+        val signature = signer.sign(attributesDigest)
+        if (!CeiSignature.verify(signature, attributesDigest, der)) throw CardError.Format("The card returned an invalid signature")
+        val unsigned = timestamp?.let { Der.tlv(0xA1, Der.seq(Der.oid(OID_TIMESTAMP_TOKEN), Der.set(it(signature)))) } ?: ByteArray(0)
+        val info = Der.seq(Der.integer(1), Der.seq(issuer, serial), sha384, Der.tlv(0xA0, attributes),
+            Der.seq(Der.oid(OID_ECDSA_SHA384)), Der.octetString(signature), unsigned)
+        val certificates = Der.concat(der, *RomanianTrust.issuers(der).toTypedArray())
+        val data = Der.seq(Der.integer(1), Der.set(sha384), Der.seq(Der.oid(OID_ID_DATA)), Der.tlv(0xA0, certificates), Der.set(info))
+        return Der.seq(Der.oid(OID_ID_SIGNED_DATA), Der.tlv(0xA0, data))
+    }
+
+    /** DER orders the members of a SET by their encodings, byte by byte. */
+    private fun compareUnsigned(a: ByteArray, b: ByteArray): Int {
+        for (i in 0 until minOf(a.size, b.size)) {
+            val difference = (a[i].toInt() and 255) - (b[i].toInt() and 255)
+            if (difference != 0) return difference
+        }
+        return a.size - b.size
+    }
+
     internal fun buildCms(contentDigest: ByteArray, certificateDer: ByteArray, chainDer: List<ByteArray>, signer: RawSigner, signingDate: ZonedDateTime = ZonedDateTime.now(clock)): ByteArray {
         val (issuer, serial) = issuerAndSerial(certificateDer)
         val signedAttributes = Der.concat(
@@ -263,6 +334,8 @@ class PadesCmsSigner(
         val PDF_DATE: DateTimeFormatter = DateTimeFormatter.ofPattern("'D:'yyyyMMddHHmmssXXX")
 
         val OID_SHA256 = byteArrayOf(0x60, 0x86.toByte(), 0x48, 0x01, 0x65, 0x03, 0x04, 0x02, 0x01)
+        val OID_SHA384 = byteArrayOf(0x60, 0x86.toByte(), 0x48, 0x01, 0x65, 0x03, 0x04, 0x02, 0x02)
+        val OID_ECDSA_SHA384 = byteArrayOf(0x2A, 0x86.toByte(), 0x48, 0xCE.toByte(), 0x3D, 0x04, 0x03, 0x03)
         val OID_SHA256_WITH_RSA = pkcs(1, 1, 11)
         val OID_ID_DATA = pkcs(1, 7, 1)
         val OID_ID_SIGNED_DATA = pkcs(1, 7, 2)

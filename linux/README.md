@@ -52,7 +52,11 @@ Plan items: LNX-06…LNX-15, UX-01, UX-02, UX-07, UX-09…UX-12 in [`../PLAN.md`
 * **Documents (Semnează).** The list of added documents comes first; the drop zone ("Trage documentele aici" +
   "Alege fișiere…") is large while the list is empty and stays, compact, under it afterwards. Every PDF row offers
   PAdES-T (default), XAdES-BES, XAdES-T and XAdES-C (detached XAdES over the PDF bytes → `<name>-semnat.xml`);
-  other files offer the XAdES levels. "Semnează" drops `suggested-action` while it is disabled.
+  other files offer the XAdES levels. "Semnează" drops `suggested-action` while it is disabled. With a Romanian
+  identity card (CEI) in the reader the rows follow that card (`spec/country-profiles.md`): a PDF offers the
+  signature inside the PDF, written without a timestamp, and the plain XAdES; other files get the plain XAdES
+  only, also by default. XAdES-T and XAdES-C are not offered and a queued one becomes the plain XAdES before
+  signing. No timestamp service is asked for such a signature and the step strip has no timestamp step.
 * **Activity.** File entries show only while the file still exists (pruned on load, re-checked whenever the page
   is shown and once a minute); browser requests (no file) always stay. "Golește lista" asks first
   (`AdwAlertDialog`, destructive); signed documents stay on disk.
@@ -100,6 +104,12 @@ The built-ins are MSign, EVO, eVMS, MPay and MPass, with artwork bundled from
 [`spec/browser`](../spec/browser). Personal bookmarks live in `$XDG_DATA_HOME/moldsign/bookmarks.json`; removing
 all entries keeps the list empty across restarts. The interactive demo has an independent in-memory collection
 and leaves external sites unopened.
+
+### Romanian CEI and HUB MAI
+
+With a CEI in a USB reader, select **Browser → In app → HUB MAI**. Choose **Sign in to HUB with CEI** on the login page. If several readers hold a CEI, choose one. Check the name and host, then enter the CEI authentication PIN. This action never uses a saved signing PIN. A refused PIN ends the attempt.
+
+The Linux client validates the server with the system OpenSSL trust store and the login certificate with the bundled MAI chain. Only a direct HTTPS redirect to the main HUB host can return to the initiating view. The reader, TLS exchange and dialog have simulated coverage. A signed-in session with a real CEI still needs verification.
 
 ### Demo mode
 
@@ -455,7 +465,16 @@ Swift imports the GTK headers directly. The helper layer only fills the gaps the
   manual PIN entry. See [ePass2003](../docs/epass2003.md) and [SafeNet](../docs/safenet.md) for supported profiles.
 * **eID PIN (LNX-10).** The PIN dialog takes 4–8 digits and shows the remaining attempts. "Ține minte PIN-ul"
   stores the PIN in the Secret Service, keyed by the certificate SHA-1, and only after the card accepted it.
-  A wrong or blocked PIN deletes the stored one. The app never retries it automatically.
+  A wrong or blocked PIN deletes the stored one. The app never retries it automatically. For a Romanian identity
+  card the same dialog asks for the signing PIN: 6–12 characters, letters and signs included, sent exactly as
+  typed (nothing is dropped or cut), and saved the same way. That card's photo and handwritten signature are
+  read with the card in a reader as an attempt (PLAN RO-22): the card details, and "Handwritten signature from
+  the card…" in a PDF's menu, ask for the CAN printed on the card, never a PIN, and read once for one press.
+  What was read is shown and each part is kept on this computer only when the person asks; a kept handwritten
+  signature is placed on a PDF as that card's own stamp. A card that refuses the way to them through the reader
+  (`RomanianCEIError.contactlessOnly`) gets the sentence that they are read with eSemnBun on a phone over NFC,
+  with no word about a wrong number, and the read is not offered again while that dialog is open. Any other
+  failure shows the failure text. Nothing is tried again by itself.
 * **Bridge (LNX-11).** `MoldSignServer` starts with the app when the setting is on. **Trust this site
   for 10 minutes** lets that exact origin and eID reuse a saved or page-supplied PIN without
   another consent dialog. An unlocked keyring can therefore allow silent signing. If neither

@@ -7,9 +7,27 @@ import XCTest
 @testable import IdentityScan
 
 final class IdentityDocumentScanTests: XCTestCase {
+    func testRomanianCANPreservesLeadingZerosAndRejectsAmbiguity() {
+        XCTAssertEqual(IdentityDocumentScan.can(from: [["CAN 012345"]]), "012345")
+        XCTAssertEqual(IdentityDocumentScan.can(from: [["CAN"], ["012345"]]), "012345")
+        XCTAssertNil(IdentityDocumentScan.can(from: [["012345", "012346"]]))
+        XCTAssertNil(IdentityDocumentScan.can(from: [["012345"], ["123456"]]))
+        for text in ["O12345", "12345", "0123456", "0123456789012", "12.03.25", "０１２３４５"] {
+            XCTAssertNil(IdentityDocumentScan.can(from: [[text]]))
+        }
+    }
     // Synthetic data throughout. The checks are fixed independently of the scanner.
     private let upper = "IDMDAT0000000030000000000000<<"
     private let middle = "9912315F3501014MDA<<<<<<<<<<<4"
+
+    func testNewCardCameraPrefersCheckedRowsAndNeverSwitchesAChosenCard() {
+        let md = IdentityDocumentScan.cardInput([[upper], [middle], ["CAN 012345"]], allowCAN: true)
+        XCTAssertNotNil(md.fields)
+        XCTAssertNil(md.can)
+        XCTAssertEqual(IdentityDocumentScan.cardInput([["012345"]], allowCAN: true).can, "012345")
+        XCTAssertNil(IdentityDocumentScan.cardInput([["012345"]], allowCAN: false).can)
+        XCTAssertNil(IdentityDocumentScan.cardInput([["012345"], ["123456"]], allowCAN: true).can)
+    }
 
     func testReadsOnlyTheCheckedMoldovanRows() throws {
         let fields = try IdentityDocumentScan.fields(from: [
@@ -165,6 +183,28 @@ final class IdentityDocumentScanTests: XCTestCase {
         await fulfillment(of: [started], timeout: 3)
         scan.cancel()
         await fulfillment(of: [cancelled], timeout: 3)
+    }
+
+    func testCANAndNewCardPhotoImportsRequireLocalFilesAndRespectCancellation() async throws {
+        let remote = try XCTUnwrap(URL(string: "https://example.invalid/card.png"))
+        for newCard in [true, false] {
+            let load: @Sendable () async throws -> String? = {
+                if newCard { return try await IdentityDocumentScan.scanNewCardPhoto(remote).can }
+                return try await IdentityDocumentScan.scanCAN(remote)
+            }
+            do {
+                _ = try await load()
+                XCTFail("A remote card photo was accepted")
+            } catch IdentityDocumentScan.Failure.unreadablePhoto {}
+            let cancelled = Task {
+                withUnsafeCurrentTask { $0?.cancel() }
+                return try await load()
+            }
+            do {
+                _ = try await cancelled.value
+                XCTFail("A cancelled import tried to load a card photo")
+            } catch is CancellationError {}
+        }
     }
 
     func testRejectsNetworkURLsAndHonoursCancellation() async throws {

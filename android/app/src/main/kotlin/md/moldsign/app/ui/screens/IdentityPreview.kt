@@ -106,7 +106,7 @@ internal fun IdentityPreview(document: IdentityDocument, saved: Boolean, illustr
         val fields = listOfNotNull(
             R.string.eidui_name to (document.fullName ?: "${document.surname} ${document.givenNames}"),
             R.string.eidui_number to document.documentNumber,
-            document.personalNumber?.let { R.string.eidui_personal to it },
+            document.personalNumber?.let { (if (document.issuingState == "ROU") R.string.ro_cnp else R.string.eidui_personal) to it },
             R.string.eidui_birth to IdentityScan.displayDate(document.fullBirthDate ?: document.birthDate, birth = true),
             R.string.eidui_expiry to IdentityScan.displayDate(document.expiryDate),
             R.string.eidui_sex to document.sex,

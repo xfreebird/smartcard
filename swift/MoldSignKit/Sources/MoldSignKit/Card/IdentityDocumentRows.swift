@@ -3,6 +3,21 @@ import Foundation
 /// Validate the machine-readable lines of a Moldovan TD1 card before offering
 /// the transcription for review. Device-specific recognition stays in the apps.
 public enum IdentityDocumentRows {
+    /// Accept one unambiguous printed number. Never infer missing digits from other fields.
+    public static func accessNumber(from rows: [[String]]) -> String? {
+        var match: String?
+        for row in rows {
+            for candidate in row {
+                let text = candidate.trimmingCharacters(in: .whitespaces)
+                let value = text.hasPrefix("CAN ") ? String(text.dropFirst(4)) : text
+                guard RomanianCEIProfile.acceptsCAN(value) else { continue }
+                if let match, match != value { return nil }
+                match = value
+            }
+        }
+        return match
+    }
+
     private static let maxRows = 128
     public struct Fields: Sendable, Equatable {
         public let documentNumber, birthDate, expiryDate: String

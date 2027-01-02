@@ -27512,6 +27512,15 @@
     },
     {
       "platform": "apple",
+      "key": "ro_cnp",
+      "translations": {
+        "ro": "Cod numeric personal (CNP)",
+        "en": "Personal number (CNP)",
+        "ru": "Личный номер (CNP)"
+      }
+    },
+    {
+      "platform": "apple",
       "key": "identity_nationality",
       "translations": {
         "ro": "Cetățenia",
@@ -27607,6 +27616,15 @@
         "ro": "Fotografiază",
         "en": "Capture",
         "ru": "Сделать снимок"
+      }
+    },
+    {
+      "platform": "apple",
+      "key": "identity_scan_either",
+      "translations": {
+        "ro": "Încadrează liniile de pe spatele cărții moldovenești sau codul CAN de pe fața cărții românești.",
+        "en": "Frame the lines on the back of a Moldovan ID or the CAN on the front of a Romanian ID.",
+        "ru": "Поместите в рамку строки на обороте молдавского удостоверения или код CAN на лицевой стороне румынского."
       }
     },
     {
@@ -28241,6 +28259,24 @@
     },
     {
       "platform": "android",
+      "key": "ro_cnp",
+      "translations": {
+        "ro": "Cod numeric personal (CNP)",
+        "en": "Personal number (CNP)",
+        "ru": "Личный номер (CNP)"
+      }
+    },
+    {
+      "platform": "android",
+      "key": "ro_both_saved",
+      "translations": {
+        "ro": "Fotografie, date și semnătură salvate",
+        "en": "Photo, details and signature saved",
+        "ru": "Фото, данные и подпись сохранены"
+      }
+    },
+    {
+      "platform": "android",
       "key": "eidui_nationality",
       "translations": {
         "ro": "Cetățenia",
@@ -28282,6 +28318,15 @@
         "ro": "Domiciliul",
         "en": "Address",
         "ru": "Адрес"
+      }
+    },
+    {
+      "platform": "android",
+      "key": "identity_scan_either",
+      "translations": {
+        "ro": "Încadrează liniile de pe spatele cărții moldovenești sau codul CAN de pe fața cărții românești.",
+        "en": "Frame the lines on the back of a Moldovan ID or the CAN on the front of a Romanian ID.",
+        "ru": "Поместите в рамку строки на обороте молдавского удостоверения или код CAN на лицевой стороне румынского."
       }
     },
     {
@@ -28894,6 +28939,15 @@
         "ro": "Codul personal (IDNP)",
         "en": "Personal number (IDNP)",
         "ru": "Личный номер (IDNP)"
+      }
+    },
+    {
+      "platform": "linux",
+      "key": "ro_cnp",
+      "translations": {
+        "ro": "Cod numeric personal (CNP)",
+        "en": "Personal number (CNP)",
+        "ru": "Личный номер (CNP)"
       }
     },
     {
@@ -30595,6 +30649,24 @@
         "ro": "Codul personal (IDNP)",
         "en": "Personal number (IDNP)",
         "ru": "Личный номер (IDNP)"
+      }
+    },
+    {
+      "platform": "windows",
+      "key": "ro_cnp",
+      "translations": {
+        "ro": "Cod numeric personal (CNP)",
+        "en": "Personal number (CNP)",
+        "ru": "Личный номер (CNP)"
+      }
+    },
+    {
+      "platform": "windows",
+      "key": "ro_both_saved",
+      "translations": {
+        "ro": "Fotografie, date și semnătură salvate",
+        "en": "Photo, details and signature saved",
+        "ru": "Фото, данные и подпись сохранены"
       }
     },
     {
@@ -34936,6 +35008,312 @@
       }
     },
     {
+      "platform": "linux",
+      "key": "ro_signing_pin",
+      "translations": {
+        "ro": "PIN de semnare",
+        "en": "Signing PIN",
+        "ru": "PIN подписи"
+      }
+    },
+    {
+      "platform": "linux",
+      "key": "ro_pin_hint",
+      "translations": {
+        "ro": "Folosește PIN-ul de semnare (6–12 caractere), diferit de PIN-ul de autentificare.",
+        "en": "Use the signing PIN (6–12 characters), which differs from the authentication PIN.",
+        "ru": "Используйте PIN-код подписи (6–12 символов), а не PIN-код аутентификации."
+      }
+    },
+    {
+      "platform": "linux",
+      "key": "ro_digits",
+      "translations": {
+        "ro": "6–12 caractere",
+        "en": "6–12 characters",
+        "ru": "6–12 символов"
+      }
+    },
+    {
+      "platform": "linux",
+      "key": "ro_read_images",
+      "translations": {
+        "ro": "Citește fotografia și semnătura",
+        "en": "Read photo and signature",
+        "ru": "Считать фото и подпись"
+      }
+    },
+    {
+      "platform": "linux",
+      "key": "ro_images_title",
+      "translations": {
+        "ro": "Date de pe CEI",
+        "en": "CEI images",
+        "ru": "Изображения с CEI"
+      }
+    },
+    {
+      "platform": "linux",
+      "key": "ro_images_hint",
+      "translations": {
+        "ro": "Introdu sau scanează codul CAN de pe fața CEI pentru a citi fotografia și semnătura. Nu ai nevoie de PIN.",
+        "en": "Enter or scan the CAN on the front of your CEI to read the photo and signature. No PIN is needed.",
+        "ru": "Введите или отсканируйте CAN на лицевой стороне CEI, чтобы прочитать фото и подпись. PIN-код не нужен."
+      }
+    },
+    {
+      "platform": "linux",
+      "key": "ro_images_nfc_only",
+      "translations": {
+        "ro": "Cartea nu a oferit fotografia și semnătura olografă prin cititor. Citește-le cu eSemnBun pe telefon, prin NFC.",
+        "en": "This card did not give its photo and handwritten signature through the reader. Read them with eSemnBun on a phone, over NFC.",
+        "ru": "Карта не выдала фотографию и собственноручную подпись через считыватель. Считайте их в eSemnBun на телефоне, через NFC."
+      }
+    },
+    {
+      "platform": "linux",
+      "key": "ro_portrait",
+      "translations": {
+        "ro": "Fotografie de pe CEI",
+        "en": "CEI portrait",
+        "ru": "Фото с CEI"
+      }
+    },
+    {
+      "platform": "linux",
+      "key": "ro_handwriting",
+      "translations": {
+        "ro": "Semnătură olografă",
+        "en": "Handwritten signature",
+        "ru": "Рукописная подпись"
+      }
+    },
+    {
+      "platform": "linux",
+      "key": "ro_save_photo",
+      "translations": {
+        "ro": "Salvează fotografia și datele",
+        "en": "Save photo and details",
+        "ru": "Сохранить фото и данные"
+      }
+    },
+    {
+      "platform": "linux",
+      "key": "ro_save_ink",
+      "translations": {
+        "ro": "Salvează în Imagini personalizate",
+        "en": "Save to Custom images",
+        "ru": "Сохранить в «Свои изображения»"
+      }
+    },
+    {
+      "platform": "linux",
+      "key": "ro_ink_saved",
+      "translations": {
+        "ro": "Semnătură salvată",
+        "en": "Signature saved",
+        "ru": "Подпись сохранена"
+      }
+    },
+    {
+      "platform": "linux",
+      "key": "ro_photo_saved",
+      "translations": {
+        "ro": "Date salvate pe dispozitiv",
+        "en": "Details saved on this device",
+        "ru": "Данные сохранены на устройстве"
+      }
+    },
+    {
+      "platform": "linux",
+      "key": "ro_unlock",
+      "translations": {
+        "ro": "Deblochează datele",
+        "en": "Unlock details",
+        "ru": "Разблокировать данные"
+      }
+    },
+    {
+      "platform": "linux",
+      "key": "ro_lock",
+      "translations": {
+        "ro": "Blochează datele",
+        "en": "Lock details",
+        "ru": "Заблокировать данные"
+      }
+    },
+    {
+      "platform": "linux",
+      "key": "ro_delete_ink",
+      "translations": {
+        "ro": "Șterge semnătura salvată",
+        "en": "Delete saved signature",
+        "ru": "Удалить сохранённую подпись"
+      }
+    },
+    {
+      "platform": "linux",
+      "key": "ro_delete_photo",
+      "translations": {
+        "ro": "Șterge datele salvate",
+        "en": "Delete saved details",
+        "ru": "Удалить сохранённые данные"
+      }
+    },
+    {
+      "platform": "linux",
+      "key": "ro_private",
+      "translations": {
+        "ro": "Semnătura apare în Imagini personalizate până scoți cardul sau închizi aplicația. Salveaz-o pentru a păstra o copie protejată.",
+        "en": "The signature stays in Custom images until you remove the card or close the app. Save it to keep a protected copy.",
+        "ru": "Подпись доступна в «Своих изображениях» до извлечения карты или закрытия приложения. Сохраните её, чтобы оставить защищённую копию."
+      }
+    },
+    {
+      "platform": "linux",
+      "key": "ro_saved_error",
+      "translations": {
+        "ro": "Nu s-a putut accesa copia salvată.",
+        "en": "Could not access the saved copy.",
+        "ru": "Не удалось открыть сохранённую копию."
+      }
+    },
+    {
+      "platform": "linux",
+      "key": "ro_saved",
+      "translations": {
+        "ro": "Copie salvată",
+        "en": "Saved copy",
+        "ru": "Сохранённая копия"
+      }
+    },
+    {
+      "platform": "linux",
+      "key": "ro_done",
+      "translations": {
+        "ro": "Gata",
+        "en": "Done",
+        "ru": "Готово"
+      }
+    },
+    {
+      "platform": "linux",
+      "key": "ro_position_handwriting",
+      "translations": {
+        "ro": "Poziționează semnătura",
+        "en": "Position signature",
+        "ru": "Расположить подпись"
+      }
+    },
+    {
+      "platform": "linux",
+      "key": "ro_no_handwriting",
+      "translations": {
+        "ro": "CEI nu conține o imagine a semnăturii.",
+        "en": "The CEI has no signature image.",
+        "ru": "На CEI нет изображения подписи."
+      }
+    },
+    {
+      "platform": "linux",
+      "key": "ro_images_failed",
+      "translations": {
+        "ro": "Nu s-au putut citi sau verifica imaginile. Verifică CEI și codul CAN.",
+        "en": "Could not read or verify the images. Check the CEI and CAN.",
+        "ru": "Не удалось прочитать или проверить изображения. Проверьте CEI и CAN."
+      }
+    },
+    {
+      "platform": "linux",
+      "key": "ro_move_handwriting",
+      "translations": {
+        "ro": "Trage semnătura pentru a o muta. Redimensionează din colțuri.",
+        "en": "Drag the signature to move it. Resize it using the corners.",
+        "ru": "Перетащите подпись и измените размер за углы."
+      }
+    },
+    {
+      "platform": "linux",
+      "key": "ro_can",
+      "translations": {
+        "ro": "CAN (6 cifre)",
+        "en": "CAN (6 digits)",
+        "ru": "CAN (6 цифр)"
+      }
+    },
+    {
+      "platform": "linux",
+      "key": "ro_scan_failed",
+      "translations": {
+        "ro": "Nu am putut citi codul CAN. Încearcă o fotografie mai clară sau introdu cele 6 cifre.",
+        "en": "Couldn’t read the CAN. Try a clearer photo or enter the six digits.",
+        "ru": "Не удалось прочитать CAN. Выберите более чёткое фото или введите шесть цифр."
+      }
+    },
+    {
+      "platform": "linux",
+      "key": "ro_can_hint",
+      "translations": {
+        "ro": "Pe fața CEI, în dreapta jos, sub data expirării.",
+        "en": "On the front of your CEI, at the bottom right below the expiry date.",
+        "ru": "На лицевой стороне CEI, справа внизу под датой окончания срока действия."
+      }
+    },
+    {
+      "platform": "linux",
+      "key": "ro_can_compare",
+      "translations": {
+        "ro": "Compară cifrele cu cele de pe carte.",
+        "en": "Compare the digits with your card.",
+        "ru": "Сверьте цифры с картой."
+      }
+    },
+    {
+      "platform": "linux",
+      "key": "ro_can_scan",
+      "translations": {
+        "ro": "Scanează codul CAN",
+        "en": "Scan CAN",
+        "ru": "Сканировать CAN"
+      }
+    },
+    {
+      "platform": "linux",
+      "key": "ro_custom",
+      "translations": {
+        "ro": "Imagini personalizate",
+        "en": "Custom images",
+        "ru": "Свои изображения"
+      }
+    },
+    {
+      "platform": "linux",
+      "key": "ro_handwriting_from_card",
+      "translations": {
+        "ro": "Imagini personalizate · Semnătură olografă",
+        "en": "Custom images · Handwritten signature",
+        "ru": "Свои изображения · Рукописная подпись"
+      }
+    },
+    {
+      "platform": "linux",
+      "key": "ro_using_saved_pin",
+      "translations": {
+        "ro": "Cu certificatul %1$s, folosind PIN-ul salvat. %2$s",
+        "en": "Using the certificate of %1$s and the saved PIN. %2$s",
+        "ru": "Сертификатом %1$s, используя сохранённый PIN-код. %2$s"
+      }
+    },
+    {
+      "platform": "linux",
+      "key": "ro_automation_approval",
+      "translations": {
+        "ro": "Un client local de automatizare solicită o semnătură PDF, fără marcă temporală. Verifică PDF-ul înainte de aprobare.\n\nDocument: %@\nIdentitate: %@\nSHA-256 document: %@\nSHA-256 certificat: %@\n\nCopia semnată se va salva lângă original.",
+        "en": "A local automation client requests a PDF signature, without a timestamp. Review the PDF before approving.\n\nDocument: %@\nIdentity: %@\nDocument SHA-256: %@\nCertificate SHA-256: %@\n\nThe signed copy will be saved beside the original.",
+        "ru": "Локальный клиент автоматизации запрашивает подпись PDF без метки времени. Проверьте PDF перед одобрением.\n\nДокумент: %@\nЛичность: %@\nSHA-256 документа: %@\nSHA-256 сертификата: %@\n\nПодписанная копия сохранится рядом с оригиналом."
+      }
+    },
+    {
       "platform": "windows",
       "key": "phone_windows7_note",
       "translations": {
@@ -34951,6 +35329,1374 @@
         "ro": "Pe Windows 8 și 8.1, asociază mai întâi telefonul în setările Bluetooth din Windows. Adaptorul trebuie să accepte Bluetooth Low Energy (4.0 sau mai nou). Dacă telefonul nu apare, folosește un cititor de carduri sau un token USB.",
         "en": "On Windows 8 and 8.1, first pair the phone in the Windows Bluetooth settings. The adapter must support Bluetooth Low Energy (4.0 or later). If the phone does not appear, use a card reader or USB token.",
         "ru": "В Windows 8 и 8.1 сначала выполните сопряжение телефона в настройках Bluetooth Windows. Адаптер должен поддерживать Bluetooth Low Energy (4.0 или новее). Если телефон не появляется, используйте считыватель карт или USB-токен."
+      }
+    },
+    {
+      "platform": "windows",
+      "key": "ro_signing_pin",
+      "translations": {
+        "ro": "PIN de semnare",
+        "en": "Signing PIN",
+        "ru": "PIN подписи"
+      }
+    },
+    {
+      "platform": "windows",
+      "key": "ro_pin_hint",
+      "translations": {
+        "ro": "Folosește PIN-ul de semnare (6–12 caractere), diferit de PIN-ul de autentificare.",
+        "en": "Use the signing PIN (6–12 characters), which differs from the authentication PIN.",
+        "ru": "Используйте PIN-код подписи (6–12 символов), а не PIN-код аутентификации."
+      }
+    },
+    {
+      "platform": "apple",
+      "key": "card_country",
+      "translations": {
+        "ro": "Țara cărții de identitate",
+        "en": "Card country",
+        "ru": "Страна удостоверения личности"
+      }
+    },
+    {
+      "platform": "apple",
+      "key": "card_country_choose",
+      "translations": {
+        "ro": "Alege țara cărții de identitate în Configurări.",
+        "en": "Choose the card country in Settings.",
+        "ru": "Выберите страну удостоверения в настройках."
+      }
+    },
+    {
+      "platform": "apple",
+      "key": "card_country_md",
+      "translations": {
+        "ro": "Republica Moldova (MD)",
+        "en": "Moldova (MD)",
+        "ru": "Молдова (MD)"
+      }
+    },
+    {
+      "platform": "apple",
+      "key": "card_country_ro",
+      "translations": {
+        "ro": "România (RO)",
+        "en": "Romania (RO)",
+        "ru": "Румыния (RO)"
+      }
+    },
+    {
+      "platform": "apple",
+      "key": "format_pdf_baseline",
+      "translations": {
+        "ro": "Semnătură PDF fără marcă temporală",
+        "en": "PDF signature without timestamp",
+        "ru": "Подпись PDF без метки времени"
+      }
+    },
+    {
+      "platform": "android",
+      "key": "ro_read_images",
+      "translations": {
+        "ro": "Citește fotografia și semnătura",
+        "en": "Read photo and signature",
+        "ru": "Считать фото и подпись"
+      }
+    },
+    {
+      "platform": "android",
+      "key": "ro_images_hint",
+      "translations": {
+        "ro": "Introdu sau scanează codul CAN de pe fața CEI pentru a citi fotografia și semnătura. Nu ai nevoie de PIN.",
+        "en": "Enter or scan the CAN on the front of your CEI to read the photo and signature. No PIN is needed.",
+        "ru": "Введите или отсканируйте CAN на лицевой стороне CEI, чтобы прочитать фото и подпись. PIN-код не нужен."
+      }
+    },
+    {
+      "platform": "android",
+      "key": "ro_images_nfc_only",
+      "translations": {
+        "ro": "Cartea nu a oferit fotografia și semnătura olografă prin cititor. Citește-le cu eSemnBun pe telefon, prin NFC.",
+        "en": "This card did not give its photo and handwritten signature through the reader. Read them with eSemnBun on a phone, over NFC.",
+        "ru": "Карта не выдала фотографию и собственноручную подпись через считыватель. Считайте их в eSemnBun на телефоне, через NFC."
+      }
+    },
+    {
+      "platform": "android",
+      "key": "ro_handwriting",
+      "translations": {
+        "ro": "Semnătură olografă",
+        "en": "Handwritten signature",
+        "ru": "Рукописная подпись"
+      }
+    },
+    {
+      "platform": "android",
+      "key": "ro_save_ink",
+      "translations": {
+        "ro": "Salvează în Imagini personalizate",
+        "en": "Save to Custom images",
+        "ru": "Сохранить в «Свои изображения»"
+      }
+    },
+    {
+      "platform": "android",
+      "key": "ro_custom",
+      "translations": {
+        "ro": "Imagini personalizate",
+        "en": "Custom images",
+        "ru": "Свои изображения"
+      }
+    },
+    {
+      "platform": "android",
+      "key": "ro_ink_saved",
+      "translations": {
+        "ro": "Semnătură salvată",
+        "en": "Signature saved",
+        "ru": "Подпись сохранена"
+      }
+    },
+    {
+      "platform": "android",
+      "key": "ro_delete_ink",
+      "translations": {
+        "ro": "Șterge semnătura salvată",
+        "en": "Delete saved signature",
+        "ru": "Удалить сохранённую подпись"
+      }
+    },
+    {
+      "platform": "android",
+      "key": "ro_remove_ink_hint",
+      "translations": {
+        "ro": "Fotografia și datele salvate rămân pe dispozitiv.",
+        "en": "Your saved photo and details will stay on this device.",
+        "ru": "Сохранённые фото и данные останутся на устройстве."
+      }
+    },
+    {
+      "platform": "android",
+      "key": "ro_save_photo",
+      "translations": {
+        "ro": "Salvează fotografia și datele",
+        "en": "Save photo and details",
+        "ru": "Сохранить фото и данные"
+      }
+    },
+    {
+      "platform": "android",
+      "key": "ro_photo_saved",
+      "translations": {
+        "ro": "Date salvate pe dispozitiv",
+        "en": "Details saved on this device",
+        "ru": "Данные сохранены на устройстве"
+      }
+    },
+    {
+      "platform": "android",
+      "key": "ro_private",
+      "translations": {
+        "ro": "Semnătura apare în Imagini personalizate până scoți cardul sau închizi aplicația. Salveaz-o pentru a păstra o copie protejată.",
+        "en": "The signature stays in Custom images until you remove the card or close the app. Save it to keep a protected copy.",
+        "ru": "Подпись доступна в «Своих изображениях» до извлечения карты или закрытия приложения. Сохраните её, чтобы оставить защищённую копию."
+      }
+    },
+    {
+      "platform": "android",
+      "key": "ro_saved_error",
+      "translations": {
+        "ro": "Nu s-a putut accesa copia salvată.",
+        "en": "Could not access the saved copy.",
+        "ru": "Не удалось открыть сохранённую копию."
+      }
+    },
+    {
+      "platform": "android",
+      "key": "ro_done",
+      "translations": {
+        "ro": "Gata",
+        "en": "Done",
+        "ru": "Готово"
+      }
+    },
+    {
+      "platform": "android",
+      "key": "ro_use_handwriting",
+      "translations": {
+        "ro": "Imagini personalizate · Semnătură olografă",
+        "en": "Custom images · Handwritten signature",
+        "ru": "Свои изображения · Рукописная подпись"
+      }
+    },
+    {
+      "platform": "android",
+      "key": "ro_position_handwriting",
+      "translations": {
+        "ro": "Poziționează semnătura",
+        "en": "Position signature",
+        "ru": "Расположить подпись"
+      }
+    },
+    {
+      "platform": "android",
+      "key": "ro_no_handwriting",
+      "translations": {
+        "ro": "Cartea nu conține o imagine a semnăturii.",
+        "en": "The card has no picture of a signature.",
+        "ru": "На карте нет изображения подписи."
+      }
+    },
+    {
+      "platform": "android",
+      "key": "ro_images_failed",
+      "translations": {
+        "ro": "Fotografia și semnătura nu au putut fi citite sau verificate. Verifică cartea și numărul ei de acces.",
+        "en": "The photo and the signature could not be read or checked. Check the card and its access number.",
+        "ru": "Не удалось считать или проверить фото и подпись. Проверьте карту и её номер доступа."
+      }
+    },
+    {
+      "platform": "android",
+      "key": "ro_move_handwriting",
+      "translations": {
+        "ro": "Trage semnătura pentru a o muta. Redimensionează din colțuri.",
+        "en": "Drag the signature to move it. Resize it using the corners.",
+        "ru": "Перетащите подпись и измените размер за углы."
+      }
+    },
+    {
+      "platform": "android",
+      "key": "ro_can_scan",
+      "translations": {
+        "ro": "Scanează numărul de acces",
+        "en": "Scan the access number",
+        "ru": "Сканировать номер доступа"
+      }
+    },
+    {
+      "platform": "android",
+      "key": "ro_can_manual",
+      "translations": {
+        "ro": "Introdu manual",
+        "en": "Enter manually",
+        "ru": "Ввести вручную"
+      }
+    },
+    {
+      "platform": "android",
+      "key": "ro_can_hint",
+      "translations": {
+        "ro": "Pe fața cărții, în dreapta jos, sub data expirării.",
+        "en": "On the front of the card, at the bottom right, below the expiry date.",
+        "ru": "На лицевой стороне карты, справа внизу, под датой окончания срока действия."
+      }
+    },
+    {
+      "platform": "android",
+      "key": "ro_operation_failed",
+      "translations": {
+        "ro": "Operația cu cartea de identitate românească nu a fost finalizată.",
+        "en": "The operation with the Romanian identity card did not complete.",
+        "ru": "Операция с румынским удостоверением личности не завершена."
+      }
+    },
+    {
+      "platform": "android",
+      "key": "ro_pin_title",
+      "translations": {
+        "ro": "PIN de semnare",
+        "en": "Signing PIN",
+        "ru": "PIN-код подписи"
+      }
+    },
+    {
+      "platform": "android",
+      "key": "ro_pin_format",
+      "translations": {
+        "ro": "6–12 caractere. Nu este PIN-ul de autentificare.",
+        "en": "6–12 characters. Not the authentication PIN.",
+        "ru": "6–12 символов. Это не PIN-код аутентификации."
+      }
+    },
+    {
+      "platform": "android",
+      "key": "ro_access_number",
+      "translations": {
+        "ro": "Număr de acces (CAN)",
+        "en": "Card access number (CAN)",
+        "ru": "Номер доступа (CAN)"
+      }
+    },
+    {
+      "platform": "android",
+      "key": "ro_access_number_format",
+      "translations": {
+        "ro": "6 cifre, pe fața cărții, dreapta jos",
+        "en": "6 digits, front of the card, bottom right",
+        "ru": "6 цифр на лицевой стороне карты, справа внизу"
+      }
+    },
+    {
+      "platform": "android",
+      "key": "ro_access_number_kept",
+      "translations": {
+        "ro": "Se cere o singură dată. Rămâne pe acest dispozitiv, împreună cu cartea salvată.",
+        "en": "Asked once. It stays on this device with the saved card.",
+        "ru": "Запрашивается один раз. Хранится на этом устройстве вместе с сохранённой картой."
+      }
+    },
+    {
+      "platform": "android",
+      "key": "ro_access_number_needed",
+      "translations": {
+        "ro": "Aceasta este o carte de identitate românească.",
+        "en": "This is a Romanian identity card.",
+        "ru": "Это румынское удостоверение личности."
+      }
+    },
+    {
+      "platform": "android",
+      "key": "ro_access_number_where",
+      "translations": {
+        "ro": "Cele 6 cifre sunt pe fața cărții, în dreapta jos. Introdu-le împreună cu PIN-ul de semnare, apoi apropie cartea din nou.",
+        "en": "The 6 digits are on the front of the card, bottom right. Enter them with the signing PIN, then hold the card again.",
+        "ru": "6 цифр находятся на лицевой стороне карты, справа внизу. Введите их вместе с PIN-кодом подписи и снова приложите карту."
+      }
+    },
+    {
+      "platform": "android",
+      "key": "ro_access_number_wrong",
+      "translations": {
+        "ro": "Numărul de acces (CAN) nu corespunde cărții.",
+        "en": "The card access number (CAN) does not match the card.",
+        "ru": "Номер доступа (CAN) не соответствует карте."
+      }
+    },
+    {
+      "platform": "android",
+      "key": "ro_check_card",
+      "translations": {
+        "ro": "Verifică cartea și conexiunea. Operația nu se repetă automat.",
+        "en": "Check the card and the connection. The operation is not repeated automatically.",
+        "ru": "Проверьте карту и подключение. Операция не повторяется автоматически."
+      }
+    },
+    {
+      "platform": "android",
+      "key": "ro_card_name",
+      "translations": {
+        "ro": "Carte de identitate românească",
+        "en": "Romanian identity card",
+        "ru": "Румынское удостоверение личности"
+      }
+    },
+    {
+      "platform": "windows",
+      "key": "ro_images_hint",
+      "translations": {
+        "ro": "Introdu sau scanează codul CAN de pe fața CEI pentru a citi fotografia și semnătura. Nu ai nevoie de PIN.",
+        "en": "Enter or scan the CAN on the front of your CEI to read the photo and signature. No PIN is needed.",
+        "ru": "Введите или отсканируйте CAN на лицевой стороне CEI, чтобы прочитать фото и подпись. PIN-код не нужен."
+      }
+    },
+    {
+      "platform": "windows",
+      "key": "ro_handwriting",
+      "translations": {
+        "ro": "Semnătură olografă",
+        "en": "Handwritten signature",
+        "ru": "Рукописная подпись"
+      }
+    },
+    {
+      "platform": "windows",
+      "key": "ro_save_ink",
+      "translations": {
+        "ro": "Salvează în Imagini personalizate",
+        "en": "Save to Custom images",
+        "ru": "Сохранить в «Свои изображения»"
+      }
+    },
+    {
+      "platform": "windows",
+      "key": "ro_ink_saved",
+      "translations": {
+        "ro": "Semnătură salvată",
+        "en": "Signature saved",
+        "ru": "Подпись сохранена"
+      }
+    },
+    {
+      "platform": "windows",
+      "key": "ro_delete_ink",
+      "translations": {
+        "ro": "Șterge semnătura salvată",
+        "en": "Delete saved signature",
+        "ru": "Удалить сохранённую подпись"
+      }
+    },
+    {
+      "platform": "windows",
+      "key": "ro_saved_error",
+      "translations": {
+        "ro": "Nu s-a putut accesa copia salvată.",
+        "en": "Could not access the saved copy.",
+        "ru": "Не удалось открыть сохранённую копию."
+      }
+    },
+    {
+      "platform": "windows",
+      "key": "ro_use_handwriting",
+      "translations": {
+        "ro": "Imagini personalizate · Semnătură olografă",
+        "en": "Custom images · Handwritten signature",
+        "ru": "Свои изображения · Рукописная подпись"
+      }
+    },
+    {
+      "platform": "windows",
+      "key": "ro_no_handwriting",
+      "translations": {
+        "ro": "CEI nu conține o imagine a semnăturii.",
+        "en": "The CEI has no signature image.",
+        "ru": "На CEI нет изображения подписи."
+      }
+    },
+    {
+      "platform": "windows",
+      "key": "ro_images_failed",
+      "translations": {
+        "ro": "Nu s-au putut citi sau verifica imaginile. Verifică CEI și codul CAN.",
+        "en": "Could not read or verify the images. Check the CEI and CAN.",
+        "ru": "Не удалось прочитать или проверить изображения. Проверьте CEI и CAN."
+      }
+    },
+    {
+      "platform": "windows",
+      "key": "ro_can",
+      "translations": {
+        "ro": "CAN (6 cifre)",
+        "en": "CAN (6 digits)",
+        "ru": "CAN (6 цифр)"
+      }
+    },
+    {
+      "platform": "windows",
+      "key": "ro_scan_failed",
+      "translations": {
+        "ro": "Nu am putut citi codul CAN. Încearcă o fotografie mai clară sau introdu cele 6 cifre.",
+        "en": "Couldn’t read the CAN. Try a clearer photo or enter the six digits.",
+        "ru": "Не удалось прочитать CAN. Выберите более чёткое фото или введите шесть цифр."
+      }
+    },
+    {
+      "platform": "windows",
+      "key": "ro_delete_photo",
+      "translations": {
+        "ro": "Șterge datele salvate",
+        "en": "Delete saved details",
+        "ru": "Удалить сохранённые данные"
+      }
+    },
+    {
+      "platform": "windows",
+      "key": "ro_read_images",
+      "translations": {
+        "ro": "Citește de pe CEI",
+        "en": "Read CEI",
+        "ru": "Считать с CEI"
+      }
+    },
+    {
+      "platform": "windows",
+      "key": "ro_images_title",
+      "translations": {
+        "ro": "Date de pe CEI",
+        "en": "CEI images",
+        "ru": "Изображения с CEI"
+      }
+    },
+    {
+      "platform": "windows",
+      "key": "ro_private",
+      "translations": {
+        "ro": "Semnătura apare în Imagini personalizate până scoți cardul sau închizi aplicația. Salveaz-o pentru a păstra o copie protejată.",
+        "en": "The signature stays in Custom images until you remove the card or close the app. Save it to keep a protected copy.",
+        "ru": "Подпись доступна в «Своих изображениях» до извлечения карты или закрытия приложения. Сохраните её, чтобы оставить защищённую копию."
+      }
+    },
+    {
+      "platform": "windows",
+      "key": "ro_photo_saved",
+      "translations": {
+        "ro": "Date salvate pe dispozitiv",
+        "en": "Details saved on this device",
+        "ru": "Данные сохранены на устройстве"
+      }
+    },
+    {
+      "platform": "windows",
+      "key": "ro_save_photo",
+      "translations": {
+        "ro": "Salvează fotografia și datele",
+        "en": "Save photo and details",
+        "ru": "Сохранить фото и данные"
+      }
+    },
+    {
+      "platform": "windows",
+      "key": "ro_can_compare",
+      "translations": {
+        "ro": "Compară cifrele cu cele de pe carte.",
+        "en": "Compare the digits with your card.",
+        "ru": "Сверьте цифры с картой."
+      }
+    },
+    {
+      "platform": "windows",
+      "key": "ro_can_scan",
+      "translations": {
+        "ro": "Scanează codul CAN",
+        "en": "Scan CAN",
+        "ru": "Сканировать CAN"
+      }
+    },
+    {
+      "platform": "windows",
+      "key": "ro_custom",
+      "translations": {
+        "ro": "Imagini personalizate",
+        "en": "Custom images",
+        "ru": "Свои изображения"
+      }
+    },
+    {
+      "platform": "windows",
+      "key": "ro_manage",
+      "translations": {
+        "ro": "Gestionează copiile salvate",
+        "en": "Manage saved copies",
+        "ru": "Управление сохранёнными копиями"
+      }
+    },
+    {
+      "platform": "windows",
+      "key": "ro_unlock",
+      "translations": {
+        "ro": "Deblochează datele",
+        "en": "Unlock details",
+        "ru": "Разблокировать данные"
+      }
+    },
+    {
+      "platform": "windows",
+      "key": "ro_can_hint",
+      "translations": {
+        "ro": "Pe fața CEI, în dreapta jos, sub data expirării.",
+        "en": "On the front of your CEI, at the bottom right below the expiry date.",
+        "ru": "На лицевой стороне CEI, справа внизу под датой окончания срока действия."
+      }
+    },
+    {
+      "platform": "windows",
+      "key": "ro_images_nfc_only",
+      "translations": {
+        "ro": "Cartea nu a oferit fotografia și semnătura olografă prin cititor. Citește-le cu eSemnBun pe telefon, prin NFC.",
+        "en": "This card did not give its photo and handwritten signature through the reader. Read them with eSemnBun on a phone, over NFC.",
+        "ru": "Карта не выдала фотографию и собственноручную подпись через считыватель. Считайте их в eSemnBun на телефоне, через NFC."
+      }
+    },
+    {
+      "platform": "apple",
+      "key": "ro_read_images",
+      "translations": {
+        "ro": "Citește fotografia și semnătura",
+        "en": "Read photo and signature",
+        "ru": "Считать фото и подпись"
+      }
+    },
+    {
+      "platform": "apple",
+      "key": "ro_images_title",
+      "translations": {
+        "ro": "Date de pe CEI",
+        "en": "CEI images",
+        "ru": "Изображения с CEI"
+      }
+    },
+    {
+      "platform": "apple",
+      "key": "ro_images_hint",
+      "translations": {
+        "ro": "Introdu sau scanează codul CAN de pe fața CEI pentru a citi fotografia și semnătura. Nu ai nevoie de PIN.",
+        "en": "Enter or scan the CAN on the front of your CEI to read the photo and signature. No PIN is needed.",
+        "ru": "Введите или отсканируйте CAN на лицевой стороне CEI, чтобы прочитать фото и подпись. PIN-код не нужен."
+      }
+    },
+    {
+      "platform": "apple",
+      "key": "ro_images_nfc_only",
+      "translations": {
+        "ro": "Cartea nu a oferit fotografia și semnătura olografă prin cititor. Citește-le cu eSemnBun pe telefon, prin NFC.",
+        "en": "This card did not give its photo and handwritten signature through the reader. Read them with eSemnBun on a phone, over NFC.",
+        "ru": "Карта не выдала фотографию и собственноручную подпись через считыватель. Считайте их в eSemnBun на телефоне, через NFC."
+      }
+    },
+    {
+      "platform": "apple",
+      "key": "ro_portrait",
+      "translations": {
+        "ro": "Fotografie de pe CEI",
+        "en": "CEI portrait",
+        "ru": "Фото с CEI"
+      }
+    },
+    {
+      "platform": "apple",
+      "key": "ro_handwriting",
+      "translations": {
+        "ro": "Semnătură olografă",
+        "en": "Handwritten signature",
+        "ru": "Рукописная подпись"
+      }
+    },
+    {
+      "platform": "apple",
+      "key": "ro_save_photo",
+      "translations": {
+        "ro": "Salvează fotografia și datele",
+        "en": "Save photo and details",
+        "ru": "Сохранить фото и данные"
+      }
+    },
+    {
+      "platform": "apple",
+      "key": "ro_save_ink",
+      "translations": {
+        "ro": "Salvează în Imagini personalizate",
+        "en": "Save to Custom images",
+        "ru": "Сохранить в «Свои изображения»"
+      }
+    },
+    {
+      "platform": "apple",
+      "key": "ro_custom",
+      "translations": {
+        "ro": "Imagini personalizate",
+        "en": "Custom images",
+        "ru": "Свои изображения"
+      }
+    },
+    {
+      "platform": "apple",
+      "key": "ro_manage",
+      "translations": {
+        "ro": "Gestionează copiile salvate",
+        "en": "Manage saved copies",
+        "ru": "Управление сохранёнными копиями"
+      }
+    },
+    {
+      "platform": "apple",
+      "key": "ro_both_saved",
+      "translations": {
+        "ro": "Fotografie, date și semnătură salvate",
+        "en": "Photo, details and signature saved",
+        "ru": "Фото, данные и подпись сохранены"
+      }
+    },
+    {
+      "platform": "apple",
+      "key": "ro_ink_saved",
+      "translations": {
+        "ro": "Semnătură salvată",
+        "en": "Signature saved",
+        "ru": "Подпись сохранена"
+      }
+    },
+    {
+      "platform": "apple",
+      "key": "ro_photo_saved",
+      "translations": {
+        "ro": "Date salvate pe dispozitiv",
+        "en": "Details saved on this device",
+        "ru": "Данные сохранены на устройстве"
+      }
+    },
+    {
+      "platform": "apple",
+      "key": "ro_unlock",
+      "translations": {
+        "ro": "Deblochează datele",
+        "en": "Unlock details",
+        "ru": "Разблокировать данные"
+      }
+    },
+    {
+      "platform": "apple",
+      "key": "ro_lock",
+      "translations": {
+        "ro": "Blochează datele",
+        "en": "Lock details",
+        "ru": "Заблокировать данные"
+      }
+    },
+    {
+      "platform": "apple",
+      "key": "ro_delete_ink",
+      "translations": {
+        "ro": "Șterge semnătura salvată",
+        "en": "Delete saved signature",
+        "ru": "Удалить сохранённую подпись"
+      }
+    },
+    {
+      "platform": "apple",
+      "key": "ro_delete_photo",
+      "translations": {
+        "ro": "Șterge datele salvate",
+        "en": "Delete saved details",
+        "ru": "Удалить сохранённые данные"
+      }
+    },
+    {
+      "platform": "apple",
+      "key": "ro_private",
+      "translations": {
+        "ro": "Semnătura apare în Imagini personalizate până scoți cardul sau închizi aplicația. Salveaz-o pentru a păstra o copie protejată.",
+        "en": "The signature stays in Custom images until you remove the card or close the app. Save it to keep a protected copy.",
+        "ru": "Подпись доступна в «Своих изображениях» до извлечения карты или закрытия приложения. Сохраните её, чтобы оставить защищённую копию."
+      }
+    },
+    {
+      "platform": "apple",
+      "key": "ro_saved_error",
+      "translations": {
+        "ro": "Nu s-a putut accesa copia salvată.",
+        "en": "Could not access the saved copy.",
+        "ru": "Не удалось открыть сохранённую копию."
+      }
+    },
+    {
+      "platform": "apple",
+      "key": "ro_done",
+      "translations": {
+        "ro": "Gata",
+        "en": "Done",
+        "ru": "Готово"
+      }
+    },
+    {
+      "platform": "apple",
+      "key": "ro_position_handwriting",
+      "translations": {
+        "ro": "Poziționează semnătura",
+        "en": "Position signature",
+        "ru": "Расположить подпись"
+      }
+    },
+    {
+      "platform": "apple",
+      "key": "ro_no_handwriting",
+      "translations": {
+        "ro": "CEI nu conține o imagine a semnăturii.",
+        "en": "The CEI has no signature image.",
+        "ru": "На CEI нет изображения подписи."
+      }
+    },
+    {
+      "platform": "apple",
+      "key": "ro_move_handwriting",
+      "translations": {
+        "ro": "Trage semnătura pentru a o muta. Redimensionează din colțuri.",
+        "en": "Drag the signature to move it. Resize it using the corners.",
+        "ru": "Перетащите подпись и измените размер за углы."
+      }
+    },
+    {
+      "platform": "apple",
+      "key": "ro_can",
+      "translations": {
+        "ro": "CAN (6 cifre)",
+        "en": "CAN (6 digits)",
+        "ru": "CAN (6 цифр)"
+      }
+    },
+    {
+      "platform": "apple",
+      "key": "ro_scan_failed",
+      "translations": {
+        "ro": "Nu am putut citi codul CAN. Încearcă o fotografie mai clară sau introdu cele 6 cifre.",
+        "en": "Couldn’t read the CAN. Try a clearer photo or enter the six digits.",
+        "ru": "Не удалось прочитать CAN. Выберите более чёткое фото или введите шесть цифр."
+      }
+    },
+    {
+      "platform": "apple",
+      "key": "ro_can_hint",
+      "translations": {
+        "ro": "Pe fața CEI, în dreapta jos, sub data expirării.",
+        "en": "On the front of your CEI, at the bottom right below the expiry date.",
+        "ru": "На лицевой стороне CEI, справа внизу под датой окончания срока действия."
+      }
+    },
+    {
+      "platform": "apple",
+      "key": "ro_can_scan",
+      "translations": {
+        "ro": "Scanează codul CAN",
+        "en": "Scan CAN",
+        "ru": "Сканировать CAN"
+      }
+    },
+    {
+      "platform": "apple",
+      "key": "ro_can_manual",
+      "translations": {
+        "ro": "Introdu manual",
+        "en": "Enter manually",
+        "ru": "Ввести вручную"
+      }
+    },
+    {
+      "platform": "apple",
+      "key": "ro_can_review",
+      "translations": {
+        "ro": "Verifică codul CAN",
+        "en": "Check the CAN",
+        "ru": "Проверьте CAN"
+      }
+    },
+    {
+      "platform": "apple",
+      "key": "ro_can_compare",
+      "translations": {
+        "ro": "Compară cifrele cu cele de pe carte.",
+        "en": "Compare the digits with your card.",
+        "ru": "Сверьте цифры с картой."
+      }
+    },
+    {
+      "platform": "apple",
+      "key": "ro_can_again",
+      "translations": {
+        "ro": "Scanează din nou",
+        "en": "Scan again",
+        "ru": "Сканировать снова"
+      }
+    },
+    {
+      "platform": "apple",
+      "key": "ro_can_next",
+      "translations": {
+        "ro": "Continuă",
+        "en": "Continue",
+        "ru": "Продолжить"
+      }
+    },
+    {
+      "platform": "apple",
+      "key": "ro_can_frame",
+      "translations": {
+        "ro": "Încadrează cele 6 cifre din dreapta jos, pe fața CEI.",
+        "en": "Frame the six digits at the bottom right of the front of your CEI.",
+        "ru": "Наведите камеру на 6 цифр справа внизу на лицевой стороне CEI."
+      }
+    },
+    {
+      "platform": "apple",
+      "key": "ro_can_torch",
+      "translations": {
+        "ro": "Lanternă",
+        "en": "Flashlight",
+        "ru": "Фонарик"
+      }
+    },
+    {
+      "platform": "apple",
+      "key": "ro_can_edit",
+      "translations": {
+        "ro": "Editează",
+        "en": "Edit",
+        "ru": "Изменить"
+      }
+    },
+    {
+      "platform": "apple",
+      "key": "ro_operation_failed",
+      "translations": {
+        "ro": "Operația cu CEI nu a fost finalizată.",
+        "en": "The Romanian CEI operation did not complete.",
+        "ru": "Операция с румынским CEI не завершена."
+      }
+    },
+    {
+      "platform": "apple",
+      "key": "ro_pace_unsupported",
+      "translations": {
+        "ro": "Metoda de acces NFC a acestui CEI nu este acceptată.",
+        "en": "This CEI NFC access mechanism is not supported.",
+        "ru": "Механизм NFC-доступа этого CEI не поддерживается."
+      }
+    },
+    {
+      "platform": "apple",
+      "key": "ro_check_card",
+      "translations": {
+        "ro": "Verifică cartea și conexiunea. Operația nu se repetă automat.",
+        "en": "Check the card and the connection. The operation is not repeated automatically.",
+        "ru": "Проверьте карту и подключение. Операция не повторяется автоматически."
+      }
+    },
+    {
+      "platform": "apple",
+      "key": "ro_other_features_pending",
+      "translations": {
+        "ro": "Pentru autentificarea în HUB MAI, folosește un cititor USB. Pentru semnare, alege un PDF local în Semnează.",
+        "en": "Use a USB reader to sign in to HUB MAI. To sign a document, choose a local PDF in Sign.",
+        "ru": "Для входа в HUB MAI используйте USB-картридер. Для подписи выберите локальный PDF в разделе «Подписать»."
+      }
+    },
+    {
+      "platform": "apple",
+      "key": "ro_pin_title",
+      "translations": {
+        "ro": "PIN de semnare",
+        "en": "Signing PIN",
+        "ru": "PIN-код подписи"
+      }
+    },
+    {
+      "platform": "apple",
+      "key": "ro_pin_format",
+      "translations": {
+        "ro": "6–12 caractere. Nu este PIN-ul de autentificare.",
+        "en": "6–12 characters. Not the authentication PIN.",
+        "ru": "6–12 символов. Это не PIN-код аутентификации."
+      }
+    },
+    {
+      "platform": "apple",
+      "key": "ro_access_number",
+      "translations": {
+        "ro": "Număr de acces (CAN)",
+        "en": "Card access number (CAN)",
+        "ru": "Номер доступа (CAN)"
+      }
+    },
+    {
+      "platform": "apple",
+      "key": "ro_access_number_format",
+      "translations": {
+        "ro": "6 cifre, pe fața cărții, dreapta jos",
+        "en": "6 digits, front of the card, bottom right",
+        "ru": "6 цифр на лицевой стороне карты, справа внизу"
+      }
+    },
+    {
+      "platform": "apple",
+      "key": "ro_access_number_kept",
+      "translations": {
+        "ro": "Se cere o singură dată. Rămâne pe acest dispozitiv.",
+        "en": "Asked once. It stays on this device.",
+        "ru": "Спрашивается один раз. Хранится на этом устройстве."
+      }
+    },
+    {
+      "platform": "apple",
+      "key": "ro_access_number_needed",
+      "translations": {
+        "ro": "Aceasta este o carte de identitate românească.",
+        "en": "This is a Romanian identity card.",
+        "ru": "Это румынское удостоверение личности."
+      }
+    },
+    {
+      "platform": "apple",
+      "key": "ro_access_number_wrong",
+      "translations": {
+        "ro": "Numărul de acces (CAN) nu corespunde cărții.",
+        "en": "The card access number (CAN) does not match the card.",
+        "ru": "Номер доступа (CAN) не соответствует карте."
+      }
+    },
+    {
+      "platform": "apple",
+      "key": "ro_access_number_where",
+      "translations": {
+        "ro": "Cele 6 cifre sunt pe fața cărții, în dreapta jos. Introdu-le împreună cu PIN-ul de semnare, apoi apropie cartea din nou.",
+        "en": "The 6 digits are on the front of the card, bottom right. Enter them with the signing PIN, then hold the card again.",
+        "ru": "6 цифр находятся на лицевой стороне карты, справа внизу. Введите их вместе с PIN-кодом подписи и снова приложите карту."
+      }
+    },
+    {
+      "platform": "apple",
+      "key": "hub_computer_approval",
+      "translations": {
+        "ro": "Dacă aprobi, te vei autentifica în HUB MAI pe acest calculator. PIN-ul rămâne pe telefon.",
+        "en": "Approving signs you in to HUB MAI on this computer. Your PIN stays on your phone.",
+        "ru": "Если вы подтвердите вход, HUB MAI откроется на этом компьютере. PIN-код останется на телефоне."
+      }
+    },
+    {
+      "platform": "apple",
+      "key": "hub_cei_login",
+      "translations": {
+        "ro": "Autentifică-te în HUB cu CEI",
+        "en": "Sign in to HUB with CEI",
+        "ru": "Войти в HUB с CEI"
+      }
+    },
+    {
+      "platform": "apple",
+      "key": "hub_identify",
+      "translations": {
+        "ro": "Citește certificatul",
+        "en": "Read certificate",
+        "ru": "Считать сертификат"
+      }
+    },
+    {
+      "platform": "apple",
+      "key": "hub_nfc_hint",
+      "translations": {
+        "ro": "Apropie cartea pentru a verifica identitatea. După ce introduci PIN-ul de autentificare, apropie din nou aceeași carte.",
+        "en": "Hold your card to the phone to check your identity. After entering your authentication PIN, hold the same card to the phone again.",
+        "ru": "Приложите карту к телефону для проверки личности. После ввода PIN-кода аутентификации приложите ту же карту ещё раз."
+      }
+    },
+    {
+      "platform": "apple",
+      "key": "hub_reader_hint",
+      "translations": {
+        "ro": "Introdu CEI în cititorul USB conectat la dispozitiv.",
+        "en": "Insert your CEI into the USB reader connected to your device.",
+        "ru": "Вставьте CEI в USB-картридер, подключённый к устройству."
+      }
+    },
+    {
+      "platform": "apple",
+      "key": "hub_pin",
+      "translations": {
+        "ro": "PIN de autentificare (4–12 cifre)",
+        "en": "Authentication PIN (4–12 digits)",
+        "ru": "PIN аутентификации (4–12 цифр)"
+      }
+    },
+    {
+      "platform": "apple",
+      "key": "hub_pin_hint",
+      "translations": {
+        "ro": "HUB va primi certificatul de autentificare. Folosește PIN-ul de autentificare al CEI, nu pe cel de semnare.",
+        "en": "HUB will receive your authentication certificate. Use your CEI authentication PIN, not the signing PIN.",
+        "ru": "HUB получит ваш сертификат аутентификации. Введите PIN аутентификации карты CEI, а не PIN подписи."
+      }
+    },
+    {
+      "platform": "apple",
+      "key": "hub_certificate_failed",
+      "translations": {
+        "ro": "Nu am putut verifica certificatul de autentificare al CEI. Verifică numărul CAN pentru NFC sau introducerea cărții în cititor.",
+        "en": "Could not verify the authentication certificate. Check the CAN for NFC or the card in the USB reader.",
+        "ru": "Не удалось проверить сертификат аутентификации. Для NFC проверьте код CAN, для USB — карту в считывателе."
+      }
+    },
+    {
+      "platform": "apple",
+      "key": "hub_failed",
+      "translations": {
+        "ro": "Autentificarea în HUB nu s-a încheiat. Verifică legătura cu cartea și conexiunea la internet.",
+        "en": "HUB sign-in did not finish. Check your card connection and internet access.",
+        "ru": "Вход в HUB не завершён. Проверьте связь с картой и доступ к интернету."
+      }
+    },
+    {
+      "platform": "apple",
+      "key": "hub_pin_blocked",
+      "translations": {
+        "ro": "PIN-ul de autentificare este blocat. Contactează serviciul de evidență a persoanelor pentru reactivare.",
+        "en": "Your authentication PIN is blocked. Contact a Romanian population registry office to reactivate it.",
+        "ru": "PIN аутентификации заблокирован. Обратитесь в службу регистрации населения Румынии для разблокировки."
+      }
+    },
+    {
+      "platform": "linux",
+      "key": "hub_cei_login",
+      "translations": {
+        "ro": "Autentifică-te în HUB cu CEI",
+        "en": "Sign in to HUB with CEI",
+        "ru": "Войти в HUB с CEI"
+      }
+    },
+    {
+      "platform": "linux",
+      "key": "hub_pin",
+      "translations": {
+        "ro": "PIN de autentificare (4–12 cifre)",
+        "en": "Authentication PIN (4–12 digits)",
+        "ru": "PIN аутентификации (4–12 цифр)"
+      }
+    },
+    {
+      "platform": "linux",
+      "key": "hub_pin_hint",
+      "translations": {
+        "ro": "HUB va primi certificatul de autentificare. Folosește PIN-ul de autentificare al CEI, nu pe cel de semnare.",
+        "en": "HUB will receive your authentication certificate. Use your CEI authentication PIN, not the signing PIN.",
+        "ru": "HUB получит ваш сертификат аутентификации. Введите PIN аутентификации карты CEI, а не PIN подписи."
+      }
+    },
+    {
+      "platform": "linux",
+      "key": "hub_certificate_failed",
+      "translations": {
+        "ro": "Nu am putut verifica certificatul de autentificare al CEI. Verifică introducerea cărții în cititor.",
+        "en": "Could not verify the authentication certificate. Check the card in the USB reader.",
+        "ru": "Не удалось проверить сертификат аутентификации. Проверьте карту в USB-считывателе."
+      }
+    },
+    {
+      "platform": "linux",
+      "key": "hub_failed",
+      "translations": {
+        "ro": "Autentificarea în HUB nu s-a încheiat. Verifică legătura cu cartea și conexiunea la internet.",
+        "en": "HUB sign-in did not finish. Check your card connection and internet access.",
+        "ru": "Вход в HUB не завершён. Проверьте связь с картой и доступ к интернету."
+      }
+    },
+    {
+      "platform": "linux",
+      "key": "hub_pin_blocked",
+      "translations": {
+        "ro": "PIN-ul de autentificare este blocat. Contactează serviciul de evidență a persoanelor pentru reactivare.",
+        "en": "Your authentication PIN is blocked. Contact a Romanian population registry office to reactivate it.",
+        "ru": "PIN аутентификации заблокирован. Обратитесь в службу регистрации населения Румынии для разблокировки."
+      }
+    },
+    {
+      "platform": "windows",
+      "key": "hub_cei_login",
+      "translations": {
+        "ro": "Autentifică-te în HUB cu CEI",
+        "en": "Sign in to HUB with CEI",
+        "ru": "Войти в HUB с CEI"
+      }
+    },
+    {
+      "platform": "windows",
+      "key": "hub_identify",
+      "translations": {
+        "ro": "Citește certificatul",
+        "en": "Read certificate",
+        "ru": "Считать сертификат"
+      }
+    },
+    {
+      "platform": "windows",
+      "key": "hub_nfc_hint",
+      "translations": {
+        "ro": "Apropie cartea pentru a verifica identitatea. După ce introduci PIN-ul de autentificare, apropie din nou aceeași carte.",
+        "en": "Hold your card to the phone to check your identity. After entering your authentication PIN, hold the same card to the phone again.",
+        "ru": "Приложите карту к телефону для проверки личности. После ввода PIN-кода аутентификации приложите ту же карту ещё раз."
+      }
+    },
+    {
+      "platform": "windows",
+      "key": "hub_reader_hint",
+      "translations": {
+        "ro": "Introdu CEI în cititorul USB conectat la dispozitiv.",
+        "en": "Insert your CEI into the USB reader connected to your device.",
+        "ru": "Вставьте CEI в USB-картридер, подключённый к устройству."
+      }
+    },
+    {
+      "platform": "windows",
+      "key": "hub_pin",
+      "translations": {
+        "ro": "PIN de autentificare (4–12 cifre)",
+        "en": "Authentication PIN (4–12 digits)",
+        "ru": "PIN аутентификации (4–12 цифр)"
+      }
+    },
+    {
+      "platform": "windows",
+      "key": "hub_pin_hint",
+      "translations": {
+        "ro": "HUB va primi certificatul de autentificare. Folosește PIN-ul de autentificare al CEI, nu pe cel de semnare.",
+        "en": "HUB will receive your authentication certificate. Use your CEI authentication PIN, not the signing PIN.",
+        "ru": "HUB получит ваш сертификат аутентификации. Введите PIN аутентификации карты CEI, а не PIN подписи."
+      }
+    },
+    {
+      "platform": "windows",
+      "key": "hub_certificate_failed",
+      "translations": {
+        "ro": "Nu am putut verifica certificatul de autentificare al CEI. Verifică numărul CAN pentru NFC sau introducerea cărții în cititor.",
+        "en": "Could not verify the authentication certificate. Check the CAN for NFC or the card in the USB reader.",
+        "ru": "Не удалось проверить сертификат аутентификации. Для NFC проверьте код CAN, для USB — карту в считывателе."
+      }
+    },
+    {
+      "platform": "windows",
+      "key": "hub_failed",
+      "translations": {
+        "ro": "Autentificarea în HUB nu s-a încheiat. Verifică legătura cu cartea și conexiunea la internet.",
+        "en": "HUB sign-in did not finish. Check your card connection and internet access.",
+        "ru": "Вход в HUB не завершён. Проверьте связь с картой и доступ к интернету."
+      }
+    },
+    {
+      "platform": "windows",
+      "key": "hub_pin_blocked",
+      "translations": {
+        "ro": "PIN-ul de autentificare este blocat. Contactează serviciul de evidență a persoanelor pentru reactivare.",
+        "en": "Your authentication PIN is blocked. Contact a Romanian population registry office to reactivate it.",
+        "ru": "PIN аутентификации заблокирован. Обратитесь в службу регистрации населения Румынии для разблокировки."
+      }
+    },
+    {
+      "platform": "android",
+      "key": "hub_computer_approval",
+      "translations": {
+        "ro": "Dacă aprobi, te vei autentifica în HUB MAI pe acest calculator. PIN-ul rămâne pe telefon.",
+        "en": "Approving signs you in to HUB MAI on this computer. Your PIN stays on your phone.",
+        "ru": "Если вы подтвердите вход, HUB MAI откроется на этом компьютере. PIN-код останется на телефоне."
+      }
+    },
+    {
+      "platform": "android",
+      "key": "hub_cei_login",
+      "translations": {
+        "ro": "Autentifică-te în HUB cu CEI",
+        "en": "Sign in to HUB with CEI",
+        "ru": "Войти в HUB с CEI"
+      }
+    },
+    {
+      "platform": "android",
+      "key": "hub_identify",
+      "translations": {
+        "ro": "Citește certificatul",
+        "en": "Read certificate",
+        "ru": "Считать сертификат"
+      }
+    },
+    {
+      "platform": "android",
+      "key": "hub_nfc_hint",
+      "translations": {
+        "ro": "Apropie cartea pentru a verifica identitatea. După ce introduci PIN-ul de autentificare, apropie din nou aceeași carte.",
+        "en": "Hold your card to the phone to check your identity. After entering your authentication PIN, hold the same card to the phone again.",
+        "ru": "Приложите карту к телефону для проверки личности. После ввода PIN-кода аутентификации приложите ту же карту ещё раз."
+      }
+    },
+    {
+      "platform": "android",
+      "key": "hub_reader_hint",
+      "translations": {
+        "ro": "Introdu CEI în cititorul USB conectat la dispozitiv.",
+        "en": "Insert your CEI into the USB reader connected to your device.",
+        "ru": "Вставьте CEI в USB-картридер, подключённый к устройству."
+      }
+    },
+    {
+      "platform": "android",
+      "key": "hub_pin",
+      "translations": {
+        "ro": "PIN de autentificare (4–12 cifre)",
+        "en": "Authentication PIN (4–12 digits)",
+        "ru": "PIN аутентификации (4–12 цифр)"
+      }
+    },
+    {
+      "platform": "android",
+      "key": "hub_pin_hint",
+      "translations": {
+        "ro": "HUB va primi certificatul de autentificare. Folosește PIN-ul de autentificare al CEI, nu pe cel de semnare.",
+        "en": "HUB will receive your authentication certificate. Use your CEI authentication PIN, not the signing PIN.",
+        "ru": "HUB получит ваш сертификат аутентификации. Введите PIN аутентификации карты CEI, а не PIN подписи."
+      }
+    },
+    {
+      "platform": "android",
+      "key": "hub_certificate_failed",
+      "translations": {
+        "ro": "Nu am putut verifica certificatul de autentificare al CEI. Verifică numărul CAN pentru NFC sau introducerea cărții în cititor.",
+        "en": "Could not verify the authentication certificate. Check the CAN for NFC or the card in the USB reader.",
+        "ru": "Не удалось проверить сертификат аутентификации. Для NFC проверьте код CAN, для USB — карту в считывателе."
+      }
+    },
+    {
+      "platform": "android",
+      "key": "hub_failed",
+      "translations": {
+        "ro": "Autentificarea în HUB nu s-a încheiat. Verifică legătura cu cartea și conexiunea la internet.",
+        "en": "HUB sign-in did not finish. Check your card connection and internet access.",
+        "ru": "Вход в HUB не завершён. Проверьте связь с картой и доступ к интернету."
+      }
+    },
+    {
+      "platform": "android",
+      "key": "hub_pin_blocked",
+      "translations": {
+        "ro": "PIN-ul de autentificare este blocat. Contactează serviciul de evidență a persoanelor pentru reactivare.",
+        "en": "Your authentication PIN is blocked. Contact a Romanian population registry office to reactivate it.",
+        "ru": "PIN аутентификации заблокирован. Обратитесь в службу регистрации населения Румынии для разблокировки."
+      }
+    },
+    {
+      "platform": "apple",
+      "key": "ro_phone_images",
+      "translations": {
+        "ro": "Solicită telefonului să citească datele, fotografia și semnătura olografă de pe CEI. Confirmă pe telefon.",
+        "en": "Ask the phone to read CEI details, photo and handwritten signature. Approve on the phone.",
+        "ru": "Запросите данные, фото и рукописную подпись с CEI. Подтвердите на телефоне."
+      }
+    },
+    {
+      "platform": "apple",
+      "key": "ro_phone_share",
+      "translations": {
+        "ro": "Citești datele, fotografia și semnătura olografă de pe CEI și le trimiți acestui computer?",
+        "en": "Read the CEI details, photo and handwritten signature and share them with this computer?",
+        "ru": "Считать данные, фото и рукописную подпись с CEI и отправить их на этот компьютер?"
+      }
+    },
+    {
+      "platform": "android",
+      "key": "ro_phone_images",
+      "translations": {
+        "ro": "Solicită telefonului să citească datele, fotografia și semnătura olografă de pe CEI. Confirmă pe telefon.",
+        "en": "Ask the phone to read CEI details, photo and handwritten signature. Approve on the phone.",
+        "ru": "Запросите данные, фото и рукописную подпись с CEI. Подтвердите на телефоне."
+      }
+    },
+    {
+      "platform": "android",
+      "key": "ro_phone_share",
+      "translations": {
+        "ro": "Citești datele, fotografia și semnătura olografă de pe CEI și le trimiți acestui computer?",
+        "en": "Read the CEI details, photo and handwritten signature and share them with this computer?",
+        "ru": "Считать данные, фото и рукописную подпись с CEI и отправить их на этот компьютер?"
+      }
+    },
+    {
+      "platform": "linux",
+      "key": "ro_phone_images",
+      "translations": {
+        "ro": "Solicită telefonului să citească datele, fotografia și semnătura olografă de pe CEI. Confirmă pe telefon.",
+        "en": "Ask the phone to read CEI details, photo and handwritten signature. Approve on the phone.",
+        "ru": "Запросите данные, фото и рукописную подпись с CEI. Подтвердите на телефоне."
+      }
+    },
+    {
+      "platform": "windows",
+      "key": "ro_phone_images",
+      "translations": {
+        "ro": "Solicită telefonului să citească datele, fotografia și semnătura olografă de pe CEI. Confirmă pe telefon.",
+        "en": "Ask the phone to read CEI details, photo and handwritten signature. Approve on the phone.",
+        "ru": "Запросите данные, фото и рукописную подпись с CEI. Подтвердите на телефоне."
       }
     }
   ],

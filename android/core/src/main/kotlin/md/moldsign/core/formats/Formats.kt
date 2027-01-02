@@ -23,6 +23,16 @@ interface PadesSigner {
      */
     fun sign(pdf: ByteArray, certificateDer: ByteArray, chainDer: List<ByteArray>, signer: RawSigner, reason: PdfSignatureReason, placement: PdfStampPlacement? = null): ByteArray =
         if (placement == null) sign(pdf, certificateDer, chainDer, signer) else signVisible(pdf, certificateDer, chainDer, signer, placement)
+
+    /**
+     * The PDF signature of a Romanian CEI: ECDSA P-384 over SHA-384, without a timestamp (nothing is sent to a
+     * timestamp service; the signing time is this device's clock). [signer] is handed the 48-byte SHA-384 digest
+     * of the signed attributes (not a DigestInfo) and answers with the DER signature. The signature carries the
+     * two CEI authorities when they issued [certificateDer], never the Moldovan chain.
+     */
+    fun signRomanian(pdf: ByteArray, certificateDer: ByteArray, signer: RawSigner, reason: PdfSignatureReason = PdfSignatureReason.Standard,
+                     placement: PdfStampPlacement? = null): ByteArray =
+        throw CardError.Format("This signer does not sign for a Romanian identity card")
 }
 
 /** XAdES-BES/T/C, detached or enveloping, middleware-faithful (docs/03). Port of Swift `XAdES.swift`: [XadesDocumentSigner]. */
@@ -45,6 +55,10 @@ interface XadesSigner {
 /**
  * The format chosen per file (docs/10 FormatChip). A PDF offers PAdES-T (default) or a detached XAdES over the PDF
  * bytes (BES / T / C); any other file offers XAdES only (default XAdES-T).
+ *
+ * A Romanian identity card signs the plain forms only (spec/country-profiles.md): its PDF signature has no
+ * timestamp, and of the XAdES forms it makes BES. The forms with time and with validation data name the Moldovan
+ * authorities' services.
  */
 enum class SignFormat(val label: String, val xadesLevel: XadesLevel?) {
     PadesT("PAdES-T", null),
@@ -56,10 +70,21 @@ enum class SignFormat(val label: String, val xadesLevel: XadesLevel?) {
     /** Output extension: the signed PDF for PAdES, the detached signature for XAdES. */
     val extension: String get() = if (xadesLevel == null) "pdf" else "xml"
 
-    companion object {
-        fun options(isPdf: Boolean): List<SignFormat> = if (isPdf) entries.toList() else listOf(XadesBes, XadesT, XadesC)
+    /** What a card signs instead, when it cannot make this form. */
+    fun available(romanian: Boolean): SignFormat = if (romanian && (this == XadesT || this == XadesC)) XadesBes else this
 
-        fun default(isPdf: Boolean): SignFormat = if (isPdf) PadesT else XadesT
+    /** The name of what a card makes of this format, for requests and the activity list. */
+    fun label(romanian: Boolean): String =
+        if (romanian && this == PadesT) CardSigningService.FORMAT_PADES_B else available(romanian).label
+
+    companion object {
+        fun options(isPdf: Boolean, romanian: Boolean = false): List<SignFormat> = when {
+            romanian -> if (isPdf) listOf(PadesT, XadesBes) else listOf(XadesBes)
+            isPdf -> entries.toList()
+            else -> listOf(XadesBes, XadesT, XadesC)
+        }
+
+        fun default(isPdf: Boolean, romanian: Boolean = false): SignFormat = if (isPdf) PadesT else XadesT.available(romanian)
 
         /**
          * `<name>-semnat.<pdf|xml>` (Swift `SigningService.outputURL`): `contract.pdf` + XAdES-T → `contract-semnat.xml`.

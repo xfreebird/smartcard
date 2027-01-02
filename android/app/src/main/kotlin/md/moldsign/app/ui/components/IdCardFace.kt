@@ -149,9 +149,9 @@ fun IdCardFace(
             .drawWithCache {
                 val face = layoutFace(
                     measurer, surname.uppercase(), given.uppercase(), validUntil, issuer.uppercase(), statusText,
-                    card.readerName.takeIf { showReader }, reserveDisclosure, hueShift, surnameLabel, givenNamesLabel, expiryLabel, issuerLabel,
+                    card.readerName.takeIf { showReader }, reserveDisclosure, hueShift, surnameLabel, givenNamesLabel, expiryLabel, issuerLabel, card.romanian,
                 )
-                onDrawBehind { drawFace(face, strip, !card.hasIdentity, pulse, card.portrait) }
+                onDrawBehind { drawFace(face, strip, !card.hasIdentity, pulse, card.portrait, card.romanian) }
             },
     )
 }
@@ -204,6 +204,7 @@ private fun CacheDrawScope.layoutFace(
     givenNamesLabel: String,
     expiryLabel: String,
     issuerLabel: String,
+    romanian: Boolean,
 ): FaceLayout {
     val w = size.width
     val h = size.height
@@ -232,8 +233,12 @@ private fun CacheDrawScope.layoutFace(
     fun heads(scale: Float): Pair<List<TextLayoutResult>, List<TextLayoutResult>> {
         val bold = TextStyle(fontSize = (0.036f * w * scale).toSp(), fontWeight = FontWeight.Bold, letterSpacing = (0.0025f * w * scale).toSp())
         val regular = TextStyle(fontSize = (0.026f * w * scale).toSp(), fontWeight = FontWeight.Normal)
-        val left = listOf(measurer.measure(HEAD_RO, bold.copy(color = NAVY)), measurer.measure(HEAD_EN, regular.copy(color = NAVY)))
-        val right = listOf(measurer.measure(DOC_RO, bold.copy(color = BURGUNDY)), measurer.measure(DOC_EN, regular.copy(color = BURGUNDY)))
+        val country = if (romanian) Color.White else NAVY
+        val type = if (romanian) Color.White else BURGUNDY
+        val left = listOf(measurer.measure(if (romanian) "ROMÂNIA" else HEAD_RO, bold.copy(color = country)),
+            measurer.measure(if (romanian) "ROMANIA" else HEAD_EN, regular.copy(color = country)))
+        val right = listOf(measurer.measure(if (romanian) "CARTE ELECTRONICĂ" else DOC_RO, bold.copy(color = type)),
+            measurer.measure(if (romanian) "ELECTRONIC ID" else DOC_EN, regular.copy(color = type)))
         return left to right
     }
     val available = chipX - gap - margin
@@ -319,20 +324,30 @@ private fun CacheDrawScope.layoutFace(
     )
 }
 
-private fun DrawScope.drawFace(f: FaceLayout, strip: Strip, placeholders: Boolean, barAlpha: Float, portrait: ImageBitmap?) {
+private fun DrawScope.drawFace(f: FaceLayout, strip: Strip, placeholders: Boolean, barAlpha: Float, portrait: ImageBitmap?, romanian: Boolean) {
     val w = f.w
     val h = f.h
-    drawRect(Brush.linearGradient(PAPER, Offset.Zero, Offset(w, h)))
-    f.waves.forEachIndexed { i, (path, color) -> drawPath(path, color, style = Stroke(width = f.waveStroke * if (i % 2 == 0) 1f else 1.35f)) }
-    // Rosette: 8 ellipses around (0.78 W, 0.62 H), radius ≤ 0.22 W.
-    val c = Offset(0.78f * w, 0.62f * h)
-    val rosette = Stroke(width = f.waveStroke * 1.3f)
-    for (k in 0 until 8) {
-        rotate(k * 22.5f, pivot = c) {
-            drawOval(ROSETTE_GOLD.copy(alpha = 0.25f), topLeft = Offset(c.x - 0.22f * w, c.y - 0.07f * w), size = Size(0.44f * w, 0.14f * w), style = rosette)
+    if (romanian) {
+        drawRect(Brush.linearGradient(listOf(Color(0xFFEFF7FA), Color(0xFFD5E7F3)), Offset.Zero, Offset(w, h)))
+        repeat(7) { i ->
+            drawCircle(Color(0x2E4796B7), w * (.15f + i * .045f), Offset(.93f * w, .77f * h), style = Stroke(f.waveStroke))
+        }
+        drawRect(Color(0xFF123666), size = Size(w, h * .235f))
+        listOf(Color(0xFF1D5DB3), Color(0xFFF8D142), Color(0xFFD43542)).forEachIndexed { i, color ->
+            drawRect(color, Offset(f.emblemX + i * f.emblemW / 3, h * .065f), Size(f.emblemW / 3, h * .098f))
+        }
+    } else {
+        drawRect(Brush.linearGradient(PAPER, Offset.Zero, Offset(w, h)))
+        f.waves.forEachIndexed { i, (path, color) -> drawPath(path, color, style = Stroke(width = f.waveStroke * if (i % 2 == 0) 1f else 1.35f)) }
+        // Rosette: 8 ellipses around (0.78 W, 0.62 H), radius ≤ 0.22 W.
+        val c = Offset(0.78f * w, 0.62f * h)
+        val rosette = Stroke(width = f.waveStroke * 1.3f)
+        for (k in 0 until 8) {
+            rotate(k * 22.5f, pivot = c) {
+                drawOval(ROSETTE_GOLD.copy(alpha = 0.25f), topLeft = Offset(c.x - 0.22f * w, c.y - 0.07f * w), size = Size(0.44f * w, 0.14f * w), style = rosette)
+            }
         }
     }
-
     // Headings with a 1 px rule under each line.
     val rule = max(1f, 0.8.dp.toPx())
     fun headBlock(lines: List<TextLayoutResult>, x: Float, color: Color) {
@@ -344,9 +359,9 @@ private fun DrawScope.drawFace(f: FaceLayout, strip: Strip, placeholders: Boolea
             y += f.lineGap
         }
     }
-    headBlock(f.headLeft, f.headLeftX, NAVY)
-    headBlock(f.headRight, f.headRightX, BURGUNDY)
-    drawShield(Offset(f.emblemX, f.headTop + (f.headBlockH - 0.07f * w) / 2), Size(f.emblemW, 0.07f * w))
+    headBlock(f.headLeft, f.headLeftX, if (romanian) Color.White else NAVY)
+    headBlock(f.headRight, f.headRightX, if (romanian) Color.White else BURGUNDY)
+    if (!romanian) drawShield(Offset(f.emblemX, f.headTop + (f.headBlockH - 0.07f * w) / 2), Size(f.emblemW, 0.07f * w))
     drawChip(Offset(0.855f * w, 0.5f * h - 0.05f * w / 1.618034f), Size(0.10f * w, 0.10f * w / 1.618034f))
     drawPortrait(Offset(0.045f * w, 0.30f * h), Size(0.20f * w, 0.20f * w * 5f / 3f), 0.02f * w, portrait)
 

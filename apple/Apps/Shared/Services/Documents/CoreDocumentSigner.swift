@@ -35,7 +35,7 @@ struct CoreDocumentSigner: DocumentSigning {
     }
 
     static func outputURL(for input: URL, format: SignFormat) -> URL {
-        let ext = format == .padesT ? "pdf" : "xml"
+        let ext = format.xades == nil ? "pdf" : "xml"
         #if os(macOS) && !APP_STORE
         return SigningService.outputURL(for: input, pathExtension: ext)
         #else

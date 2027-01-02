@@ -81,8 +81,9 @@ public sealed partial class AppServices
                 var look = Stamps.NewStamp(website: true);
                 stamp = stamp with { Emblem = look.Emblem, ShowsAppName = look.ShowsAppName, Reason = null };
             }
+            // The review draws the stamp as the card that signs will: a Romanian identity card has its own look.
             return new McpReviewRequest(pdfs[index], document.FileName, job.Client.Name, certificate.SigningLabel,
-                document.Hash, certificateHash, phone, stamp);
+                document.Hash, certificateHash, phone, stamp, Romanian: certificate.IsRomanianCEI);
         }).ToArray();
         var window = App.Current.EnsureMainWindow(activate: true);
         using var presentation = WindowHelpers.PresentConsent(window, aboveBrowser: true);
@@ -115,8 +116,10 @@ public sealed partial class AppServices
                     return started ? consent : ConsentResult.Cancelled;
                 }
                 var requester = pdfs.Count == 1 ? job.Client.Name : $"MCP · {job.Client.Name}";
+                // The name of what this card makes of a PDF: a Romanian identity card's signature has no timestamp.
+                var format = SignatureFormats.Label(SignatureFormat.PadesT, certificate.IsRomanianCEI);
                 using var batch = pdfs.Count == 1 ? null : new BatchConsentSession(certificate.Sha1, requester,
-                    job.Documents.Select(d => new BatchConsentDocument(d.FileName, "PAdES-T")).ToArray(), Authorize);
+                    job.Documents.Select(d => new BatchConsentDocument(d.FileName, format)).ToArray(), Authorize);
                 for (var index = 0; index < pdfs.Count; index++)
                 {
                     withdrawn.ThrowIfCancellationRequested();

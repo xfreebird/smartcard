@@ -81,6 +81,8 @@ fun StampPicturePicker(
     preferences: StampPreferences,
     enabled: Boolean = true,
     inSettings: Boolean = false,
+    /** False for a Romanian identity card: its stamp never shows the Moldovan coat of arms. */
+    arms: Boolean = true,
     onChange: (PdfStampEmblem) -> Unit,
 ) {
     val resolver = LocalContext.current.contentResolver
@@ -104,17 +106,15 @@ fun StampPicturePicker(
     val files = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument(), ::importPicture)
     val photos = rememberLauncherForActivityResult(ActivityResultContracts.PickVisualMedia(), ::importPicture)
     val custom = emblem is PdfStampEmblem.Svg || emblem is PdfStampEmblem.Raster
-    val choices = mutableListOf(
-        "arms" to stringResource(R.string.stamp_picture_arms),
-        "none" to stringResource(R.string.stamp_picture_none),
-    )
+    val choices = mutableListOf("none" to stringResource(R.string.stamp_picture_none))
+    if (arms) choices.add(0, "arms" to stringResource(R.string.stamp_picture_arms))
     if (custom || saved != null) choices += "custom" to stringResource(R.string.stamp_picture_file)
     choices += "file" to stringResource(R.string.stamp_picture_choose)
     choices += "photo" to stringResource(R.string.stamp_picture_photo)
     if (inSettings && saved != null) choices += "remove" to stringResource(R.string.stamp_picture_remove)
     PreferenceChoice(
         title = stringResource(R.string.stamp_picture),
-        value = if (custom) "custom" else if (emblem == PdfStampEmblem.None) "none" else "arms",
+        value = if (custom) "custom" else if (emblem == PdfStampEmblem.None || !arms) "none" else "arms",
         choices = choices,
         enabled = enabled && !loading,
         modifier = Modifier.testTag("stamp.picture"),
@@ -131,12 +131,12 @@ fun StampPicturePicker(
                     refused = !withContext(Dispatchers.IO) { preferences.removeCustomPicture() }
                     if (!refused) {
                         saved = null
-                        if (custom) onChange(PdfStampEmblem.CoatOfArms)
+                        if (custom) onChange(if (arms) PdfStampEmblem.CoatOfArms else PdfStampEmblem.None)
                     }
                     loading = false
                 }
             }
-            else -> onChange(PdfStampEmblem.CoatOfArms)
+            else -> onChange(if (arms) PdfStampEmblem.CoatOfArms else PdfStampEmblem.None)
         }
     }
     if (refused) Text(stringResource(R.string.stamp_picture_invalid), color = MaterialTheme.colorScheme.error,

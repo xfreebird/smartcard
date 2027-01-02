@@ -30,7 +30,10 @@ import md.moldsign.core.CertificateSummary
 import md.moldsign.core.ChainCerts
 import md.moldsign.core.Consent
 import md.moldsign.core.ConsentResult
-import md.moldsign.core.ContactlessCertificateReader
+import md.moldsign.app.application.PinEntry
+import md.moldsign.app.nfc.AccessNumberBook
+import md.moldsign.core.ContactlessEid
+import md.moldsign.core.RomanianCeiError
 import md.moldsign.core.ReaderState
 import md.moldsign.core.SigningService
 import md.moldsign.core.TransportProvider
@@ -68,6 +71,7 @@ class ComputerSigning(
     private val wrongPin: (pinAccount: String) -> Unit = {},
     private val now: () -> Long = System::currentTimeMillis,
     private val rememberCard: (CertificateSummary) -> Unit = {},
+    private val numbers: AccessNumberBook? = null,
     private val savePin: (PinToSave) -> Unit = { it.pin.fill('\u0000') },
 ) {
     /** The card chosen on screen, or null. Set by the screen's model. */
@@ -82,7 +86,8 @@ class ComputerSigning(
     val failures: SharedFlow<Pair<String, Throwable>> = _failures.asSharedFlow()
 
     /** One approval and one PIN entry serve the documents of one batch. Memory only. */
-    private data class BatchKey(val computer: String, val batch: String, val certificateSha1: String)
+    private data class BatchKey(val computer: String, val batch: String, val certificateSha1: String,
+                                val documents: List<String>?, val index: Int)
     private class Batch(val key: BatchKey, val pin: CharArray, var used: Long)
 
     private var batch: Batch? = null
@@ -122,30 +127,42 @@ class ComputerSigning(
             throw PhoneSignerFailure(PhoneSignerFailureCode.CardChanged)
         }
         val name = request.documents[request.index]
-        val key = BatchKey(computer.id, request.batch, certificate.sha1Hex)
+        val cei = certificate.isRomanianCEI
+        if (!request.isWellFormed || cei != (PhoneSignerDigestPolicy.ceiDigest(request.digestInfo) != null))
+            throw PhoneSignerFailure(PhoneSignerFailureCode.InvalidRequest)
+        val key = BatchKey(computer.id, request.batch, certificate.sha1Hex,
+            if (cei) request.documents else null, if (cei) request.index else 0)
+        val needsCAN = cei && card.readerId == null
+        val savedCAN = if (needsCAN) numbers?.number(der) else null
         val owner = currentCoroutineContext()[Job]
         val requester = request.origin?.let { "${computer.name} · $it" } ?: computer.name
         val documents = if (certificate.isUsbToken) listOf(name) else request.documents
         val pinSaving = consent.beginPinSaving(PinRequest(requester, documents, "", certificate)) { owner?.isCancelled != true }
         owner?.invokeOnCompletion { cause -> if (cause != null) pinSaving.cancel() }
         try { return whileBusy {
-            val pin = if (certificate.isUsbToken) ask(request, computer, certificate, pinSaving)
-                else batchPin(key) ?: ask(request, computer, certificate, pinSaving)
+            val askCAN = needsCAN && savedCAN == null
+            val cached = if (certificate.isUsbToken || askCAN) null else batchPin(key)
+            val entry = cached?.let { PinEntry(it, null) } ?: ask(request, computer, certificate, pinSaving, askCAN)
+            val pin = entry.pin
             try {
                 progress(PhoneSignerStage.WaitingForCard)
                 val signature = try {
-                    if (card.readerId == null) overNfc(request, name, computer, certificate, der, pin, progress)
+                    if (card.readerId == null) overNfc(request, name, computer, certificate, der, pin, entry.accessNumber ?: savedCAN, progress)
                     else {
                         progress(PhoneSignerStage.Signing)
                         withContext(Dispatchers.IO) {
-                            reader.signDigestInfo(request.digestInfo, name, bound(certificate, der, pin, card.readerId), computer.name,
-                                card.readerId, certificate.sha1Hex, request.isMPassLogin).also {
-                                if (!it.certificateDer.contentEquals(der)) throw CardError.CardChanged(certificate.sha1Hex, "")
-                            }.signature
+                            val approval = bound(certificate, der, pin, card.readerId)
+                            val result = if (cei) reader.signPairedCei(request.digestInfo, name, approval, computer.name,
+                                card.readerId, certificate.sha1Hex)
+                            else reader.signDigestInfo(request.digestInfo, name, approval, computer.name,
+                                card.readerId, certificate.sha1Hex, request.isMPassLogin)
+                            if (!result.certificateDer.contentEquals(der)) throw CardError.CardChanged(certificate.sha1Hex, "")
+                            result.signature
                         }
                     }
                 } catch (error: Throwable) {
                     forgetBatch()
+                    if (needsCAN && error is RomanianCeiError.AccessNumberRejected) numbers?.rejected(der)
                     if (error.invalidatesSavedPin) certificate.pinAccountId?.let(wrongPin)
                     if (error !is CancellationException && error !is CardError.Cancelled) _failures.tryEmit(name to error)
                     throw reported(error)
@@ -154,8 +171,10 @@ class ComputerSigning(
                 if (!PhoneSignerDigestPolicy.verify(signature, request.digestInfo, der))
                     throw CardError.Protocol("The computer signature did not verify")
                 if (!certificate.isUsbToken) {
-                    keep(key, pin)
+                    if (cei && request.index == request.documents.lastIndex) forgetBatch()
+                    else keep(if (cei) key.copy(index = request.index + 1) else key, pin)
                     rememberCard(certificate)
+                    if (needsCAN) entry.accessNumber?.let { numbers?.accepted(it, certificate) }
                 }
                 signed(name, computer.name)
                 currentCoroutineContext().ensureActive()
@@ -170,37 +189,43 @@ class ComputerSigning(
 
     /** Each token approval names only the document about to be signed. An eID approval covers the batch. */
     private suspend fun ask(request: PhoneSignerSignRequest, computer: PhoneSignerPeer, certificate: CertificateSummary,
-                            pinSaving: PinSaveOperation): CharArray {
+                            pinSaving: PinSaveOperation, askCAN: Boolean): PinEntry {
         val requester = request.origin?.let { "${computer.name} · $it" } ?: computer.name
         val documents = if (certificate.isUsbToken) listOf(request.documents[request.index]) else request.documents
-        val typed = AtomicReference<ConsentResult?>()
+        val typed = AtomicReference<PinEntry?>()
         val answer = try {
             blocking(onCancel = consent::cancelPending) {
                 consent.withPinSaving(pinSaving) {
-                    consent.obtainPin(PinRequest(requester, documents, format = "", certificate = certificate)).also(typed::set)
+                    consent.obtainEntry(PinRequest(requester, documents, format = "", certificate = certificate,
+                        asksAccessNumber = askCAN)).also(typed::set)
                 }
             }
         } catch (error: CancellationException) {
             // Withdrawn at the moment the owner confirmed: the PIN is not used and not kept.
-            (typed.get() as? ConsentResult.Pin)?.pin?.fill('\u0000')
+            typed.get()?.pin?.fill('\u0000')
             throw error
         }
-        return (answer as? ConsentResult.Pin)?.pin ?: throw PhoneSignerFailure(PhoneSignerFailureCode.Declined)
+        return answer ?: throw PhoneSignerFailure(PhoneSignerFailureCode.Declined)
     }
 
     private suspend fun overNfc(request: PhoneSignerSignRequest, name: String, computer: PhoneSignerPeer,
-                                certificate: CertificateSummary, der: ByteArray, pin: CharArray,
+                                certificate: CertificateSummary, der: ByteArray, pin: CharArray, can: String?,
                                 progress: (PhoneSignerStage) -> Unit): ByteArray = blocking(onCancel = nfc::cancel) {
         nfc.open().use { session ->
             try {
                 // Nothing is authenticated before the card is known to be the one the request was built for.
-                ContactlessCertificateReader.readIdentity(session, der)
-                session.identified()
-                progress(PhoneSignerStage.Signing)
-                val service = CardSigningService(TransportProvider { session }, MutableStateFlow(ReaderState.CardPresent("NFC")),
-                    chainDer = ChainCerts.chain, onCardSignature = session::cardSigned, onProgress = session::step, nativeTokens = { false })
-                service.signDigestInfo(request.digestInfo, name, bound(certificate, der, pin), computer.name, null,
-                    certificate.sha1Hex).signature
+                val tapped = ContactlessEid.identify(session, can, expectingRomanian = certificate.isRomanianCEI)
+                try {
+                    if (tapped.certificate.der?.contentEquals(der) != true) throw CardError.CardChanged(certificate.sha1Hex, "")
+                    session.identified()
+                    progress(PhoneSignerStage.Signing)
+                    val service = CardSigningService(TransportProvider { tapped.transport }, MutableStateFlow(ReaderState.CardPresent("NFC")),
+                        chainDer = ChainCerts.chain, onCardSignature = session::cardSigned, onProgress = session::step, nativeTokens = { false })
+                    val approval = bound(certificate, der, pin)
+                    if (certificate.isRomanianCEI)
+                        service.signPairedCei(request.digestInfo, name, approval, computer.name, null, certificate.sha1Hex).signature
+                    else service.signDigestInfo(request.digestInfo, name, approval, computer.name, null, certificate.sha1Hex).signature
+                } finally { tapped.session?.end() }
             } catch (error: Throwable) {
                 session.failure(error)
                 throw error
@@ -211,8 +236,8 @@ class ComputerSigning(
     /** Hands the PIN only to the card with exactly this certificate; asked once, right before VERIFY. */
     private fun bound(certificate: CertificateSummary, der: ByteArray, pin: CharArray,
                       readerId: String? = null) = Consent { live ->
-        if (certificate.isUsbToken) {
-            val selected = card()?.takeIf { it.readerId == readerId && readerId != null } ?: throw CardError.NoCard()
+        if (certificate.isUsbToken || certificate.isRomanianCEI) {
+            val selected = card()?.takeIf { it.readerId == readerId } ?: throw CardError.NoCard()
             certificate.requireSameCard(selected.certificate)
         }
         certificate.requireSameCard(live.certificate)

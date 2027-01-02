@@ -25,6 +25,7 @@ internal static class McpReviewHeader
         signer.FontWeight = Microsoft.UI.Text.FontWeights.SemiBold;
         AutomationProperties.SetAutomationId(signer, "McpReviewSigner");
         panel.Children.Add(signer);
+        if (review.Romanian) panel.Children.Add(Text("CEI · PAdES-B-B"));
         panel.Children.Add(Text(Loc.Get(batch ? "automation_mcp_batch_review" : "automation_mcp_review"), .7));
         if (review.Phone is { } phone) panel.Children.Add(Text(Loc.Format("automation_approve_phone", phone), .7));
 

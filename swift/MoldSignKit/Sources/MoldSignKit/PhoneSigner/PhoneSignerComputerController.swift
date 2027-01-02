@@ -217,7 +217,7 @@ public final class PhoneSignerComputerController: @unchecked Sendable {
     private func restoreCachedCertificate() {
         tokenFamily = phone?.tokenFamily
         guard certificate?.der != phone?.certificate else { return }
-        certificate = phone?.certificate.map { SigningService.CertificateSummary(der: $0) }
+        certificate = phone?.certificate.map { SigningService.CertificateSummary(eid: $0) }
     }
 
     // MARK: Link
@@ -410,7 +410,7 @@ public final class PhoneSignerComputerController: @unchecked Sendable {
         if phone?.key != peer.key || certificate?.der != der { peer.certificate = der }
         // An app updated on the phone names the token for a card it announced before.
         peer.token = peer.certificate == nil ? nil : token?.rawValue
-        certificate = der.map { SigningService.CertificateSummary(der: $0) }
+        certificate = der.map { SigningService.CertificateSummary(eid: $0) }
         tokenFamily = token
         phones.removeAll { $0.key == peer.key }
         phones.insert(peer, at: 0)

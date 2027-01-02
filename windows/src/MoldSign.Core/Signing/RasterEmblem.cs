@@ -116,12 +116,21 @@ internal sealed class RasterEmblem
     /// The image objects of the PDF. A PDF image has no opacity of its own: it goes into a gray mask beside the
     /// colours, so the page shows through clear pixels.
     /// </summary>
-    internal List<(long Number, string Body)> Objects(long number, Func<long> allocate)
+    internal List<(long Number, string Body)> Objects(long number, Func<long> allocate, bool handwriting = false)
     {
         var rgb = new byte[Width * Height * 3];
         var alpha = new byte[Width * Height];
         for (var pixel = 0; pixel < alpha.Length; pixel++)
         {
+            if (handwriting)
+            {
+                var i = pixel * 4;
+                alpha[pixel] = (byte)(255 - (_rgba[i] * 54 + _rgba[i + 1] * 183 + _rgba[i + 2] * 19) / 256);
+                rgb[pixel * 3] = 18;
+                rgb[pixel * 3 + 1] = 38;
+                rgb[pixel * 3 + 2] = 73;
+                continue;
+            }
             alpha[pixel] = _rgba[pixel * 4 + 3];
             if (alpha[pixel] > 0) _rgba.AsSpan(pixel * 4, 3).CopyTo(rgb.AsSpan(pixel * 3));
         }

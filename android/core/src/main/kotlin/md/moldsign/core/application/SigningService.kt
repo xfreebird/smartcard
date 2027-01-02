@@ -168,6 +168,10 @@ interface SigningService {
         else -> signXades(listOf(input), level, XadesPackaging.Detached, consent, requester, reader, expectedCertificateSha1)
     }
 
+    /** Paired document requests only. The browser continues to use the RSA-only signDigestInfo. */
+    fun signPairedCei(digestInfo: ByteArray, documentName: String, consent: Consent, computer: String,
+                      reader: String?, expectedCertificateSha1: String): RawSignature = throw RomanianCeiError.Unavailable()
+
     /** Raw card signature over a DigestInfo (bridge `/sign/data` building block, CLI `sign-hex`). */
     fun signDigestInfo(
         digestInfo: ByteArray,
@@ -227,8 +231,10 @@ class CardSigningService(
         certificates(reader).singleOrNull() ?: throw CardError.Protocol("Select a USB token certificate")
 
     override fun certificates(reader: String?): List<CertificateSummary> =
-        withCard(reader, token = { token, _ ->
-            token.certificates.map(token::summary)
+        withCard(reader, token = { token, _ -> token.certificates.map(token::summary) }, romanian = { card ->
+            // The card says it is a Romanian CEI. Its signing certificate is a file: no PIN, no authentication.
+            step(SigningStep.ReadingCertificate)
+            listOf(CertificateSummary.eid(card.readSigningCertificate()))
         }) { card -> listOf(CertificateSummary.parse(readEIDCertificate(card))) }
 
     private fun readEIDCertificate(card: CosmoXCard): ByteArray {
@@ -258,13 +264,18 @@ class CardSigningService(
         expectedCertificateSha1: String?, placement: PdfStampPlacement?, reason: PdfSignatureReason? = null): SignResult = withSigningCard(reader, expectedCertificateSha1) { card ->
         val summary = card.certificate
         val certDer = requireNotNull(summary.der)
-        val request = ConsentRequest(requester, listOf(input.name), FORMAT_PADES_T, summary)
+        // A Romanian CEI's signature has no timestamp: the timestamp service is the Moldovan authority's, and
+        // nothing about such a signature is sent to it. The signing time is this device's clock.
+        val format = if (card.romanian) FORMAT_PADES_B else FORMAT_PADES_T
+        val request = ConsentRequest(requester, listOf(input.name), format, summary)
         val raw = cardSigner(card, request, consent)
-        val signed = if (reason != null) pades.sign(input.bytes, certDer, chainDer, raw, reason, placement)
+        // The card's key decides the signature: ECDSA over SHA-384 for a Romanian CEI.
+        val signed = if (card.romanian) pades.signRomanian(input.bytes, certDer, raw, reason ?: PdfSignatureReason.Standard, placement)
+            else if (reason != null) pades.sign(input.bytes, certDer, chainDer, raw, reason, placement)
             else if (placement == null) pades.sign(input.bytes, certDer, chainDer, raw)
             else pades.signVisible(input.bytes, certDer, chainDer, raw, placement)
         step(SigningStep.Done)
-        SignResult(signed, summary, FORMAT_PADES_T)
+        SignResult(signed, summary, format)
     }
 
     override fun signXades(
@@ -276,12 +287,21 @@ class CardSigningService(
         reader: String?,
         expectedCertificateSha1: String?,
         digest: XadesDigest,
-    ): SignResult = withSigningCard(reader, expectedCertificateSha1) { card ->
+        // The timestamp service and the references to the issuers' revocation lists are the Moldovan authorities':
+        // a Romanian card signs the plain form only, and is asked nothing more once it has said which card it is.
+    ): SignResult = withSigningCard(reader, expectedCertificateSha1, romanianCard = level == XadesLevel.BES) { card ->
         val summary = card.certificate
         val certDer = requireNotNull(summary.der)
         val format = "XAdES-${level.name}"
         val request = ConsentRequest(requester, files.map { it.name }, format, summary)
-        val signed = xades.sign(files, level, packaging, certDer, chainDer, cardSigner(card, request, consent), digest)
+        val signed = if (card.romanian) {
+            val signer = cardSigner(card, request, consent)
+            // ECDSA over SHA-384, whatever digest the request named; an XML signature carries r and s side by side.
+            xades.sign(files, XadesLevel.BES, packaging, certDer, emptyList(), { digest384 -> CeiSignature.raw(signer.sign(digest384)) }, XadesDigest.SHA384)
+        } else {
+            if (digest == XadesDigest.SHA384) throw CardError.Protocol("Unsupported signature digest")
+            xades.sign(files, level, packaging, certDer, chainDer, cardSigner(card, request, consent), digest)
+        }
         step(SigningStep.Done)
         SignResult(signed, summary, format)
     }
@@ -290,7 +310,7 @@ class CardSigningService(
         expectedCertificateSha1: String, enabled: () -> Boolean): SignResult = withSigningCard(reader, expectedCertificateSha1) { card ->
         val summary = card.certificate
         fun requireAllowed() {
-            if (!enabled() || !summary.isIDPrime || summary.usesSignaturePin)
+            if (card.romanian || !enabled() || !summary.isIDPrime || summary.usesSignaturePin)
                 throw UnsupportedTokenSignatureInput(TokenFamily.IDPRIME, XadesDigest.SHA1, mpass = true)
         }
         requireAllowed()
@@ -303,6 +323,20 @@ class CardSigningService(
         SignResult(signed, summary, format)
     }
 
+    override fun signPairedCei(digestInfo: ByteArray, documentName: String, consent: Consent, computer: String,
+                               reader: String?, expectedCertificateSha1: String): RawSignature {
+        val digest = md.moldsign.core.phonesigner.PhoneSignerDigestPolicy.ceiDigest(digestInfo)
+            ?: throw RomanianCeiError.Unavailable()
+        return withSigningCard(reader, expectedCertificateSha1) { card ->
+            if (!card.romanian) throw RomanianCeiError.Unavailable()
+            val der = requireNotNull(card.certificate.der)
+            val request = ConsentRequest(computer, listOf(documentName), "ECDSA", card.certificate)
+            val signature = cardSigner(card, request, consent).sign(digest)
+            step(SigningStep.Done)
+            RawSignature(signature, der)
+        }
+    }
+
     override fun signDigestInfo(
         digestInfo: ByteArray,
         documentName: String,
@@ -312,6 +346,8 @@ class CardSigningService(
         expectedCertificateSha1: String?,
         mpassLogin: Boolean,
     ): RawSignature = withSigningCard(reader, expectedCertificateSha1) { card ->
+        // A raw RSA signature is what the portals and a paired computer ask for: not something a CEI makes.
+        if (card.romanian) throw RomanianCeiError.Unavailable()
         val certDer = requireNotNull(card.certificate.der)
         val request = ConsentRequest(requester, listOf(documentName), "PKCS#1", card.certificate)
         val sig = cardSigner(card, request, consent, idPrimeMPassSHA1 = mpassLogin).sign(digestInfo)
@@ -408,9 +444,14 @@ class CardSigningService(
 
     // ------------------------------------------------------------------ card session
 
-    /** Only signing and certificate discovery opt in to token sessions. */
+    /**
+     * Only signing and certificate discovery opt in to token sessions and to a Romanian CEI ([romanian]). The card
+     * says which identity card it is, no setting does: a CEI never reaches the Moldovan mutual authentication, and
+     * a Moldovan card that names itself is not asked CEI questions.
+     */
     private fun <T> withCard(reader: String?, token: ((UsbSigningToken, () -> Unit) -> T)? = null,
                              localReaderOnly: Boolean = false, generation: Long? = null,
+                             romanian: ((RomanianCeiCard) -> T)? = null,
                              block: (CosmoXCard) -> T): T = CARD_LOCK.withLock {
         step(SigningStep.Connecting)
         val diagnostics = DiagnosticLog.shared
@@ -446,10 +487,28 @@ class CardSigningService(
                     openIDPrime(transport).use { token(it, ::disconnect) }
                 } else {
                     TokenRecognizer.requireEid(atr)
-                    val card = CosmoXCard(transport, log)
-                    step(SigningStep.Authenticating)
-                    card.authenticate()
-                    block(card)
+                    val cei = when {
+                        // The protected channel of one NFC presentation, opened with the card access number.
+                        transport is RomanianCeiSession -> RomanianCeiCard.resume(transport)
+                        RomanianCEI.isMoldovan(atr) -> null
+                        // Read-only questions to a card in a reader: never a PIN, never an authentication.
+                        else -> RomanianCeiCard.probe(transport)
+                    }
+                    if (cei != null) {
+                        diagnostics.record("card.profile", "profile" to DiagnosticValue.code("ro-cei"))
+                        // PIN change, PIN status and file decryption are the Moldovan card's.
+                        val session = romanian ?: throw RomanianCeiError.Unavailable()
+                        step(SigningStep.Authenticating)
+                        session(cei)
+                    } else if (RomanianCEI.isRomanian(atr)) {
+                        // It says it is a CEI and its signing certificate cannot be read. Not a Moldovan card either.
+                        throw RomanianCeiError.Unavailable()
+                    } else {
+                        val card = CosmoXCard(transport, log)
+                        step(SigningStep.Authenticating)
+                        card.authenticate()
+                        block(card)
+                    }
                 }
             }
         } catch (error: Exception) {
@@ -460,10 +519,14 @@ class CardSigningService(
         }.also { diagnostics.record("card.session.done", "ms" to elapsed()) }
     }
 
-    /** All card types supply the same document formats with one authenticated signature. */
-    private class SigningCard(val certificate: CertificateSummary, val sign: (ByteArray, CharArray) -> ByteArray)
+    /**
+     * All card types supply the same document formats with one authenticated signature. A [romanian] card signs a
+     * 48-byte SHA-384 digest with ECDSA and answers with the DER signature; the others sign a DigestInfo with RSA.
+     */
+    private class SigningCard(val certificate: CertificateSummary, val romanian: Boolean = false, val sign: (ByteArray, CharArray) -> ByteArray)
 
-    private fun <T> withSigningCard(reader: String?, expectedSha1: String?, block: (SigningCard) -> T): T =
+    /** [romanianCard]: false for what a Romanian CEI does not make; it is then refused before any of its files is read. */
+    private fun <T> withSigningCard(reader: String?, expectedSha1: String?, romanianCard: Boolean = true, block: (SigningCard) -> T): T =
         withCard(reader, token = { token, disconnect ->
             if (reader.isNullOrBlank() || expectedSha1.isNullOrBlank()) {
                 throw CardError.Protocol("Select the USB token and certificate first")
@@ -480,6 +543,16 @@ class CardSigningService(
                 disconnect()
                 step(SigningStep.Signing)
                 signature
+            })
+        }, romanian = { card ->
+            if (!romanianCard) throw RomanianCeiError.Unavailable()
+            step(SigningStep.ReadingCertificate)
+            val der = card.readSigningCertificate()
+            // Another card than the one approved, a Moldovan identity included: stop before a PIN is asked for.
+            CosmoXCard.checkIdentity(der, expectedSha1)
+            block(SigningCard(CertificateSummary.eid(der), romanian = true) { digest, pin ->
+                // The card's certificate is compared once more, then the PIN goes to it. No timestamp step follows.
+                card.signSha384(digest, der, pin) { step(SigningStep.Signing) }
             })
         }) { card ->
             val der = readEIDCertificate(card)
@@ -528,6 +601,9 @@ class CardSigningService(
 
     companion object {
         const val FORMAT_PADES_T = "PAdES-T"
+
+        /** The PDF signature of a Romanian identity card: without a timestamp, as the validator names it. */
+        const val FORMAT_PADES_B = "PAdES-B-B"
 
         /** Process-wide: UI and bridge requests queue behind it (MAC-11 equivalent). */
         private val CARD_LOCK = ReentrantLock()

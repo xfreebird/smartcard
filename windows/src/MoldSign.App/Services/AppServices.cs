@@ -156,7 +156,7 @@ public sealed partial class AppServices : IAsyncDisposable
             SetBusy(false);
             var host = Uri.TryCreate(outcome.Origin, UriKind.Absolute, out var uri) ? uri.Host : "localhost";
             if (outcome is { Error: null, Remote: false } && !IsDemo && !outcome.Card.Certificate.IsUsbToken)
-                Cards.Remember(outcome.Card.Certificate.Der);
+                Cards.RememberCard(outcome.Card.Certificate);
             if (outcome.Error is { } shown and not CardException { Kind: CardErrorKind.Cancelled }) Diagnostics.ShownError(shown);
             // A PIN mistyped on the phone says nothing about a PIN saved on this computer.
             var action = outcome.Error is null ? Loc.Get("Activity_Signed")
@@ -194,7 +194,10 @@ public sealed partial class AppServices : IAsyncDisposable
     public bool IsOperationActive => State.IsBusy || Volatile.Read(ref _activeOperations) > 0;
     public IReadOnlyList<string> DemoDocuments => _demo?.Documents ?? [];
     public bool IsDemoDocument(string path) => _demo?.Owns(path) == true;
-    private void OnWalletChanged(object? sender, EventArgs args) => Volatile.Write(ref _bridgeCards, State.BridgeCards);
+    // The bridge serves the Moldovan cards in the readers whatever else is inserted. A Romanian identity card is
+    // never listed to a page (spec/country-profiles.md); BridgeHost leaves one out too, whoever hands it over.
+    private void OnWalletChanged(object? sender, EventArgs args) =>
+        Volatile.Write(ref _bridgeCards, State.BridgeCards.Where(card => !card.Certificate.IsRomanianCEI).ToArray());
     public ConsentCoordinator Consent { get; }
     public SigningService Signing { get; }
     public IPasswordFileProcessor FileProtection { get; }
@@ -248,6 +251,7 @@ public sealed partial class AppServices : IAsyncDisposable
         if (_disposed || IsDemo || Volatile.Read(ref _bridgePhone) is not { } phone) return null;
         if (phone.Session is not { } session || phone.Certificate is not { } certificate)
             throw new PhoneSignerException(PhoneSignerFailureCode.ConnectionLost);
+        if (certificate.IsRomanianCEI) return null;
         var card = PhoneBridgeCard.For(session, certificate,
             stage => _ui.TryEnqueue(() => { if (!_disposed) Phone.Report(stage); }));
         return card with
@@ -460,7 +464,7 @@ public sealed partial class AppServices : IAsyncDisposable
                 // Sample cards start with the same photo visible as an unlocked saved card.
                 if (IsDemo) await OpenDemoDetailsAsync(certificate);
                 // A PIN saved by a version that kept no certificate: from now on Settings names its card.
-                if (!IsDemo && !certificate.IsUsbToken && Pins.Contains(certificate.Sha1)) Cards.Remember(certificate.Der);
+                if (!IsDemo && !certificate.IsUsbToken && Pins.Contains(certificate.Sha1)) Cards.RememberCard(certificate);
             }
             if (result.Busy) State.SetBusy(true);
         }
@@ -493,7 +497,8 @@ public sealed partial class AppServices : IAsyncDisposable
     public async Task<PinChangeOutcome> ChangeCardPinAsync(CardPinChangeTarget target, string current, string replacement,
                                                           Action<PinChangeStep> progress)
     {
-        if (_disposed || UsePhone || IsOperationActive) return new PinChangeOutcome(PinChangeEnd.Unavailable);
+        // The PINs of a Romanian identity card are not changed here: the card is never asked.
+        if (_disposed || UsePhone || IsOperationActive || target.Certificate.IsRomanianCEI) return new PinChangeOutcome(PinChangeEnd.Unavailable);
         if (!target.Matches(State.SelectedCard, UsePhone, IsDemo))
             return new PinChangeOutcome(PinChangeEnd.Failed, Failure: CardErrorKind.CardChanged);
         var reader = target.Reader;
@@ -543,9 +548,10 @@ public sealed partial class AppServices : IAsyncDisposable
     internal SavedPinReplacement? BeginSavedPinChange(TokenPinIdentity identity) =>
         IsDemo ? SavedPinReplacement.Fictional(SavedPinReplacement.KindOf(identity)) : Consent.BeginReplacement(identity, IsIdle);
 
-    /// <summary>The same for an ID card, by its certificate's SHA-1.</summary>
-    internal SavedPinReplacement? BeginSavedPinChange(string certificateSha1) =>
-        IsDemo ? SavedPinReplacement.Fictional(SavedPinKind.IdentityCard) : SavedPinReplacement.ForCard(Pins, certificateSha1, IsIdle);
+    /// <summary>The same for an ID card, by its certificate's SHA-1. A Romanian card's form takes its signing PIN.</summary>
+    internal SavedPinReplacement? BeginSavedPinChange(string certificateSha1, bool romanian) =>
+        IsDemo ? SavedPinReplacement.Fictional(romanian ? SavedPinKind.RomanianSigning : SavedPinKind.IdentityCard)
+            : SavedPinReplacement.ForCard(Pins, certificateSha1, IsIdle, romanian);
 
     private bool IsIdle() => !_disposed && !IsOperationActive;
 
@@ -610,7 +616,10 @@ public sealed partial class AppServices : IAsyncDisposable
 
     // MARK: - Signing
 
-    /// <summary>Tray flyout "Semnează…": each file in its default format (PDF → PAdES-T, others → XAdES-T detached).</summary>
+    /// <summary>
+    /// Tray flyout "Semnează…": each file in its default format (PDF → PAdES-T, others → XAdES-T detached). A Romanian
+    /// identity card makes plain XAdES of the others: the batch is adjusted for the card that signs.
+    /// </summary>
     public Task<OperationOutcome> SignFilesAsync(IReadOnlyList<string> paths) =>
         SignDocumentsAsync([.. paths.Select(p => new DocumentJob(p, SignatureFormats.Default(p)))], XadesPackaging.Detached);
 
@@ -644,19 +653,20 @@ public sealed partial class AppServices : IAsyncDisposable
             SetBusy(true);
             await Task.Run(() =>
             {
-                var result = _batches.Sign(frozenJobs.Select(job => new SigningDocumentJob(job.Path, job.Format, job.Stamp)).ToArray(),
+                // Each document as this card signs it: the same batch for every card, adjusted by the card.
+                var result = _batches.Sign(frozenJobs.Select(job => new SigningDocumentJob(job.Path, job.Format, job.Stamp).For(certificate)).ToArray(),
                     reader, certificate.Sha1, packaging, _authorize, (job, signed) =>
                     {
                         outputs.AddRange(signed.OutputFiles);
                         completedInputs.Add(job.Path);
-                        Record(Path.GetFileName(signed.OutputFiles.FirstOrDefault() ?? job.Path), IsDemo ? Loc.Get(OutcomeMessages.SignedActivityKey(demo: true)) : $"{Loc.Get(OutcomeMessages.SignedActivityKey(demo: false))} · {SignatureFormats.Label(job.Format)}",
+                        Record(Path.GetFileName(signed.OutputFiles.FirstOrDefault() ?? job.Path), IsDemo ? Loc.Get(OutcomeMessages.SignedActivityKey(demo: true)) : $"{Loc.Get(OutcomeMessages.SignedActivityKey(demo: false))} · {SignatureFormats.Label(job.Format, certificate.IsRomanianCEI)}",
                             true, signed.OutputFiles.FirstOrDefault(), signedOutput: true);
                     }, failed: (job, error) => failures[job.Path] = DocumentFailureText(error), reason: reason,
                     selectedCertificate: certificate);
                 if (result.Error is { } failure) System.Runtime.ExceptionServices.ExceptionDispatchInfo.Capture(failure).Throw();
             });
             if (!certificate.IsUsbToken) Consent.LastRemainingAttempts = null;
-            if (!IsDemo && outputs.Count > 0 && !certificate.IsUsbToken) Cards.Remember(certificate.Der);
+            if (!IsDemo && outputs.Count > 0 && !certificate.IsUsbToken) Cards.RememberCard(certificate);
             return Outcome(failures.Count == 0, failures.Count == 0 ? Loc.Format(OutcomeMessages.BatchSignedKey(IsDemo), outputs.Count) : "", failed: false);
         }
         catch (CardException e) when (e.Kind == CardErrorKind.Cancelled)
@@ -725,7 +735,7 @@ public sealed partial class AppServices : IAsyncDisposable
                     new PhoneSignerBatch([.. jobs.Select(job => Path.GetFileName(job.Path))]),
                     stage => _ui.TryEnqueue(() => { if (!_disposed) Phone.Report(stage); }), cancel.Token);
                 var result = new DocumentBatchSigner(signer).Sign(
-                    jobs.Select(job => new SigningDocumentJob(job.Path, job.Format, job.Stamp)).ToArray(), "", certificate.Sha1,
+                    jobs.Select(job => new SigningDocumentJob(job.Path, job.Format, job.Stamp).For(certificate)).ToArray(), "", certificate.Sha1,
                     packaging, _ => ConsentResult.Cancelled, (job, signed) =>
                     {
                         outputs.AddRange(signed.OutputFiles);

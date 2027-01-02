@@ -23,6 +23,7 @@ APPLE = ('macos', 'ios')
 
 # Checked before the directory rules below; the first matching prefix wins.
 EXACT_RULES = (
+    (('scripts/ci/check_cei_tests.py',), ('swift', 'macos', 'android', 'linux', 'windows')),
     # The automation job and the routing checks run these on every event.
     (('scripts/ci/test_', 'scripts/ci/select_jobs.py', 'scripts/tests/', 'scripts/agents/',
       'scripts/test_play_publish.py', 'scripts/test_appgallery.py', 'scripts/test_app_store_submit.py',

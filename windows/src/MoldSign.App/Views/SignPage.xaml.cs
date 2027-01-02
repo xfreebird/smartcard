@@ -147,6 +147,8 @@ public sealed partial class SignPage : Page
 
     private void OnDetailsChanged()
     {
+        if (!State.IsBusy && (InsertedRomanianCard is not { } card || Services.OpenInk(card) is null))
+            foreach (var row in Files.Where(row => row.Stamp?.IsHandwritten == true)) row.Stamp = null;
         if (UsePhone) UpdateSource();
         else RefreshReaderCards();
     }
@@ -154,7 +156,7 @@ public sealed partial class SignPage : Page
     private void RefreshReaderCards()
     {
         var connected = State.WalletItems.Select(item => item.Card).OfType<WalletCard>().ToArray();
-        var saved = Services.IsDemo ? DemoMode.SavedFaces : Services.Cards.RegisteredCertificates();
+        IEnumerable<CertificateSummary> saved = Services.IsDemo ? DemoMode.SavedFaces : Services.Cards.RegisteredCertificates();
         var choice = _carousel.Choice;
         // Respect a deliberate switch elsewhere (e.g. the tray) while the old card is still inserted.
         if (_carousel.Selected?.Connected is { } old && old.Reader == _lastSelectedReader &&
@@ -414,6 +416,13 @@ public sealed partial class SignPage : Page
             var stamp=new MenuFlyoutItem { Text=row.StampLabel, Tag=row.Path };
             Microsoft.UI.Xaml.Automation.AutomationProperties.SetAutomationId(stamp, "EditStamp");
             stamp.Click += OnStampClick; menu.Items.Add(stamp);
+            // A Romanian identity card carries its holder's handwritten signature: one more picture for the stamp.
+            if (!Services.IsDemo && InsertedRomanianCard is { } card) {
+                var handwriting=new MenuFlyoutItem { Text=Loc.Get("ro_use_handwriting") };
+                Microsoft.UI.Xaml.Automation.AutomationProperties.SetAutomationId(handwriting, "UseHandwriting");
+                handwriting.Click += async (_,_) => await UseHandwritingAsync(row, card);
+                menu.Items.Add(handwriting);
+            }
         }
         menu.Items.Add(new MenuFlyoutSeparator());
         var remove=new MenuFlyoutItem { Text=Loc.Get("file_remove"), Tag=row.Path, Icon=new SymbolIcon(Symbol.Delete) };
@@ -425,13 +434,77 @@ public sealed partial class SignPage : Page
     private async void OnStampClick(object sender, RoutedEventArgs e)
     {
         if (State.IsBusy || (sender as FrameworkElement)?.Tag is not string path) return;
-        if (Files.FirstOrDefault(f => f.Path == path && f.Format == SignatureFormat.PadesT) is { } row)
-            await PdfStampEditor.ShowAsync(XamlRoot, row, value => {
-                // Every other document gets the stamp on the pages it has: a shorter file is still signed and stamped.
-                var queue = Files.Where(f => f.Format == SignatureFormat.PadesT).ToArray();
-                var stamps = QueuedStamp.ForQueue(value, row.Path, queue.Select(f => f.Path));
-                foreach (var queued in queue) queued.Stamp = stamps[queued.Path];
-            });
+        if (Files.FirstOrDefault(f => f.Path == path && f.Format == SignatureFormat.PadesT) is not { } row) return;
+        await PdfStampEditor.ShowAsync(XamlRoot, row, value => {
+            var queue = Files.Where(f => f.Format == SignatureFormat.PadesT).ToArray();
+            var stamps = QueuedStamp.ForQueue(value, row.Path, queue.Select(f => f.Path));
+            foreach (var queued in queue) queued.Stamp = stamps[queued.Path];
+        }, handwriting: await OpenHandwritingAsync());
+        if (row.Stamp?.IsHandwritten == true && (InsertedRomanianCard is not { } card || Services.OpenInk(card) is null))
+            row.Stamp = null;
+    }
+
+    /// <summary>The Romanian identity card in the selected reader, when it is the card that signs now.</summary>
+    private CertificateSummary? InsertedRomanianCard =>
+        (UsePhone ? (PhoneState.CanSign ? PhoneState.Certificate : null) : ShowingSaved ? null : State.Certificate)
+            is { IsRomanianCEI: true, Der.Length: > 0 } card ? card : null;
+
+    /// <summary>
+    /// The handwritten signature of the card that signs, as a stamp's picture, while it is open; null otherwise.
+    /// The stamp editor offers it beside the other pictures.
+    /// </summary>
+    private async Task<PdfStampPlacement?> OpenHandwritingAsync()
+    {
+        if (InsertedRomanianCard is not { } card || Services.OpenInk(card) is not { Handwriting: { } bytes } images) return null;
+        try { return await MoldSign.Imaging.StampRasterDecoder.DecodeAsync(bytes) is { } ink ? images.Placement(ink) : null; }
+        catch (Exception error) { System.Diagnostics.Debug.WriteLine($"handwriting: {error.GetType().Name}"); return null; }
+    }
+
+    /// <summary>
+    /// The Custom images action opens the stamp editor with the card's handwritten signature as the picture. What is open
+    /// is used; else the saved copy after Windows Hello; else the card's details are opened first, where the number
+    /// printed on the card reads the photo and the signature.
+    /// </summary>
+    private async Task UseHandwritingAsync(FileRow row, CertificateSummary card)
+    {
+        if (_pairingOpen || State.IsBusy) return;
+        using var cancellation = new CancellationTokenSource();
+        void Cancel(object sender, RoutedEventArgs args) => cancellation.Cancel();
+        Unloaded += Cancel;
+        try
+        {
+            if (await Services.UnlockInkAsync(card, cancellation.Token) is null)
+            {
+                if (State.SelectedReader is { } reader)
+                    await ShowDetailsAsync(new CardDetailsTarget(card, Reader: reader, ReadChip: true));
+                return;
+            }
+            // Still this card, this document and a PDF signature: anything may have changed meanwhile.
+            if (InsertedRomanianCard is not { } now || !now.Der.AsSpan().SequenceEqual(card.Der) || State.IsBusy ||
+                !Files.Contains(row) || row.Format != SignatureFormat.PadesT) return;
+            if (await OpenHandwritingAsync() is not { } ink) return;
+            var draft = new FileRow(row.Path) { Stamp = (row.Stamp ?? ink).WithHandwritingOf(ink) };
+            draft.AdjustFor(card);
+            if (await PdfStampEditor.ShowAsync(XamlRoot, draft, cancellationToken: cancellation.Token, handwriting: ink) &&
+                Files.Contains(row) && row.Format == SignatureFormat.PadesT && Services.OpenInk(card) is not null)
+            {
+                row.Stamp = draft.Stamp;
+                UpdateSignButton();
+            }
+        }
+        catch (OperationCanceledException) { }
+        catch (Exception error)
+        {
+            // Only the kind of failure: a description could carry personal data.
+            System.Diagnostics.Debug.WriteLine($"handwriting: {error.GetType().Name}");
+            if (!cancellation.IsCancellationRequested)
+            {
+                Result.Severity = InfoBarSeverity.Warning;
+                Result.Message = Loc.Get("ro_images_failed");
+                Result.IsOpen = true;
+            }
+        }
+        finally { Unloaded -= Cancel; }
     }
 
     private async void OnSignClick(object sender, RoutedEventArgs e)
@@ -561,8 +634,9 @@ public sealed partial class SignPage : Page
     /// </summary>
     private void UpdateSignButton()
     {
-        var signer = UsePhone ? (PhoneState.CanSign ? PhoneState.Certificate?.Der : null) : ShowingSaved ? null : State.Certificate?.Der;
-        foreach (var row in Files) row.Signer = signer;
+        // The card that would sign now decides what each document can be signed as (spec/country-profiles.md).
+        var signer = UsePhone ? (PhoneState.CanSign ? PhoneState.Certificate : null) : ShowingSaved ? null : State.Certificate;
+        foreach (var row in Files) row.AdjustFor(signer);
         if (UsePhone && State.IsBusy && _phonePreview is null)
         {
             SignButton.IsEnabled = true;

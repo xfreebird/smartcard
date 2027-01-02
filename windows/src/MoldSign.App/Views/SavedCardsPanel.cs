@@ -458,9 +458,14 @@ internal sealed class SavedCardsPanel : StackPanel
         finally { _busy = false; }
     }
 
-    private Task SavePinAsync(SavedCard card) => _services.IsDemo ? Task.CompletedTask : FormAsync(() => SavedPinDialog.SaveAsync(this, card));
+    private Task SavePinAsync(SavedCard card) => _services.IsDemo ? Task.CompletedTask
+        : FormAsync(() => SavedPinDialog.SaveAsync(this, card, romanian: Summary(card)?.IsRomanianCEI == true));
 
-    private Task ChangeSavedPinAsync(SavedCard card) => FormAsync(() => SavedPinDialog.ChangeAsync(this, card.Id, Summary(card)?.CommonName));
+    private Task ChangeSavedPinAsync(SavedCard card)
+    {
+        var certificate = Summary(card);
+        return FormAsync(() => SavedPinDialog.ChangeAsync(this, card.Id, certificate?.CommonName, romanian: certificate?.IsRomanianCEI == true));
+    }
 
     /// <summary>The panel owns the form: the row it was opened from may disappear meanwhile.</summary>
     private async Task FormAsync(Func<Task> form)

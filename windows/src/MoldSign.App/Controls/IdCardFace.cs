@@ -43,22 +43,44 @@ internal sealed class IdCardFace : Grid
     private void BuildCard(IdentityCardContent item, double w, double h)
     {
         var canvas = new Canvas { Width = w, Height = h, Clip = new RectangleGeometry { Rect = new Rect(0, 0, w, h) } };
+        var romanian = item.IsRomanian;
         Children.Add(new Border
         {
             CornerRadius = new CornerRadius(0.045 * w),
             BorderBrush = Solid(CardArt.Hairline),
             BorderThickness = new Thickness(1),
-            Background = Gradient(new Point(0, 0), new Point(1, 1), CardArt.PaperStart, CardArt.PaperMiddle, CardArt.PaperEnd),
+            Background = romanian
+                ? Gradient(new Point(0, 0), new Point(1, 1), Color.FromArgb(255, 239, 247, 250), Color.FromArgb(255, 213, 231, 243))
+                : Gradient(new Point(0, 0), new Point(1, 1), CardArt.PaperStart, CardArt.PaperMiddle, CardArt.PaperEnd),
             Child = canvas,
         });
 
-        AddGuilloche(canvas, w, h, item.HueOffset);
-
-        // Headings: left navy, right burgundy, the neutral shield centred between them, the chip centred on the right margin.
-        Place(canvas, Heading(item.Labels.CountryPrimary, item.Labels.CountrySecondary, CardArt.Navy, w, 0.37 * w), 0.045 * w, 0.06 * h);
-        var shieldHeight = 0.07 * w;
-        Place(canvas, Shield(shieldHeight), 0.48 * w - shieldHeight * 0.41, 0.06 * h);
-        Place(canvas, Heading(item.Labels.TypePrimary, item.Labels.TypeSecondary, CardArt.Burgundy, w, 0.32 * w), 0.52 * w, 0.06 * h);
+        if (romanian)
+        {
+            for (var i = 0; i < 7; i++)
+            {
+                var radius = w * (0.15 + 0.045 * i);
+                Place(canvas, new Ellipse { Width = 2 * radius, Height = 2 * radius,
+                    Stroke = Solid(Color.FromArgb(46, 71, 150, 183)), StrokeThickness = 0.8 },
+                    w * 0.93 - radius, h * 0.77 - radius);
+            }
+            Place(canvas, new Rectangle { Width = w, Height = h * 0.235, Fill = Solid(Color.FromArgb(255, 18, 54, 102)) }, 0, 0);
+            Color[] stripes = [Color.FromArgb(255, 29, 93, 179), Color.FromArgb(255, 248, 209, 66), Color.FromArgb(255, 212, 53, 66)];
+            for (var i = 0; i < stripes.Length; i++)
+                Place(canvas, new Rectangle { Width = w * 0.015, Height = h * 0.098, Fill = Solid(stripes[i]) },
+                    w * (0.39 + i * 0.015), h * 0.065);
+        }
+        else
+        {
+            AddGuilloche(canvas, w, h, item.HueOffset);
+            var shieldHeight = 0.07 * w;
+            Place(canvas, Shield(shieldHeight), 0.48 * w - shieldHeight * 0.41, 0.06 * h);
+        }
+        var white = Microsoft.UI.Colors.White;
+        Place(canvas, Heading(item.Labels.CountryPrimary, item.Labels.CountrySecondary, romanian ? white : CardArt.Navy,
+            w, (romanian ? 0.32 : 0.37) * w), 0.045 * w, 0.06 * h);
+        Place(canvas, Heading(item.Labels.TypePrimary, item.Labels.TypeSecondary, romanian ? white : CardArt.Burgundy,
+            w, (romanian ? 0.36 : 0.32) * w), 0.52 * w, 0.06 * h);
         Place(canvas, Chip(w), 0.855 * w, 0.50 * h - 0.0375 * w);
         // Portrait frame is 3:5; head/body are drawn independently without stretching to the frame.
         var portraitWidth = 0.20 * w;

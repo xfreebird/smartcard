@@ -21,8 +21,9 @@ namespace MoldSign.App.Views;
 /// path. <see cref="Stamp"/> is null when the client asked for none; the picture and the app's line come from this
 /// computer's own choices, never from the client.
 /// </summary>
+/// <param name="Romanian">The card that would sign is a Romanian identity card: the stamp is shown as that card draws it.</param>
 internal sealed record McpReviewRequest(byte[] Pdf, string FileName, string Client, string Holder, string DocumentHash,
-    string CertificateHash, string? Phone, PdfStampPlacement? Stamp);
+    string CertificateHash, string? Phone, PdfStampPlacement? Stamp, bool Romanian = false);
 
 /// <summary>
 /// Native PDF preview. Placement is saved on the queued document, never on its source file. The pages that show the
@@ -30,6 +31,9 @@ internal sealed record McpReviewRequest(byte[] Pdf, string FileName, string Clie
 /// picture"); the stamp on the page is the one the signing code draws (<see cref="PdfStampPlacement.Preview"/>).
 /// Where the stamp stands on each page, and what a click, a drag or a key does to it, is decided by
 /// <see cref="StampEditorModel"/> ("A place of its own on each page"): this window draws and reports.
+/// The card that would sign adjusts the same editor (spec/country-profiles.md): for a Romanian identity card the
+/// stamp is drawn as that card's, the Moldovan coat of arms is not among the pictures, and the handwritten
+/// signature read from the card is one more picture while it is open.
 /// </summary>
 internal static class PdfStampEditor
 {
@@ -37,23 +41,25 @@ internal static class PdfStampEditor
     [DllImport("user32.dll")] private static extern bool EnableWindow(nint window, bool enabled);
     [DllImport("user32.dll", EntryPoint="SetWindowLongPtrW")] private static extern nint SetOwner(nint window, int index, nint owner);
 
-    internal static Task<bool> ShowAsync(XamlRoot root, FileRow row, Action<PdfStampPlacement?>? onBatch = null, string? requester = null, CancellationToken cancellationToken = default, McpReviewRequest? review = null)
+    /// <param name="handwriting">A placement that carries the open handwritten signature of the card that signs; null: not offered.</param>
+    internal static Task<bool> ShowAsync(XamlRoot root, FileRow row, Action<PdfStampPlacement?>? onBatch = null, string? requester = null, CancellationToken cancellationToken = default, McpReviewRequest? review = null,
+        PdfStampPlacement? handwriting = null)
     {
         if (review is not null) row.Stamp = review.Stamp;
-        return ShowWindowAsync(root, [row], review is null ? null : [review], onBatch, requester, cancellationToken);
+        return ShowWindowAsync(root, [row], review is null ? null : [review], onBatch, requester, cancellationToken, handwriting);
     }
 
     internal static async Task<PdfStampPlacement?[]?> ReviewAsync(XamlRoot root, McpReviewRequest[] requests, CancellationToken token)
     {
         var rows = requests.Select(request => new FileRow(request.FileName) { Stamp = request.Stamp }).ToArray();
-        if (!await ShowWindowAsync(root, rows, requests, null, null, token)) return null;
+        if (!await ShowWindowAsync(root, rows, requests, null, null, token, null)) return null;
         return rows.Select(row => row.Stamp).ToArray();
     }
 
     // The owner stays modal throughout the review. A change of PDF replaces the preview in this window,
     // preserving the edits in its row and releasing the previous PDF's rendered pages.
     private static async Task<bool> ShowWindowAsync(XamlRoot root, FileRow[] rows, McpReviewRequest[]? requests,
-        Action<PdfStampPlacement?>? onBatch, string? requester, CancellationToken cancellationToken)
+        Action<PdfStampPlacement?>? onBatch, string? requester, CancellationToken cancellationToken, PdfStampPlacement? handwriting)
     {
         cancellationToken.ThrowIfCancellationRequested();
         var title = rows.Length > 1 ? Loc.Format("automation_mcp_batch_title", rows.Length)
@@ -84,7 +90,7 @@ internal static class PdfStampEditor
         {
             while (!lifetime.IsCancellationRequested)
             {
-                var target = await ShowDocumentAsync(root, editor, rows, current, visited, requests?[current], onBatch, requester, lifetime.Token);
+                var target = await ShowDocumentAsync(root, editor, rows, current, visited, requests?[current], onBatch, requester, lifetime.Token, handwriting);
                 if (target is null || lifetime.IsCancellationRequested) return false;
                 visited[current] = true;
                 if (target == current) return visited.All(value => value);
@@ -102,10 +108,13 @@ internal static class PdfStampEditor
 
     // Null means reject, another index navigates, and only the explicit approval button returns this index.
     private static async Task<int?> ShowDocumentAsync(XamlRoot root, Window editor, FileRow[] rows, int current,
-        bool[] visited, McpReviewRequest? review, Action<PdfStampPlacement?>? onBatch, string? requester, CancellationToken cancellationToken)
+        bool[] visited, McpReviewRequest? review, Action<PdfStampPlacement?>? onBatch, string? requester, CancellationToken cancellationToken,
+        PdfStampPlacement? handwriting)
     {
         var row = rows[current];
         var batch = rows.Length > 1;
+        // The card that would sign: a client's request names it, a queued document knows its signer.
+        var romanian = review?.Romanian ?? (row.Signer is { } signer && RomanianCEIProfile.Issued(signer));
         var finalReview = visited.Where((_, index) => index != current).All(value => value);
         // A single PDF with no suggested stamp keeps the original preview-only experience.
         var previewOnly = !batch && review is { Stamp: null };
@@ -115,7 +124,9 @@ internal static class PdfStampEditor
         var stamps = services.Stamps;
         // A new stamp starts from the last choices; one that is edited keeps its own. A website's document is signed
         // with the standard reason unless the person names another here.
-        var model = new StampEditorModel((row.Stamp ?? stamps.NewStamp(website: requester is not null || review is not null)) with { Language = PdfStampText.FromLocale(appLanguage) });
+        var model = new StampEditorModel((row.Stamp ?? stamps.NewStamp(website: requester is not null || review is not null)) with { Language = PdfStampText.FromLocale(appLanguage), IsRomanian = romanian });
+        // The handwritten signature this editor can show: the one handed in, or the one the stamp already carries.
+        var ink = romanian ? handwriting ?? (model.Placement.IsHandwritten ? model.Placement : null) : null;
         var syncing = false; var closed = false;
         // The picture of this stamp, or the one chosen while the editor is open: offered again without the picker.
         static bool IsOwn(PdfStampEmblem? emblem) => emblem?.Kind is PdfStampEmblemKind.Svg or PdfStampEmblemKind.Raster;
@@ -144,11 +155,19 @@ internal static class PdfStampEditor
         var pagesInvalid = Warning("StampPagesInvalid");
         var reason = new SignatureReasonPicker(model.Placement.Reason, Loc.Get("Stamp_Reason"), "StampReason");
         var picture = new ComboBox { Header = Loc.Get("Stamp_Picture"), HorizontalAlignment = HorizontalAlignment.Stretch };
-        foreach (var key in (string[])["Stamp_PictureArms", "Stamp_PictureNone", "Stamp_PictureFile"]) picture.Items.Add(Loc.Get(key));
+        // No Moldovan coat of arms for a Romanian card; its handwritten signature is one more picture.
+        const string Arms = "Stamp_PictureArms", NoPicture = "Stamp_PictureNone", OwnFile = "Stamp_PictureFile", Ink = "ro_handwriting";
+        var pictures = new List<string>();
+        if (!romanian) pictures.Add(Arms);
+        pictures.Add(NoPicture); pictures.Add(OwnFile);
+        if (ink is not null) pictures.Add(Ink);
+        foreach (var key in pictures)
+            picture.Items.Add(key == Ink ? Loc.Get("ro_use_handwriting") : Loc.Get(key));
         var choose = new Button { Content = Loc.Get("Stamp_PictureChoose") };
         var pictureInvalid = Warning("StampPictureInvalid");
         pictureInvalid.Text = Loc.Get("Stamp_PictureInvalid");
-        var appLine = new ToggleSwitch { Header = Loc.Get("Stamp_AppLine"), IsOn = model.Placement.ShowsAppName, OnContent = Loc.Get("toggle_on"), OffContent = Loc.Get("toggle_off") };
+        // A handwritten signature is drawn alone: the switch keeps the last choice for the other pictures.
+        var appLine = new ToggleSwitch { Header = Loc.Get("Stamp_AppLine"), IsOn = model.Placement.IsHandwritten ? stamps.ShowsAppName : model.Placement.ShowsAppName, OnContent = Loc.Get("toggle_on"), OffContent = Loc.Get("toggle_off") };
         foreach (var (control, automationId) in new (FrameworkElement, string)[] { (enabled, "StampVisible"), (selected, "StampScopeSelected"), (all, "StampScopeAll"),
             (chosen, "StampScopeChosen"), (pages, "StampPages"), (samePlace, "StampSamePlace"), (ownPlaceHint, "StampOwnPlaceHint"),
             (picture, "StampPicture"), (choose, "StampPictureChoose"), (appLine, "StampAppLine"), (queue, "StampQueue") })
@@ -343,11 +362,18 @@ internal static class PdfStampEditor
             // A client's document is approved once it was shown, and its stamp once it is drawn as it will be signed.
             var ready = review is null ? !enabled.IsOn || readable && valid
                 : readable && (previewOnly || !enabled.IsOn || valid && drawnLook == look);
+            // A handwritten signature is saved only once it is drawn as it will be signed.
+            var handwritten = model.Placement.IsHandwritten;
+            if (handwritten && enabled.IsOn) ready &= drawnLook == look;
             enableNavigation?.Invoke(ready);
             apply.IsEnabled = ready && finalReview;
             // The options describe a stamp of this document: they wait for its pages.
             var editable = enabled.IsOn && document is not null;
-            all.IsEnabled=selected.IsEnabled=chosen.IsEnabled=pages.IsEnabled=samePlace.IsEnabled=picture.IsEnabled=choose.IsEnabled=appLine.IsEnabled=editable;
+            all.IsEnabled=selected.IsEnabled=chosen.IsEnabled=pages.IsEnabled=samePlace.IsEnabled=picture.IsEnabled=choose.IsEnabled=editable;
+            // The handwritten signature is drawn alone, and belongs to one card: no line of the app, no other document.
+            appLine.IsEnabled=editable && !handwritten;
+            queue.IsEnabled=!handwritten;
+            if (handwritten) queue.IsChecked=false;
             reason.IsEnabled=editable;
             pages.Visibility = listed ? Visibility.Visible : Visibility.Collapsed;
             pagesInvalid.Visibility = listed && document is not null && !valid ? Visibility.Visible : Visibility.Collapsed;
@@ -358,7 +384,7 @@ internal static class PdfStampEditor
             if (model.ShowsOwnPlaceHint) ownPlaceHint.Text = Loc.Get("Stamp_OwnPlaceHint") + " " + Loc.Format("Stamp_SamePlaceSource", model.SharedPlaceSource + 1);
             samePlace.Visibility = enabled.IsOn && model.OffersSamePlace ? Visibility.Visible : Visibility.Collapsed;
             ownPlaceHint.Visibility = enabled.IsOn && model.ShowsOwnPlaceHint ? Visibility.Visible : Visibility.Collapsed;
-            choose.Visibility = IsOwn(model.Placement.Emblem) ? Visibility.Visible : Visibility.Collapsed;
+            choose.Visibility = !handwritten && IsOwn(model.Placement.Emblem) ? Visibility.Visible : Visibility.Collapsed;
         }
         // The controls follow the selection; their own events are ignored meanwhile.
         void ShowScope() {
@@ -376,7 +402,10 @@ internal static class PdfStampEditor
         void Edited() { ShowScope(); Overlay(); }
         void ShowPicture() {
             syncing = true;
-            picture.SelectedIndex = (model.Placement.Emblem ?? PdfStampEmblem.CoatOfArms).Kind switch { PdfStampEmblemKind.None => 1, PdfStampEmblemKind.Svg or PdfStampEmblemKind.Raster => 2, _ => 0 };
+            // A Romanian card's stamp without a picture of its own has none, whatever was chosen for other cards.
+            var shown = model.Placement.IsHandwritten ? Ink : (model.Placement.Emblem ?? PdfStampEmblem.CoatOfArms).Kind switch
+                { PdfStampEmblemKind.None => NoPicture, PdfStampEmblemKind.Svg or PdfStampEmblemKind.Raster => OwnFile, _ => romanian ? NoPicture : Arms };
+            picture.SelectedIndex = pictures.IndexOf(shown);
             syncing = false;
         }
         async Task ChoosePictureAsync() {
@@ -389,7 +418,7 @@ internal static class PdfStampEditor
                 var own = await StampPictureImport.ReadAsync(file);
                 if (closed) return;
                 pictureInvalid.Visibility = own is null ? Visibility.Visible : Visibility.Collapsed;
-                if (own is not null) { ownPicture = own; model.SetEmblem(own); Look(); }
+                if (own is not null) { ownPicture = own; model.SetEmblem(own); model.SetShowsAppName(appLine.IsOn); Look(); }
             }
             // Cancelled or refused: the picture stays the one it was.
             ShowPicture(); Overlay();
@@ -476,17 +505,25 @@ internal static class PdfStampEditor
         picture.SelectionChanged += async (_,_) => {
             if (syncing) return;
             pictureInvalid.Visibility = Visibility.Collapsed;
-            switch (picture.SelectedIndex) {
-                case 1: model.SetEmblem(PdfStampEmblem.None); break;
-                case 2:
+            if (picture.SelectedIndex < 0 || picture.SelectedIndex >= pictures.Count) return;
+            switch (pictures[picture.SelectedIndex]) {
+                case NoPicture: model.SetEmblem(PdfStampEmblem.None); break;
+                case OwnFile:
                     // The file chosen last is offered again; without one the person chooses now.
                     var saved = ownPicture ?? await Task.Run(() => stamps.CustomPicture);
                     if (closed) return;
                     if (saved is null) { await ChoosePictureAsync(); return; }
                     ownPicture = saved; model.SetEmblem(saved);
                     break;
+                case Ink:
+                    // Drawn alone, for the card it was read from; the stamp stays where it is.
+                    if (ink is not null) model.SetHandwriting(ink);
+                    Look(); Overlay();
+                    return;
                 default: model.SetEmblem(PdfStampEmblem.CoatOfArms); break;
             }
+            // Coming back from the handwritten signature, the app's line is what its switch says.
+            model.SetShowsAppName(appLine.IsOn);
             Look(); Overlay();
         };
         choose.Click += async (_,_) => { pictureInvalid.Visibility = Visibility.Collapsed; await ChoosePictureAsync(); };
@@ -530,11 +567,13 @@ internal static class PdfStampEditor
                 // What a client's request was signed with is not the person's last choice.
                 if (stamp is not null && review is null)
                 {
-                    // The reason, the picture and the app's line are offered next time.
+                    // The reason, the picture and the app's line are offered next time. A card's handwritten
+                    // signature never is: StampPreferences keeps the reason alone of such a stamp.
                     stamps.Remember(stamp);
                     services.Settings.Save();
                 }
-                if (queue.IsChecked == true) onBatch?.Invoke(row.Stamp);
+                // The handwritten signature is placed on this document alone.
+                if (queue.IsChecked == true && stamp?.IsHandwritten != true) onBatch?.Invoke(row.Stamp);
             }
             return target;
         }

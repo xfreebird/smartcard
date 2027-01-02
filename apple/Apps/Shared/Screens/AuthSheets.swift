@@ -1,4 +1,5 @@
 import SwiftUI
+import MoldSignKit
 #if os(iOS)
 import UIKit
 #endif
@@ -6,14 +7,19 @@ import UIKit
 /// The eID uses digit boxes. USB tokens keep their original password and PIN role.
 struct PinEntryView: View {
     let request: PinRequest
-    let onSubmit: (String, Bool) -> Void
+    /// PIN, whether to keep it, and the card access number when the sheet asked for one.
+    let onSubmit: (String, Bool, String?) -> Void
     let onCancel: () -> Void
 
     @State private var pin = L10n.text(.ui_)
+    @State private var number = ""
     @State private var remember: Bool
     @State private var documentsExpanded = false
     @State private var shown = false
-    init(request: PinRequest, onSubmit: @escaping (String, Bool) -> Void, onCancel: @escaping () -> Void) {
+    @FocusState private var numberFocused: Bool
+    init(request: PinRequest, initialPIN: String? = nil,
+         onSubmit: @escaping (String, Bool, String?) -> Void, onCancel: @escaping () -> Void) {
+        if let initialPIN { _pin = State(initialValue: initialPIN) }
         self.request = request
         self.onSubmit = onSubmit
         self.onCancel = onCancel
@@ -31,7 +37,11 @@ struct PinEntryView: View {
     }
     @FocusState private var focused: Bool
 
-    private var valid: Bool { request.accepts(pin) }
+    private var numberValid: Bool { !request.asksAccessNumber || RomanianCEIProfile.acceptsCAN(number) }
+    private var valid: Bool { request.accepts(pin) && numberValid }
+    private func focusFirstField() {
+        if request.asksAccessNumber && !numberValid { numberFocused = true } else { focused = true }
+    }
 
     var body: some View {
         #if os(macOS)
@@ -51,7 +61,7 @@ struct PinEntryView: View {
         .padding(.horizontal, 24).padding(.top, 18).padding(.bottom, 18)
         .frame(width: 440)
         .fixedSize(horizontal: false, vertical: true)
-        .onAppear { focused = true }
+        .onAppear { focusFirstField() }
         #else
         ScrollView {
             VStack(alignment: .leading, spacing: shortViewport ? 10 : 20) {
@@ -73,7 +83,7 @@ struct PinEntryView: View {
                 .frame(maxWidth: .infinity)
                 .background(.bar)
         }
-        .onAppear { focused = true }
+        .onAppear { focusFirstField() }
         #endif
     }
 
@@ -100,9 +110,12 @@ struct PinEntryView: View {
         .frame(maxWidth: .infinity, alignment: .leading)
     }
 
+    /// With the access-number row the sheet has two fields: the file names fold away so both stay in view.
+    private var foldsDocuments: Bool { shortViewport || (request.asksAccessNumber && request.documentNames.count > 1) }
+
     private var documents: some View {
         VStack(alignment: .leading, spacing: 8) {
-            if shortViewport {
+            if foldsDocuments {
                 Button { documentsExpanded.toggle() } label: {
                     Label(L10n.text(.ui_pin_documents_selected_count, request.documentNames.count),
                           systemImage: documentsExpanded ? "chevron.up" : "chevron.down")
@@ -112,7 +125,7 @@ struct PinEntryView: View {
                 Text(L10n.text(.ui_pin_documents_selected_count, request.documentNames.count))
                     .font(.subheadline.weight(.semibold))
             }
-            if !shortViewport || documentsExpanded {
+            if !foldsDocuments || documentsExpanded {
                 if request.documentNames.count == 1, let name = request.documentNames.first {
                     documentRow(name)
                 } else {
@@ -147,11 +160,16 @@ struct PinEntryView: View {
             if let kind = request.tokenPIN {
                 tokenPIN(kind)
             } else {
-                PINFieldHeading(title: .ui_qscd_pin, format: .card_pin_format)
+                if request.asksAccessNumber { accessNumber }
+                if request.country == .romania {
+                    PINFieldHeading(title: .ro_pin_title, format: .ro_pin_format)
+                } else {
+                    PINFieldHeading(title: .ui_qscd_pin, format: .card_pin_format)
+                }
                 HStack { Spacer(); PINShowButton(shown: $shown) }.padding(.vertical, -6)
                 cardPIN.frame(maxWidth: .infinity)
                 if cardFormatError {
-                    Label(L10n.text(.card_pin_format), systemImage: "exclamationmark.circle.fill")
+                    Label(L10n.text(request.country == .romania ? .ro_pin_format : .card_pin_format), systemImage: "exclamationmark.circle.fill")
                         .font(.callout).foregroundStyle(Theme.danger)
                 }
             }
@@ -210,44 +228,111 @@ struct PinEntryView: View {
     }
 
     private var cardFormatError: Bool {
-        !pin.isEmpty && !valid && (!focused || pin.utf8.count > 8 || !pin.utf8.allSatisfy { (48...57).contains($0) })
+        !pin.isEmpty && !request.accepts(pin) &&
+            (!focused || pin.utf8.count > (request.takesLetters ? RomanianCEIProfile.PINRole.maximumLength : 8) ||
+                !pin.utf8.allSatisfy { request.takesLetters ? (0x20...0x7E).contains($0) : (48...57).contains($0) })
+    }
+
+    /// The six digits printed on a Romanian CEI. They open the card's NFC channel and are not a secret
+    /// of the holder, so they are shown as typed. Asked for once: the saved card keeps them.
+    private var accessNumber: some View {
+        VStack(alignment: .leading, spacing: 8) {
+            PINFieldHeading(title: .ro_access_number, format: .ro_access_number_format)
+            HStack(spacing: 10) {
+                ZStack {
+                    TextField(L10n.text(.ui_), text: $number)
+                        .focused($numberFocused)
+                        #if os(iOS)
+                        .keyboardType(.numberPad)
+                        #endif
+                        .textFieldStyle(.plain)
+                        .focusEffectDisabled()
+                        .foregroundStyle(.clear)
+                        .tint(.clear)
+                        .frame(maxWidth: 280, minHeight: 44, maxHeight: 44)
+                        .accessibilityLabel(L10n.text(.ro_access_number))
+                        .accessibilityHint(L10n.text(.ro_access_number_format))
+                        .accessibilityIdentifier("pin.accessNumber")
+                        .onChange(of: number) { _, value in
+                            let digits = String(value.filter { $0.isASCII && $0.isNumber }.prefix(6))
+                            if digits != value { number = digits }
+                            if digits.count == 6 && numberFocused { focused = true }
+                        }
+                    HStack(spacing: 6) {
+                        ForEach(0..<6, id: \.self) { i in
+                            RoundedRectangle(cornerRadius: 6)
+                                .strokeBorder(i == number.count && numberFocused ? Theme.brand : .secondary.opacity(0.4), lineWidth: 1.5)
+                                .frame(maxWidth: 40, minHeight: 44, maxHeight: 44)
+                                .overlay {
+                                    if i < number.count {
+                                        Text(verbatim: String(Array(number)[i])).font(.title3.monospacedDigit()).accessibilityHidden(true)
+                                    }
+                                }
+                        }
+                    }
+                    .frame(maxWidth: 280)
+                    .allowsHitTesting(false)
+                }
+                .contentShape(Rectangle())
+                .onTapGesture { numberFocused = true }
+                #if os(iOS)
+                CANSourceMenu(identifier: "pin.accessNumber.scan", value: number, prepare: {
+                    numberFocused = false
+                    focused = false
+                }) { code in
+                    if let code { number = code; focused = true }
+                    else { numberFocused = true }
+                }
+                #endif
+                Spacer(minLength: 0)
+            }
+            Text(L10n.text(.ro_access_number_kept)).font(.caption).foregroundStyle(.secondary)
+                .fixedSize(horizontal: false, vertical: true)
+        }
+        .padding(.bottom, 6)
     }
 
     private var cardPIN: some View {
-        ZStack {
-            // Native secure input remains accessible and tappable; the boxes render its masked value.
+        let count = request.boxes(typed: pin.count)
+        return HStack(spacing: 6) {
+            ForEach(0..<count, id: \.self) { i in
+                RoundedRectangle(cornerRadius: 6)
+                    .strokeBorder(cardFormatError ? Theme.danger : i == pin.count && focused ? Theme.brand : .secondary.opacity(0.4), lineWidth: 1.5)
+                    .frame(maxWidth: 40, minHeight: 48, maxHeight: 48)
+                    .overlay {
+                        if i < pin.count {
+                            if shown { Text(verbatim: String(Array(pin)[i])).font(.title3.monospacedDigit()).accessibilityHidden(true) }
+                            else { Circle().frame(width: 8, height: 8) }
+                        }
+                    }
+            }
+        }
+        .allowsHitTesting(false)
+        .background {
+            // The native editor must follow the rendered row as the CEI grows from six to
+            // twelve slots. An independent frame leaves an editable margin on macOS.
             SecureField(L10n.text(.ui_), text: $pin)
                 .focused($focused)
                 #if os(iOS)
-                .keyboardType(.numberPad)
+                // Digits first for everyone; the key that brings the letters is there for a changed Romanian PIN.
+                .keyboardType(request.takesLetters ? .numbersAndPunctuation : .numberPad)
+                .textInputAutocapitalization(.never)
+                .autocorrectionDisabled()
                 #endif
                 .textFieldStyle(.plain)
                 .focusEffectDisabled()
                 .foregroundStyle(.clear)
                 .tint(.clear)
-                .frame(maxWidth: 376, minHeight: 48, maxHeight: 48)
-                .accessibilityLabel(L10n.text(.ui_qscd_pin))
-                .accessibilityHint(L10n.text(.card_pin_format))
+                .padding(.horizontal, 6)
+                .frame(maxWidth: .infinity, maxHeight: .infinity)
+                .accessibilityLabel(L10n.text(request.country == .romania ? .ro_pin_title : .ui_qscd_pin))
+                .accessibilityHint(L10n.text(request.country == .romania ? .ro_pin_format : .card_pin_format))
                 .accessibilityIdentifier("pin.input")
                 .onSubmit { submit() }
-            HStack(spacing: 6) {
-                ForEach(0..<8, id: \.self) { i in
-                    RoundedRectangle(cornerRadius: 6)
-                        .strokeBorder(cardFormatError ? Theme.danger : i == pin.count && focused ? Theme.brand : .secondary.opacity(0.4), lineWidth: 1.5)
-                        .frame(maxWidth: 40, minHeight: 48, maxHeight: 48)
-                        .overlay {
-                            if i < pin.count {
-                                if shown { Text(verbatim: String(Array(pin)[i])).font(.title3.monospacedDigit()).accessibilityHidden(true) }
-                                else { Circle().frame(width: 8, height: 8) }
-                            }
-                        }
-                }
-            }
-            .frame(maxWidth: 376)
-            .allowsHitTesting(false)
         }
         .contentShape(Rectangle())
         .onTapGesture { focused = true }
+        .frame(maxWidth: 376)
     }
 
     private var actions: some View {
@@ -273,8 +358,9 @@ struct PinEntryView: View {
     private func submit() {
         guard valid else { return }
         focused = false
+        numberFocused = false
         shown = false
-        onSubmit(pin, remember && request.canRemember)
+        onSubmit(pin, remember && request.canRemember, request.asksAccessNumber ? number : nil)
     }
 }
 
@@ -342,12 +428,13 @@ struct PINFieldHeading: View {
 }
 
 extension View {
-    func signingPINField(kind: USBTokenPIN?, focused: Bool, invalid: Bool) -> some View {
+    /// `letters`: a Romanian signing PIN, which may hold letters; digits stay first on its keyboard.
+    func signingPINField(kind: USBTokenPIN?, focused: Bool, invalid: Bool, letters: Bool = false) -> some View {
         let color: Color = invalid ? Theme.danger : focused ? Theme.brand : .secondary.opacity(0.45)
         let shape = RoundedRectangle(cornerRadius: Theme.Radius.control, style: .continuous)
         return self
             #if os(iOS)
-            .keyboardType(kind == .ePass2003 ? .asciiCapable : .asciiCapableNumberPad)
+            .keyboardType(kind == .ePass2003 ? .asciiCapable : letters ? .numbersAndPunctuation : .asciiCapableNumberPad)
             .textInputAutocapitalization(.never)
             .autocorrectionDisabled()
             #endif
@@ -373,6 +460,8 @@ enum PINSaveField: Hashable { case pin, confirmation }
 /// This form never tests a PIN against the token.
 struct PINSaveFields: View {
     let kind: USBTokenPIN?
+    /// The card's own PIN rule and its name: a Romanian CEI signs with its signing PIN.
+    var country: CardCountry = .moldova
     @Binding var pin: String
     @Binding var confirmation: String
     @Binding var saveFailed: Bool
@@ -383,8 +472,13 @@ struct PINSaveFields: View {
 
     private var inputError: L10n.Key? {
         if let kind { return kind.formatError(pin, editing: focus.wrappedValue == .pin) }
-        return !pin.isEmpty && !validPIN && (pin.count >= 4 || focus.wrappedValue != .pin) ? .card_pin_format : nil
+        let least = romanian ? RomanianCEIProfile.PINRole.signing.minimumLength : 4
+        return !pin.isEmpty && !validPIN && (pin.count >= least || focus.wrappedValue != .pin) ? format : nil
     }
+
+    private var romanian: Bool { kind == nil && country == .romania }
+    private var title: L10n.Key { kind?.entryLabel ?? (romanian ? .ro_pin_title : .ui_pin) }
+    private var format: L10n.Key { kind?.formatLabel ?? (romanian ? .ro_pin_format : .card_pin_format) }
 
     private var mismatch: Bool {
         validPIN && !confirmation.isEmpty && confirmation != pin &&
@@ -393,14 +487,14 @@ struct PINSaveFields: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 8) {
-            PINFieldHeading(title: kind?.entryLabel ?? .ui_pin, format: kind?.formatLabel ?? .card_pin_format)
+            PINFieldHeading(title: title, format: format)
             RevealablePINField(text: $pin, shown: shown)
                 .focused(focus, equals: .pin)
-                .signingPINField(kind: kind, focused: focus.wrappedValue == .pin, invalid: inputError != nil)
+                .signingPINField(kind: kind, focused: focus.wrappedValue == .pin, invalid: inputError != nil, letters: romanian)
                 .contentShape(Rectangle())
                 .onTapGesture { focus.wrappedValue = .pin }
-                .accessibilityLabel(L10n.text(kind?.entryLabel ?? .ui_pin))
-                .accessibilityHint(L10n.text(kind?.formatLabel ?? .card_pin_format))
+                .accessibilityLabel(L10n.text(title))
+                .accessibilityHint(L10n.text(format))
                 .accessibilityIdentifier("card.pin.input")
                 .submitLabel(.next)
                 .onSubmit { if validPIN { focus.wrappedValue = .confirmation } }
@@ -415,7 +509,7 @@ struct PINSaveFields: View {
             }.padding(.top, 4)
             RevealablePINField(text: $confirmation, shown: shown)
                 .focused(focus, equals: .confirmation)
-                .signingPINField(kind: kind, focused: focus.wrappedValue == .confirmation, invalid: mismatch)
+                .signingPINField(kind: kind, focused: focus.wrappedValue == .confirmation, invalid: mismatch, letters: romanian)
                 .contentShape(Rectangle())
                 .onTapGesture { focus.wrappedValue = .confirmation }
                 .accessibilityLabel(L10n.text(.card_pin_confirm))

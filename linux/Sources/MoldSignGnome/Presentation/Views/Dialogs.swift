@@ -58,6 +58,232 @@ private func presentSigningPrompt(_ dialog: UnsafeMutablePointer<AdwDialog>, par
     SigningPromptAttention.watch(prompt, title: heading)
 }
 
+// MARK: - CEI images
+
+/// A Romanian card's photo and handwritten signature. With the card in a reader they are read with the number
+/// printed on it (CAN), never a PIN, one attempt for one press. A card may keep them for the contactless
+/// channel and refuse through the reader: the dialog then says that they are read with a phone, and does not
+/// offer the read again while it is open. A copy this computer keeps is opened and deleted here too.
+func presentRomanianImages(parent: UnsafeMutablePointer<GtkWindow>, controller: AppController, account: String? = nil) {
+    let dialog = adw_dialog_new()!
+    adw_dialog_set_title(dialog, L10n.text(.ro_images_title))
+    adw_dialog_set_content_width(dialog, 420)
+    adw_dialog_set_content_height(dialog, 640)
+    let toolbar = adw_toolbar_view_new()!
+    adw_toolbar_view_add_top_bar(toolbar.opaque, adw_header_bar_new()!)
+    let body = vbox(spacing: 10)
+    margins(body, 18)
+    adw_toolbar_view_set_content(toolbar.opaque, scrolledPage(body))
+    adw_dialog_set_child(dialog, toolbar)
+    var closed = false
+    var transfer: Task<Void, Never>?
+    let directory = controller.identityCards
+    let id = account ?? controller.signingCertificate?.sha1Hex
+    var visible = false
+    var entering = false
+    let observer = controller.observe {
+        if visible && directory.ceiImages == nil && !closed { adw_dialog_close(dialog) }
+    }
+    onSignal(dialog, "closed") {
+        closed = true
+        transfer?.cancel()
+        controller.unobserve(observer)
+    }
+
+    func show(_ images: RomanianCEIImages) {
+        guard !closed else { return }
+        visible = true
+        entering = false
+        clearBox(body)
+        func saveButton(_ part: RomanianCEIImages.Part) {
+            let saved: L10n.Key = part == .signature ? .ro_ink_saved : .ro_photo_saved
+            let action: L10n.Key = part == .signature ? .ro_save_ink : .ro_save_photo
+            let id = images.certificate.sha1Hex
+            if directory.hasCei(id, part) {
+                append(body, label(L10n.text(saved), classes: ["dim-label"], wrap: true))
+                return
+            }
+            append(body, button(L10n.text(action)) {
+                directory.saveCei(part) { success in
+                    guard !closed else { return }
+                    if success { show(images) }
+                    else { append(body, label(L10n.text(.ro_saved_error), classes: ["error"], wrap: true)) }
+                }
+            })
+        }
+        func picture(_ bytes: Data, _ title: L10n.Key) -> Widget? {
+            guard let texture = identityTexture(bytes) else { return nil }
+            let image = gtk_image_new_from_paintable(texture)!
+            g_object_unref(texture.raw)
+            gtk_image_set_pixel_size(image.opaque, title == .ro_portrait ? 128 : 108)
+            setAccessibleLabel(image, L10n.text(title))
+            return image
+        }
+        append(body, label(images.holder, classes: ["heading"], xalign: 0.5, wrap: true))
+        if images.document != nil {
+            append(body, picture(images.portrait, .ro_portrait) ?? label(L10n.text(.identity_photo_unavailable)))
+        }
+        defer {
+            if images.document != nil { saveButton(.details) }
+        }
+        append(body, label(L10n.text(.ro_handwriting), classes: ["heading"], xalign: 0.5))
+        guard let bytes = images.handwriting else {
+            append(body, label(L10n.text(.ro_no_handwriting), wrap: true))
+            return
+        }
+        guard let image = picture(bytes, .ro_handwriting) else {
+            append(body, label(L10n.text(.ro_images_failed), wrap: true))
+            return
+        }
+        append(body, image)
+        if !directory.hasCei(images.certificate.sha1Hex, .signature) {
+            append(body, label(L10n.text(.ro_private), classes: ["dim-label"], wrap: true))
+        }
+        saveButton(.signature)
+    }
+
+    /// The certificate of this card while it is in a reader: a saved copy must be of exactly that card.
+    func connected(_ id: String) -> Data? {
+        if controller.usesPhone, let card = PhoneCardSelection(controller)?.certificate, card.sha1Hex == id {
+            return card.der
+        }
+        return controller.cards.compactMap(\.certificate).first { !$0.isUSBToken && $0.sha1Hex == id }?.der
+    }
+
+    if let id, let current = directory.ceiImages, current.certificate.sha1Hex == id {
+        show(current)
+        adw_dialog_present(dialog, parent.widget)
+        return
+    }
+    let saved = id.map { directory.hasCeiCopies($0) } == true
+    if let id, saved {
+        append(body, button(L10n.text(.ro_unlock), classes: ["suggested-action"]) {
+            directory.unlockCei(id, expected: connected(id)) { images in
+                guard !closed else { return }
+                if let images { show(images) }
+                else { append(body, label(L10n.text(.ro_saved_error), classes: ["error"], wrap: true)) }
+            }
+        })
+        for part in RomanianCEIImages.Part.allCases where directory.hasCei(id, part) {
+            let title = L10n.text(part == .signature ? .ro_delete_ink : .ro_delete_photo)
+            append(body, button(title) {
+                let confirm = alert(heading: title, body: nil)
+                addResponse(confirm, "cancel", L10n.text(.ui_cancel))
+                addResponse(confirm, "delete", title, ADW_RESPONSE_DESTRUCTIVE)
+                onResponse(confirm) { choice in
+                    guard choice == "delete" else { return }
+                    directory.deleteCei(id, part: part) { _ in if !closed { adw_dialog_close(dialog) } }
+                }
+                adw_dialog_present(confirm, parent.widget)
+            })
+        }
+        if account != nil {
+            directory.unlockCei(id, expected: connected(id)) { images in
+                guard !closed else { return }
+                if let images { show(images) }
+            }
+        }
+    }
+    if controller.usesPhone, let selected = PhoneCardSelection(controller),
+       selected.certificate.country == .romania, selected.certificate.sha1Hex == id, selected.supportsImport {
+        append(body, label(L10n.text(.ro_phone_images), classes: ["dim-label"], wrap: true))
+        append(body, button(L10n.text(.ro_read_images), classes: ["suggested-action"]) {
+            guard !closed, selected.canOpen(controller), directory.begin() else { return }
+            clearBox(body)
+            append(body, label(L10n.text(.phone_preview_wait), wrap: true))
+            let session = selected.session, cert = selected.certificate
+            transfer = Task.detached {
+                let images: RomanianCEIImages?
+                do {
+                    let bytes = try await session.requestPreview(certificateDER: cert.der)
+                    try Task.checkCancellation()
+                    images = try RomanianCEIImages.fromPhone(bytes, certificateDER: cert.der)
+                } catch { images = nil }
+                onMain {
+                    directory.finish()
+                    guard !closed else { return }
+                    guard let images, controller.usesPhone, controller.identitySession === session,
+                          session.certificate == cert.der else {
+                        clearBox(body)
+                        append(body, label(L10n.text(.ro_images_failed), classes: ["error"], wrap: true))
+                        return
+                    }
+                    _ = directory.register(cert.sha1Hex, romanian: true)
+                    directory.revealCei(images, phone: session)
+                    show(images)
+                }
+            }
+        })
+        adw_dialog_present(dialog, parent.widget)
+        return
+    }
+    // Reading needs this card in a reader. Away, a saved copy can still be opened above.
+    guard let id, controller.canReadRomanianImages(id) else {
+        if !saved { append(body, label(L10n.text(.linux_wallet_insert), classes: ["dim-label"], wrap: true)) }
+        adw_dialog_present(dialog, parent.widget)
+        return
+    }
+    entering = true
+    let entry = gtk_entry_new()!
+    setAccessibleLabel(entry, L10n.text(.ro_can))
+    gtk_entry_set_placeholder_text(entry.cast(), L10n.text(.ro_can))
+    gtk_entry_set_input_purpose(entry.cast(), GTK_INPUT_PURPOSE_DIGITS)
+    let read = button(L10n.text(.ro_read_images), classes: ["suggested-action"]) {
+        let can = String(cString: gtk_editable_get_text(entry.opaque))
+        gtk_editable_set_text(entry.opaque, "")
+        entering = false
+        // The form goes with the press: one attempt, and whatever the card answers takes its place.
+        clearBox(body)
+        let spinner = gtk_spinner_new()!
+        gtk_spinner_start(spinner.opaque)
+        append(body, spinner)
+        controller.readRomanianImages(can: can, account: id) { outcome in
+            guard !closed else { return }
+            clearBox(body)
+            switch outcome {
+            case .images(let images):
+                show(images)
+            case .contactlessOnly:
+                // The card keeps them for a phone. That says nothing about the number, so no word about a
+                // wrong one, and the form does not come back while this dialog is open.
+                let page = adw_status_page_new()!
+                adw_status_page_set_icon_name(page.opaque, "phone-symbolic")
+                adw_status_page_set_description(page.opaque, escapeMarkup(L10n.text(.ro_images_nfc_only)))
+                append(body, page)
+            case .failed:
+                append(body, label(L10n.text(.ro_images_failed), classes: ["error"], wrap: true))
+            }
+        }
+    }
+    setSensitive(read, false)
+    onSignal(entry, "changed") {
+        setSensitive(read, RomanianCEIProfile.acceptsCAN(String(cString: gtk_editable_get_text(entry.opaque))))
+    }
+    if let holder = controller.signingCertificate, holder.sha1Hex == id {
+        append(body, label(holder.holder, classes: ["heading"], xalign: 0.5, wrap: true))
+    }
+    append(body, label(L10n.text(.ro_images_hint), wrap: true))
+    let review = label(L10n.text(.ro_can_compare), classes: ["dim-label"], wrap: true)
+    gtk_widget_set_visible(review, 0)
+    func scan(camera: Bool) {
+        scanAccessNumber(parent: parent.widget, camera: camera) { number in
+            guard !closed, entering else { return }
+            gtk_editable_set_text(entry.opaque, number)
+            gtk_widget_set_visible(review, 1)
+        }
+    }
+    let camera = button(L10n.text(.ro_can_scan)) { scan(camera: true) }
+    setSensitive(camera, identityCameraAvailable)
+    let photo = button(L10n.text(.linux_scan_file)) { scan(camera: false) }
+    let sources = hbox(spacing: 8, [camera, photo])
+    gtk_box_set_homogeneous(sources.cast(), 1)
+    append(body, entry)
+    append(body, sources)
+    append(body, review)
+    append(body, read)
+    adw_dialog_present(dialog, parent.widget)
+}
+
 // MARK: - PIN
 
 func presentPINDialog(parent: Widget, request: PinRequest, completion: @escaping (PinEntry?) -> Void) {
@@ -100,7 +326,11 @@ func presentPINDialog(parent: Widget, request: PinRequest, completion: @escaping
                                           fingerprintLabel(fingerprint)]))
     }
     let field = vbox(spacing: 6)
-    let role = token?.role ?? .ui_qscd_pin
+    // A Romanian card signs with its signing PIN: six digits as issued, 6 to 12 characters with letters and
+    // signs once the holder changed it. The sheet is otherwise the Moldovan card's.
+    let romanian = token == nil && request.country == .romania
+    let role = romanian ? L10n.Key.ro_signing_pin : token?.role ?? .ui_qscd_pin
+    let formatKey = romanian ? L10n.Key.ro_pin_hint : token?.format ?? .ui_48_digits
     let roleLabel = label(L10n.text(role), classes: ["heading"], wrap: true)
     gtk_widget_set_name(roleLabel, "pin-role-label")
     append(field, roleLabel)
@@ -113,10 +343,10 @@ func presentPINDialog(parent: Widget, request: PinRequest, completion: @escaping
     gtk_widget_set_halign(entry, GTK_ALIGN_FILL)
     setProperty(entry, "activates-default", bool: true)   // Enter = "Semnează" (when enabled)
     setProperty(entry, "show-peek-icon", bool: true)
-    setProperty(entry, "placeholder-text", string: L10n.text(token?.format ?? .ui_48_digits))
-    setAccessibleLabel(entry, L10n.text(role) + ". " + L10n.text(token?.format ?? .ui_48_digits))
+    setProperty(entry, "placeholder-text", string: L10n.text(romanian ? .ro_digits : formatKey))
+    setAccessibleLabel(entry, L10n.text(role) + ". " + L10n.text(formatKey))
     append(field, entry)
-    let format = label(L10n.text(token?.format ?? .ui_48_digits), classes: ["dim-label", "caption"])
+    let format = label(L10n.text(formatKey), classes: ["dim-label", "caption"], wrap: true)
     gtk_widget_set_name(format, "pin-format")
     append(field, format)
     append(content, field)
@@ -149,7 +379,7 @@ func presentPINDialog(parent: Widget, request: PinRequest, completion: @escaping
     if let token, !request.replacing {
         append(content, label(L10n.text(token.description), classes: ["dim-label", "caption"], wrap: true))
     }
-    if request.canRemember && (request.tokenPIN?.supportsSavedPIN ?? true) {
+    if request.canRemember {
         let list = boxedList()
         let row = adw_switch_row_new()!
         adw_preferences_row_set_title(row.cast(), L10n.text(.ui_remember_pin))
@@ -164,7 +394,10 @@ func presentPINDialog(parent: Widget, request: PinRequest, completion: @escaping
     }
     adw_alert_dialog_set_extra_child(dialog.cast(), content)
 
-    // Keep the token password exact. Reject an unsupported character or length without rewriting it.
+    // Keep the token password exact. Reject an unsupported character or length without rewriting it. The same
+    // for a Romanian card's signing PIN, which may hold letters and signs: a PIN changed on its way to the card
+    // would cost an attempt. Only a Moldovan card's PIN is digits, so only there other keys are dropped.
+    let exact = token != nil || romanian
     var filtering = false
     func typed(_ field: Widget) -> String { String(cString: gtk_editable_get_text(field.opaque)) }
     func agrees(_ pin: String) -> Bool { repeated.map { typed($0) == pin } ?? true }
@@ -172,7 +405,7 @@ func presentPINDialog(parent: Widget, request: PinRequest, completion: @escaping
         onSignal(field, "changed") {
             guard !filtering else { return }
             let text = typed(field)
-            let candidate = token != nil ? text : String(text.filter(\.isASCII).filter(\.isNumber).prefix(8))
+            let candidate = exact ? text : String(text.filter(\.isASCII).filter(\.isNumber).prefix(8))
             if candidate != text {
                 filtering = true
                 gtk_editable_set_text(field.opaque, candidate)

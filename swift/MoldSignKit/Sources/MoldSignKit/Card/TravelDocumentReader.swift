@@ -274,12 +274,12 @@ struct BACSession {
     }
 
     enum File: UInt8 {
-        case machineReadableZone = 1, face = 2, personalDetails = 11, securityObject = 29
+        case machineReadableZone = 1, face = 2, handwriting = 7, personalDetails = 11, securityObject = 29
 
         var limit: Int {
             switch self {
             case .machineReadableZone: return 1024
-            case .face: return 256 * 1024
+            case .face, .handwriting: return 256 * 1024
             case .personalDetails: return 16 * 1024
             case .securityObject: return 64 * 1024
             }
@@ -289,6 +289,7 @@ struct BACSession {
             switch self {
             case .machineReadableZone: return 0x61
             case .face: return 0x75
+            case .handwriting: return 0x67
             case .personalDetails: return 0x6B
             case .securityObject: return 0x77
             }
@@ -296,33 +297,43 @@ struct BACSession {
     }
 
     mutating func file(_ file: File) throws -> Data? {
-        let (selection, sw) = try send(0xA4, parameters: 0x020C, data: Data([1, file.rawValue]))
+        try Self.readFile(file) { try send($0, parameters: $1, data: $2, le: $3) }
+    }
+
+    // The LDS file format and offset rules are identical over BAC and PACE.
+    static func readFile(_ file: File, send: (UInt8, Int, Data, Int?) throws -> (Data, UInt16)) throws -> Data? {
+        let (selection, sw) = try send(0xA4, 0x020C, Data([1, file.rawValue]), nil)
         guard selection.isEmpty else { throw Failure.invalidResponse }
-        if file == .personalDetails && sw == 0x6A82 { return nil }
+        if (file == .personalDetails || file == .handwriting) && sw == 0x6A82 { return nil }
         guard sw == 0x9000 else { throw Failure.fileUnavailable }
-        var value = try readBinary(offset: 0, count: 4)
-        if value[1] == 0x83 { value += try readBinary(offset: 4, count: 1) }
+        var value = try readBinary(offset: 0, count: 4, send: send)
+        if value[1] == 0x83 { value += try readBinary(offset: 4, count: 1, send: send) }
         guard value[0] == file.tag, let (header, size) = try? DER.header(value, at: 0),
               size > 0, header + size >= value.count, header + size <= file.limit else { throw Failure.invalidDocument }
         let total = header + size
         while value.count < total {
-            value += try readBinary(offset: value.count, count: min(216, total - value.count))
+            value += try readBinary(offset: value.count, count: min(216, total - value.count), send: send)
         }
         return value
     }
 
     // ICAO Doc 9303-10 §3.6.6. B0 has 15 offset bits. B1 uses DO54 for the offset and DO53 for the reply.
     mutating func readBinary(offset: Int, count: Int) throws -> Data {
+        try Self.readBinary(offset: offset, count: count) { try send($0, parameters: $1, data: $2, le: $3) }
+    }
+
+    private static func readBinary(offset: Int, count: Int,
+                                   send: (UInt8, Int, Data, Int?) throws -> (Data, UInt16)) throws -> Data {
         guard (0..<File.face.limit).contains(offset), (1...216).contains(count) else { throw Failure.invalidInput }
         if offset < 0x8000 {
-            let (data, sw) = try send(0xB0, parameters: offset, le: count)
+            let (data, sw) = try send(0xB0, offset, Data(), count)
             guard sw == 0x9000, data.count == count else { throw Failure.invalidResponse }
             return data
         }
         var bytes = Data([UInt8((offset >> 8) & 255), UInt8(offset & 255)])
         if offset >= 0x10000 { bytes.insert(UInt8(offset >> 16), at: 0) }
         let length = count + (count < 128 ? 2 : 3)
-        let (data, sw) = try send(0xB1, parameters: 0, data: DER.tlv(0x54, bytes), le: length)
+        let (data, sw) = try send(0xB1, 0, DER.tlv(0x54, bytes), length)
         guard sw == 0x9000, let value = try? DER.element(data, at: 0), value.tag == 0x53,
               value.content.count == count, value.range.upperBound == data.count else { throw Failure.invalidResponse }
         return data.subdata(in: value.content)

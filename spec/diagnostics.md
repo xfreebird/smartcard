@@ -47,6 +47,7 @@ stays (from a line start) behind one `log.trimmed` line. Deleting the log in Set
 | `card.session` | `reader` code, `atr` hex |
 | `card.exchange` | `cla`, `ins`, `p1`, `p2`, `tx` (command length), `rx` (answer length), `sw` hex, `ms`; on a transport failure `ins`, `tx`, `error`, `ms` |
 | `card.authenticated`, `card.authentication` (+`error`) | |
+| `card.profile` | `profile` = `ro-cei`: the card in the reader was recognised as a Romanian CEI by the read-only probe (nothing is logged for a Moldovan card) |
 | `card.recovery` | `power-cycle` bool, or `error` when the second authentication failed; `card.recovered` |
 | `card.pin` | `result` = `accepted` / `wrong` (+`left`) / `blocked` |
 | `card.session.done`, `card.session.failed` | `ms`, `error` |

@@ -23,7 +23,8 @@ internal class CardPreviewReader(private val container: AppContainer) {
         val selected = expected?.der?.let { der -> wallet.readyCards.firstOrNull { der.contentEquals(it.certificate?.der) } }
             ?: wallet.selectedCard ?: throw CardError.NoCard()
         val certificate = selected.certificate ?: throw CardError.NoCard()
-        if (certificate.isUsbToken) throw TravelDocumentException(TravelDocumentFailure.WRONG_CARD)
+        // A Romanian identity card is read with its access number, never with a travel document's key.
+        if (certificate.isUsbToken || certificate.isRomanianCEI) throw TravelDocumentException(TravelDocumentFailure.WRONG_CARD)
         checkCertificate(certificate, expected)
         return CardSigningService.withReaderSession(container.readerMonitor.transportProvider, selected.readerId) { transport ->
             // Also check the selected card's exact DER on this connection, even for a new entry.
@@ -33,9 +34,14 @@ internal class CardPreviewReader(private val container: AppContainer) {
         }
     }
 
-    fun nfc(expected: CertificateSummary?, readDocument: (md.moldsign.core.ApduTransport) -> IdentityDocument): CardPreview =
-        container.nfc.openDetails().use { session ->
+    fun nfc(expected: CertificateSummary?, readDocument: (md.moldsign.core.ApduTransport) -> IdentityDocument): CardPreview {
+        // A Romanian identity card is read with its access number, never with a travel document's key.
+        if (expected?.isRomanianCEI == true) throw TravelDocumentException(TravelDocumentFailure.WRONG_CARD)
+        return container.nfc.openDetails().use { session ->
             try {
+                // Nor is a card that says so itself, before it is asked anything.
+                if (md.moldsign.core.RomanianCEI.isRomanian(session.answerToReset()))
+                    throw TravelDocumentException(TravelDocumentFailure.WRONG_CARD)
                 val document = readDocument(session)
                 // A second tap can also supply an existing document. Never surface a partial
                 // result for a different holder if the public certificate step is interrupted.
@@ -55,6 +61,7 @@ internal class CardPreviewReader(private val container: AppContainer) {
                 throw error
             }
         }
+    }
 
     private fun checkCertificate(card: CertificateSummary, expected: CertificateSummary?) {
         if (card.der == null || expected != null && !card.der.contentEquals(expected.der))

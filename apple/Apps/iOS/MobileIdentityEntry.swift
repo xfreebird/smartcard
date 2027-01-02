@@ -44,7 +44,20 @@ struct MobileIdentityEntry: View {
 
     private enum Field: Int { case number = 1, birth, expiry }
     @FocusState private var focus: Field?
+    @Environment(AppModel.self) private var model
+    @Environment(\.dismiss) private var dismiss
     @State private var camera = false
+    @State private var candidate: String?
+    @State private var reviewingCAN = false
+    private var newCard: Bool {
+        isNFC && model.signingMethod == .nfc && model.documentNFCCertificate == nil &&
+            expectedHolderID == nil && draft.holder == nil && savedDocument == nil
+    }
+    private func receiveCAN(_ value: String) {
+        guard camera && newCard else { return }
+        candidate = value
+        camera = false
+    }
     @State private var photo: PhotosPickerItem?
     @State private var message: L10n.Key?
 
@@ -99,8 +112,17 @@ struct MobileIdentityEntry: View {
             if previous == .birth { draft.birth = Self.printedDate(draft.birth) }
             if previous == .expiry { draft.expiry = Self.printedDate(draft.expiry) }
         }
-        .fullScreenCover(isPresented: $camera) {
-            MobileIdentityCamera(expectedHolderID: expectedHolderID ?? draft.holder) { result in
+        .sheet(isPresented: $reviewingCAN, onDismiss: {
+            candidate = nil
+            if model.romanianImages != nil { dismiss() }
+        }) {
+            RomanianImagesSheet(registration: true, scannedNumber: candidate)
+        }
+        .fullScreenCover(isPresented: $camera, onDismiss: {
+            if candidate != nil && newCard { reviewingCAN = true }
+        }) {
+            MobileIdentityCamera(expectedHolderID: expectedHolderID ?? draft.holder,
+                                 onCAN: newCard ? receiveCAN : nil) { result in
                 guard camera else { return }
                 camera = false
                 if let result { review(result) }
@@ -109,13 +131,26 @@ struct MobileIdentityEntry: View {
         .task(id: photo) {
             guard let photo else { return }
             do {
-                let imported = try await photo.loadTransferable(type: PrintedRows.self)
-                try Task.checkCancellation()
-                guard self.photo == photo, let imported else { throw IdentityDocumentScan.Failure.unreadableRows }
-                review(imported.fields)
+                if newCard {
+                    let imported = try await photo.loadTransferable(type: NewCardPhoto.self)
+                    guard !Task.isCancelled, self.photo == photo else { return }
+                    guard newCard else { self.photo = nil; return }
+                    if let code = imported?.can {
+                        message = nil
+                        candidate = code
+                        reviewingCAN = true
+                    } else if let fields = imported?.fields {
+                        review(fields)
+                    } else { throw IdentityDocumentScan.Failure.unreadableRows }
+                } else {
+                    let imported = try await photo.loadTransferable(type: PrintedRows.self)
+                    try Task.checkCancellation()
+                    guard self.photo == photo, let imported else { throw IdentityDocumentScan.Failure.unreadableRows }
+                    review(imported.fields)
+                }
             } catch {
                 guard !Task.isCancelled, self.photo == photo else { return }
-                message = .identity_scan_failed
+                message = newCard ? .identity_scan_either : .identity_scan_failed
             }
             self.photo = nil
         }
@@ -124,7 +159,7 @@ struct MobileIdentityEntry: View {
             do { try await Task.sleep(for: .seconds(15)) } catch { return }
             guard self.photo == photo else { return }
             self.photo = nil
-            message = .identity_scan_failed
+            message = newCard ? .identity_scan_either : .identity_scan_failed
         }
         .toolbar {
             ToolbarItemGroup(placement: .keyboard) {
@@ -141,7 +176,7 @@ struct MobileIdentityEntry: View {
 
     @ViewBuilder private var choices: some View {
         MobileCardGuide(back: true).frame(maxWidth: 216)
-        Text(L10n.text(.mobile_entry_intro))
+        Text(L10n.text(newCard ? .identity_scan_either : .mobile_entry_intro))
             .font(.callout).foregroundStyle(.secondary).multilineTextAlignment(.center)
             .fixedSize(horizontal: false, vertical: true)
         if photo == nil {
@@ -151,6 +186,12 @@ struct MobileIdentityEntry: View {
             }
             .nativeButtonStyle(.prominent).controlSize(.large)
             .accessibilityIdentifier("identity.entry.camera")
+            if newCard {
+                Button { candidate = nil; reviewingCAN = true } label: {
+                    Label(L10n.text(.ro_access_number), systemImage: "number")
+                        .font(.headline).frame(maxWidth: .infinity)
+                }.nativeButtonStyle().controlSize(.large)
+            }
             VStack(spacing: 6) {
                 PhotosPicker(selection: $photo, matching: .images, preferredItemEncoding: .current) {
                     Label(L10n.text(.identity_choose), systemImage: "photo")
@@ -275,6 +316,17 @@ struct MobileIdentityEntry: View {
 
 /// The system owns the temporary file. Consume it inside the transfer callback with the
 /// shared reader's byte and pixel limits. Only the validated fields leave this scope.
+private struct NewCardPhoto: Transferable {
+    let fields: IdentityDocumentScan.Fields?
+    let can: String?
+    static var transferRepresentation: some TransferRepresentation {
+        FileRepresentation(importedContentType: .image) { item in
+            let input = try await IdentityDocumentScan.scanNewCardPhoto(item.file)
+            return NewCardPhoto(fields: input.fields, can: input.can)
+        }
+    }
+}
+
 private struct PrintedRows: Transferable {
     let fields: IdentityDocumentScan.Fields
     static var transferRepresentation: some TransferRepresentation {

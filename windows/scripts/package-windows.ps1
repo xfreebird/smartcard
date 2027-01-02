@@ -284,7 +284,7 @@ foreach ($platform in $Platforms) {
     }
     Invoke-Sign @((Join-Path $appOut 'eSemnBun.exe'), (Join-Path $appOut 'eSemnBun.dll'),
         (Join-Path $appOut 'eSemnBun.Explorer.dll'),
-        (Join-Path $appOut 'MoldSign.Core.dll'), (Join-Path $cliOut 'esemnbun.exe'), (Join-Path $appOut 'helper/eSemnBun.Watcher.exe'))
+        (Join-Path $appOut 'MoldSign.Core.dll'), (Join-Path $appOut 'eSemnBun.Hub.dll'), (Join-Path $cliOut 'esemnbun.exe'), (Join-Path $appOut 'helper/eSemnBun.Watcher.exe'))
 
     Copy-Item (Join-Path $RepoRoot 'LICENSE') (Join-Path $cliOut 'LICENSE')
     $cliZip = Join-Path $Dist "esemnbun-cli-$Version-windows-$platform.zip"

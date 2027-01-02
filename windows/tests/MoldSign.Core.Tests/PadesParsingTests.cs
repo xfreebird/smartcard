@@ -16,7 +16,7 @@ public sealed class PadesParsingTests : IDisposable
         _identity.Dispose();
     }
 
-    private static byte[] Pdf(string catalog)
+    internal static byte[] Pdf(string catalog)
     {
         var text = "%PDF-1.7\n";
         string[] bodies = [catalog, "<</Type/Pages /Kids[3 0 R] /Count 1>>",

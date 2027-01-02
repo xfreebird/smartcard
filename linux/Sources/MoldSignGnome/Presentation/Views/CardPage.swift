@@ -32,6 +32,8 @@ final class CardPage {
     private var displayedTarget: AppController.PINChangeTarget?
     private var changePIN: ChangePINDialog?
     private let cardTips: Widget
+    /// "PIN blocked: unblock it at CEV" is the Moldovan card's way; a Romanian card does not get it.
+    private let unblockTip: Widget
 
     init(controller: AppController) {
         self.controller = controller
@@ -42,7 +44,7 @@ final class CardPage {
         gtk_widget_set_halign(emptyArt.root, GTK_ALIGN_CENTER)
         let emptyTips = adw_clamp_new()!
         adw_clamp_set_maximum_size(emptyTips.opaque, 600)
-        adw_clamp_set_child(emptyTips.opaque, tipsGroup())
+        adw_clamp_set_child(emptyTips.opaque, tipsGroup().group)
         gtk_widget_set_margin_top(emptyTips, 12)
         empty = adw_status_page_new()!
         adw_status_page_set_child(empty.opaque, vbox(spacing: 24, [emptyArt.root, emptyRetry, emptyTips]))
@@ -101,7 +103,9 @@ final class CardPage {
         gtk_list_box_append(pinList.opaque, newPINRow)
         groupAdd(pinGroup, pinList)
 
-        cardTips = tipsGroup()
+        let tips = tipsGroup()
+        cardTips = tips.group
+        unblockTip = tips.unblock
         let content = vbox(spacing: 24, [pinGroup, certGroup, cardTips])
         gtk_widget_set_margin_top(wallet.root, 12)
         gtk_widget_set_margin_top(content, 6)
@@ -161,6 +165,7 @@ final class CardPage {
         }
         gtk_stack_set_visible_child_name(stack, "cards")
         setVisible(cardTips, c.selectedCard?.isUSBToken != true)
+        setVisible(unblockTip, c.selectedCard?.certificate?.country != .romania)
 
         guard let card = c.selectedCard, let cert = card.certificate else {
             setVisible(certGroup, false)
@@ -169,8 +174,10 @@ final class CardPage {
         }
         setVisible(certGroup, true)
         setVisible(pinGroup, cert.supportsLinuxSavedPIN)
-        adw_preferences_group_set_title(pinGroup.cast(), L10n.text(cert.isIDPrime
-            ? (cert.usesSignaturePIN ? .token_safenet_signature_pin_hint : .token_safenet_pin_hint) : .ui_pin))
+        let pinTitle: L10n.Key = cert.isIDPrime
+            ? (cert.usesSignaturePIN ? .token_safenet_signature_pin_hint : .token_safenet_pin_hint)
+            : cert.country == .romania ? .ro_signing_pin : .ui_pin
+        adw_preferences_group_set_title(pinGroup.cast(), L10n.text(pinTitle))
         adw_preferences_group_set_title(certGroup.cast(), escapeMarkup(localized(.ui_certificate_for_value, cert.holder)))
         let summary = [cert.issuerName, cert.notAfter.map(Format.longDate)].compactMap { $0 }.joined(separator: " · ")
         adw_expander_row_set_subtitle(certificate.cast(), escapeMarkup(summary))
@@ -205,7 +212,7 @@ final class CardPage {
 }
 
 /// "Probleme cu cardul?" (shown under the wallet and on the empty state).
-private func tipsGroup() -> Widget {
+private func tipsGroup() -> (group: Widget, unblock: Widget) {
     let tips = preferencesGroup(title: nil)
     let tipsList = boxedList()
     let disclosure = adw_expander_row_new()!
@@ -218,10 +225,13 @@ private func tipsGroup() -> Widget {
         (L10n.text(.linux_reader_missing), L10n.text(.ui_start_the_service_sudo_systemctl_enable_now_pcscd_socket_pcscd_and_libccid_packages),
          "auth-smartcard-symbolic"),
     ]
+    var rows = [Widget]()
     for (title, subtitle, icon) in tipRows {
-        adw_expander_row_add_row(disclosure.cast(), actionRow(title: title, subtitle: subtitle, icon: icon, subtitleSelectable: true))
+        let row = actionRow(title: title, subtitle: subtitle, icon: icon, subtitleSelectable: true)
+        adw_expander_row_add_row(disclosure.cast(), row)
+        rows.append(row)
     }
     gtk_list_box_append(tipsList.opaque, disclosure)
     groupAdd(tips, tipsList)
-    return tips
+    return (tips, rows[2])
 }

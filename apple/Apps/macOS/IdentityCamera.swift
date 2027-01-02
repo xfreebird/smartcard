@@ -184,6 +184,7 @@ struct IdentityCamera: View {
     }
 
     let expectedHolderID: String?
+    var scanningCAN = false
     let recognized: (IdentityDocumentScan.Fields) -> Void
     let capture: (CGImage) -> Void
     let failed: (L10n.Key) -> Void
@@ -195,7 +196,7 @@ struct IdentityCamera: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 12) {
-            Text(L10n.text(.identity_camera_intro)).fixedSize(horizontal: false, vertical: true)
+            Text(L10n.text(scanningCAN ? .ro_can_hint : .identity_camera_intro)).fixedSize(horizontal: false, vertical: true)
             ZStack {
                 Color.black
                 // Wait for a connected input before configuring the preview's mirror setting.
@@ -206,16 +207,18 @@ struct IdentityCamera: View {
                     RoundedRectangle(cornerRadius: 13).stroke(.white, lineWidth: 2)
                         .frame(width: 380, height: 240)
                         .overlay(alignment: .bottom) {
-                            RoundedRectangle(cornerRadius: 6).stroke(.yellow, lineWidth: 2)
-                                .background(.yellow.opacity(0.08)).frame(width: 362, height: 77)
-                                .padding(.bottom, 9)
+                            if !scanningCAN {
+                                RoundedRectangle(cornerRadius: 6).stroke(.yellow, lineWidth: 2)
+                                    .background(.yellow.opacity(0.08)).frame(width: 362, height: 77)
+                                    .padding(.bottom, 9)
+                            }
                         }.shadow(radius: 2).accessibilityHidden(true)
                 } else {
                     ProgressView().colorScheme(.dark)
                 }
             }
             .frame(height: 280).clipShape(RoundedRectangle(cornerRadius: 12)).privacySensitive()
-            Text(L10n.text(.identity_position)).font(.callout).fixedSize(horizontal: false, vertical: true)
+            Text(L10n.text(scanningCAN ? .ro_can_compare : .identity_position)).font(.callout).fixedSize(horizontal: false, vertical: true)
             HStack {
                 if devices.count > 1 {
                     Picker(L10n.text(.identity_camera_select), selection: $selection) {

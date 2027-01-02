@@ -1,6 +1,7 @@
 package md.moldsign.core.phonesigner
 
 import md.moldsign.core.CardError
+import md.moldsign.core.RomanianHub
 import md.moldsign.core.MiniJson
 import md.moldsign.core.Sha
 import md.moldsign.core.TokenFamily
@@ -172,7 +173,7 @@ class PhoneSignerSignRequest(
     documents: List<String>,
     origin: String?,
     certificateSHA256: String,
-    /** PKCS#1 DigestInfo to sign. Only the forms [PhoneSignerDigestPolicy] accepts. */
+    /** DigestInfo identifying the algorithm and exact digest. Only the forms [PhoneSignerDigestPolicy] accepts. */
     val digestInfo: ByteArray,
 ) {
     /** Display names of every document of the batch, identical in each of its requests. */
@@ -196,7 +197,8 @@ class PhoneSignerSignRequest(
             documents.all { it.isNotEmpty() && PhoneSigner.scalarCount(it) <= PhoneSigner.MAX_DOCUMENT_NAME_LENGTH } &&
             (origin?.let(PhoneSigner::scalarCount) ?: 0) <= PhoneSigner.MAX_NAME_LENGTH &&
             certificateSHA256.length == 64 && certificateSHA256.all { it in '0'..'9' || it in 'a'..'f' } &&
-            PhoneSignerDigestPolicy.algorithm(digestInfo) != null
+            (PhoneSignerDigestPolicy.algorithm(digestInfo) != null ||
+                (origin == null && PhoneSignerDigestPolicy.ceiDigest(digestInfo) != null))
 }
 
 class PhoneSignerMessageException(message: String) : Exception(message)
@@ -204,18 +206,20 @@ class PhoneSignerMessageException(message: String) : Exception(message)
 /** One JSON object per record (UTF-8). Every port reads the fields its `type` needs and ignores the rest. */
 sealed class PhoneSignerMessage {
     /** Computer → phone, first message of every session. Proves the computer's key and names it. */
-    class Hello(val name: String, val version: Int) : PhoneSignerMessage()
+    class Hello(val name: String, val version: Int, val ceiSigning: Int? = null) : PhoneSignerMessage()
 
     /**
      * Phone → computer: the public certificate this phone signs with, or null when none is chosen. [token] is the
      * USB token that holds it; null is an identity card, or a phone too old to say.
      */
     class Identity(val certificate: ByteArray?, val name: String, val supportsPreview: Boolean = false,
-                   token: TokenFamily? = null) : PhoneSignerMessage() {
+                   token: TokenFamily? = null, val supportsHUB: Boolean = false) : PhoneSignerMessage() {
         val token: TokenFamily? = token.takeIf { certificate != null }
     }
 
     /** Separate from signing, with its own explicit approval for the selected certificate. */
+    class HubLogin(val id: String) : PhoneSignerMessage()
+    class HubRedirect(val id: String, val destination: String) : PhoneSignerMessage()
     class PreviewRequest(val id: String, val certificateSHA256: String) : PhoneSignerMessage()
     class PreviewChunk(val id: String, val certificateSHA256: String, val offset: Int, val total: Int,
                        val chunk: ByteArray) : PhoneSignerMessage()
@@ -245,12 +249,21 @@ sealed class PhoneSignerMessage {
         fun text(key: String, value: String) { fields[key] = MiniJson.quote(value) }
         fun bytes(key: String, value: ByteArray) = text(key, Base64.getEncoder().encodeToString(value))
         when (this) {
-            is Hello -> { text("type", "hello"); text("name", PhoneSigner.deviceName(name)); fields["version"] = version.toString() }
+            is Hello -> {
+                text("type", "hello"); text("name", PhoneSigner.deviceName(name)); fields["version"] = version.toString()
+                ceiSigning?.let { fields["ceiSigning"] = it.toString() }
+            }
             is Identity -> {
                 text("type", "identity"); text("name", PhoneSigner.deviceName(name))
                 certificate?.let { bytes("certificate", it) }
                 if (supportsPreview) fields["supportsPreview"] = "true"
+                if (supportsHUB) fields["supportsHUB"] = "true"
                 token?.let { text("token", it.id) }
+            }
+            is HubLogin -> { text("type", "hubLogin"); text("id", id) }
+            is HubRedirect -> {
+                require(destination.length <= 8192 && RomanianHub.destination(destination))
+                text("type", "hubRedirect"); text("id", id); text("destination", destination)
             }
             is PreviewRequest -> {
                 text("type", "previewRequest"); text("id", id); text("certificateSHA256", certificateSHA256)
@@ -289,7 +302,7 @@ sealed class PhoneSignerMessage {
     companion object {
         private val TEXT_FIELDS = listOf("type", "name", "certificate", "id", "batch", "origin", "certificateSHA256",
             "digestInfo", "stage", "signature", "code", "nonce", "chunk", "token")
-        private val NUMBER_FIELDS = listOf("version", "index", "attemptsLeft", "offset", "total")
+        private val NUMBER_FIELDS = listOf("version", "ceiSigning", "index", "attemptsLeft", "offset", "total")
 
         fun decode(data: ByteArray): PhoneSignerMessage {
             if (data.size > PhoneSigner.MAX_MESSAGE_BYTES) throw PhoneSignerMessageException("Message too large")
@@ -335,10 +348,20 @@ sealed class PhoneSignerMessage {
                 ?.takeIf { it.isNotEmpty() && PhoneSigner.scalarCount(it) <= PhoneSigner.MAX_NAME_LENGTH } ?: throw malformed()
 
             return when (texts["type"]) {
-                "hello" -> Hello(text("name"), numbers["version"] ?: throw malformed())
+                "hello" -> Hello(text("name"), numbers["version"] ?: throw malformed(), numbers["ceiSigning"])
                 "identity" -> Identity(texts["certificate"]?.let { bytes("certificate") }, text("name"), supportsPreview,
                     // A family this version does not know reads like none: the certificate still signs.
-                    TokenFamily.entries.firstOrNull { it.id == texts["token"] })
+                    TokenFamily.entries.firstOrNull { it.id == texts["token"] }, wire["supportsHUB"] == true)
+                "hubLogin", "hubRedirect" -> {
+                    val id = text("id")
+                    if (runCatching { java.util.UUID.fromString(id).toString() }.getOrNull() != id.lowercase()) throw malformed()
+                    if (texts["type"] == "hubLogin") HubLogin(id)
+                    else {
+                        val url = wire["destination"] as? String ?: throw malformed()
+                        if (url.length > 8192 || !RomanianHub.destination(url)) throw malformed()
+                        HubRedirect(id, url)
+                    }
+                }
                 "previewRequest", "previewChunk" -> {
                     val id = text("id")
                     val hash = text("certificateSHA256")
@@ -403,9 +426,7 @@ sealed class PhoneSignerMessage {
 }
 
 /**
- * The only inputs a phone hands to the card for a computer: a complete PKCS#1 DigestInfo for SHA-256, or for
- * SHA-1 (the portal still asks for it in XAdES, R-11). Anything else, including raw blocks that would turn the
- * signing key into a decryption oracle, is refused before the owner is asked.
+ * Complete DigestInfo envelopes on the paired link. RSA tokens and CEI have separate allow-lists.
  */
 object PhoneSignerDigestPolicy {
     private val SHA256_PREFIX = byteArrayOf(0x30, 0x31, 0x30, 0x0D, 0x06, 0x09, 0x60, 0x86.toByte(), 0x48, 0x01, 0x65, 0x03,
@@ -418,8 +439,16 @@ object PhoneSignerDigestPolicy {
         else -> null
     }
 
-    /** True when [signature] is the certificate key's PKCS#1 v1.5 signature over [digestInfo]. */
+    // Keep the RSA allow-list separate. The CEI signs only the 48-byte payload.
+    private val SHA384_PREFIX = byteArrayOf(0x30, 0x41, 0x30, 0x0D, 0x06, 0x09, 0x60, 0x86.toByte(), 0x48, 0x01, 0x65, 0x03,
+        0x04, 0x02, 0x02, 0x05, 0x00, 0x04, 0x30)
+
+    fun ceiDigest(info: ByteArray): ByteArray? =
+        if (info.size == SHA384_PREFIX.size + 48 && info.startsWith(SHA384_PREFIX))
+            info.copyOfRange(SHA384_PREFIX.size, info.size) else null
+
     fun verify(signature: ByteArray, digestInfo: ByteArray, certificateDer: ByteArray): Boolean {
+        ceiDigest(digestInfo)?.let { return md.moldsign.core.CeiSignature.verify(signature, it, certificateDer) }
         if (algorithm(digestInfo) == null) return false
         return try {
             val certificate = CertificateFactory.getInstance("X.509").generateCertificate(certificateDer.inputStream())

@@ -104,6 +104,7 @@ private struct StampPhoto: Transferable {
 /// Used by Settings and the per-document editor. Only Settings can delete the saved image.
 struct StampPicturePicker: View {
     @Binding var emblem: PDFStampEmblem
+    var romanian = false
     var inSettings = false
     @State private var choosing = false
     @State private var file: URL?
@@ -133,7 +134,7 @@ struct StampPicturePicker: View {
 
     private var pictureMenu: some View {
         Menu {
-            option(.coatOfArms, .stamp_picture_arms)
+            if !romanian { option(.coatOfArms, .stamp_picture_arms) }
             option(.none, .stamp_picture_none)
             if let saved = StampPreferences.customPicture {
                 option(saved, .stamp_picture_file)
@@ -235,7 +236,7 @@ struct StampLookOptions: View {
             SignatureReasonPicker(reason: Binding(get: { placement.reason ?? .standard }, set: { placement.reason = $0 }))
         }
         Section {
-            StampPicturePicker(emblem: $placement.emblem)
+            StampPicturePicker(emblem: $placement.emblem, romanian: placement.country == .romania)
             Toggle(L10n.text(.stamp_app_line), isOn: $placement.showsAppName).accessibilityIdentifier("stamp.appLine")
         }
     }
@@ -330,8 +331,8 @@ enum StampPreview {
         case .raster(let data): picture = "png\(data.count)-\(data.hashValue)"
         case .svg(let data): picture = "svg\(data.count)-\(data.hashValue)"
         }
-        return [placement.reason?.storedValue ?? "", picture, placement.showsAppName ? "1" : "0",
-                placement.language.rawValue, holder].joined(separator: "|")
+        return [placement.reason?.storedValue ?? "", picture, String(placement.handwritingPreviewKey ?? 0), placement.showsAppName ? "1" : "0",
+                placement.language.rawValue, placement.country.rawValue, holder].joined(separator: "|")
     }
 
     /// A bitmap may cross threads; the image view is made from it on the main one.

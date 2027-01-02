@@ -10,8 +10,14 @@ extension AppModel.SigningSource {
 extension AppModel {
     func phoneDetailsAction(for card: PhoneIdentityPreview.Card) -> CardDetailsAction? {
         guard livePhoneCard == card else { return nil }
-        if phoneSigner.preview.document != nil { return .view }
-        if hasStoredIdentityPreview(certID: card.certificate.sha1Hex) { return .unlock }
+        if card.certificate.country == .romania {
+            let der = card.certificate.der
+            if romanianImages?.certificate.der == der { return .view }
+            if hasRomanianCopy(.details, der) || hasRomanianCopy(.signature, der) { return .unlock }
+        } else {
+            if phoneSigner.preview.document != nil { return .view }
+            if hasStoredIdentityPreview(certID: card.certificate.sha1Hex) { return .unlock }
+        }
         return card.supportsImport ? .importPhone : nil
     }
 }
@@ -168,8 +174,15 @@ struct PhoneSignerPanel: View {
         }
         .sheet(item: $detailsFor) { request in
             let slot = CardSlot(reader: phone.phone?.name ?? "", generation: 0, certificate: request.card.certificate)
-            IdentityDocumentSheet(card: slot, phoneCard: request.card, phoneAction: request.action)
-                .environment(model).appPreferences()
+            Group {
+                if request.card.certificate.country == .romania {
+                    RomanianImagesSheet(automaticUnlock: request.action == .unlock)
+                        .onChange(of: model.livePhoneCard, initial: true) { _, live in
+                            if live != request.card { detailsFor = nil }
+                        }
+                }
+                else { IdentityDocumentSheet(card: slot, phoneCard: request.card, phoneAction: request.action) }
+            }.environment(model).appPreferences()
         }
         .onChange(of: automaticUnlock, initial: true) { _, candidate in
             // Only a visible, idle main window may offer a local unlock. The
@@ -244,7 +257,14 @@ struct PhoneSignerPanel: View {
         } else if let certificate = phone.certificate {
             let slot = CardSlot(reader: device.name, generation: 0, certificate: certificate)
             let selected = model.livePhoneCard
-            let document = selected == nil || placement == .addCard ? nil : phone.preview.document
+            let document = selected.flatMap { card -> IdentityDocument? in
+                guard placement != .addCard else { return nil }
+                if card.certificate.country == .romania {
+                    guard model.romanianImages?.certificate.der == card.certificate.der else { return nil }
+                    return model.romanianImages?.document
+                }
+                return phone.preview.document
+            }
             let action = disclosure(selected)
             let content = IdentityCardContent(card: slot, documentExpiry: document?.expiryDate)
             IDCardFace(card: content, busy: phone.stage == .signing,

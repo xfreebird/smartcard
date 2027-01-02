@@ -204,6 +204,7 @@ struct CardSelector: View {
     @State private var replacingPINFor: CardSlot?
     @State private var removal: SavedCardRemoval?
     @State private var width: CGFloat = 288
+    @State private var showingCEI = false
     @State private var visibleReader: String?
     @State private var userIsScrolling = false
     @State private var selectionPending = false
@@ -515,6 +516,7 @@ struct CardSelector: View {
 
     private func savedFace(_ certificate: HomeCard.Certificate, width: CGFloat) -> some View {
         let status = L10n.text(.home_card_saved)
+        let cei = certificate.country == .romania && model.homeReaderPage == .saved(certificate)
         #if os(macOS)
         let id = certificate.sha1Hex, front = model.homeReaderPage == .saved(certificate)
         let known = front && IdentityDisplayPrivacy.shared.isActive && model.knownSigningCertificates.contains { $0.der == certificate.der }
@@ -524,7 +526,7 @@ struct CardSelector: View {
         let content = document.map { IdentityCardContent.mobile($0, saved: true, sample: model.demoMode) }
             ?? IdentityCardContent(certificate: certificate)
         let hasCopy = model.hasStoredIdentityPreview(certID: id)
-        let disclosure = hasCopy ? CardDetailsLabel.width(for: width) : 0
+        let disclosure = hasCopy || cei ? CardDetailsLabel.width(for: width) : 0
         #else
         let sample = MobileDemoCard(certificate, model: model)
         // Only the page in front can show what was unlocked for it.
@@ -532,12 +534,13 @@ struct CardSelector: View {
         let content = document.map { IdentityCardContent.mobile($0, saved: true, sample: sample != nil) }
             ?? IdentityCardContent(certificate: certificate)
         let illustration = sample?.illustration
-        let portrait = illustration == nil ? document?.portrait : nil
-        let disclosure = model.homeReaderPage?.certificate == certificate && homeDetails != nil
+        let portrait = illustration == nil ? (model.romanianPortrait(for: certificate.der) ?? document?.portrait) : nil
+        let disclosure = cei ? width * 0.27 : model.homeReaderPage?.certificate == certificate && homeDetails != nil
             ? homeDetails?.width ?? width * 0.35 : 0
         #endif
         #if os(macOS)
-        let face = IDCardFace(card: content, disclosureWidth: disclosure, savedStatus: status, portrait: document?.portrait)
+        let face = IDCardFace(card: content, disclosureWidth: disclosure, savedStatus: status,
+                              portrait: model.romanianPortrait(for: certificate.der) ?? document?.portrait)
             .privacySensitive(document != nil)
         #else
         let face = IDCardFace(card: content, disclosureWidth: disclosure, savedStatus: status,
@@ -550,10 +553,11 @@ struct CardSelector: View {
             .accessibilityLabel(content.accessibilityLabel + ", " + status)
             .accessibilityAddTraits(model.homeReaderPage == .saved(certificate) ? .isSelected : [])
             #if os(iOS)
-            .overlay { if disclosure > 0 { homeDetails?.onCard } }
+            .overlay { if cei { ceiBadge(certificate, width: width) } else if disclosure > 0 { homeDetails?.onCard } }
             #else
             .overlay(alignment: .bottomTrailing) {
-                if hasCopy {
+                if cei { ceiBadge(certificate, width: width) }
+                else if hasCopy {
                     Button {
                         savedCopy = model.registeredCards.first { $0.id == certificate.sha1Hex }
                         unlockedHere = savedCopy?.id
@@ -565,6 +569,24 @@ struct CardSelector: View {
                 }
             }
             #endif
+    }
+
+    @ViewBuilder private func ceiBadge(_ certificate: HomeCard.Certificate, width: CGFloat) -> some View {
+        let visible = model.romanianImages?.certificate.der == certificate.der
+        let saved = model.hasRomanianCopy(.details, certificate.der) || model.hasRomanianCopy(.signature, certificate.der)
+        #if os(macOS)
+        let action = CardDetailsAction(visible: visible, savedCopy: saved, savedAccess: false)
+        Button { showingCEI = true } label: { CardDetailsLabel(action: action, cardWidth: width) }
+            .buttonStyle(.plain).accessibilityLabel(L10n.text(action.title))
+            .padding(.trailing, width * 0.045).padding(.bottom, max(0, width / IDCardFace.ratio * 0.132 - 17))
+            .sheet(isPresented: $showingCEI) { RomanianImagesSheet(automaticUnlock: true) }
+        #else
+        MobileIdentityDisclosure(action: visible ? .view : saved ? .unlock : .scan,
+                                 enabled: model.canChangeSigningMethod, width: .constant(width * 0.27)) {
+            showingCEI = true
+        }.onCard
+            .sheet(isPresented: $showingCEI) { RomanianImagesSheet(automaticUnlock: true) }
+        #endif
     }
 
     @ViewBuilder private func cardFace(_ card: CardSlot, width: CGFloat? = nil) -> some View {
@@ -618,6 +640,7 @@ struct CardSelector: View {
 
     private func identityFace(_ card: CardSlot, cardWidth: CGFloat) -> some View {
         let cardHeight = cardWidth / IDCardFace.ratio
+        let cei = card.certificate?.country == .romania && card == model.selectedCard
         #if os(macOS)
         let wraps = size == .compact
         let document = model.identityDocument(for: card)
@@ -638,8 +661,9 @@ struct CardSelector: View {
         let portrait = illustration == nil ? document?.portrait : nil
         #endif
         return IDCardFace(card: content, busy: model.currentStep != nil && card.reader == model.selectedCard?.reader,
-                          disclosureWidth: actionWidth, inUse: model.displayedCards.count > 1 && card.reader == model.selectedCard?.reader,
-                          wrappingWidth: wraps ? cardWidth : nil, portrait: portrait, illustration: illustration)
+                          disclosureWidth: cei ? cardWidth * 0.28 : actionWidth, inUse: model.displayedCards.count > 1 && card.reader == model.selectedCard?.reader,
+                          wrappingWidth: wraps ? cardWidth : nil,
+                          portrait: model.romanianPortrait(for: card.certificate?.der) ?? portrait, illustration: illustration)
             .frame(width: cardWidth, height: wraps ? nil : cardHeight)
             .accessibilityElement(children: .ignore)
             .accessibilityLabel(content.accessibilityLabel)
@@ -648,11 +672,13 @@ struct CardSelector: View {
             #if os(iOS)
             .privacySensitive(document != nil)
             .overlay {
-                if showAction { homeDetails?.onCard }
+                if cei, let cert = card.certificate { ceiBadge(cert, width: cardWidth) }
+                else if showAction { homeDetails?.onCard }
             }
             #elseif os(macOS)
             .overlay(alignment: .bottomTrailing) {
-                if showAction, let id = card.certificate?.sha1Hex {
+                if cei, let cert = card.certificate { ceiBadge(cert, width: cardWidth) }
+                else if showAction, let id = card.certificate?.sha1Hex {
                     let action = CardDetailsAction(visible: document != nil,
                                                    savedCopy: model.hasStoredIdentityPreview(certID: id),
                                                    savedAccess: model.hasStoredIdentityAccess(certID: id))

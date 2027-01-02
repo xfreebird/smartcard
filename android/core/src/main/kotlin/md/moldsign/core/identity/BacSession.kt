@@ -165,14 +165,27 @@ internal class BacSession private constructor(
 
     enum class File(val id: Int, val tag: Int, val limit: Int) {
         SOD(29, 0x77, 65536), DG1(1, 0x61, 128), DG2(2, 0x75, IdentityDocument.PORTRAIT_LIMIT), DG11(11, 0x6B, 16384),
+        DG7(7, 0x67, IdentityDocument.PORTRAIT_LIMIT),
     }
 
-    fun file(file: File): ByteArray = documentStep(TravelDocumentFailure.INVALID_RESPONSE) {
-        val selection = send(0xA4, 0x020C, bytesOf(1, file.id))
+    fun file(file: File): ByteArray = requireNotNull(ChipFiles.readFile(file, ::send))
+
+    internal fun readBinary(offset: Int, count: Int): ByteArray = ChipFiles.readBinary(offset, count, ::send)
+}
+
+internal typealias ChipCommand = (Int, Int, ByteArray, Int?) -> ApduResponse
+
+internal object ChipFiles {
+    private fun send(command: ChipCommand, ins: Int, parameters: Int, data: ByteArray = ByteArray(0), le: Int? = null) =
+        command(ins, parameters, data, le)
+
+    fun readFile(file: BacSession.File, command: ChipCommand): ByteArray? = documentStep(TravelDocumentFailure.INVALID_RESPONSE) {
+        val selection = send(command, 0xA4, 0x020C, bytesOf(1, file.id))
         require(selection.data.isEmpty())
+        if (file == BacSession.File.DG7 && selection.sw == 0x6A82) return@documentStep null
         if (!selection.isOk) throw TravelDocumentException(TravelDocumentFailure.FILE_UNAVAILABLE)
-        var prefix = readBinary(0, 4)
-        if (prefix.u8(1) == 0x83) prefix += readBinary(4, 1)
+        var prefix = readBinary(0, 4, command)
+        if (prefix.u8(1) == 0x83) prefix += readBinary(4, 1, command)
         val total = documentStep(TravelDocumentFailure.INVALID_DOCUMENT) {
             val reader = ChipReader(prefix)
             require(reader.tag() == file.tag)
@@ -184,7 +197,7 @@ internal class BacSession private constructor(
         val bytes = prefix.copyOf(total)
         var offset = prefix.size
         while (offset < total) {
-            val chunk = readBinary(offset, minOf(216, total - offset))
+            val chunk = readBinary(offset, minOf(216, total - offset), command)
             chunk.copyInto(bytes, offset)
             offset += chunk.size
         }
@@ -192,13 +205,13 @@ internal class BacSession private constructor(
     }
 
     /** B0 accepts 15 offset bits. Larger offsets use B1 with DO54 and DO53 (§3.6.6). */
-    internal fun readBinary(offset: Int, count: Int): ByteArray {
-        require(offset in 0 until File.DG2.limit && count in 1..216)
+    fun readBinary(offset: Int, count: Int, command: ChipCommand): ByteArray {
+        require(offset in 0 until BacSession.File.DG2.limit && count in 1..216)
         val odd = offset >= 0x8000
-        val response = if (!odd) send(0xB0, offset, le = count) else {
+        val response = if (!odd) send(command, 0xB0, offset, le = count) else {
             val bytes = if (offset < 65536) bytesOf(offset ushr 8, offset)
                 else bytesOf(offset ushr 16, offset ushr 8, offset)
-            send(0xB1, 0, Der.tlv(0x54, bytes), count + if (count < 128) 2 else 3)
+            send(command, 0xB1, 0, Der.tlv(0x54, bytes), count + if (count < 128) 2 else 3)
         }
         require(response.isOk)
         val part = if (odd) ChipReader(response.data).only(0x53) else response.data

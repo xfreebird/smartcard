@@ -86,8 +86,10 @@ class StampPreferences(context: Context) {
 
     /** A stamp without a reason of its own (a website's request) leaves the remembered reason alone. */
     fun remember(placement: PdfStampPlacement) {
+        if (placement.isHandwritten) return
         placement.reason?.let { reason = it }
-        emblem = placement.emblem
+        // A Romanian card's stamp never shows the coat of arms: "no picture" there is not a choice to remember.
+        if (!(placement.romanian && placement.emblem == PdfStampEmblem.None)) emblem = placement.emblem
         showsAppName = placement.showsAppName
     }
 

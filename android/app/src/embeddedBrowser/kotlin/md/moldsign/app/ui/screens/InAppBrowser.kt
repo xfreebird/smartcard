@@ -82,6 +82,8 @@ internal fun InAppBrowser(
         val own = android.os.LocaleList.getDefault().takeIf { !it.isEmpty }?.get(0)?.language
         if (own == language) emptyMap() else mapOf("Accept-Language" to language)
     }
+    var hubPage by remember { mutableStateOf<String?>(null) }
+    var hubAttempt by remember { mutableStateOf<Any?>(null) }
     var address by rememberSaveable { mutableStateOf(initialUrl) }
     var title by remember { mutableStateOf<String?>(null) }
     var lastNavigation by remember { mutableIntStateOf(navigationRevision) }
@@ -215,6 +217,8 @@ internal fun InAppBrowser(
                 }
                 override fun onPageStarted(view: WebView, url: String, favicon: android.graphics.Bitmap?) {
                     if (uploadView[0] !== view) return
+                    hubAttempt = null
+                    hubPage = null
                     loginPolicy.started(url)
                     pageGeneration[0]++
                     desktopLogin = needsDesktopLogin(url)
@@ -236,6 +240,7 @@ internal fun InAppBrowser(
                 }
                 override fun onPageFinished(view: WebView, url: String) {
                     if (uploadView[0] !== view) return
+                    hubPage = url.takeIf { !loadFailed && it == view.url && md.moldsign.core.RomanianHub.offers(it) }
                     val step = loginPolicy.finished(url)
                     follow(view, step)
                     // A page that is being asked for again gets its language when the new one has loaded.
@@ -365,6 +370,23 @@ internal fun InAppBrowser(
         if (host != null) Surface(color = MaterialTheme.colorScheme.surfaceContainerLow, modifier = Modifier.fillMaxWidth()) {
             Text(host, Modifier.padding(horizontal = 16.dp, vertical = 5.dp), style = MaterialTheme.typography.labelLarge,
                 maxLines = 1, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis)
+        }
+        val hub = hubPage
+        val readers = status.wallet.cards.filter { it.isReady && it.certificate?.isRomanianCEI == true }
+        if (hub != null && !loadFailed && (vm.nfcAvailable || readers.isNotEmpty())) {
+            Button(onClick = { hubAttempt = Any() }, modifier = Modifier.align(androidx.compose.ui.Alignment.CenterHorizontally)) {
+                Text(stringResource(R.string.hub_cei_login))
+            }
+            val attempt = hubAttempt
+            if (attempt != null) key(attempt) {
+                HubLoginDialog(vm, onDismiss = { hubAttempt = null }) { destination ->
+                    if (hubAttempt === attempt && hubPage == hub && webView.url == hub && uploadView[0] === webView &&
+                        md.moldsign.core.RomanianHub.destination(destination)) {
+                        hubAttempt = null
+                        webView.loadUrl(destination, languageHeaders)
+                    }
+                }
+            }
         }
         if (desktopLogin) Text(stringResource(R.string.browser_login_desktop), style = MaterialTheme.typography.labelSmall)
         if (loadFailed) Text(stringResource(R.string.browser_load_error), color = MaterialTheme.colorScheme.error,

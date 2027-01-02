@@ -1,7 +1,7 @@
-#if canImport(Security)
 import Foundation
-import Security
 @testable import MoldSignKit
+#if canImport(Security)
+import Security
 
 /// RSA key + self-signed certificate standing in for the card's signing identity, so tests can produce
 /// signatures the Validator genuinely verifies (the real card's key never leaves the chip).
@@ -52,6 +52,15 @@ final class TestIdentity {
         SecKeyCreateSignature(privateKey, .rsaSignatureDigestPKCS1v15Raw, digestInfo as CFData, nil)! as Data
     }
 }
+
+#else
+/// Linux only exercises discovery of the Moldovan card here. Use a public MD certificate
+/// for its file contents. The simulator refuses all private-key operations on this platform.
+final class TestIdentity {
+    static let shared = TestIdentity()
+    let certDER = ChainCerts.mdQSign
+}
+#endif
 
 /// Card state that survives reconnects, like the chip: the PIN objects with their retry counters, what happened.
 ///
@@ -351,6 +360,7 @@ final class SimulatedCosmoXCard: CardTransport {
         case 0x22:
             decryptionSelected = p1 == 0x41 && p2 == 0xB8 && body == Data([0x80,0x01,0x1a,0x84,0x01,0x82])
             return (Data(), 0x9000)
+        #if canImport(Security)
         case 0x2a:
             decryptAttempts += 1
             guard verified, decryptionSelected, p1 == 0x80, p2 == 0x86, body.count == 257, body.first == 0x81,
@@ -360,6 +370,7 @@ final class SimulatedCosmoXCard: CardTransport {
             guard verified else { return (Data(), 0x6982) }
             state.recordSignature(body)
             return (identity.sign(digestInfo: body), 0x9000)
+        #endif
         default:
             return (Data(), 0x6D00)
         }
@@ -390,4 +401,3 @@ final class SimulatedCosmoXCard: CardTransport {
 
     private func sw(_ value: UInt16) -> Data { Data([UInt8(value >> 8), UInt8(value & 0xFF)]) }
 }
-#endif

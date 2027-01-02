@@ -9,14 +9,25 @@ import java.util.UUID
 enum class XadesDigest(val digestUri: String, val signatureUri: String) {
     SHA256("http://www.w3.org/2001/04/xmlenc#sha256", "http://www.w3.org/2001/04/xmldsig-more#rsa-sha256"),
     SHA1("http://www.w3.org/2000/09/xmldsig#sha1", "http://www.w3.org/2000/09/xmldsig#rsa-sha1"),
+
+    /** ECDSA P-384 over SHA-384: the Romanian CEI. Chosen by the card's key, never by a request. */
+    SHA384("http://www.w3.org/2001/04/xmldsig-more#sha384", "http://www.w3.org/2001/04/xmldsig-more#ecdsa-sha384"),
     ;
 
-    fun hash(data: ByteArray): ByteArray = if (this == SHA1) Sha.sha1(data) else Sha.sha256(data)
+    fun hash(data: ByteArray): ByteArray = when (this) {
+        SHA256 -> Sha.sha256(data)
+        SHA1 -> Sha.sha1(data)
+        SHA384 -> java.security.MessageDigest.getInstance("SHA-384").digest(data)
+    }
 
-    /** DigestInfo over hash(data): the input of the card's INTERNAL AUTHENTICATE (the card pads). */
+    /**
+     * What the card signs for [data]: a DigestInfo over hash(data) for the RSA cards (the card pads), the digest
+     * itself for ECDSA.
+     */
     fun digestInfo(data: ByteArray): ByteArray = when (this) {
         SHA256 -> DigestInfo.sha256(data)
         SHA1 -> SHA1_PREFIX + Sha.sha1(data)
+        SHA384 -> hash(data)
     }
 
     companion object {

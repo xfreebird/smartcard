@@ -70,6 +70,7 @@ class PhoneSignerPhoneSessionTest {
         val computer = PhoneSignerPeer(computerIdentity.publicPoint, "Birou", pairedAt = 1)
 
         var cardCertificate: ByteArray? = certificate
+        var hub: (suspend (PhoneSignerPeer) -> String)? = null
         var preview: (suspend (ByteArray, PhoneSignerPeer) -> ByteArray)? = null
         var token: TokenFamily? = null
         var signer: suspend (PhoneSignerSignRequest, PhoneSignerPeer, (PhoneSignerStage) -> Unit) -> ByteArray =
@@ -90,7 +91,7 @@ class PhoneSignerPhoneSessionTest {
                 pairingCode = { peer, left -> asked += peer.name to left; codes(peer, left) },
                 paired = { stored += it },
                 connected = { connections += it?.name },
-                identityChanges = cardChanges, sharePreview = preview)
+                identityChanges = cardChanges, sharePreview = preview, hubLogin = hub)
             // In the background scope: a test may end with the link still open.
             serving = scope.backgroundScope.async {
                 try {
@@ -136,6 +137,24 @@ class PhoneSignerPhoneSessionTest {
     }
 
     private fun scene(block: suspend Scene.(TestScope) -> Unit) = runTest { Scene(this).block(this) }
+
+    @Test
+    fun hubLoginUsesOnlyThePairedNameAndAnOfficialDestination() = scene {
+        cardCertificate = null
+        val id = java.util.UUID.randomUUID().toString()
+        var url = "https://example.org/"
+        hub = { peer -> assertEquals("Birou", peer.name); url }
+        signer = { _, _, _ -> error("HUB never signs a document") }
+        serve()
+        assertTrue(connect().supportsHUB)
+        send(PhoneSignerMessage.HubLogin(id))
+        assertEquals(PhoneSignerFailureCode.InvalidRequest, (next() as PhoneSignerMessage.Failure).failure.code)
+        url = "https://hub.mai.gov.ro/return"
+        send(PhoneSignerMessage.HubLogin(id))
+        val answer = next() as PhoneSignerMessage.HubRedirect
+        assertEquals(id, answer.id)
+        assertEquals(url, answer.destination)
+    }
 
     @Test
     fun previewIsAnIndependentApprovedTransferForThePairedComputer() = scene {

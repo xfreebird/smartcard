@@ -46,6 +46,12 @@ public enum CardErrorKind
     TokenPinOutcomeUnknown,
     /// <summary>The installed provider reports low attempts; this request must not dispatch a PIN.</summary>
     TokenPinAttemptsLow,
+    /// <summary>
+    /// A Romanian identity card in a reader refused, by status word, a step that every read of its photo and
+    /// handwritten signature starts with: this card does not give them through the reader. No PIN was sent and
+    /// the number printed on the card was not refused. UI: <c>ro_images_nfc_only</c> (read them with a phone).
+    /// </summary>
+    ContactlessOnly,
 }
 
 /// <summary>Every failure surfaced by the card stack and the signing facade.</summary>

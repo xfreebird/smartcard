@@ -21,7 +21,21 @@ public interface IDocumentSigner
                 expectedCertificateSha1: certificateSha1, reason: reason);
 }
 
-public sealed record SigningDocumentJob(string Path, SignatureFormat Format, PdfStampPlacement? Stamp = null);
+public sealed record SigningDocumentJob(string Path, SignatureFormat Format, PdfStampPlacement? Stamp = null)
+{
+    /// <summary>
+    /// This document as the card that signs takes it (spec/country-profiles.md, "One flow, adjusted by the card"):
+    /// XAdES with time and with validation data become plain XAdES for a Romanian identity card, and a stamp made
+    /// of a card's handwritten signature is left out for every card but the one it was read from.
+    /// </summary>
+    public SigningDocumentJob For(CertificateSummary signer)
+    {
+        ArgumentNullException.ThrowIfNull(signer);
+        var ownInk = Stamp is not { IsHandwritten: true } ink || signer.IsRomanianCEI &&
+            ink.HandwritingCertificate.AsSpan().SequenceEqual(System.Security.Cryptography.SHA256.HashData(signer.Der));
+        return this with { Format = SignatureFormats.ForCard(Format, signer.IsRomanianCEI), Stamp = ownInk ? Stamp : null };
+    }
+}
 public sealed record DocumentBatchResult(IReadOnlyList<SignResult> Completed, Exception? Error);
 public sealed class DocumentBatchBusyException() : InvalidOperationException("A document batch is already running.");
 
@@ -43,11 +57,16 @@ public sealed class DocumentBatchSigner(IDocumentSigner signer)
         try
         {
             if (snapshot.Length == 0) return new DocumentBatchResult([], null);
+            // Each format by the name of what the card makes of it: a Romanian identity card's PDF has no timestamp.
+            BatchConsentDocument[] Documents(bool romanian) =>
+                [.. snapshot.Select(job => new BatchConsentDocument(job.Path, SignatureFormats.Label(job.Format, romanian)))];
             using var consent = new BatchConsentSession(certificateSha1, "Tu",
-                snapshot.Select(job => new BatchConsentDocument(job.Path, SignatureFormats.Label(job.Format))).ToArray(), authorize);
+                Documents(selectedCertificate?.IsRomanianCEI == true), authorize);
             // Every document must still belong to the selection, including later uses of a batch PIN.
             ConsentResult Authorize(ConsentRequest request)
             {
+                // A caller that did not say which card signs learns it here, before anything was approved.
+                if (selectedCertificate is null && request.Certificate.IsRomanianCEI) consent.NameFormats(Documents(true));
                 selectedCertificate ??= request.Certificate;
                 selectedCertificate.EnsureSameCard(request.Certificate);
                 return consent.Request(request);

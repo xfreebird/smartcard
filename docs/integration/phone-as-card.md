@@ -14,6 +14,11 @@ builds the document, the phone signs one digest. **The PIN exists only on the ph
 The Bluetooth advertisement is the same for every phone and names nobody. System Bluetooth pairing is not used. Our own encryption runs above
 the link, so the radio is only a pipe for records.
 
+For a Romanian CEI, update both apps. Select the card on the phone and choose **Phone** on the computer.
+The phone asks for the signing PIN and, for NFC, the CAN if needed. The desktop builds a PDF or plain
+XAdES without a timestamp. MCP can request a PDF through the desktop review. The MoldSign bridge
+continues to exclude CEI. [Protocol and compatibility](../../spec/phone-signer.md#romanian-cei-document-signing)
+
 ## Pairing
 
 ```mermaid
@@ -80,7 +85,7 @@ sequenceDiagram
     P->>P: Verify it against the certificate
     P->>C: signature and certificate
     C->>C: Same certificate and valid signature?
-    Note over C: Then timestamp and save the file
+    Note over C: Timestamp if required and save the file
 ```
 
 One approval and one PIN entry cover a batch. Each request still needs the card once. The phone forgets the batch after any failure, after

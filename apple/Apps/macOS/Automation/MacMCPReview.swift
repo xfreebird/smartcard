@@ -9,10 +9,10 @@ final class MacMCPReview: NSWindow, NSWindowDelegate {
     private var decision: CheckedContinuation<MacAgentDecision, Never>?
 
     convenience init(document: PDFDocument, filename: String, client: String, holder: String,
-                     documentHash: String, certificateHash: String, phone: String?,
+                     documentHash: String, certificateHash: String, country: CardCountry = .moldova, phone: String?,
                      stampedPDF: (data: Data, initial: PDFStampPlacement)? = nil) {
         self.init(reviewTitle: L10n.text(.automation_mcp_review_title), wide: stampedPDF != nil)
-        let identity = MCPReviewIdentity(client: client, holder: holder, certificateHash: certificateHash, phone: phone)
+        let identity = MCPReviewIdentity(client: client, holder: holder, certificateHash: certificateHash, phone: phone, country: country)
         showReview(MCPDocumentReview(document: document, filename: filename, documentHash: documentHash,
                                      identity: identity, stampedPDF: stampedPDF) { [weak self] result in
             self?.finish(result)
@@ -20,9 +20,9 @@ final class MacMCPReview: NSWindow, NSWindowDelegate {
     }
 
     convenience init(documents: [MacMCPDocument], client: String, holder: String,
-                     certificateHash: String, phone: String?) {
+                     certificateHash: String, country: CardCountry = .moldova, phone: String?) {
         self.init(reviewTitle: L10n.text(.automation_mcp_batch_title, documents.count), wide: true)
-        let identity = MCPReviewIdentity(client: client, holder: holder, certificateHash: certificateHash, phone: phone)
+        let identity = MCPReviewIdentity(client: client, holder: holder, certificateHash: certificateHash, phone: phone, country: country)
         showReview(MCPBatchReview(documents: documents, identity: identity) { [weak self] result in
             self?.finish(result)
         })
@@ -84,6 +84,7 @@ struct MCPReviewIdentity {
     let holder: String
     let certificateHash: String
     let phone: String?
+    let country: CardCountry
 }
 
 struct MCPReviewHeader<Navigation: View>: View {
@@ -152,6 +153,9 @@ struct MCPReviewFooter: View {
             VStack(alignment: .leading, spacing: 5) {
                 Label(L10n.text(.automation_mcp_sign_as, identity.holder), systemImage: "signature")
                     .fontWeight(.semibold).lineLimit(2).help(identity.holder)
+                if identity.country == .romania {
+                    Text(L10n.text(.format_pdf_baseline)).font(.callout.weight(.medium))
+                }
                 Text(L10n.text(count > 1 ? .automation_mcp_batch_review : .automation_mcp_review)).foregroundStyle(.secondary)
                 if let phone = identity.phone {
                     Text(L10n.text(.automation_approve_phone, phone)).foregroundStyle(.secondary)
@@ -189,7 +193,7 @@ private struct MCPDocumentReview: View {
             Divider()
             if let stampedPDF {
                 PDFStampEditor(reviewData: stampedPDF.data, filename: filename, initial: stampedPDF.initial,
-                               holder: identity.holder) { ready, selection in
+                               holder: identity.holder, country: identity.country) { ready, selection in
                     stamp = selection
                     editorReady = ready && (selection == nil || selection?.documentSHA256 == documentHash)
                 }

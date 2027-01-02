@@ -59,6 +59,11 @@ public sealed record CertificateSummary
 
     /// <summary>Source of this live identity. Never infer the PIN policy from the certificate's issuer.</summary>
     public bool IsEPass2003 { get; init; }
+    /// <summary>
+    /// A Romanian identity card (CEI). The card says so when it is read; a certificate restored from storage has it
+    /// from its key (P-384), as spec/country-profiles.md has it. Nobody chooses it.
+    /// </summary>
+    public bool IsRomanianCEI { get; init; }
     public bool IsIDPrime { get; init; }
     public bool IsSafeNetClient { get; init; }
     public bool IsCryptoMateClient { get; init; }
@@ -75,7 +80,8 @@ public sealed record CertificateSummary
     /// <summary>Ensure a selected identity still refers to the same certificate and PIN policy.</summary>
     public void EnsureSameCard(CertificateSummary actual)
     {
-        if (IsEPass2003 != actual.IsEPass2003 || IsIDPrime != actual.IsIDPrime || IsSafeNetClient != actual.IsSafeNetClient ||
+        if (IsRomanianCEI != actual.IsRomanianCEI || IsEPass2003 != actual.IsEPass2003 ||
+            IsIDPrime != actual.IsIDPrime || IsSafeNetClient != actual.IsSafeNetClient ||
             IsCryptoMateClient != actual.IsCryptoMateClient ||
             UsesSignaturePin != actual.UsesSignaturePin || !CryptographicOperations.FixedTimeEquals(Der, actual.Der))
             throw new CardException(CardErrorKind.CardChanged, "The selected signing card changed.");
@@ -110,6 +116,7 @@ public sealed record CertificateSummary
         using var cert = X509CertificateLoader.LoadCertificate(der);
         return new CertificateSummary
         {
+            IsRomanianCEI = RomanianCEIProfile.Issued(cert),
             Organization = CertificateOrganization.Read(cert.SubjectName),
             CommonName = cert.GetNameInfo(X509NameType.SimpleName, forIssuer: false),
             IssuerName = cert.GetNameInfo(X509NameType.SimpleName, forIssuer: true),
@@ -207,8 +214,26 @@ public static class SignatureFormats
     /// <summary>PDF: PAdES-T, XAdES-BES, XAdES-T, XAdES-C. Anything else: the three XAdES levels.</summary>
     public static IReadOnlyList<SignatureFormat> Allowed(string path) => IsPdf(path) ? s_pdf : s_other;
 
+    /// <summary>
+    /// The same for the card that signs. A Romanian identity card has the PDF signature and plain XAdES: the
+    /// timestamp service and the revocation lists behind the other two are the Moldovan authorities'
+    /// (spec/country-profiles.md, "No timestamp").
+    /// </summary>
+    public static IReadOnlyList<SignatureFormat> Allowed(string path, bool romanian) =>
+        romanian ? [.. Allowed(path).Where(format => !NeedsTimestamp(format))] : Allowed(path);
+
+    /// <summary>What a card of this country cannot sign becomes the nearest thing it can, before signing.</summary>
+    public static SignatureFormat ForCard(SignatureFormat format, bool romanian) =>
+        romanian && NeedsTimestamp(format) ? SignatureFormat.XadesBes : format;
+
+    /// <summary>XAdES with time and with validation data: the forms a Romanian identity card does not make.</summary>
+    private static bool NeedsTimestamp(SignatureFormat format) => format is SignatureFormat.XadesT or SignatureFormat.XadesC;
+
     /// <summary>PDF → PAdES-T (what msign.gov.md expects), everything else → XAdES-T.</summary>
     public static SignatureFormat Default(string path) => IsPdf(path) ? SignatureFormat.PadesT : SignatureFormat.XadesT;
+
+    /// <summary>The same for the card that signs: a Romanian identity card's other files get plain XAdES.</summary>
+    public static SignatureFormat Default(string path, bool romanian) => ForCard(Default(path), romanian);
 
     public static string Label(SignatureFormat format) => format switch
     {
@@ -217,6 +242,13 @@ public static class SignatureFormats
         SignatureFormat.XadesT => "XAdES-T",
         _ => "XAdES-C",
     };
+
+    /// <summary>
+    /// The name of what the card that signs makes of a format. A Romanian identity card's PDF signature carries no
+    /// timestamp, and is named as the validator names it: nobody is told of a timestamp that is not there.
+    /// </summary>
+    public static string Label(SignatureFormat format, bool romanian) =>
+        romanian && format == SignatureFormat.PadesT ? "PAdES-B-B" : Label(format);
 
     /// <summary>The XAdES level, or null for PAdES-T.</summary>
     public static XadesFormat? ToXades(SignatureFormat format) => format switch

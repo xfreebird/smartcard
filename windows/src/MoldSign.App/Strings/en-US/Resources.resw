@@ -711,6 +711,8 @@ eSemnBun</value></data>
   <data name="identity_chip" xml:space="preserve"><value>Chip read successfully</value></data>
   <data name="identity_name" xml:space="preserve"><value>Full name</value></data>
   <data name="identity_personal" xml:space="preserve"><value>Personal number (IDNP)</value></data>
+  <data name="ro_cnp" xml:space="preserve"><value>Personal number (CNP)</value></data>
+  <data name="ro_both_saved" xml:space="preserve"><value>Photo, details and signature saved</value></data>
   <data name="identity_nationality" xml:space="preserve"><value>Nationality</value></data>
   <data name="identity_state" xml:space="preserve"><value>Issuing country</value></data>
   <data name="identity_sex" xml:space="preserve"><value>Sex</value></data>
@@ -931,4 +933,40 @@ eSemnBun</value></data>
   <data name="results_documents" xml:space="preserve"><value>View in Documents</value></data>
   <data name="phone_windows7_note" xml:space="preserve"><value>On Windows 7, ordinary Bluetooth adapters cannot connect the phone. You need a BLED112, or an adapter with a Broadcom chip and Broadcom’s Bluetooth LE software. This option is experimental: a card reader or USB token is simpler.</value></data>
   <data name="phone_windows8_note" xml:space="preserve"><value>On Windows 8 and 8.1, first pair the phone in the Windows Bluetooth settings. The adapter must support Bluetooth Low Energy (4.0 or later). If the phone does not appear, use a card reader or USB token.</value></data>
+  <data name="ro_signing_pin" xml:space="preserve"><value>Signing PIN</value></data>
+  <data name="ro_pin_hint" xml:space="preserve"><value>Use the signing PIN (6–12 characters), which differs from the authentication PIN.</value></data>
+  <data name="ro_images_hint" xml:space="preserve"><value>Enter or scan the CAN on the front of your CEI to read the photo and signature. No PIN is needed.</value></data>
+  <data name="ro_handwriting" xml:space="preserve"><value>Handwritten signature</value></data>
+  <data name="ro_save_ink" xml:space="preserve"><value>Save to Custom images</value></data>
+  <data name="ro_ink_saved" xml:space="preserve"><value>Signature saved</value></data>
+  <data name="ro_delete_ink" xml:space="preserve"><value>Delete saved signature</value></data>
+  <data name="ro_saved_error" xml:space="preserve"><value>Could not access the saved copy.</value></data>
+  <data name="ro_use_handwriting" xml:space="preserve"><value>Custom images · Handwritten signature</value></data>
+  <data name="ro_no_handwriting" xml:space="preserve"><value>The CEI has no signature image.</value></data>
+  <data name="ro_images_failed" xml:space="preserve"><value>Could not read or verify the images. Check the CEI and CAN.</value></data>
+  <data name="ro_can" xml:space="preserve"><value>CAN (6 digits)</value></data>
+  <data name="ro_scan_failed" xml:space="preserve"><value>Couldn’t read the CAN. Try a clearer photo or enter the six digits.</value></data>
+  <data name="ro_delete_photo" xml:space="preserve"><value>Delete saved details</value></data>
+  <data name="ro_read_images" xml:space="preserve"><value>Read CEI</value></data>
+  <data name="ro_images_title" xml:space="preserve"><value>CEI images</value></data>
+  <data name="ro_private" xml:space="preserve"><value>The signature stays in Custom images until you remove the card or close the app. Save it to keep a protected copy.</value></data>
+  <data name="ro_photo_saved" xml:space="preserve"><value>Details saved on this device</value></data>
+  <data name="ro_save_photo" xml:space="preserve"><value>Save photo and details</value></data>
+  <data name="ro_can_compare" xml:space="preserve"><value>Compare the digits with your card.</value></data>
+  <data name="ro_can_scan" xml:space="preserve"><value>Scan CAN</value></data>
+  <data name="ro_custom" xml:space="preserve"><value>Custom images</value></data>
+  <data name="ro_manage" xml:space="preserve"><value>Manage saved copies</value></data>
+  <data name="ro_unlock" xml:space="preserve"><value>Unlock details</value></data>
+  <data name="ro_can_hint" xml:space="preserve"><value>On the front of your CEI, at the bottom right below the expiry date.</value></data>
+  <data name="ro_images_nfc_only" xml:space="preserve"><value>This card did not give its photo and handwritten signature through the reader. Read them with eSemnBun on a phone, over NFC.</value></data>
+  <data name="hub_cei_login" xml:space="preserve"><value>Sign in to HUB with CEI</value></data>
+  <data name="hub_identify" xml:space="preserve"><value>Read certificate</value></data>
+  <data name="hub_nfc_hint" xml:space="preserve"><value>Hold your card to the phone to check your identity. After entering your authentication PIN, hold the same card to the phone again.</value></data>
+  <data name="hub_reader_hint" xml:space="preserve"><value>Insert your CEI into the USB reader connected to your device.</value></data>
+  <data name="hub_pin" xml:space="preserve"><value>Authentication PIN (4–12 digits)</value></data>
+  <data name="hub_pin_hint" xml:space="preserve"><value>HUB will receive your authentication certificate. Use your CEI authentication PIN, not the signing PIN.</value></data>
+  <data name="hub_certificate_failed" xml:space="preserve"><value>Could not verify the authentication certificate. Check the CAN for NFC or the card in the USB reader.</value></data>
+  <data name="hub_failed" xml:space="preserve"><value>HUB sign-in did not finish. Check your card connection and internet access.</value></data>
+  <data name="hub_pin_blocked" xml:space="preserve"><value>Your authentication PIN is blocked. Contact a Romanian population registry office to reactivate it.</value></data>
+  <data name="ro_phone_images" xml:space="preserve"><value>Ask the phone to read CEI details, photo and handwritten signature. Approve on the phone.</value></data>
 </root>

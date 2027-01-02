@@ -161,7 +161,7 @@ public sealed partial class CardPage : Page
     private void OnChangeSavedPinClick(object sender, RoutedEventArgs e)
     {
         if (UsePhone || State.Certificate is not { IsUsbToken: false } certificate) return;
-        TokenActionRequested?.Invoke(owner => SavedPinDialog.ChangeAsync(owner, certificate.Sha1, certificate.CommonName));
+        TokenActionRequested?.Invoke(owner => SavedPinDialog.ChangeAsync(owner, certificate.Sha1, certificate.CommonName, certificate.IsRomanianCEI));
     }
 
     private void OnForgetClick(object sender, RoutedEventArgs e)

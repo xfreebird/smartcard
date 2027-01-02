@@ -37,6 +37,42 @@ public final class PAdESSigner {
     /// signature and shown on the stamp; a stamp that names its own reason overrides it.
     public func signPDF(_ pdfData: Data, certDER: Data, tsaUnsignedAttr: Data? = nil, appearance: PDFStampPlacement? = nil,
                  reason: PDFSignatureReason = .standard, signBlock: (Data) throws -> Data) throws -> Data {
+        guard appearance?.isHandwritten != true else { throw RomanianCEIError.identityMismatch }
+        return try makePDF(pdfData, certDER: certDER, appearance: appearance, reason: reason, location: "Moldova",
+                    hash: { $0.sha256() }) { digest, date in
+            try self.buildFullCMS(contentDigest: digest, certDER: certDER, tsaUnsignedAttr: tsaUnsignedAttr,
+                                  signingDate: date, signBlock: signBlock)
+        }
+    }
+
+    /// CAdES/PAdES with ECDSA P-384/SHA-384 for the Romanian CEI. `timestamp` returns an RFC 3161 token
+    /// for the signature it is given; without it the signature has no timestamp. Never the Moldovan chain.
+    public func signRomanianPDF(_ pdfData: Data, certificate: Data, appearance: PDFStampPlacement? = nil,
+                                 reason: PDFSignatureReason = .standard,
+                                 timestamp: ((Data) throws -> Data)? = nil,
+                                 signDigestSHA384: (Data) throws -> Data) throws -> Data {
+        try CEISignature.requireP384Certificate(certificate)
+        if let handwriting = appearance?.handwriting, handwriting.certificateSHA256 != certificate.sha256() {
+            throw RomanianCEIError.identityMismatch
+        }
+        var placement = appearance
+        let language = appearance?.language ?? .current
+        if placement != nil {
+            placement?.country = .romania
+            if placement?.emblem == .coatOfArms { placement?.emblem = .none }
+            if let reason = placement?.reason { placement?.reason = reason.forCountry(.romania, language: language) }
+        }
+        return try makePDF(pdfData, certDER: certificate, appearance: placement,
+                            reason: reason.forCountry(.romania, language: language), location: nil,
+                            hash: { try CEIPrimitives.hash($0, bits: 384) }) { digest, date in
+            try RomanianCMS.build(contentDigest: digest, certificate: certificate, date: date,
+                                  timestamp: timestamp, sign: signDigestSHA384)
+        }
+    }
+
+    private func makePDF(_ pdfData: Data, certDER: Data, appearance: PDFStampPlacement?, reason: PDFSignatureReason,
+                          location: String?, hash: (Data) throws -> Data,
+                          cms: (Data, Date) throws -> Data) throws -> Data {
         try appearance?.validate(document: pdfData)
         let signingDate = Date()
         let document = try PDFStructure(pdfData)
@@ -59,7 +95,8 @@ public final class PAdESSigner {
         let brDummy = "/ByteRange [0 0000000000 0000000000 0000000000 ]"
         let contentsMarker = "/Contents<"
         let contents = contentsMarker + String(repeating: "0", count: Self.placeholderHexLen) + ">"
-        let sigDict = "<</Type/Sig /Filter/Adobe.PPKLite /SubFilter/ETSI.CAdES.detached \(brDummy) \(contents) /M(\(pdfDate(signingDate))) /Reason\(PDFValue.text(reasonText).serialized) /Location(Moldova) /ContactInfo() /Prop_Build<</App<</Name/>>>>>>"
+        let place = location.map { " /Location" + PDFValue.text($0).serialized } ?? ""
+        let sigDict = "<</Type/Sig /Filter/Adobe.PPKLite /SubFilter/ETSI.CAdES.detached \(brDummy) \(contents) /M(\(pdfDate(signingDate))) /Reason\(PDFValue.text(reasonText).serialized)\(place) /ContactInfo() /Prop_Build<</App<</Name/>>>>>>"
 
         // --- form: a new one, or the existing one with our field appended (counter-signature) ---
         let fieldRef = PDFValue.ref(fieldNum, 0)
@@ -140,12 +177,12 @@ public final class PAdESSigner {
         var digestInput = Data()
         digestInput += signedPDF.subdata(in: 0..<(cStart - 1))
         digestInput += signedPDF.subdata(in: (cEnd + 1)..<total)
-        let contentDigest = digestInput.sha256()
+        let contentDigest = try hash(digestInput)
         MSLog.debug("    Content digest: \(contentDigest.hexString)")
 
         // --- CMS ---
-        let cms = try buildFullCMS(contentDigest: contentDigest, certDER: certDER, tsaUnsignedAttr: tsaUnsignedAttr, signingDate: signingDate, signBlock: signBlock)
-        let cmsHex = cms.hexString.lowercased()
+        let cmsBytes = try cms(contentDigest, signingDate)
+        let cmsHex = cmsBytes.hexString.lowercased()
         guard cmsHex.count <= Self.placeholderHexLen else {
             throw CardError.signFailed("CMS too large for placeholder")
         }

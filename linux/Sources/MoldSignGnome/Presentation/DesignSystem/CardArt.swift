@@ -113,6 +113,7 @@ enum CardArt {
         var documentExpiry: String?
         var reservesDetails = false
         var carousel = false
+        var isRomanian = false
         var token: USBToken?
         var tokenHolder: String?
         var tokenCertificateCount = 0
@@ -140,7 +141,51 @@ enum CardArt {
         cairo_save(cr)
         cairo_clip(cr)
 
-        // paper
+        if face.isRomanian {
+            drawRomanianPaper(cr, W: W, H: H)
+        } else {
+            drawMoldovanPaper(cr, W: W, H: H, hueShift: face.hueShift)
+        }
+        cairo_restore(cr)
+
+        // hairline so the card reads on dark windows (the shadow is CSS)
+        roundedRect(cr, 0.5, 0.5, W - 1, H - 1, corner - 0.5)
+        cairo_set_source_rgba(cr, 0, 0, 0, 0.18)
+        cairo_set_line_width(cr, 1)
+        cairo_stroke(cr)
+
+        drawHeader(cr, W: W, H: H, romanian: face.isRomanian, font: font)
+        drawPortrait(cr, W: W, H: H)
+        drawFields(cr, W: W, H: H, face: face, font: font)
+        drawStatus(cr, W: W, H: H, face: face, font: font)
+    }
+
+    private static func drawRomanianPaper(_ cr: OpaquePointer, W: Double, H: Double) {
+        let paper = cairo_pattern_create_linear(0, 0, W, H)
+        for (offset, color) in [(0.0, RGB(0xEFF7FA)), (1.0, RGB(0xD5E7F3))] {
+            cairo_pattern_add_color_stop_rgb(paper, offset, color.r, color.g, color.b)
+        }
+        cairo_set_source(cr, paper)
+        cairo_paint(cr)
+        cairo_pattern_destroy(paper)
+        cairo_set_source_rgba(cr, 0.28, 0.59, 0.72, 0.18)
+        cairo_set_line_width(cr, 0.8)
+        for i in 0..<7 {
+            cairo_arc(cr, 0.93 * W, 0.77 * H, W * (0.15 + 0.045 * Double(i)), 0, 2 * .pi)
+            cairo_stroke(cr)
+        }
+        let header = RGB(0x123666)
+        cairo_set_source_rgb(cr, header.r, header.g, header.b)
+        cairo_rectangle(cr, 0, 0, W, H * 0.235)
+        cairo_fill(cr)
+        for (i, color) in [RGB(0x1D5DB3), RGB(0xF8D142), RGB(0xD43542)].enumerated() {
+            cairo_set_source_rgb(cr, color.r, color.g, color.b)
+            cairo_rectangle(cr, W * (0.39 + 0.015 * Double(i)), H * 0.065, W * 0.015, H * 0.098)
+            cairo_fill(cr)
+        }
+    }
+
+    private static func drawMoldovanPaper(_ cr: OpaquePointer, W: Double, H: Double, hueShift: Double) {
         let paper = cairo_pattern_create_linear(0, 0, W, H)
         for (offset, color) in [(0.0, RGB(0xF4EAF0)), (0.5, RGB(0xECEFF7)), (1.0, RGB(0xF6F0E1))] {
             cairo_pattern_add_color_stop_rgb(paper, offset, color.r, color.g, color.b)
@@ -150,8 +195,8 @@ enum CardArt {
         cairo_pattern_destroy(paper)
 
         // guilloche: 12 sine waves, alternating rose / blue, then the rosette (hue rotated per card)
-        let rose = RGB(0xC6A3BC).rotated(face.hueShift)
-        let blue = RGB(0xA7B6DA).rotated(face.hueShift)
+        let rose = RGB(0xC6A3BC).rotated(hueShift)
+        let blue = RGB(0xA7B6DA).rotated(hueShift)
         for i in 0..<12 {
             let base = H * (Double(i) + 0.5) / 12
             let phase = Double(i) * 0.35
@@ -166,7 +211,7 @@ enum CardArt {
             }
             cairo_stroke(cr)
         }
-        let gold = RGB(0xC9B48A).rotated(face.hueShift)
+        let gold = RGB(0xC9B48A).rotated(hueShift)
         cairo_set_source_rgba(cr, gold.r, gold.g, gold.b, 0.25)
         cairo_set_line_width(cr, 0.8)
         for k in 0..<8 {
@@ -179,29 +224,17 @@ enum CardArt {
             cairo_restore(cr)
             cairo_stroke(cr)
         }
-        cairo_restore(cr)
-
-        // hairline so the card reads on dark windows (the shadow is CSS)
-        roundedRect(cr, 0.5, 0.5, W - 1, H - 1, corner - 0.5)
-        cairo_set_source_rgba(cr, 0, 0, 0, 0.18)
-        cairo_set_line_width(cr, 1)
-        cairo_stroke(cr)
-
-        drawHeader(cr, W: W, H: H, font: font)
-        drawPortrait(cr, W: W, H: H)
-        drawFields(cr, W: W, H: H, face: face, font: font)
-        drawStatus(cr, W: W, H: H, face: face, font: font)
     }
 
-    /// "REPUBLICA MOLDOVA / REPUBLIC OF MOLDOVA" · neutral shield · "CARTE DE IDENTITATE / IDENTITY CARD" · chip.
-    private static func drawHeader(_ cr: OpaquePointer, W: Double, H: Double, font: OpaquePointer?) {
+    /// Country and document headings, neutral shield and chip.
+    private static func drawHeader(_ cr: OpaquePointer, W: Double, H: Double, romanian: Bool, font: OpaquePointer?) {
         let chipW = 0.10 * W, chipH = 0.075 * W
         let chipX = W * 0.85
         drawChip(cr, x: chipX, y: (H - chipH) / 2, width: chipW, height: chipH)
 
         // fit both headings and the shield between the left margin and the chip (system fonts differ in width)
-        let left = (big: "REPUBLICA MOLDOVA", small: "REPUBLIC OF MOLDOVA")
-        let right = (big: "CARTE DE IDENTITATE", small: "IDENTITY CARD")
+        let left = romanian ? (big: "ROMÂNIA", small: "ROMANIA") : (big: "REPUBLICA MOLDOVA", small: "REPUBLIC OF MOLDOVA")
+        let right = romanian ? (big: "CARTE ELECTRONICĂ", small: "ELECTRONIC ID") : (big: "CARTE DE IDENTITATE", small: "IDENTITY CARD")
         var big = 0.036 * W, small = 0.026 * W
         let spacing = 0.06   // letter spacing of the first line, in em
         func blockWidth(_ texts: (big: String, small: String), _ big: Double, _ small: Double) -> Double {
@@ -221,6 +254,12 @@ enum CardArt {
 
         var x = 0.045 * W
         let y = 0.06 * H
+        if romanian {
+            let ink = RGB(0xFFFFFF)
+            _ = heading(cr, left, x: x, y: y, big: big, small: small, spacing: spacing, color: ink, font: font)
+            _ = heading(cr, right, x: 0.48 * W, y: y, big: big, small: small, spacing: spacing, color: ink, font: font)
+            return
+        }
         let leftWidth = heading(cr, left, x: x, y: y, big: big, small: small, spacing: spacing, color: navy, font: font)
         x += leftWidth + gap
         let blockH = big * 1.25 + small * 1.25 + 4

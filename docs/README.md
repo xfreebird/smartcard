@@ -29,6 +29,9 @@ offline validation, and a drop-in replica of the MoldSign Server used by msign.g
 | [14-github-actions.md](14-github-actions.md) | Workflow selection, CI routing, artifact reuse, store boundaries, recovery and secret storage inventory |
 | [17-android-nfc.md](17-android-nfc.md) | Android single-session NFC signing, shared PIN identities, physical evidence and diagnostics |
 | [16-ios-nfc.md](16-ios-nfc.md) | Verified NFC research, iOS reader/NFC signing choice, shared PIN flow, protocol constraints and pending acceptance |
+| [18-romanian-cei.md](18-romanian-cei.md) | Romanian CEI source review, experimental USB signing on Apple, Windows and GNOME, iPhone NFC, Apple HUB MAI login, simulations and hardware acceptance |
+| [20-romanian-cei-apple.md](20-romanian-cei-apple.md) | macOS and iOS feature parity, Romanian CEI input and on-device CAN capture workflow |
+| [19-hub-mai-iphone-plan.md](19-hub-mai-iphone-plan.md) | iPhone HUB MAI action matrix for USB, NFC, TLS and WebKit session continuity, with simulated and live acceptance criteria |
 | [13-developer-onboarding.md](13-developer-onboarding.md) | Developer setup, host/device inventory, builds, UI validation, signing and release access |
 | [privacy-policy.txt](privacy-policy.txt) | Public privacy policy for the store listings (App Store, Google Play, Microsoft Store): what stays on the device, what goes to the Moldovan trust services |
 | [../spec/](../spec) | Cross-platform contracts: `vectors/card-crypto.json` (golden bytes every port must pass), `bridge/allowed-origins.properties`, `cli.md`, `phone-signer.md` (a paired phone signs for a computer over Bluetooth) |

@@ -45,13 +45,16 @@ class PhoneSignerPhoneHost(
     val connected: (PhoneSignerPeer?) -> Unit = {},
     /** Emits whenever the phone signs with another card (or none): the connected computer is told at once. */
     val identityChanges: Flow<Unit> = emptyFlow(),
-    /** The owner explicitly approved sharing the saved IDP v1 preview for this certificate and paired peer. */
+    /** The owner explicitly approved sharing a saved MD preview or freshly read CEI data for this certificate and paired peer. */
     val sharePreview: (suspend (ByteArray, PhoneSignerPeer) -> ByteArray)? = null,
+    val hubLogin: (suspend (PhoneSignerPeer) -> String)? = null,
 ) {
     /** A token has no identity document to preview. */
-    internal suspend fun identity(certificate: ByteArray?): PhoneSignerMessage.Identity {
-        val token = certificate?.let { tokenFamily(it) }
-        return PhoneSignerMessage.Identity(certificate, phoneName, sharePreview != null && token == null, token)
+    internal suspend fun identity(certificate: ByteArray?, allowCEI: Boolean = false): PhoneSignerMessage.Identity {
+        val cei = md.moldsign.core.RomanianCEI.issued(certificate)
+        val announced = if (cei && !allowCEI) null else certificate
+        val token = announced?.let { tokenFamily(it) }
+        return PhoneSignerMessage.Identity(announced, phoneName, sharePreview != null && token == null && (!cei || allowCEI), token, hubLogin != null)
     }
 }
 
@@ -199,6 +202,7 @@ object PhoneSignerPhoneSession {
         val outbox = Outbox(link, channel, work)
         val active = Active(work, outbox)
         var proven = false
+        var allowCEI = false
         var announcing = false
         try {
             if (opened.check != null) {
@@ -213,11 +217,12 @@ object PhoneSignerPhoneSession {
                             outbox.finish()
                             return
                         }
+                        if (!proven) allowCEI = message.ceiSigning == 1
                         computer = computer.named(message.name)
                         proven = true
                         host.connected(computer)
                         val certificate = host.certificate()
-                        outbox.send(host.identity(certificate))
+                        outbox.send(host.identity(certificate, allowCEI))
                         if (!announcing) {
                             announcing = true
                             work.launch(start = CoroutineStart.UNDISPATCHED) {
@@ -226,9 +231,19 @@ object PhoneSignerPhoneSession {
                                     val next = host.certificate()
                                     if (!previous.contentEquals(next)) active.cardChanged()
                                     previous = next
-                                    outbox.send(host.identity(next))
+                                    outbox.send(host.identity(next, allowCEI))
                                 }
                             }
+                        }
+                    }
+                    is PhoneSignerMessage.HubLogin -> {
+                        if (!proven) throw malformedHandshake()
+                        active.start(message.id) {
+                            val login = host.hubLogin ?: throw PhoneSignerFailure(PhoneSignerFailureCode.Unsupported)
+                            val url = withTimeout(300_000L) { login(opened.computer) }
+                            if (url.length > 8192 || !md.moldsign.core.RomanianHub.destination(url))
+                                throw PhoneSignerFailure(PhoneSignerFailureCode.InvalidRequest)
+                            PhoneSignerMessage.HubRedirect(message.id, url)
                         }
                     }
                     is PhoneSignerMessage.PreviewRequest -> {
@@ -236,14 +251,14 @@ object PhoneSignerPhoneSession {
                         active.start(message.id, preview = true) {
                             withTimeout(PhoneSigner.PREVIEW_TIMEOUT_MS) {
                                 // The stored name, even when a hello claims to be a different computer.
-                                preview(message, opened.computer, host, outbox)
+                                preview(message, allowCEI, opened.computer, host, outbox)
                             }
                         }
                     }
                     is PhoneSignerMessage.Sign -> {
                         if (!proven) throw malformedHandshake()
                         val request = message.request
-                        if (!request.isWellFormed) {
+                        if (!request.isWellFormed || (!allowCEI && PhoneSignerDigestPolicy.ceiDigest(request.digestInfo) != null)) {
                             outbox.send(failure(request.id, PhoneSignerFailureCode.InvalidRequest))
                             continue
                         }
@@ -262,7 +277,7 @@ object PhoneSignerPhoneSession {
 
     private fun failure(id: String, code: PhoneSignerFailureCode) = PhoneSignerMessage.Failure(id, PhoneSignerFailure(code))
 
-    private suspend fun preview(request: PhoneSignerMessage.PreviewRequest, computer: PhoneSignerPeer,
+    private suspend fun preview(request: PhoneSignerMessage.PreviewRequest, allowCEI: Boolean, computer: PhoneSignerPeer,
                                 host: PhoneSignerPhoneHost, outbox: Outbox): PhoneSignerMessage {
         val share = host.sharePreview ?: throw PhoneSignerFailure(PhoneSignerFailureCode.Unsupported)
         val certificate = host.certificate() ?: throw PhoneSignerFailure(PhoneSignerFailureCode.NoCard)
@@ -270,8 +285,11 @@ object PhoneSignerPhoneSession {
             throw PhoneSignerFailure(PhoneSignerFailureCode.CardChanged)
         }
         currentCoroutineContext().ensureActive()
+        val cei = md.moldsign.core.RomanianCEI.issued(certificate)
+        if (cei && !allowCEI) throw PhoneSignerFailure(PhoneSignerFailureCode.Unsupported)
         val bytes = share(certificate, computer)
-        if (bytes.size !in 1..PhoneSigner.MAX_PREVIEW_BYTES) throw PhoneSignerFailure(PhoneSignerFailureCode.InvalidRequest)
+        val limit = if (cei) 600 * 1024 else PhoneSigner.MAX_PREVIEW_BYTES
+        if (bytes.size !in 1..limit) throw PhoneSignerFailure(PhoneSignerFailureCode.InvalidRequest)
         var offset = 0
         while (true) {
             if (!host.certificate().contentEquals(certificate)) throw PhoneSignerFailure(PhoneSignerFailureCode.CardChanged)
@@ -291,6 +309,8 @@ object PhoneSignerPhoneSession {
         if (PhoneSignerDigestPolicy.certificateHash(certificate) != request.certificateSHA256) {
             throw PhoneSignerFailure(PhoneSignerFailureCode.CardChanged)
         }
+        if (md.moldsign.core.RomanianCEI.issued(certificate) != (PhoneSignerDigestPolicy.ceiDigest(request.digestInfo) != null))
+            throw PhoneSignerFailure(PhoneSignerFailureCode.InvalidRequest)
         outbox.send(PhoneSignerMessage.Progress(request.id, PhoneSignerStage.WaitingForApproval))
         val signature = host.sign(request, computer) { stage -> outbox.send(PhoneSignerMessage.Progress(request.id, stage)) }
         // Never hand over bytes that are not this card's signature of this digest.

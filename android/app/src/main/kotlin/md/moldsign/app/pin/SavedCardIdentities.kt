@@ -13,6 +13,8 @@ import md.moldsign.core.CertificateSummary
  */
 class SavedCardIdentities(context: Context) {
     private val preferences = context.getSharedPreferences("saved_card_identities", Context.MODE_PRIVATE)
+    private fun profileKey(id: String) = "profile.$id"
+    private fun profile(card: CertificateSummary) = if (card.isRomanianCEI) "ro.cei.2025" else "md.cosmox"
     private val defaultKey = "default_card"
 
     private val _cards = MutableStateFlow(read())
@@ -26,18 +28,22 @@ class SavedCardIdentities(context: Context) {
         _defaultId.value = defaultId(_cards.value)
     }
 
-    private fun decode(id: String, value: Any?): CertificateSummary? {
-        if (id == defaultKey || value !is String || value.length > 8192) return null
+    private fun decode(id: String, value: Any?, tag: Any?): CertificateSummary? {
+        if (id == defaultKey || id.startsWith("profile.") || value !is String || value.length > 8192) return null
         return runCatching {
             val der = Base64.decode(value, Base64.NO_WRAP)
             require(der.size <= 4096)
-            CertificateSummary.parse(der).takeIf { it.sha1Hex == id }
+            // Only legacy registrations have no profile. Inconsistent metadata cannot select a PIN role.
+            CertificateSummary.eid(der).takeIf { it.sha1Hex == id && (tag == null || tag == profile(it)) }
         }.getOrNull()
     }
 
-    fun read(): List<CertificateSummary> = preferences.all.mapNotNull { (id, value) ->
-        decode(id, value)
-    }.sortedBy { it.sha1Hex }
+    fun read(): List<CertificateSummary> {
+        val snapshot = preferences.all
+        return snapshot.mapNotNull { (id, value) ->
+            decode(id, value, snapshot[profileKey(id)])
+        }.sortedBy { it.sha1Hex }
+    }
 
     private fun defaultId(cards: List<CertificateSummary>): String? {
         val preferred = preferences.all[defaultKey] as? String
@@ -58,16 +64,18 @@ class SavedCardIdentities(context: Context) {
         // This directory also offers each identity over NFC. USB-only tokens stay in the live wallet.
         if (certificate.isUsbToken) return false
         val der = certificate.der ?: return false
-        if (cards.value.any { it.sha1Hex == certificate.sha1Hex && der.contentEquals(it.der) }) return true
+        if (cards.value.any { it.sha1Hex == certificate.sha1Hex && der.contentEquals(it.der) } &&
+            preferences.all[profileKey(certificate.sha1Hex)] == profile(certificate)) return true
         val id = certificate.sha1Hex
-        if (der.size > 4096 || runCatching { CertificateSummary.parse(der).sha1Hex }.getOrNull() != id) return false
+        if (der.size > 4096) return false
+        val encoded = Base64.encodeToString(der, Base64.NO_WRAP)
+        if (decode(id, encoded, profile(certificate)) == null) return false
         // An unreadable legacy entry can be repaired from the exact account's certificate.
         // A valid registration must never be reassigned to different certificate bytes.
-        val previous = decode(id, preferences.all[id])
+        val previous = decode(id, preferences.all[id], null)
         if (previous != null && !der.contentEquals(previous.der)) return false
-        val encoded = Base64.encodeToString(der, Base64.NO_WRAP)
         val selected = preferences.all[defaultKey] as? String
-        val edit = preferences.edit().putString(id, encoded)
+        val edit = preferences.edit().putString(id, encoded).putString(profileKey(id), profile(certificate))
         if (selected == null || !preferences.contains(selected)) {
             val registered = read()
             edit.putString(defaultKey, if (registered.isEmpty()) id else defaultId(registered))
@@ -79,7 +87,7 @@ class SavedCardIdentities(context: Context) {
 
     @Synchronized
     fun delete(id: String) {
-        val edit = preferences.edit().remove(id)
+        val edit = preferences.edit().remove(id).remove(profileKey(id))
         val remaining = read().filterNot { it.sha1Hex == id }
         edit.putString(defaultKey, defaultId(remaining)).apply()
         reload()

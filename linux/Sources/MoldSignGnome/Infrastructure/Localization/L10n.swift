@@ -694,6 +694,7 @@ enum L10n {
         case identity_chip
         case identity_name
         case identity_personal
+        case ro_cnp
         case identity_nationality
         case identity_state
         case identity_sex
@@ -892,6 +893,47 @@ enum L10n {
         case results_hint
         case results_documents
         case card_actions
+        case ro_signing_pin
+        case ro_pin_hint
+        case ro_digits
+        case ro_read_images
+        case ro_images_title
+        case ro_images_hint
+        case ro_images_nfc_only
+        case ro_portrait
+        case ro_handwriting
+        case ro_save_photo
+        case ro_save_ink
+        case ro_ink_saved
+        case ro_photo_saved
+        case ro_unlock
+        case ro_lock
+        case ro_delete_ink
+        case ro_delete_photo
+        case ro_private
+        case ro_saved_error
+        case ro_saved
+        case ro_done
+        case ro_position_handwriting
+        case ro_no_handwriting
+        case ro_images_failed
+        case ro_move_handwriting
+        case ro_can
+        case ro_scan_failed
+        case ro_can_hint
+        case ro_can_compare
+        case ro_can_scan
+        case ro_custom
+        case ro_handwriting_from_card
+        case ro_using_saved_pin
+        case ro_automation_approval
+        case hub_cei_login
+        case hub_pin
+        case hub_pin_hint
+        case hub_certificate_failed
+        case hub_failed
+        case hub_pin_blocked
+        case ro_phone_images
     }
     static var language: String?
     static func text(_ key: Key) -> String {
@@ -4356,6 +4398,11 @@ enum L10n {
     "en": "Personal number (IDNP)",
     "ru": "Личный номер (IDNP)"
   },
+  "ro_cnp": {
+    "ro": "Cod numeric personal (CNP)",
+    "en": "Personal number (CNP)",
+    "ru": "Личный номер (CNP)"
+  },
   "identity_nationality": {
     "ro": "Cetățenia",
     "en": "Nationality",
@@ -5345,6 +5392,211 @@ enum L10n {
     "ro": "Opțiuni pentru card",
     "en": "Card options",
     "ru": "Параметры карты"
+  },
+  "ro_signing_pin": {
+    "ro": "PIN de semnare",
+    "en": "Signing PIN",
+    "ru": "PIN подписи"
+  },
+  "ro_pin_hint": {
+    "ro": "Folosește PIN-ul de semnare (6–12 caractere), diferit de PIN-ul de autentificare.",
+    "en": "Use the signing PIN (6–12 characters), which differs from the authentication PIN.",
+    "ru": "Используйте PIN-код подписи (6–12 символов), а не PIN-код аутентификации."
+  },
+  "ro_digits": {
+    "ro": "6–12 caractere",
+    "en": "6–12 characters",
+    "ru": "6–12 символов"
+  },
+  "ro_read_images": {
+    "ro": "Citește fotografia și semnătura",
+    "en": "Read photo and signature",
+    "ru": "Считать фото и подпись"
+  },
+  "ro_images_title": {
+    "ro": "Date de pe CEI",
+    "en": "CEI images",
+    "ru": "Изображения с CEI"
+  },
+  "ro_images_hint": {
+    "ro": "Introdu sau scanează codul CAN de pe fața CEI pentru a citi fotografia și semnătura. Nu ai nevoie de PIN.",
+    "en": "Enter or scan the CAN on the front of your CEI to read the photo and signature. No PIN is needed.",
+    "ru": "Введите или отсканируйте CAN на лицевой стороне CEI, чтобы прочитать фото и подпись. PIN-код не нужен."
+  },
+  "ro_images_nfc_only": {
+    "ro": "Cartea nu a oferit fotografia și semnătura olografă prin cititor. Citește-le cu eSemnBun pe telefon, prin NFC.",
+    "en": "This card did not give its photo and handwritten signature through the reader. Read them with eSemnBun on a phone, over NFC.",
+    "ru": "Карта не выдала фотографию и собственноручную подпись через считыватель. Считайте их в eSemnBun на телефоне, через NFC."
+  },
+  "ro_portrait": {
+    "ro": "Fotografie de pe CEI",
+    "en": "CEI portrait",
+    "ru": "Фото с CEI"
+  },
+  "ro_handwriting": {
+    "ro": "Semnătură olografă",
+    "en": "Handwritten signature",
+    "ru": "Рукописная подпись"
+  },
+  "ro_save_photo": {
+    "ro": "Salvează fotografia și datele",
+    "en": "Save photo and details",
+    "ru": "Сохранить фото и данные"
+  },
+  "ro_save_ink": {
+    "ro": "Salvează în Imagini personalizate",
+    "en": "Save to Custom images",
+    "ru": "Сохранить в «Свои изображения»"
+  },
+  "ro_ink_saved": {
+    "ro": "Semnătură salvată",
+    "en": "Signature saved",
+    "ru": "Подпись сохранена"
+  },
+  "ro_photo_saved": {
+    "ro": "Date salvate pe dispozitiv",
+    "en": "Details saved on this device",
+    "ru": "Данные сохранены на устройстве"
+  },
+  "ro_unlock": {
+    "ro": "Deblochează datele",
+    "en": "Unlock details",
+    "ru": "Разблокировать данные"
+  },
+  "ro_lock": {
+    "ro": "Blochează datele",
+    "en": "Lock details",
+    "ru": "Заблокировать данные"
+  },
+  "ro_delete_ink": {
+    "ro": "Șterge semnătura salvată",
+    "en": "Delete saved signature",
+    "ru": "Удалить сохранённую подпись"
+  },
+  "ro_delete_photo": {
+    "ro": "Șterge datele salvate",
+    "en": "Delete saved details",
+    "ru": "Удалить сохранённые данные"
+  },
+  "ro_private": {
+    "ro": "Semnătura apare în Imagini personalizate până scoți cardul sau închizi aplicația. Salveaz-o pentru a păstra o copie protejată.",
+    "en": "The signature stays in Custom images until you remove the card or close the app. Save it to keep a protected copy.",
+    "ru": "Подпись доступна в «Своих изображениях» до извлечения карты или закрытия приложения. Сохраните её, чтобы оставить защищённую копию."
+  },
+  "ro_saved_error": {
+    "ro": "Nu s-a putut accesa copia salvată.",
+    "en": "Could not access the saved copy.",
+    "ru": "Не удалось открыть сохранённую копию."
+  },
+  "ro_saved": {
+    "ro": "Copie salvată",
+    "en": "Saved copy",
+    "ru": "Сохранённая копия"
+  },
+  "ro_done": {
+    "ro": "Gata",
+    "en": "Done",
+    "ru": "Готово"
+  },
+  "ro_position_handwriting": {
+    "ro": "Poziționează semnătura",
+    "en": "Position signature",
+    "ru": "Расположить подпись"
+  },
+  "ro_no_handwriting": {
+    "ro": "CEI nu conține o imagine a semnăturii.",
+    "en": "The CEI has no signature image.",
+    "ru": "На CEI нет изображения подписи."
+  },
+  "ro_images_failed": {
+    "ro": "Nu s-au putut citi sau verifica imaginile. Verifică CEI și codul CAN.",
+    "en": "Could not read or verify the images. Check the CEI and CAN.",
+    "ru": "Не удалось прочитать или проверить изображения. Проверьте CEI и CAN."
+  },
+  "ro_move_handwriting": {
+    "ro": "Trage semnătura pentru a o muta. Redimensionează din colțuri.",
+    "en": "Drag the signature to move it. Resize it using the corners.",
+    "ru": "Перетащите подпись и измените размер за углы."
+  },
+  "ro_can": {
+    "ro": "CAN (6 cifre)",
+    "en": "CAN (6 digits)",
+    "ru": "CAN (6 цифр)"
+  },
+  "ro_scan_failed": {
+    "ro": "Nu am putut citi codul CAN. Încearcă o fotografie mai clară sau introdu cele 6 cifre.",
+    "en": "Couldn’t read the CAN. Try a clearer photo or enter the six digits.",
+    "ru": "Не удалось прочитать CAN. Выберите более чёткое фото или введите шесть цифр."
+  },
+  "ro_can_hint": {
+    "ro": "Pe fața CEI, în dreapta jos, sub data expirării.",
+    "en": "On the front of your CEI, at the bottom right below the expiry date.",
+    "ru": "На лицевой стороне CEI, справа внизу под датой окончания срока действия."
+  },
+  "ro_can_compare": {
+    "ro": "Compară cifrele cu cele de pe carte.",
+    "en": "Compare the digits with your card.",
+    "ru": "Сверьте цифры с картой."
+  },
+  "ro_can_scan": {
+    "ro": "Scanează codul CAN",
+    "en": "Scan CAN",
+    "ru": "Сканировать CAN"
+  },
+  "ro_custom": {
+    "ro": "Imagini personalizate",
+    "en": "Custom images",
+    "ru": "Свои изображения"
+  },
+  "ro_handwriting_from_card": {
+    "ro": "Imagini personalizate · Semnătură olografă",
+    "en": "Custom images · Handwritten signature",
+    "ru": "Свои изображения · Рукописная подпись"
+  },
+  "ro_using_saved_pin": {
+    "ro": "Cu certificatul %1$s, folosind PIN-ul salvat. %2$s",
+    "en": "Using the certificate of %1$s and the saved PIN. %2$s",
+    "ru": "Сертификатом %1$s, используя сохранённый PIN-код. %2$s"
+  },
+  "ro_automation_approval": {
+    "ro": "Un client local de automatizare solicită o semnătură PDF, fără marcă temporală. Verifică PDF-ul înainte de aprobare.\n\nDocument: %@\nIdentitate: %@\nSHA-256 document: %@\nSHA-256 certificat: %@\n\nCopia semnată se va salva lângă original.",
+    "en": "A local automation client requests a PDF signature, without a timestamp. Review the PDF before approving.\n\nDocument: %@\nIdentity: %@\nDocument SHA-256: %@\nCertificate SHA-256: %@\n\nThe signed copy will be saved beside the original.",
+    "ru": "Локальный клиент автоматизации запрашивает подпись PDF без метки времени. Проверьте PDF перед одобрением.\n\nДокумент: %@\nЛичность: %@\nSHA-256 документа: %@\nSHA-256 сертификата: %@\n\nПодписанная копия сохранится рядом с оригиналом."
+  },
+  "hub_cei_login": {
+    "ro": "Autentifică-te în HUB cu CEI",
+    "en": "Sign in to HUB with CEI",
+    "ru": "Войти в HUB с CEI"
+  },
+  "hub_pin": {
+    "ro": "PIN de autentificare (4–12 cifre)",
+    "en": "Authentication PIN (4–12 digits)",
+    "ru": "PIN аутентификации (4–12 цифр)"
+  },
+  "hub_pin_hint": {
+    "ro": "HUB va primi certificatul de autentificare. Folosește PIN-ul de autentificare al CEI, nu pe cel de semnare.",
+    "en": "HUB will receive your authentication certificate. Use your CEI authentication PIN, not the signing PIN.",
+    "ru": "HUB получит ваш сертификат аутентификации. Введите PIN аутентификации карты CEI, а не PIN подписи."
+  },
+  "hub_certificate_failed": {
+    "ro": "Nu am putut verifica certificatul de autentificare al CEI. Verifică introducerea cărții în cititor.",
+    "en": "Could not verify the authentication certificate. Check the card in the USB reader.",
+    "ru": "Не удалось проверить сертификат аутентификации. Проверьте карту в USB-считывателе."
+  },
+  "hub_failed": {
+    "ro": "Autentificarea în HUB nu s-a încheiat. Verifică legătura cu cartea și conexiunea la internet.",
+    "en": "HUB sign-in did not finish. Check your card connection and internet access.",
+    "ru": "Вход в HUB не завершён. Проверьте связь с картой и доступ к интернету."
+  },
+  "hub_pin_blocked": {
+    "ro": "PIN-ul de autentificare este blocat. Contactează serviciul de evidență a persoanelor pentru reactivare.",
+    "en": "Your authentication PIN is blocked. Contact a Romanian population registry office to reactivate it.",
+    "ru": "PIN аутентификации заблокирован. Обратитесь в службу регистрации населения Румынии для разблокировки."
+  },
+  "ro_phone_images": {
+    "ro": "Solicită telefonului să citească datele, fotografia și semnătura olografă de pe CEI. Confirmă pe telefon.",
+    "en": "Ask the phone to read CEI details, photo and handwritten signature. Approve on the phone.",
+    "ru": "Запросите данные, фото и рукописную подпись с CEI. Подтвердите на телефоне."
   }
 }
 """#.utf8)

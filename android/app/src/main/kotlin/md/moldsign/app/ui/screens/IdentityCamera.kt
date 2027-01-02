@@ -47,7 +47,7 @@ private fun Text.identityScan(): IdentityScan? {
 }
 
 /** Process only the item returned by the platform picker. Never grant library-wide access. */
-internal suspend fun scanIdentityPhoto(context: Context, uri: Uri): IdentityScan? =
+internal suspend fun scanIdentityPhoto(context: Context, uri: Uri): List<String>? =
     withContext(Dispatchers.IO) {
         if (uri.scheme != "content") return@withContext null
         // Inspect and decode exactly the same bytes. A provider can change what it
@@ -85,7 +85,7 @@ internal suspend fun scanIdentityPhoto(context: Context, uri: Uri): IdentityScan
         TextRecognition.getClient(TextRecognizerOptions.DEFAULT_OPTIONS).use { recognizer ->
             suspendCancellableCoroutine { continuation ->
                 recognizer.process(InputImage.fromBitmap(bitmap, degrees)).addOnCompleteListener { task ->
-                    continuation.resume(if (task.isSuccessful) task.result.identityScan() else null)
+                    continuation.resume(if (task.isSuccessful) task.result.textBlocks.flatMap { block -> block.lines.map { it.text } } else null)
                 }
             }
         }
@@ -94,7 +94,26 @@ internal suspend fun scanIdentityPhoto(context: Context, uri: Uri): IdentityScan
 /** Only one frame is in flight. Release its proxy after ML Kit has finished using the image. */
 @androidx.annotation.OptIn(ExperimentalGetImage::class)
 @Composable
-internal fun IdentityCamera(onScan: (IdentityScan) -> Unit, onFailure: () -> Unit) {
+internal fun IdentityCamera(onScan: (IdentityScan) -> Unit, onFailure: () -> Unit, onCAN: ((String) -> Unit)? = null) {
+    if (onCAN == null) {
+        CardCamera(Text::identityScan, R.string.eidui_position, onScan, onFailure)
+        return
+    }
+    val previous = remember { androidx.compose.runtime.mutableStateOf<String?>(null) }
+    CardCamera(recognize = { text ->
+        val fields = text.identityScan()
+        val code = registrationCAN(text.textBlocks.flatMap { block -> block.lines.map { it.text } })
+        val confirmed = code?.takeIf { it == previous.value }
+        previous.value = code
+        if (fields != null || confirmed != null) fields to confirmed else null
+    }, hint = R.string.identity_scan_either, onScan = { (fields, number) ->
+        if (fields != null) onScan(fields) else if (number != null) onCAN(number)
+    }, onFailure = onFailure)
+}
+
+@androidx.annotation.OptIn(ExperimentalGetImage::class)
+@Composable
+internal fun <T : Any> CardCamera(recognize: (Text) -> T?, hint: Int, onScan: (T) -> Unit, onFailure: () -> Unit) {
     val context = LocalContext.current
     val owner = LocalLifecycleOwner.current
     val scan by rememberUpdatedState(onScan)
@@ -139,7 +158,7 @@ internal fun IdentityCamera(onScan: (IdentityScan) -> Unit, onFailure: () -> Uni
                                         if (!task.isSuccessful) {
                                             active = false
                                             failure()
-                                        } else task.result.identityScan()?.let {
+                                        } else recognize(task.result)?.let {
                                             active = false
                                             scan(it)
                                         }
@@ -170,5 +189,5 @@ internal fun IdentityCamera(onScan: (IdentityScan) -> Unit, onFailure: () -> Uni
         AndroidView(factory = { previewView }, modifier = Modifier.fillMaxSize())
         Box(Modifier.fillMaxWidth(.94f).aspectRatio(4.5f).border(2.dp, Color.Yellow, RoundedCornerShape(10.dp)))
     }
-    Text(stringResource(R.string.eidui_position), textAlign = TextAlign.Center, style = MaterialTheme.typography.bodyMedium)
+    Text(stringResource(hint), textAlign = TextAlign.Center, style = MaterialTheme.typography.bodyMedium)
 }

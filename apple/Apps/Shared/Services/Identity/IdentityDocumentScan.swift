@@ -6,7 +6,7 @@ import MoldSignKit
 import UniformTypeIdentifiers
 import Vision
 
-/// Locally transcribe the two checked TD1 rows. The caller reviews the fields before starting any card session.
+/// Local OCR for the Moldovan TD1 rows and the Romanian CAN. Review precedes any card session.
 enum IdentityDocumentScan {
     typealias Fields = IdentityDocumentRows.Fields
     typealias Failure = IdentityDocumentRows.Failure
@@ -51,12 +51,35 @@ enum IdentityDocumentScan {
         try await recognize { try photo(url) }
     }
 
+    /// Reuse the camera’s card detection for an unassigned card. A selected MD card
+    /// continues to require its verified printed rows, even if a photo contains a CAN.
+    static func scanNewCardPhoto(_ url: URL) async throws -> (fields: Fields?, can: String?) {
+        try Task.checkCancellation()
+        let frame = try await Task.detached { try photo(url) }.value
+        let result = try await scanCardFrame(frame, allowCAN: true)
+        if result.fields != nil || result.can != nil { return result }
+        return (try await scan(frame), nil)
+    }
+
     /// A single upright camera frame. This path never opens a file or encodes the frame.
     static func scan(_ image: CGImage) async throws -> Fields {
         try await recognize { image }
     }
 
     /// A live preview gets another frame shortly. Never start the slower accurate fallback here.
+    /// A valid TD1 takes priority. Only a new card can fall back to a reviewed CAN.
+    static func cardInput(_ rows: [[String]], allowCAN: Bool) -> (fields: Fields?, can: String?) {
+        if let result = try? fields(from: rows, fast: true) { return (result, nil) }
+        return (nil, allowCAN ? can(from: rows) : nil)
+    }
+
+    static func scanCardFrame(_ image: CGImage, allowCAN: Bool) async throws -> (fields: Fields?, can: String?) {
+        try Task.checkCancellation()
+        guard (1...maxSide).contains(image.width), (1...maxSide).contains(image.height),
+              image.bytesPerRow <= 128 * 1024 * 1024 / image.height else { throw Failure.unreadablePhoto }
+        return cardInput(try await candidates(image, level: .fast), allowCAN: allowCAN)
+    }
+
     static func scanLiveFrame(_ image: CGImage) async throws -> Fields {
         try Task.checkCancellation()
         guard (1...maxSide).contains(image.width), (1...maxSide).contains(image.height),
@@ -114,6 +137,29 @@ enum IdentityDocumentScan {
     }
 
     private static func recognizeRows(_ image: CGImage, level: VNRequestTextRecognitionLevel) async throws -> Fields {
+        try fields(from: await candidates(image, level: level), fast: level == .fast)
+    }
+
+    static func scanCAN(_ url: URL) async throws -> String? {
+        try Task.checkCancellation()
+        let frame = try await Task.detached { try photo(url) }.value
+        try Task.checkCancellation()
+        return try await scanCAN(frame)
+    }
+
+    static func scanCAN(_ image: CGImage) async throws -> String? {
+        guard (1...maxSide).contains(image.width), (1...maxSide).contains(image.height),
+              image.bytesPerRow <= 128 * 1024 * 1024 / image.height else { throw Failure.unreadablePhoto }
+        return can(from: try await candidates(image, level: .fast))
+    }
+
+    // Only accept a complete standalone code. Never extract six digits from a longer
+    // identifier or guess a digit from a letter. Conflicting candidates require a new frame.
+    static func can(from rows: [[String]]) -> String? {
+        IdentityDocumentRows.accessNumber(from: rows)
+    }
+
+    private static func candidates(_ image: CGImage, level: VNRequestTextRecognitionLevel) async throws -> [[String]] {
         let request = VNRecognizeTextRequest()
         // Use the revision tested with the Moldovan TD1 layout while Vision still offers it.
         if VNRecognizeTextRequest.supportedRevisions.contains(2) { request.revision = 2 }
@@ -126,7 +172,7 @@ enum IdentityDocumentScan {
             try VNImageRequestHandler(cgImage: image, orientation: .up, options: [:]).perform([request])
             try Task.checkCancellation()
             guard let rows = request.results, rows.count <= maxRows else { throw Failure.unreadableRows }
-            return try fields(from: rows.map { $0.topCandidates(4).map(\.string) }, fast: level == .fast)
+            return rows.map { $0.topCandidates(4).map(\.string) }
         } onCancel: {
             // The cancellation handler can run inline on the thread dismissing the sheet.
             cancellation.schedule()

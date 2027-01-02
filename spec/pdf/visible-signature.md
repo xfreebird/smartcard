@@ -14,6 +14,10 @@ Stamps are optional. Existing signing stays invisible unless explicitly enabled.
 
 Website requests carrying PDF bytes open placement before PIN authorization. Native Desktop Suite path routes retain their existing rule: authorize access before reading local paths, then preview. The CLI has no interactive PDF preview: its signature is invisible unless `--stamp` names the pages, and the place comes from `--stamp-at` or the default (`spec/cli.md`). The shared signing APIs accept an optional placement.
 
+## Romanian CEI appearance
+
+In the Apple, Android, WinUI and GNOME apps, a user can place the CEI's handwritten signature on a single PDF. The image comes from DG7 through the [CEI image reader](../../docs/18-romanian-cei.md#portrait-and-handwritten-signature). It is drawn as a transparent navy image without the usual text, emblem or location. Moving the image preserves its signing-certificate binding. The editor binds the placement to the exact PDF bytes. A changed PDF or certificate must stop signing before VERIFY. The image stays out of preferences, templates, website sessions and other documents. The separate RO text artwork uses a navy rule and omits the Moldovan location and emblem.
+
 ## Reason, pages, picture (2026-12)
 
 - **Reason.** `standard` writes `MoldSign Signature` (what the vendor suite writes, unchanged in every language);

@@ -56,7 +56,10 @@ class OfflineValidator(
             return unreadable("PDF", e.message ?: "unreadable signature")
         }
         val intact = covered && (!isLast || reachesEnd) && MessageDigest.isEqual(parts.hash(content), parts.messageDigest)
-        val signatureOk = parts.signer?.let { rsaVerify(it, parts.signedAttrsAsSet, parts.signature, parts.signatureAlgorithm) } ?: false
+        val signatureOk = parts.signer?.let { der ->
+            if (parts.ec384) CeiSignature.verify(parts.signature, MessageDigest.getInstance("SHA-384").digest(parts.signedAttrsAsSet), der)
+            else rsaVerify(der, parts.signedAttrsAsSet, parts.signature, parts.signatureAlgorithm)
+        } ?: false
         if (parts.signer == null) details += "the signer certificate is not in the signature"
         val timestamp = parts.timestampToken?.let { timestamp(it, parts.signature, details) }
         return ValidationReport(
@@ -67,7 +70,8 @@ class OfflineValidator(
             level = if (timestamp != null) "PAdES-B-T" else "PAdES-B-B",
             integrityOk = intact,
             signatureOk = signatureOk,
-            chainOk = parts.signer?.let(::chainTrusted),
+            // A Romanian CEI signature is trusted through the two CEI authorities only, never the Moldovan chain.
+            chainOk = parts.signer?.let { if (parts.ec384) RomanianTrust.isTrusted(it) else chainTrusted(it) },
             details = details,
         )
     }
@@ -126,8 +130,15 @@ class OfflineValidator(
         val certificate = between(doc, "<ds:X509Certificate>", "</ds:X509Certificate>")?.let { base64(it) }
         val signatureValue = valueOf(doc, "ds:SignatureValue")?.let { base64(it) }
         val algorithm = if (signedInfo.contains("xmldsig#rsa-sha1\"")) "SHA1withRSA" else "SHA256withRSA"
+        // The Romanian CEI: ECDSA P-384 over SHA-384, r and s side by side (48 bytes each).
+        val ec384 = signedInfo.contains("xmldsig-more#ecdsa-sha384\"")
         val signedInfoCanonical = canonical(signedInfo, "ds:SignedInfo", listOf("ds" to NS_DS))
-        val signatureOk = certificate != null && signatureValue != null && rsaVerify(certificate, signedInfoCanonical, signatureValue, algorithm)
+        val signatureOk = certificate != null && signatureValue != null && if (ec384) {
+            runCatching { CeiSignature.verify(CeiSignature.der(signatureValue), MessageDigest.getInstance("SHA-384").digest(signedInfoCanonical), certificate) }
+                .getOrDefault(false)
+        } else {
+            rsaVerify(certificate, signedInfoCanonical, signatureValue, algorithm)
+        }
         if (certificate == null || signatureValue == null) details += "no certificate or no SignatureValue in the signature"
 
         val timestamp = between(doc, "<xades:EncapsulatedTimeStamp", "</xades:EncapsulatedTimeStamp>")
@@ -156,7 +167,7 @@ class OfflineValidator(
                 level = level,
                 integrityOk = referencesOk,
                 signatureOk = signatureOk,
-                chainOk = certificate?.let(::chainTrusted),
+                chainOk = certificate?.let { if (ec384) RomanianTrust.isTrusted(it) else chainTrusted(it) },
                 details = details,
                 missingDocuments = missing.toList(),
             ),
@@ -174,7 +185,13 @@ class OfflineValidator(
         if (at < 0) return false
         val method = between(signedInfo.substring(at), "<ds:DigestMethod Algorithm=\"", "\"") ?: return false
         val expected = between(signedInfo.substring(at), "<ds:DigestValue>", "</ds:DigestValue>")?.let { base64(it) } ?: return false
-        val digest = MessageDigest.getInstance(if (method.endsWith("#sha1")) "SHA-1" else "SHA-256").digest(data)
+        val digest = MessageDigest.getInstance(
+            when {
+                method.endsWith("#sha1") -> "SHA-1"
+                method.endsWith("xmldsig-more#sha384") -> "SHA-384"
+                else -> "SHA-256"
+            },
+        ).digest(data)
         return MessageDigest.isEqual(digest, expected)
     }
 
@@ -370,6 +387,7 @@ internal class CmsParts(
     val signature: ByteArray,
     val signingTime: Date?,
     val timestampToken: ByteArray?,
+    val ec384: Boolean = false,
 ) {
     val signedAttrsAsSet: ByteArray get() = Der.tlv(0x31, signedAttrs)
 
@@ -408,7 +426,9 @@ internal object Cms {
         val sid = signerInfo.getOrNull(i++) ?: throw CardError.Format("SignerInfo without sid")
         val digestOid = VendorNames.dotted(signerInfo.getOrNull(i++)?.children()?.firstOrNull()?.content ?: ByteArray(0))
         val attrs = signerInfo.getOrNull(i)?.takeIf { it.tag == 0xA0 }?.also { i++ } ?: throw CardError.Format("SignerInfo without signed attributes")
-        i++ // signature algorithm
+        val algorithm = signerInfo.getOrNull(i++)?.children()?.firstOrNull()?.content ?: throw CardError.Format("Missing algorithm")
+        val ec384 = algorithm.contentEquals("2A8648CE3D040303".decodeHex())
+        if (ec384 && digestOid != "2.16.840.1.101.3.4.2.2") throw CardError.Format("Inconsistent CMS algorithms")
         val signature = signerInfo.getOrNull(i++)?.takeIf { it.tag == 0x04 }?.content ?: throw CardError.Format("SignerInfo without signature")
         val unsigned = signerInfo.getOrNull(i)?.takeIf { it.tag == 0xA1 }
 
@@ -420,6 +440,7 @@ internal object Cms {
         return CmsParts(
             signer = signerCertificate(sid, certificates),
             digestOid = digestOid,
+            ec384 = ec384,
             messageDigest = messageDigest,
             signedAttrs = attrs.content,
             signature = signature,

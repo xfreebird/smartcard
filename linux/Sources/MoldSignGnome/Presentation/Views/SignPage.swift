@@ -276,9 +276,21 @@ final class SignPage {
         refreshExistingSignatures()
         // Step by step: Swift 6.2 cannot type-check this as one expression.
         var parts: [String] = [String(signatureRevision), String(c.isSigning), c.signingCertificate?.sha1Hex ?? ""]
+        // What a row offers follows the card: its country, and whether its handwritten signature can be had now.
+        let country = c.cardCountry
+        let phone = c.usesPhone ? PhoneCardSelection(c) : nil
+        let account = c.usesPhone ? phone?.certificate.sha1Hex : c.signingWallet.selected?.account
+        let handwritingCopy = account.map { c.identityCards.hasCei($0, .signature) } == true
+        let handwritingOpen = account != nil && c.identityCards.ceiImages?.certificate.sha1Hex == account
+            && c.identityCards.ceiImages?.handwriting != nil
+        let offersHandwriting = country == .romania && (!c.usesPhone || phone != nil)
+        let canRead = c.usesPhone ? phone?.supportsImport == true : c.canReadRomanianImages()
+        parts.append(country.rawValue)
+        // Reading changes the stamp editor's custom-image action even when the read button stays enabled.
+        parts.append(contentsOf: [offersHandwriting, handwritingCopy, handwritingOpen, canRead].map { String($0) })
         for item in c.signItems {
             parts.append("\(item.id)\(item.format.rawValue)\(item.error ?? "")")
-            parts.append(String(describing: item.stamp))
+            parts.append(item.stamp?.isHandwritten == true ? "handwriting" : String(describing: item.stamp))
             if allSignatures.contains(item.id) { parts.append("all") }
         }
         let key = parts.joined(separator: "|")
@@ -287,7 +299,7 @@ final class SignPage {
         filesKey = key
         clearList(filesList)
         for item in c.signItems {
-            let choices = SignFormat.choices(for: item.url)
+            let choices = SignFormat.choices(for: item.url, country: country)
             let menu = gtk_menu_button_new()!
             gtk_menu_button_set_icon_name(menu.opaque, "view-more-symbolic")
             setAccessibleLabel(menu, L10n.text(.file_options))
@@ -313,22 +325,46 @@ final class SignPage {
             addClasses(formatTag, ["file-tag", "format-tag"])
             let tags = vbox(spacing: 6, [formatTag]); gtk_widget_set_halign(tags, GTK_ALIGN_START)
             if item.format == .padesT {
-                let stampTag = hbox(spacing: 4, [image("document-edit-symbolic"), label(stampSummary)])
+                // One stamp per PDF: the text stamp of every card, or the handwritten signature a Romanian
+                // card carries. Both are opened from here.
+                let handwritten = item.stamp?.isHandwritten == true
+                let stampTag = hbox(spacing: 4, [image("document-edit-symbolic"),
+                                                 label(handwritten ? L10n.text(.ro_handwriting) : stampSummary)])
                 addClasses(stampTag, ["file-tag", item.stamp == nil ? "stamp-off-tag" : "stamp-tag"])
                 append(tags, stampTag)
-            }
-            if item.format == .padesT {
-                let stamp = button(L10n.text(item.stamp == nil ? .stamp_add : .stamp_edit)) { [weak self] in
+                let stampTitle: L10n.Key = handwritten ? .ro_position_handwriting : item.stamp == nil ? .stamp_add : .stamp_edit
+                let stamp = button(L10n.text(stampTitle)) { [weak self] in
                     guard let self else { return }
                     gtk_popover_popdown(popover.cast())
-                    presentPDFStampEditor(parent: self.window(), item: item, holder: self.controller.signingHolder,
+                    var draft = item
+                    draft.signerCountry = self.controller.cardCountry
+                    if handwritten {
+                        presentPDFStampEditor(parent: self.window(), item: draft, holder: item.stamp?.handwrittenHolder ?? "") {
+                            self.controller.setStamp($0, for: id)
+                        }
+                        return
+                    }
+                    let customImage: (() -> Void)? = offersHandwriting && (handwritingOpen || handwritingCopy) ? { [weak self] in
+                        guard let self, let parent = self.window() else { return }
+                        self.openCustomImage(item, parent: parent)
+                    } : nil
+                    presentPDFStampEditor(parent: self.window(), item: draft, holder: self.controller.signingHolder,
                                           memory: self.controller.stampMemory, applyQueue: { value in
                         // Another document: not bound to this one's bytes, and only the pages it has.
                         self.controller.setStampForQueue(value, madeOn: id)
-                    }) { value in self.controller.setStamp(value, for: id) }
+                    }, customImage: customImage) { value in self.controller.setStamp(value, for: id) }
                 }
                 setSensitive(stamp, !c.isSigning)
                 append(actions, stamp)
+                if offersHandwriting {
+                    let read = button(L10n.text(.ro_handwriting_from_card)) { [weak self] in
+                        guard let self, let parent = self.window() else { return }
+                        gtk_popover_popdown(popover.cast())
+                        self.openCustomImage(item, parent: parent)
+                    }
+                    setSensitive(read, !c.isSigning && (handwritingCopy || handwritingOpen || canRead))
+                    append(actions, read)
+                }
             }
             append(actions, button(L10n.text(.file_remove)) { [weak self] in gtk_popover_popdown(popover.cast()); self?.controller.remove(id) })
             let title = label(item.url.lastPathComponent, wrap: true)
@@ -361,6 +397,29 @@ final class SignPage {
         }
     }
 
+    private func openCustomImage(_ item: SignItem, parent: UnsafeMutablePointer<GtkWindow>) {
+        let directory = self.controller.identityCards
+        guard let card = self.controller.signingCertificate else { return }
+        func edit(_ images: RomanianCEIImages?) {
+            guard let images, images.certificate.der == card.der,
+                  self.controller.signingCertificate?.der == card.der,
+                  let placement = try? images.signaturePlacement() else { return }
+            var draft = item
+            draft.signerCountry = .romania
+            draft.stamp = placement
+            presentPDFStampEditor(parent: parent, item: draft, holder: images.holder) {
+                self.controller.setStamp($0, for: item.id, handwritingFrom: card.sha1Hex)
+            }
+        }
+        if let images = directory.ceiImages, images.certificate.der == card.der, images.handwriting != nil {
+            edit(images)
+        } else if directory.hasCei(card.sha1Hex, .signature) {
+            directory.unlockCei(card.sha1Hex, expected: card.der, completion: edit)
+        } else {
+            presentRomanianImages(parent: parent, controller: self.controller, account: card.sha1Hex)
+        }
+    }
+
     private func renderSteps() {
         clearBox(stepsBox)
         guard let current = controller.currentStep else {
@@ -368,7 +427,8 @@ final class SignPage {
             return
         }
         setVisible(stepsBox, true)
-        for step in UIStep.allCases {
+        // The card that signs decides the steps: a Romanian card's strip has no timestamp.
+        for step in UIStep.shown(for: controller.cardCountry) {
             let marker: Widget
             let state: String
             if step.rawValue < current.rawValue {

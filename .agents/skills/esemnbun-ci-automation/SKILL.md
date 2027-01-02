@@ -5,6 +5,8 @@ description: Audit, optimize and validate eSemnBun GitHub Actions, job routing, 
 
 # CI and publishing automation
 
+For CEI, keep `scripts/ci/check_cei_tests.py` aligned with passing XCTest selectors on macOS and Linux and the Windows TRX names. The macOS and Linux core suites require the local HUB renegotiation test. GNOME also requires approval and stale login cancellation on a page reload or card removal. Linux needs the OpenSSL executable for the public test key. Check missing and skipped cases with `scripts/ci/test_cei_tests.py`. A change to the report checker selects Swift, macOS, Android, Linux and Windows. Android checks separate JUnit reports for the card, camera input, wallet, TLS exchange and paired login.
+
 Read [the workflow decision guide](../../../docs/14-github-actions.md) before changing a trigger, permission, secret, concurrency group or store operation. Inspect current workflow/scripts and live run/store state; historical release reports are evidence for their recorded source only.
 
 - CI is secret-free validation, including native Debug mock UI suites in each selected platform job. Missing UI prerequisites and incomplete XCTest runs must fail, not skip. The signed Android builder is manual-only; branch pushes must not reserve versions or invoke publishing. PR/main diffs select affected native jobs through `scripts/ci/select_jobs.py`; unknown files/missing history run all. Preserve the stable `CI result` aggregate and docs-only skips. Manual CI dispatch runs all platforms. For requested desktop downloads, follow “Desktop previews for testers” in the workflow guide. The opt-in PR marker adds the three desktop jobs and keeps packages for seven days without publishing credentials.

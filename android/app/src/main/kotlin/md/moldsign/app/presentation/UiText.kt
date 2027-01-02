@@ -25,6 +25,15 @@ fun Context.appString(@StringRes res: Int, vararg args: Any): String =
  * Raw status words never reach the UI text; they stay in logs / technical details.
  */
 fun errorText(context: Context, e: Throwable): String = when (e) {
+    // A Romanian identity card: what is missing or wrong, and where the six digits are. Nothing is retried.
+    is md.moldsign.core.RomanianCeiError.AccessNumberRequired ->
+        context.appString(R.string.ro_access_number_needed) + " " + context.appString(R.string.ro_access_number_where)
+    is md.moldsign.core.RomanianCeiError.AccessNumberRejected ->
+        context.appString(R.string.ro_access_number_wrong) + " " + context.appString(R.string.ro_access_number_where)
+    is md.moldsign.core.RomanianCeiError.Unavailable ->
+        context.appString(R.string.ro_operation_failed) + " " + context.appString(R.string.ro_check_card)
+    // Nothing was wrong with the number or the card: where the photo and the signature are read instead.
+    is md.moldsign.core.RomanianCeiError.ContactlessOnly -> context.appString(R.string.ro_images_nfc_only)
     is md.moldsign.app.nfc.NfcUnavailable -> context.appString(R.string.nfc_enable)
     is md.moldsign.app.nfc.NfcConnectionLost -> context.appString(R.string.nfc_lost)
     is md.moldsign.app.nfc.NfcScanTimeout -> context.appString(R.string.nfc_timeout)

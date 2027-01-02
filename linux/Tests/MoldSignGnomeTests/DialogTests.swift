@@ -32,6 +32,15 @@ final class DialogTests: GnomeTestCase {
         GTKTest.widgets(dialog.cast(), ofType: gtk_password_entry_get_type()).first!
     }
 
+    /// The grey text an empty field shows.
+    private func placeholder(_ entry: Widget) -> String? {
+        var value = GValue()
+        g_value_init(&value, g_type_from_name("gchararray"))
+        defer { g_value_unset(&value) }
+        g_object_get_property(entry.object, "placeholder-text", &value)
+        return g_value_get_string(&value).map { String(cString: $0) }
+    }
+
     private func pinLabel(_ dialog: UnsafeMutablePointer<AdwDialog>, named name: String) throws -> Widget {
         try XCTUnwrap(GTKTest.widgets(dialog.cast(), ofType: gtk_label_get_type()).first {
             String(cString: gtk_widget_get_name($0)) == name
@@ -65,6 +74,326 @@ final class DialogTests: GnomeTestCase {
         XCTAssertEqual(entries[0]?.pin, "1234")
         XCTAssertEqual(entries[0]?.remember, true)
         XCTAssertEqual(String(cString: gtk_editable_get_text(entry.opaque)), "", "The PIN is cleared from the field")
+    }
+
+    func testRomanianCardPINDialogIsTheSameSheetForItsSigningPINOfSixToTwelveCharacters() throws {
+        var entries: [PinEntry?] = []
+        presentPINDialog(parent: window.widget, request: PinRequest(holder: "IONESCU ANA", purpose: "contract.pdf → PDF signature", attemptsLeft: 2,
+                                                                     canRemember: true, vaultProblem: nil, country: .romania)) { entries.append($0) }
+        let pin = try XCTUnwrap(dialog)
+        XCTAssertEqual(String(cString: adw_alert_dialog_get_heading(pin.cast())), L10n.text(.ui_pin))
+        XCTAssertEqual(String(cString: gtk_label_get_text(try pinLabel(pin, named: "pin-role-label").opaque)), L10n.text(.ro_signing_pin))
+        let hint = String(cString: gtk_label_get_text(try pinLabel(pin, named: "pin-format").opaque))
+        XCTAssertEqual(hint, "Use the signing PIN (6–12 characters), which differs from the authentication PIN.")
+        XCTAssertTrue(GTKTest.contains(pin.cast(), text: localized(.ui_attempts_remaining_value, "2")))
+        XCTAssertEqual(adw_alert_dialog_get_response_enabled(pin.cast(), "sign"), 0)
+        let entry = passwordEntry(pin)
+        _ = g_object_ref(entry.raw)
+        defer { g_object_unref(entry.raw) }
+        XCTAssertEqual(placeholder(entry), "6–12 characters")
+        XCTAssertTrue(gtk_widget_has_css_class(entry, "pin-entry") != 0, "The field looks like the Moldovan card's")
+        func typed() -> String { String(cString: gtk_editable_get_text(entry.opaque)) }
+        func enabled() -> Bool { adw_alert_dialog_get_response_enabled(pin.cast(), "sign") != 0 }
+        // Letters and signs are part of this PIN: nothing typed is dropped or cut, and the action follows the length.
+        GTKTest.setText(entry, "12a3-45678901")
+        XCTAssertEqual(typed(), "12a3-45678901")
+        XCTAssertFalse(enabled(), "Thirteen characters")
+        GTKTest.setText(entry, "12a3-4567890")
+        XCTAssertEqual(typed(), "12a3-4567890")
+        XCTAssertTrue(enabled(), "Twelve characters")
+        for short in ["1234", "12345", "Ab-12"] {
+            GTKTest.setText(entry, short)
+            XCTAssertEqual(typed(), short)
+            XCTAssertFalse(enabled(), "\(short.count) characters")
+        }
+        GTKTest.setText(entry, "parolă")
+        XCTAssertEqual(typed(), "parolă")
+        XCTAssertFalse(enabled(), "A letter the card has no byte for is not sent")
+        GTKTest.setText(entry, "012345")
+        XCTAssertTrue(enabled(), "Six digits, as the card is issued")
+        GTKTest.setText(entry, "Semn#2027 ok")
+        XCTAssertTrue(enabled())
+        try GTKTest.captureEvidence("romanian-signing-pin")
+        // Saving is offered exactly as for a Moldovan card.
+        GTKTest.setActive(GTKTest.row(pin.cast(), titled: L10n.text(.ui_remember_pin)), true)
+        GTKTest.respond(pin, "sign")
+        XCTAssertEqual(entries.count, 1)
+        XCTAssertEqual(entries[0]?.pin, "Semn#2027 ok", "The PIN goes on exactly as typed")
+        XCTAssertEqual(entries[0]?.remember, true)
+        XCTAssertEqual(typed(), "", "The PIN is cleared from the field")
+    }
+
+    /// The hint and the placeholder in the three languages, as the catalog has them for this card.
+    func testRomanianSigningPINTextsSaySixToTwelveCharactersInEveryLanguage() {
+        let expected = [
+            "ro": ("Folosește PIN-ul de semnare (6–12 caractere), diferit de PIN-ul de autentificare.", "6–12 caractere"),
+            "en": ("Use the signing PIN (6–12 characters), which differs from the authentication PIN.", "6–12 characters"),
+            "ru": ("Используйте PIN-код подписи (6–12 символов), а не PIN-код аутентификации.", "6–12 символов"),
+        ]
+        for (language, texts) in expected {
+            L10n.language = language
+            XCTAssertEqual(L10n.text(.ro_pin_hint), texts.0, language)
+            XCTAssertEqual(L10n.text(.ro_digits), texts.1, language)
+        }
+        L10n.language = "en"
+    }
+
+    // MARK: - A Romanian card's photo and handwritten signature
+
+    /// The photo and the handwritten signature a pictures dialog shows: the icons of its header are not these.
+    private func pictures(_ dialog: UnsafeMutablePointer<AdwDialog>) -> [Widget] {
+        GTKTest.widgets(dialog.cast(), ofType: gtk_image_get_type()).filter {
+            gtk_image_get_storage_type($0.opaque) == GTK_IMAGE_PAINTABLE
+        }
+    }
+
+    /// A Romanian card in the first reader, as the core reports the certificate of the scripted card, and
+    /// the pictures dialog of that card with its form filled in. `read` is the button that starts the read.
+    private func romanianPicturesForm(_ h: ControllerHarness, _ card: ScriptedRomanianCard) throws
+        -> (dialog: UnsafeMutablePointer<AdwDialog>, read: Widget, identity: SigningService.CertificateSummary) {
+        harness = h
+        let identity = SigningService.CertificateSummary(eid: card.certificate)
+        h.cardData.certificates[Fixtures.readers[0]] = identity
+        h.insert(1)
+        XCTAssertEqual(h.controller.certificate?.country, .romania)
+        presentRomanianImages(parent: window, controller: h.controller)
+        let shown = try XCTUnwrap(dialog)
+        // libadwaita 1.5 ignores a close while the sheet is still opening.
+        GTKTest.pump(0.5)
+        XCTAssertEqual(String(cString: adw_dialog_get_title(shown)), L10n.text(.ro_images_title))
+        // The form: what the number is for, a field for it, and Read, which waits for six digits.
+        XCTAssertTrue(GTKTest.contains(shown.cast(), text: L10n.text(.ro_images_hint)))
+        let photo = try XCTUnwrap(GTKTest.buttons(shown.cast(), labelled: L10n.text(.linux_scan_file)).first)
+        XCTAssertNotEqual(gtk_widget_get_sensitive(photo), 0)
+        XCTAssertNotNil(GTKTest.buttons(shown.cast(), labelled: L10n.text(.ro_can_scan)).first)
+        let entry = try XCTUnwrap(GTKTest.widgets(shown.cast(), ofType: gtk_entry_get_type()).first)
+        XCTAssertEqual(placeholder(entry), L10n.text(.ro_can))
+        let read = try XCTUnwrap(GTKTest.buttons(shown.cast(), labelled: L10n.text(.ro_read_images)).first)
+        XCTAssertEqual(gtk_widget_get_sensitive(read), 0)
+        GTKTest.setText(entry, "24681")
+        XCTAssertEqual(gtk_widget_get_sensitive(read), 0, "Five digits are not the number")
+        GTKTest.setText(entry, "246810")
+        XCTAssertNotEqual(gtk_widget_get_sensitive(read), 0)
+        return (shown, read, identity)
+    }
+
+    /// With the card in a reader the dialog asks for the number printed on it (CAN) and reads: one read for
+    /// the press, of that card in its reader, and no PIN. What was read is shown, and each part is kept on this
+    /// computer only when the person asks for it.
+    func testARomanianCardsPicturesDialogReadsThemThroughTheReaderAndSavesTheSignature() throws {
+        let card = try ScriptedRomanianCard()
+        let h = ControllerHarness(cards: 0)
+        let images = try Fixtures.romanianImages(certificate: card.certificate)
+        // The card's side of the read: the core's own tests read a whole simulated card.
+        let asked = Locked<[String]>([])
+        h.controller.romanianImagesReader = { reader, certificate, can in
+            let matches = certificate == card.certificate && can == "246810"
+            asked.value = asked.value + [reader + (matches ? "" : " with another card or number")]
+            return images
+        }
+        let (shown, read, identity) = try romanianPicturesForm(h, card)
+        try GTKTest.captureEvidence("romanian-pictures-read-form")
+        GTKTest.click(read)
+        XCTAssertTrue(GTKTest.pump(until: { h.controller.identityCards.ceiImages != nil }, timeout: 3))
+        GTKTest.pump()
+        XCTAssertEqual(asked.value, [Fixtures.readers[0]], "One read, of this card, with the number that was typed")
+        XCTAssertFalse(h.controller.isSigning)
+        XCTAssertTrue(h.pinRequests.isEmpty)
+        // What was read: the holder, the photo and the handwritten signature, and nothing to type any more.
+        XCTAssertTrue(GTKTest.contains(shown.cast(), text: identity.holder))
+        XCTAssertTrue(GTKTest.contains(shown.cast(), text: L10n.text(.ro_handwriting)))
+        XCTAssertEqual(pictures(shown).count, 2)
+        XCTAssertTrue(GTKTest.widgets(shown.cast(), ofType: gtk_editable_get_type()).isEmpty)
+        XCTAssertTrue(GTKTest.buttons(shown.cast(), labelled: L10n.text(.ro_read_images)).isEmpty)
+        XCTAssertFalse(GTKTest.contains(shown.cast(), text: L10n.text(.ro_images_nfc_only)))
+        // Nothing is kept until it is asked for.
+        XCTAssertTrue(h.previewVault.saves.isEmpty)
+        XCTAssertFalse(h.controller.identityCards.hasCeiCopies(identity.sha1Hex))
+        XCTAssertEqual(GTKTest.buttons(shown.cast(), labelled: L10n.text(.ro_save_photo)).count, 1)
+        let save = try XCTUnwrap(GTKTest.buttons(shown.cast(), labelled: L10n.text(.ro_save_ink)).first)
+        GTKTest.click(save)
+        XCTAssertTrue(GTKTest.pump(until: { h.controller.identityCards.hasCei(identity.sha1Hex, .signature) }, timeout: 3))
+        GTKTest.pump()
+        // The signature alone, for this card alone, where the other previews are kept and not beside a PIN.
+        XCTAssertEqual(h.previewVault.saves.map(\.certID), [identity.sha1Hex + ".signature"])
+        XCTAssertTrue(h.vault.saves.isEmpty)
+        XCTAssertFalse(h.controller.identityCards.hasCei(identity.sha1Hex, .details))
+        XCTAssertTrue(GTKTest.contains(shown.cast(), text: L10n.text(.ro_ink_saved)))
+        XCTAssertTrue(GTKTest.buttons(shown.cast(), labelled: L10n.text(.ro_save_ink)).isEmpty)
+        XCTAssertEqual(GTKTest.buttons(shown.cast(), labelled: L10n.text(.ro_save_photo)).count, 1)
+        try GTKTest.captureEvidence("romanian-pictures-read-and-signature-saved")
+
+        // The card leaves the reader: what was read from it is no longer shown. The copy stays.
+        h.monitor.emit(ReaderSnapshot(slots: []))
+        XCTAssertTrue(GTKTest.pump(until: { GTKTest.visibleDialog(self.window) == nil }, timeout: 3))
+        XCTAssertNil(h.controller.identityCards.ceiImages)
+        XCTAssertTrue(h.controller.identityCards.hasCei(identity.sha1Hex, .signature))
+        XCTAssertEqual(asked.value.count, 1)
+    }
+
+    /// A card may keep its pictures for the contactless channel. The core is asked once, with the scripted
+    /// card, which refuses the first file on the way there: the dialog says that they are read with a phone,
+    /// says nothing about the number, offers no second read while it is open, and the card sees no PIN.
+    func testARomanianCardThatRefusesItsPicturesThroughTheReaderGetsTheSentenceAboutThePhoneAndNoPIN() throws {
+        let card = try ScriptedRomanianCard()
+        card.readerName = Fixtures.readers[0]
+        card.cardAccessStatus = 0x6A82
+        let opened = Locked(0)
+        let h = ControllerHarness(cards: 0, transport: { _ in opened.value += 1; return card })
+        let (shown, read, identity) = try romanianPicturesForm(h, card)
+        XCTAssertEqual(opened.value, 0, "Nothing is asked of the card before the press")
+        GTKTest.click(read)
+        XCTAssertTrue(GTKTest.pump(until: {
+            !GTKTest.widgets(shown.cast(), ofType: adw_status_page_get_type()).isEmpty
+        }, timeout: 5))
+        GTKTest.pump()
+        let sentence = "This card did not give its photo and handwritten signature through the reader. "
+            + "Read them with eSemnBun on a phone, over NFC."
+        XCTAssertEqual(L10n.text(.ro_images_nfc_only), sentence)
+        let page = try XCTUnwrap(GTKTest.widgets(shown.cast(), ofType: adw_status_page_get_type()).first)
+        XCTAssertEqual(adw_status_page_get_description(page.opaque).map { String(cString: $0) }, escapeMarkup(sentence))
+        XCTAssertEqual(adw_status_page_get_icon_name(page.opaque).map { String(cString: $0) }, "phone-symbolic")
+        XCTAssertTrue(GTKTest.contains(shown.cast(), text: sentence), "\(GTKTest.texts(shown.cast()))")
+        // Not the text of a failed read, and no word about the number: the card never judged it.
+        XCTAssertFalse(GTKTest.contains(shown.cast(), text: L10n.text(.ro_images_failed)))
+        XCTAssertFalse(GTKTest.texts(shown.cast()).contains { $0.contains("CAN") })
+        // The read is not offered again while this dialog is open.
+        XCTAssertTrue(GTKTest.widgets(shown.cast(), ofType: gtk_editable_get_type()).isEmpty)
+        XCTAssertTrue(GTKTest.buttons(shown.cast(), labelled: L10n.text(.ro_read_images)).isEmpty)
+        try GTKTest.captureEvidence("romanian-pictures-read-with-a-phone")
+        h.settle()
+        // One attempt: the card was opened once and asked for two files. No PIN, no key agreement, no signature.
+        XCTAssertEqual(opened.value, 1)
+        XCTAssertEqual(card.instructions, [0xA4, 0xA4])
+        XCTAssertEqual(card.count(0x20), 0)
+        XCTAssertTrue(h.pinRequests.isEmpty)
+        XCTAssertFalse(h.controller.isSigning)
+        XCTAssertNil(h.controller.identityCards.ceiImages)
+        XCTAssertFalse(h.controller.identityCards.hasCeiCopies(identity.sha1Hex))
+        XCTAssertTrue(h.previewVault.saves.isEmpty)
+        // The card is still a card that signs, and a read can be tried from a dialog opened anew.
+        XCTAssertTrue(h.controller.canReadRomanianImages())
+    }
+
+    /// Any other end of the read is a failed read: what the card answered for the file was not the file, or
+    /// the card spoke about the number (63xx), which stays its word about the number. The dialog shows the
+    /// failure text, not the sentence about the phone. One attempt for the press, and no PIN.
+    func testAFailedReadOfARomanianCardsPicturesShowsTheFailureText() throws {
+        for status in [UInt16(0x9000), 0x63C2] {
+            let card = try ScriptedRomanianCard()
+            card.readerName = Fixtures.readers[0]
+            card.cardAccessStatus = status
+            let opened = Locked(0)
+            let h = ControllerHarness(cards: 0, transport: { _ in opened.value += 1; return card })
+            let (shown, read, _) = try romanianPicturesForm(h, card)
+            GTKTest.click(read)
+            let failure = L10n.text(.ro_images_failed)
+            XCTAssertTrue(GTKTest.pump(until: { GTKTest.contains(shown.cast(), text: failure) }, timeout: 5),
+                          "\(GTKTest.texts(shown.cast()))")
+            XCTAssertEqual(failure, "Could not read or verify the images. Check the CEI and CAN.")
+            XCTAssertTrue(GTKTest.widgets(shown.cast(), ofType: adw_status_page_get_type()).isEmpty)
+            XCTAssertFalse(GTKTest.contains(shown.cast(), text: L10n.text(.ro_images_nfc_only)))
+            XCTAssertTrue(GTKTest.widgets(shown.cast(), ofType: gtk_editable_get_type()).isEmpty)
+            h.settle()
+            XCTAssertEqual(opened.value, 1, "Nothing is tried again")
+            XCTAssertEqual(card.count(0x20), 0)
+            XCTAssertTrue(h.pinRequests.isEmpty)
+            XCTAssertNil(h.controller.identityCards.ceiImages)
+            if status == 0x9000 { try GTKTest.captureEvidence("romanian-pictures-read-failed") }
+            adw_dialog_close(shown)
+            XCTAssertTrue(GTKTest.pump(until: { GTKTest.visibleDialog(self.window) == nil }, timeout: 2))
+            // The next card gets a controller of its own.
+            h.controller.shutdown()
+            harness = nil
+            GTKTest.pump()
+        }
+    }
+
+    /// The copies this computer keeps, without the card: Saved cards opens them, and each is deleted by
+    /// itself. With the card in a reader again the dialog offers both, the kept copy and a fresh read.
+    func testAKeptCopyOfARomanianCardsPicturesIsOpenedShownAndDeleted() throws {
+        let card = try ScriptedRomanianCard()
+        let h = ControllerHarness(cards: 0)
+        harness = h
+        let identity = SigningService.CertificateSummary(eid: card.certificate)
+        let id = identity.sha1Hex
+        let directory = h.controller.identityCards
+        XCTAssertTrue(h.keepRomanianPictures(try Fixtures.romanianImages(certificate: card.certificate), [.details, .signature]))
+        XCTAssertEqual(Set(h.previewVault.stored.keys), [id + ".details", id + ".signature"])
+        XCTAssertTrue(directory.isRomanian(id))
+        XCTAssertNil(directory.ceiImages, "Kept, and closed")
+
+        // Away: nothing can be read, and the row opens what is kept.
+        XCTAssertFalse(h.controller.canReadRomanianImages(id))
+        showSavedCards(parent: window.widget, controller: h.controller)
+        let cards = try XCTUnwrap(dialog)
+        GTKTest.pump(0.5)
+        XCTAssertTrue(GTKTest.buttons(cards.cast(), labelled: L10n.text(.identity_read)).isEmpty)
+        let open = try XCTUnwrap(GTKTest.buttons(cards.cast(), labelled: L10n.text(.identity_preview_open)).first)
+        XCTAssertNotEqual(gtk_widget_get_sensitive(open), 0)
+        GTKTest.click(open)
+        XCTAssertTrue(GTKTest.pump(until: { directory.ceiImages != nil }, timeout: 3))
+        XCTAssertTrue(GTKTest.pump(until: { GTKTest.visibleDialog(self.window) != cards }, timeout: 2))
+        GTKTest.pump(0.5)
+        let away = try XCTUnwrap(GTKTest.visibleDialog(window))
+        XCTAssertEqual(String(cString: adw_dialog_get_title(away)), L10n.text(.ro_images_title))
+        XCTAssertTrue(GTKTest.contains(away.cast(), text: identity.holder))
+        XCTAssertEqual(pictures(away).count, 2)
+        XCTAssertTrue(GTKTest.contains(away.cast(), text: L10n.text(.ro_photo_saved)))
+        XCTAssertTrue(GTKTest.contains(away.cast(), text: L10n.text(.ro_ink_saved)))
+        XCTAssertTrue(GTKTest.buttons(away.cast(), labelled: L10n.text(.ro_save_ink)).isEmpty)
+        XCTAssertTrue(GTKTest.widgets(away.cast(), ofType: gtk_editable_get_type()).isEmpty, "No card, no form")
+        try GTKTest.captureEvidence("romanian-pictures-kept-copy")
+        GTKTest.dismissDialogs(window)
+        directory.lockCei()
+        h.settle()
+
+        // In a reader: the kept copy is opened with its button, beside the form for a fresh read.
+        h.cardData.certificates[Fixtures.readers[0]] = identity
+        h.insert(1)
+        presentRomanianImages(parent: window, controller: h.controller)
+        let present = try XCTUnwrap(dialog)
+        GTKTest.pump(0.5)
+        XCTAssertEqual(GTKTest.buttons(present.cast(), labelled: L10n.text(.ro_read_images)).count, 1)
+        let unlock = try XCTUnwrap(GTKTest.buttons(present.cast(), labelled: L10n.text(.ro_unlock)).first)
+        GTKTest.click(unlock)
+        XCTAssertTrue(GTKTest.pump(until: { directory.ceiImages != nil }, timeout: 3))
+        GTKTest.pump()
+        XCTAssertEqual(pictures(present).count, 2)
+        XCTAssertTrue(GTKTest.buttons(present.cast(), labelled: L10n.text(.ro_read_images)).isEmpty)
+        GTKTest.dismissDialogs(window)
+        directory.lockCei()
+        h.settle()
+
+        // Deleting the signature leaves the photo with the details, and the other way round.
+        presentRomanianImages(parent: window, controller: h.controller)
+        let kept = try XCTUnwrap(dialog)
+        GTKTest.pump(0.5)
+        XCTAssertEqual(GTKTest.buttons(kept.cast(), labelled: L10n.text(.ro_delete_photo)).count, 1)
+        GTKTest.click(try XCTUnwrap(GTKTest.buttons(kept.cast(), labelled: L10n.text(.ro_delete_ink)).first))
+        XCTAssertTrue(GTKTest.pump(until: { GTKTest.visibleDialog(self.window) != kept }, timeout: 2))
+        GTKTest.respond(GTKTest.visibleDialog(window), "delete")
+        XCTAssertTrue(GTKTest.pump(until: { !directory.hasCei(id, .signature) }, timeout: 3))
+        h.settle()
+        XCTAssertEqual(Set(h.previewVault.stored.keys), [id + ".details"])
+        XCTAssertTrue(directory.hasCei(id, .details))
+        XCTAssertTrue(directory.hasCeiCopies(id))
+        XCTAssertNil(directory.ceiImages)
+        XCTAssertTrue(h.pinRequests.isEmpty)
+    }
+
+    /// The sentence in the three languages, as the catalog has it.
+    func testTheSentenceAboutARomanianCardsPicturesInEveryLanguage() {
+        let expected = [
+            "ro": "Cartea nu a oferit fotografia și semnătura olografă prin cititor. Citește-le cu eSemnBun pe telefon, prin NFC.",
+            "en": "This card did not give its photo and handwritten signature through the reader. Read them with eSemnBun on a phone, over NFC.",
+            "ru": "Карта не выдала фотографию и собственноручную подпись через считыватель. Считайте их в eSemnBun на телефоне, через NFC.",
+        ]
+        for (language, sentence) in expected {
+            L10n.language = language
+            XCTAssertEqual(L10n.text(.ro_images_nfc_only), sentence, language)
+        }
+        L10n.language = "en"
     }
 
     func testEPass2003PINDialogPreservesPunctuationAndRejectsInvalidInputWithoutTruncation() throws {

@@ -54,6 +54,25 @@ internal fun batchStamps(items: List<SignItem>, source: SignItem, stamp: PdfStam
     }
 }
 
+/**
+ * The queue as [card] can sign it (spec/country-profiles.md): a Romanian identity card signs the plain forms, so
+ * "XAdES with time" and "XAdES with validation data" become plain XAdES. The timestamp service and those data
+ * are the Moldovan authorities'. A stamp that shows a handwritten signature stays only for the card it was read
+ * from. Nothing else changes, and nothing changes for a Moldovan card.
+ */
+internal fun List<SignItem>.fittedTo(card: CertificateSummary?): List<SignItem> = map { it.fittedTo(card) }
+
+internal fun SignItem.fittedTo(card: CertificateSummary?): SignItem =
+    if (card == null) this else fitted(card.isRomanianCEI, card.der)
+
+/** [certificate] is null while a Romanian card is expected and not read yet: then only the format is fitted. */
+internal fun SignItem.fitted(romanian: Boolean, certificate: ByteArray?): SignItem {
+    val format = format.available(romanian)
+    val stamp = if (romanian && certificate == null) stamp
+        else stamp?.takeUnless { it.isHandwritten && !(romanian && it.isHandwritingOf(certificate)) }
+    return if (format == this.format && stamp === this.stamp) this else copy(format = format, stamp = stamp)
+}
+
 /** Executes on the caller's worker dispatcher; emits results without owning UI state or localized copy. */
 class SignDocuments(
     private val signing: SigningService,
@@ -81,12 +100,15 @@ class SignDocuments(
     private fun executeBound(items: List<SignItem>, reader: String, certificateSHA1: String,
                              selected: CertificateSummary?, authorize: Consent, emit: (Event) -> Unit) {
         val reason = reason()
+        // What the chosen card makes of each format: a Romanian card's PDF signature has no timestamp, and the
+        // request that asks for the PIN says so.
+        val romanian = selected?.isRomanianCEI == true
         BatchConsent(
             authorize,
             documentNames = items.map { it.doc.name },
-            batchFormat = items.map { it.format.label }.distinct().joinToString(" · "),
+            batchFormat = items.map { it.format.label(romanian) }.distinct().joinToString(" · "),
             expectedCertificateSha1 = certificateSHA1,
-            allowedFormats = items.map { it.format.label }.toSet(),
+            allowedFormats = items.map { it.format.label(romanian) }.toSet(),
         ).use { batch ->
             for (item in items) {
                 // The core asks afresh for each SafeNet document. Bind every request to the selected PIN type.

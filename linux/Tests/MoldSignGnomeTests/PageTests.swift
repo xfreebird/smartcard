@@ -30,9 +30,17 @@ final class PageTests: GnomeTestCase {
         GTKTest.pump()
     }
 
+    /// `card`: a scripted card that every reader hands out, and that signs through the app's own document signer.
     private func window(cards: Int = 2, settings: AppSettings = TestSettings.defaults,
-                        activity: [ActivityItem] = [], documents: [ActivityItem] = []) -> (ControllerHarness, MainWindow) {
-        let h = ControllerHarness(cards: cards, settings: settings, activity: activity, documents: documents)
+                        activity: [ActivityItem] = [], documents: [ActivityItem] = [],
+                        card: CardTransport? = nil) -> (ControllerHarness, MainWindow) {
+        let h: ControllerHarness
+        if let card {
+            h = ControllerHarness(cards: cards, settings: settings, activity: activity, documents: documents,
+                                  signsWithTheCard: true, transport: { _ in card })
+        } else {
+            h = ControllerHarness(cards: cards, settings: settings, activity: activity, documents: documents)
+        }
         let window = MainWindow(app: GTKTest.application, controller: h.controller)
         window.present()
         GTKTest.pump(0.2)
@@ -212,6 +220,227 @@ final class PageTests: GnomeTestCase {
         GTKTest.click(GTKTest.button(page, labelled: L10n.text(.file_remove)))
         XCTAssertTrue(h.controller.signItems.isEmpty)
         XCTAssertFalse(GTKTest.drop([folder.appendingPathComponent("missing").path], on: page) && !h.controller.signItems.isEmpty)
+    }
+
+    func testARomanianCardGetsTheSameDocumentRowsWithWhatItAdds() throws {
+        let (h, main) = window(cards: 0)
+        let card = Fixtures.romanianCertificate()
+        h.cardData.certificates[Fixtures.readers[0]] = card
+        h.insert(1)
+        let page = main.signPage.root
+        let pdf = try Fixtures.pdf(in: folder, name: "contract.pdf")
+        let text = try Fixtures.file(in: folder, name: "note.txt")
+        XCTAssertTrue(GTKTest.drop([pdf.path, text.path], on: page))
+        GTKTest.pump()
+        XCTAssertEqual(h.controller.signItems.map(\.format), [.padesT, .xadesBES], "No timestamp: the other file is a plain XAdES")
+        XCTAssertTrue(GTKTest.contains(page, text: localized(.ui_sign_value_documents, "2")), "Several documents are one batch")
+        // The same menu, without the two levels that need the timestamp service: the PDF offers the signature
+        // inside it and the plain XAdES, the other file the plain XAdES alone.
+        for level in [SignFormat.xadesT, .xadesC] {
+            XCTAssertTrue(GTKTest.buttons(page, labelled: level.label).isEmpty, level.label)
+            XCTAssertTrue(GTKTest.buttons(page, labelled: "✓  " + level.label).isEmpty, level.label)
+        }
+        XCTAssertEqual(GTKTest.buttons(page, labelled: "✓  " + SignFormat.padesT.label).count, 1)
+        XCTAssertEqual(GTKTest.buttons(page, labelled: SignFormat.xadesBES.label).count, 1)
+        XCTAssertEqual(GTKTest.buttons(page, labelled: "✓  " + SignFormat.xadesBES.label).count, 1)
+        XCTAssertFalse(GTKTest.contains(page, text: SignFormat.xadesT.label))
+        // The handwritten signature is one more choice in the PDF's own menu, beside the stamp.
+        let handwriting = GTKTest.buttons(page, labelled: L10n.text(.ro_handwriting_from_card))
+        XCTAssertEqual(handwriting.count, 1)
+        XCTAssertNotEqual(gtk_widget_get_sensitive(handwriting.first), 0)
+        // The standard stamp editor, for this card without the Moldovan coat of arms.
+        GTKTest.click(GTKTest.button(page, labelled: L10n.text(.stamp_add)))
+        let editor = try XCTUnwrap(GTKTest.toplevel(titled: L10n.text(.stamp_title)))
+        GTKTest.pump(0.2)
+        let picture = try XCTUnwrap(GTKTest.rows(editor.widget, titled: L10n.text(.stamp_picture)).first)
+        let pictures = try XCTUnwrap(adw_combo_row_get_model(picture.cast()))
+        XCTAssertEqual(g_list_model_get_n_items(pictures), 2)
+        XCTAssertEqual(GTKTest.selected(picture), 0)
+        GTKTest.click(GTKTest.button(editor.widget, labelled: L10n.text(.stamp_save)))
+        XCTAssertEqual(h.controller.signItems[0].stamp?.country, .romania)
+        XCTAssertEqual(h.controller.signItems[0].stamp?.emblem, PDFStampEmblem.none)
+        XCTAssertEqual(h.controller.stampMemory.look.emblem, .coatOfArms, "A Moldovan card's next stamp still starts with it")
+        XCTAssertTrue(GTKTest.contains(page, text: L10n.text(.file_stamp_page) + " 1"))
+
+        // A Moldovan card in the reader: its rows, with nothing of the other card left.
+        h.cardData.certificates[Fixtures.readers[0]] = Fixtures.certificate(sha1: "cert0")
+        h.insert(1, generation: 2)
+        GTKTest.pump()
+        XCTAssertTrue(GTKTest.buttons(page, labelled: L10n.text(.ro_handwriting_from_card)).isEmpty)
+        XCTAssertEqual(GTKTest.buttons(page, labelled: SignFormat.xadesT.label).count, 2)
+        XCTAssertEqual(GTKTest.buttons(page, labelled: SignFormat.xadesC.label).count, 2)
+        XCTAssertEqual(h.controller.signItems[0].stamp?.country, .moldova)
+    }
+
+    /// While a Romanian card signs, the strip shows card, PIN, signature and saving: no timestamp is asked
+    /// for its signature, so none is named. A Moldovan card's strip keeps the step.
+    func testARomanianCardsStepStripNamesNoTimestamp() throws {
+        for romanian in [true, false] {
+            let (h, main) = window(cards: romanian ? 0 : 1)
+            if romanian {
+                h.cardData.certificates[Fixtures.readers[0]] = Fixtures.romanianCertificate()
+                h.insert(1)
+            }
+            let page = main.signPage.root
+            let name = romanian ? "ro.pdf" : "md.pdf"
+            h.controller.addFiles([try Fixtures.pdf(in: folder, name: name).path])
+            // The document waits at its end, so the strip can be read while the card is still signing.
+            let reached = DispatchSemaphore(value: 0), release = DispatchSemaphore(value: 0)
+            h.signer.beforeSignReturns = { reached.signal(); _ = release.wait(timeout: .now() + 5) }
+            defer { release.signal() }
+            h.controller.signAll()
+            XCTAssertTrue(GTKTest.pump(until: { h.pinRequests.count == 1 }))
+            h.pinRequests[0].answer(PinEntry(pin: "123456", remember: false))
+            XCTAssertEqual(reached.wait(timeout: .now() + 2), .success)
+            XCTAssertTrue(GTKTest.pump(until: { h.controller.currentStep == .save }, timeout: 2))
+            GTKTest.pump()
+            let steps = GTKTest.widgets(page, ofType: gtk_box_get_type()).filter { gtk_widget_has_css_class($0, "step") != 0 }
+            let shown = steps.flatMap { GTKTest.texts($0) }
+            let expected = UIStep.allCases.filter { !romanian || $0 != .timestamp }.map(\.label)
+            XCTAssertEqual(shown, expected, romanian ? "Romanian card" : "Moldovan card")
+            XCTAssertEqual(shown.contains(L10n.text(.ui_timestamp)), !romanian)
+            if romanian { try GTKTest.captureEvidence("romanian-steps-without-timestamp") }
+            release.signal()
+            XCTAssertTrue(GTKTest.pump(until: { !h.controller.isSigning }, timeout: 3))
+            XCTAssertEqual(h.signer.timestamped, romanian ? [] : [name])
+            h.controller.shutdown()
+            GTKTest.pump()
+            GTKTest.close(main.window)
+            harness = nil
+            self.main = nil
+        }
+    }
+
+    /// The PDF's own menu keeps "Handwritten signature from the card…" for a Romanian card. With the card in
+    /// a reader and nothing kept it opens the read of the card: the number printed on it is asked, never a
+    /// PIN, and nothing is placed on the document by opening it.
+    func testTheHandwrittenSignatureEntryOfARomanianCardOpensTheReadOfTheCard() throws {
+        let (h, main) = window(cards: 0)
+        h.cardData.certificates[Fixtures.readers[0]] = Fixtures.romanianCertificate()
+        h.insert(1)
+        let page = main.signPage.root
+        h.controller.addFiles([try Fixtures.pdf(in: folder, name: "contract.pdf").path])
+        GTKTest.pump()
+        let entry = try XCTUnwrap(GTKTest.buttons(page, labelled: L10n.text(.ro_handwriting_from_card)).first)
+        XCTAssertNotEqual(gtk_widget_get_sensitive(entry), 0)
+        GTKTest.click(entry)
+        XCTAssertTrue(GTKTest.pump(until: { GTKTest.visibleDialog(main.window) != nil }, timeout: 2))
+        // libadwaita 1.5 ignores a close while the sheet is still opening: tearDown closes it after this.
+        GTKTest.pump(0.5)
+        let shown = try XCTUnwrap(GTKTest.visibleDialog(main.window))
+        XCTAssertEqual(String(cString: adw_dialog_get_title(shown)), L10n.text(.ro_images_title))
+        XCTAssertTrue(GTKTest.contains(shown.cast(), text: L10n.text(.ro_images_hint)))
+        XCTAssertEqual(GTKTest.widgets(shown.cast(), ofType: gtk_entry_get_type()).count, 1, "The field for the CAN")
+        XCTAssertTrue(GTKTest.widgets(shown.cast(), ofType: gtk_password_entry_get_type()).isEmpty, "No PIN")
+        let read = try XCTUnwrap(GTKTest.buttons(shown.cast(), labelled: L10n.text(.ro_read_images)).first)
+        XCTAssertEqual(gtk_widget_get_sensitive(read), 0, "Nothing is read before the number is typed")
+        XCTAssertFalse(GTKTest.contains(shown.cast(), text: L10n.text(.ro_images_nfc_only)))
+        XCTAssertNil(h.controller.signItems[0].stamp, "Nothing was placed on the document")
+        XCTAssertTrue(h.pinRequests.isEmpty)
+        GTKTest.dismissDialogs(main.window)
+
+        // The card on the page offers the same read with its badge, as a Moldovan card's does.
+        let wallet = main.signPage.wallet.root
+        func badges(_ key: L10n.Key) -> [Widget] {
+            GTKTest.buttons(wallet, tooltip: L10n.text(key)).filter { gtk_widget_get_visible($0) != 0 }
+        }
+        XCTAssertTrue(badges(.linux_cards_show).isEmpty, "Nothing is shown yet")
+        let badge = try XCTUnwrap(badges(.linux_read_details).first)
+        GTKTest.click(badge)
+        XCTAssertTrue(GTKTest.pump(until: { GTKTest.visibleDialog(main.window) != nil }, timeout: 2))
+        GTKTest.pump(0.5)
+        let fromBadge = try XCTUnwrap(GTKTest.visibleDialog(main.window))
+        XCTAssertEqual(String(cString: adw_dialog_get_title(fromBadge)), L10n.text(.ro_images_title))
+        XCTAssertEqual(GTKTest.buttons(fromBadge.cast(), labelled: L10n.text(.ro_read_images)).count, 1)
+        XCTAssertTrue(h.pinRequests.isEmpty)
+    }
+
+    /// The person's own stamp, end to end: the handwritten signature is read through the reader and kept,
+    /// "Handwritten signature from the card…" in the PDF's menu then places the kept copy, and the batch is
+    /// signed by the card it was read from. The card is the scripted one: it sees one PIN, for the signature.
+    func testAKeptHandwrittenSignatureIsPlacedOnAPDFAndSignedByTheCard() throws {
+        let card = try ScriptedRomanianCard()
+        card.readerName = Fixtures.readers[0]
+        let timestamps = try FakeTimestampService()
+        defer { timestamps.stop() }
+        let (h, main) = window(cards: 0, card: card)
+        let identity = SigningService.CertificateSummary(eid: card.certificate)
+        let id = identity.sha1Hex
+        h.cardData.certificates[Fixtures.readers[0]] = identity
+        h.insert(1)
+        let c = h.controller
+        let directory = c.identityCards
+        XCTAssertEqual(c.cardCountry, .romania)
+        // The card's side of the read of the pictures: the core's own tests read a whole simulated card.
+        let images = try Fixtures.romanianImages(certificate: card.certificate)
+        let reads = Locked(0)
+        c.romanianImagesReader = { _, _, _ in reads.value += 1; return images }
+        let page = main.signPage.root
+        let document = try Fixtures.pdf(in: folder, name: "contract.pdf")
+        c.addFiles([document.path])
+        GTKTest.pump()
+        func openPictures() throws -> UnsafeMutablePointer<AdwDialog> {
+            let entry = try XCTUnwrap(GTKTest.buttons(page, labelled: L10n.text(.ro_handwriting_from_card)).first)
+            XCTAssertNotEqual(gtk_widget_get_sensitive(entry), 0)
+            GTKTest.click(entry)
+            XCTAssertTrue(GTKTest.pump(until: { GTKTest.visibleDialog(main.window) != nil }, timeout: 2))
+            GTKTest.pump(0.5)
+            return try XCTUnwrap(GTKTest.visibleDialog(main.window))
+        }
+
+        // Read through the reader, and keep the signature.
+        let first = try openPictures()
+        XCTAssertNotNil(GTKTest.buttons(first.cast(), labelled: L10n.text(.ro_can_scan)).first)
+        GTKTest.setText(try XCTUnwrap(GTKTest.widgets(first.cast(), ofType: gtk_entry_get_type()).first), "246810")
+        GTKTest.click(try XCTUnwrap(GTKTest.buttons(first.cast(), labelled: L10n.text(.ro_read_images)).first))
+        XCTAssertTrue(GTKTest.pump(until: { directory.ceiImages != nil }, timeout: 3))
+        GTKTest.pump()
+        XCTAssertNil(c.signItems[0].stamp)
+        GTKTest.click(try XCTUnwrap(GTKTest.buttons(first.cast(), labelled: L10n.text(.ro_save_ink)).first))
+        XCTAssertTrue(GTKTest.pump(until: { directory.hasCei(id, .signature) }, timeout: 3))
+        XCTAssertEqual(h.previewVault.saves.map(\.certID), [id + ".signature"])
+        GTKTest.dismissDialogs(main.window)
+        directory.lockCei()
+        h.settle()
+        XCTAssertNil(directory.ceiImages, "What follows has the kept copy only")
+        XCTAssertNil(c.signItems[0].stamp)
+
+        // The Custom images action opens the kept copy directly in the stamp editor.
+        GTKTest.click(try XCTUnwrap(GTKTest.buttons(page, labelled: L10n.text(.ro_handwriting_from_card)).first))
+        XCTAssertTrue(GTKTest.pump(until: { directory.ceiImages != nil }, timeout: 3))
+        GTKTest.pump()
+        let editor = try XCTUnwrap(GTKTest.toplevel(titled: L10n.text(.ro_position_handwriting)))
+        let save = try XCTUnwrap(GTKTest.button(editor.widget, labelled: L10n.text(.stamp_save)))
+        XCTAssertTrue(GTKTest.pump(until: { gtk_widget_get_sensitive(save) != 0 }, timeout: 5), "The signature is drawn on the page")
+        try GTKTest.captureEvidence("romanian-handwriting-on-the-page")
+        GTKTest.click(save)
+        GTKTest.pump()
+        XCTAssertEqual(reads.value, 1, "The card was read once, before the copy was kept")
+        let stamp = try XCTUnwrap(c.signItems[0].stamp)
+        XCTAssertTrue(stamp.isHandwritten)
+        XCTAssertEqual(stamp.handwrittenHolder, identity.holder)
+        XCTAssertEqual(c.signItems[0].handwritingCard, id.lowercased())
+        XCTAssertTrue(GTKTest.contains(page, text: L10n.text(.ro_handwriting)), "The row names the stamp it has")
+        XCTAssertEqual(card.count(0x20), 0, "Nothing so far asked the card for a PIN")
+
+        // The batch: one PIN, the card signs, and the PDF carries the handwritten signature as its stamp.
+        c.signAll()
+        XCTAssertTrue(GTKTest.pump(until: { h.pinRequests.count == 1 }, timeout: 3))
+        XCTAssertEqual(h.pinRequests[0].request.country, .romania)
+        h.pinRequests[0].answer(PinEntry(pin: "123456", remember: false))
+        XCTAssertTrue(GTKTest.pump(until: { !c.isSigning }, timeout: 20))
+        GTKTest.pump()
+        XCTAssertNil(c.signItems.first?.error)
+        let output = folder.appendingPathComponent("contract-semnat.pdf")
+        let signed = try Data(contentsOf: output)
+        let report = try XCTUnwrap(Validator.validatePDF(signed).first)
+        XCTAssertTrue(report.contentIntact)
+        XCTAssertTrue(report.signatureValid)
+        XCTAssertTrue(String(decoding: signed, as: UTF8.self).contains("/SMask"), "The picture of the signature is in the PDF")
+        XCTAssertEqual(card.count(0x20), 1)
+        XCTAssertEqual(card.count(0x2A, 0x88), 1)
+        XCTAssertEqual(timestamps.requests, 0, "A Romanian card's signature asks no timestamp service")
+        XCTAssertTrue(GTKTest.contains(page, text: "contract-semnat.pdf"), "The result row")
     }
 
     func testSigningShowsProgressErrorsAndResults() throws {

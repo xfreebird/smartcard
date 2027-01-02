@@ -72,7 +72,7 @@ struct DocumentRow: View {
     private var compactRow: some View {
         VStack(alignment: .leading, spacing: 2) {
             HStack(spacing: 8) {
-                Image(systemName: item.format == .padesT ? "doc.richtext" : "doc.text")
+                Image(systemName: item.format.xades == nil ? "doc.richtext" : "doc.text")
                     .font(.body).foregroundStyle(.secondary).frame(width: 20)
                 Text(item.url.lastPathComponent)
                     .font(.subheadline.weight(.medium))
@@ -95,7 +95,7 @@ struct DocumentRow: View {
 
     private var standardRow: some View {
         HStack(spacing: Theme.Space.m) {
-            Image(systemName: item.format == .padesT ? "doc.richtext" : "doc.text")
+            Image(systemName: item.format.xades == nil ? "doc.richtext" : "doc.text")
                 .font(.title3)
                 .foregroundStyle(.secondary)
                 .frame(width: 24)
@@ -124,7 +124,8 @@ struct DocumentRow: View {
         }
     }
     private var stampSummary: String {
-        item.stamp.map { stamp in
+        if item.stamp?.isHandwritten == true { return L10n.text(.ro_handwriting) }
+        return item.stamp.map { stamp in
             if stamp.allPages { return L10n.text(.file_stamp_all) }
             if !stamp.otherPages.isEmpty { return L10n.text(.file_stamp_pages, PDFStampPages.text(stamp.stampedPages(pageCount: 0))) }
             return "\(L10n.text(.file_stamp_page)) \(stamp.page + 1)"
@@ -136,11 +137,13 @@ struct DocumentRow: View {
             VStack(alignment: .leading, spacing: 4) { tags }
         }
     }
+    /// What the selected card will make of this file: a Romanian card signs the plain forms only.
+    private var shownFormat: SignFormat { item.format.available(for: model.cardCountry) }
     @ViewBuilder private var tags: some View {
-        Label(item.format.label, systemImage: item.format == .padesT ? "doc.richtext" : "doc.badge.gearshape")
-            .accessibilityIdentifier("sign.selectedFormat." + item.format.rawValue)
+        Label(shownFormat.label, systemImage: item.format.xades == nil ? "doc.richtext" : "doc.badge.gearshape")
+            .accessibilityIdentifier("sign.selectedFormat." + shownFormat.rawValue)
             .font(.caption2).foregroundStyle(Color.blue).padding(.horizontal, 6).padding(.vertical, 3).background(Color.blue.opacity(0.1), in: Capsule())
-        if item.format == .padesT {
+        if item.format.xades == nil {
             Label(stampSummary, systemImage: "signature")
                 .font(.caption2).foregroundStyle(item.stamp == nil ? Color.secondary : Color.green).padding(.horizontal, 6).padding(.vertical, 3).background((item.stamp == nil ? Color.secondary : Color.green).opacity(0.1), in: Capsule())
         }
@@ -155,23 +158,24 @@ struct DocumentRow: View {
             }
             #endif
             Section(L10n.text(.file_signing_type)) {
-                ForEach(SignFormat.choices(for: item.url)) { choice in
+                ForEach(SignFormat.choices(for: item.url, country: model.cardCountry)) { choice in
                     #if os(macOS)
                     // A menu toggle draws the system check mark; a label's icon is not shown in Mac menus.
-                    Toggle(choice.label, isOn: Binding(get: { choice == item.format },
+                    Toggle(choice.label, isOn: Binding(get: { choice == shownFormat },
                                                        set: { _ in format.wrappedValue = choice }))
                         .accessibilityIdentifier("sign.format." + choice.rawValue)
                     #else
                     Button { format.wrappedValue = choice } label: {
-                        if choice == item.format { Label(choice.label, systemImage: "checkmark") }
+                        if choice == shownFormat { Label(choice.label, systemImage: "checkmark") }
                         else { Text(choice.label) }
                     }.accessibilityIdentifier("sign.format." + choice.rawValue)
                     #endif
                 }
             }
-            if item.format == .padesT {
+            if item.format.xades == nil {
                 Button { editingStamp = true } label: {
-                    Label(L10n.text(item.stamp == nil ? .stamp_add : .stamp_edit), systemImage: "signature")
+                    Label(L10n.text(item.stamp?.isHandwritten == true ? .ro_position_handwriting :
+                                    item.stamp == nil ? .stamp_add : .stamp_edit), systemImage: "signature")
                 }.accessibilityIdentifier("sign.editStamp")
             }
             Divider()
@@ -205,13 +209,14 @@ struct DocumentRow: View {
                     }
                     #endif
                     .sheet(isPresented: $editingStamp) {
-                        PDFStampEditor(url: item.url, initial: item.stamp, holder: model.documentCertificate?.holder ?? "", save: { value in
+                        PDFStampEditor(url: item.url, initial: item.stamp,
+                                       holder: item.stamp?.handwrittenHolder ?? model.documentCertificate?.holder ?? "", save: { value in
                             guard let index = model.signItems.firstIndex(where: { $0.id == item.id }) else { return }
                             model.signItems[index].stamp = value
                         }, onBatch: { value in
                             guard model.currentStep == nil else { return }
                             model.signItems.stampEveryPDF(value, placedOn: item.id)
-                        })
+                        }, country: model.cardCountry, ceiModel: model)
                     }
     }
 

@@ -223,6 +223,49 @@ final class PhoneSignerTests: XCTestCase {
 
     // MARK: Whole flow over an in-memory link
 
+    final class Counter: @unchecked Sendable {
+        private let lock = NSLock()
+        private var count = 0
+        var value: Int { lock.withLock { count } }
+        func increment() { lock.withLock { count += 1 } }
+    }
+
+    func testHUBUsesPairedNameAndReturnsOnlyAnOfficialRedirectWithoutASigningCard() async throws {
+        let phoneKey = PhoneSignerIdentityKey()
+        let computerKey = PhoneSignerIdentityKey()
+        let phonePeer = PhoneSignerPeer(key: phoneKey.publicKey, name: "Phone")
+        let computerPeer = PhoneSignerPeer(key: computerKey.publicKey, name: "Test Mac")
+        let logins = Counter()
+        var host = PhoneSignerPhoneHost(phoneName: "Phone", certificate: { nil }, sign: { _, _, _ in
+            XCTFail("HUB must never request a document signature")
+            throw PhoneSignerFailure(.unsupported)
+        })
+        host.hubLogin = { computer in
+            XCTAssertEqual(computer.name, computerPeer.name)
+            logins.increment()
+            if logins.value == 1 { return URL(string: "https://invalid.example/")! }
+            return URL(string: "https://hub.mai.gov.ro/return")!
+        }
+        let (computerLink, phoneLink) = LoopbackLink.pair()
+        let serving = Task { [host] in
+            try await PhoneSignerPhoneSession.serve(link: phoneLink, identity: phoneKey,
+                                                    computers: [computerPeer], host: host)
+        }
+        let session = try await PhoneSignerComputerSession.open(link: computerLink, identity: computerKey,
+                                                                phone: phonePeer, computerName: "Other")
+        defer { session.close(); serving.cancel() }
+        XCTAssertTrue(session.supportsHUB)
+        XCTAssertNil(session.certificate)
+        do {
+            _ = try await session.requestHUBLogin()
+            XCTFail("Accepted a foreign URL")
+        } catch let error as PhoneSignerFailure {
+            XCTAssertEqual(error.code, .invalidRequest)
+        }
+        let url = try await session.requestHUBLogin()
+        XCTAssertEqual(url.absoluteString, "https://hub.mai.gov.ro/return")
+    }
+
     // The phone's side signs with the simulated card, which exists only where Security makes its test key.
     #if canImport(Security)
     private struct Devices {
@@ -245,13 +288,6 @@ final class PhoneSignerTests: XCTestCase {
                 return try service.signDigestInfo(request.digestInfo, pin: pin, expectedCertificateDER: identity.certDER)
             })
         }
-    }
-
-    final class Counter: @unchecked Sendable {
-        private let lock = NSLock()
-        private var count = 0
-        var value: Int { lock.withLock { count } }
-        func increment() { lock.withLock { count += 1 } }
     }
 
     private func request(_ devices: Devices, digestInfo: Data, certificate: Data? = nil) -> PhoneSignerSignRequest {
@@ -421,7 +457,7 @@ final class PhoneSignerTests: XCTestCase {
         try await computerLink.send(handshake.offer)
         let channel = try handshake.finish(answer: try await computerLink.receive())
         try await computerLink.send(channel.seal(.hello(name: "Test Mac", version: PhoneSigner.protocolVersion)))
-        guard case .identity(let announced, _, _, _) = try channel.open(try await computerLink.receive()) else {
+        guard case .identity(let announced, _, _, _, _) = try channel.open(try await computerLink.receive()) else {
             return XCTFail("Expected the phone's identity")
         }
         XCTAssertEqual(announced, devices.identity.certDER)

@@ -20,7 +20,10 @@ internal static class IdentityDocumentIntegrity
 
     /// <summary>All inputs include their original file tags and lengths. The SOD covers these exact DG bytes.</summary>
     /// <exception cref="IdentityDocumentException">The files do not agree with the document signer's statement.</exception>
-    public static void Verify(ReadOnlyMemory<byte> sod, ReadOnlyMemory<byte> dg1, ReadOnlyMemory<byte> dg2, byte[]? dg11)
+    private static ReadOnlySpan<byte> Sha384Oid => [0x60, 0x86, 0x48, 0x01, 0x65, 0x03, 0x04, 0x02, 0x02];
+
+    public static void Verify(ReadOnlyMemory<byte> sod, ReadOnlyMemory<byte> dg1, ReadOnlyMemory<byte> dg2, byte[]? dg11,
+                              byte[]? dg7 = null, bool romanian = false)
     {
         Require(sod.Length <= 65_536);
         var contentInfo = new DerReader(sod).Only(0x77).Only(0x30);
@@ -28,17 +31,21 @@ internal static class IdentityDocumentIntegrity
         var signed = contentInfo.Only(0xA0).Only(0x30);
         Require(signed.Number() == 3);
         var digests = signed.Child(0x31);
-        Require(Algorithm(ref digests).Span.SequenceEqual(Sha256Oid));
+        var digest = Algorithm(ref digests);
+        var sha384 = romanian && digest.Span.SequenceEqual(Sha384Oid);
+        Require(sha384 || digest.Span.SequenceEqual(Sha256Oid));
         digests.Finish();
 
         var encapsulated = signed.Child(0x30);
         Require(encapsulated.Read(0x06).Span.SequenceEqual(LdsObject));
         var lds = encapsulated.Only(0xA0).OnlyValue(0x04);
         var certificates = signed.Child(0xA0);
-        VerifySigner(signed.Only(0x31).Only(0x30), certificates, lds.Span);
-        var hashes = GroupHashes(lds);
+        VerifySigner(signed.Only(0x31).Only(0x30), certificates, lds.Span, romanian, sha384);
+        var hashes = GroupHashes(lds, romanian);
         CheckGroup(dg1, 0x61, hashes.GetValueOrDefault(1));
         CheckGroup(dg2, 0x75, hashes.GetValueOrDefault(2));
+        if (dg7 is not null) CheckGroup(dg7, 0x67, hashes.GetValueOrDefault(7));
+        if (romanian && dg7 is null) Require(!hashes.ContainsKey(7));
         if (dg11 is not null) CheckGroup(dg11, 0x6B, hashes.GetValueOrDefault(11));
     }
 
@@ -47,11 +54,22 @@ internal static class IdentityDocumentIntegrity
         if (!condition) throw new IdentityDocumentException();
     }
 
+    private static byte[] Hash(ReadOnlySpan<byte> data, bool sha384)
+    {
+        if (!sha384) return SHA256.HashData(data);
+#if LEGACY
+        throw new IdentityDocumentException();
+#else
+        return SHA384.HashData(data);
+#endif
+    }
+
     private static void CheckGroup(ReadOnlyMemory<byte> group, byte tag, byte[]? hash)
     {
         Require(hash is not null && group.Length <= 4 * 1024 * 1024);
         Require(new DerReader(group).OnlyValue(tag).Length > 0);
-        Require(SHA256.HashData(group.Span).AsSpan().SequenceEqual(hash));
+        var digest = Hash(group.Span, hash?.Length == 48);
+        Require(digest.AsSpan().SequenceEqual(hash));
     }
 
     /// <summary>An AlgorithmIdentifier's OID; parameters are absent or NULL.</summary>
@@ -63,7 +81,7 @@ internal static class IdentityDocumentIntegrity
         return oid;
     }
 
-    private static void VerifySigner(DerReader signer, DerReader certificates, ReadOnlySpan<byte> lds)
+    private static void VerifySigner(DerReader signer, DerReader certificates, ReadOnlySpan<byte> lds, bool romanian, bool sha384)
     {
         byte[] certificate;
         switch (signer.Number())
@@ -90,16 +108,27 @@ internal static class IdentityDocumentIntegrity
             default:
                 throw new IdentityDocumentException();
         }
-        Require(Algorithm(ref signer).Span.SequenceEqual(Sha256Oid));
+        Require(Algorithm(ref signer).Span.SequenceEqual(sha384 ? Sha384Oid : Sha256Oid));
         var encoded = signer.Read(0xA0, encoded: true);
-        CheckAttributes(new DerReader(encoded).OnlyValue(0xA0), SHA256.HashData(lds));
+        CheckAttributes(new DerReader(encoded).OnlyValue(0xA0), Hash(lds, sha384));
         var algorithm = Algorithm(ref signer).Span;
-        Require(algorithm.SequenceEqual(RsaEncryption) || algorithm.SequenceEqual(Sha256WithRsa));
+
         var signature = signer.Read(0x04);
         signer.Finish();
         // RFC 5652 §5.4 signs the DER SET, replacing the implicit [0] tag.
         var set = encoded.ToArray();
         set[0] = 0x31;
+#if !LEGACY
+        if (romanian && algorithm.SequenceEqual((ReadOnlySpan<byte>)[0x2A, 0x86, 0x48, 0xCE, 0x3D, 4, 3, sha384 ? (byte)3 : (byte)2]))
+        {
+            using var cert = System.Security.Cryptography.X509Certificates.X509CertificateLoader.LoadCertificate(certificate);
+            using var ec = System.Security.Cryptography.X509Certificates.ECDsaCertificateExtensions.GetECDsaPublicKey(cert);
+            Require(ec is not null && ec.VerifyData(set, signature.Span, sha384 ? HashAlgorithmName.SHA384 : HashAlgorithmName.SHA256,
+                                                     DSASignatureFormat.Rfc3279DerSequence));
+            return;
+        }
+#endif
+        Require(!sha384 && (algorithm.SequenceEqual(RsaEncryption) || algorithm.SequenceEqual(Sha256WithRsa)));
         Require(!signature.IsEmpty && PhoneSignerDigestPolicy.Verify(signature.ToArray(), DigestInfo.Sha256(set), certificate));
     }
 
@@ -180,11 +209,13 @@ internal static class IdentityDocumentIntegrity
         Require(hasType && hasDigest);
     }
 
-    private static Dictionary<int, byte[]> GroupHashes(ReadOnlyMemory<byte> lds)
+    private static Dictionary<int, byte[]> GroupHashes(ReadOnlyMemory<byte> lds, bool romanian)
     {
         var security = new DerReader(lds).Only(0x30);
         var version = security.Number();
-        Require(Algorithm(ref security).Span.SequenceEqual(Sha256Oid));
+        var digestOid = Algorithm(ref security).Span;
+        var sha384 = romanian && digestOid.SequenceEqual(Sha384Oid);
+        Require(sha384 || digestOid.SequenceEqual(Sha256Oid));
         var groups = security.Child(0x30);
         var hashes = new Dictionary<int, byte[]>();
         while (!groups.Done)
@@ -192,7 +223,7 @@ internal static class IdentityDocumentIntegrity
             var pair = groups.Child(0x30);
             var number = pair.Number();
             var digest = pair.OnlyValue(0x04);
-            Require(number is >= 1 and <= 16 && digest.Length == 32 && hashes.TryAdd(number, digest.ToArray()));
+            Require(number is >= 1 and <= 16 && digest.Length == (sha384 ? 48 : 32) && hashes.TryAdd(number, digest.ToArray()));
         }
         Require(hashes.Count >= 2);
         if (version == 1)

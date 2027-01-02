@@ -130,6 +130,7 @@ internal enum BacFile : byte
 {
     MachineReadableZone = 1,
     Face = 2,
+    Handwriting = 7,
     PersonalDetails = 11,
     SecurityObject = 29,
 }
@@ -285,20 +286,25 @@ internal sealed class BacSession : IDisposable
     {
         BacFile.MachineReadableZone => (1024, 0x61),
         BacFile.Face => (FaceLimit, 0x75),
+        BacFile.Handwriting => (FaceLimit, 0x67),
         BacFile.PersonalDetails => (16 * 1024, 0x6B),
         _ => (64 * 1024, 0x77),
     };
 
     /// <summary>The whole file, or null when the card says, authenticated, that it has no DG11.</summary>
-    public byte[]? File(BacFile file)
+    public byte[]? File(BacFile file) => ReadFile(file, Send);
+
+    internal delegate (byte[] Data, ushort Status) FileCommand(byte ins, int parameters, byte[]? data = null, int? le = null);
+
+    internal static byte[]? ReadFile(BacFile file, FileCommand Send)
     {
         var (selection, sw) = Send(0xA4, 0x020C, [1, (byte)file]);
         if (selection.Length != 0) throw Fail(TravelDocumentFailure.InvalidResponse);
-        if (file == BacFile.PersonalDetails && sw == 0x6A82) return null;
+        if (file is BacFile.PersonalDetails or BacFile.Handwriting && sw == 0x6A82) return null;
         if (sw != 0x9000) throw Fail(TravelDocumentFailure.FileUnavailable);
         var (limit, tag) = Rules(file);
-        var start = ReadBinary(0, 4);
-        if (start[1] == 0x83) start = [.. start, .. ReadBinary(4, 1)];
+        var start = ReadBinary(0, 4, Send);
+        if (start[1] == 0x83) start = [.. start, .. ReadBinary(4, 1, Send)];
         int header, size;
         try
         {
@@ -315,7 +321,7 @@ internal sealed class BacSession : IDisposable
         start.CopyTo(value, 0);
         for (var position = start.Length; position < value.Length;)
         {
-            var part = ReadBinary(position, Math.Min(216, value.Length - position));
+            var part = ReadBinary(position, Math.Min(216, value.Length - position), Send);
             part.CopyTo(value, position);
             position += part.Length;
             CryptographicOperations.ZeroMemory(part);
@@ -324,7 +330,9 @@ internal sealed class BacSession : IDisposable
     }
 
     /// <summary>ICAO Doc 9303-10 §3.6.6. B0 has 15 offset bits. B1 uses DO54 for the offset and DO53 for the reply.</summary>
-    internal byte[] ReadBinary(int offset, int count)
+    internal byte[] ReadBinary(int offset, int count) => ReadBinary(offset, count, Send);
+
+    private static byte[] ReadBinary(int offset, int count, FileCommand Send)
     {
         if (offset is < 0 or >= FaceLimit || count is < 1 or > 216) throw Fail(TravelDocumentFailure.InvalidInput);
         if (offset < 0x8000)

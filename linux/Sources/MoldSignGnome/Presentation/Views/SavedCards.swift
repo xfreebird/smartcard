@@ -17,7 +17,16 @@ func showSavedCards(parent: Widget, controller: AppController) {
     adw_dialog_set_content_height(dialog, 590)
     let toolbar = adw_toolbar_view_new()!
     let header = adw_header_bar_new()!
+    /// A Romanian card's photo and handwritten signature, in the place of a Moldovan card's details.
+    func showRomanianImages(_ id: String) {
+        guard let window = gtk_widget_get_root(parent) else { return }
+        presentRomanianImages(parent: window.widget.cast(), controller: controller, account: id)
+    }
     let add = button(L10n.text(.linux_cards_add), classes: ["suggested-action"]) {
+        // The card in the reader says which card it is.
+        if let selected = controller.usesPhone ? controller.phone.certificate : controller.certificate, selected.country == .romania {
+            return showRomanianImages(selected.sha1Hex)
+        }
         IdentitySheet(controller, phone: controller.usesPhone).present(parent)
     }
     adw_header_bar_pack_end(header.opaque, add)
@@ -56,10 +65,17 @@ func showSavedCards(parent: Widget, controller: AppController) {
         }
         for card in directory.index.cards {
             let slot = controller.cards.first { $0.certificate?.sha1Hex == card.id && $0.certificate?.isUSBToken == false }
-            let live = selection?.certificate.sha1Hex == card.id && (controller.usesPhone || slot == nil) ? selection : nil
+            // A Romanian card is a saved card like any other: the same rows, with its photo and handwritten
+            // signature where a Moldovan card has its details, and without what it does not offer.
+            let romanian = card.isRomanian || slot?.certificate?.country == .romania
+            let images = romanian && directory.ceiImages?.certificate.sha1Hex == card.id ? directory.ceiImages : nil
+            let onPhone = selection?.certificate.sha1Hex == card.id && (controller.usesPhone || slot == nil)
+            let live = !romanian && onPhone ? selection : nil
             let phone = live != nil
             let preview = directory.preview(card.id)
-            let certificate = slot?.certificate ?? preview?.certificate ?? (phone ? controller.phone.certificate : nil)
+            // Step by step: the CI toolchain (Swift 6.2) is slow to infer one long chain.
+            let known = slot?.certificate ?? preview?.certificate ?? images?.certificate
+            let certificate = known ?? (phone ? controller.phone.certificate : nil)
             let list = boxedList()
             let menu = gtk_menu_button_new()!
             gtk_menu_button_set_icon_name(menu.opaque, "view-more-symbolic")
@@ -89,7 +105,7 @@ func showSavedCards(parent: Widget, controller: AppController) {
             let isDefault = directory.index.preferred == card.id
             if !isDefault { option(.linux_cards_make_default) { controller.preferCard(card.id) } }
             if card.preview {
-                option(.linux_cards_refresh) { IdentitySheet(controller, phone: phone, id: card.id).present(parent) }
+                if !romanian { option(.linux_cards_refresh) { IdentitySheet(controller, phone: phone, id: card.id).present(parent) } }
                 option(.identity_preview_delete, destructive: true) { confirmRemoval(entireCard: false) }
             }
             option(.linux_cards_remove, destructive: true) { confirmRemoval(entireCard: true) }
@@ -98,14 +114,19 @@ func showSavedCards(parent: Widget, controller: AppController) {
                 .compactMap { $0 }.joined(separator: " · ")
             gtk_list_box_append(list.opaque, actionRow(title: title, subtitle: subtitle,
                 icon: isDefault ? "starred-symbolic" : "avatar-default-symbolic", iconClasses: ["accent"], suffix: [menu]))
-            let titleKey: L10n.Key = preview != nil ? .linux_cards_show : card.preview ? .identity_preview_open : .identity_read
+            let opened = romanian ? images != nil : preview != nil
+            let titleKey: L10n.Key = opened ? .linux_cards_show : card.preview ? .identity_preview_open : .identity_read
             let view = button(live?.action?.fullTitle ?? L10n.text(titleKey)) {
-                if let live, live.action != nil {
+                if romanian {
+                    showRomanianImages(card.id)
+                } else if let live, live.action != nil {
                     showPhoneDetails(parent: parent, controller: controller, selection: live)
                 } else {
                     IdentitySheet(controller, phone: false, id: card.id).present(parent, open: true)
                 }
             }
+            // Away and with nothing kept: there is nothing to open until the card is in a reader again.
+            if romanian { setSensitive(view, opened || card.preview || controller.canReadRomanianImages(card.id) || (onPhone && selection?.supportsImport == true)) }
             gtk_list_box_append(list.opaque, actionRow(title: L10n.text(.identity_title), icon: "avatar-default-symbolic", suffix: [view]))
             var suffix = [Widget]()
             if controller.isDemo {
@@ -202,6 +223,9 @@ func showSavedCards(parent: Widget, controller: AppController) {
 
 func showPhoneDetails(parent: Widget, controller: AppController, selection: PhoneCardSelection) {
     guard selection.canOpen(controller), selection.action != nil else { return }
+    if selection.certificate.country == .romania, let window = gtk_widget_get_root(parent) {
+        return presentRomanianImages(parent: window.widget.cast(), controller: controller, account: selection.certificate.sha1Hex)
+    }
     IdentitySheet(controller, phone: true, id: selection.certificate.sha1Hex)
         .present(parent, open: true, requested: selection)
 }
@@ -212,5 +236,10 @@ func showIdentityDetails(parent: Widget, controller: AppController, usingPhone: 
         return showPhoneDetails(parent: parent, controller: controller, selection: selection)
     }
     let cert = usingPhone ? controller.phonePanel.certificate : controller.certificate
+    // The same entry opens what the card has: a Romanian card's photo and handwritten signature.
+    if !usingPhone, let cert, cert.country == .romania {
+        guard let window = gtk_widget_get_root(parent) else { return }
+        return presentRomanianImages(parent: window.widget.cast(), controller: controller, account: cert.sha1Hex)
+    }
     IdentitySheet(controller, phone: usingPhone, id: cert?.sha1Hex).present(parent, open: true)
 }

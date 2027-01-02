@@ -1,5 +1,8 @@
 # iOS NFC document signing
 
+This guide records the Moldovan card path. The separate experimental Romanian CEI NFC/USB
+implementation, CAN/PACE policy and pending checks are documented in [Romanian CEI integration](18-romanian-cei.md).
+
 Status on 2026-11-16: signing a diagnostic document with the owner's Moldovan identity card over NFC is **verified** on iPhone 11 Pro / iOS 27.2. Core, app-policy and simulator UI checks passed. iOS 0.2.12 build 214 was submitted to App Review with physical NFC and reader recordings. The review submission and the independent diagnostic verification are recorded separately in [the release report](reports/nfc-store-submission-2026-11-16.md).
 
 ## Physical evidence and readable information

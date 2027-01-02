@@ -12,7 +12,7 @@ public enum PDFStampLanguage: String, Sendable, CaseIterable {
 
     /// The stamp's lines, top to bottom. The last one names the app and is left out when `showsAppName` is false.
     public func lines(holder: String, date: Date, reason: String = PDFSignatureReason.standardText,
-                      showsAppName: Bool = true) -> [String] {
+                      showsAppName: Bool = true, country: CardCountry = .moldova) -> [String] {
         let formatter = DateFormatter()
         formatter.locale = Locale(identifier: "en_US_POSIX")
         // Named, because a formatter on Linux otherwise takes ICU's guess of the zone: for a computer set to
@@ -29,7 +29,8 @@ public enum PDFStampLanguage: String, Sendable, CaseIterable {
         case .ru:
             lines = ["Подписано электронной подписью: \(holder)", "Дата: \(timestamp)", "Причина: \(reason)", "Место: Молдова", "ЕВРОПЕЙСКАЯ МОЛДОВА", "Подписано с eSemnBun"]
         }
-        return showsAppName ? lines : Array(lines.dropLast())
+        let selected = country == .romania ? Array(lines.prefix(3)) + [lines[5]] : lines
+        return showsAppName ? selected : Array(selected.dropLast())
     }
 }
 
@@ -44,6 +45,15 @@ public enum PDFSignatureReason: Sendable, Equatable {
     public static let standardText = "MoldSign Signature"
     public static let presets: [PDFSignatureReason] = [.standard, .approved, .endorsed]
     public static let maximumLength = 80
+
+    public func forCountry(_ country: CardCountry, language: PDFStampLanguage) -> PDFSignatureReason {
+        guard country == .romania, self == .standard else { return self }
+        switch language {
+        case .ro: return .custom("Semnătură electronică")
+        case .en: return .custom("Electronic signature")
+        case .ru: return .custom("Электронная подпись")
+        }
+    }
 
     /// The text in the stamp's language. An empty custom reason is the standard one.
     public func text(_ language: PDFStampLanguage) -> String {
@@ -168,6 +178,17 @@ public struct PDFStampRect: Sendable, Equatable {
 /// The copies stand where the field's stamp stands (`x`, `y`, `width`, `height`), except on the pages that
 /// `pagePlaces` gives a place of their own.
 public struct PDFStampPlacement: Sendable, Equatable {
+    /// Chip handwriting is a document-only appearance. It never enters the saved picture preferences.
+    struct Handwriting: Equatable, Sendable {
+        let image: Data
+        let certificateSHA256: Data
+        let holder: String
+    }
+    var handwriting: Handwriting?
+    public var isHandwritten: Bool { handwriting != nil }
+    public var handwrittenHolder: String? { handwriting?.holder }
+    public var handwritingPreviewKey: Int? { handwriting?.image.hashValue }
+    public var country: CardCountry = .moldova
     public var language: PDFStampLanguage
     public var documentSHA256: String?
     public var page: Int
@@ -386,7 +407,7 @@ enum StampPDF {
     /// document does not have. A stamp on chosen pages is reused only for a document that has them all.
     /// The placement given is not changed, so a longer document after a shorter one has every place again.
     static func reusable(_ placement: PDFStampPlacement, for data: Data) -> PDFStampPlacement? {
-        guard let count = pageCount(data) else { return nil }
+        guard !placement.isHandwritten, let count = pageCount(data) else { return nil }
         var candidate = placement
         if placement.allPages, placement.page >= 0, count > 0 { candidate = placement.fitted(pageCount: count) }
         guard candidate.stampedPages(pageCount: count).allSatisfy({ (0..<count).contains($0) }) else { return nil }
@@ -436,14 +457,29 @@ enum StampPDF {
     /// them (font, emblem). `allocate` hands out object numbers.
     static func artwork(placement: PDFStampPlacement, reason: String, holder: String, date: Date,
                         allocate: () throws -> Int) throws -> (content: String, resources: String, chunks: [(Int, String)]) {
+        if let handwriting = placement.handwriting {
+            guard placement.country == .romania, let image = RasterEmblem(handwriting.image) else {
+                throw CardError.signFailed(PDFSigningFailure.emblem)
+            }
+            let object = try allocate()
+            let scale = min(240 / Double(image.width), 96 / Double(image.height))
+            let w = Double(image.width) * scale, h = Double(image.height) * scale
+            let content = "q \(num(w)) 0 0 \(num(h)) \(num((240-w)/2)) \(num((96-h)/2)) cm /E Do Q"
+            return (content, "/XObject << /E \(object) 0 R >>",
+                    try image.objects(number: object, allocate: allocate, handwriting: true))
+        }
         let emblem = try SVGEmblem.form(for: placement.emblem)
         let metrics = String(decoding: try resource("metrics", "txt"), as: UTF8.self).split(separator: "\n").reduce(into: [UInt32: (Int, Int)]()) { m, row in
             let v = row.split(separator: " ").compactMap { Int($0) }; if v.count == 3 { m[UInt32(v[0])] = (v[1], v[2]) }
         }
-        let lines = placement.language.lines(holder: holder, date: date, reason: reason, showsAppName: placement.showsAppName)
+        let lines = placement.language.lines(holder: holder, date: date, reason: reason,
+                                             showsAppName: placement.showsAppName, country: placement.country)
         // Widths in thousandths of a unit at size 1: the room each line has.
         let room = placement.emblem == .none ? (line: 228000.0, boxed: 164000.0, box: 174.0) : (line: 168000.0, boxed: 158000.0, box: 168.0)
-        var used: [Int: (UInt32, Int)] = [:]; var content = "q 0.65 G 0.5 w 0.5 10 \(num(room.box)) 21 re S 0 g\n"
+        let romanian = placement.country == .romania
+        var used: [Int: (UInt32, Int)] = [:]
+        var content = romanian ? "q 0.08 0.21 0.44 rg 0 0 3 96 re f 0 g\n" :
+            "q 0.65 G 0.5 w 0.5 10 \(num(room.box)) 21 re S 0 g\n"
         for (index, line) in lines.enumerated() {
             var hex = ""; var width = 0
             for scalar in line.unicodeScalars {
@@ -451,7 +487,9 @@ enum StampPDF {
                 used[gid] = (scalar.value, advance); hex += String(format: "%04X", gid); width += advance
             }
             let size = min(index == 5 ? 7.0 : 13.0, (index == 4 ? room.boxed : room.line) / Double(max(width, 1)))
-            content += "BT /F \(num(size)) Tf 1 0 0 1 \(index == 4 ? 5 : 0) \([82, 67, 52, 37, 16, 2][index]) Tm <\(hex)> Tj ET\n"
+            let x = romanian ? 9 : (index == 4 ? 5 : 0)
+            let y = romanian ? [75, 54, 33, 12][index] : [82, 67, 52, 37, 16, 2][index]
+            content += "BT /F \(num(size)) Tf 1 0 0 1 \(x) \(y) Tm <\(hex)> Tj ET\n"
         }
         let base = try allocate()
         for _ in 0..<4 { _ = try allocate() }
@@ -497,7 +535,8 @@ enum StampPDF {
     /// document: what an editor shows while the person chooses the reason, the picture and the lines.
     public static func preview(placement: PDFStampPlacement, holder: String, date: Date = Date()) throws -> Data {
         var next = 5
-        let reason = (placement.reason ?? .standard).text(placement.language)
+        let reason = (placement.reason ?? .standard).forCountry(placement.country, language: placement.language)
+            .text(placement.language)
         let art = try artwork(placement: placement, reason: reason, holder: holder, date: date,
                               allocate: { next += 1; return next - 1 })
         var objects: [(Int, String)] = [

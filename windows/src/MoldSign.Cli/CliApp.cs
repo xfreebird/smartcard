@@ -55,6 +55,7 @@ internal static class CliApp
           esemnbun remove-file PATH --confirm-removal        Best-effort overwrite/removal
           esemnbun readers                                   List PC/SC readers and card presence
           esemnbun cert [--out NEW.der]                      Read the signing certificate (no PIN)
+          esemnbun card (--can-stdin | --can-prompt) [--photo-out NEW_FILE] [--handwriting-out NEW_FILE]
           esemnbun card [--mrz-stdin] [--photo-out NEW_FILE] Read private chip details without a PIN
                     Hidden prompts or three lines from stdin: document number, birth and expiry (DD MM YYYY).
                     Photo export preserves the original chip format.
@@ -105,6 +106,11 @@ internal static class CliApp
         eID PIN: --pin-stdin, else the MSIGN_PIN variable, else a prompt without echo.
              'pin change' also takes the new PIN from MSIGN_NEW_PIN, or asks for it twice.
              The PIN is never accepted as an argument.
+        A Romanian identity card (CEI) is recognized automatically. Readers and cert require no PIN.
+             Use card --can-prompt or --can-stdin with the six-digit CAN for private chip details.
+             PDF and XAdES-BES signing use the signing PIN (6-12 characters) without a timestamp.
+             XAdES-T and XAdES-C are unavailable for CEI.
+             pin, sign-hex, cms-for-hash, encrypt and decrypt are for the Moldovan card.
         Exit codes: 0 ok, 1 usage/unexpected, 2 verify invalid, 3 wrong PIN, 4 PIN blocked,
                     5 no reader/card, 6 network, 7 PIN change not finished.
 

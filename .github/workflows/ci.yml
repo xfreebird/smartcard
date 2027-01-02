@@ -89,7 +89,10 @@ jobs:
         run: echo "::add-matcher::$GITHUB_WORKSPACE/.github/problem-matchers/test-failures.json"
       - name: Test (Apple frameworks)
         working-directory: swift/MoldSignKit
-        run: swift test
+        shell: bash
+        run: |
+          swift test 2>&1 | tee "$RUNNER_TEMP/swift-cei.log"
+          python3 ../../scripts/ci/check_cei_tests.py macos-core "$RUNNER_TEMP/swift-cei.log"
       - name: Verify the Mac package exposes only the standard CLI
         working-directory: swift/MoldSignKit
         run: test "$(swift package show-executables)" = esemnbun
@@ -125,9 +128,11 @@ jobs:
       - name: Build mock-capable macOS app
         run: xcodebuild -project apple/eSemnBun.xcodeproj -scheme eSemnBun-macOS -configuration Debug -derivedDataPath "$RUNNER_TEMP/macos-build" CODE_SIGNING_ALLOWED=NO build
       - name: Application integration tests
+        shell: bash
         run: |
           swift build --package-path apple --target DesignSystem --force-resolved-versions
-          swift test --package-path apple --force-resolved-versions
+          swift test --package-path apple --force-resolved-versions 2>&1 | tee "$RUNNER_TEMP/apple-cei.log"
+          python3 scripts/ci/check_cei_tests.py apple "$RUNNER_TEMP/apple-cei.log"
       - name: Native macOS mock UI journeys
         if: vars.APPLE_UI_TESTS == 'true'
         run: |
@@ -232,13 +237,16 @@ jobs:
         run: echo "::add-matcher::$GITHUB_WORKSPACE/.github/problem-matchers/test-failures.json"
       - name: System libraries + packaging tools
         run: |
-          bash scripts/ci/apt-install.sh pkg-config libpcsclite-dev libssl-dev zlib1g-dev \
+          bash scripts/ci/apt-install.sh pkg-config libpcsclite-dev libssl-dev openssl zlib1g-dev \
             libpoppler-glib-dev libadwaita-1-dev libgtk-4-dev libwebkitgtk-6.0-dev libsecret-1-dev libopenjp2-7-dev \
             dpkg-dev debhelper rpm binutils desktop-file-utils appstream \
             python3-pyatspi gir1.2-atspi-2.0 dbus-x11 xvfb xauth xdotool
       - name: Core + CLI tests
         working-directory: swift/MoldSignKit
-        run: swift test
+        shell: bash
+        run: |
+          swift test 2>&1 | tee "$RUNNER_TEMP/swift-cei.log"
+          python3 ../../scripts/ci/check_cei_tests.py core "$RUNNER_TEMP/swift-cei.log"
       - name: Check the reader CLI and offline verification
         working-directory: swift/MoldSignKit
         run: |
@@ -249,12 +257,14 @@ jobs:
         working-directory: linux
         run: swift build --force-resolved-versions
       - name: GNOME application integration tests
+        shell: bash
         env:
           GDK_BACKEND: x11
           MSIGN_REQUIRE_DISPLAY: '1'
         run: |
           python3 scripts/ci/check-linux-design-system.py
-          timeout --verbose --kill-after=20s 12m stdbuf -oL -eL xvfb-run -a -s "-screen 0 1440x1080x24" swift test --package-path linux --force-resolved-versions
+          timeout --verbose --kill-after=20s 12m stdbuf -oL -eL xvfb-run -a -s "-screen 0 1440x1080x24" swift test --package-path linux --force-resolved-versions 2>&1 | tee "$RUNNER_TEMP/gnome-cei.log"
+          python3 scripts/ci/check_cei_tests.py gnome "$RUNNER_TEMP/gnome-cei.log"
       - name: Native GTK mock UI journeys
         env:
           GDK_BACKEND: x11
@@ -333,6 +343,13 @@ jobs:
           cat "$RUNNER_TEMP/android-toolchain.json"
       - name: Build and test Android (bounded dependency-download retries)
         run: scripts/gradle-ci.sh --no-daemon -Pkotlin.compiler.execution.strategy=in-process :core:test :transport-usb:testDebugUnitTest :app:testDebugUnitTest :app:assembleDebug :app:assembleDebugAndroidTest
+      - name: Require simulated Android CEI coverage
+        run: |
+          python3 scripts/ci/check_cei_tests.py android-tls android/core/build/test-results/test/TEST-md.moldsign.core.RomanianHubTlsTest.xml
+          python3 scripts/ci/check_cei_tests.py android-phone android/core/build/test-results/test/TEST-md.moldsign.core.phonesigner.PhoneSignerPhoneSessionTest.xml
+          python3 scripts/ci/check_cei_tests.py android-core android/core/build/test-results/test/TEST-md.moldsign.core.RomanianCEITest.xml
+          python3 scripts/ci/check_cei_tests.py android-ui android/app/build/test-results/testDebugUnitTest/TEST-md.moldsign.app.ui.IdentityScanTest.xml
+          python3 scripts/ci/check_cei_tests.py android-wallet android/app/build/test-results/testDebugUnitTest/TEST-md.moldsign.app.ui.RomanianCardUiTest.xml
       - name: Validate optimized unsigned Release (no signing or publishing)
         run: |
           scripts/gradle-ci.sh --no-daemon -Pkotlin.compiler.execution.strategy=in-process :app:assembleRelease :app:bundleRelease :app:lintRelease
@@ -424,7 +441,10 @@ jobs:
             windows/global.json
       - name: Windows portable tests
         working-directory: windows
-        run: dotnet test MoldSign.Portable.slnf
+        run: |
+          dotnet test MoldSign.Portable.slnf --logger "trx;LogFileName=cei.trx" --results-directory "$env:RUNNER_TEMP"
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          python ../scripts/ci/check_cei_tests.py windows "$env:RUNNER_TEMP/cei.trx"
       - name: Build mock-capable Windows app
         run: dotnet build windows/src/MoldSign.App -c Debug -p:Platform=x64
       - name: Native Windows verification UI journeys

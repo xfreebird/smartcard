@@ -18,10 +18,6 @@ struct PinRequest {
             }
         }
 
-        var supportsSavedPIN: Bool {
-            true
-        }
-
         func enabled(in settings: AppSettings) -> Bool {
             switch self {
             case .safeNetClient: return settings.experimentalTokensEnabled && settings.safeNetClientEnabled
@@ -48,6 +44,10 @@ struct PinRequest {
     var presented: ((_ close: @escaping () -> Void) -> Void)?
     var fromBrowser = false
     var tokenPIN: TokenPIN?
+    /// The country of the identity card the PIN belongs to. A Romanian card signs with its signing PIN: six
+    /// digits as issued, 6 to 12 characters with letters and signs once the holder changed it. Everything else
+    /// about the sheet is the same (spec/country-profiles.md).
+    var country: CardCountry = .moldova
     /// Public certificate identity for the native token approval. Never a PIN or vault account.
     var certificateFingerprint: String?
 
@@ -57,7 +57,9 @@ struct PinRequest {
         case .safeNetUser, .safeNetSignature, .safeNetMPass: return ExperimentalTokens.acceptsSafeNetPIN(pin)
         case .safeNetClient: return ExperimentalTokens.acceptsSafeNetClientPIN(pin)
         case .cryptoMateClient: return ExperimentalTokens.acceptsCryptoMatePIN(pin)
-        case nil: return (4...8).contains(pin.count) && pin.allSatisfy { $0.isASCII && $0.isNumber }
+        case nil:
+            if country == .romania { return RomanianCEIProfile.PINRole.signing.accepts(pin) }
+            return (4...8).contains(pin.count) && pin.allSatisfy { $0.isASCII && $0.isNumber }
         }
     }
 }

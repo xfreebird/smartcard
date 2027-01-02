@@ -13,6 +13,9 @@ internal static class XadesXml
     internal const string Sha1 = Ds + "sha1";
     internal const string RsaSha1 = Ds + "rsa-sha1";
     internal const string RsaSha256 = "http://www.w3.org/2001/04/xmldsig-more#rsa-sha256";
+    // The Romanian identity card: ECDSA P-384 over SHA-384, r and s side by side in SignatureValue.
+    internal const string Sha384 = "http://www.w3.org/2001/04/xmldsig-more#sha384";
+    internal const string EcdsaSha384 = "http://www.w3.org/2001/04/xmldsig-more#ecdsa-sha384";
 
     internal static XmlDocument Parse(byte[] xml)
     {
@@ -67,6 +70,9 @@ internal static class XadesXml
     {
         Sha256 => SHA256.HashData(bytes),
         Sha1 => SHA1.HashData(bytes),
+#if !LEGACY
+        Sha384 => SHA384.HashData(bytes),
+#endif
         _ => throw new CardException(CardErrorKind.Format, "Unsupported XML digest algorithm"),
     };
 

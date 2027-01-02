@@ -63,6 +63,10 @@ fun BrowserScreen(vm: MainViewModel) {
     val context = LocalContext.current
     val lifecycle = LocalLifecycleOwner.current.lifecycle
     val running by vm.bridgeRunning.collectAsStateWithLifecycle()
+    val wallet by vm.status.collectAsStateWithLifecycle()
+    val saved by vm.knownCards.collectAsStateWithLifecycle()
+    val hasHub = !vm.demoMode && (wallet.wallet.cards.any { it.isReady && it.certificate?.isRomanianCEI == true } ||
+        (vm.nfcAvailable && saved.any { it.isRomanianCEI }))
     val failed by vm.bridgeStartupFailed.collectAsStateWithLifecycle()
     val defaults = PortalService.all.map {
         BrowserBookmark("builtin:${it.url}", it.name ?: stringResource(it.titleResource!!), it.url, builtinImage = it.imageResource)
@@ -117,7 +121,7 @@ fun BrowserScreen(vm: MainViewModel) {
     fun request(url: String, inExternal: Boolean) {
         dismissKeyboard()
         if (vm.demoMode) return
-        if (vm.bridgeRunning.value) open(url, inExternal)
+        if (vm.bridgeRunning.value || (!inExternal && hasHub && md.moldsign.core.RomanianHub.offers(url))) open(url, inExternal)
         else {
             pending = url
             pendingExternal = inExternal
@@ -260,8 +264,12 @@ fun BrowserScreen(vm: MainViewModel) {
                     BridgeNameNotice { vm.checkBridgeName(nameFixture) }
                 }
                 Text(stringResource(R.string.browser_bookmarks), style = MaterialTheme.typography.titleMedium)
-                if (bookmarks.isEmpty()) Text(stringResource(R.string.browser_bookmark_empty))
-                bookmarks.chunked(2).forEach { pair ->
+                val hub = md.moldsign.core.RomanianHub.LOGIN
+                val tiles = if (hasHub && !external && bookmarks.none { it.url == hub }) bookmarks +
+                    md.moldsign.app.application.BrowserBookmark("hub-mai", "HUB MAI", hub, md.moldsign.app.application.BookmarkIcon.Person)
+                    else bookmarks
+                if (tiles.isEmpty()) Text(stringResource(R.string.browser_bookmark_empty))
+                tiles.chunked(2).forEach { pair ->
                     // A name that takes two lines made its tile taller than its neighbour, with its icon lower.
                     // The row's tiles share one height and keep the icon and the name at the top.
                     Row(Modifier.fillMaxWidth().height(IntrinsicSize.Min), horizontalArrangement = Arrangement.spacedBy(8.dp)) {

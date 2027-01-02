@@ -1082,6 +1082,7 @@ enum L10n {
         case identity_chip
         case identity_name
         case identity_personal
+        case ro_cnp
         case identity_nationality
         case identity_state
         case identity_sex
@@ -1093,6 +1094,7 @@ enum L10n {
         case identity_expiry_hint
         case identity_camera
         case identity_capture
+        case identity_scan_either
         case identity_position
         case identity_camera_denied
         case identity_camera_failed
@@ -1188,6 +1190,70 @@ enum L10n {
         case browser_service_off_title
         case browser_service_off_body
         case browser_start
+        case card_country
+        case card_country_choose
+        case card_country_md
+        case card_country_ro
+        case format_pdf_baseline
+        case ro_read_images
+        case ro_images_title
+        case ro_images_hint
+        case ro_images_nfc_only
+        case ro_portrait
+        case ro_handwriting
+        case ro_save_photo
+        case ro_save_ink
+        case ro_custom
+        case ro_manage
+        case ro_both_saved
+        case ro_ink_saved
+        case ro_photo_saved
+        case ro_unlock
+        case ro_lock
+        case ro_delete_ink
+        case ro_delete_photo
+        case ro_private
+        case ro_saved_error
+        case ro_done
+        case ro_position_handwriting
+        case ro_no_handwriting
+        case ro_move_handwriting
+        case ro_can
+        case ro_scan_failed
+        case ro_can_hint
+        case ro_can_scan
+        case ro_can_manual
+        case ro_can_review
+        case ro_can_compare
+        case ro_can_again
+        case ro_can_next
+        case ro_can_frame
+        case ro_can_torch
+        case ro_can_edit
+        case ro_operation_failed
+        case ro_pace_unsupported
+        case ro_check_card
+        case ro_other_features_pending
+        case ro_pin_title
+        case ro_pin_format
+        case ro_access_number
+        case ro_access_number_format
+        case ro_access_number_kept
+        case ro_access_number_needed
+        case ro_access_number_wrong
+        case ro_access_number_where
+        case hub_computer_approval
+        case hub_cei_login
+        case hub_identify
+        case hub_nfc_hint
+        case hub_reader_hint
+        case hub_pin
+        case hub_pin_hint
+        case hub_certificate_failed
+        case hub_failed
+        case hub_pin_blocked
+        case ro_phone_images
+        case ro_phone_share
     }
     #if DEBUG
     private final class BundleMarker {}

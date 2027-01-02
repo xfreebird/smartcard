@@ -2,20 +2,34 @@ import CAdwaita
 import Foundation
 import MoldSignKit
 
+var identityCameraAvailable: Bool {
+    FileManager.default.isReadableFile(atPath: "/dev/video0") &&
+        FileManager.default.isExecutableFile(atPath: "/usr/bin/ffmpeg")
+}
+
+private func choosePrintedPhoto(parent: Widget, title: L10n.Key, selected: @escaping (String) -> Void) {
+    chooseFiles(parent: parent.cast(), title: L10n.text(title), multiple: false,
+                filters: [("JPEG, PNG", ["jpg", "jpeg", "png"])]) { paths in
+        if let path = paths.first { selected(path) }
+    }
+}
+
+func scanAccessNumber(parent: Widget, camera: Bool, completion: @escaping (String) -> Void) {
+    func scan(_ path: String?) {
+        scanIdentity(parent: parent, source: path, can: true) { number, _, _ in completion(number) }
+    }
+    if camera { scan(nil) }
+    else { choosePrintedPhoto(parent: parent, title: .linux_scan_file) { scan($0) } }
+}
+
 /// A user-initiated local scan. No OCR result bypasses the printed-data review.
 func chooseIdentityScan(parent: Widget, completion: @escaping (String, String, String) -> Void) {
     let file = {
-        chooseFiles(parent: parent.cast(), title: L10n.text(.linux_cards_scan), multiple: false,
-                    filters: [("JPEG, PNG", ["jpg", "jpeg", "png"])]) { paths in
-            guard let path = paths.first else { return }
-            scanIdentity(parent: parent, source: path, completion: completion)
+        choosePrintedPhoto(parent: parent, title: .linux_cards_scan) { path in
+            scanIdentity(parent: parent, source: path, can: false, completion: completion)
         }
     }
-    guard FileManager.default.isReadableFile(atPath: "/dev/video0"),
-          FileManager.default.isExecutableFile(atPath: "/usr/bin/ffmpeg") else {
-        file()
-        return
-    }
+    guard identityCameraAvailable else { file(); return }
     let dialog = adw_alert_dialog_new(L10n.text(.linux_cards_scan), L10n.text(.linux_cards_hint))!
     adw_alert_dialog_add_response(dialog.cast(), "cancel", L10n.text(.ui_cancel))
     adw_alert_dialog_add_response(dialog.cast(), "file", L10n.text(.linux_scan_file))
@@ -24,7 +38,7 @@ func chooseIdentityScan(parent: Widget, completion: @escaping (String, String, S
     onSignal(dialog, "response") { raw in
         switch raw.map({ String(cString: $0.assumingMemoryBound(to: CChar.self)) }) {
         case "file": file()
-        case "camera": scanIdentity(parent: parent, source: nil, completion: completion)
+        case "camera": scanIdentity(parent: parent, source: nil, can: false, completion: completion)
         default: break
         }
     }
@@ -65,7 +79,7 @@ private func readScanFrame(_ file: String?) throws -> Data {
     return data
 }
 
-private func scanIdentity(parent: Widget, source: String?, completion: @escaping (String, String, String) -> Void) {
+private func scanIdentity(parent: Widget, source: String?, can: Bool, completion: @escaping (String, String, String) -> Void) {
     let dialog = adw_alert_dialog_new(L10n.text(.linux_scan_reading), nil)!
     let picture = source == nil ? gtk_picture_new() : nil
     if let picture {
@@ -99,25 +113,32 @@ private func scanIdentity(parent: Widget, source: String?, completion: @escaping
                 }
                 var available: Int32 = 1
                 let recognized = frame.withUnsafeBytes {
-                    esb_scan_td1($0.bindMemory(to: UInt8.self).baseAddress, gsize($0.count), &available)
+                    esb_scan_printed($0.bindMemory(to: UInt8.self).baseAddress, gsize($0.count), &available, can ? 1 : 0)
                 }
                 guard let recognized else { throw available == 0 ? ScanFailure.missingEngine : ScanFailure.invalidImage }
                 defer { g_free(recognized) }
                 let rows = String(cString: recognized).split(whereSeparator: { $0.isNewline }).map { [String($0)] }
-                let fields = try IdentityDocumentRows.fields(from: rows, fast: true)
+                let values: (String, String, String)
+                if can {
+                    guard let number = IdentityDocumentRows.accessNumber(from: rows) else { throw ScanFailure.invalidImage }
+                    values = (number, "", "")
+                } else {
+                    let fields = try IdentityDocumentRows.fields(from: rows, fast: true)
+                    values = (fields.documentNumber, fields.birthDate, fields.expiryDate)
+                }
                 onMain {
                     guard active else { return }
                     active = false
                     adw_dialog_close(dialog)
-                    completion(fields.documentNumber, fields.birthDate, fields.expiryDate)
+                    completion(values.0, values.1, values.2)
                 }
             } catch {
                 let missing = error as? ScanFailure == .missingEngine
                 onMain {
                     guard active else { return }
                     if !missing && remaining > 0 { read(remaining - 1); return }
-                    adw_alert_dialog_set_heading(dialog.cast(), L10n.text(.linux_cards_scan))
-                    adw_alert_dialog_set_body(dialog.cast(), L10n.text(missing ? .linux_scan_missing : .linux_scan_failed))
+                    adw_alert_dialog_set_heading(dialog.cast(), L10n.text(can ? .ro_can_scan : .linux_cards_scan))
+                    adw_alert_dialog_set_body(dialog.cast(), L10n.text(missing ? .linux_scan_missing : can ? .ro_scan_failed : .linux_scan_failed))
                 }
             }
         }

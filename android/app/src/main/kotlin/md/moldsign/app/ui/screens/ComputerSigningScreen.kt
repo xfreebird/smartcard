@@ -240,7 +240,22 @@ private fun ComputerChoiceRow(choice: MainViewModel.ComputerChoice, computer: St
 @Composable
 fun ComputerPreviewSheet(vm: MainViewModel) {
     val phone = vm.phoneSigner
+    val login = phone.hub.collectAsStateWithLifecycle().value
+    if (login != null) {
+        DisposableEffect(login) { onDispose { login.decision.cancel() } }
+        HubLoginDialog(vm, computer = login.computer, onDismiss = { login.decision.cancel() }) {
+            login.decision.complete(it)
+        }
+        return
+    }
     val request = phone.preview.collectAsStateWithLifecycle().value ?: return
+    if (request.cei) {
+        DisposableEffect(request) { onDispose { phone.cancelPreview(request) } }
+        ShareCeiDialog(vm, request.computer, request.certificate, { phone.cancelPreview(request) }) {
+            request.images.complete(it)
+        }
+        return
+    }
     val activity = LocalContext.current.hostActivity() as? FragmentActivity
     var unlocking by remember(request) { mutableStateOf(false) }
     val decline = { phone.declinePreview(request) }

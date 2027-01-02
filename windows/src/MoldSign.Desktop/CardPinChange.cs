@@ -42,8 +42,9 @@ public sealed class CardPinChangeTarget
 
     public static CardPinChangeTarget? Capture(WalletCard? selected, bool usePhone, bool isDemo)
     {
+        // The three PINs changed here are the Moldovan card's. A Romanian identity card is not offered the change.
         if (usePhone || selected is not { Problem: null, Certificate: { } certificate } || certificate.IsUsbToken ||
-            string.IsNullOrWhiteSpace(selected.Reader) || string.IsNullOrWhiteSpace(certificate.Sha1)) return null;
+            certificate.IsRomanianCEI || string.IsNullOrWhiteSpace(selected.Reader) || string.IsNullOrWhiteSpace(certificate.Sha1)) return null;
         if (isDemo ? Identity.DemoIdentity.Person(certificate) is null : certificate.Der.Length == 0) return null;
         return new CardPinChangeTarget(selected, certificate);
     }

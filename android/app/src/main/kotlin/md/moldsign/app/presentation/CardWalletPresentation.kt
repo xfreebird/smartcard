@@ -72,9 +72,9 @@ internal fun cardContent(reader: WalletCard?, cert: CertificateSummary?, index: 
         else -> "Feitian ${token.product} · $name"
     }
     return IdentityCardContent(reader?.readerId.orEmpty(), readerName, cert?.commonName ?: name,
-        surname, given, expiry, cert?.issuerCommonName ?: "MDQSign", cert != null, problem,
+        surname, given, expiry, cert?.issuerCommonName ?: if (cert?.isRomanianCEI == true) "CEI" else "MDQSign", cert != null, problem,
         cardHueShift(cert?.sha1Hex), if (token != null) "$readerName. $description" else description,
-        savedCopy = reader == null, tokenCertificateCount = tokenCount, tokenBusy = tokenBusy, tokenBrand = token, usbStatus = usbStatus,
+        romanian = cert?.isRomanianCEI == true, savedCopy = reader == null, tokenCertificateCount = tokenCount, tokenBusy = tokenBusy, tokenBrand = token, usbStatus = usbStatus,
         tokenOrganization = cert?.organizationName?.trim()?.takeIf { token != null && it.isNotEmpty() })
 }
 

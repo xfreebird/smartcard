@@ -5,8 +5,8 @@ import Security
 /// Stored PIN: eIDs retain the certificate SHA-1 account; supported native USB tokens use
 /// a versioned complete-certificate SHA-256, family and PIN-role account.
 ///
-/// Signing PINs always use a fresh device-owner authentication context. Only the
-/// Mac's saved photo and details store accepts a scoped, reusable context.
+/// Signing PINs always use a fresh device-owner authentication context. Only document
+/// previews can reuse an authentication context within one unlock action.
 /// Signed builds also get `SecAccessControl(.userPresence)` on a data-protection keychain item.
 /// Mac builds require a protected Keychain item even during development. iOS DEBUG retains its development fallback.
 /// Release reads only the protected store; legacy records require manual PIN entry and saving again.
@@ -36,6 +36,8 @@ struct PinVault: PinStoring {
         self.service = service
         #endif
     }
+
+    static let romanianPreview = PinVault(service: "md.moldsign.cei-preview")
 
     #if os(macOS)
     /// Each purpose has its own protected items and account index, keyed by certificate.
@@ -119,12 +121,10 @@ struct PinVault: PinStoring {
         try insert(pin, certID: certID, allowDevelopmentFallback: true)
     }
 
-    #if os(iOS)
     /// Manual setup must never overwrite a PIN or fall back to an unprotected item.
     func saveNewPIN(_ pin: String, certID: String) throws {
         try insert(pin, certID: certID, allowDevelopmentFallback: false)
     }
-    #endif
 
     private func insert(_ pin: String, certID: String, allowDevelopmentFallback: Bool) throws {
         if let access = SecAccessControlCreateWithFlags(nil, kSecAttrAccessibleWhenUnlockedThisDeviceOnly, .userPresence, nil) {
@@ -167,6 +167,13 @@ struct PinVault: PinStoring {
     @MainActor func load(certID: String, reason: String) async throws -> String? {
         let context = LAContext()
         defer { context.invalidate() }
+        return try await authenticateAndRead(certID: certID, reason: reason, context: context)
+    }
+
+    @MainActor func loadRomanianPreview(certID: String, reason: String, context: LAContext,
+                                        authenticated: Bool) async throws -> String? {
+        guard service == Self.romanianPreview.service else { throw VaultError.keychain(errSecParam) }
+        if authenticated { return try readValue(certID: certID, context: context) }
         return try await authenticateAndRead(certID: certID, reason: reason, context: context)
     }
 

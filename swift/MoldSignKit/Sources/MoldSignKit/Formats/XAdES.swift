@@ -33,6 +33,8 @@ public final class XAdESSigner {
     public enum DigestAlgorithm: String, Sendable {
         case sha256 = "SHA-256"
         case sha1 = "SHA-1"
+        /// ECDSA P-384 over SHA-384: the Romanian CEI. Chosen by the card's key, never by a request.
+        case sha384 = "SHA-384"
 
         /// "SHA-1"/"SHA1"/"sha-1" → .sha1; anything else (incl. nil) → .sha256.
         public init(requested: String?) {
@@ -40,15 +42,36 @@ public final class XAdESSigner {
             self = r == "SHA1" ? .sha1 : .sha256
         }
 
-        public var digestURI: String { self == .sha1 ? "http://www.w3.org/2000/09/xmldsig#sha1" : XAdESSigner.algSHA256 }
-        public var signatureURI: String { self == .sha1 ? "http://www.w3.org/2000/09/xmldsig#rsa-sha1" : XAdESSigner.algSigRSA256 }
-        public func hash(_ data: Data) -> Data { self == .sha1 ? data.sha1() : data.sha256() }
+        public var digestURI: String {
+            switch self {
+            case .sha256: return XAdESSigner.algSHA256
+            case .sha1: return "http://www.w3.org/2000/09/xmldsig#sha1"
+            case .sha384: return "http://www.w3.org/2001/04/xmldsig-more#sha384"
+            }
+        }
+        public var signatureURI: String {
+            switch self {
+            case .sha256: return XAdESSigner.algSigRSA256
+            case .sha1: return "http://www.w3.org/2000/09/xmldsig#rsa-sha1"
+            case .sha384: return "http://www.w3.org/2001/04/xmldsig-more#ecdsa-sha384"
+            }
+        }
+        /// Bytes in one digest value.
+        public var digestLength: Int { self == .sha1 ? 20 : (self == .sha384 ? 48 : 32) }
+        public func hash(_ data: Data) -> Data {
+            switch self {
+            case .sha256: return data.sha256()
+            case .sha1: return data.sha1()
+            case .sha384: return (try? CEIPrimitives.hash(data, bits: 384)) ?? Data()
+            }
+        }
 
         /// DigestInfo over hash(data), the input for the card's INTERNAL AUTHENTICATE (PKCS#1 v1.5 padding is done by the card).
         public func digestInfo(of data: Data) -> Data {
             switch self {
             case .sha256: return XAdESSigner.digestInfoForSHA256(data.sha256())
             case .sha1: return Data([0x30, 0x21, 0x30, 0x09, 0x06, 0x05, 0x2B, 0x0E, 0x03, 0x02, 0x1A, 0x05, 0x00, 0x04, 0x14]) + data.sha1()
+            case .sha384: return hash(data)     // ECDSA signs the digest itself
             }
         }
     }

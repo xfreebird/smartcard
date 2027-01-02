@@ -49,7 +49,8 @@ internal static class CardWalletContentMapper
         return new IdentityCardContent
         {
             IsCard = true, IsSelected = selected, Surname = surname, GivenNames = given, ValidUntil = expiry.Date,
-            Issuer = certificate.IssuerName, HueOffset = CardArt.HueOffset(certificate.Sha1), Labels = Labels(expiry),
+            Issuer = certificate.IssuerName, HueOffset = CardArt.HueOffset(certificate.Sha1), Labels = Labels(expiry, certificate.IsRomanianCEI),
+            IsRomanian = certificate.IsRomanianCEI,
             Portrait = portrait, Tone = CardStatusTone.Saved, StatusText = status,
             AccessibilityLabel = Loc.Format("Wallet_CardName", certificate.CommonName,
                 $"{Loc.Get(expiry.LabelKey)} {expiry.Date}", index, count) + ", " + status,
@@ -98,7 +99,8 @@ internal static class CardWalletContentMapper
             AccessibilityLabel = item.AccessibleName(index, Math.Max(1, count), expiry),
             PlaceholderGlyph = item.PlaceholderGlyph, PlaceholderTitle = item.PlaceholderTitle,
             PlaceholderMessage = item.PlaceholderMessage,
-            Labels = Labels(expiry),
+            IsRomanian = certificate?.IsRomanianCEI == true,
+            Labels = Labels(expiry, certificate?.IsRomanianCEI == true),
         };
     }
 
@@ -130,7 +132,9 @@ internal static class CardWalletContentMapper
         };
     }
 
-    private static IdentityCardLabels Labels(CardExpiry? expiry) => new(Loc.Get("Card_CountryPrimary"), Loc.Get("Card_CountrySecondary"),
-        Loc.Get("Card_TypePrimary"), Loc.Get("Card_TypeSecondary"), Loc.Get("Card_LabelSurname"),
+    private static IdentityCardLabels Labels(CardExpiry? expiry, bool romanian = false) => new(
+        romanian ? "ROMÂNIA" : Loc.Get("Card_CountryPrimary"), romanian ? "ROMANIA" : Loc.Get("Card_CountrySecondary"),
+        romanian ? "CARTE ELECTRONICĂ" : Loc.Get("Card_TypePrimary"), romanian ? "ELECTRONIC ID" : Loc.Get("Card_TypeSecondary"),
+        Loc.Get("Card_LabelSurname"),
         Loc.Get("Card_LabelGivenNames"), Loc.Get(expiry?.LabelKey ?? "identity_certificate"), Loc.Get("Card_LabelIssuer"));
 }

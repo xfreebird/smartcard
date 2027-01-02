@@ -68,6 +68,10 @@ class AppContainer(
     phoneSignerRadio: (Application) -> PhoneSignerRadioFactory = { app ->
         { availabilityChanged, accepted -> AndroidPhoneSignerPeripheral(app, availabilityChanged, accepted) }
     },
+    /** Timestamps and revocation data. Tests answer in place of the public services. */
+    trustServices: () -> md.moldsign.core.TrustServices = { MdTrustServices() },
+    /** Where the access numbers of saved Romanian cards are kept. Tests seal with a key in memory. */
+    accessNumberStore: (Application) -> md.moldsign.app.pin.CardAccessNumbers = { md.moldsign.app.pin.CardAccessNumbers(it) },
 ) {
     private val nativeTokenPreferences = md.moldsign.app.infrastructure.NativeTokenPreferences(app)
     val scope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
@@ -94,6 +98,20 @@ class AppContainer(
     val diagnostics = AppDiagnostics(app)
     val identityVault = md.moldsign.app.pin.IdentityVault(app)
     val savedCardIdentities by lazy { md.moldsign.app.pin.SavedCardIdentities(app) }
+
+    /**
+     * The card access number of a saved Romanian identity card, kept on this device after the card accepted it
+     * over NFC (spec/country-profiles.md). Only for a card that is saved here; forgotten when the card refuses it.
+     */
+    private val keptAccessNumbers = accessNumberStore(app)
+    val accessNumbers = object : md.moldsign.app.nfc.AccessNumberBook {
+        override fun number(certificate: ByteArray): String? = if (isDemo) null else keptAccessNumbers.number(certificate)
+        override fun accepted(number: String, certificate: CertificateSummary) {
+            val der = certificate.der ?: return
+            if (!isDemo && savedCardIdentities.cards.value.any { der.contentEquals(it.der) }) keptAccessNumbers.save(number, der)
+        }
+        override fun rejected(certificate: ByteArray) = keptAccessNumbers.forget(certificate)
+    }
     val nfc = nfcFactory(app)
     val browserNfc = md.moldsign.app.nfc.NfcBrowserCoordinator(nfc, app).also { browser ->
         // A browser service may start before MainActivity. Seed the same public selection.
@@ -114,7 +132,11 @@ class AppContainer(
             outputName = { previewData.outputName(it.doc.name) })
     } else SignDocuments(signingService, data, signedFiles, reason = { stampPreferences.reason })
 
-    private val trust = MdTrustServices()
+    private val trust = trustServices()
+
+    /** Documents over NFC: the same signers, reason and timestamp service as for a card in a reader. */
+    internal fun nfcSigning(data: DocumentDataProvider) = md.moldsign.app.nfc.NfcSignDocuments(nfc, consentBroker, data, signedFiles,
+        PadesCmsSigner(trust), XadesDocumentSigner(trust), reason = { stampPreferences.reason }, numbers = accessNumbers)
 
     /** Never log keys, PINs or SM payloads here (F-06 / SEC-04): CosmoXCard only emits step names. */
     val signingService: SigningService = if (userDemoMode) demoSigningFactory?.invoke() ?: DemoSigningService() else signingFactory?.invoke(readerMonitor) ?: CardSigningService(
@@ -174,7 +196,7 @@ class AppContainer(
     val phoneSigner = PhoneSignerPhone(phoneSignerStore(app), scope, { PhoneSignerDeviceName.of(app) }, phoneSignerRadio(app))
 
     /** Approval, PIN and card for a paired computer's request; the screen's model says which card signs. */
-    val computerSigning = ComputerSigning(consentBroker, nfc, signingService,
+    val computerSigning = ComputerSigning(consentBroker, nfc, signingService, numbers = accessNumbers,
         whileBusy = { job ->
             whileBusy {
                 // A PIN change may have started after the computer's initial idle check.
@@ -240,6 +262,7 @@ class AppContainer(
 
     private fun readCertificate(card: WalletCard) = scope.launch(Dispatchers.IO) {
         reading += card.readerId
+        // The card says which card it is: the signing service reads a Romanian identity card as it reads any other.
         val result = try { runCatching { certificateSource(card) } } finally { reading -= card.readerId }
         result.exceptionOrNull()?.let { Log.w(TAG, "certificate read failed: ${it.javaClass.simpleName}") }
         // Ignored by WalletState when the card was removed or replaced meanwhile (generation check).
@@ -322,7 +345,10 @@ class AppContainer(
         if (!_busy.value) pendingSnapshot?.let { pendingSnapshot = null; apply(it) }
     }
 
-    /** The cards a browser may sign with: every ready card whose certificate DER is known (not the demo cards). */
+    /**
+     * The cards a browser may sign with: every ready card whose certificate DER is known (not the demo cards). A
+     * Romanian identity card is never listed to a portal; the Moldovan cards beside it are served as always.
+     */
     fun bridgeCards(): List<BridgeCard> {
         if (isDemo || changingPin) return emptyList()
         if (browserNfc.enabled.value) return browserNfc.cards()
@@ -330,7 +356,7 @@ class AppContainer(
         val selected = wallet.selectedCard?.readerId
         return wallet.cards.sortedByDescending { it.readerId == selected }.flatMap { card ->
             card.certificates.mapNotNull { certificate ->
-                if (certificate.der == null) null else BridgeCard(card.readerId, certificate)
+                if (certificate.der == null || certificate.isRomanianCEI) null else BridgeCard(card.readerId, certificate)
             }
         }
     }

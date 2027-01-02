@@ -45,15 +45,31 @@ fun PinSheet(
     onDismiss: () -> Unit,
     onUseSaved: (() -> Unit)? = null,
     loadingSaved: Boolean = false,
+    /** What the PIN field starts with: the PIN typed a moment ago, when the sheet returns for the access number. */
+    initialPin: String = "",
+    /** The card access number of a Romanian identity card, given just before the confirmation or the saved PIN. */
+    onAccessNumber: (String) -> Unit = {},
+    /** "Remember" as it was on the sheet that returns for the access number. */
+    initialRemember: Boolean = false,
+    /** The camera that reads the access number from the card. The app supplies it; the sheet makes room for it. */
+    accessNumberScanner: (@Composable (onScan: (String) -> Unit, onClose: () -> Unit) -> Unit)? = null,
 ) {
-    var pin by remember(request) { mutableStateOf("") }
+    var pin by remember(request) { mutableStateOf(initialPin) }
+    var number by remember(request) { mutableStateOf("") }
+    var scanning by remember(request) { mutableStateOf(false) }
+    if (scanning && accessNumberScanner != null) {
+        // The camera takes the place of the sheet and gives it back with the digits it read.
+        accessNumberScanner({ number = it; scanning = false }, { scanning = false })
+        return
+    }
+    val numberValid = request.acceptsAccessNumber(number)
     var validationRequested by remember(request) { mutableStateOf(false) }
-    var rememberPin by remember(request) { mutableStateOf(false) }
+    var rememberPin by remember(request) { mutableStateOf(initialRemember && rememberAvailable) }
     var visible by remember(request) { mutableStateOf(false) }
     val focus = remember { FocusRequester() }
     val field = remember { BringIntoViewRequester() }
     val token = request.tokenBrand
-    val valid = !loadingSaved && request.accepts(pin)
+    val valid = !loadingSaved && request.accepts(pin) && numberValid
     val invalid = pin.isNotEmpty() && !request.accepts(pin) &&
         (validationRequested || request.hasInvalidCharactersOrLength(pin))
     val status = LocalStatusColors.current
@@ -63,6 +79,7 @@ fun PinSheet(
         val chars = pin.toCharArray()
         pin = ""
         visible = false
+        if (request.asksAccessNumber) onAccessNumber(number)
         onConfirm(chars, rememberPin)
     }
 
@@ -99,7 +116,7 @@ fun PinSheet(
                         Column(Modifier.weight(1f)) {
                             if (token != null) Text(token.product, style = MaterialTheme.typography.labelLarge,
                                 color = MaterialTheme.colorScheme.onSurfaceVariant)
-                        Text(stringResource(if (token != null) R.string.token_pin_title else R.string.pin_title),
+                        Text(stringResource(if (token != null) R.string.token_pin_title else if (request.romanian) R.string.ro_pin_title else R.string.pin_title),
                             style = MaterialTheme.typography.titleLarge)
                         }
                     }
@@ -109,6 +126,10 @@ fun PinSheet(
                         horizontalAlignment = Alignment.Start,
                         verticalArrangement = Arrangement.spacedBy(8.dp),
                     ) {
+                        if (request.announcesRomanianCard) Text(
+                            stringResource(R.string.ro_access_number_needed) + " " + stringResource(R.string.ro_access_number_where),
+                            modifier = Modifier.fillMaxWidth().testTag("pin.romanianCard"),
+                            style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurface)
                         SelectionContainer {
                             Text(stringResource(R.string.pin_for, request.holder),
                                 modifier = Modifier.fillMaxWidth().testTag("pin.identity"),
@@ -125,8 +146,10 @@ fun PinSheet(
                             color = MaterialTheme.colorScheme.onSurfaceVariant,
                         )
                         Spacer(Modifier.height(4.dp))
+                        if (request.asksAccessNumber) AccessNumberField(number, { number = it }, onScan = { scanning = true },
+                            enabled = !loadingSaved, kept = true)
                         val description = request.pinHint?.let { stringResource(it) }
-                            ?: stringResource(R.string.pin_title)
+                            ?: stringResource(if (request.romanian && token == null) R.string.ro_pin_title else R.string.pin_title)
                         val fieldModifier = Modifier.focusRequester(focus).bringIntoViewRequester(field)
                             .testTag("pin.field").pinFieldSemantics(pin.length).semantics { contentDescription = description }
                         // Keep the exact input, including invalid paste, until the person corrects it.
@@ -145,8 +168,10 @@ fun PinSheet(
                                 },
                                 visualTransformation = pinTransformation(visible),
                                 trailingIcon = { PinVisibilityButton(visible, enabled = !loadingSaved) { visible = !visible } },
+                                // Android has no password keyboard that opens on digits and still offers letters:
+                                // a PIN that may hold letters gets the ordinary password keyboard.
                                 keyboardOptions = KeyboardOptions(
-                                    keyboardType = if (token == UsbTokenBrand.EPASS2003) KeyboardType.Password else KeyboardType.NumberPassword,
+                                    keyboardType = if (request.takesLetters) KeyboardType.Password else KeyboardType.NumberPassword,
                                     imeAction = ImeAction.Done,
                                 ),
                                 keyboardActions = KeyboardActions(onDone = { confirm() }),
@@ -162,7 +187,8 @@ fun PinSheet(
                             }
                         }
                         if (onUseSaved != null) {
-                            TextButton(onClick = onUseSaved, enabled = !loadingSaved, modifier = Modifier.testTag("pin.useSaved")) {
+                            TextButton(onClick = { if (request.asksAccessNumber) onAccessNumber(number); onUseSaved() },
+                                enabled = !loadingSaved && numberValid, modifier = Modifier.testTag("pin.useSaved")) {
                                 Text(stringResource(R.string.pin_use_saved))
                             }
                         }
@@ -197,7 +223,8 @@ fun PinSheet(
         }
         LaunchedEffect(Unit) {
             withFrameNanos { }
-            focus.requestFocus()
+            // A sheet that came back for the access number keeps the PIN: the number is what is missing.
+            if (!request.asksAccessNumber || initialPin.isEmpty()) focus.requestFocus()
         }
         // A short landscape viewport can scroll the explanation without losing the focused field/actions.
         LaunchedEffect(imeBottom) {

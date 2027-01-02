@@ -1,5 +1,6 @@
 import SwiftUI
 import WebKit
+import MoldSignKit
 
 /// Browser home and the open page share the same foreground signing session and bookmarks.
 struct BrowserScreen: View {
@@ -19,6 +20,10 @@ struct BrowserScreen: View {
     }
     @State private var displayedAuthentication: Authentication?
     @State private var showingAuthentication = false
+    @State private var hubAttempt: RomanianHUB.Attempt?
+    private var offersHUBLogin: Bool {
+        model.knowsRomanianCard && !model.demoMode && !browser.loading && RomanianHUB.offersLogin(at: browser.url)
+    }
     @State private var scanAfterDismissal = false
     @State private var address = ""
     @State private var addressError = false
@@ -46,7 +51,7 @@ struct BrowserScreen: View {
         if model.isScreenshotCapture,
            ProcessInfo.processInfo.environment["MSIGN_DEMO_SCENARIO"] == "browser-authentication" { return true }
         #endif
-        return !model.demoMode
+        return !model.demoMode && model.cardCountry == .moldova
     }
 
     private var attention: String? {
@@ -64,6 +69,7 @@ struct BrowserScreen: View {
             }
             .onChange(of: locale.identifier) { _, _ in browser.synchronizeLanguage() }
             .onChange(of: scenePhase) { _, phase in
+                if phase == .background { hubAttempt = nil }
                 if phase == .active { PortalBrowserProxy.shared.refresh() }
                 if phase == .background { PortalBrowserProxy.shared.suspend() }
             }
@@ -80,8 +86,22 @@ struct BrowserScreen: View {
                 showHome()
             }
             .onChange(of: authentication) { _, _ in refreshAuthentication() }
+            .onChange(of: model.cardCountry) { _, _ in synchronizeLoginAvailability() }
+            .onChange(of: model.knowsRomanianCard) { _, _ in synchronizeLoginAvailability() }
+            .onChange(of: browser.hubLoginRequested) { _, requested in
+                guard requested else { return }
+                browser.hubLoginRequested = false
+                if offersHUBLogin && model.canChangeCardCountry { hubAttempt = .init(page: browser.url) }
+            }
+            .onChange(of: browser.url) { _, _ in
+                hubAttempt = nil
+            }
+            .onChange(of: browser.loading) { _, loading in
+                if loading { hubAttempt = nil }
+            }
             .onChange(of: model.browserElectronicSignatureAvailable) { _, _ in synchronizeLoginAvailability() }
             .onDisappear {
+                hubAttempt = nil
                 browser.synchronizeElectronicSignature(available: false, refresh: false)
                 model.browserNFC.visible = false
                 model.browserNFC.cancel()
@@ -101,6 +121,17 @@ struct BrowserScreen: View {
                                        description: Text(L10n.text(.demo_browser_description)))
             } else if pageOpen {
                 PortalWebView(browser: browser).id(browser.id)
+                    .safeAreaInset(edge: .top) {
+                        if offersHUBLogin {
+                            Button { hubAttempt = .init(page: browser.url) } label: {
+                                Label(L10n.text(.hub_cei_login), systemImage: "person.text.rectangle")
+                                    .frame(maxWidth: .infinity, minHeight: 44)
+                            }
+                            .background(.regularMaterial)
+                            .disabled(!model.canChangeCardCountry)
+                            .accessibilityIdentifier("browser.hub.login")
+                        }
+                    }
                     // As in Safari: while the address is being edited, a tap on the page ends the editing.
                     .overlay {
                         if addressFocused {
@@ -124,6 +155,18 @@ struct BrowserScreen: View {
             ToolbarItemGroup(placement: .topBarTrailing) {
                 if !supportsAlongside { navigationActions }
             }
+        }
+        .sheet(item: $hubAttempt) { attempt in
+            HUBLoginSheet { destination in
+                guard attempt.matches(hubAttempt, page: browser.url), offersHUBLogin, model.browserNFC.visible, scenePhase == .active else { return }
+                hubAttempt = nil
+                openInApp(destination)
+            }
+            .task {
+                try? await Task.sleep(until: attempt.expiry, clock: .continuous)
+                if !Task.isCancelled && hubAttempt?.id == attempt.id { hubAttempt = nil }
+            }
+            .appPreferences()
         }
         .sheet(isPresented: $showingAuthentication, onDismiss: {
             if scanAfterDismissal {
@@ -224,6 +267,12 @@ struct BrowserScreen: View {
                     }
                     if alongside { Text(L10n.text(.browser_alongside_hint)).font(.footnote).foregroundStyle(.secondary) }
                 } else { title }
+                if model.knowsRomanianCard {
+                    Button { openInApp(RomanianHUB.loginPage) } label: {
+                        Label(RomanianHUB.title, systemImage: "building.columns")
+                            .frame(maxWidth: .infinity, minHeight: 44, alignment: .leading)
+                    }.accessibilityIdentifier("browser.hub")
+                }
                 BookmarkTiles(bookmarks: bookmarks, open: open)
             }
             .frame(maxWidth: 604, alignment: .leading)
@@ -463,6 +512,7 @@ struct BrowserScreen: View {
     }
 
     private func synchronizeLoginAvailability(allowRefresh: Bool = true) {
+        browser.hubEnabled = model.knowsRomanianCard && !model.demoMode
         browser.synchronizeElectronicSignature(available: model.browserElectronicSignatureAvailable,
             refresh: allowRefresh && model.canChangeSigningMethod && model.pinRequest == nil && model.consentRequest == nil)
     }
@@ -526,6 +576,8 @@ private final class PortalBrowser: NSObject, WKNavigationDelegate, WKUIDelegate 
     var canGoForward = false
     var loading = false
     var error: String?
+    var hubLoginRequested = false
+    var hubEnabled = false
     @ObservationIgnored private var navigationObservations: [NSKeyValueObservation] = []
     @ObservationIgnored private var loginPolicy = MobilePortalLoginPolicy()
     @ObservationIgnored private var electronicSignatureAvailable = false
@@ -618,6 +670,14 @@ private final class PortalBrowser: NSObject, WKNavigationDelegate, WKUIDelegate 
     func webView(_ webView: WKWebView, decidePolicyFor navigationAction: WKNavigationAction,
                  preferences: WKWebpagePreferences,
                  decisionHandler: @escaping (WKNavigationActionPolicy, WKWebpagePreferences) -> Void) {
+        if hubEnabled, navigationAction.navigationType == .linkActivated,
+           navigationAction.sourceFrame.isMainFrame, navigationAction.targetFrame?.isMainFrame == true,
+           RomanianHUB.offersLogin(at: webView.url),
+           navigationAction.request.url?.absoluteString == "https://cei-auth-hub.mai.gov.ro/site/autentificare-cei" {
+            decisionHandler(.cancel, preferences)
+            hubLoginRequested = true
+            return
+        }
         if navigationAction.targetFrame?.isMainFrame != false {
             let desktop = electronicSignatureAvailable && loginPolicy.usesDesktop(for: navigationAction.request.url)
             preferences.preferredContentMode = desktop ? .desktop : .recommended

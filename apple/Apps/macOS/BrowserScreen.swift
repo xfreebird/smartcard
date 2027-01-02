@@ -1,4 +1,5 @@
 import SwiftUI
+import MoldSignKit
 import WebKit
 import AppKit
 import UniformTypeIdentifiers
@@ -21,11 +22,34 @@ struct MacBrowserScreen: View {
     @State private var clearCookies = true
     @State private var clearHistory = true
     @State private var clearingData = false
+    @State private var hubAttempt: RomanianHUB.Attempt?
+
+    private var offersHUBLogin: Bool {
+        (model.knowsRomanianCard || model.phoneSigner.liveSession?.supportsHUB == true) && !model.demoMode && !browser.loading && !browser.showingHome &&
+            RomanianHUB.offersLogin(at: browser.url)
+    }
 
     var body: some View {
         screenWithToolbar
             .sheet(isPresented: $showBrowserData) { browserDataSheet }
+            .sheet(item: $hubAttempt) { attempt in
+                HUBLoginSheet { destination in
+                    guard attempt.matches(hubAttempt, page: browser.url), offersHUBLogin else { return }
+                    hubAttempt = nil
+                    browser.open(destination)
+                }
+                .task {
+                    try? await Task.sleep(until: attempt.expiry, clock: .continuous)
+                    if !Task.isCancelled && hubAttempt?.id == attempt.id { hubAttempt = nil }
+                }
+                .frame(width: 460, height: 440).appPreferences()
+            }
+        .onChange(of: offersHUBLogin) { _, available in
+            if !available { hubAttempt = nil }
+        }
+        .onDisappear { hubAttempt = nil }
         .onChange(of: browser.url) { _, url in
+            hubAttempt = nil
             if !browser.showingHome, !addressFocused, let url { address = url.absoluteString }
         }
         .onChange(of: model.browserURL) { _, url in if !model.demoMode, let url { browser.open(url) } }
@@ -75,7 +99,13 @@ struct MacBrowserScreen: View {
             } else if browser.showingHome {
                 launcher
             } else {
-                if BridgeServiceNotice.isNeeded(model) { BridgeServiceNotice().padding(10) }
+                if offersHUBLogin {
+                    Button(L10n.text(.hub_cei_login)) { hubAttempt = .init(page: browser.url) }
+                        .buttonStyle(.borderedProminent).padding(10)
+                        .disabled(!model.canChangeCardCountry)
+                        .accessibilityIdentifier("browser.hub.login")
+                }
+                if model.cardCountry == .moldova, BridgeServiceNotice.isNeeded(model) { BridgeServiceNotice().padding(10) }
                 MacPortalWebView(browser: browser).id(browser.sessionID)
             }
             if let error = browser.error {
@@ -200,7 +230,12 @@ struct MacBrowserScreen: View {
         GeometryReader { proxy in
             ScrollView {
                 VStack(alignment: .leading, spacing: 24) {
-                    if BridgeServiceNotice.isNeeded(model) { BridgeServiceNotice() }
+                    if model.cardCountry == .moldova, BridgeServiceNotice.isNeeded(model) { BridgeServiceNotice() }
+                    if (model.knowsRomanianCard || model.phoneSigner.liveSession?.supportsHUB == true) {
+                        Button { browser.open(RomanianHUB.loginPage) } label: {
+                            Label(RomanianHUB.title, systemImage: "building.columns")
+                        }.accessibilityIdentifier("browser.hub")
+                    }
                     HStack(alignment: .center) {
                         Text(L10n.text(.browser_bookmarks)).font(.system(size: 26, weight: .bold))
                         Spacer()

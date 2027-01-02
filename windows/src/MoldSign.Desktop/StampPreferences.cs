@@ -109,8 +109,14 @@ public sealed class StampPreferences(DesktopPreferences preferences, string pict
     {
         ArgumentNullException.ThrowIfNull(placement);
         if (placement.Reason is { } reason) Reason = reason;
+        // A card's handwritten signature is never the picture of later stamps, and what is drawn with it says
+        // nothing about them either.
+        if (placement.IsHandwritten) return;
         ShowsAppName = placement.ShowsAppName;
-        Emblem = placement.Emblem ?? PdfStampEmblem.CoatOfArms;
+        // The stamp of a Romanian identity card never has the coat of arms: "no picture" there is not a choice
+        // for the stamps of other cards. A picture of the person's own is.
+        if (!placement.IsRomanian || placement.Emblem is { Kind: PdfStampEmblemKind.Svg or PdfStampEmblemKind.Raster })
+            Emblem = placement.Emblem ?? PdfStampEmblem.CoatOfArms;
     }
 
     /// <summary>
@@ -433,7 +439,17 @@ public sealed class StampEditorModel
     public void SetEmblem(PdfStampEmblem emblem)
     {
         ArgumentNullException.ThrowIfNull(emblem);
-        Placement = Placement with { Emblem = emblem };
+        Placement = Placement.WithPicture(emblem);
+    }
+
+    /// <summary>
+    /// The picture is the handwritten signature from a Romanian identity card, which <paramref name="ink"/> carries
+    /// for that card: one more picture, drawn alone. The stamp stays where it is, on its pages.
+    /// </summary>
+    public void SetHandwriting(PdfStampPlacement ink)
+    {
+        ArgumentNullException.ThrowIfNull(ink);
+        Placement = Placement.WithHandwritingOf(ink);
     }
 
     /// <summary>The line that names the app.</summary>

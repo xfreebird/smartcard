@@ -4,6 +4,9 @@ import Foundation
 /// Keep eID-specific features (including file decryption) on SigningService.withCard.
 enum SigningCredential {
     case eid(CosmoXCard)
+    /// The Romanian CEI. It signs a SHA-384 digest with ECDSA: `withSignature` hands its format writer a
+    /// callback that takes the 48 bytes, not an RSA DigestInfo.
+    case cei(RomanianCEICard)
     case ePass2003(EPass2003Card)
     case idPrime(IDPrimeCard)
     #if os(macOS) || os(Linux)
@@ -21,6 +24,8 @@ enum SigningCredential {
             try card.selectMF()
             try card.selectGenericADF()
             return [.init(der: try card.readCertificate())]
+        case .cei(let card):
+            return [.init(der: try card.readSigningCertificate(), country: .romania)]
         case .ePass2003(let token):
             return token.identities.map { .init(der: $0.certificate, isEPass2003: true) }
         case .idPrime(let token):
@@ -48,7 +53,10 @@ enum SigningCredential {
         // Require a strong selector for the driver itself, even if a provider omitted
         // the token family from its certificate metadata. SHA-1 is a legacy lookup ID.
         if expectedDER == nil && expectedSHA256 == nil {
-            guard case .eid = self else { throw CardError.cardChanged }
+            switch self {
+            case .eid, .cei: break
+            default: throw CardError.cardChanged
+            }
         }
         let fingerprint = expectedSHA256?.uppercased()
         let matching = try certificates().filter { candidate in
@@ -70,6 +78,12 @@ enum SigningCredential {
             return try body(cert) { digestInfo in
                 guard !used else { throw CardError.cardChanged }
                 used = true
+                if case .cei(let card) = self {
+                    // The card compares its certificate once more, then takes the PIN once.
+                    let pin = try askingPIN(false)
+                    progress?(.verifyingPIN)
+                    return try card.signSHA384(digestInfo, expectedCertificate: cert, pin: pin) { progress?(.signing) }
+                }
                 try selected.checkTokenSignature(sha256: PhoneSignerDigestPolicy.algorithm(of: digestInfo) == .sha256,
                                                  idPrimeMPassSHA1: idPrimeMPassSHA1)
                 switch self {
@@ -82,6 +96,8 @@ enum SigningCredential {
                     try card.selectGenericADF()
                     progress?(.signing)
                     return try card.sign(digestInfo: digestInfo)
+                case .cei:
+                    throw CardError.cardChanged
                 case .ePass2003(let token):
                     return try token.sign(digestInfo, certificate: cert, askingPIN: { try askingPIN(false) }, progress: progress)
                 case .idPrime(let token):

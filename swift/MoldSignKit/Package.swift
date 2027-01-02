@@ -1,6 +1,24 @@
 // swift-tools-version:5.9
 import PackageDescription
 
+// The iPhone PACE implementation needs arbitrary EC point operations, which CryptoKit does
+// not expose. Keep the protocol in our code and use OpenSSL only for its primitives.
+#if os(macOS)
+let ceiDependencies: [Package.Dependency] = [
+    .package(url: "https://github.com/krzyzanowskim/OpenSSL-Package.git", exact: "3.6.5000")
+]
+let ceiCryptoDependencies: [Target.Dependency] = [
+    .product(name: "OpenSSL", package: "openssl-package", condition: .when(platforms: [.macOS, .iOS]))
+]
+#else
+let ceiDependencies: [Package.Dependency] = []
+let ceiCryptoDependencies: [Target.Dependency] = []
+#endif
+let hubTestTargets: [Target] = [
+    .target(name: "HUBTestPeer", dependencies: ceiCryptoDependencies, path: "Tests/HUBTestPeer")
+]
+let hubTestDependencies: [Target.Dependency] = ["HUBTestPeer"]
+
 let package = Package(
     name: "MoldSign",
     platforms: [.macOS(.v14), .iOS(.v17)],
@@ -8,7 +26,12 @@ let package = Package(
         .library(name: "MoldSignKit", targets: ["MoldSignKit"]),
         .executable(name: "esemnbun", targets: ["moldsign"]),   // public name (docs/10 §0.2b); codename target
     ],
+    dependencies: ceiDependencies,
     targets: [
+        .target(name: "CEICrypto", dependencies: ceiCryptoDependencies,
+                path: "Sources/CEICrypto",
+                cSettings: [.define("ESB_CEI_APPLE_FRAMEWORK", .when(platforms: [.macOS, .iOS]))],
+                linkerSettings: [.linkedLibrary("crypto", .when(platforms: [.linux])), .linkedLibrary("ssl", .when(platforms: [.linux]))]),
         // C shims: PC/SC (macOS PCSC.framework, Linux pcsc-lite) + AES-256/CMAC (CommonCrypto on Apple,
         // OpenSSL libcrypto on Linux) + OpenSSL digests/RSA/TLS helpers for Linux (LNX-01…05)
         .target(
@@ -30,9 +53,11 @@ let package = Package(
         // The reverse-engineered core: card driver, secure messaging, PAdES/XAdES, validation, bridge
         .target(
             name: "MoldSignKit",
-            dependencies: ["CPCSC"],
+            dependencies: ["CPCSC", "CEICrypto"],
             path: "Sources/MoldSignKit",
-            resources: [.copy("Resources/PDFStamp")],
+            resources: [.copy("Resources/PDFStamp"), .copy("Resources/OpenSSL-LICENSE.txt"),
+                        .copy("Resources/THIRD-PARTY-NOTICES.txt"), .copy("Resources/RO-CEI-root.der"),
+                        .copy("Resources/RO-CEI-sub.der")],
             swiftSettings: [
                 // Linux implementations: OpenSSL crypto/RSA/TLS, POSIX sockets (also usable on macOS for tests,
                 // see scripts/test-portable-macos.sh)
@@ -59,9 +84,9 @@ let package = Package(
         ),
         .testTarget(
             name: "MoldSignKitTests",
-            dependencies: ["MoldSignKit", "CPCSC"],
+            dependencies: ["MoldSignKit", "CPCSC"] + hubTestDependencies,
             path: "Tests/MoldSignKitTests",
             resources: [.copy("Fixtures")]
         ),
-    ]
+    ] + hubTestTargets
 )

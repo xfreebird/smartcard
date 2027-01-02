@@ -14,6 +14,7 @@ enum StampArtwork {
 
     /// What changes the drawing. Position, size and pages do not.
     static func key(_ placement: PDFStampPlacement, holder: String) -> String {
+        if let key = placement.handwritingPreviewKey { return String(key) }
         let picture: String
         switch placement.emblem {
         case .coatOfArms: picture = "arms"
@@ -22,7 +23,7 @@ enum StampArtwork {
         case .svg(let data): picture = "svg\(data.count)-\(data.hashValue)"
         }
         return [placement.reason?.storedValue ?? "", picture, placement.showsAppName ? "1" : "0",
-                placement.language.rawValue, holder].joined(separator: "|")
+                placement.language.rawValue, placement.country.rawValue, holder].joined(separator: "|")
     }
 
     /// A transparent picture of the stamp, or nil when Poppler cannot read `pdf`. The caller destroys it
@@ -65,6 +66,8 @@ private final class StampState {
     private var artworkWaiting: String?
 
     /// A document without a stamp starts from `look`, the last choices; a stamp it has is edited as it is.
+    /// The stamp is the one the signing card's country has (`item.signerCountry`): a Romanian card's shows
+    /// no Moldovan coat of arms and no Moldovan lines. A handwritten signature keeps what it came with.
     init?(item: SignItem, look: StampLook) {
         guard let data = item.previewPDF ?? (try? Data(contentsOf: item.url)) else { return nil }
         let bytes = data.withUnsafeBytes { g_bytes_new($0.baseAddress, UInt($0.count)) }!
@@ -75,6 +78,10 @@ private final class StampState {
         var start = PDFStampPlacement()
         if let existing = item.stamp { start = existing } else { look.apply(to: &start) }
         start.language = PDFStampLanguage(localeIdentifier: L10n.language ?? Locale.current.identifier)
+        if !start.isHandwritten {
+            start.country = item.signerCountry
+            if item.signerCountry == .romania, start.emblem == .coatOfArms { start.emblem = .none }
+        }
         editing = StampEditing(placement: start.bound(to: data), pageCount: pageCount)
     }
 
@@ -217,9 +224,10 @@ func presentPDFStampEditor(parent: UnsafeMutablePointer<GtkWindow>?, item: SignI
                            memory: StampEditorMemory = StampEditorMemory(),
                            cancelled: (() -> Void)? = nil,
                            applyQueue: ((PDFStampPlacement?) -> Void)? = nil,
+                           customImage: (() -> Void)? = nil,
                            completion: @escaping (PDFStampPlacement?) -> Void) -> () -> Void {
     presentStampReview(parent: parent, items: [item], holder: holder, requester: requester,
-                       memory: memory, cancelled: cancelled, applyQueue: applyQueue) { completion($0[0]) }
+                       memory: memory, cancelled: cancelled, applyQueue: applyQueue, customImage: customImage) { completion($0[0]) }
 }
 
 /// A batch has one modal review. Only the current PDF has a live Poppler document and GTK tree.
@@ -227,6 +235,7 @@ func presentPDFStampEditor(parent: UnsafeMutablePointer<GtkWindow>?, item: SignI
 func presentStampReview(parent: UnsafeMutablePointer<GtkWindow>?, items: [SignItem], holder: String,
                         requester: String?, details: [String] = [], memory: StampEditorMemory,
                         cancelled: (() -> Void)? = nil, applyQueue: ((PDFStampPlacement?) -> Void)? = nil,
+                        customImage: (() -> Void)? = nil,
                         completion: @escaping ([PDFStampPlacement?]) -> Void) -> () -> Void {
     let count = items.count
     let multiple = count > 1
@@ -235,7 +244,8 @@ func presentStampReview(parent: UnsafeMutablePointer<GtkWindow>?, items: [SignIt
         return {}
     }
     let window = gtk_window_new()!
-    let title = multiple ? String(format: L10n.text(.automation_mcp_batch_title), count) : L10n.text(.stamp_title)
+    let title = multiple ? String(format: L10n.text(.automation_mcp_batch_title), count)
+        : L10n.text(items[0].stamp?.isHandwritten == true ? .ro_position_handwriting : .stamp_title)
     gtk_window_set_title(window.cast(), title)
     gtk_window_set_default_size(window.cast(), 860, 700)
     gtk_window_set_modal(window.cast(), 1)
@@ -288,7 +298,7 @@ func presentStampReview(parent: UnsafeMutablePointer<GtkWindow>?, items: [SignIt
         if let edit = edits[index] { state.editing = edit }
         installStampWorkspace(window: window, content: content, item: item, holder: holder, state: state,
                               memory: memory, action: action, navigation: navigation, last: last, hasPrevious: index > 0,
-                              offersQueue: applyQueue != nil,
+                              offersQueue: applyQueue != nil, customImage: customImage,
                               cancel: cancel) { back, apply in
             guard !answered, state === active else { return }
             edits[index] = state.editing
@@ -298,7 +308,15 @@ func presentStampReview(parent: UnsafeMutablePointer<GtkWindow>?, items: [SignIt
             answered = true
             state.changed = nil
             let placements: [PDFStampPlacement?] = edits.indices.map { enabled[$0] ? edits[$0]?.saved : nil }
-            if !multiple, let placement = placements[0] { memory.remember(placement) }
+            if !multiple, let placement = placements[0], !placement.isHandwritten {
+                var kept = placement
+                // A Romanian card's stamp has no coat of arms. That is the card's, not a choice: the next
+                // stamp of a Moldovan card still starts with it.
+                if item.signerCountry == .romania, kept.emblem == .none, memory.look.emblem == .coatOfArms {
+                    kept.emblem = .coatOfArms
+                }
+                memory.remember(kept)
+            }
             completion(placements)
             if apply { applyQueue?(placements[0]) }
             gtk_window_destroy(window.cast())
@@ -319,7 +337,7 @@ func presentStampReview(parent: UnsafeMutablePointer<GtkWindow>?, items: [SignIt
 
 private func installStampWorkspace(window: Widget, content: Widget, item: SignItem, holder: String, state: StampState,
                                    memory: StampEditorMemory, action: String, navigation: Widget?, last: Bool,
-                                   hasPrevious: Bool, offersQueue: Bool,
+                                   hasPrevious: Bool, offersQueue: Bool, customImage: (() -> Void)?,
                                    cancel: @escaping () -> Void, navigate: @escaping (Bool, Bool) -> Void) {
     func switchRow(_ title: String, active: Bool = false) -> Widget {
         let row = adw_switch_row_new()!
@@ -328,7 +346,8 @@ private func installStampWorkspace(window: Widget, content: Widget, item: SignIt
         adw_switch_row_set_active(row.opaque, active ? 1 : 0)
         return row
     }
-    let visible = switchRow(L10n.text(.stamp_visible), active: state.enabled)
+    let handwritten = state.placement.isHandwritten
+    let visible = switchRow(L10n.text(handwritten ? .ro_handwriting : .stamp_visible), active: state.enabled)
     let queue = offersQueue ? switchRow(L10n.text(.stamp_queue)) : nil
     do {
         let pageCount = state.pageCount
@@ -381,18 +400,25 @@ private func installStampWorkspace(window: Widget, content: Widget, item: SignIt
 
         // The look, the same on every page: reason, picture, the app's line.
         let lookRows = boxedList(); append(options, lookRows)
-        let reason = SignatureReasonRows(state.placement.reason ?? .standard)
+        // The standard reason of a Romanian card is the core's "Electronic signature", not "MoldSign signature".
+        let romanian = item.signerCountry == .romania
+        let language = state.placement.language
+        let standardReason = romanian ? PDFSignatureReason.standard.forCountry(.romania, language: language).text(language) : nil
+        let reason = SignatureReasonRows(state.placement.reason ?? .standard, standardLabel: standardReason)
         gtk_list_box_append(lookRows.opaque, reason.kind)
         gtk_list_box_append(lookRows.opaque, reason.words)
+        // The Moldovan coat of arms is a picture for a Moldovan card only: the other choices move up one.
+        let firstPicture = romanian ? 1 : 0
         func pictureIndex(_ emblem: PDFStampEmblem) -> Int {
             switch emblem {
             case .coatOfArms: return 0
-            case .none: return 1
-            case .svg, .raster: return 2
+            case .none: return 1 - firstPicture
+            case .svg, .raster: return 2 - firstPicture
             }
         }
-        let picture = comboRow(title: L10n.text(.stamp_picture),
-                               labels: [L10n.text(.stamp_picture_arms), L10n.text(.stamp_picture_none), L10n.text(.linux_stamp_custom)],
+        var pictureLabels = [L10n.text(.stamp_picture_none), L10n.text(.linux_stamp_custom)]
+        if !romanian { pictureLabels.insert(L10n.text(.stamp_picture_arms), at: 0) }
+        let picture = comboRow(title: L10n.text(.stamp_picture), labels: pictureLabels,
                                selected: pictureIndex(state.placement.emblem))
         gtk_list_box_append(lookRows.opaque, picture)
         let chooseRow = actionRow(title: L10n.text(.stamp_picture_choose), icon: "document-open-symbolic")
@@ -400,9 +426,19 @@ private func installStampWorkspace(window: Widget, content: Widget, item: SignIt
         gtk_list_box_append(lookRows.opaque, chooseRow)
         let appLine = switchRow(L10n.text(.stamp_app_line), active: state.placement.showsAppName)
         gtk_list_box_append(lookRows.opaque, appLine)
+        if let customImage, !handwritten {
+            append(options, button(L10n.text(.ro_handwriting_from_card)) {
+                cancel()
+                customImage()
+            })
+        }
         let pictureNote = label(L10n.text(.linux_stamp_invalid), classes: ["caption", "error"], wrap: true)
         append(options, pictureNote)
-        append(options, label(L10n.text(.stamp_move_hint), classes: ["dim-label"], wrap: true))
+        append(options, label(L10n.text(handwritten ? .ro_move_handwriting : .stamp_move_hint), classes: ["dim-label"], wrap: true))
+        if handwritten {
+            setVisible(scopeRows, false)
+            setVisible(lookRows, false)
+        }
 
         let optionsScroll = gtk_scrolled_window_new()!
         gtk_scrolled_window_set_policy(optionsScroll.opaque, GTK_POLICY_NEVER, GTK_POLICY_AUTOMATIC)
@@ -472,7 +508,7 @@ private func installStampWorkspace(window: Widget, content: Widget, item: SignIt
             let ownPicture = StampPicture.data(state.placement.emblem) != nil
             setVisible(chooseRow, ownPicture)
             setVisible(pictureNote, pictureRefused)
-            setSensitive(save, !unreadable)
+            setSensitive(save, !unreadable && (!handwritten || !enabled || state.artwork != nil))
             for (index, preview) in previews.enumerated() {
                 setLabel(badges[index], "\(preview.shown ? "✓  " : "")\(index + 1) / \(pageCount)")
                 gtk_widget_queue_draw(preview.area)
@@ -524,7 +560,7 @@ private func installStampWorkspace(window: Widget, content: Widget, item: SignIt
         onSignal(picture, "notify::selected") { _ in
             guard !syncing else { return }
             pictureRefused = false
-            switch adw_combo_row_get_selected(picture.cast()) {
+            switch Int(adw_combo_row_get_selected(picture.cast())) + firstPicture {
             case 1: state.placement.emblem = .none
             case 2:
                 if StampPicture.data(state.placement.emblem) != nil { break }

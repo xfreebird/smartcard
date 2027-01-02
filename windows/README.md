@@ -126,6 +126,42 @@ python3 scripts/make-strings.py
   reads, drops late answers for re-inserted cards, and keeps the selection. Signing goes to the selected card's reader
   with its certificate SHA-1 as the **identity guard**: read certificate → compare → SELECT ADF → VERIFY, so a swapped
   card fails with `CardChanged` before any PIN is sent; the app then re-reads the cards.
+* **Romanian identity card (CEI)** ([spec/country-profiles.md](../spec/country-profiles.md)). There is no setting and
+  no country to choose: the card in a reader says which card it is. An answer to reset with `WMDA_ASP` is the
+  Moldovan card and is asked nothing else; any other card answers one read-only question (`RomanianCEICard.Probe`,
+  file `CE8E`), and a card with the CEI's historical bytes and no readable certificate stops there, before the Moldovan
+  mutual authentication. A CEI then uses the same Sign page, PIN window ("Signing PIN": 6 to 12 characters, letters
+  and signs too, since the holder may have changed the six digits it was issued with), saved PIN (same account
+  name: the SHA-1 of the signing certificate), batch (one PIN entry, a session and VERIFY per document) and stamp
+  editor. What differs: ECDSA P-384 with SHA-384, and **no timestamp**: the Moldovan timestamp service is not asked
+  for a Romanian card, so a PDF gets a signature without one (the consent and the result name it "PDF signature",
+  `PAdES-B-B`) and other files get plain XAdES only. "XAdES with time" and "with validation data" are not offered
+  and become plain XAdES before signing; the core refuses them for a CEI before the card is asked anything
+  (`XadesSigner.RomanianUnavailable`). The validators still read a timestamp another program put on such a
+  signature. The stamp follows the card's country: a Romanian card's has no coat of arms, a Moldovan card's is what
+  it was. The alternative for a Romanian card is the holder's handwritten signature, kept as that card's own stamp
+  picture (`.cei-ink` beside the certificate, sealed) and put on a page with "Place handwritten signature on PDF";
+  it is used for the card it was read from only. The card is sent the four forms of the signing command in the
+  order of the spec ("What the card is sent", `CeiSigningForm.Signing`): the key choice, the same PIN once more
+  where the form asks for it, the signature command; a card that refuses a form is asked the next, a PIN refused on
+  the second ask or 96 bytes that are not the approved certificate's signature end the operation.
+  **The photo and the handwritten signature through a reader are an attempt** (PLAN RO-22). "Photo and details" on
+  the card's menu asks for the six digits printed on the card (CAN), never for a PIN, and reads once
+  (`SigningService.ReadRomanianImages`: the channel agreed with the number, the travel application, its files
+  checked against the Romanian certificates, then the signing certificate compared with the card's). What was read
+  is shown, and the photo with the details (`.cei-details`) and the signature (`.cei-ink`) are saved if the person
+  asks. Whether a CEI gives them through its contacts is the card's to say: other programs report that it does
+  not, and this project asked no physical card. A card that refuses the way there by status word (the MF or
+  EF.CardAccess, the key agreement or a step of it, SELECT of the travel application inside the channel, also as
+  two bytes outside the protected form) ends as `CardErrorKind.ContactlessOnly`: the window puts one sentence where
+  the number was asked (`ro_images_nfc_only`: read them with eSemnBun on a phone, over NFC) and offers no read
+  again while it is open. The number is not called wrong then, and a copy saved earlier stays. A status `63xx` is
+  the card's word about the number and, like a proof that does not match, a lost connection, an answer that does
+  not verify and another card's certificate, shows what it always showed (`ro_images_failed`). An answer the card
+  says is waiting (`61xx`, a reader that speaks T=0) is fetched with GET RESPONSE first, also inside the channel,
+  and judged then. Nothing is asked twice by itself. PIN change, the browser bridge and the phone link are not offered for a CEI and stay on for
+  Moldovan cards: the bridge never lists one. Checked with synthetic cards only (`RomanianCEITests`,
+  `CeiTravelPeer`, `spec/vectors/cei-images.json`); no physical CEI was used.
 * **Tray** (UX-11): green dot when at least one card is inserted (reading, ready, signing), gray otherwise; tooltip
   "eSemnBun · Card conectat · {holder}" / "eSemnBun · Niciun card conectat" / the error one-liner. Glyph variants for
   dark and light taskbars (`SystemUsesLightTheme`). The five-state light (green/amber/blue/red/none, docs/10 §0.1) is in
@@ -260,7 +296,7 @@ esemnbun --help                                           # new terminal after i
 
 The [`esemnbun` CLI](../spec/cli.md) uses an attached WinSCard reader. Run `capabilities --json` for supported commands and `verify --json` for offline PDF/XML verification. `readers` lists devices, `cert` shows the public certificate and `card` reads optional identity details without a PIN. Use `card --photo-out NEW_FILE` to save the original chip portrait. Enter the printed document information privately.
 
-`sign` creates a PAdES-T PDF with optional stamp placement, per-page overrides and a custom emblem. `xades` supports BES, T and C. Both accept `--signing-certificate SHA256`. Signing never requires the portrait or a saved card. File protection, `probe`, `sign-hex` and `cms-for-hash` are also available. The Windows CLI has no browser server or MCP mode.
+`sign` creates a PAdES-T PDF with optional stamp placement, per-page overrides and a custom emblem. `xades` supports BES, T and C. Both accept `--signing-certificate SHA256`. There is no country option: `readers`, `cert`, `sign` and `xades XAdES-BES` work with a Romanian identity card in the reader and ask for its signing PIN (6 to 12 characters) the same way. For that card `sign` writes a PDF signature without a timestamp and asks no timestamp service, and `xades XAdES-T` or `XAdES-C` ends with "not available for a Romanian identity card" before a PIN is asked; the PIN commands, `card`, `sign-hex`, `cms-for-hash` and card decryption are for the Moldovan card. Signing never requires the portrait or a saved card. File protection, `probe`, `sign-hex` and `cms-for-hash` are also available. The Windows CLI has no browser server or MCP mode.
 
 Use `--reader NAME` to choose a reader. PIN order is `--pin-stdin`, `MSIGN_PIN`, then a hidden prompt. `--verbose` or `--debug` writes progress metadata to stderr. `--silent` or `--quiet` suppresses prompts and progress while preserving results and errors. See the CLI contract for redirected input and exit codes.
 

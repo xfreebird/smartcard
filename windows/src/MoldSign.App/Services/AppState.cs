@@ -457,6 +457,7 @@ public sealed class AppState : INotifyPropertyChanged
         CardErrorKind.CardChanged => Loc.Get("Error_CardChanged"),
         CardErrorKind.Network => Loc.Get("Error_Network"),
         CardErrorKind.UnsupportedToken => Loc.Get("Error_UnsupportedToken"),
+        CardErrorKind.ContactlessOnly => Loc.Get("ro_images_nfc_only"),
         _ => Loc.Get("Error_Generic"),
     };
 

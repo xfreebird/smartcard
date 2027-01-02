@@ -12,6 +12,7 @@ struct IdentityCardContent: Equatable {
     let hueShift: Double
     let accessibilityLabel: String
     let labels: IdentityCardLabels
+    var isRomanian = false
 
     /// Read-only card dates use spaces. Review fields keep their editable format.
     static func documentBirthDate(_ text: String) -> String {

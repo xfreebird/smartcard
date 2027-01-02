@@ -331,9 +331,9 @@ public enum Validator {
         guard let signers = try? CMSSigners.read(stripDERPadding(cms)), !signers.isEmpty else {
             return [invalidCMS(name, kind)]
         }
-        let digest = content.sha256()
         return signers.map { signer in
             guard let parts = signer else { return invalidCMS(name, kind) }
+            let digest = parts.ecdsaSHA384 ? (try? CEIPrimitives.hash(content, bits: 384)) ?? Data() : content.sha256()
             return report(parts, digest: digest, name: name, kind: kind)
         }
     }
@@ -357,13 +357,19 @@ public enum Validator {
         // RSA verify: signature over sha256(SET(attrs)) with signer cert key
         if let certDER = parts.cert {
             let attrsHash = "31".hexByte + lengthBytes(parts.attrsContent.count) + parts.attrsContent
-            r.signatureValid = RSAVerifier.verify(certDER: certDER, digest: attrsHash.sha256(), signature: parts.signature)
+            if parts.ecdsaSHA384 {
+                r.signatureValid = (try? CEIPrimitives.hash(attrsHash, bits: 384)).map {
+                    CEISignature.verify(signatureDER: parts.signature, digest: $0, certificate: certDER)
+                } ?? false
+            } else {
+                r.signatureValid = RSAVerifier.verify(certDER: certDER, digest: attrsHash.sha256(), signature: parts.signature)
+            }
         }
 
         // chain: manual offline check (no SecTrust — it can hang fetching intermediates):
         // leaf signed by MDQSign CA (issuer match + RSA verify), CA is child of embedded root.
         if let certDER = parts.cert {
-            r.chainTrusted = Self.verifiesOfflineChain(leafDER: certDER)
+            r.chainTrusted = parts.ecdsaSHA384 ? RomanianTrust.isTrusted(certDER) : Self.verifiesOfflineChain(leafDER: certDER)
         }
         return r
     }
@@ -402,6 +408,7 @@ public enum Validator {
         var signature: Data
         var cert: Data?
         var hasTimestamp: Bool
+        var ecdsaSHA384 = false
     }
 
     static func parseSignedData(_ data: Data) -> CMSParts? {

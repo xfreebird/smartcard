@@ -1,5 +1,6 @@
 import CAdwaita
 import Foundation
+import MoldSignKit
 import XCTest
 @testable import MoldSignGnome
 
@@ -104,6 +105,120 @@ final class BrowserPageTests: GnomeTestCase {
             let dialog = try XCTUnwrap(GTKTest.visibleDialog(window))
             GTKTest.pump(0.5)   // libadwaita 1.5 ignores a close request while the dialog is still opening
             return dialog.widget
+        }
+    }
+
+    func testHUBLoginRequiresAnInsertedCEIAndAnApprovedAuthenticationPIN() throws {
+        try GTKTest.require()
+        let e = Embedded()
+        defer { e.close() }
+        let page = e.page!
+        let identity = try SigningService.CertificateSummary(eid: ScriptedRomanianCard().certificate)
+        let destination = try XCTUnwrap(URL(string: "https://hub.mai.gov.ro/fixture"))
+        let reader = HUBReader(key: "USB#1", name: "USB", begin: { true }, end: {}, identify: { identity },
+                               authenticate: { certificate, pin in
+            XCTAssertEqual(certificate, identity.der)
+            XCTAssertEqual(pin, "0246")
+            return destination
+        })
+        XCTAssertTrue(GTKTest.buttons(page.root, labelled: RomanianHUB.title).isEmpty)
+        page.setHUBReaders([reader])
+        GTKTest.click(GTKTest.button(page.root, labelled: L10n.text(.browser_external)))
+        XCTAssertTrue(GTKTest.buttons(page.root, labelled: RomanianHUB.title).isEmpty)
+        GTKTest.click(GTKTest.button(page.root, labelled: L10n.text(.browser_in_app)))
+        let home = try XCTUnwrap(GTKTest.button(page.root, labelled: RomanianHUB.title))
+        try GTKTest.captureEvidence("hub-01-launcher")
+        append(e.engine.widget, label("HUB MAI · simulated page", classes: ["dim-label"], xalign: 0.5))
+        GTKTest.click(home)
+        XCTAssertEqual(e.engine.opened, [RomanianHUB.loginPage])
+        let login = try XCTUnwrap(GTKTest.button(page.root, labelled: L10n.text(.hub_cei_login)))
+        e.engine.state.address = "https://hub.mai.gov.ro.example.org/site/login"
+        XCTAssertEqual(gtk_widget_get_visible(login), 0)
+        e.engine.state.address = RomanianHUB.loginPage.absoluteString
+        XCTAssertNotEqual(gtk_widget_get_visible(login), 0)
+        try GTKTest.captureEvidence("hub-02-login")
+        GTKTest.click(login)
+        let dialog = try XCTUnwrap(GTKTest.visibleDialog(e.window)).widget
+        XCTAssertTrue(GTKTest.pump(until: { GTKTest.contains(dialog, text: identity.holder) }))
+        let field = try XCTUnwrap(GTKTest.widgets(dialog, ofType: adw_password_entry_row_get_type()).first)
+        let submit = try XCTUnwrap(GTKTest.button(dialog, labelled: L10n.text(.hub_cei_login)))
+        for invalid in ["246", "abcdef", "1234567890123"] {
+            gtk_editable_set_text(field.opaque, invalid)
+            XCTAssertEqual(gtk_widget_get_sensitive(submit), 0)
+        }
+        gtk_editable_set_text(field.opaque, "0246")
+        XCTAssertNotEqual(gtk_widget_get_sensitive(submit), 0)
+        try GTKTest.captureEvidence("hub-03-approval")
+        GTKTest.click(submit)
+        XCTAssertTrue(GTKTest.pump(until: { e.engine.opened.count == 2 }))
+        XCTAssertEqual(e.engine.opened, [RomanianHUB.loginPage, destination])
+        XCTAssertTrue(e.launched.isEmpty)
+    }
+
+    func testHUBWrongPINStopsAndShowsRemainingAttempts() throws {
+        try GTKTest.require()
+        let e = Embedded()
+        defer { e.close() }
+        let page = e.page!
+        let identity = try SigningService.CertificateSummary(eid: ScriptedRomanianCard().certificate)
+        var operations = 0
+        let reader = HUBReader(key: "USB#1", name: "USB", begin: { operations += 1; return true },
+                               end: {}, identify: { identity }, authenticate: { _, _ in
+            throw CardError.wrongPIN(remaining: 2)
+        })
+        page.setHUBReaders([reader])
+        GTKTest.click(GTKTest.button(page.root, labelled: RomanianHUB.title))
+        GTKTest.click(GTKTest.button(page.root, labelled: L10n.text(.hub_cei_login)))
+        let dialog = try XCTUnwrap(GTKTest.visibleDialog(e.window)).widget
+        XCTAssertTrue(GTKTest.pump(until: { GTKTest.contains(dialog, text: identity.holder) }))
+        let field = try XCTUnwrap(GTKTest.widgets(dialog, ofType: adw_password_entry_row_get_type()).first)
+        gtk_editable_set_text(field.opaque, "2468")
+        let submit = try XCTUnwrap(GTKTest.button(dialog, labelled: L10n.text(.hub_cei_login)))
+        GTKTest.click(submit)
+        let message = L10n.text(.ui_incorrect_pin) + " " + localized(.ui_attempts_remaining_value, "2")
+        XCTAssertTrue(GTKTest.pump(until: { GTKTest.contains(dialog, text: message) }))
+        XCTAssertEqual(gtk_widget_get_sensitive(submit), 0)
+        XCTAssertEqual(gtk_widget_get_sensitive(field), 0)
+        XCTAssertEqual(String(cString: gtk_editable_get_text(field.opaque)), "")
+        XCTAssertEqual(operations, 2, "One identity read and one PIN submission")
+        XCTAssertEqual(e.engine.opened, [RomanianHUB.loginPage])
+    }
+
+    func testHUBDropsPendingLoginOnReloadOrCardRemoval() throws {
+        try GTKTest.require()
+        let identity = try SigningService.CertificateSummary(eid: ScriptedRomanianCard().certificate)
+        for reload in [false, true] {
+            let e = Embedded()
+            defer { e.close() }
+            let page = e.page!
+            let gate = DispatchSemaphore(value: 0)
+            var operations = 0
+            let reader = HUBReader(key: "USB#1", name: "USB", begin: { operations += 1; return true },
+                                   end: { operations -= 1 }, identify: { identity }, authenticate: { _, _ in
+                _ = gate.wait(timeout: .now() + 4)
+                return URL(string: "https://hub.mai.gov.ro/stale")!
+            })
+            page.setHUBReaders([reader])
+            GTKTest.click(GTKTest.button(page.root, labelled: RomanianHUB.title))
+            GTKTest.click(GTKTest.button(page.root, labelled: L10n.text(.hub_cei_login)))
+            let dialog = try XCTUnwrap(GTKTest.visibleDialog(e.window)).widget
+            XCTAssertTrue(GTKTest.pump(until: { GTKTest.contains(dialog, text: identity.holder) }))
+            let field = try XCTUnwrap(GTKTest.widgets(dialog, ofType: adw_password_entry_row_get_type()).first)
+            gtk_editable_set_text(field.opaque, "2468")
+            GTKTest.click(GTKTest.button(dialog, labelled: L10n.text(.hub_cei_login)))
+            XCTAssertEqual(operations, 1)
+            XCTAssertEqual(String(cString: gtk_editable_get_text(field.opaque)), "")
+            if reload {
+                e.engine.state.loading = true
+                e.engine.state.loading = false
+            } else {
+                page.setHUBReaders([])
+                page.setHUBReaders([reader])
+            }
+            gate.signal()
+            XCTAssertTrue(GTKTest.pump(until: { operations == 0 && GTKTest.visibleDialog(e.window) == nil }))
+            XCTAssertEqual(e.engine.opened, [RomanianHUB.loginPage])
+            XCTAssertTrue(e.launched.isEmpty)
         }
     }
 

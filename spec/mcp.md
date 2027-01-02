@@ -4,6 +4,10 @@ The macOS, Windows and Linux desktop apps host **Model Context Protocol (MCP) ov
 
 For setup and client presets see [Connect an AI agent](https://esemnbun.md/docs/integrations/mcp-agents/). The [CLI](https://esemnbun.md/docs/developers/formats-and-bridge/#reader-only-cli) runs independently with a physical reader. It has no MCP mode. The MoldSign-compatible browser bridge uses separate ports and permissions.
 
+## Romanian CEI approval
+
+A PDF request follows the card selected in the desktop app. A CEI produces PAdES-B-B without a timestamp. The native review binds the document and certificate before the app obtains the CEI signing PIN (6–12 characters) or seeks approval on the paired phone. The MCP client cannot supply a PIN or CAN, request chip images, select a different card or approve the operation.
+
 ## Granting access
 
 1. Select an existing, dedicated folder. Clients share the current folder and the same six tools. A client with a valid token can obtain the folder’s absolute path and check a known filename without another prompt. Verification may disclose signer names and certificate details embedded in that PDF. Signing also requires permission to create a new file in the selected folder.

@@ -73,11 +73,20 @@ import kotlin.math.roundToInt
  * "Apply" remembers them.
  */
 @Composable
-fun PdfStampEditor(item: SignItem, holder: String, onDismiss: () -> Unit, onSave: (PdfStampPlacement?) -> Unit, requester: String? = null, onBatch: ((PdfStampPlacement?) -> Unit)? = null) {
+fun PdfStampEditor(item: SignItem, holder: String, onDismiss: () -> Unit, onSave: (PdfStampPlacement?) -> Unit, requester: String? = null, onBatch: ((PdfStampPlacement?) -> Unit)? = null,
+                   /** The card that signs is a Romanian identity card: the same editor, without the Moldovan coat of arms. */
+                   romanian: Boolean = false,
+                   /** Offered for a Romanian card: its holder's handwritten signature as the picture of the stamp. */
+                   onHandwriting: (() -> Unit)? = null) {
     val context = LocalContext.current
     val preferences = remember { StampPreferences(context) }
+    val handwritten = item.stamp?.isHandwritten == true
     val stampLanguage = PdfStampLanguage.fromLocale(LocalConfiguration.current.locales[0])
-    var state by remember(item.doc.uri) {
+    // The preview shows what the card will sign: a Romanian card's stamp has its own look and no coat of arms.
+    // The stamp that is kept is not changed for it: the signing core applies the same rule to the card that signs.
+    fun PdfStampPlacement.forCard() = if (isHandwritten) this
+        else copy(romanian = romanian, emblem = if (romanian && emblem == PdfStampEmblem.CoatOfArms) PdfStampEmblem.None else emblem)
+    var state by remember(item.doc.uri, handwritten) {
         mutableStateOf(StampEditorState.start(item.stamp, stampLanguage) { preferences.apply(PdfStampPlacement()) })
     }
     LaunchedEffect(stampLanguage) { state = state.edit { copy(language = stampLanguage) } }
@@ -102,8 +111,8 @@ fun PdfStampEditor(item: SignItem, holder: String, onDismiss: () -> Unit, onSave
     // A password-protected file is refused by the renderer as it is by the signer; say that, not the system's words.
     fun explain(failure: Exception) = if (failure is SecurityException) protectedText else unavailableText
     // The stamp as the signing core draws it; drawn again when its look changes, not when it moves.
-    val drawn by produceState<Bitmap?>(null, state.placement.reason, state.placement.emblem, state.placement.showsAppName, state.placement.language, holder) {
-        val placement = state.placement
+    val drawn by produceState<Bitmap?>(null, state.placement.reason, state.placement.emblem, state.placement.showsAppName, state.placement.language, holder, romanian) {
+        val placement = state.placement.forCard()
         value = withContext(Dispatchers.IO) { StampPreview.render(context.cacheDir, placement, holder) }
     }
     DisposableEffect(item.doc.uri) { onDispose { file?.delete() } }
@@ -185,12 +194,12 @@ fun PdfStampEditor(item: SignItem, holder: String, onDismiss: () -> Unit, onSave
                                             val picture = drawn
                                             if (picture != null) drawContext.canvas.nativeCanvas.drawBitmap(picture, null,
                                                 android.graphics.RectF(0f, 0f, size.width, size.height), android.graphics.Paint(android.graphics.Paint.FILTER_BITMAP_FLAG))
-                                            else {
+                                            else if (!handwritten) {
                                                 // Until the picture is there, or when it cannot be made: the same lines, drawn here.
                                                 val reason = (placement.reason ?: PdfSignatureReason.Standard).text(placement.language)
                                                 drawStampLines(drawContext.canvas.nativeCanvas, size.width, size.height,
-                                                    placement.language.lines(holder, ZonedDateTime.now(), reason, placement.showsAppName),
-                                                    pictured = placement.emblem != PdfStampEmblem.None)
+                                                    placement.language.lines(holder, ZonedDateTime.now(), reason, placement.showsAppName, romanian),
+                                                    pictured = placement.forCard().emblem != PdfStampEmblem.None)
                                             }
                                         }
                                     }
@@ -220,7 +229,7 @@ fun PdfStampEditor(item: SignItem, holder: String, onDismiss: () -> Unit, onSave
                 val controls: @Composable () -> Unit = {
                     if (landscape) {
                         requester?.let { Text(it, style = MaterialTheme.typography.bodyMedium) }
-                        Text(stringResource(R.string.stamp_title), style = MaterialTheme.typography.titleLarge)
+                        Text(stringResource(if (handwritten) R.string.ro_position_handwriting else R.string.stamp_title), style = MaterialTheme.typography.titleLarge)
                     }
                     Surface(shape = MaterialTheme.shapes.medium, color = MaterialTheme.colorScheme.surfaceContainerLow) {
                         Column(Modifier.padding(horizontal = 12.dp, vertical = 4.dp)) {
@@ -233,7 +242,15 @@ fun PdfStampEditor(item: SignItem, holder: String, onDismiss: () -> Unit, onSave
                                     Icon(Icons.AutoMirrored.Filled.KeyboardArrowRight, stringResource(R.string.stamp_next_page), Modifier.size(28.dp))
                                 }
                             }
-                            SingleChoiceSegmentedButtonRow(Modifier.fillMaxWidth()) {
+                            if (handwritten) {
+                                Text(stringResource(R.string.ro_move_handwriting), style = MaterialTheme.typography.bodySmall)
+                                Row(verticalAlignment = Alignment.CenterVertically) {
+                                    Text(stringResource(R.string.ro_handwriting), Modifier.weight(1f))
+                                    Switch(checked = state.enabled, onCheckedChange = {
+                                        state = state.select(if (it) StampEditorState.Mode.OnePage else StampEditorState.Mode.Off)
+                                    })
+                                }
+                            } else SingleChoiceSegmentedButtonRow(Modifier.fillMaxWidth()) {
                                 val modes = listOf(StampEditorState.Mode.Off to R.string.stamp_off, StampEditorState.Mode.OnePage to R.string.stamp_single,
                                     StampEditorState.Mode.AllPages to R.string.stamp_every, StampEditorState.Mode.ChosenPages to R.string.stamp_chosen)
                                 val chosenPages = stringResource(R.string.stamp_chosen_pages)
@@ -279,12 +296,12 @@ fun PdfStampEditor(item: SignItem, holder: String, onDismiss: () -> Unit, onSave
                                 if (!state.samePlace) Text(stringResource(R.string.stamp_own_place_hint), style = MaterialTheme.typography.bodySmall,
                                     color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding(bottom = 4.dp).testTag("stamp.ownPlace"))
                             }
-                            if (state.enabled) TextButton(onClick = { showsLook = true }, modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp).testTag("stamp.look")) {
+                            if (state.enabled && !handwritten) TextButton(onClick = { showsLook = true }, modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp).testTag("stamp.look")) {
                                 Icon(Icons.Outlined.Tune, null, Modifier.size(18.dp))
                                 Spacer(Modifier.width(8.dp))
                                 Text(stringResource(R.string.stamp_options))
                             }
-                            if (onBatch != null) {
+                            if (onBatch != null && !handwritten) {
                                 HorizontalDivider()
                                 Row(Modifier.heightIn(min = 48.dp), verticalAlignment = Alignment.CenterVertically) {
                                     Text(stringResource(R.string.stamp_queue), Modifier.weight(1f), style = MaterialTheme.typography.bodySmall)
@@ -297,10 +314,11 @@ fun PdfStampEditor(item: SignItem, holder: String, onDismiss: () -> Unit, onSave
                         TextButton(onClick = onDismiss) { Text(stringResource(R.string.action_cancel)) }
                         TextButton(onClick = {
                             val value = state.result()
-                            value?.let(preferences::remember)
+                            // "No picture" is the only look a Romanian card has without a picture of one's own: not a choice to keep.
+                            if (!handwritten) value?.let { preferences.remember(if (romanian) it.copy(romanian = true) else it) }
                             onSave(value)
                             if (applyToQueue) onBatch?.invoke(value)
-                        }, enabled = !state.enabled || (state.canApply && error == null), modifier = Modifier.testTag("stamp.apply")) { Text(stringResource(R.string.stamp_save)) }
+                        }, enabled = !state.enabled || (state.canApply && error == null && (!handwritten || drawn != null)), modifier = Modifier.testTag("stamp.apply")) { Text(stringResource(R.string.stamp_save)) }
                     }
                 }
                 if (landscape) {
@@ -311,7 +329,7 @@ fun PdfStampEditor(item: SignItem, holder: String, onDismiss: () -> Unit, onSave
                 } else {
                     Column(Modifier.fillMaxSize(), verticalArrangement = Arrangement.spacedBy(12.dp)) {
                         requester?.let { Text(it, style = MaterialTheme.typography.bodyMedium) }
-                        Text(stringResource(R.string.stamp_title), style = MaterialTheme.typography.titleLarge)
+                        Text(stringResource(if (handwritten) R.string.ro_position_handwriting else R.string.stamp_title), style = MaterialTheme.typography.titleLarge)
                         preview(Modifier.fillMaxWidth().weight(1f))
                         controls()
                     }
@@ -325,7 +343,15 @@ fun PdfStampEditor(item: SignItem, holder: String, onDismiss: () -> Unit, onSave
             SignatureReasonPicker(state.placement.reason ?: PdfSignatureReason.Standard) { reason -> state = state.edit { copy(reason = reason) } }
         }
         SettingsGroup {
-            StampPicturePicker(state.placement.emblem, preferences) { emblem -> state = state.edit { copy(emblem = emblem) } }
+            StampPicturePicker(state.placement.emblem, preferences, arms = !romanian) { emblem -> state = state.edit { copy(emblem = emblem) } }
+            if (onHandwriting != null) {
+                SettingsDivider()
+                Text(stringResource(R.string.ro_custom), style = MaterialTheme.typography.titleSmall)
+                TextButton(onClick = { showsLook = false; onHandwriting() },
+                    modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp).testTag("stamp.handwriting")) {
+                    Text(stringResource(R.string.ro_handwriting))
+                }
+            }
             SettingsDivider()
             StampAppLineSwitch(state.placement.showsAppName) { shown -> state = state.edit { copy(showsAppName = shown) } }
         }

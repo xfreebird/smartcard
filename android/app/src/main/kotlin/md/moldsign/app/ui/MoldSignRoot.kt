@@ -357,7 +357,9 @@ fun MoldSignRoot(vm: MainViewModel = viewModel(), demoPage: String? = null, demo
                     }
                     composable(Dest.Verify.route) { VerifyScreen(vm, PaddingValues(0.dp)) }
                     composable(Dest.Activity.route) { ActivityScreen(vm, PaddingValues(0.dp), onVerify = { uri -> nav.go(Dest.Verify); vm.pickForVerify(uri) }) }
-                    composable(Dest.Browser.route) { BrowserScreen(vm) }
+                    composable(Dest.Browser.route) {
+                        BrowserScreen(vm)
+                    }
                     composable(Dest.Settings.route) {
                         md.moldsign.app.ui.screens.SettingsScreen(vm,
                             enabled = !working && !status.busy && pending == null && stamp == null,
@@ -417,17 +419,23 @@ fun MoldSignRoot(vm: MainViewModel = viewModel(), demoPage: String? = null, demo
         key(p) {
             val pinScope = rememberCoroutineScope()
             var loadingSaved by remember { mutableStateOf(false) }
+            var accessNumber by remember { mutableStateOf<String?>(null) }
             PinSheet(
-                request = p.request.toPinPromptContent(stringResource(R.string.nfc_another_card)),
+                request = p.request.toPinPromptContent(stringResource(
+                    if (p.request.expectsRomanianCard) R.string.ro_card_name else R.string.nfc_another_card)),
+                initialPin = remember { p.carriedPin() },
+                initialRemember = p.carriedRemember,
+                onAccessNumber = { accessNumber = it },
+                accessNumberScanner = { onScan, onClose -> md.moldsign.app.ui.screens.AccessNumberScanner(onScan, onClose) },
                 rememberAvailable = (vm.pinVaultAvailable && p.rememberAvailable || md.moldsign.app.DemoMode.showsRememberPin) &&
                     (p.request.certificate == null || p.request.certificate.pinAccountId != null),
-                onConfirm = { pin, remember -> p.answer(ConsentResult.Pin(pin), remember) },
+                onConfirm = { pin, remember -> p.answer(ConsentResult.Pin(pin), remember, accessNumber) },
                 onDismiss = { p.answer(ConsentResult.Cancelled) },
                 loadingSaved = loadingSaved,
                 onUseSaved = if (p.request.certificate?.pinAccountId?.takeIf(p::permitsSavedPin) in savedPinIds) ({
                     pinScope.launch {
                         loadingSaved = true
-                        try { (context.hostActivity() as? androidx.fragment.app.FragmentActivity)?.let { vm.useSavedPin(it, p) } }
+                        try { (context.hostActivity() as? androidx.fragment.app.FragmentActivity)?.let { vm.useSavedPin(it, p, accessNumber) } }
                         finally { loadingSaved = false }
                     }
                 }) else null,

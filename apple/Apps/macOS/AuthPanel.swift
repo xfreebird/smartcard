@@ -82,7 +82,7 @@ private struct AuthPanelContent: View {
                 }
             } else if let request = model.pinRequest {
                 PinEntryView(request: request,
-                             onSubmit: { pin, remember in model.submitPIN(pin, remember: remember, for: request); onFinish() },
+                             onSubmit: { pin, remember, number in model.submitPIN(pin, remember: remember, accessNumber: number, for: request); onFinish() },
                              onCancel: { model.cancelPIN(for: request); onFinish() })
             } else {
                 Color.clear.frame(width: 1, height: 1).onAppear(perform: onFinish)

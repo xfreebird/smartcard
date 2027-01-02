@@ -22,6 +22,9 @@ internal sealed record CliOptions
     public bool PinStdin { get; init; }
     public string? Out { get; init; }
     public bool Enveloping { get; init; }
+    public bool CanStdin { get; init; }
+    public bool CanPrompt { get; init; }
+    public string? HandwritingOut { get; init; }
     public bool MrzStdin { get; init; }
     public string? PhotoOut { get; init; }
     public string? Digest { get; init; }
@@ -86,7 +89,7 @@ internal sealed record CliOptions
         var positionals = new List<string>();
         var values = new Dictionary<string, string>();
         var overrides = new List<string>();
-        bool mrzStdin = false, noAppName = false;
+        bool canStdin = false, canPrompt = false, mrzStdin = false, noAppName = false;
         TokenFamily? usbFamily = null;
         string? reader = null, output = null, diagnosticLog = null;
         bool pinStdin = false, enveloping = false, help = false, endOfOptions = false, experimentalTokens = false;
@@ -114,6 +117,12 @@ internal sealed record CliOptions
                     break;
                 case "--version" when args.Count == 1:
                     return new CliOptions { Command = "version", Mode = mode };
+                case "--can-stdin" when inlineValue is null && !canStdin:
+                    canStdin = true;
+                    break;
+                case "--can-prompt" when inlineValue is null && !canPrompt:
+                    canPrompt = true;
+                    break;
                 case "--mrz-stdin" when inlineValue is null && !mrzStdin:
                     mrzStdin = true;
                     break;
@@ -124,7 +133,7 @@ internal sealed record CliOptions
                     overrides.Add(inlineValue ?? Next(args, ref i, name));
                     break;
                 case "--digest" or "--signing-certificate" or "--reason" or "--stamp" or "--stamp-at"
-                    or "--stamp-emblem" or "--stamp-language" or "--photo-out":
+                    or "--stamp-emblem" or "--stamp-language" or "--photo-out" or "--handwriting-out":
                     var value = inlineValue ?? Next(args, ref i, name);
                     if (string.IsNullOrWhiteSpace(value) || !values.TryAdd(name, value))
                         throw new UsageException($"{name} needs a single value");
@@ -193,6 +202,9 @@ internal sealed record CliOptions
             Out = output,
             Enveloping = enveloping,
             MrzStdin = mrzStdin,
+            CanStdin = canStdin,
+            CanPrompt = canPrompt,
+            HandwritingOut = values.GetValueOrDefault("--handwriting-out"),
             PhotoOut = values.GetValueOrDefault("--photo-out"),
             Digest = values.GetValueOrDefault("--digest")?.ToUpperInvariant(),
             SigningCertificate = values.GetValueOrDefault("--signing-certificate"),
@@ -234,6 +246,9 @@ internal sealed record CliOptions
             throw new UsageException("--enveloping only applies to 'xades'");
         if (Command == "xades" && !XadesFormats.Contains(Arguments[0], StringComparer.Ordinal))
             throw new UsageException($"format must be one of {string.Join(", ", XadesFormats)}");
+        if ((CanStdin || CanPrompt || HandwritingOut != null) &&
+            (Command != "card" || CanStdin == CanPrompt || MrzStdin || PinStdin))
+            throw new UsageException("Use card with --can-stdin or --can-prompt and optional --photo-out / --handwriting-out.");
         if (Command != "card" && (PhotoOut != null || MrzStdin) || Command == "card" && PinStdin)
             throw new UsageException("Use card [--mrz-stdin] [--photo-out NEW_FILE]. No PIN is needed.");
         if (IsUsbToken)

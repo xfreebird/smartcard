@@ -980,6 +980,47 @@ public sealed class BridgeHostTests : IAsyncLifetime
     }
 
     [Fact]
+    public async Task ARomanianCardIsNeverListedAndARequestNamingItEndsBeforeConsent()
+    {
+        using var key = ECDsa.Create(ECCurve.NamedCurves.nistP384);
+        var request = new CertificateRequest("CN=Synthetic CEI", key, HashAlgorithmName.SHA384);
+        using var issued = request.CreateSelfSigned(DateTimeOffset.UtcNow.AddDays(-1), DateTimeOffset.UtcNow.AddDays(1));
+        var romanian = new CardEntry("Other reader", CertificateSummary.FromDer(issued.RawData));
+        Assert.True(romanian.Certificate.IsRomanianCEI);
+        var moldovan = _cards[0];
+        var connections = 0;
+        _connect = () => { connections++; throw new IOException("No card is opened"); };
+
+        // Beside a Moldovan card: the page sees the Moldovan card alone.
+        _cards = [romanian, moldovan];
+        using (var json = JsonDocument.Parse(await _client.GetStringAsync("/certificates")))
+        {
+            var listed = Assert.Single(json.RootElement.GetProperty("certificateModel").EnumerateArray());
+            Assert.Equal(Convert.ToBase64String(moldovan.Certificate.Der), listed.GetProperty("certificateBase64").GetString());
+        }
+        var named = Convert.ToBase64String(romanian.Certificate.Der);
+        foreach (var body in new[]
+                 {
+                     """{"data":"PGRvYy8+","contentType":"Xml","signFormat":"XAdES-BES","certificate":{"certificateBase64":"NAMED"}}"""
+                         .Replace("NAMED", named),
+                     """{"data":"PGRvYy8+","contentType":"Xml","signFormat":"XAdES-BES","certificate":{"certificateId":"NAMED"}}"""
+                         .Replace("NAMED", romanian.Certificate.Sha1),
+                 })
+        {
+            using var refused = await PostAsync(body);
+            Assert.Equal(HttpStatusCode.BadRequest, refused.StatusCode);
+        }
+
+        // Alone: no identity for the page, and a request without a name finds none either.
+        _cards = [romanian];
+        using (var json = JsonDocument.Parse(await _client.GetStringAsync("/certificates")))
+            Assert.Empty(json.RootElement.GetProperty("certificateModel").EnumerateArray());
+        using var unnamed = await PostAsync("""{"data":"PGRvYy8+","contentType":"Xml","signFormat":"XAdES-BES"}""");
+        Assert.Equal(HttpStatusCode.BadRequest, unnamed.StatusCode);
+        Assert.Equal(0, _consents + connections);
+    }
+
+    [Fact]
     public async Task OriginGateAndPrivateNetworkPreflightApplyToHttps()
     {
         using var preflight = new HttpRequestMessage(HttpMethod.Options, "/sign/data");

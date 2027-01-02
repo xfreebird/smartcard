@@ -28,9 +28,52 @@ final class PhoneSignerPhone {
     private(set) var advertisingFailed = false
     var pairing: Pairing?
     @ObservationIgnored private var deferredPairing: Pairing?
+    struct ImageRequest: Identifiable {
+        let id = UUID()
+        let computer: String
+        let certificate: Data
+    }
+    private(set) var imageRequest: ImageRequest?
+    @ObservationIgnored private let imageDecision = DecisionChannel<Data?>()
+
+    func answerImages(_ request: ImageRequest, payload: Data?) {
+        if imageRequest?.id == request.id { imageDecision.resolve(payload) }
+    }
+
+    struct HubRequest: Identifiable {
+        let id = UUID()
+        let computer: String
+    }
+    private(set) var hubRequest: HubRequest?
+    @ObservationIgnored private let hubDecision = DecisionChannel<URL?>()
+
+    func answerHub(_ id: UUID, destination: URL?) {
+        if hubRequest?.id == id { hubDecision.resolve(destination) }
+    }
+
+    private func loginToHub(_ computer: PhoneSignerPeer, link: BluetoothRecordLink) async throws -> URL {
+        let app = UIApplication.shared
+        guard foreground, app.applicationState == .active, app.isProtectedDataAvailable, pairing == nil,
+              !sharingPreview, hubRequest == nil, let peer = computers.first(where: { $0.key == computer.key }),
+              live[ObjectIdentifier(link)]?.key == peer.key, link.isOpen,
+              let scene = app.connectedScenes.compactMap({ $0 as? UIWindowScene }).first(where: { $0.activationState == .foregroundActive }),
+              let root = scene.keyWindow?.rootViewController, root.presentedViewController == nil else { throw PhoneSignerFailure(.busy) }
+        let request = HubRequest(computer: peer.name)
+        let timer = Task { [weak self] in
+            do { try await Task.sleep(for: .seconds(300)) } catch { return }
+            self?.answerHub(request.id, destination: nil)
+        }
+        defer { timer.cancel() }
+        let destination = await hubDecision.request(fallback: nil, present: { self.hubRequest = request },
+                                                    dismiss: { [weak self] in self?.hubRequest = nil })
+        guard let destination, foreground, app.isProtectedDataAvailable, link.isOpen, live[ObjectIdentifier(link)]?.key == peer.key,
+              computers.contains(where: { $0.key == peer.key }) else { throw PhoneSignerFailure(.cancelled) }
+        return destination
+    }
+
     private(set) var previewRequest: MobileIdentityShare?
     private(set) var unlockingPreview = false
-    var sharingPreview: Bool { previewOperation != nil || previewRequest != nil }
+    var sharingPreview: Bool { previewOperation != nil || previewRequest != nil || imageRequest != nil }
 
     /// Public certificate of the card this phone signs with.
     @ObservationIgnored var certificate: @MainActor () -> Data? = { nil }
@@ -140,6 +183,7 @@ final class PhoneSignerPhone {
     }
 
     func forget(_ computer: PhoneSignerPeer) {
+        hubDecision.resolve(nil)
         cancelPreview()
         computers.removeAll { $0.key == computer.key }
         if computers.isEmpty { store.reset() } else { store.save(computers) }
@@ -151,7 +195,7 @@ final class PhoneSignerPhone {
     /// iOS suspends the app in the background: the phone signs only while it is on screen.
     func setForeground(_ active: Bool) {
         foreground = active
-        if !active { cancelPreview() }
+        if !active { hubDecision.resolve(nil); cancelPreview() }
         refresh()
     }
 
@@ -179,6 +223,7 @@ final class PhoneSignerPhone {
     }
 
     func cancelPreview() {
+        imageDecision.resolve(nil)
         previewOperation?.cancel()
         #if DEBUG && targetEnvironment(simulator)
         if previewOperation == nil { previewRequest = nil }
@@ -189,7 +234,7 @@ final class PhoneSignerPhone {
         try Task.checkCancellation()
         let app = UIApplication.shared
         guard foreground, app.applicationState == .active, app.isProtectedDataAvailable,
-              !sharingPreview, pairing == nil, canSharePreview(),
+              !sharingPreview, hubRequest == nil, pairing == nil, canSharePreview(),
               let scene = app.connectedScenes.compactMap({ $0 as? UIWindowScene })
                   .first(where: { $0.activationState == .foregroundActive }),
               let root = scene.keyWindow?.rootViewController, root.presentedViewController == nil else {
@@ -199,6 +244,23 @@ final class PhoneSignerPhone {
         guard let paired = computers.first(where: { $0.key == computer.key }),
               link.isOpen, live[ObjectIdentifier(link)]?.key == paired.key else {
             throw PhoneSignerFailure(.connectionLost)
+        }
+        if RomanianCEIProfile.issued(der) {
+            guard imageRequest == nil, certificate() == der else { throw PhoneSignerFailure(.busy) }
+            let request = ImageRequest(computer: paired.name, certificate: der)
+            defer {
+                if let next = deferredPairing {
+                    deferredPairing = nil
+                    pairing = next
+                }
+            }
+            let payload = await imageDecision.request(fallback: nil, present: { self.imageRequest = request },
+                                                      dismiss: { [weak self] in self?.imageRequest = nil })
+            try Task.checkCancellation()
+            guard let payload, foreground, app.isProtectedDataAvailable, link.isOpen,
+                  live[ObjectIdentifier(link)]?.key == paired.key, certificate() == der,
+                  computers.contains(where: { $0.key == paired.key }) else { throw PhoneSignerFailure(.cancelled) }
+            return payload
         }
         let vault = MobileIdentityVault()
         let saved = MobileIdentityIndex(vault.cardIndex(), certificates: registeredCertificates())
@@ -308,6 +370,10 @@ final class PhoneSignerPhone {
                     continuation.onTermination = { _ in Task { @MainActor in self?.announcers[token] = nil } }
                 }
             },
+            hubLogin: { [weak self] computer in
+                guard let self else { throw PhoneSignerFailure(.busy) }
+                return try await self.loginToHub(computer, link: link)
+            },
             sharePreview: { [weak self] der, computer in
                 guard let self else { throw PhoneSignerFailure(.busy) }
                 return try await self.sharePreview(der, from: computer, on: link)
@@ -374,7 +440,7 @@ final class PhoneSignerPhone {
 
     private func handle(_ request: PhoneSignerSignRequest, from computer: PhoneSignerPeer,
                         progress: @escaping @Sendable (PhoneSignerStage) -> Void) async throws -> Data {
-        guard let sign else { throw PhoneSignerFailure(.busy) }
+        guard hubRequest == nil, let sign else { throw PhoneSignerFailure(.busy) }
         return try await sign(request, computer, progress)
     }
 
@@ -394,7 +460,7 @@ final class PhoneSignerPhone {
 struct NFCDigestSigner {
     let hardwareGate: DemoHardwareGate
 
-    func sign(_ digestInfo: Data, pin: String, certificate: Data, message: String,
+    func sign(_ digestInfo: Data, pin: String, certificate: Data, can: String?, message: String,
               cardFound: @escaping @Sendable () -> Void) async throws -> Data {
         guard hardwareGate.begin() else { throw NFCSigningError.unavailable }
         defer { hardwareGate.end() }
@@ -404,10 +470,12 @@ struct NFCDigestSigner {
                 let transport = try await session.open(message: message)
                 cardFound()
                 let signature = try await Task.detached {
-                    let der = try ContactlessCertificateReader.read(using: transport)
-                    guard der == certificate else { throw CardError.cardChanged }
+                    let card = try ContactlessEID.identify(using: transport, can: can,
+                        expecting: RomanianCEIProfile.issued(certificate) ? .romania : .moldova)
+                    defer { card.session?.end() }
+                    guard card.certificate.der == certificate else { throw CardError.cardChanged }
                     let service = SigningService()
-                    service.transportFactory = { _ in transport }
+                    service.transportFactory = { _ in card.transport }
                     return try service.signDigestInfo(digestInfo, pin: pin, expectedCertificateDER: certificate)
                 }.value
                 await session.close()

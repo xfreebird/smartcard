@@ -98,6 +98,7 @@ android {
     }
 
     packaging {
+        resources.merges += "/META-INF/LICENSE.md"
         resources.excludes += "/META-INF/{AL2.0,LGPL2.1}"
     }
 }

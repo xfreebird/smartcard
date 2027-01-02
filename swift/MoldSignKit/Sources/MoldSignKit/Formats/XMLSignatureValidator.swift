@@ -25,8 +25,15 @@ struct XMLSig {
             return [report]
         }
         let algorithm = references.algorithm
-        guard RSAVerifier.verify(certDER: cert, digest: algorithm.hash(info.canonical()),
-                                 signature: signature, algorithm: algorithm) else { return [report] }
+        let infoDigest = algorithm.hash(info.canonical())
+        if algorithm == .sha384 {
+            // XML signatures carry r and s side by side, 48 bytes each for P-384.
+            guard infoDigest.count == 48, let encoded = try? CEISignature.der(fromRaw: signature),
+                  CEISignature.verify(signatureDER: encoded, digest: infoDigest, certificate: cert) else { return [report] }
+        } else {
+            guard RSAVerifier.verify(certDER: cert, digest: infoDigest,
+                                     signature: signature, algorithm: algorithm) else { return [report] }
+        }
         report.signatureValid = true
         if algorithm == .sha1 {
             report.usesLegacySHA1 = true
@@ -46,7 +53,7 @@ struct XMLSig {
               let time = signed.only("xades:SigningTime")?.value, !time.isEmpty else { return [report] }
         report.signer = Validator.subjectCN(cert) ?? "?"
         report.certificateDetails = Validator.certificateDetails(cert)
-        report.chainTrusted = Validator.verifiesOfflineChain(leafDER: cert)
+        report.chainTrusted = algorithm == .sha384 ? RomanianTrust.isTrusted(cert) : Validator.verifiesOfflineChain(leafDER: cert)
         report.signingTime = Validator.readableDate(time)
         // The unsigned block is not evidence of a verified timestamp or a higher signature level.
         if let unsigned = objects.qualifying.only("xades:UnsignedProperties")?.only("xades:UnsignedSignatureProperties") {
@@ -109,7 +116,7 @@ struct XMLSig {
         init?(_ info: XAdESElement) {
             // The provider switches the signature, every reference and the signing certificate
             // digest together. Never retry a failed SHA-256 signature with the legacy algorithm.
-            let profiles: [XAdESSigner.DigestAlgorithm] = [.sha256, .sha1]
+            let profiles: [XAdESSigner.DigestAlgorithm] = [.sha256, .sha1, .sha384]
             let children = info.children
             guard (4...(XAdESSigner.maxDocuments + 3)).contains(children.count),
                   children[0].name == "ds:CanonicalizationMethod", children[0].children.isEmpty,
@@ -146,7 +153,7 @@ struct XMLSig {
             guard children.count == 2, children[0].name == "ds:DigestMethod", children[0].children.isEmpty,
                   children[0].attributes["Algorithm"] == algorithm.digestURI,
                   children[1].name == "ds:DigestValue", let value = children[1].base64,
-                  value.count == (algorithm == .sha1 ? 20 : 32) else { return nil }
+                  value.count == algorithm.digestLength else { return nil }
             return value
         }
     }

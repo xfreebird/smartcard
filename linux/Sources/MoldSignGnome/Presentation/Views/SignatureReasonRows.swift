@@ -12,9 +12,10 @@ final class SignatureReasonRows {
     var changed: ((PDFSignatureReason) -> Void)?
     private var updating = false
 
-    init(_ reason: PDFSignatureReason) {
+    /// `standardLabel`: what the first choice writes when it is not "MoldSign signature" (a Romanian card).
+    init(_ reason: PDFSignatureReason, standardLabel: String? = nil) {
         kind = comboRow(title: L10n.text(.stamp_reason),
-                        labels: [L10n.text(.reason_standard), L10n.text(.reason_approved),
+                        labels: [standardLabel ?? L10n.text(.reason_standard), L10n.text(.reason_approved),
                                  L10n.text(.reason_endorsed), L10n.text(.reason_custom)])
         words = adw_entry_row_new()!
         adw_preferences_row_set_title(words.cast(), escapeMarkup(L10n.text(.reason_custom_field)))

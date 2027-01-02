@@ -72,6 +72,11 @@
   </ItemGroup>
 
   <ItemGroup>
+    <PackageDownload Include="openssl-native" Version="[3.5.9]" />
+    <Content Include="$(MSBuildProjectDirectory)\obj\Hub\$(Platform)\$(Configuration)\eSemnBun.Hub.dll" Link="eSemnBun.Hub.dll"
+             CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" />
+    <Content Include="$(MoldSignRepoRoot)/swift/MoldSignKit/Sources/MoldSignKit/Resources/OpenSSL-LICENSE.txt"
+             Link="OpenSSL-LICENSE.txt" CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" />
     <PackageReference Include="Microsoft.WindowsAppSDK" Version="1.8.260921001" />
     <PackageReference Include="Microsoft.Windows.SDK.BuildTools" Version="10.0.26100.7705" />
     <PackageReference Include="H.NotifyIcon.WinUI" Version="2.4.1" />
@@ -86,4 +91,11 @@
     <Manifest Include="$(ApplicationManifest)" />
   </ItemGroup>
 
+  <Target Name="BuildHubClient" BeforeTargets="PrepareForBuild" Condition="'$(DesignTimeBuild)' != 'true'"
+          Inputs="$(MoldSignRepoRoot)/swift/MoldSignKit/Sources/CEICrypto/hub_tls.c;$(MoldSignRepoRoot)/swift/MoldSignKit/Sources/CEICrypto/cei_crypto.c;$(MoldSignRepoRoot)/swift/MoldSignKit/Sources/CEICrypto/include/cei_crypto.h;$(MSBuildProjectFullPath);$(MSBuildProjectDirectory)/../../scripts/build-hub.cmd"
+          Outputs="$(MSBuildProjectDirectory)\obj\Hub\$(Platform)\$(Configuration)\eSemnBun.Hub.dll">
+    <MakeDir Directories="$(MSBuildProjectDirectory)\obj\Hub\$(Platform)\$(Configuration)" />
+    <Exec WorkingDirectory="$(MSBuildProjectDirectory)\obj\Hub\$(Platform)\$(Configuration)"
+          Command="&quot;$(MSBuildProjectDirectory)\..\..\scripts\build-hub.cmd&quot; &quot;$(NuGetPackageRoot)\openssl-native\3.5.9&quot; &quot;$(MoldSignRepoRoot)\swift\MoldSignKit\Sources\CEICrypto&quot; &quot;$(Platform)&quot;" />
+  </Target>
 </Project>

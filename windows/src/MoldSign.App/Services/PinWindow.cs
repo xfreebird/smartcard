@@ -19,6 +19,7 @@ internal sealed partial class PinWindow : Window
 {
     private const double ContentWidth = 480;
     private readonly TokenFamily? _tokenFamily;
+    private readonly bool _romanian;
 
     private readonly TaskCompletionSource<(string? Pin, bool Remember)> _result =
         new(TaskCreationOptions.RunContinuationsAsynchronously);
@@ -43,6 +44,7 @@ internal sealed partial class PinWindow : Window
                      ElementTheme? appearance = null, TokenFamily? tokenFamily = null, bool usesSignaturePin = false, bool usesMpassSac = false)
     {
         _tokenFamily = tokenFamily;
+        _romanian = holder.IsRomanianCEI;
         if (tokenFamily is not null)
         {
             _box.PlaceholderText = "";
@@ -53,6 +55,9 @@ internal sealed partial class PinWindow : Window
             }
             _box.FontSize = 22;
         }
+        // A Romanian signing PIN is six digits as issued and may hold letters and signs once its holder changed
+        // it: the window looks as it always did, and a touch keyboard offers every character.
+        else if (_romanian) _box.InputScope = new InputScope { Names = { new InputScopeName(InputScopeNameValue.Password) } };
         _root.RequestedTheme = appearance ?? (App.Current.Services.Settings.Theme switch
         {
             "light" => ElementTheme.Light,
@@ -62,7 +67,7 @@ internal sealed partial class PinWindow : Window
         Microsoft.UI.Xaml.Automation.AutomationProperties.SetAutomationId(_box, "SigningPin");
         Microsoft.UI.Xaml.Automation.AutomationProperties.SetAutomationId(_sign, "PinSubmit");
         Microsoft.UI.Xaml.Automation.AutomationProperties.SetAutomationId(_remember, "RememberSigningPin");
-        var title = usesMpassSac ? Loc.Get("Token_MpassSacPinLabel") : Loc.Get(tokenFamily switch
+        var title = _romanian ? Loc.Get("ro_signing_pin") : usesMpassSac ? Loc.Get("Token_MpassSacPinLabel") : Loc.Get(tokenFamily switch
         {
             TokenFamily.CryptoMate64 => "Token_CryptoMateClientPinHint",
             TokenFamily.SafeNetJava => "Token_SafenetClientPinHint",
@@ -116,15 +121,15 @@ internal sealed partial class PinWindow : Window
             HorizontalScrollBarVisibility = ScrollBarVisibility.Disabled, Content = documentDetails,
         });
 
-        // Printable token PINs can be pasted exactly; validation never trims or truncates them.
-        _box.Paste += (_, e) => e.Handled = tokenFamily is not
+        // Printable PINs (a token's, a Romanian card's) can be pasted exactly; validation never trims or truncates them.
+        _box.Paste += (_, e) => e.Handled = !_romanian && tokenFamily is not
             (TokenFamily.EPass2003 or TokenFamily.SafeNetJava or TokenFamily.CryptoMate64);
-        var canRemember = tokenFamily is null or TokenFamily.EPass2003 or TokenFamily.IdPrime or TokenFamily.SafeNetJava or TokenFamily.CryptoMate64;
+        var canRemember = tokenFamily is (null or TokenFamily.EPass2003 or TokenFamily.IdPrime or TokenFamily.SafeNetJava or TokenFamily.CryptoMate64);
         _remember.IsChecked = canRemember && remember;
 
         var form = new StackPanel { Spacing = 10 };
         {
-            var description = usesMpassSac ? Loc.Get("Token_MpassSacPinHint") : Loc.Get(tokenFamily switch
+            var description = _romanian ? Loc.Get("ro_pin_hint") : usesMpassSac ? Loc.Get("Token_MpassSacPinHint") : Loc.Get(tokenFamily switch
             {
                 TokenFamily.CryptoMate64 => "Token_CryptoMateClientPinDescription",
                 TokenFamily.SafeNetJava => "Token_SafenetClientPinDescription",
@@ -267,6 +272,8 @@ internal sealed partial class PinWindow : Window
         TokenFamily.SafeNetJava => TokenRecognizer.IsValidSafeNetClientPin(_box.Password),
         TokenFamily.IdPrime => TokenRecognizer.IsValidIDPrimePin(_box.Password),
         TokenFamily.EPass2003 => TokenRecognizer.IsValidEPass2003Pin(_box.Password),
+        // The core's own rule for the signing PIN of a Romanian card: 6 to 12 characters, letters and signs included.
+        null when _romanian => RomanianCEIProfile.AcceptsSigningPin(_box.Password),
         null => _box.Password.Length is >= 4 and <= 8 && _box.Password.All(char.IsAsciiDigit),
         _ => false,
     };

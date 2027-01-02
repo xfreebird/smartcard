@@ -10,14 +10,17 @@ enum class PdfStampLanguage {
     RO, EN, RU;
 
     /** The stamp's lines, top to bottom. The last one names the app and is left out when [showsAppName] is false. */
-    fun lines(holder: String, date: ZonedDateTime, reason: String = PdfSignatureReason.STANDARD_TEXT, showsAppName: Boolean = true): List<String> {
+    fun lines(holder: String, date: ZonedDateTime, reason: String = PdfSignatureReason.STANDARD_TEXT, showsAppName: Boolean = true,
+              romanian: Boolean = false): List<String> {
         val timestamp = date.format(DateTimeFormatter.ofPattern("yyyy.MM.dd HH:mm:ss z", Locale.ROOT))
         val lines = when (this) {
             RO -> listOf("Semnat digital de $holder", "Data: $timestamp", "Motiv: $reason", "Locație: Moldova", "MOLDOVA EUROPEANĂ", "Semnat cu eSemnBun")
             EN -> listOf("Digitally signed by $holder", "Date: $timestamp", "Reason: $reason", "Location: Moldova", "EUROPEAN MOLDOVA", "Signed with eSemnBun")
             RU -> listOf("Подписано электронной подписью: $holder", "Дата: $timestamp", "Причина: $reason", "Место: Молдова", "ЕВРОПЕЙСКАЯ МОЛДОВА", "Подписано с eSemnBun")
         }
-        return if (showsAppName) lines else lines.dropLast(1)
+        // A Romanian identity card names no Moldovan place: the signer, the date, the reason and the app.
+        val selected = if (romanian) lines.take(3) + lines[5] else lines
+        return if (showsAppName) selected else selected.dropLast(1)
     }
 
     companion object {
@@ -38,6 +41,18 @@ sealed class PdfSignatureReason {
     data object Approved : PdfSignatureReason()
     data object Endorsed : PdfSignatureReason()
     data class Custom(val text: String) : PdfSignatureReason()
+
+    /**
+     * The reason a Romanian identity card writes: the standard one names the Moldovan suite, so it becomes plain
+     * words in the stamp's language. Every other reason stays what the person chose.
+     */
+    fun forRomania(language: PdfStampLanguage): PdfSignatureReason = if (this != Standard) this else Custom(
+        when (language) {
+            PdfStampLanguage.RO -> "Semnătură electronică"
+            PdfStampLanguage.EN -> "Electronic signature"
+            PdfStampLanguage.RU -> "Электронная подпись"
+        },
+    )
 
     /** The text in the stamp's language. An empty custom reason is the standard one. */
     fun text(language: PdfStampLanguage): String = when (this) {
@@ -207,7 +222,22 @@ data class PdfStampPlacement(val page: Int = 0, val allPages: Boolean = false, v
      */
     val pagePlaces: Map<Int, PdfStampRect> = emptyMap(),
     /** Editors keep the artwork proportional on mixed page sizes. Explicit rectangles stay exact by default. */
-    val preservesArtworkAspectRatio: Boolean = false) {
+    val preservesArtworkAspectRatio: Boolean = false,
+    /**
+     * The handwritten signature of a Romanian identity card's holder, read from the card: SHA-256 of the signing
+     * certificate it belongs to. The picture is [emblem]; it is drawn alone, for that card only.
+     */
+    internal val handwritingCertificate: String? = null,
+    /**
+     * The stamp of a Romanian identity card: no Moldovan place, motto or coat of arms. The signer sets it from the
+     * card that signs; an editor sets it to show the same stamp before signing.
+     */
+    val romanian: Boolean = false) {
+    val isHandwritten get() = handwritingCertificate != null
+
+    /** Whether the handwritten signature on this stamp was read from the card with this signing [certificate]. */
+    fun isHandwritingOf(certificate: ByteArray?): Boolean =
+        certificate != null && handwritingCertificate.equals(Sha.sha256(certificate).toHex(), ignoreCase = true)
     /** The place shared by every page that has none of its own. */
     val place: PdfStampRect get() = PdfStampRect(x, y, width, height)
 
@@ -436,6 +466,7 @@ internal object StampPdf {
      * document after a shorter one has every place again.
      */
     fun reusable(placement: PdfStampPlacement, data: ByteArray): PdfStampPlacement? {
+        if (placement.isHandwritten) return null
         val count = pageCount(data) ?: return null
         val candidate = if (placement.allPages && placement.page >= 0 && count > 0) placement.fitted(count) else placement
         return candidate.takeIf { it.stampedPages(count).all { page -> page in 0 until count } }
@@ -471,6 +502,15 @@ internal object StampPdf {
 
     /** [allocate] hands out object numbers: the signer's update, or the preview's own count. */
     fun artwork(placement: PdfStampPlacement, reason: String, holder: String, date: ZonedDateTime, allocate: () -> Long): Artwork {
+        if (placement.isHandwritten) {
+            val image = placement.emblem as? PdfStampEmblem.Raster ?: throw CardError.Format("Invalid CEI image")
+            val number = allocate()
+            val scale = minOf(240.0 / image.width, 96.0 / image.height)
+            val w = scale * image.width
+            val h = scale * image.height
+            val drawing = "q ${num(w)} 0 0 ${num(h)} ${num((240 - w) / 2)} ${num((96 - h) / 2)} cm /E Do Q"
+            return Artwork(drawing, "/XObject << /E $number 0 R >>", image.objects(number, allocate))
+        }
         val emblem = SvgEmblem.form(placement.emblem)
         val raster = placement.emblem as? PdfStampEmblem.Raster
         val plain = emblem == null && raster == null
@@ -479,13 +519,15 @@ internal object StampPdf {
             val values = row.split(' ').mapNotNull { it.toIntOrNull() }
             if (values.size == 3) metrics[values[0]] = values[1] to values[2]
         }
-        val lines = placement.language.lines(holder, date, reason, placement.showsAppName)
+        val romanian = placement.romanian
+        val lines = placement.language.lines(holder, date, reason, placement.showsAppName, romanian)
         // Widths in thousandths of a unit at size 1: the room each line has.
         val roomLine = if (plain) 228000.0 else 168000.0
         val roomBoxed = if (plain) 164000.0 else 158000.0
         val roomBox = if (plain) 174.0 else 168.0
         val used = sortedMapOf<Int, Pair<Int, Int>>()
-        val content = StringBuilder("q 0.65 G 0.5 w 0.5 10 ${num(roomBox)} 21 re S 0 g\n")
+        // A Romanian card's stamp has a navy rule at its left edge in place of the boxed Moldovan motto.
+        val content = StringBuilder(if (romanian) "q 0.08 0.21 0.44 rg 0 0 3 96 re f 0 g\n" else "q 0.65 G 0.5 w 0.5 10 ${num(roomBox)} 21 re S 0 g\n")
         lines.forEachIndexed { index, line ->
             var width = 0
             val hex = StringBuilder()
@@ -496,7 +538,9 @@ internal object StampPdf {
                 hex.append(String.format(Locale.ROOT, "%04X", gid))
             }
             val size = minOf(if (index == 5) 7.0 else 13.0, (if (index == 4) roomBoxed else roomLine) / maxOf(width, 1))
-            content.append("BT /F ${num(size)} Tf 1 0 0 1 ${if (index == 4) 5 else 0} ${listOf(82, 67, 52, 37, 16, 2)[index]} Tm <$hex> Tj ET\n")
+            val x = if (romanian) 9 else if (index == 4) 5 else 0
+            val y = if (romanian) listOf(75, 54, 33, 12)[index] else listOf(82, 67, 52, 37, 16, 2)[index]
+            content.append("BT /F ${num(size)} Tf 1 0 0 1 $x $y Tm <$hex> Tj ET\n")
         }
         val base = allocate()
         repeat(4) { allocate() }
@@ -545,7 +589,8 @@ internal object StampPdf {
      */
     fun preview(placement: PdfStampPlacement, holder: String, date: ZonedDateTime = ZonedDateTime.now()): ByteArray {
         var next = 5L
-        val reason = (placement.reason ?: PdfSignatureReason.Standard).text(placement.language)
+        val chosen = placement.reason ?: PdfSignatureReason.Standard
+        val reason = (if (placement.romanian) chosen.forRomania(placement.language) else chosen).text(placement.language)
         val art = artwork(placement, reason, holder, date) { next++ }
         val objects = (listOf(
             1L to "<< /Type /Catalog /Pages 2 0 R >>",

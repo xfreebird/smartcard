@@ -391,7 +391,13 @@ struct ReaderRequestSheet: View {
             } else if let phoneDetails {
                 let card = CardSlot(reader: model.phoneSigner.phone?.name ?? "", generation: 0,
                                     certificate: phoneDetails.card.certificate)
-                IdentityDocumentSheet(card: card, phoneCard: phoneDetails.card, phoneAction: phoneDetails.action)
+                if card.certificate?.country == .romania {
+                    RomanianImagesSheet(automaticUnlock: phoneDetails.action == .unlock)
+                        .onChange(of: model.livePhoneCard, initial: true) { _, live in
+                            if live != phoneDetails.card { self.phoneDetails = nil }
+                        }
+                }
+                else { IdentityDocumentSheet(card: card, phoneCard: phoneDetails.card, phoneAction: phoneDetails.action) }
             } else {
                 VStack(alignment: .leading, spacing: 18) {
                     Text(L10n.text(title)).font(.title2.bold())
@@ -514,7 +520,7 @@ struct ReaderRequestSheet: View {
             else if canRegister { hint(.card_phone_add_hint) }
             else if request.record == nil { hint(.card_phone_registered) }
             else if action == nil { hint(.card_phone_no_import) }
-            else if action == .importPhone { hint(.phone_preview_hint) }
+            else if action == .importPhone { hint(card.certificate.country == .romania ? .ro_phone_images : .phone_preview_hint) }
             HStack {
                 if let action {
                     Button(L10n.text(action.title)) {

@@ -25,6 +25,7 @@ esemnbun cert --safenet --reader NAME
 esemnbun cert --experimental-tokens --safenet-client --reader NAME
 esemnbun cert --experimental-tokens --cryptomate-client --reader NAME
          [--signing-certificate SHA256] [--out NEW.der]
+esemnbun card (--can-prompt | --can-stdin) [--photo-out NEW_FILE] [--handwriting-out NEW_FILE]
 esemnbun card [--mrz-stdin] [--photo-out NEW_FILE] Read private chip details and optionally export the portrait
 esemnbun pin status                                Attempts left on the card's PIN and unblocking code (no PIN is sent, no attempt is spent)
 esemnbun pin change                                Change the card's PIN; see "PIN change"
@@ -67,7 +68,7 @@ Legacy form (kept for scripts): esemnbun <in.pdf> <out.pdf>   ==  esemnbun sign 
 | `--safenet-client` | Select the installed SafeNet Authentication Client for the original 5110 Java profile. Requires explicit `--experimental-tokens` even for certificate discovery. |
 | `--cryptomate-client` | Select a compatible installed [ACS client](../docs/cryptomate64.md) for CryptoMate64 v2 only. Requires explicit `--experimental-tokens` even for certificate discovery. |
 
-Use at most one output mode, including aliases. In silent mode, redirect input using `--pin-stdin`, `--mrz-stdin` or `--password-stdin`. A terminal is rejected for these inputs in silent mode. An existing `MSIGN_PIN` can also supply an eID PIN. No interactive prompt is attempted when input is missing. Results may still be private, especially the output of `card` and `cert`.
+Use at most one output mode, including aliases. In silent mode, redirect input using `--pin-stdin`, `--mrz-stdin`, `--can-stdin` or `--password-stdin`. A terminal is rejected for these inputs in silent mode. An existing `MSIGN_PIN` can also supply an eID PIN. No interactive prompt is attempted when input is missing. Results may still be private, especially the output of `card` and `cert`.
 
 <a id="experimental-feitian-epass2003"></a>
 
@@ -148,7 +149,17 @@ by callers. After a failed card preparation or PIN check, investigate before res
 
 ### Identity details
 
-`card` asks for the document number, date of birth and **document** expiry using hidden input. With `--mrz-stdin` supply those three values on separate lines in that order. Each date uses `DD MM YYYY` with spaces. Use the dates printed on the card. The signing certificate can expire earlier. No PIN is required. Neither the document number nor the dates belong on the command line.
+For a **Romanian CEI** use `card --can-prompt` to enter the six printed digits without echo, or `card --can-stdin` to supply one line. Both preserve leading zeros. The command displays the chip identity fields. Use `--photo-out` and `--handwriting-out` with distinct new files for the original images. The reader must expose the travel application. The CLI checks chip integrity and the selected signing certificate before export. It never requests a signing PIN for this operation. An unavailable requested image fails the command.
+
+```sh
+esemnbun card --can-prompt --photo-out portrait.bin --handwriting-out handwriting.bin
+esemnbun cert --out signer.der
+esemnbun xades XAdES-BES contract.txt contract.xml
+```
+
+The current macOS, Linux and Windows CLIs select the card profile from the reader for `cert` and `xades`. A Romanian CEI uses its signing PIN and plain XAdES-BES with automatic ECDSA/SHA-384. Omit digest overrides. XAdES-T and XAdES-C are unavailable for CEI.
+
+For **Moldova**, `card` asks for the document number, date of birth and **document** expiry using hidden input. With `--mrz-stdin` supply those three values on separate lines in that order. Each date uses `DD MM YYYY` with spaces. Use the dates printed on the card. The signing certificate can expire earlier. No PIN is required. Neither the document number nor the dates belong on the command line.
 
 `--photo-out NEW_FILE` creates a new file with the original chip image bytes. It does not convert the image based on the extension. Keep the output and terminal history private. Use `cert` instead when you only need the public signing certificate or its fingerprints.
 

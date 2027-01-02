@@ -156,10 +156,24 @@ struct PinRequest: Identifiable {
     let origin: String?
     /// A new native token PIN is retained only after an explicit choice on this prompt.
     var savePINSelectedByDefault: Bool { !isUSBToken }
+    /// The card's own PIN rule: the Romanian CEI signs with six to twelve characters, six digits as issued.
+    let country: CardCountry
+    /// Over NFC a CEI opens only with the six digits printed on it. Asked here when this device does not keep them.
+    let asksAccessNumber: Bool
+    /// A Romanian signing PIN may hold letters and signs, when the holder changed the six digits it came with.
+    var takesLetters: Bool { country == .romania && tokenPIN == nil }
+    /// How many boxes show for what was typed so far: the usual number, and one more for each
+    /// further character of a longer Romanian PIN.
+    func boxes(typed: Int) -> Int {
+        guard takesLetters else { return 8 }
+        return min(max(typed, RomanianCEIProfile.PINRole.signing.minimumLength), RomanianCEIProfile.PINRole.maximumLength)
+    }
 
     init(holder: String, attemptsLeft: Int?, canRemember: Bool, documentNames: [String] = [],
          tokenPIN: USBTokenPIN? = nil, origin: String? = nil, usesIDPrimeMPassProvider: Bool = false,
-         identity: PINPromptIdentity? = nil) {
+         identity: PINPromptIdentity? = nil, country: CardCountry = .moldova, asksAccessNumber: Bool = false) {
+        self.country = tokenPIN == nil ? country : .moldova
+        self.asksAccessNumber = asksAccessNumber && tokenPIN == nil && country == .romania
         self.holder = holder
         self.identity = tokenPIN == nil ? nil : identity
         self.attemptsLeft = attemptsLeft
@@ -173,6 +187,7 @@ struct PinRequest: Identifiable {
     func accepts(_ pin: String) -> Bool {
         if usesIDPrimeMPassProvider && tokenPIN != .safeNetUser { return false }
         if let tokenPIN { return tokenPIN.accepts(pin) }
+        if country == .romania { return RomanianCEIProfile.PINRole.signing.accepts(pin) }
         return (4...8).contains(pin.utf8.count) && pin.utf8.allSatisfy { (48...57).contains($0) }
     }
 }

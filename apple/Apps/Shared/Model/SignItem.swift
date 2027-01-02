@@ -28,7 +28,7 @@ struct SignItem: Identifiable, Equatable {
 extension Array where Element == SignItem {
     /// The stamp placed on `source` for every PDF of the list, each on the pages it has (`DocumentBatchStamp`).
     mutating func stampEveryPDF(_ stamp: PDFStampPlacement?, placedOn source: SignItem.ID) {
-        let pdfs = indices.filter { self[$0].format == .padesT }
+        let pdfs = indices.filter { self[$0].format.xades == nil }
         let stamps = DocumentBatchStamp.stamps(stamp, placedOn: source, documents: pdfs.map { (id: self[$0].id, url: self[$0].url) })
         for (index, stamp) in zip(pdfs, stamps) { self[index].stamp = stamp }
     }

@@ -39,6 +39,8 @@ struct AppSettings: Codable, Equatable {
     /// Preferences › Diagnostics: the log a person turns on to send to the developer (spec/diagnostics.md §1).
     var diagnosticLogEnabled = false
 
+    // Earlier versions stored a Romanian-card switch and a chosen country (`romanianIDEnabled`, `cardCountry`).
+    // The card says which card it is: those keys are no longer read and no longer written.
     private enum CodingKeys: String, CodingKey {
         case safeNetClientEnabled, cryptoMateClientEnabled, nativeTokenDefaultsVersion, nativeTokensEnabled
         case safeNetMPassEnabled = "safeNetNativeMPassEnabled"

@@ -602,7 +602,10 @@ public final class MoldSignServer {
         do { remote = try remoteCard?().map { [$0.certificate] } } catch { remote = [] }
         let certificates = previewCertificates ?? remote ?? ((contactlessCertificates?() ?? []) + (readerCertificatesEnabled() ? bridgeSigningService.listCards().map(\.certificate) : []))
             .filter { seen.insert($0.sha1Hex).inserted }
-        let exposed = unattended.map { service in certificates.filter { $0.der == service.card.der } } ?? certificates
+        // The portals behind this bridge know the Moldovan authorities only. A card of another
+        // country in a reader is not offered to them, so no page can ask it for a signature.
+        let national = certificates.filter { $0.country == .moldova }
+        let exposed = unattended.map { service in national.filter { $0.der == service.card.der } } ?? national
         let models: [[String: Any]] = exposed.enumerated().map { index, entry in
             let cert = entry.der
             // A renewed certificate can have the same subject as its predecessor.

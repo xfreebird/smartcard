@@ -711,6 +711,8 @@ eSemnBun</value></data>
   <data name="identity_chip" xml:space="preserve"><value>Считано с чипа</value></data>
   <data name="identity_name" xml:space="preserve"><value>Полное имя</value></data>
   <data name="identity_personal" xml:space="preserve"><value>Личный номер (IDNP)</value></data>
+  <data name="ro_cnp" xml:space="preserve"><value>Личный номер (CNP)</value></data>
+  <data name="ro_both_saved" xml:space="preserve"><value>Фото, данные и подпись сохранены</value></data>
   <data name="identity_nationality" xml:space="preserve"><value>Гражданство</value></data>
   <data name="identity_state" xml:space="preserve"><value>Страна выдачи</value></data>
   <data name="identity_sex" xml:space="preserve"><value>Пол</value></data>
@@ -931,4 +933,40 @@ eSemnBun</value></data>
   <data name="results_documents" xml:space="preserve"><value>Открыть в «Документах»</value></data>
   <data name="phone_windows7_note" xml:space="preserve"><value>В Windows 7 обычные адаптеры Bluetooth не могут подключить телефон. Нужен BLED112 или адаптер с чипом Broadcom и программой Broadcom для Bluetooth LE. Это экспериментальная возможность: считыватель карт или USB-токен проще.</value></data>
   <data name="phone_windows8_note" xml:space="preserve"><value>В Windows 8 и 8.1 сначала выполните сопряжение телефона в настройках Bluetooth Windows. Адаптер должен поддерживать Bluetooth Low Energy (4.0 или новее). Если телефон не появляется, используйте считыватель карт или USB-токен.</value></data>
+  <data name="ro_signing_pin" xml:space="preserve"><value>PIN подписи</value></data>
+  <data name="ro_pin_hint" xml:space="preserve"><value>Используйте PIN-код подписи (6–12 символов), а не PIN-код аутентификации.</value></data>
+  <data name="ro_images_hint" xml:space="preserve"><value>Введите или отсканируйте CAN на лицевой стороне CEI, чтобы прочитать фото и подпись. PIN-код не нужен.</value></data>
+  <data name="ro_handwriting" xml:space="preserve"><value>Рукописная подпись</value></data>
+  <data name="ro_save_ink" xml:space="preserve"><value>Сохранить в «Свои изображения»</value></data>
+  <data name="ro_ink_saved" xml:space="preserve"><value>Подпись сохранена</value></data>
+  <data name="ro_delete_ink" xml:space="preserve"><value>Удалить сохранённую подпись</value></data>
+  <data name="ro_saved_error" xml:space="preserve"><value>Не удалось открыть сохранённую копию.</value></data>
+  <data name="ro_use_handwriting" xml:space="preserve"><value>Свои изображения · Рукописная подпись</value></data>
+  <data name="ro_no_handwriting" xml:space="preserve"><value>На CEI нет изображения подписи.</value></data>
+  <data name="ro_images_failed" xml:space="preserve"><value>Не удалось прочитать или проверить изображения. Проверьте CEI и CAN.</value></data>
+  <data name="ro_can" xml:space="preserve"><value>CAN (6 цифр)</value></data>
+  <data name="ro_scan_failed" xml:space="preserve"><value>Не удалось прочитать CAN. Выберите более чёткое фото или введите шесть цифр.</value></data>
+  <data name="ro_delete_photo" xml:space="preserve"><value>Удалить сохранённые данные</value></data>
+  <data name="ro_read_images" xml:space="preserve"><value>Считать с CEI</value></data>
+  <data name="ro_images_title" xml:space="preserve"><value>Изображения с CEI</value></data>
+  <data name="ro_private" xml:space="preserve"><value>Подпись доступна в «Своих изображениях» до извлечения карты или закрытия приложения. Сохраните её, чтобы оставить защищённую копию.</value></data>
+  <data name="ro_photo_saved" xml:space="preserve"><value>Данные сохранены на устройстве</value></data>
+  <data name="ro_save_photo" xml:space="preserve"><value>Сохранить фото и данные</value></data>
+  <data name="ro_can_compare" xml:space="preserve"><value>Сверьте цифры с картой.</value></data>
+  <data name="ro_can_scan" xml:space="preserve"><value>Сканировать CAN</value></data>
+  <data name="ro_custom" xml:space="preserve"><value>Свои изображения</value></data>
+  <data name="ro_manage" xml:space="preserve"><value>Управление сохранёнными копиями</value></data>
+  <data name="ro_unlock" xml:space="preserve"><value>Разблокировать данные</value></data>
+  <data name="ro_can_hint" xml:space="preserve"><value>На лицевой стороне CEI, справа внизу под датой окончания срока действия.</value></data>
+  <data name="ro_images_nfc_only" xml:space="preserve"><value>Карта не выдала фотографию и собственноручную подпись через считыватель. Считайте их в eSemnBun на телефоне, через NFC.</value></data>
+  <data name="hub_cei_login" xml:space="preserve"><value>Войти в HUB с CEI</value></data>
+  <data name="hub_identify" xml:space="preserve"><value>Считать сертификат</value></data>
+  <data name="hub_nfc_hint" xml:space="preserve"><value>Приложите карту к телефону для проверки личности. После ввода PIN-кода аутентификации приложите ту же карту ещё раз.</value></data>
+  <data name="hub_reader_hint" xml:space="preserve"><value>Вставьте CEI в USB-картридер, подключённый к устройству.</value></data>
+  <data name="hub_pin" xml:space="preserve"><value>PIN аутентификации (4–12 цифр)</value></data>
+  <data name="hub_pin_hint" xml:space="preserve"><value>HUB получит ваш сертификат аутентификации. Введите PIN аутентификации карты CEI, а не PIN подписи.</value></data>
+  <data name="hub_certificate_failed" xml:space="preserve"><value>Не удалось проверить сертификат аутентификации. Для NFC проверьте код CAN, для USB — карту в считывателе.</value></data>
+  <data name="hub_failed" xml:space="preserve"><value>Вход в HUB не завершён. Проверьте связь с картой и доступ к интернету.</value></data>
+  <data name="hub_pin_blocked" xml:space="preserve"><value>PIN аутентификации заблокирован. Обратитесь в службу регистрации населения Румынии для разблокировки.</value></data>
+  <data name="ro_phone_images" xml:space="preserve"><value>Запросите данные, фото и рукописную подпись с CEI. Подтвердите на телефоне.</value></data>
 </root>

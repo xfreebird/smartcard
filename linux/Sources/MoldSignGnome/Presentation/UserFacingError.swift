@@ -87,8 +87,11 @@ enum UserFacingError {
             return (L10n.text(.ui_insert_the_card), "")
         case CardError.cardNotResponding:
             return (L10n.text(.ui_the_card_does_not_respond), L10n.text(.ui_remove_and_re_insert_the_card))
-        case CardError.cardChanged:
+        case CardError.cardChanged, RomanianCEIError.identityMismatch:
             return (L10n.text(.linux_card_changed), L10n.text(.ui_check_the_holder_and_sign_again))
+        case is RomanianCEIError:
+            // The core's own sentence is English: a Romanian card fails in the app's language like any card.
+            return (L10n.text(.error_sign_failed), L10n.text(.ui_remove_and_re_insert_the_card))
         case CardError.apduError(0x6985):
             return (L10n.text(.ui_the_card_is_in_an_invalid_state), L10n.text(.ui_remove_and_re_insert_the_card))
         case CardError.apduError(0x6988), CardError.macVerificationFailed:

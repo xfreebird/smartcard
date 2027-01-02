@@ -298,7 +298,7 @@ final class PhoneSignerComputerControllerTests: XCTestCase {
         let read = try JSONDecoder().decode([PhoneSignerPeer].self, from: JSONEncoder().encode([later]))
         XCTAssertEqual(read.first?.name, "B")
         XCTAssertNil(read.first?.tokenFamily)
-        guard case .identity(let certificate, _, _, let family) = try PhoneSignerMessage(
+        guard case .identity(let certificate, _, _, let family, _) = try PhoneSignerMessage(
             encoded: Data(#"{"type":"identity","name":"x","certificate":"AQID","token":"future-token"}"#.utf8)) else { return XCTFail("identity") }
         XCTAssertEqual(certificate, Data([1, 2, 3]))
         XCTAssertNil(family)

@@ -114,6 +114,7 @@ struct RootTabView: View {
         }
         .onReceive(NotificationCenter.default.publisher(for: UIApplication.protectedDataWillBecomeUnavailableNotification)) { _ in
             identityPreview.clear()
+            model.lockRomanianImages()
             model.computerSigner.cancelPreview()
         }
         .onChange(of: model.computerSigner.sharingPreview) { _, sharing in
@@ -142,8 +143,8 @@ struct RootTabView: View {
                 .interactiveDismissDisabled()
         }
         .sheet(item: $model.pinRequest) { request in
-            PinEntryView(request: request,
-                         onSubmit: { model.submitPIN($0, remember: $1, for: request) },
+            PinEntryView(request: request, initialPIN: model.carriedSigningPIN(for: request),
+                         onSubmit: { model.submitPIN($0, remember: $1, accessNumber: $2, for: request) },
                          onCancel: { model.cancelPIN(for: request) })
                 .id(request.id)
                 .presentationDetents([.large])
@@ -161,6 +162,18 @@ struct RootTabView: View {
             }
             .presentationDetents([.medium, .large])
             .interactiveDismissDisabled()
+        }
+        .sheet(item: Binding(get: { model.computerSigner.imageRequest }, set: { _ in })) { request in
+            ComputerCEIImagesView(request: request)
+                .environment(model).appPreferences()
+                .onDisappear { model.computerSigner.answerImages(request, payload: nil) }
+        }
+        .sheet(item: Binding(get: { model.computerSigner.hubRequest }, set: { _ in })) { request in
+            HUBLoginSheet(computer: request.computer) { destination in
+                model.computerSigner.answerHub(request.id, destination: destination)
+            }
+            .onDisappear { model.computerSigner.answerHub(request.id, destination: nil) }
+            .appPreferences()
         }
         .sheet(item: Binding(get: { model.computerSigner.previewRequest }, set: { _ in })) { request in
             ComputerPreviewRequestView(request: request, signer: model.computerSigner)

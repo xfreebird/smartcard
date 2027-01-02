@@ -31,10 +31,15 @@ kotlin {
 dependencies {
     // StateFlow for SigningService.readerState / progress (pure JVM, no Android).
     api(libs.kotlinx.coroutines.core)
+    implementation("org.bouncycastle:bcprov-jdk18on:1.86")
+    implementation("org.bouncycastle:bctls-jdk18on:1.86")
 
     testImplementation(libs.junit)
+    testImplementation("org.bouncycastle:bcpkix-jdk18on:1.86")
     // The simulated card checks the commands it receives with JUnit assertions.
     testFixturesImplementation(libs.junit)
+    // The synthetic Romanian identity card (TestCeiCard) runs PACE on a brainpool curve the JDK no longer has.
+    testFixturesImplementation("org.bouncycastle:bcprov-jdk18on:1.86")
     // Virtual time for the phone-signer session deadlines.
     testImplementation(libs.kotlinx.coroutines.test)
 }
@@ -45,6 +50,11 @@ tasks.processResources {
     from(rootProject.file("../swift/MoldSignKit/Sources/MoldSignKit/Resources/PDFStamp")) { into("md/moldsign/core/pdfstamp") }
     from(rootProject.file("../spec/bridge/allowed-origins.properties")) {
         into("md/moldsign/core")
+    }
+    // The two authorities that issue Romanian CEI certificates (RomanianTrust), shared with the Swift core.
+    from(rootProject.file("../swift/MoldSignKit/Sources/MoldSignKit/Resources")) {
+        include("RO-CEI-root.der", "RO-CEI-sub.der")
+        into("md/moldsign/core/cei")
     }
     // The vendor localhost.cts.md TLS identity for the bridge's HTTPS listener (BridgeTls), shared with the Apple apps.
     from(rootProject.file("../swift/MoldSignKit/Resources/localhost.p12")) {

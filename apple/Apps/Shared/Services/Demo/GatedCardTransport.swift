@@ -43,6 +43,7 @@ final class IdentityReaderTransport: TravelDocumentResetting {
     private let base: PCSCTransport
     private let monitor: ReaderMonitor
     var readerName: String { base.readerName }
+    var isLocalReader: Bool { base.isLocalReader }
     var atr: Data? { base.atr }
 
     init(reader: String, monitor: ReaderMonitor) throws {

@@ -1,0 +1,11 @@
+The original eSemnBun Romanian CEI implementation uses OpenSSL cryptographic primitives.
+
+Apple binary distribution: krzyzanowskim/OpenSSL-Package, version 3.6.5000.
+Source and build scripts: https://github.com/krzyzanowskim/OpenSSL/tree/3.6.5000
+Upstream cryptographic library: https://www.openssl.org/
+OpenSSL 3.x is distributed under Apache License 2.0; the accompanying
+OpenSSL-LICENSE.txt is reproduced from that distribution's license file.
+
+No AmSemnat, open-eid, JMRTD, ROCEIConnector, CEI PDF Signer or OpenPACE
+implementation is included or linked by this feature. See docs/18-romanian-cei.md
+for the protocol-reference inventory and original-implementation boundary.

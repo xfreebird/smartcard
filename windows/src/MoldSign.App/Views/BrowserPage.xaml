@@ -31,6 +31,8 @@
             </Button>
         </Grid>
         <StackPanel Grid.Row="1" Spacing="8">
+            <Button x:Name="HubLogin" HorizontalAlignment="Center" Visibility="Collapsed"
+                    AutomationProperties.AutomationId="HubLogin" Click="OnHubLogin"/>
             <InfoBar x:Name="Notice" IsClosable="True" Severity="Error"/>
             <!-- Stays until the connection runs: without it no site finds the card. -->
             <InfoBar x:Name="ServiceOff" IsClosable="False" Severity="Warning" AutomationProperties.AutomationId="BrowserServiceStatus">
